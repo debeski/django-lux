@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
+
 ## v1.17.0
 
 - **Stable 1.17.0 (fix line, security)**: Promote the published and accepted 1.17.0b3, which includes 1.17.0b1 and b2. Every finding of break-it rounds 1 and 2 and the 1.16 line's known bugs are fixed: stored HTML/SVG uploads never run as the site (`/media/` served with `nosniff`, a sandboxing CSP and `attachment`), wrong two-factor codes and Unicode look-alike usernames are counted, a limited admin cannot change a more powerful user, pdf.js is 6.5.438 (CVE-2024-4367), staff screens run under `style-src 'self'`, a database outage or restore answers with a 503 page, a broken runtime pointer recovers, and backups clean up and retry. New projects get a nonce-only script policy, no default admin password, a random `POSTGRES_PASSWORD` and wrapper 8. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release. No changes from the beta.

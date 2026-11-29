@@ -160,7 +160,8 @@ hand-code a third public page chrome.
 - **Identity:** the logo and favicon. The footer is `dlux/system/footer.html`, so it
   follows Identity → Footer.
 - **Font:** the current language's default font from the registry, linked from
-  `/fonts/<slug>.css`. Visitor preferences (theme, font) never apply.
+  `/fonts/<slug>.css`, whose `@font-face` rules point at the font files' versioned
+  static URLs (`…woff2?v=<release>`). Visitor preferences (theme, font) never apply.
 - **Accent fills:** Bootstrap's primary fills take the theme accent (`.btn-primary`,
   active `.nav-pills` links, active pagination, active `.list-group` items and
   `.text-bg-primary`). Their text uses the theme's on-accent tokens: `--on-primal`
