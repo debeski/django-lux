@@ -1906,7 +1906,7 @@ class UpdateService:
             state.last_check_error = (
                 "Composer has not reported DjangoLux availability yet. Inline updates "
                 "require Composer running as a service in this deployment; run "
-                "'composer check' on the host to verify it is installed and wired."
+                "'./start.sh check' on the server to verify it is installed and wired."
             )
             state.latest_compatible = False
             state.save()
