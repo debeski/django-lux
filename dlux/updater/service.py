@@ -794,6 +794,78 @@ def _rollback_schema_state(state):
     return {"rollback_blocked_by": blocker, "rollback_schema_warning": not blocker}
 
 
+_COMPOSER_FLOOR_ERROR = re.compile(
+    r"DjangoLux (?P<release>\S+) requires Composer (?P<requires>\S+); "
+    r"this deployment is running (?P<running>\S+?)\.?(?=\s|$)"
+)
+
+
+def composer_floor_error(text):
+    """``{"release", "requires", "running"}`` when ``text`` is Composer's refusal
+    of a release that needs a newer Composer, else ``None``.
+
+    Composer writes it into its availability report as plain English (every
+    version up to 1.12.0 sends only that), and the check row keeps it until the
+    next check, so it is recognised by its wording.
+    """
+    match = _COMPOSER_FLOOR_ERROR.search(str(text or ""))
+    return match.groupdict() if match else None
+
+
+def composer_floor_met(requires, running):
+    """Whether Composer ``running`` satisfies the specifier ``requires``."""
+    from packaging.specifiers import InvalidSpecifier, SpecifierSet
+
+    try:
+        return SpecifierSet(str(requires)).contains(Version(str(running)), prereleases=True)
+    except (InvalidSpecifier, InvalidVersion, TypeError):
+        return False
+
+
+def stale_composer_floor_error(text, resident_version=None):
+    """True when ``text`` is a Composer-floor refusal the resident Composer now meets.
+
+    The refusal is only re-read on the next check, so after ``./start.sh agent
+    update`` (or ``update self``) the card kept it, in English, for up to a day.
+    """
+    floor = composer_floor_error(text)
+    if not floor:
+        return False
+    if resident_version is None:
+        from . import ops
+
+        resident_version = ops.resident_composer_version()
+    return bool(resident_version) and composer_floor_met(floor["requires"], resident_version)
+
+
+def _check_error_state(state):
+    """The check row's error as the card shows it.
+
+    A Composer-floor refusal travels as a code and its values, so the card words
+    it in the reader's language; once the resident Composer meets the floor it
+    is not shown at all, and the worker re-checks (``queue_daily_check_if_due``).
+    """
+    error = state.last_check_error or ""
+    floor = composer_floor_error(error)
+    if not floor:
+        return {"last_check_error": error, "last_check_error_code": "", "last_check_error_params": {}}
+    from . import ops
+
+    resident = ops.resident_composer_version()
+    if resident and composer_floor_met(floor["requires"], resident):
+        return {"last_check_error": "", "last_check_error_code": "", "last_check_error_params": {}}
+    requires = floor["requires"]
+    return {
+        "last_check_error": error,
+        "last_check_error_code": "composer_floor",
+        "last_check_error_params": {
+            "release": floor["release"],
+            "requires": requires[2:] if requires.startswith(">=") and "," not in requires else requires,
+            "running": resident or floor["running"],
+        },
+    }
+
+
 def serialize_state(state):
     report = worker_volume_report(state)
     unavailable_reason = runtime_volume_problem(state) if updates_enabled() else ""
@@ -818,7 +890,7 @@ def serialize_state(state):
         "latest_compatible": state.latest_compatible,
         "latest_reason": state.latest_reason,
         "last_checked_at": state.last_checked_at.isoformat() if state.last_checked_at else None,
-        "last_check_error": state.last_check_error,
+        **_check_error_state(state),
         "generation": state.generation,
         "degraded": state.degraded,
         "degraded_reason": state.degraded_reason,
@@ -870,6 +942,8 @@ def get_ui_state():
             "latest_reason": "",
             "last_checked_at": None,
             "last_check_error": "",
+            "last_check_error_code": "",
+            "last_check_error_params": {},
             "generation": 0,
             "degraded": False,
             "degraded_reason": "",
@@ -1154,7 +1228,11 @@ def queue_daily_check_if_due():
         return None
     if state.active_run_token:
         return None
-    if state.last_checked_at and timezone.now() - state.last_checked_at < timedelta(seconds=interval):
+    if (
+        state.last_checked_at
+        and timezone.now() - state.last_checked_at < timedelta(seconds=interval)
+        and not stale_composer_floor_error(state.last_check_error)
+    ):
         return None
     try:
         return queue_run(_run_model().ACTION_CHECK, username="system")
@@ -1837,8 +1915,8 @@ class UpdateService:
             self._complete(run, report={"update_available": False, "unknown": True})
             return
 
-        if report.get("error"):
-            state.last_check_error = str(report["error"])[:4000]
+        if report.get("error") or report.get("error_code"):
+            state.last_check_error = self._check_error_text(report)[:4000]
             state.latest_compatible = False
             state.save()
             run.append_log(f"Composer could not check for updates: {state.last_check_error}")
@@ -1881,6 +1959,27 @@ class UpdateService:
             "version": state.latest_version,
             "inline_safe": inline_safe,
         })
+
+    @staticmethod
+    def _check_error_text(report):
+        """Composer's error, worded so ``composer_floor_error`` can read it back.
+
+        Composer 1.12.1 and later also send the refusal as ``error_code`` and
+        ``error_params``; those win over whatever the English text says.
+        """
+        text = str(report.get("error") or "").strip()
+        params = report.get("error_params")
+        if report.get("error_code") != "composer_floor" or not isinstance(params, dict):
+            return text
+        floor = {key: str(params.get(key) or "").strip() for key in ("release", "requires", "running")}
+        if not all(floor.values()) or composer_floor_error(text) == floor:
+            return text
+        canonical = (
+            f"DjangoLux {floor['release']} requires Composer {floor['requires']}; "
+            f"this deployment is running {floor['running']}."
+        )
+        rest = text.replace(canonical, "").strip() if composer_floor_error(text) is None else ""
+        return f"{canonical} {rest}".strip()
 
     def _prerelease_off_channel(self, version, state):
         """A reason string when ``version`` is a prerelease this channel bars."""

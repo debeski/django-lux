@@ -2001,6 +2001,19 @@ class AutoUpdateCheckSchedulingTests(TestCase):
         self.assertIsNone(queue_daily_check_if_due())
         self.assertEqual(self._checks().count(), 0)
 
+    @override_settings(DLUX_INLINE_UPDATES_ENABLED=True, DLUX_UPDATE_CHECK_INTERVAL=86400)
+    def test_a_met_composer_floor_refusal_is_re_checked_at_once(self):
+        """E31: the hourly task re-checks once the resident Composer meets the floor."""
+        state = DluxUpdateState.load()
+        state.last_checked_at = timezone.now() - timedelta(hours=1)
+        state.last_check_error = "DjangoLux 1.17.0 requires Composer >=1.11.0b1; this deployment is running 1.10.3."
+        state.save()
+        with mock.patch("dlux.updater.ops.resident_composer_version", return_value="1.10.3"):
+            self.assertIsNone(queue_daily_check_if_due())
+        with mock.patch("dlux.updater.ops.resident_composer_version", return_value="1.11.0b1"):
+            self.assertIsNotNone(queue_daily_check_if_due())
+        self.assertEqual(self._checks().count(), 1)
+
     def test_the_schedule_registers_the_update_check(self):
         from dlux.utils.settings import dlux_settings
 
@@ -2434,6 +2447,53 @@ class UpdaterApiTests(TestCase):
 
         self.assertFalse(state.latest_compatible)
         self.assertIn("attestation is invalid", state.last_check_error)
+
+    FLOOR_ERROR = "DjangoLux 1.17.0 requires Composer >=1.11.0b1; this deployment is running 1.10.3."
+
+    def test_a_composer_floor_refusal_is_sent_as_a_code_and_its_values(self):
+        """E31: the card words it in the reader's language."""
+        from dlux.updater.service import get_ui_state
+
+        self._run_composer_check({"available": False, "version": "", "inline_safe": False,
+                                  "error": self.FLOOR_ERROR})
+        with mock.patch("dlux.updater.ops.resident_composer_version", return_value="1.10.3"):
+            ui = get_ui_state()
+        self.assertEqual(ui["last_check_error"], self.FLOOR_ERROR)
+        self.assertEqual(ui["last_check_error_code"], "composer_floor")
+        self.assertEqual(ui["last_check_error_params"],
+                         {"release": "1.17.0", "requires": "1.11.0b1", "running": "1.10.3"})
+
+    def test_a_composer_floor_refusal_goes_once_the_resident_composer_meets_it(self):
+        """E31: after ``update self`` the stale English error stayed for a day."""
+        from dlux.updater.service import get_ui_state
+
+        self._run_composer_check({"available": False, "version": "", "inline_safe": False,
+                                  "error": self.FLOOR_ERROR})
+        with mock.patch("dlux.updater.ops.resident_composer_version", return_value="1.11.0"):
+            ui = get_ui_state()
+        self.assertEqual(ui["last_check_error"], "")
+        self.assertEqual(ui["last_check_error_code"], "")
+        self.assertEqual(DluxUpdateState.load().last_check_error, self.FLOOR_ERROR, "kept until the re-check")
+
+    def test_composer_error_fields_win_over_its_wording(self):
+        _run, state = self._run_composer_check({
+            "available": False, "version": "", "inline_safe": False,
+            "error": "Some other wording.",
+            "error_code": "composer_floor",
+            "error_params": {"release": "1.17.1", "requires": ">=1.12.1b1", "running": "1.12.0"},
+        })
+        self.assertTrue(state.last_check_error.startswith(
+            "DjangoLux 1.17.1 requires Composer >=1.12.1b1; this deployment is running 1.12.0."))
+        self.assertIn("Some other wording.", state.last_check_error)
+
+    def test_other_check_errors_carry_no_code(self):
+        from dlux.updater.service import get_ui_state
+
+        self._run_composer_check({"available": False, "version": "", "inline_safe": False,
+                                  "error": "The wheel's PyPI Trusted Publisher attestation is invalid."})
+        ui = get_ui_state()
+        self.assertEqual(ui["last_check_error_code"], "")
+        self.assertIn("attestation is invalid", ui["last_check_error"])
 
     def test_a_release_needing_an_image_rebuild_is_not_offered_inline(self):
         _run, state = self._run_composer_check({

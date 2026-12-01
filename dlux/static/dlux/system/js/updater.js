@@ -255,6 +255,18 @@
             if (modalRecheckButton) modalRecheckButton.disabled = false;
         }
 
+        // A Composer-floor refusal arrives as a code and its values, so it is
+        // worded in the reader's language; any other check error is shown as is.
+        function checkErrorText(state) {
+            const params = state.last_check_error_params || {};
+            const template = root.dataset.labelComposerFloorError || '';
+            if (state.last_check_error_code !== 'composer_floor' || !template) return state.last_check_error;
+            return ['release', 'requires', 'running'].reduce(
+                (text, key) => text.split(`{${key}}`).join(String(params[key] || '')),
+                template,
+            );
+        }
+
         function setRootStatus(message, clearAfter = 0) {
             if (!rootRunStatus) return;
             window.clearTimeout(rootStatusTimer);
@@ -692,7 +704,7 @@
             // A check that FAILED still needs saying; "up to date" does not,
             // now that the row's tick says it and its tooltip says when.
             if (state.last_check_error && !run?.active) {
-                setRootStatus(state.last_check_error);
+                setRootStatus(checkErrorText(state));
             }
             const imageAvailable = Boolean(state.image_update_available);
             // The deployment's update policy: the rows keep their versions and

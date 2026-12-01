@@ -10,6 +10,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
+- **Stale Composer-Floor Error Leaves The Updates Card (E31)**: a check that Composer refused ("DjangoLux 1.17.0 requires Composer >=1.11.0b1; this deployment is running 1.10.3.") kept that English text on the card under any language until the next daily check, though `update self` / `agent update` had already met the floor. `dlux.updater.service` now reads the refusal back (`composer_floor_error()`, from Composer's wording or its new `error_code: "composer_floor"` + `error_params`): `get_ui_state()` sends `last_check_error_code` and `last_check_error_params`, the card words them through the new `dlux_update_composer_floor_error` string (en/ar), the error is hidden as soon as `ops.resident_composer_version()` meets the floor, and `queue_daily_check_if_due()` re-checks then without waiting out `DLUX_UPDATE_CHECK_INTERVAL`.
 
 ## v1.17.0
 
