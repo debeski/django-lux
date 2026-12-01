@@ -146,3 +146,29 @@ class FontStylesheetTests(TestCase):
         })
         self.assertEqual(css.count('@font-face'), 1)
         self.assertIn("url('/static/fonts/b.woff2')", css)
+
+    @override_settings(STORAGES={
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'dlux.static_storage.VersionedStaticFilesStorage'},
+    })
+    def test_versioned_static_urls_keep_every_variant(self):
+        from dlux.static_storage import release_revision
+
+        css = self.client.get('/fonts/changa.css').content.decode()
+        self.assertEqual(css.count('@font-face'), 3)
+        self.assertIn(f".woff2?v={release_revision()}') format('woff2')", css)
+
+    def test_only_a_plain_revision_query_is_accepted(self):
+        from dlux.fonts import font_stylesheet_css
+
+        css = font_stylesheet_css({
+            'family': 'Safe',
+            'variants': [
+                {'weight': 400, 'url': '/static/fonts/a.woff2?v=1.17.1-2.0.0'},
+                {'weight': 500, 'url': "/static/fonts/b.woff2?v=1')x"},
+                {'weight': 600, 'url': '/static/fonts/c.woff2?v=1&x=2'},
+                {'weight': 700, 'url': '/static/fonts/d.woff2?x=1'},
+            ],
+        })
+        self.assertEqual(css.count('@font-face'), 1)
+        self.assertIn("url('/static/fonts/a.woff2?v=1.17.1-2.0.0')", css)

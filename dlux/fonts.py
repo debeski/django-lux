@@ -236,7 +236,9 @@ def resolve_font_slug(allowed_fonts, default_fonts, language, preferred=None):
     return allowed_fonts[0] if allowed_fonts else DEFAULT_FONT_SLUG
 
 
-_STYLESHEET_URL_RE = re.compile(r'^(?:https?://[A-Za-z0-9.-]+(?::\d{1,5})?)?/[A-Za-z0-9_./@+%~-]+$')
+_STYLESHEET_URL_RE = re.compile(
+    r'^(?:https?://[A-Za-z0-9.-]+(?::\d{1,5})?)?/[A-Za-z0-9_./@+%~-]+(?:\?v=[A-Za-z0-9._+-]+)?$'
+)
 
 
 def font_stylesheet_css(font):
