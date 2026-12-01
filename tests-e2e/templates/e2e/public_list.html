@@ -1,0 +1,12 @@
+{% extends 'dlux/public_base.html' %}
+{% block title %}Catalogue{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1>Catalogue</h1>
+    <ul class="list-unstyled d-grid gap-2" data-e2e-public-list>
+        {% for item in items %}<li><a class="btn btn-outline-secondary" href="/e2e-public/item/{{ item }}/" data-dlux-public-modal>Service {{ item }}</a></li>
+        {% endfor %}<li><a href="/e2e-public/item/9/">Plain link</a></li>
+    </ul>
+</div>
+{% endblock %}
+{% block scripts %}{% include 'dlux/public/modal.html' %}{% endblock %}

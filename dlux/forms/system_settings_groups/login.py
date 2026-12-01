@@ -131,6 +131,11 @@ class LoginCleanMixin:
             'public_root_meta_description', SETUP_STEP_HOMEPAGE, PUBLIC_ROOT_META_DESCRIPTION_MAX_LENGTH
         )
 
+    def clean_public_root_modal_size(self):
+        return self._clean_preserved_choice(
+            'public_root_modal_size', SETUP_STEP_HOMEPAGE, MODAL_SIZE_VALUES, DEFAULT_MODAL_SIZE
+        )
+
     def clean_public_root_title(self):
         return self._clean_preserved_text('public_root_title', SETUP_STEP_HOMEPAGE, PUBLIC_ROOT_TITLE_MAX_LENGTH)
 

@@ -1,0 +1,15 @@
+{% extends 'dlux/public_base.html' %}
+{% block title %}Service {{ item }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <a href="/e2e-public/">Back to the catalogue</a>
+    <article data-dlux-public-modal-body data-e2e-item="{{ item }}">
+        <h1 data-dlux-public-modal-title>Service {{ item }}</h1>
+        <p>Details for service {{ item }}.</p>
+        {% if item == 2 %}<p onclick="alert(1)" data-e2e-hostile>The handler and the script are dropped.</p>
+        <script>window.__e2eFragmentRan = true;</script>{% endif %}
+        <a href="/e2e-public/item/{{ next }}/" data-dlux-public-modal data-e2e-next>Next: service {{ next }}</a>
+        <form method="post" action="/e2e-public/item/{{ item }}/">{% csrf_token %}<button type="submit" class="btn btn-primary">Send</button></form>
+    </article>
+</div>
+{% endblock %}

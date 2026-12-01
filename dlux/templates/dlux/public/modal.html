@@ -1,0 +1,19 @@
+{% load dlux_tags %}{% dlux_public_shell as dlux_public_modal %}
+{% comment %}
+Optional public modal for pages on `dlux/public_base.html`. Include it once in the
+`scripts` block. Links marked `data-dlux-public-modal` then open their own page's
+`data-dlux-public-modal-body` fragment in this dialog; without JavaScript they stay
+plain links. The labels are rendered here and the script is a same-origin file, so
+the page still passes `script-src 'self'; style-src 'self'`.
+{% endcomment %}
+<dialog class="dlux-public-modal" data-dlux-public-modal-dialog data-dlux-public-modal-size="{{ dlux_public_modal.public.modal_size|default:'standard' }}" aria-labelledby="dluxPublicModalTitle">
+    <div class="dlux-public-modal__header">
+        <h2 class="dlux-public-modal__title" id="dluxPublicModalTitle" tabindex="-1" data-dlux-public-modal-heading></h2>
+        <button type="button" class="dlux-public-modal__close" data-dlux-public-modal-close aria-label="{{ DLUX_STRINGS.public_modal_close|default:'Close' }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <div class="dlux-public-modal__body" data-dlux-public-modal-content></div>
+    <template data-dlux-public-modal-loading>
+        <p class="dlux-public-modal__loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ DLUX_STRINGS.public_modal_loading|default:'Loading…' }}</p>
+    </template>
+</dialog>
+<script src="{% dlux_static 'dlux/public/js/public_modal.js' %}" defer></script>
