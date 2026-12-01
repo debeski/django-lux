@@ -10,6 +10,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
+- **Paired-Release Gate Runs Composer's Whole Suite**: `docs/RELEASING.md` now has the paired Composer's full unit suite run beside this checkout (`DLUX_CHECKOUT`) after `scaffold_alignment.py`, before a paired beta is tagged. Composer's CI skips its scaffold comparisons without a DjangoLux checkout, so two real scaffold drifts (maintenance CSP, `ADMIN_PASS` default) went unseen until Composer 1.12.0b1. This mirrors step 5 of Composer's `docs/RELEASING.md`.
 
 ## v1.17.0
 

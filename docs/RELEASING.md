@@ -82,6 +82,22 @@ nothing from the paired Composer's `check --fix`:
 python ../../app-composer/<checkout>/scripts/scaffold_alignment.py --dlux . --dlux-python .venv/bin/python
 ```
 
+Then run the paired Composer's whole unit suite with this checkout beside it. CI
+runs Composer's suite without a DjangoLux checkout and skips the scaffold
+comparisons, so they are only exercised here. `DLUX_CHECKOUT` names the checkout,
+and the interpreter needs `PyYAML`, `packaging` and `cryptography` (this
+checkout's `.venv` has them):
+
+```sh
+cd ../../app-composer/<checkout>
+DLUX_CHECKOUT=../../pkg-django-lux/<this checkout> \
+    ../../pkg-django-lux/<this checkout>/.venv/bin/python -m unittest discover -s tests
+```
+
+It must pass with no failures; skips are only those that need `pwsh` or root.
+This is the same gate as step 5 of Composer's `docs/RELEASING.md`, from the other
+side.
+
 Pushing the tag triggers the pipeline:
 
 1. **classify** — parses the tag, checks it against the manifest version and the
