@@ -848,6 +848,10 @@ class LayoutMixin:
                                 css_class='g-3 mb-3',
                             ),
                             Row(
+                                Div(Field('public_root_modal_size'), css_class='col'),
+                                css_class='g-3 mb-3',
+                            ),
+                            Row(
                                 build_settings_toggle_field(self, 'show_titlebar_on_public', css_class='col-lg-6'),
                                 build_settings_toggle_field(self, 'show_sidebar_on_public', css_class='col-lg-6'),
                                 css_class='g-3 mb-3',

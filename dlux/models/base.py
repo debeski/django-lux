@@ -193,6 +193,8 @@ class SingletonModel(models.Model):
                     obj.public_root_title = str(config.get('public_root_title') or '').strip()
                 if hasattr(obj, 'public_root_meta_description') and 'public_root_meta_description' in config:
                     obj.public_root_meta_description = str(config.get('public_root_meta_description') or '').strip()
+                if hasattr(obj, 'public_root_modal_size') and 'public_root_modal_size' in config:
+                    obj.public_root_modal_size = str(config.get('public_root_modal_size') or '').strip()
                 if hasattr(obj, 'show_titlebar_on_public') and 'show_titlebar_on_public' in config:
                     obj.show_titlebar_on_public = bool(config.get('show_titlebar_on_public'))
                 if hasattr(obj, 'show_sidebar_on_public') and 'show_sidebar_on_public' in config:

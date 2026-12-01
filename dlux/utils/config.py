@@ -392,6 +392,7 @@ def build_config_groups(config, current_language=None):
             'public_root_theme': config.get('public_root_theme', '') or '',
             'public_root_title': config.get('public_root_title', '') or '',
             'public_root_meta_description': config.get('public_root_meta_description', '') or '',
+            'public_root_modal_size': config.get('public_root_modal_size', DEFAULT_MODAL_SIZE) or DEFAULT_MODAL_SIZE,
             'show_titlebar_on_public': bool(config.get('show_titlebar_on_public', False)),
             'show_sidebar_on_public': bool(config.get('show_sidebar_on_public', False)),
         },
@@ -680,7 +681,7 @@ def expand_system_config_groups(config):
         for legacy_key in (
             'public_root', 'public_root_split_enabled', 'public_root_url',
             'public_root_theme', 'public_root_title', 'public_root_meta_description',
-            'show_titlebar_on_public', 'show_sidebar_on_public',
+            'public_root_modal_size', 'show_titlebar_on_public', 'show_sidebar_on_public',
         ):
             if legacy_key in expanded:
                 legacy_homepage[legacy_key] = expanded[legacy_key]
@@ -1240,6 +1241,8 @@ def _build_system_config():
             db_config['public_root_meta_description'] = str(
                 sys_settings.public_root_meta_description or ''
             ).strip()
+        if str(getattr(sys_settings, 'public_root_modal_size', '') or '').strip() not in ('', DEFAULT_MODAL_SIZE):
+            db_config['public_root_modal_size'] = str(sys_settings.public_root_modal_size).strip()
         # show_titlebar_on_public supersedes the legacy titlebar-owned hide flag.
         # When the new key is unset on an upgraded install, derive it (inverted)
         # from titlebar_config.hide_on_public_unauthenticated_index.

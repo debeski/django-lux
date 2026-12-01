@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **Public Modal (1.18 feature)**: new optional include `dlux/public/modal.html` and deferred script `dlux/public/js/public_modal.js` for pages on `dlux/public_base.html`. Links marked `data-dlux-public-modal` fetch their page, parse it with `DOMParser` and show its `data-dlux-public-modal-body` fragment in a native `<dialog>`: `pushState` on open, Back closes, a direct visit renders the full page, focus is trapped and returns to the link, the title (`data-dlux-public-modal-title`) is announced, and any failure falls back to plain navigation. Fetched markup loses scripts, inline styles, event handlers and `javascript:` URLs; forms inside submit as full pages. Runs under `script-src 'self'; style-src 'self'` with no globals or inline code. Width from the new public page setting **Public modal size** (`homepage_config.public.modal_size`, legacy `public_root_modal_size`; `compact`/`standard`/`wide`, the staff modal's widths from 1200px, full screen on phones), stored in the existing JSON fields, so no migration.
+
 ## v1.17.0
 
 - **Stable 1.17.0 (fix line, security)**: Promote the published and accepted 1.17.0b3, which includes 1.17.0b1 and b2. Every finding of break-it rounds 1 and 2 and the 1.16 line's known bugs are fixed: stored HTML/SVG uploads never run as the site (`/media/` served with `nosniff`, a sandboxing CSP and `attachment`), wrong two-factor codes and Unicode look-alike usernames are counted, a limited admin cannot change a more powerful user, pdf.js is 6.5.438 (CVE-2024-4367), staff screens run under `style-src 'self'`, a database outage or restore answers with a 503 page, a broken runtime pointer recovers, and backups clean up and retry. New projects get a nonce-only script policy, no default admin password, a random `POSTGRES_PASSWORD` and wrapper 8. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release. No changes from the beta.

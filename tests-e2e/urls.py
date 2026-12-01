@@ -55,7 +55,39 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), path('', include('dlux.urls'))]
+# Public pages on dlux/public_base.html under the strict public policy
+# (`script-src 'self'; style-src 'self'`, no nonce), for the public modal.
+from csp.constants import SELF  # noqa: E402
+from csp.decorators import csp_replace  # noqa: E402
+
+PUBLIC_POLICY = {'script-src': [SELF], 'style-src': [SELF]}
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_list(request):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_list.html', {'items': [1, 2, 3]})
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_item(request, item):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_item.html', {'item': item, 'next': item % 3 + 1})
+
+
+def public_language(request, code):
+    from django.shortcuts import redirect
+    request.session['lang'] = code
+    return redirect('/e2e-public/')
+
+
+urlpatterns = [
+    path('e2e-project-scripts/', project_scripts),
+    path('e2e-public/', public_list),
+    path('e2e-public/item/<int:item>/', public_item),
+    path('e2e-public/lang/<str:code>/', public_language),
+    path('', include('dlux.urls')),
+]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

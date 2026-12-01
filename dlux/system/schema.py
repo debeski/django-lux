@@ -201,6 +201,7 @@ SYSTEM_SETTING_GROUPS = (
             _field('public_root', 'public_root_theme', default='', widget='choice', legacy_flat=True),
             _field('public_root', 'public_root_title', default='', widget='text', legacy_flat=True),
             _field('public_root', 'public_root_meta_description', default='', widget='text', legacy_flat=True),
+            _field('public_root', 'public_root_modal_size', default='standard', widget='choice', legacy_flat=True),
             _field('public_root', 'show_titlebar_on_public', field_type='bool', default=False, widget='switch', legacy_flat=True),
             _field('public_root', 'show_sidebar_on_public', field_type='bool', default=False, widget='switch', legacy_flat=True),
         ),

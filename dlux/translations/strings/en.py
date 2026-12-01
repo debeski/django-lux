@@ -614,6 +614,8 @@ STRINGS = {
     'help_sys_public_root_title': 'Optional browser/tab title shown to anonymous visitors on the public page. Leave blank to use the system name.',
     'form_sys_public_root_meta_description': 'Public page meta description',
     'help_sys_public_root_meta_description': 'Optional meta description tag emitted on the public page for search engines and link previews.',
+    'form_sys_public_root_modal_size': 'Public modal size',
+    'help_sys_public_root_modal_size': 'Width of the public modal on wide screens. Phones always show it full screen.',
     'form_sys_show_titlebar_on_public': 'Show titlebar on public page',
     'help_sys_show_titlebar_on_public': 'Show the titlebar to anonymous visitors on the public page. Hidden by default.',
     'form_sys_show_sidebar_on_public': 'Show sidebar on public page',
@@ -1102,6 +1104,7 @@ STRINGS = {
     'label_systemsettings_public_root_theme': 'Public page theme',
     'label_systemsettings_public_root_title': 'Public page title',
     'label_systemsettings_public_root_meta_description': 'Public page meta description',
+    'label_systemsettings_public_root_modal_size': 'Public modal size',
     'label_systemsettings_show_titlebar_on_public': 'Show titlebar on public page',
     'label_systemsettings_show_sidebar_on_public': 'Show sidebar on public page',
     'form_sys_public_registration': 'Enable Public Registration',
@@ -2876,4 +2879,6 @@ STRINGS = {
     'personal_columns_expired': 'This table control expired. Reload the table and try again.',
     'personal_columns_invalid': 'Choose available columns and keep at least one column visible.',
     'public_skip_to_content': 'Skip to content',
+    'public_modal_close': 'Close',
+    'public_modal_loading': 'Loading…',
 }

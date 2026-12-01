@@ -1942,7 +1942,7 @@ class DluxDefaultRouteTests(SimpleTestCase):
             {
                 'home_url', 'allow_user_home_url', 'public_root',
                 'public_root_split_enabled', 'public_root_url', 'public_root_theme',
-                'public_root_title', 'public_root_meta_description',
+                'public_root_title', 'public_root_meta_description', 'public_root_modal_size',
                 'show_sidebar_on_public', 'show_titlebar_on_public', 'homepage_config',
             },
             steps[SETUP_STEP_HOMEPAGE],
@@ -2160,6 +2160,7 @@ class DluxDefaultRouteTests(SimpleTestCase):
                 'public_root_theme': 'dark',
                 'public_root_title': 'Welcome',
                 'public_root_meta_description': 'Hello there',
+                'public_root_modal_size': 'wide',
                 'show_titlebar_on_public': 'on',
                 'show_sidebar_on_public': 'on',
                 'sidebar_config': '{"entries":[]}',
@@ -2177,6 +2178,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         self.assertEqual(saved.public_root_theme, 'dark')
         self.assertEqual(saved.public_root_title, 'Welcome')
         self.assertEqual(saved.public_root_meta_description, 'Hello there')
+        self.assertEqual(saved.public_root_modal_size, 'wide')
+        self.assertEqual(saved.homepage_config['public']['modal_size'], 'wide')
         self.assertTrue(saved.show_titlebar_on_public)
         self.assertTrue(saved.show_sidebar_on_public)
         # R2-036: its toggle is disabled (never posted) while registration is off.
@@ -3839,7 +3842,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         # The table inspector uses the shared icon picker's ignored scratch field.
         self.assertEqual(len(re.findall(r'name=[\"\']table_builder_entry_icon[\"\']', html)), 1)
         # Background OCR adds four persisted controls and its model selector.
-        self.assertLess(len(re.findall(r'\sname=', html)), 321)
+        # The public modal size selector adds three radios.
+        self.assertLess(len(re.findall(r'\sname=', html)), 324)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'

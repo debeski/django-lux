@@ -416,6 +416,11 @@ def _normalize_bounded_text(value, max_length):
     return text
 
 
+def _normalize_public_modal_size(value):
+    size = '' if value is None else str(value).strip()
+    return size if size in MODAL_SIZE_VALUES else DEFAULT_MODAL_SIZE
+
+
 def normalize_public_root_config(value):
     cfg = value if isinstance(value, dict) else {}
     # Migrate the legacy titlebar-owned hide flag into the centralized show
@@ -437,6 +442,7 @@ def normalize_public_root_config(value):
         'public_root_meta_description': _normalize_bounded_text(
             cfg.get('public_root_meta_description'), PUBLIC_ROOT_META_DESCRIPTION_MAX_LENGTH
         ),
+        'public_root_modal_size': _normalize_public_modal_size(cfg.get('public_root_modal_size')),
         'show_titlebar_on_public': show_titlebar,
         'show_sidebar_on_public': _to_bool(cfg.get('show_sidebar_on_public', False), False),
     }
@@ -493,6 +499,9 @@ def normalize_homepage_config(value):
                 ),
                 PUBLIC_ROOT_META_DESCRIPTION_MAX_LENGTH,
             ),
+            'modal_size': _normalize_public_modal_size(
+                public.get('modal_size', config.get('public_root_modal_size', legacy_public['public_root_modal_size']))
+            ),
             'show_titlebar': _to_bool(
                 public.get(
                     'show_titlebar',
@@ -524,6 +533,7 @@ def homepage_config_legacy_values(value):
             'public_root_theme': public['theme'],
             'public_root_title': public['title'],
             'public_root_meta_description': public['meta_description'],
+            'public_root_modal_size': public['modal_size'],
             'show_titlebar_on_public': public['show_titlebar'],
             'show_sidebar_on_public': public['show_sidebar'],
         }),

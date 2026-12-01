@@ -769,6 +769,7 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'public_root_theme',
     'public_root_title',
     'public_root_meta_description',
+    'public_root_modal_size',
     'show_titlebar_on_public',
     'show_sidebar_on_public',
     'public_registration_enabled',

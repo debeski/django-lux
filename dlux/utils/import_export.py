@@ -283,7 +283,7 @@ def normalize_system_settings_import_payload(payload):
         public_keys = {
             'public_root', 'public_root_split_enabled', 'public_root_url',
             'public_root_theme', 'public_root_title', 'public_root_meta_description',
-            'show_titlebar_on_public', 'show_sidebar_on_public',
+            'public_root_modal_size', 'show_titlebar_on_public', 'show_sidebar_on_public',
         }
         allowed_legacy_keys = set(original_keys)
         if 'public_root_config' in original_keys:

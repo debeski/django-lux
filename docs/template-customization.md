@@ -186,6 +186,76 @@ policy allows without a nonce:
 The shell does not decide who may see a page: the project's view does. The public
 page's **Enabled** switch governs DjangoLux's own public homepage route only.
 
+### Public modal
+
+A page on `dlux/public_base.html` can open its items in a modal over the list
+instead of on their own page, so a visitor keeps their place and filters. The staff
+dynamic modal needs `dlux/base.html`; this one needs only the public shell and runs
+under the same `script-src 'self'; style-src 'self'` policy.
+
+1. Include `dlux/public/modal.html` once in the list page's `scripts` block. It adds
+   a native `<dialog>` with its close and loading labels rendered in the visitor's
+   language, and the deferred same-origin script `dlux/public/js/public_modal.js`.
+2. Mark each link that should open in the modal with `data-dlux-public-modal`. It
+   stays a plain link, so it still works without JavaScript and for crawlers.
+3. Mark the item page's content with `data-dlux-public-modal-body`, and optionally its
+   heading with `data-dlux-public-modal-title`. The same view serves the full page
+   and the modal.
+
+```django
+{# catalogue/list.html #}
+{% block content %}
+  <a href="{% url 'catalogue:service' service.slug %}" data-dlux-public-modal>{{ service.name }}</a>
+{% endblock %}
+{% block scripts %}{% include "dlux/public/modal.html" %}{% endblock %}
+
+{# catalogue/service.html #}
+{% block content %}
+  <article data-dlux-public-modal-body>
+    <h1 data-dlux-public-modal-title>{{ service.name }}</h1>
+    ...
+  </article>
+{% endblock %}
+```
+
+How it behaves:
+
+- **Opening:** a marked same-origin link fetches its page (a plain GET with the
+  visitor's cookies, `Accept: text/html`), parses it with `DOMParser`, and shows the
+  marked fragment. The heading comes from `data-dlux-public-modal-title`, else the
+  fragment's first `<h1>`, else the page's `<title>`; it moves into the modal's
+  header and is focused, so screen readers announce it.
+- **Address bar:** opening pushes the item's URL, so the link can be shared and
+  bookmarked. Back closes the modal, Forward reopens it, and a direct visit renders
+  the full page. Marked links inside the modal open in the same modal, each as a new
+  history entry; closing goes back past all of them to the list.
+- **Closing:** the close button, Escape, or a click on the backdrop. Focus returns to
+  the link that opened it.
+- **Fallback:** a modified click (new tab, new window), a link to another origin, a
+  failed request, a non-HTML answer or a page without the fragment all navigate
+  normally. Browsers without `<dialog>`, `fetch` or `DOMParser` get plain links.
+- **Fetched markup:** scripts, `<style>`, `<link>`, `<meta>`, `<base>`, inline
+  `style` attributes, event handlers and `javascript:` URLs are dropped before the
+  fragment is shown. Nothing in the fragment runs, so a fragment that needs its own
+  script is not a fit for the modal. The item page is served under the same policy,
+  so it carries no inline style either: the browser parses fetched markup under the
+  list page's policy and reports any `style=""` it meets, as it would on the item
+  page itself.
+- **Forms:** a form inside the modal submits as a full page, like any form on the
+  item page; rate limits such as `public_form_limit` apply unchanged. Unmarked links
+  navigate the whole page.
+- **Width:** **Public modal size** in the public page settings (`compact`,
+  `standard` or `wide`). From 1200px the modal takes the staff dynamic modal's widths
+  (800px, 1140px, up to 1480px); from 576px it is a centred sheet; on phones it fills
+  the screen.
+- **Look:** the public theme's tokens (`--body`, `--title`, `--hbody`, `--htitle`,
+  `--primal`) and logical properties, so it follows the theme and mirrors in RTL.
+
+Each open is a GET to the item's view, so a project that rate-limits GETs counts it.
+Fetch Metadata sees a same-origin `cors`-mode request (`Sec-Fetch-Site: same-origin`,
+`Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty`); a resource-isolation policy that
+admits only navigations must allow that for the item views.
+
 Use logical CSS properties and framework classes so layout mirrors in RTL. In
 particular, do not position title actions, back links, or rails with physical
 left/right assumptions. See [Translations](translation-guide.md) for validation.

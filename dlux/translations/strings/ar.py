@@ -611,6 +611,8 @@ STRINGS = {
     'help_sys_public_root_title': 'عنوان صفحة اختياري يظهر للزوار غير المسجّلين على الصفحة العامة. اتركه فارغاً لاستخدام اسم النظام.',
     'form_sys_public_root_meta_description': 'وصف ميتا للصفحة العامة',
     'help_sys_public_root_meta_description': 'وصف ميتا اختياري يُضاف على الصفحة العامة لمحركات البحث ومعاينات الروابط.',
+    'form_sys_public_root_modal_size': 'حجم النافذة العامة',
+    'help_sys_public_root_modal_size': 'عرض النافذة العامة على الشاشات الواسعة. تظهر دائماً بملء الشاشة على الهواتف.',
     'form_sys_show_titlebar_on_public': 'إظهار الشريط العلوي في الصفحة العامة',
     'help_sys_show_titlebar_on_public': 'إظهار الشريط العلوي للزوار غير المسجّلين على الصفحة العامة. مخفي افتراضياً.',
     'form_sys_show_sidebar_on_public': 'إظهار الشريط الجانبي في الصفحة العامة',
@@ -1099,6 +1101,7 @@ STRINGS = {
     'label_systemsettings_public_root_theme': 'سمة الصفحة العامة',
     'label_systemsettings_public_root_title': 'عنوان الصفحة العامة',
     'label_systemsettings_public_root_meta_description': 'وصف ميتا للصفحة العامة',
+    'label_systemsettings_public_root_modal_size': 'حجم النافذة العامة',
     'label_systemsettings_show_titlebar_on_public': 'إظهار الشريط العلوي في الصفحة العامة',
     'label_systemsettings_show_sidebar_on_public': 'إظهار الشريط الجانبي في الصفحة العامة',
     'form_sys_public_registration': 'تفعيل التسجيل العام',
@@ -2876,4 +2879,6 @@ STRINGS = {
     'personal_columns_expired': 'انتهت صلاحية هذا الخيار. أعد تحميل الجدول وحاول مجدداً.',
     'personal_columns_invalid': 'اختر من الأعمدة المتاحة وأبقِ عموداً واحداً ظاهراً على الأقل.',
     'public_skip_to_content': 'انتقل إلى المحتوى',
+    'public_modal_close': 'إغلاق',
+    'public_modal_loading': 'جارٍ التحميل…',
 }

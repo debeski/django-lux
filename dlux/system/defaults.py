@@ -114,6 +114,7 @@ def default_public_root_config():
         'public_root_theme': '',
         'public_root_title': '',
         'public_root_meta_description': '',
+        'public_root_modal_size': DEFAULT_MODAL_SIZE,
         'show_titlebar_on_public': False,
         'show_sidebar_on_public': False,
     }
@@ -130,6 +131,7 @@ def default_homepage_config():
             'theme': '',
             'title': '',
             'meta_description': '',
+            'modal_size': DEFAULT_MODAL_SIZE,
             'show_titlebar': False,
             'show_sidebar': False,
         },

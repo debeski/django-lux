@@ -147,7 +147,7 @@ def build_change_set(current_settings, incoming_settings, source=None):
             if field in {
                 'home_url', 'public_root', 'public_root_split_enabled',
                 'public_root_url', 'public_root_theme', 'public_root_title',
-                'public_root_meta_description', 'show_titlebar_on_public',
+                'public_root_meta_description', 'public_root_modal_size', 'show_titlebar_on_public',
                 'show_sidebar_on_public',
             } and 'homepage_config' in incoming_settings:
                 continue

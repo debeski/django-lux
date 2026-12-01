@@ -100,3 +100,145 @@
     color: var(--on-primal, #fff) !important;
     background-color: var(--primal, #475569) !important;
 }
+
+/* Public modal (dlux/public/modal.html, public_modal.js). A native dialog in the
+   public theme's colours. Phones get it full screen; from 576px it is a centred
+   sheet; from 1200px its width follows the public page's modal size, with the
+   staff dynamic modal's widths (compact 800px, standard 1140px, wide up to 1480px). */
+html.dlux-public-modal-open {
+    overflow: hidden;
+}
+
+.dlux-public-modal {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--body, #f8fafc);
+    color: var(--title, #334155);
+    font-family: inherit;
+}
+
+.dlux-public-modal[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.dlux-public-modal::backdrop {
+    background: rgb(15 23 42 / 0.55);
+}
+
+.dlux-public-modal__header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    background: var(--hbody, #f1f5f9);
+    border-block-end: 1px solid color-mix(in srgb, var(--htitle, #64748b) 25%, transparent);
+}
+
+.dlux-public-modal__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--title, #334155);
+}
+
+.dlux-public-modal__title:focus {
+    outline: none;
+}
+
+.dlux-public-modal__title:focus-visible {
+    outline: 2px solid var(--primal, #475569);
+    outline-offset: 2px;
+}
+
+.dlux-public-modal__close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--title, #334155);
+}
+
+.dlux-public-modal__close:hover {
+    background: color-mix(in srgb, var(--primal, #475569) 12%, transparent);
+}
+
+.dlux-public-modal__close:focus-visible {
+    outline: 2px solid var(--primal, #475569);
+    outline-offset: 2px;
+}
+
+.dlux-public-modal__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+    overscroll-behavior: contain;
+}
+
+.dlux-public-modal__loading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--htitle, #64748b);
+}
+
+@media (min-width: 576px) {
+    .dlux-public-modal {
+        width: calc(100% - 2rem);
+        height: fit-content;
+        max-height: calc(100% - 3.5rem);
+        margin: auto;
+        border: 1px solid color-mix(in srgb, var(--htitle, #64748b) 25%, transparent);
+        border-radius: 0.5rem;
+        box-shadow: 0 1rem 3rem rgb(15 23 42 / 0.25);
+        overflow: hidden;
+    }
+
+    .dlux-public-modal__body {
+        padding: 1.25rem 1.5rem;
+    }
+}
+
+@media (min-width: 1200px) {
+    .dlux-public-modal,
+    .dlux-public-modal[data-dlux-public-modal-size="standard"] {
+        max-width: 1140px;
+    }
+
+    .dlux-public-modal[data-dlux-public-modal-size="compact"] {
+        max-width: 800px;
+    }
+
+    .dlux-public-modal[data-dlux-public-modal-size="wide"] {
+        max-width: min(96vw, 1480px);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .dlux-public-modal[open] {
+        animation: dlux-public-modal-in 0.15s ease-out;
+    }
+}
+
+@keyframes dlux-public-modal-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+}

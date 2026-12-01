@@ -123,6 +123,10 @@ tags and helpers are in the [Reference](reference.md).
 - **Thin public shell:** `dlux/public_base.html` for citizen-facing pages under a
   strict content security policy, driven by the public page settings. See
   [Template Customization](template-customization.md#public-page-and-layout-behavior).
+- **Public modal:** `dlux/public/modal.html` opens marked links on public-shell pages
+  in a dialog over the list, with the address bar following and Back closing it,
+  under the same strict policy. See
+  [Template Customization](template-customization.md#public-modal).
 - **Adding a system setting:** the procedure for framework contributors. See
   [Adding System Settings](adding-system-settings.md).
 - **Upgrading:** removed and deprecated APIs with their removal targets. See

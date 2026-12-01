@@ -1922,7 +1922,7 @@
                 applyTranslationOverridesToMatrix(form, translationOverrides);
             }
 
-        ['home_url', 'public_root_url', 'default_language', 'default_theme', 'default_table_density', 'row_actions_style', 'default_form_density', 'default_modal_size', 'public_root_theme', 'public_root_title', 'public_root_meta_description'].forEach((name) => {
+        ['home_url', 'public_root_url', 'default_language', 'default_theme', 'default_table_density', 'row_actions_style', 'default_form_density', 'default_modal_size', 'public_root_theme', 'public_root_title', 'public_root_meta_description', 'public_root_modal_size'].forEach((name) => {
             if (Object.prototype.hasOwnProperty.call(settings, name)) {
                 setNamedFieldValue(form, name, settings[name]);
                 getNamedFieldInputs(form, name).forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));

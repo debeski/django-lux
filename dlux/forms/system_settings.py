@@ -913,6 +913,11 @@ class SystemSettingsForm(
         max_length=PUBLIC_ROOT_META_DESCRIPTION_MAX_LENGTH,
         widget=forms.Textarea(attrs={'class': 'form-control glass-input', 'dir': 'auto', 'rows': 2}),
     )
+    public_root_modal_size = forms.ChoiceField(
+        required=False,
+        choices=MODAL_SIZE_CHOICES,
+        widget=forms.HiddenInput(),
+    )
     show_titlebar_on_public = forms.BooleanField(
         required=False,
         initial=False,
@@ -1028,6 +1033,7 @@ class SystemSettingsForm(
             'public_root_theme',
             'public_root_title',
             'public_root_meta_description',
+            'public_root_modal_size',
             'show_titlebar_on_public',
             'show_sidebar_on_public',
             'public_registration_enabled',
@@ -1217,6 +1223,16 @@ class SystemSettingsForm(
         self.fields['public_root_meta_description'].help_text = s.get(
             'help_sys_public_root_meta_description',
             'Optional meta description tag emitted on the public page for search engines and link previews.',
+        )
+        self.fields['public_root_modal_size'].label = s.get('form_sys_public_root_modal_size', 'Public modal size')
+        self.fields['public_root_modal_size'].help_text = s.get(
+            'help_sys_public_root_modal_size',
+            'Width of the public modal on wide screens. Phones always show it full screen.',
+        )
+        self.fields['public_root_modal_size'].choices = (
+            ('compact', s.get('modal_size_compact', 'Compact')),
+            (DEFAULT_MODAL_SIZE, s.get('modal_size_standard', 'Standard')),
+            ('wide', s.get('modal_size_wide', 'Wide')),
         )
         self.fields['show_titlebar_on_public'].label = s.get(
             'form_sys_show_titlebar_on_public', 'Show titlebar on public page'
@@ -2402,6 +2418,26 @@ class SystemSettingsForm(
             ),
         )
         _bind_choice_selector_widget(
+            self.fields['public_root_modal_size'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    'compact': {
+                        'icon': 'bi-aspect-ratio',
+                        'description': s.get('modal_size_compact_desc', 'A narrower dialog for short forms.'),
+                    },
+                    'standard': {
+                        'icon': 'bi-window',
+                        'description': s.get('modal_size_standard_desc', 'The default extra-large dialog width.'),
+                    },
+                    'wide': {
+                        'icon': 'bi-arrows-angle-expand',
+                        'description': s.get('modal_size_wide_desc', 'An extra-wide dialog for dense content.'),
+                    },
+                },
+            ),
+        )
+        _bind_choice_selector_widget(
             self.fields['default_modal_size'],
             DluxChoiceSelectorWidget(
                 variant='toggle',
@@ -3140,6 +3176,7 @@ class SystemSettingsForm(
                 'public_root_theme': public_homepage['theme'],
                 'public_root_title': public_homepage['title'],
                 'public_root_meta_description': public_homepage['meta_description'],
+                'public_root_modal_size': public_homepage['modal_size'],
                 'show_titlebar_on_public': public_homepage['show_titlebar'],
                 'show_sidebar_on_public': public_homepage['show_sidebar'],
             },
@@ -4090,6 +4127,7 @@ class SystemSettingsForm(
             cleaned['public_root_theme'] = public['theme']
             cleaned['public_root_title'] = public['title']
             cleaned['public_root_meta_description'] = public['meta_description']
+            cleaned['public_root_modal_size'] = public['modal_size']
             cleaned['show_titlebar_on_public'] = bool(public['show_titlebar'])
             cleaned['show_sidebar_on_public'] = bool(public['show_sidebar'])
 
@@ -4253,6 +4291,7 @@ class SystemSettingsForm(
                 'theme': public_root_config.get('public_root_theme', ''),
                 'title': public_root_config.get('public_root_title', ''),
                 'meta_description': public_root_config.get('public_root_meta_description', ''),
+                'modal_size': public_root_config.get('public_root_modal_size', DEFAULT_MODAL_SIZE),
                 'show_titlebar': bool(public_root_config.get('show_titlebar_on_public', False)),
                 'show_sidebar': bool(public_root_config.get('show_sidebar_on_public', False)),
             },
@@ -4689,6 +4728,7 @@ class SystemSettingsForm(
             'public_root_theme': str(public_root_config.get('public_root_theme') or '').strip(),
             'public_root_title': str(public_root_config.get('public_root_title') or '').strip(),
             'public_root_meta_description': str(public_root_config.get('public_root_meta_description') or '').strip(),
+            'public_root_modal_size': public_root_config.get('public_root_modal_size', DEFAULT_MODAL_SIZE),
             'show_titlebar_on_public': bool(public_root_config.get('show_titlebar_on_public', False)),
             'show_sidebar_on_public': bool(public_root_config.get('show_sidebar_on_public', False)),
             'public_registration_enabled': bool(registration_config.get('public_registration_enabled', False)),
