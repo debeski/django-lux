@@ -1678,6 +1678,88 @@ class ActiveRuntimeVersionTests(SimpleTestCase):
 
 
 @override_settings(DLUX_INLINE_UPDATES_ENABLED=True)
+class StackLayoutGateTests(TestCase):
+    """A card image update across a stack-layout change (CRM sales, 2026-11-26).
+
+    A 1.15 app on a schema-4 stack took the 1.16 image; the 1.16 updater lives
+    only in `worker`, which that stack lacked, so the maintenance flag stayed up.
+    """
+
+    def setUp(self):
+        DluxUpdateState.load()
+
+    @staticmethod
+    def _metadata(root, **image):
+        ImageAvailabilityMetadataTests._write_availability(RuntimeStore(root).ensure(), image)
+        return image_update_metadata(RuntimeStore(root))
+
+    def test_an_image_needing_newer_stack_files_is_blocked(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "4"}):
+            metadata = self._metadata(temp_dir, version="1.16.0")
+        self.assertTrue(metadata["available"])
+        self.assertEqual(metadata["blocked_code"], "stack_schema")
+        self.assertEqual(metadata["blocked_params"], {"required": 5, "deployed": 4})
+
+    def test_the_image_label_raises_what_it_needs(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "5"}):
+            metadata = self._metadata(temp_dir, version="1.18.0", stack_schema=6)
+        self.assertEqual(metadata["blocked_params"], {"required": 6, "deployed": 5})
+
+    def test_a_current_stack_is_not_blocked(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "5"}):
+            metadata = self._metadata(temp_dir, version="1.17.1", stack_schema=5)
+        self.assertEqual(metadata["blocked_code"], "")
+        self.assertEqual(metadata["stack_schema_required"], 5)
+        self.assertEqual(metadata["stack_schema_deployed"], 5)
+
+    def test_an_older_image_on_an_old_stack_is_not_blocked(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "4"}):
+            self.assertEqual(self._metadata(temp_dir, version="1.15.5")["blocked_code"], "")
+
+    def test_an_unstamped_stack_is_unknown_not_old(self):
+        environ = {key: value for key, value in os.environ.items() if key != "DLUX_STACK_SCHEMA"}
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, environ, clear=True):
+            metadata = self._metadata(temp_dir, version="1.16.0")
+        self.assertEqual(metadata["blocked_code"], "")
+        self.assertIsNone(metadata["stack_schema_deployed"])
+
+    def test_queueing_a_blocked_image_is_refused_with_composers_sentence(self):
+        with tempfile.TemporaryDirectory() as temp_dir, override_settings(
+            DLUX_UPDATE_RUNTIME_ROOT=temp_dir,
+        ), mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "4"}):
+            UpdateAdmissionTests._write_availability(temp_dir)
+            with self.assertRaises(UpdaterError) as caught:
+                queue_image_update("image-admin")
+        self.assertEqual(
+            str(caught.exception),
+            "This image needs stack schema 5; this deployment's stack files are schema 4. "
+            "Run ./start.sh check --fix on the server first, then update.",
+        )
+        self.assertFalse(DluxImageUpdate.objects.exists())
+
+    def test_the_card_words_the_block(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        script = (root / "static/dlux/system/js/updater.js").read_text(encoding="utf-8")
+        self.assertIn("dlux_update_image_stack_schema", template)
+        for name in ("labelImageStackSchema", "image_update_blocked_code", "stackBlockText(state)"):
+            self.assertIn(name, script)
+
+    def test_the_floor_table_knows_the_current_releases_floor(self):
+        from dlux.contracts.stack import STACK_SCHEMA_FLOORS, required_stack_schema
+
+        manifest = json.loads((Path(__file__).resolve().parents[1] / "release-manifest.json").read_text())
+        floor = int(str(manifest["requires"]["stack_schema"]).lstrip(">="))
+        self.assertEqual(max(schema for _first, schema in STACK_SCHEMA_FLOORS), floor,
+                         "a release raising requires.stack_schema adds a STACK_SCHEMA_FLOORS entry")
+        self.assertEqual(required_stack_schema(manifest["version"]), floor)
+        self.assertIsNone(required_stack_schema("1.15.5"))
+        self.assertIsNone(required_stack_schema("not-a-version", "x"))
+        self.assertEqual(required_stack_schema("v1.16.0b1"), 5)
+        self.assertEqual(required_stack_schema(None, "6"), 6)
+
+
+@override_settings(DLUX_INLINE_UPDATES_ENABLED=True)
 class UpdateAdmissionTests(TestCase):
     @staticmethod
     def _write_availability(root):

@@ -89,6 +89,10 @@ def card_state(request):
     state["image_update_baked_dlux"] = image_metadata.get("baked_dlux", "")
     state["image_update_reason"] = image_metadata["reason"]
     state["image_update_manifest"] = image_metadata["manifest"]
+    # An image that needs newer stack files than the deployment has is shown,
+    # not offered; the card words the code and its values.
+    state["image_update_blocked_code"] = image_metadata.get("blocked_code", "")
+    state["image_update_blocked_params"] = image_metadata.get("blocked_params", {})
     # Application-image facts for the Updates card (app version, running/published
     # digest, last update + registry check time).
     state["image"] = image_status_summary()

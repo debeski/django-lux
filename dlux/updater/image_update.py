@@ -175,6 +175,47 @@ def _display_version(value):
     return version if version.lower().startswith("v") else f"v{version}"
 
 
+_NO_STACK_BLOCK = {
+    "stack_schema_required": None,
+    "stack_schema_deployed": None,
+    "blocked_code": "",
+    "blocked_params": {},
+}
+
+
+def _stack_block(image, baked):
+    """Whether the candidate image needs newer stack files than this deployment has.
+
+    A 1.15 app on a schema-4 stack took the 1.16 image from the card: the 1.16
+    updater lives only in ``worker``, which that stack did not have, so nothing
+    finished the update or lowered the maintenance flag. The image's needs come
+    from Composer's ``stack_schema`` (its ``org.dlux.stack-schema`` label) and the
+    floor of the DjangoLux release it bakes; the stack's from ``DLUX_STACK_SCHEMA``.
+    Composer's version gate refuses the same deploy, for cards older than this.
+    """
+    from ..contracts.stack import required_stack_schema
+    from .manifest import deployment_stack_schema
+
+    required = required_stack_schema(baked, image.get("stack_schema"))
+    deployed = deployment_stack_schema()
+    result = dict(_NO_STACK_BLOCK, stack_schema_required=required, stack_schema_deployed=deployed)
+    # An unstamped stack is unknown, not old, as the doctor's `stack.schema`
+    # and Composer's `stack-schema` finding read it: not gated.
+    if required and deployed and deployed < required:
+        result["blocked_code"] = "stack_schema"
+        result["blocked_params"] = {"required": required, "deployed": deployed}
+    return result
+
+
+def stack_block_message(params):
+    """The English sentence Composer's version gate uses for the same refusal."""
+    required, deployed = params.get("required"), params.get("deployed")
+    return (
+        f"This image needs stack schema {required}; this deployment's stack files are "
+        f"schema {deployed}. Run ./start.sh check --fix on the server first, then update."
+    )
+
+
 def image_update_metadata(store=None):
     """Normalized metadata for the first available project image update.
 
@@ -193,6 +234,7 @@ def image_update_metadata(store=None):
             "local_build": False,
             "reason": "",
             "manifest": {},
+            **_NO_STACK_BLOCK,
         }
 
     candidates = [
@@ -208,6 +250,7 @@ def image_update_metadata(store=None):
             "local_build": False,
             "reason": "",
             "manifest": {},
+            **_NO_STACK_BLOCK,
         }
 
     selected = next(
@@ -241,6 +284,7 @@ def image_update_metadata(store=None):
         "local_build": not selected.get("local_digest"),
         "reason": "A new application image is available.",
         "manifest": manifest,
+        **_stack_block(selected, baked),
     }
 
 
@@ -474,6 +518,8 @@ def queue_image_update(
     metadata = image_update_metadata()
     if not metadata["available"]:
         raise UpdaterError("No image-level DjangoLux update is available.")
+    if metadata["blocked_code"] == "stack_schema":
+        raise UpdaterError(stack_block_message(metadata["blocked_params"]))
     from django.db import transaction
 
     State = _state_model()

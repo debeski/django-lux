@@ -544,6 +544,25 @@ reconcile rewrites the file with the baked version and the same generation. It i
 a label correction, not a new runtime; without it Composer would call the
 deployment up to date with a release it is not running, and offer no update.
 
+### When the image needs newer stack files
+
+An application image may need stack files newer than the deployment has: an image
+baking DjangoLux 1.16 needs stack schema 5 (the `worker` service), and its updater
+runs only there. What an image needs is the higher of its
+`org.dlux.stack-schema` label (which Composer 1.12.1 or later publishes as the
+availability entry's `stack_schema`) and the stack floor of the DjangoLux release
+it bakes (`dlux.contracts.stack.STACK_SCHEMA_FLOORS`: DjangoLux 1.16 needs 5). What the
+stack has is the `DLUX_STACK_SCHEMA` stamp in the app container's environment.
+
+When the image needs more, the card lists it without the update button and says
+"This image needs stack schema N; this deployment's stack files are schema M. Run
+./start.sh check --fix on the server first, then update." (`get_ui_state()`:
+`image_update_blocked_code: "stack_schema"`, `image_update_blocked_params`
+`required` and `deployed`), and `queue_image_update()` refuses with the same
+sentence. An unstamped stack is not gated, as the doctor's `stack.schema` reads it.
+Composer 1.12.1 or later refuses the same deploy in its version gate, for cards
+that predate this one, unless the deploy is run with `--force`.
+
 ### When the image is below the release floor
 
 A volume release carries only DjangoLux; everything it imports comes from the
