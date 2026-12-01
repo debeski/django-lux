@@ -845,6 +845,31 @@ class DoctorContextProcessorTests(SimpleTestCase):
             self.assertEqual(doctor._check_context_processors(None).status, doctor.ERROR)
 
 
+class StartupContextProcessorWarningTests(SimpleTestCase):
+    """1.17.1: the start-up warning was name-only, so every CRM container warned."""
+
+    def _context_warnings(self, *processors):
+        import warnings
+
+        from django.apps import apps
+
+        with override_settings(TEMPLATES=_templates(*processors)), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            apps.get_app_config('dlux')._validate_configuration()
+        return [str(w.message) for w in caught if 'context_processors' in str(w.message)]
+
+    def test_dlux_context_itself_does_not_warn(self):
+        self.assertEqual(self._context_warnings('dlux.context_processors.dlux_context'), [])
+
+    def test_a_processor_that_calls_dlux_context_does_not_warn(self):
+        self.assertEqual(self._context_warnings('dlux.tests.test_ops_resilience.crm_like_context'), [])
+
+    def test_a_processor_that_does_not_still_warns(self):
+        found = self._context_warnings('dlux.tests.test_ops_resilience.unrelated_context')
+        self.assertEqual(len(found), 1)
+        self.assertIn('dlux.context_processors.dlux_context', found[0])
+
+
 class _Cursor:
     def __init__(self, row):
         self.row = row
