@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **Dark Themes Mute Every Label, Not Just The Ribbon**: `dark`, `neon`, `gothic`, `retro`, `prism` and `aether` set `--bs-secondary-color` (75% of `--title`) on `:root.theme-<slug>` instead of only `.dlux-ribbon-strips`/`.dlux-ribbon-tabs`, so table sort and empty hints, form help, the password rules, file fields and the clipboard action no longer keep Bootstrap's light-mode grey on a dark page; `test_theme_variables` requires the single root declaration and its WCAG AA contrast.
+
 ## v1.17.1b1
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
