@@ -301,9 +301,37 @@ class CacheOutageMiddlewareTests(SimpleTestCase):
         "dlux.tests.test_runtime_resilience._SessionSaveFails",
     ])
     def test_a_middleware_failing_on_the_cache_answers_503(self):
-        with self.assertLogs("django.request", level="ERROR"):
+        with self.assertLogs("django.request", level="ERROR") as django_logs, \
+                self.assertLogs("dlux.cache", level="WARNING") as logs:
             response = Client(raise_request_exception=False).get("/fine/")
         self.assertEqual(response.status_code, 503)
+        self.assertEqual(django_logs.output, ["ERROR:django.request:Service Unavailable: /fine/"])
+        self.assertIsNone(django_logs.records[0].exc_info, "no 'Internal Server Error' traceback")
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("GET /fine/ failed because the cache did not answer", logs.output[0])
+        self.assertIsNone(logs.records[0].exc_info, "one line, no traceback")
+
+    @override_settings(MIDDLEWARE=["dlux.tests.test_runtime_resilience._SessionSaveFails"])
+    def test_without_the_middleware_the_500_is_still_logged(self):
+        with self.assertLogs("django.request", level="ERROR"):
+            response = Client(raise_request_exception=False).get("/fine/")
+        self.assertEqual(response.status_code, 500)
+
+    def test_other_errors_in_django_request_are_kept(self):
+        import logging
+
+        from dlux.cache_outage import CacheOutageLogFilter
+
+        request = Client().get("/fine/").wsgi_request
+        request._dlux_cache_outage = request._dlux_cache_outage_guarded = True
+        try:
+            raise ValueError("boom")
+        except ValueError:
+            import sys
+
+            record = logging.LogRecord("django.request", logging.ERROR, __file__, 1, "x", (), sys.exc_info())
+        record.request = request
+        self.assertTrue(CacheOutageLogFilter().filter(record))
 
     def test_ajax_gets_json(self):
         with self.assertLogs("dlux.cache", level="WARNING"):
