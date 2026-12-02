@@ -16,6 +16,9 @@
 /* Built on Prism's coverage map, but pushed into animated, agnostic surface design */
 
 :root.theme-aether {
+    /* Bootstrap leaves its muted text colour at the light-mode grey; every muted
+       label (ribbon, table hints, form help) takes a muted title colour instead. */
+    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
     /* Core Palette - agnostic dark glass with spectral seams */
     --aether-void: #0d1116;
     --aether-graphite: #121821;
@@ -1490,13 +1493,6 @@
     border-color: rgba(248, 113, 113, 0.24);
     background:
         linear-gradient(145deg, rgba(220, 53, 69, 0.12), rgba(255, 255, 255, 0.016));
-}
-
-/* Bootstrap's muted --bs-secondary-color stays at the light-mode grey under a
-   light data-bs-theme, so every muted label (ribbon, table hints, form help,
-   password rules) takes a muted form of the theme's title colour instead. */
-:root.theme-aether {
-    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
 }
 
 /* The active segment is painted with --primal, which

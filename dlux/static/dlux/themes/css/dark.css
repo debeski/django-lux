@@ -87,6 +87,9 @@
 
 /* --- Dark Theme (Modern) --- */
 :root.theme-dark {
+    /* Bootstrap leaves its muted text colour at the light-mode grey; every muted
+       label (ribbon, table hints, form help) takes a muted title colour instead. */
+    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
     --title: #e9ecef;
     --body: #121212;
     --htitle: #f8f9fa;
@@ -1847,13 +1850,6 @@ html[dir="rtl"] :root.theme-dark .activity-timeline {
     background: rgba(255, 193, 7, 0.18);
     color: #ffe69c;
     border-color: rgba(255, 193, 7, 0.22);
-}
-
-/* Bootstrap's muted --bs-secondary-color stays at the light-mode grey under a
-   light data-bs-theme, so every muted label (ribbon, table hints, form help,
-   password rules) takes a muted form of the theme's title colour instead. */
-:root.theme-dark {
-    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
 }
 
 /* The active segment is painted with --primal, which
