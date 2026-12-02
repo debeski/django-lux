@@ -454,18 +454,36 @@ def _calls_dlux_context(path):
     return code is not None and 'dlux_context' in code.co_names
 
 
+DLUX_CONTEXT_PROCESSOR = 'dlux.context_processors.dlux_context'
+
+
+def find_dlux_context_processor():
+    """The configured context processor that supplies DjangoLux's template keys.
+
+    ``DLUX_CONTEXT_PROCESSOR`` itself when ``TEMPLATES`` lists it, else the first
+    listed processor that calls ``dlux_context``, else ``None``. Shared by this
+    check and the start-up warning in ``dlux.apps``.
+    """
+    listed = []
+    try:
+        for template in getattr(settings, 'TEMPLATES', []) or []:
+            processors = (template.get('OPTIONS') or {}).get('context_processors') or []
+            if DLUX_CONTEXT_PROCESSOR in processors:
+                return DLUX_CONTEXT_PROCESSOR
+            listed.extend(processors)
+    except (AttributeError, TypeError):
+        return None
+    return next((path for path in listed if _calls_dlux_context(path)), None)
+
+
 @check('settings.context_processors', 'settings', 'dlux context processor is wired')
 def _check_context_processors(ctx):
-    target = 'dlux.context_processors.dlux_context'
-    listed = []
-    for template in getattr(settings, 'TEMPLATES', []) or []:
-        processors = (template.get('OPTIONS') or {}).get('context_processors') or []
-        if target in processors:
-            return ok(f"'{target}' is configured.")
-        listed.extend(processors)
-    for path in listed:
-        if _calls_dlux_context(path):
-            return ok(f"'{path}' is configured and calls '{target}'.")
+    target = DLUX_CONTEXT_PROCESSOR
+    found = find_dlux_context_processor()
+    if found == target:
+        return ok(f"'{target}' is configured.")
+    if found:
+        return ok(f"'{found}' is configured and calls '{target}'.")
     return fail(f"'{target}' is missing; dlux templates will render without branding or navigation.",
                 SETTINGS_HELPER_REMEDY)
 

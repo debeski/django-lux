@@ -27,6 +27,35 @@ def _mark_outage(sender, request=None, **kwargs):
 got_request_exception.connect(_mark_outage, dispatch_uid="dlux.cache_outage.mark_outage")
 
 
+def _log_outage(request, exception):
+    logger.warning("%s %s failed because the cache did not answer: %s", request.method, request.path, exception)
+
+
+class CacheOutageLogFilter(logging.Filter):
+    """Keep a cache outage out of ``django.request``'s "Internal Server Error".
+
+    An outage raised inside an inner middleware (the session save) reaches
+    Django's handler, which logs it at ERROR with its traceback before
+    ``CacheOutageMiddleware`` turns the 500 into a 503. This drops that record
+    and logs the one-line warning a view's outage gets instead. Only requests
+    that pass through the middleware are affected; without it the 500 stands
+    and keeps its record. Django's one-line record of the final 503 stays.
+    """
+
+    def filter(self, record):
+        exc = record.exc_info[1] if record.exc_info else None
+        request = getattr(record, "request", None)
+        if exc is None or request is None or not is_cache_outage(exc):
+            return True
+        if not (getattr(request, "_dlux_cache_outage", False) and getattr(request, "_dlux_cache_outage_guarded", False)):
+            return True
+        _log_outage(request, exc)
+        return False
+
+
+_LOG_FILTER = CacheOutageLogFilter()
+
+
 def outage_response(
     request,
     *,
@@ -104,12 +133,16 @@ class CacheOutageMiddleware:
     an error in an inner middleware, such as the session middleware saving the
     session, is already a 500 response by the time it gets here, so the request
     is marked by a ``got_request_exception`` receiver and the 500 is replaced.
+    Django's ERROR record for that 500 is dropped by ``CacheOutageLogFilter``,
+    which the middleware adds to ``django.request``.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
+        logging.getLogger("django.request").addFilter(_LOG_FILTER)
 
     def __call__(self, request):
+        request._dlux_cache_outage_guarded = True
         response = self.get_response(request)
         if getattr(request, "_dlux_cache_outage", False) and getattr(response, "status_code", 0) == 500:
             return outage_response(request)
@@ -118,5 +151,5 @@ class CacheOutageMiddleware:
     def process_exception(self, request, exception):
         if not is_cache_outage(exception):
             return None
-        logger.warning("%s %s failed because the cache did not answer: %s", request.method, request.path, exception)
+        _log_outage(request, exception)
         return outage_response(request)

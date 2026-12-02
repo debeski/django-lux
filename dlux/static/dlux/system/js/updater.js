@@ -255,6 +255,18 @@
             if (modalRecheckButton) modalRecheckButton.disabled = false;
         }
 
+        // A Composer-floor refusal arrives as a code and its values, so it is
+        // worded in the reader's language; any other check error is shown as is.
+        function checkErrorText(state) {
+            const params = state.last_check_error_params || {};
+            const template = root.dataset.labelComposerFloorError || '';
+            if (state.last_check_error_code !== 'composer_floor' || !template) return state.last_check_error;
+            return ['release', 'requires', 'running'].reduce(
+                (text, key) => text.split(`{${key}}`).join(String(params[key] || '')),
+                template,
+            );
+        }
+
         function setRootStatus(message, clearAfter = 0) {
             if (!rootRunStatus) return;
             window.clearTimeout(rootStatusTimer);
@@ -656,6 +668,16 @@
             skippedWrap.classList.remove('d-none');
         }
 
+        // An image that needs newer stack files than this deployment has is
+        // listed but not offered; the server sends the code and its values.
+        function stackBlockText(current) {
+            if (!current || current.image_update_blocked_code !== 'stack_schema') return '';
+            const params = current.image_update_blocked_params || {};
+            return String(root.dataset.labelImageStackSchema || '')
+                .split('{required}').join(String(params.required || ''))
+                .split('{deployed}').join(String(params.deployed || ''));
+        }
+
         function renderPolicy(policy) {
             if (!policyNote) return;
             const data = root.dataset;
@@ -669,6 +691,7 @@
                     .replace('{resident}', policy.resident || ''));
             }
             if (policy.resident_unenforced) lines.push(data.labelPolicyUnenforced);
+            lines.push(stackBlockText(state));
             policyNote.textContent = lines.filter(Boolean).join(' ');
             policyNote.hidden = !policyNote.textContent;
         }
@@ -692,7 +715,7 @@
             // A check that FAILED still needs saying; "up to date" does not,
             // now that the row's tick says it and its tooltip says when.
             if (state.last_check_error && !run?.active) {
-                setRootStatus(state.last_check_error);
+                setRootStatus(checkErrorText(state));
             }
             const imageAvailable = Boolean(state.image_update_available);
             // The deployment's update policy: the rows keep their versions and
@@ -790,7 +813,7 @@
                     imageTargetEl.hidden = true;
                 }
             }
-            const imageOffered = imageAvailable && !imageRefused;
+            const imageOffered = imageAvailable && !imageRefused && !state.image_update_blocked_code;
             if (imageOkEl) imageOkEl.hidden = imageOffered || imgActive;
             if (imageCheckButton) imageCheckButton.hidden = imageOffered || imgActive;
             if (imageButton) imageButton.hidden = !imageOffered;
