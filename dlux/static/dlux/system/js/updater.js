@@ -668,6 +668,16 @@
             skippedWrap.classList.remove('d-none');
         }
 
+        // An image that needs newer stack files than this deployment has is
+        // listed but not offered; the server sends the code and its values.
+        function stackBlockText(current) {
+            if (!current || current.image_update_blocked_code !== 'stack_schema') return '';
+            const params = current.image_update_blocked_params || {};
+            return String(root.dataset.labelImageStackSchema || '')
+                .split('{required}').join(String(params.required || ''))
+                .split('{deployed}').join(String(params.deployed || ''));
+        }
+
         function renderPolicy(policy) {
             if (!policyNote) return;
             const data = root.dataset;
@@ -681,6 +691,7 @@
                     .replace('{resident}', policy.resident || ''));
             }
             if (policy.resident_unenforced) lines.push(data.labelPolicyUnenforced);
+            lines.push(stackBlockText(state));
             policyNote.textContent = lines.filter(Boolean).join(' ');
             policyNote.hidden = !policyNote.textContent;
         }
@@ -802,7 +813,7 @@
                     imageTargetEl.hidden = true;
                 }
             }
-            const imageOffered = imageAvailable && !imageRefused;
+            const imageOffered = imageAvailable && !imageRefused && !state.image_update_blocked_code;
             if (imageOkEl) imageOkEl.hidden = imageOffered || imgActive;
             if (imageCheckButton) imageCheckButton.hidden = imageOffered || imgActive;
             if (imageButton) imageButton.hidden = !imageOffered;
