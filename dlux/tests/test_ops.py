@@ -519,6 +519,37 @@ class ComposerBehindTests(SimpleTestCase):
             self.assertIn(name, script)
 
 
+class ComposerFloorErrorTests(SimpleTestCase):
+    """E31: reading Composer's floor refusal back, in every wording it has had."""
+
+    def test_the_refusal_is_read_with_or_without_a_trailing_policy_note(self):
+        from dlux.updater.service import composer_floor_error
+
+        text = "DjangoLux 1.17.0 requires Composer >=1.11.0b1; this deployment is running 1.10.3."
+        expected = {"release": "1.17.0", "requires": ">=1.11.0b1", "running": "1.10.3"}
+        self.assertEqual(composer_floor_error(text), expected)
+        self.assertEqual(composer_floor_error(text + " The channel policy is unreadable."), expected)
+        self.assertIsNone(composer_floor_error("Composer has not reported DjangoLux availability yet."))
+
+    def test_floors_compare_as_versions_with_prereleases(self):
+        from dlux.updater.service import composer_floor_met
+
+        self.assertTrue(composer_floor_met(">=1.11.0b1", "1.11.0b1"))
+        self.assertTrue(composer_floor_met(">=1.11.0b1", "1.12.0"))
+        self.assertFalse(composer_floor_met(">=1.11.0b1", "1.10.3"))
+        self.assertFalse(composer_floor_met("not a spec", "1.12.0"))
+
+    def test_the_card_words_it(self):
+        from pathlib import Path
+
+        root = Path(ops.__file__).resolve().parents[1]
+        template = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        script = (root / "static/dlux/system/js/updater.js").read_text(encoding="utf-8")
+        self.assertIn("dlux_update_composer_floor_error", template)
+        for name in ("labelComposerFloorError", "last_check_error_code", "checkErrorText(state)"):
+            self.assertIn(name, script)
+
+
 @override_settings(DLUX_INLINE_UPDATES_ENABLED=True)
 class RowStateTests(TestCase):
     """What the two rows in the Updates card read, and when they read nothing.
