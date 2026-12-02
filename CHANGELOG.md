@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **A Legacy Degraded Flag Clears Itself (F9)**: `UpdateService.reconcile()` clears `LEGACY_UNRECONSTRUCTABLE_REASON` ("The active release cannot be reconstructed from verified metadata.", written by pre-1.16.3 images after a rollback to the image) once the active volume release passes `_staged_release_problem()`; other volume degrades stay sticky. Before, the flag stayed in the agent snapshot after a release was re-applied.
+
 ## v1.17.1b1
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.

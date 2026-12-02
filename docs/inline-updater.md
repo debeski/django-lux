@@ -883,7 +883,9 @@ reconcile that runs is the image's own. This rebuild therefore needs a project
 image built on DjangoLux 1.16.3 or later. On an older image the baked reconcile
 marks the update state degraded ("The active release cannot be reconstructed from
 verified metadata.") and the stack keeps serving the baked package until the image
-is rebuilt or a release is installed again.
+is rebuilt or a release is installed again. Once a release is active again and
+verifies on the volume, reconcile clears that reason. Any other degrade on a volume
+release stays until an operator resolves it.
 
 Once the runtime has converged on a healthy release (a successful restoration, or
 the baked image) and no run or image update owns the maintenance flag, reconcile
