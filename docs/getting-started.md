@@ -216,6 +216,10 @@ CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 ```
 
+A project may list its own context processor instead of `dlux_context`, as long as
+it calls `dlux_context` and returns its keys. The start-up warning and the doctor's
+`settings.context_processors` row accept either.
+
 Mount URLs at project root:
 
 ```python
