@@ -307,6 +307,15 @@ DjangoLux also queues a check run of its own once `DLUX_UPDATE_CHECK_INTERVAL`
 seconds (default one day) have passed since the last check; the
 `dlux-update-check` schedule entry looks hourly.
 
+A check that fails because the release needs a newer Composer ("DjangoLux X
+requires Composer >=Y; this deployment is running Z.", or the report's
+`error_code: "composer_floor"` with `error_params` `release`, `requires` and
+`running`) reaches the card as `last_check_error_code` and
+`last_check_error_params`, which it words in the reader's language. Once the
+resident Composer reports a version that meets the floor, after
+`./start.sh agent update` or the Composer row's update, the card stops showing
+the error and the next hourly look queues a fresh check whatever the interval.
+
 The card ends a check on whichever request sees the run finish: the run poll, any
 state read (the 60-second background refresh, or the poll's own fallback when the
 run endpoint fails), or the tab becoming visible again, which polls at once

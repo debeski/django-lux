@@ -73,6 +73,10 @@ takes sign-in with it. What happens then:
   skip a lockout. `CacheOutageMiddleware` answers such a request with a 503 page
   (JSON for `XMLHttpRequest` and `Accept: application/json`) saying the
   sign-in service is not responding, with `Retry-After: 10`, instead of a 500.
+  The log gets one `dlux.cache` warning per request ("GET /path failed because the
+  cache did not answer: …") and Django's one-line `django.request` record of the
+  503, never an "Internal Server Error" traceback, even when the session save is
+  what failed.
 - A request that carries a session cookie is one of them, a page or a panel's
   poll alike. Django's cache session engine would read the outage as a missing
   session and delete the cookie, signing the user out for good;
