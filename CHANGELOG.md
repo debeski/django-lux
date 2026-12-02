@@ -10,6 +10,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
+- **No False Context-Processor Warning At Start-up**: `DluxConfig._validate_configuration()` in `dlux/apps.py` looked for the name `dlux.context_processors.dlux_context` only, so a project processor that wraps it (CRM sales `crm_context`) printed a `UserWarning` in every container. Round 2 (R2-113) fixed only the doctor. Both now use `dlux.doctor.find_dlux_context_processor()`: DjangoLux's processor, or a listed processor whose code calls `dlux_context`.
 
 ## v1.17.0
 

@@ -127,21 +127,11 @@ class DluxConfig(AppConfig):
                 UserWarning
             )
 
-        # Check Context Processors
-        context_proc = 'dlux.context_processors.dlux_context'
-        context_ok = False
-        try:
-            for template in getattr(settings, 'TEMPLATES', []):
-                processors = template.get('OPTIONS', {}).get('context_processors', [])
-                if context_proc in processors:
-                    context_ok = True
-                    break
-        except (AttributeError, TypeError):
-            pass
+        from .doctor import DLUX_CONTEXT_PROCESSOR, find_dlux_context_processor
 
-        if not context_ok:
+        if find_dlux_context_processor() is None:
             warnings.warn(
-                f"\n⚠️  dlux: '{context_proc}' not found in TEMPLATES context_processors.\n"
+                f"\n⚠️  dlux: '{DLUX_CONTEXT_PROCESSOR}' not found in TEMPLATES context_processors.\n"
                 "   Sidebar and branding will not work. Run 'python manage.py dlux_doctor' for details.",
                 UserWarning
             )
