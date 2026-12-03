@@ -151,3 +151,21 @@ class TranslationCoverageTests(SimpleTestCase):
         )
 
         self.assertEqual(dangling, [], f'aliases resolving to nothing: {dangling}')
+
+
+_COMMAND = re.compile(r'(?:\./start\.sh|\.\\start\.ps1|python (?:-m|manage\.py))[^\u2069<]*')
+
+
+class ArabicCommandIsolationTests(SimpleTestCase):
+    def test_commands_in_arabic_strings_sit_in_ltr_isolates(self):
+        from dlux.translations.strings.ar import STRINGS
+
+        bare = []
+        for key, text in STRINGS.items():
+            if not isinstance(text, str):
+                continue
+            for match in _COMMAND.finditer(text):
+                before = text[:match.start()]
+                if before.count('\u2066') <= before.count('\u2069'):
+                    bare.append(f'{key}: {match.group(0)!r}')
+        self.assertEqual(bare, [], 'wrap commands in \\u2066…\\u2069 so RTL text keeps their order')
