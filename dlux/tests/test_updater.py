@@ -3013,3 +3013,47 @@ class RollbackSchemaRuleTests(TestCase):
         self.assertEqual(run.target_version, "1.16.6")
         self.assertEqual(state["rollback_blocked_by"], "")
         self.assertTrue(state["rollback_schema_warning"])
+
+
+class LegacyDegradedReasonTests(TestCase):
+    """F9: a pre-1.16.3 reconcile left a sticky degrade on a healthy volume release.
+
+    Re-applying a newer release did not clear it, since volume degrades stay for the
+    operator. That one legacy reason is cleared once the active release verifies;
+    any other reason on a volume release still stays.
+    """
+
+    def _reconcile(self, reason, *, stage=True):
+        from dlux.updater.service import UpdateService
+
+        version = newer_version(__version__)
+        state = DluxUpdateState.load()
+        state.active_version = version
+        state.generation = 4
+        state.degraded = True
+        state.degraded_reason = reason
+        state.save()
+        temp_dir = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, temp_dir, True)
+        store = RuntimeStore(temp_dir).ensure()
+        store.set_generation(4)
+        if stage:
+            _stage_release(store, version)
+        store.write_active(version, source="volume", generation=4)
+        store.set_degraded(reason)
+        return store, UpdateService(store=store).reconcile(), version
+
+    def test_legacy_reason_clears_on_a_verified_volume_release(self):
+        from dlux.updater.service import LEGACY_UNRECONSTRUCTABLE_REASON
+
+        store, reconciled, version = self._reconcile(LEGACY_UNRECONSTRUCTABLE_REASON)
+        self.assertEqual(store.read_active(__version__)["version"], version)
+        self.assertFalse(reconciled.degraded)
+        self.assertEqual(reconciled.degraded_reason, "")
+        self.assertFalse(store.degraded_file.exists())
+
+    def test_other_volume_degrades_stay_for_the_operator(self):
+        store, reconciled, version = self._reconcile("health check failed after activation")
+        self.assertEqual(store.read_active(__version__)["version"], version)
+        self.assertTrue(reconciled.degraded)
+        self.assertTrue(store.degraded_file.exists())

@@ -62,6 +62,10 @@ WEB_PROBE_TIMEOUT_SECONDS = 5
 # Starts the degraded reason reconcile records while the image is below the
 # active release's floor, so reconcile knows the mark is its own to clear.
 IMAGE_FLOOR_REASON_PREFIX = "Image below the release floor: "
+# Written by reconcile before 1.16.3 when a volume release had no recorded wheel.
+# Volume degrades stay sticky, so a newer reconcile clears this one reason itself
+# once the active release is staged and verifies.
+LEGACY_UNRECONSTRUCTABLE_REASON = "The active release cannot be reconstructed from verified metadata."
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "rolled_back"})
 # The state tick runs every few seconds; the writer's report is only rewritten
@@ -1326,8 +1330,13 @@ class UpdateService:
                 active["version"] == baked_version and active["source"] == "image"
                 and not active.get("held")
             )
+            legacy_reason_obsolete = (
+                str(state.degraded_reason or "").strip() == LEGACY_UNRECONSTRUCTABLE_REASON
+                and active["source"] == "volume"
+                and not self._staged_release_problem(active["version"], baked_version)
+            )
             self._report_image_floor(state, active, changed)
-            if (restoration_succeeded or converged_on_baked) and (
+            if (restoration_succeeded or converged_on_baked or legacy_reason_obsolete) and (
                 state.degraded or state.degraded_reason
             ):
                 state.degraded = False
@@ -1348,7 +1357,7 @@ class UpdateService:
             # update still owns the flag, lower it. The owner guards ensure we never
             # race an update that is legitimately mid-flight.
             if (
-                (restoration_succeeded or converged_on_baked)
+                (restoration_succeeded or converged_on_baked or legacy_reason_obsolete)
                 and not state.degraded
                 and not state.active_run_token
                 and self.store.maintenance_file.exists()
