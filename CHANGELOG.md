@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **Muted Labels And Met Password Rules Meet AA On Every Theme (L1, L2)**: `.info-label`, `.stats-label` (`users/css/profile.css`) and `.module-desc` (`base/css/index_cards.css`) read `--bs-secondary-color` instead of a fixed `#6c757d` (4.04:1 on `aether`, under 4.5 on several light themes too); a met `.dlux-password-rules__item` mixes `--bs-success` 70% with `--title`, lighter on dark themes and deeper on light ones (was 3.80–4.45:1, now ≥4.93:1). `MutedAndSuccessTextMeetContrastTests` checks every theme.
+
 ## v1.17.1b2
 
 - **A Legacy Degraded Flag Clears Itself (F9)**: `UpdateService.reconcile()` clears `LEGACY_UNRECONSTRUCTABLE_REASON` ("The active release cannot be reconstructed from verified metadata.", written by pre-1.16.3 images after a rollback to the image) once the active volume release passes `_staged_release_problem()`; other volume degrades stay sticky. Before, the flag stayed in the agent snapshot after a release was re-applied.
