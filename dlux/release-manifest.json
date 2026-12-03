@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.17.1b3",
+  "version": "1.17.1",
   "display": {
     "summary": "Fixes only, and the last 1.17.x. Public pages get their fonts back. The Updates card no longer offers an image that needs newer stack files, and a Composer-floor refusal is worded in the reader's language and clears once Composer meets the floor. Commands inside Arabic messages keep their order, dark themes mute every secondary label instead of leaving Bootstrap's light grey, muted labels and met password rules meet WCAG AA contrast on every theme, and a degraded flag left by a pre-1.16.3 image after a rollback clears once the active release verifies. A cache-outage 503 is no longer logged as a 500, and a project context processor that wraps dlux_context no longer triggers a start-up warning. Pairs with Composer 1.12.1. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release with one additive migration.",
     "highlights": [
@@ -13,7 +13,7 @@
       "Pairs with Composer 1.12.1.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.17.1b3"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.17.1"
   },
   "requires": {
     "updater_schema": ">=1",
