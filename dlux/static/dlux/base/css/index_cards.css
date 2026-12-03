@@ -82,7 +82,7 @@
 }
 
 .module-desc {
-    color: #6c757d;
+    color: var(--bs-secondary-color, #6c757d);
     font-size: 0.95rem;
     line-height: 1.6;
     margin-bottom: 1.5rem;

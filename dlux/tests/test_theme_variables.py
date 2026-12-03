@@ -281,3 +281,51 @@ class RibbonActiveSegmentFollowsDarkThemesTests(SimpleTestCase):
                 )
                 light, dark = sorted((self._luminance(blended), self._luminance(page)), reverse=True)
                 self.assertGreaterEqual((light + 0.05) / (dark + 0.05), 4.5, f'{slug}: {blended} on {page}')
+
+
+class MutedAndSuccessTextMeetContrastTests(SimpleTestCase):
+    """Profile labels and a met password rule kept fixed colours (`#6c757d`,
+    `#198754`) that fell below WCAG AA (4.5:1) on several themes, dark and light.
+    They now follow the theme; every theme's resolved colour must clear AA."""
+
+    _rules = staticmethod(FilterClearChipFollowsDarkThemesTests._rules)
+    _variables = RibbonActiveSegmentFollowsDarkThemesTests._variables
+    _resolve = staticmethod(RibbonActiveSegmentFollowsDarkThemesTests._resolve)
+    _luminance = staticmethod(RibbonActiveSegmentFollowsDarkThemesTests._luminance)
+
+    @staticmethod
+    def _channels(hex_colour):
+        value = hex_colour.lstrip('#')
+        value = ''.join(c * 2 for c in value) if len(value) == 3 else value[:6]
+        return [int(value[i:i + 2], 16) for i in (0, 2, 4)]
+
+    def _ratio(self, colour, background):
+        def lum(channels):
+            return self._luminance('#' + ''.join(f'{c:02x}' for c in channels))
+        light, dark = sorted((lum(colour), lum(background)), reverse=True)
+        return (light + 0.05) / (dark + 0.05)
+
+    def _themes(self):
+        return {path.stem: path for path in sorted((_STATIC / 'themes' / 'css').glob('*.css'))
+                if path.stem != 'previews'}
+
+    def test_muted_labels_read_the_themed_secondary_colour(self):
+        for css, selector in (('users/css/profile.css', '.info-label'),
+                              ('users/css/profile.css', '.stats-label'),
+                              ('base/css/index_cards.css', '.module-desc')):
+            with self.subTest(selector=selector):
+                body = dict(self._rules(_STATIC / css))[selector]
+                self.assertRegex(body, r'(?<![\w-])color:\s*var\(--bs-secondary-color')
+
+    def test_a_met_password_rule_clears_aa_on_every_theme(self):
+        rule = dict(self._rules(_STATIC / 'system' / 'css' / 'password_rules.css'))['.dlux-password-rules__item.is-met']
+        mix = re.search(r'color:\s*color-mix\(in srgb, var\(--bs-success, (#[0-9a-fA-F]{6})\) (\d+)%, var\(--title', rule)
+        self.assertTrue(mix, rule)
+        success, share = self._channels(mix.group(1)), int(mix.group(2)) / 100
+        for slug, path in self._themes().items():
+            with self.subTest(theme=slug):
+                variables = self._variables(path, slug)
+                title = self._channels(self._resolve('var(--title)', variables))
+                page = self._channels(self._resolve('var(--body)', variables))
+                text = [round(share * s + (1 - share) * t) for s, t in zip(success, title)]
+                self.assertGreaterEqual(self._ratio(text, page), 4.5, f'{slug}: met rule {text} on {page}')

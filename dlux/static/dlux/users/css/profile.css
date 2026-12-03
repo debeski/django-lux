@@ -24,7 +24,7 @@
 }
 .info-label {
     font-size: 0.9rem;
-    color: #6c757d;
+    color: var(--bs-secondary-color, #6c757d);
     margin-bottom: 0.2rem;
 }
 .info-value {
@@ -146,7 +146,7 @@
 }
 .stats-label {
     font-size: 0.85rem;
-    color: #6c757d;
+    color: var(--bs-secondary-color, #6c757d);
 }
 
 /* --- Timeline Feed --- */
