@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## v1.17.1
+
+- **Stable 1.17.1 (last 1.17.x, fixes only)**: Promote the published and accepted 1.17.1b3, which includes 1.17.1b1 and b2: public pages load their fonts again (E30); no card image update across a stack-layout change (stack gate, `STACK_SCHEMA_FLOORS`); a stale Composer-floor error is worded in the reader's language and clears once Composer meets the floor (E31); commands in Arabic messages keep their order (N1); dark themes mute every secondary label, and muted labels and met password rules meet WCAG AA on every theme (L1, L2); a pre-1.16.3 legacy degraded flag clears once the active release verifies (F9); a cache-outage 503 is no longer logged as a 500. Pairs with Composer 1.12.1; needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.17.1b3
 
 - **Muted Labels And Met Password Rules Meet AA On Every Theme (L1, L2)**: `.info-label`, `.stats-label` (`users/css/profile.css`) and `.module-desc` (`base/css/index_cards.css`) read `--bs-secondary-color` instead of a fixed `#6c757d` (4.04:1 on `aether`, under 4.5 on several light themes too); a met `.dlux-password-rules__item` mixes `--bs-success` 70% with `--title`, lighter on dark themes and deeper on light ones (was 3.80–4.45:1, now ≥4.93:1). `MutedAndSuccessTextMeetContrastTests` checks every theme.
