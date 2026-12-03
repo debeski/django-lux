@@ -7,7 +7,7 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
-## Unreleased
+## v1.17.1b2
 
 - **A Legacy Degraded Flag Clears Itself (F9)**: `UpdateService.reconcile()` clears `LEGACY_UNRECONSTRUCTABLE_REASON` ("The active release cannot be reconstructed from verified metadata.", written by pre-1.16.3 images after a rollback to the image) once the active volume release passes `_staged_release_problem()`; other volume degrades stay sticky. Before, the flag stayed in the agent snapshot after a release was re-applied.
 - **Dark Themes Mute Every Label, Not Just The Ribbon**: `dark`, `neon`, `gothic`, `retro`, `prism` and `aether` set `--bs-secondary-color` (75% of `--title`) on `:root.theme-<slug>` instead of only `.dlux-ribbon-strips`/`.dlux-ribbon-tabs`, so table sort and empty hints, form help, the password rules, file fields and the clipboard action no longer keep Bootstrap's light-mode grey on a dark page; `test_theme_variables` requires the single root declaration and its WCAG AA contrast.
