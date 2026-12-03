@@ -198,7 +198,8 @@ class RibbonActiveSegmentFollowsDarkThemesTests(SimpleTestCase):
     text, and every dark theme has a light `--primal` (#ebf4ff in dark, #00ffff
     in neon): white on white. Its other labels use `--bs-secondary-color`, which
     no dark theme sets, so they kept Bootstrap's light-mode grey on a dark strip.
-    Each dark theme fixes both, and each pair must meet WCAG AA (4.5:1)."""
+    Each dark theme fixes both, and each pair must meet WCAG AA (4.5:1). The muted
+    colour is set on the theme root, so every component that reads it follows."""
 
     _rules = staticmethod(FilterClearChipFollowsDarkThemesTests._rules)
 
@@ -252,14 +253,17 @@ class RibbonActiveSegmentFollowsDarkThemesTests(SimpleTestCase):
         themes = FilterClearChipFollowsDarkThemesTests._dark_themes(FilterClearChipFollowsDarkThemesTests())
         for slug, path in themes.items():
             with self.subTest(theme=slug):
-                scoped = {}
+                declared = {}
                 for selector, body in self._rules(path):
                     match = re.search(r'--bs-secondary-color:\s*([^;]+);', body)
-                    if match and selector in (f':root.theme-{slug} .dlux-ribbon-strips',
-                                              f':root.theme-{slug} .dlux-ribbon-tabs'):
-                        scoped[selector] = match.group(1).strip()
-                self.assertEqual(len(scoped), 2, f'{path.name} leaves the ribbon on the light-mode grey')
-                value = set(scoped.values()).pop()
+                    if match:
+                        declared[selector] = match.group(1).strip()
+                # Set on the theme root, not per component: table hints, form help and the
+                # password rules read it too and kept the light-mode grey when only the
+                # ribbon overrode it.
+                self.assertEqual(list(declared), [f':root.theme-{slug}'],
+                                 f'{path.name} must set --bs-secondary-color once, on :root.theme-{slug}')
+                value = declared[f':root.theme-{slug}']
                 mix = re.fullmatch(r'color-mix\(in srgb, (var\(--[\w-]+\)) (\d+)%, transparent\)', value)
                 self.assertTrue(mix, f'{slug}: unexpected muted colour {value}')
                 variables = self._variables(path, slug)

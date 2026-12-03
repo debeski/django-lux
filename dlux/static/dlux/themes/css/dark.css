@@ -87,6 +87,9 @@
 
 /* --- Dark Theme (Modern) --- */
 :root.theme-dark {
+    /* Bootstrap leaves its muted text colour at the light-mode grey; every muted
+       label (ribbon, table hints, form help) takes a muted title colour instead. */
+    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
     --title: #e9ecef;
     --body: #121212;
     --htitle: #f8f9fa;
@@ -1849,16 +1852,9 @@ html[dir="rtl"] :root.theme-dark .activity-timeline {
     border-color: rgba(255, 193, 7, 0.22);
 }
 
-/* Ribbon: its labels use Bootstrap's muted --bs-secondary-color, which this
-   theme leaves at the light-mode grey, so the list ribbon takes a muted form of
-   the theme's title colour. The active segment is painted with --primal, which
+/* The active segment is painted with --primal, which
    is light in this theme, so its label takes the page colour instead of
    ribbon.css's white. */
-:root.theme-dark .dlux-ribbon-strips,
-:root.theme-dark .dlux-ribbon-tabs {
-    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
-}
-
 :root.theme-dark .dlux-ribbon-segment.active {
     color: var(--body);
 }
