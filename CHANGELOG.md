@@ -7,6 +7,10 @@ This file owns the release history for `django-lux`.
 > Release history prior to v1.0.0 lives in that archived repository.
 
 
+## Unreleased
+
+- **Commands Keep Their Order In Arabic Text (N1)**: `dlux_update_image_stack_schema`, `dlux_update_composer_floor_error`, `dlux_update_policy_mismatch`, `weather_search_error_worker` and `email_delivery_settings_desc` wrap their commands in LTR isolates (U+2066/U+2069), so `./start.sh check --fix` no longer reads scrambled on the RTL Updates card; `ArabicCommandIsolationTests` fails on any Arabic string with a bare `./start.sh`, `.\start.ps1` or `python -m`/`manage.py` command.
+
 ## v1.17.1b1
 
 - **Public Pages Get Their Fonts Back (E30)**: since 1.16.6's `VersionedStaticFilesStorage`, a font file's `static()` URL ends in `?v=<release>`, which `dlux.fonts._STYLESHEET_URL_RE` rejected, so `/fonts/<slug>.css` served no `@font-face` rules and every `dlux/public_base.html` page fell back to the system sans-serif (built-in and project fonts alike; staff pages were unaffected). `font_stylesheet_css()` now accepts one trailing `?v=` revision of letters, digits and `._+-`; any other query, quote, parenthesis or backslash still drops the variant. A new test renders the stylesheet through the versioned storage.
