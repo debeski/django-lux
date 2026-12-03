@@ -9,6 +9,7 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
+- **Dark Themes Mute Every Label, Not Just The Ribbon**: `dark`, `neon`, `gothic`, `retro`, `prism` and `aether` set `--bs-secondary-color` (75% of `--title`) on `:root.theme-<slug>` instead of only `.dlux-ribbon-strips`/`.dlux-ribbon-tabs`, so table sort and empty hints, form help, the password rules, file fields and the clipboard action no longer keep Bootstrap's light-mode grey on a dark page; `test_theme_variables` requires the single root declaration and its WCAG AA contrast.
 - **Commands Keep Their Order In Arabic Text (N1)**: `dlux_update_image_stack_schema`, `dlux_update_composer_floor_error`, `dlux_update_policy_mismatch`, `weather_search_error_worker` and `email_delivery_settings_desc` wrap their commands in LTR isolates (U+2066/U+2069), so `./start.sh check --fix` no longer reads scrambled on the RTL Updates card; `ArabicCommandIsolationTests` fails on any Arabic string with a bare `./start.sh`, `.\start.ps1` or `python -m`/`manage.py` command.
 
 ## v1.17.1b1
