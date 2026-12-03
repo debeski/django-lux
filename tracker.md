@@ -29,7 +29,8 @@
 - 2026-10-21 structural audit (`.xclude/validation/code-structure-audit-2026-10-21.md`): theme overrides outside themes, settings/setup monoliths, base inline CSS. Import-cycle guards remain active.
 - 2026-08-31 scoped-model audit: user-visible records using row isolation are scoped; remaining non-scoped tables are global/system/owner-filtered, `GroupProfile.scope` managed by preset gates.
 ### Current Project's Unsolved Known Bugs:
-- **1.17.1b3 (owner 2026-12-02: 1.17.1 is the last 1.17.x):** b2 (#135 N1, #136 dark muted colour, #137 F9) + Composer 1.12.1b2 accepted on the beta channel 2026-12-03 (`testbeds/dlux/.xclude/1.17.1b2-1.12.1b2-beta-channel-2026-12-03/`); its L1/L2 contrast findings fixed in #139 (b3). L3 (Arabic E31 wraps at 1280 px) left cosmetic. Next: tag `v1.17.1b3`, theme acceptance, then DjangoLux 1.17.1 + Composer 1.12.1 stables.
+- **1.17.1 stable (last 1.17.x)** = accepted 1.17.1b3 (#139 L1/L2 contrast; b3 acceptance PASS 2026-12-03, generation 157, `testbeds/dlux/.xclude/1.17.1b3-beta-channel-2026-12-03/`), paired with Composer 1.12.1 stable (= 1.12.1b2 + python base bump #76).
+- **For 1.18.0 (b3 acceptance, low):** L4 `users/profile.html` join-date/last-login values use `text-dark` (1.23:1 on aether, 1.17:1 on retro); L5 unmet password rule on mono 4.46:1; L3 Arabic E31 line wrap at 1280 px (cosmetic). Testbed: `build-app.sh` default source path broken since the move into `testbeds/` (use `--source`).
 - **Deferred to 1.18.0:** image-only update policy's DjangoLux side (owner said "1.17.2 or 1.18.0"; no 1.17.2 now); R2-053 ScanLink `/health` per-install token.
 - Not tested live: ScanLink on a Windows host, `start.ps1`. #55 (files beside documents) has no advisory drafted (owner decision).
 - Consumer-side items live in the **Consumer Products Rollout** session's ledger (`local_6c066e2e-…`, `~/Desktop/depy/.xclude/consumer-rollout/LEDGER.md`).
@@ -49,6 +50,7 @@
 - **Completed Recently:** 2026-11-25 1.16.6b1 tagged (#122); cleanup: 4 finished DjangoLux sessions archived, fix branches retired into `1.16/release_1_16_6`, 10 tracker stashes saved as patches (`.xclude/stash-archive-2026-11-25/`) and dropped; previous tracker in `.xclude/tracker-before-cleanup-2026-11-25.md`. 2026-11-24 1.16.5 (b1 #118/#119, b2 #120, stable #121) and 1.16.4 (#112/#113). 2026-11-23 1.16.3 + Composer 1.10.3.
 
 ### One-line info about last verified Tests:
+- 2026-12-03 1.17.1b3 published (run 47094619406) + accepted on testbed-dlux: card update by real clicks, muted/met-rule contrast ≥4.5 on gold/mono/dark/retro/aether (prism, gothic not allowed there), served CSS `?v=1.17.1b3`, final `check` 0 problems.
 - 2026-12-03 1.17.1b3: #139 CI 6/6, `test_all` 3,942 OK (6 skipped); release checks (bare, `--base-tag v1.17.0`, classify), build + twine, `django check` clean; Composer 1.12.1b2 suite 2,133 OK beside this checkout, gate `aligned`.
 - 2026-12-02 1.17.1b1: PRs #129–#133 CI 6/6 each, `test_all` 3,937 OK (6 skipped) on the merged stack-gate branch; Composer 1.12.1 PRs green (#74), suite 2,089 OK, gate `aligned`.
 - 2026-12-02 1.17.1b1 acceptance: card update by real clicks to 1.17.1b1; E31 hidden when met, worded from params when not; card and API refuse a stack-gated image (409), Composer refuses an old card's trigger (web untouched); Redis-paused 503 with no 500 traceback. Note N1: RTL reorders the command in the two new strings.
