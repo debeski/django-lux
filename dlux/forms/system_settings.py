@@ -470,7 +470,11 @@ class SystemSettingsForm(
         required=False,
         widget=forms.PasswordInput(render_value=False),
     )
-    email_config_default_from_email = forms.EmailField(required=False)
+    email_config_default_from_email = forms.CharField(
+        required=False,
+        max_length=320,
+        widget=forms.TextInput(attrs={'inputmode': 'email'}),
+    )
     email_config_failure_recipients = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'rows': 2}),

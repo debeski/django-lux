@@ -579,6 +579,13 @@ class GeneralViewsTests(TestCase):
         self.assertIn('dlux-btn-submit', payload['html'])
 
     def test_system_settings_modal_honors_requested_wizard_step_six(self):
+        settings_obj = SystemSettings.load()
+        settings_obj.email_config = {
+            **(settings_obj.email_config or {}),
+            'default_from_email': 'Debeski <info@debeski.ly>',
+        }
+        settings_obj.save(update_fields=['email_config'])
+
         response = self.client.get(
             reverse('modal_manager', args=['dlux', 'SystemSettings', 1]) + '?step=6',
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
@@ -589,6 +596,11 @@ class GeneralViewsTests(TestCase):
         self.assertIn('data-dlux-wizard-initial-step="6"', payload['html'])
         self.assertIn('?step=6', payload['html'])
         self.assertIn('dlux-btn-submit', payload['html'])
+        self.assertIn('novalidate', payload['html'])
+        self.assertRegex(
+            payload['html'],
+            r'<input[^>]+type="text"[^>]+name="email_config_default_from_email"',
+        )
 
     def test_system_settings_modal_honors_final_wizard_step(self):
         response = self.client.get(

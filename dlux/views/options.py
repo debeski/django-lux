@@ -1258,9 +1258,18 @@ def email_config_apply_view(request):
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
     instance = SystemSettings.load()
     form = SystemSettingsForm(data=request.POST, instance=instance, request=request)
-    if not form.is_valid() and 'email_config' in form.errors:
+    if not form.is_valid():
+        errors = [
+            str(error)
+            for field_errors in form.errors.values()
+            for error in field_errors
+        ]
         return JsonResponse(
-            {'ok': False, 'message': '; '.join(str(e) for e in form.errors['email_config'])},
+            {
+                'ok': False,
+                'message': '; '.join(errors)
+                or strings.get('email_apply_failed', 'Could not apply the email settings.'),
+            },
             status=400,
         )
 

@@ -194,6 +194,9 @@ The Email step is grouped as:
   SMTP relay only), host, port, credentials (Entered here only);
 - **Sender & Alerts** — default from address, failure recipients.
 
+The sender accepts one email address, optionally with a display name, for example
+`Debeski <info@debeski.ly>`.
+
 The first selector decides the hop. **Internal SMTP relay** is the route for
 generated stacks: web and the task worker have no internet access and hand mail to
 the relay service, which connects to the provider. **Direct SMTP** has DjangoLux

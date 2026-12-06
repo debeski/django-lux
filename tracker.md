@@ -42,9 +42,10 @@
   - [ ] 1.10 acceptance leftovers: weather with a valid OpenWeather key; the Composer-behind notice against an older agent; a project tile in first-run setup and in a group.
   - [ ] Follow-ups: CRM sales `.intake-machine-picker` can shrink to `--dlux-choice-option-width: 8.5rem`; Composer image Trivy HIGH in Docker plugins (upstream).
   - [ ] Stale-route pruning stays import-only (postponed 2026-08-28); revisit builder-save pruning only on a real stale-entry problem.
-- **Completed Recently:** 2026-12-03 1.17.1 + Composer 1.12.1 stables (b1–b3 accepted, Django 5.2 live on b2); retired `1.17/theme_contrast`, `release_1_17_1b3`, `release_1_17_1`, Composer `release_1_12_1`. Previous tracker: `.xclude/tracker-before-1-17-close-2026-12-03.md`.
+- **Completed Recently:** 2026-12-06 settings save fix on `1.17/system_settings_save` (pending PR); browser validation no longer blocks hidden-step saves, sender display names validate server-side. 2026-12-03 1.17.1 + Composer 1.12.1 stables (b1–b3 accepted, Django 5.2 live on b2); retired `1.17/theme_contrast`, `release_1_17_1b3`, `release_1_17_1`, Composer `release_1_12_1`.
 
 ### One-line info about last verified Tests:
+- 2026-12-06 `1.17/system_settings_save`: `django check` clean; `test_all.py` 3,945 OK (9 skipped); focused settings save tests and docs hygiene pass.
 - 2026-12-03 stable channel on testbed-dlux: `check --stable -y` pinned Composer `v1.12.1@sha256:1feec947…`; Updates card to 1.17.1 by real clicks (generation 158), wheel sha256 = PyPI, 758 RECORD hashes match; 9 pages 200, no tracebacks; `check` 0 problems (`testbeds/dlux/.xclude/1.17.1-1.12.1-stable-channel-2026-12-03/`).
 - 2026-12-03 1.17.1b3 published (run 47094619406) + accepted on testbed-dlux: card update by real clicks, muted/met-rule contrast ≥4.5 on gold/mono/dark/retro/aether (prism, gothic not allowed there), served CSS `?v=1.17.1b3`, final `check` 0 problems.
 - 2026-12-03 1.17.1b3: #139 CI 6/6, `test_all` 3,942 OK (6 skipped); release checks (bare, `--base-tag v1.17.0`, classify), build + twine, `django check` clean; Composer 1.12.1b2 suite 2,133 OK beside this checkout, gate `aligned`.
@@ -55,6 +56,7 @@
 - 2026-11-28 b3: DjangoLux 3,912 OK, e2e 310/310, release checks pass, CI 6/6 at `6876ada`; Composer 1,932 OK vs DjangoLux b3, gate `aligned`; ScanLink 129 OK; release runs green for `v1.11.0b3`, `v1.17.0b3`, `v0.8.1b2`. Stables 2026-11-28: PR CI 2/2, 6/6, 3/3; release runs green for `v1.11.0`, `v1.17.0`, `v0.8.1`; PyPI 1.17.0 wheel = GitHub asset.
 - 2026-11-25 v1.16.6 stable (tree = b1 + manifest/CHANGELOG): CI 6/6 green, release run green; testbed-dlux stable update PASS (Updates card, RECORD = PyPI, still signed in, 113 assets `?v=1.16.6-2.2.0`); Composer 1.10.4b1 → 1.10.4 PASS on the same stack.
 ### One-line info about last time edited Docs:
+- 2026-12-06 `system-configuration.md`: sender display-name email format.
 - 2026-11-25 1.16.6b1: `project-configuration.md` settings integration (versioned static), `template-customization.md` Static files, `deployment-configuration.md` `DLUX_VERSIONED_STATIC`, `developer-guide.md` early modal requests, `reference.md` `check_own_password`, `dlux_static`.
 - 2026-11-24 1.16.5: `ui-integration.md` dynamic modal view stack + leave event, `pdf-toolkit.md`, `template-customization.md` entrance animation, `FEATURES.md`.
 
