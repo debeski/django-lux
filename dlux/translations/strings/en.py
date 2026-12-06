@@ -982,6 +982,7 @@ STRINGS = {
     'form_sys_email_username': 'Provider SMTP username',
     'form_sys_email_password': 'Provider SMTP password',
     'form_sys_email_default_from': 'Default from email',
+    'form_sys_email_invalid_sender': 'Enter one valid sender email address.',
     'form_sys_email_provider_preset': 'Provider preset',
     'help_sys_email_provider_preset': 'Prefills SMTP host/port/encryption for common providers. Choose Custom to enter values manually.',
     'email_provider_preset_custom': 'Custom / manual',

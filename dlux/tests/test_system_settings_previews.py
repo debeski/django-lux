@@ -133,6 +133,21 @@ class DraftEndpointTests(_PreviewCase):
         self.assertIn('data-title-align="center"', body)
         self.assertIn('data-titlebar-show-title="false"', body)
 
+    def test_a_hidden_display_name_sender_does_not_reject_another_step_draft(self):
+        settings_obj = SystemSettings.load()
+        settings_obj.email_config = {
+            **(settings_obj.email_config or {}),
+            'default_from_email': 'Debeski <info@debeski.ly>',
+        }
+        settings_obj.save(update_fields=['email_config'])
+
+        response = self.client.post(
+            reverse('system_settings_preview_draft') + '?step=6',
+            _form_data(),
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+
 
 class PreviewRenderTests(_PreviewCase):
     def test_the_page_renders_the_draft_and_only_with_its_token(self):

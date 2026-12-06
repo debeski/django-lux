@@ -979,6 +979,7 @@ STRINGS = {
     'form_sys_email_username': 'اسم مستخدم مزود SMTP',
     'form_sys_email_password': 'كلمة مرور مزود SMTP',
     'form_sys_email_default_from': 'بريد المرسل الافتراضي',
+    'form_sys_email_invalid_sender': 'أدخل عنوان بريد إلكتروني صالحًا واحدًا للمرسل.',
     'form_sys_email_provider_preset': 'إعداد مزود مسبق',
     'help_sys_email_provider_preset': 'يملأ مضيف ومنفذ وتشفير SMTP تلقائياً للمزودين الشائعين. اختر «مخصص» لإدخال القيم يدوياً.',
     'email_provider_preset_custom': 'مخصص / يدوي',

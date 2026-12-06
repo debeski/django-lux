@@ -480,6 +480,24 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
         self.assertTrue(stored['enabled'])
         self.assertTrue(stored['encrypted_password'])
 
+    def test_apply_accepts_a_sender_with_a_display_name(self):
+        response = self._post(email_config_default_from_email='Debeski <info@debeski.ly>')
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            SystemSettings.load().email_config['default_from_email'],
+            'Debeski <info@debeski.ly>',
+        )
+
+    def test_apply_rejects_multiple_sender_addresses_and_header_newlines(self):
+        for value in (
+            'First <first@example.com>, Second <second@example.com>',
+            'sender@example.com\r\nBcc: other@example.com',
+        ):
+            with self.subTest(value=value):
+                response = self._post(email_config_default_from_email=value)
+                self.assertEqual(response.status_code, 400)
+
     def test_apply_leaves_other_settings_groups_untouched(self):
         """Only email_config is written; every other step keeps its stored value."""
         instance = SystemSettings.load()

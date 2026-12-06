@@ -3,6 +3,11 @@
 Mixed into SystemSettingsForm; see dlux/forms/system_settings.py.
 """
 
+from email.utils import getaddresses
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+
 from ...system.constants import (
     SETUP_STEP_IDENTITY,
     SETUP_STEP_LANGUAGES,
@@ -200,6 +205,31 @@ def pack_email_config(values, existing):
 
 
 class EmailCleanMixin:
+    def clean_email_config_default_from_email(self):
+        """Accept one RFC mailbox, including the display-name form Django sends."""
+        value = (self.cleaned_data.get('email_config_default_from_email') or '').strip()
+        if not value:
+            return ''
+        from ...translations import get_strings
+
+        message = get_strings().get(
+            'form_sys_email_invalid_sender',
+            'Enter one valid sender email address.',
+        )
+        if any(char in value for char in '\r\n'):
+            raise ValidationError(message, code='invalid')
+        try:
+            addresses = getaddresses([value])
+        except ValueError:
+            raise ValidationError(message, code='invalid') from None
+        if len(addresses) != 1 or not addresses[0][1]:
+            raise ValidationError(message, code='invalid')
+        try:
+            validate_email(addresses[0][1])
+        except ValidationError as exc:
+            raise ValidationError(message, code='invalid') from exc
+        return value
+
     def clean_email_config(self):
         existing = normalize_email_config(getattr(self.instance, 'email_config', {}))
 
