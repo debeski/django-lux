@@ -981,6 +981,7 @@ class GeneralViewsTests(TestCase):
         response = self.client.get(reverse('system_setup'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-dlux-wizard-step-nav')
+        self.assertContains(response, 'class="dlux-system-setup-form dlux-form" novalidate')
         self.assertNotContains(response, 'name="setup_language"')
 
     def test_system_setup_redirects_if_configured(self):

@@ -6,9 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.17.2b1
 
-- **System Settings Save Works With An Invalid Hidden-Step Value**: every single-step Options form submits without browser-wide native validation, so an invalid control in a hidden step cannot block the active step's Save. The default sender now uses text input with server validation for one email mailbox, accepting the standard display-name form (`Debeski <info@debeski.ly>`) while rejecting multiple addresses and header newlines.
+- **System Settings Save Works With An Invalid Hidden-Step Value**: the nineteen-step first-run wizard and single-step Options forms submit without browser-wide native validation, so an invalid control in a hidden step cannot block Save. The default sender uses text input with server validation for one email mailbox, accepting the standard display-name form (`Debeski <info@debeski.ly>`) while rejecting multiple addresses and header newlines.
 
 
 ## v1.17.1

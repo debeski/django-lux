@@ -40,6 +40,10 @@ defaults.
 language; that choice affects only the wizard UI. The persisted default language is
 selected later in **Languages**.
 
+Save validates settings on the server across all steps. A field hidden on the current
+step cannot prevent the form from being submitted; validation errors return with the
+step that owns the field available for correction.
+
 The wizard has nineteen steps, in the order of `SETUP_STEPS`
 (`dlux/system/constants.py`):
 
@@ -82,7 +86,8 @@ section with the rest of the wizard (see
 [App settings in first-run setup](ui-integration.md#app-settings-in-first-run-setup)).
 
 System Settings modal editors opened from Options use these same categories but show
-only the selected category. Setup export/import is intended for reusable development
+only the selected category. Their saves are not blocked by browser validation on
+fields in other hidden categories. Setup export/import is intended for reusable development
 and staging configuration: it exports settings JSON, not uploaded logo/favicon
 binaries or host-specific email verification state. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file

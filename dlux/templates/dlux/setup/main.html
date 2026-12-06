@@ -23,7 +23,7 @@
 {% block layout %}
 <div class="dlux-setup-viewport">
     <div class="card border-0 shadow-sm dlux-setup-page">
-        <form method="post" enctype="multipart/form-data" class="dlux-system-setup-form dlux-form">
+        <form method="post" enctype="multipart/form-data" class="dlux-system-setup-form dlux-form" novalidate>
             {% csrf_token %}
             <div class="dlux-setup-scroll" data-dlux-setup-scroll>
                 <div class="dlux-setup-intro">
