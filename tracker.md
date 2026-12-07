@@ -34,7 +34,7 @@
 - Consumer-side items belong to the **Consumer Products Rollout** session (`local_6c066e2e-…`); its ledger folder `~/Desktop/depy/.xclude/consumer-rollout/` was not on disk on 2026-12-03.
 ### Incomplete Tasks:
 - **Priority 1: consumers onto DjangoLux 1.17.2 + Composer 1.12.1** — the Consumer Products Rollout session; include the gov CRM customised maintenance page (sales CRM has it since 0.11.1). The rebuilt images also pick up Django 6.1.4 / 5.2.20 (Dec 2 security release; none of its CVE triggers are used here: no GeoDjango, admin, `cache_page` or `truncatechars_html`).
-- **Priority 1: 1.17.3b1** — merge `1.17/review_followups`, then prepare the candidate (version bump + changelog section) from `## Unreleased`; owner OK before tagging.
+- **Priority 1: 1.17.3b1** — merge `1.17/review_followups`, then `1.17/options_flash` (stacked on it: Options double entrance), then prepare the candidate (version bump + changelog section) from `## Unreleased`; owner OK before tagging.
 - **Priority 2: 1.18.x feature line (postponed from 1.17 by the owner 2026-11-25):**
   - [ ] Composer: proxy side of proxy-served downloads (Caddy `handle_response`, nginx `internal`), schema 6.
   - [ ] DjangoLux: proxy-served downloads (`.xclude/plans/proxy-served-downloads.md`); admin dashboard "enhanced"; media storage overview/cleanup/compression/organising with snapshots and revert (asset manager by namespace); reload-free partial updates + polling cleanup; eservices public modal (owner-agreed option 2: `dlux/public/modal.html` + deferred `public_modal.js`, fetch + DOMParser fragment, pushState, strict CSP; `.xclude/plans/public-modal-1-18.md`; after the 1.17 on-accent fix); codebase tidy-up (comments, unused code scan, split `setup/js/main.js`); Python 3.14 default; non-root phase 2 (`USER 10001:0`, schema 6); Celery not installed; `updater` drops `pypi-attestations`; DB-backed sessions (`cached_db`) so a Redis wipe or eviction never signs anyone out (owner 2026-11-25).
@@ -58,7 +58,7 @@
 - 2026-11-28 b3: DjangoLux 3,912 OK, e2e 310/310, release checks pass, CI 6/6 at `6876ada`; Composer 1,932 OK vs DjangoLux b3, gate `aligned`; ScanLink 129 OK; release runs green for `v1.11.0b3`, `v1.17.0b3`, `v0.8.1b2`. Stables 2026-11-28: PR CI 2/2, 6/6, 3/3; release runs green for `v1.11.0`, `v1.17.0`, `v0.8.1`; PyPI 1.17.0 wheel = GitHub asset.
 - 2026-11-25 v1.16.6 stable (tree = b1 + manifest/CHANGELOG): CI 6/6 green, release run green; testbed-dlux stable update PASS (Updates card, RECORD = PyPI, still signed in, 113 assets `?v=1.16.6-2.2.0`); Composer 1.10.4b1 → 1.10.4 PASS on the same stack.
 ### One-line info about last time edited Docs:
-- 2026-12-07 `system-configuration.md`: Options validation checks only the open category; Email Apply reports field labels.
+- 2026-12-07 `system-configuration.md`: Options validation checks only the open category; Email Apply reports field labels. `template-customization.md`: own animations beside the entrance.
 - 2026-11-25 1.16.6b1: `project-configuration.md` settings integration (versioned static), `template-customization.md` Static files, `deployment-configuration.md` `DLUX_VERSIONED_STATIC`, `developer-guide.md` early modal requests, `reference.md` `check_own_password`, `dlux_static`.
 - 2026-11-24 1.16.5: `ui-integration.md` dynamic modal view stack + leave event, `pdf-toolkit.md`, `template-customization.md` entrance animation, `FEATURES.md`.
 

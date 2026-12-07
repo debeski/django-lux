@@ -1309,7 +1309,6 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
 }
 .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active {
     display: block;
-    animation: dlux-options-tab-fade 0.16s ease-out;
 }
 .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card-handle {
     display: none;
@@ -1418,8 +1417,16 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     animation-delay: 160ms;
 }
 
+/* A tab switch fades the new pane in. It comes after the entrance rule above,
+   which it ties on specificity, so a switch during the entrance fades quickly
+   too. options.js keeps the class until the next switch. */
+:root .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active.dlux-options-card--tab-switched {
+    animation: dlux-options-tab-fade 0.16s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active {
+    .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active,
+    :root .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active.dlux-options-card--tab-switched {
         animation: none;
     }
 }

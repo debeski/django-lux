@@ -774,9 +774,17 @@
             tabs.push(tab);
         });
 
-        function activate(index) {
+        // The first activation keeps the page entrance (base/css/main.css); only a
+        // later switch fades the new pane in. The switched class stays until the
+        // next switch, so the page marking its entrance done changes no animation.
+        function activate(index, switched = true) {
             cards.forEach((card, i) => {
                 const on = i === index;
+                card.classList.remove('dlux-options-card--tab-switched');
+                if (on && switched) {
+                    void card.offsetWidth;
+                    card.classList.add('dlux-options-card--tab-switched');
+                }
                 card.classList.toggle('dlux-options-card--tab-active', on);
                 tabs[i].classList.toggle('is-active', on);
                 tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
@@ -791,7 +799,7 @@
             const saved = parseInt(sessionStorage.getItem('dlux.options.active-tab'), 10);
             if (!isNaN(saved) && saved >= 0 && saved < cards.length) { start = saved; }
         } catch (_e) { /* ignore */ }
-        activate(start);
+        activate(start, false);
         optionsTabs = { cards: cards, activate: activate };
         // Only now — with the tab strip built and one pane active — do we let the
         // CSS hide the inactive panes. If anything above threw, this line is never

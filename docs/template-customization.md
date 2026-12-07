@@ -119,7 +119,10 @@ stylesheet:
 It is CSS only (`dlux/base/css/main.css`), so content never waits on a script,
 and it plays once per page load: an element moved afterwards (a reordered card,
 a tab switch) does not fade in again. It is off under `prefers-reduced-motion`
-and in settings previews.
+and in settings previews. When the entrance ends, its animation is removed, so an
+animation of your own on the same element would start at that moment. Put such an
+animation on a class you add when it should play, as the Options tabs do for
+their switch fade.
 
 ## Forms and filters
 

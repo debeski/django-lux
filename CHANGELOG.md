@@ -10,6 +10,7 @@ This file owns the release history for `django-lux`.
 
 - **Email Apply Works From Options**: `email_config_apply_view` binds `SystemSettingsForm` to the Email step through the form's new `step` argument, so the query-free `/sys/settings/email/apply/` request the Options modal sends no longer fails on other categories (1.17.2 returned 400 "At least one theme must remain enabled"). Invalid values are reported with their field label; a form-wide error is reported without one.
 - **Single-Step Validation Stays On Its Category**: Options modals carry `data-dlux-single-step-index`, and `updateSetupStepValidationState` checks only that category; the first-run wizard still checks every step.
+- **Options No Longer Flashes After Loading**: in the tabbed Options layout the shown card faded in a second time about two seconds after load, when `base_runtime.js` set `dlux-reveal-done` and the card swapped its entrance for the tab-switch fade. The fade now plays only on a real switch (`dlux-options-card--tab-switched`, set by `options.js`), so every pane animates once.
 - **Release Metadata Cleanup**: the manifest `release_url` indentation is corrected and the 1.17.1 and 1.17.2 entries no longer call themselves the last 1.17.x.
 
 ## v1.17.2
