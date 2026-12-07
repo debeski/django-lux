@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -67,6 +67,7 @@ class SettingsGroupRegistryTests(TestCase):
         tiles = options.get_visible_app_settings_tiles(self.request)
         self.assertEqual([(tile['kind'], tile['id']) for tile in tiles], [('settings', 'proj.orphan')])
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_group_visibility_fails_closed_and_empty_groups_show_no_tile(self):
         def boom(request):
             raise RuntimeError('bad config')

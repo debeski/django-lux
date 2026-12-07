@@ -18,6 +18,7 @@ from dlux.updater.runtime import RuntimeStore
 from dlux.updater.service import (
     UpdateService, get_ui_state, queue_run, reconcile_check_policy, set_check_interval,
 )
+from dlux.tests.harness import expect_logs
 
 
 class IntervalValidationTests(SimpleTestCase):
@@ -200,6 +201,7 @@ class ManualCheckRequestTests(TestCase):
         self.assertIn("did not answer", run.progress_log)
         self.assertEqual(DluxUpdateState.load().latest_version, "99.0.0")
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_an_unwritable_request_reads_the_last_report_at_once(self):
         with mock.patch("dlux.updater.check_policy.write_request", side_effect=OSError("ro")):
             run = self._queue()

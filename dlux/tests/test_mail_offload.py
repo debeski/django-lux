@@ -1,6 +1,6 @@
 """Outbound mail runs on ``dlux_worker``: queued, sealed, on its own lane, with an inline fallback."""
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -88,6 +88,7 @@ class QueueDluxMailTests(TestCase):
         self.assertFalse(DluxTaskRun.objects.exists())
         self.assertEqual(mail.outbox, [])
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_failed_inline_send_returns_false_and_never_raises(self):
         with mock.patch.object(transaction, "on_commit", side_effect=lambda func, **kw: func()), \
                 mock.patch("dlux.utils.mail.send_mail", side_effect=OSError("refused")), \
@@ -100,6 +101,7 @@ class QueueDluxMailTests(TestCase):
         self.assertFalse(queue_dlux_mail("Hi", "Body", ["", None]))
         self.assertFalse(DluxTaskRun.objects.exists())
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_queue_that_cannot_take_the_run_falls_back_to_sending_here(self):
         live_worker()
         with mock.patch("dlux.taskrunner.enqueue", side_effect=RuntimeError("no table")), \
@@ -107,6 +109,7 @@ class QueueDluxMailTests(TestCase):
             self.assertTrue(queue_dlux_mail("Hi", "Body", ["a@example.com"]))
         self.assertEqual(len(mail.outbox), 1)
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_failure_on_the_worker_alerts_and_fails_the_run(self):
         live_worker()
         queue_dlux_mail("Hi", "Body", ["a@example.com"])
@@ -117,6 +120,7 @@ class QueueDluxMailTests(TestCase):
         run = DluxTaskRun.objects.get()
         self.assertEqual((run.status, run.sealed_arguments), ("FAILED", ""))
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_alert_on_failure_false_reaches_the_worker(self):
         live_worker()
         queue_dlux_mail("Hi", "Body", ["a@example.com"], alert_on_failure=False)
@@ -157,6 +161,7 @@ class PublicFormsTests(TestCase):
         Worker(schedule=False).run_burst()
         self.assertRegex(mail.outbox[0].body, r"/accounts/reset/[^/\s]+/[^/\s]+/")
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_reset_mail_failure_is_no_longer_a_server_error(self):
         from dlux.auth.password_reset import DluxPasswordResetForm
 

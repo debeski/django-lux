@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -669,6 +669,7 @@ class TabCatalogTests(TestCase):
         for noise in ('created_by', 'updated_by', 'deleted_by', 'user_permissions'):
             self.assertNotIn(noise, fields)
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_broken_urlconf_does_not_take_settings_down(self):
         from unittest.mock import patch
 

@@ -1,7 +1,7 @@
 from django import forms
 from django.apps import apps
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -2492,6 +2492,7 @@ class SecurityHardeningViewTests(TestCase):
         self.assertFalse(payload['success'])
         self.assertFalse(Scope.objects.filter(name='ShouldNotCreate').exists())
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_get_section_details_returns_sanitized_error_payload(self):
         self._grant_section_permission(self.regular_user, 'view_sections')
         self.client.login(username='regular', password='regularpass123')
@@ -2917,6 +2918,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertNotEqual(self.user.profile.totp_secret, 'JBSWY3DPEHPK3PXP')
         self.assertEqual(decrypt_totp_secret(self.user.profile.totp_secret), 'JBSWY3DPEHPK3PXP')
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_setup_totp_database_save_error_returns_json(self):
         from django.db import DatabaseError
 
@@ -2945,6 +2947,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertEqual(payload['status'], 'error')
         self.assertIn('Run database migrations', payload['message'])
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_setup_totp_non_database_save_error_returns_json(self):
         class FakeTOTP:
             def __init__(self, secret):
@@ -2971,6 +2974,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertEqual(payload['status'], 'error')
         self.assertIn('Unable to prepare authenticator setup', payload['message'])
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_setup_totp_generation_error_returns_json(self):
         class FakeTOTP:
             def __init__(self, secret):

@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -404,6 +404,7 @@ class APIEndpointsTests(TestCase):
         response = self.client.get(reverse('update_preferences'))
         self.assertEqual(response.status_code, 405)  # Method not allowed
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_update_preferences_returns_sanitized_error_payload(self):
         with patch('dlux.api.preferences.get_system_config', side_effect=RuntimeError('secret backend failure')):
             response = self.client.post(
@@ -459,6 +460,7 @@ class APIEndpointsTests(TestCase):
         response = self.client.get(reverse('reset_preferences'))
         self.assertEqual(response.status_code, 400)  # Bad request
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_reset_preferences_returns_sanitized_error_payload(self):
         with patch('dlux.api.preferences.log_user_action', side_effect=RuntimeError('sensitive failure')):
             response = self.client.post(reverse('reset_preferences'))

@@ -3,6 +3,7 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from dlux.tests.harness import expect_logs
 
 
 class ApiStatusProbeTests(TestCase):
@@ -314,6 +315,7 @@ class ReportsXlsxJobTests(BackgroundJobTestCase):
         page = self.client.get(reverse("reports_overview")).content.decode()
         self.assertIn(f'data-dlux-job-start-url="{reverse("reports_overview_xlsx_start")}"', page)
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_user_who_lost_permission_gets_a_failed_job(self):
         from django.urls import reverse
 
@@ -415,7 +417,9 @@ class DluxJobBookkeepingTests(TestCase):
 
     def test_the_task_is_registered(self):
         from dlux.taskrunner import registered_tasks
+        from dlux.taskrunner.worker import load_task_modules
 
+        load_task_modules()
         self.assertIn("dlux.tasks.run_job", registered_tasks())
         self.assertIn("dlux.tasks.ocr_saved_document", registered_tasks())
         self.assertIn("dlux.tasks.api_status_probe", registered_tasks())

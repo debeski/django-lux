@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import zipfile
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -192,6 +192,7 @@ class ChainRestoreTests(ChainTestCase):
             self.assertEqual(restore.report['chain_members'], member.sequence + 1)
             self.assertEqual(self._state(), expected, f'restoring member {member.sequence}')
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_missing_middle_member_fails_before_touching_data(self):
         alice = User.objects.create_user('alice', password='x')
         self._full()
@@ -209,6 +210,7 @@ class ChainRestoreTests(ChainTestCase):
         self.assertIn('member 1', restore.error)
         self.assertTrue(User.objects.filter(username='kept').exists())
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_foreign_member_with_the_right_sequence_is_rejected(self):
         alice = User.objects.create_user('alice', password='x')
         self._full()
@@ -243,6 +245,7 @@ class ChainRestoreTests(ChainTestCase):
         default_storage.delete(path)
         default_storage.save(path, io.BytesIO(DLB_MAGIC + struct.pack('>I', len(payload)) + payload + data[start + length:]))
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_an_increment_whose_header_claims_to_be_a_full_backup_is_refused(self):
         # Restored as a full backup, an increment would empty every model it holds no rows for.
         alice = User.objects.create_user('alice', password='x')
@@ -262,6 +265,7 @@ class ChainRestoreTests(ChainTestCase):
         self.assertIn('altered', restore.error)
         self.assertTrue(User.objects.filter(username='kept').exists())
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_member_spliced_onto_another_chain_is_refused(self):
         alice = User.objects.create_user('alice', password='x')
         self._full()
@@ -278,6 +282,7 @@ class ChainRestoreTests(ChainTestCase):
         self.assertEqual(restore.status, 'failed')
         self.assertIn('altered', restore.error)
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_passphrase_chain_keeps_one_passphrase(self):
         User.objects.create_user('alice', password='x')
         base = self.SystemBackup.objects.create(

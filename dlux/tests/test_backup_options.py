@@ -292,6 +292,9 @@ class SerializationQueryTests(TestCase):
                 write_system_backup(io.BytesIO(), include_media=False)
             return len(ctx.captured_queries)
 
+        # One unmeasured run first: a cache the backup fills once per process
+        # would otherwise count against whichever measurement runs first.
+        queries_for(1)
         self.assertEqual(queries_for(50), queries_for(400))
 
 

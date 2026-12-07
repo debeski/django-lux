@@ -10,3 +10,24 @@ def setup_test_environment():
 
     if not apps.ready:
         django.setup()
+
+
+def expect_logs(*loggers):
+    """Decorate a test that triggers a failure on purpose.
+
+    Each ``(logger, level)`` must record at least one message at that level or
+    above, and the expected traceback stays out of the test output, where CI
+    would show it as an error.
+    """
+    import contextlib
+    import functools
+
+    def decorate(test):
+        @functools.wraps(test)
+        def wrapper(self, *args, **kwargs):
+            with contextlib.ExitStack() as stack:
+                for name, level in loggers:
+                    stack.enter_context(self.assertLogs(name, level))
+                return test(self, *args, **kwargs)
+        return wrapper
+    return decorate

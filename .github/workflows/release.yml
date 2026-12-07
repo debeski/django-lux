@@ -36,11 +36,11 @@ jobs:
       prerelease: ${{ steps.tag.outputs.prerelease }}
       make_latest: ${{ steps.tag.outputs.make_latest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -59,9 +59,9 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -69,14 +69,14 @@ jobs:
       - name: Install package + dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e '.[pdf]'
+          pip install -e '.[pdf]' tblib
 
       - name: Run package Django test suite
         # A hang dumps every thread's Python stack (faulthandler on SIGABRT)
         # and fails the step, well inside the job's timeout-minutes.
         env:
           PYTHONFAULTHANDLER: "1"
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto
 
   settings-postgres:
     needs: classify
@@ -86,11 +86,11 @@ jobs:
     needs: [classify, test, settings-postgres]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -103,7 +103,7 @@ jobs:
       - name: Check artifacts
         run: python -m pip install --upgrade twine && twine check dist/*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/*
@@ -117,7 +117,7 @@ jobs:
     permissions:
       id-token: write   # OIDC token for PyPI Trusted Publishing
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
@@ -136,14 +136,14 @@ jobs:
     needs: classify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.21"
       - name: Cross-compile dlb-viewer
         working-directory: tools/dlb-viewer
         run: make all
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dlb-viewer-binaries
           path: tools/dlb-viewer/build/*
@@ -157,19 +157,19 @@ jobs:
     permissions:
       contents: write   # create the GitHub Release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dlb-viewer-binaries
           path: release-files
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: release-files
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -197,7 +197,7 @@ jobs:
       # Uploading while it is still a draft is GitHub's own prescribed order.
       - name: Create GitHub Release (draft)
         id: release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md

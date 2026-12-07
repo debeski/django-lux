@@ -40,9 +40,9 @@ jobs:
       DLUX_TEST_POSTGRES_HOST: localhost
       DLUX_TEST_POSTGRES_PORT: "5432"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -50,14 +50,14 @@ jobs:
       - name: Install package, dependencies and PostgreSQL driver
         run: |
           python -m pip install --upgrade pip
-          pip install -e '.[pdf]' psycopg2-binary django-redis
+          pip install -e '.[pdf]' psycopg2-binary django-redis tblib
 
       - name: Run package Django test suite on PostgreSQL
         # A hang dumps every thread's Python stack (faulthandler on SIGABRT)
         # and fails the step, well inside the job's timeout-minutes.
         env:
           PYTHONFAULTHANDLER: "1"
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput --parallel auto
 
   test:
     runs-on: ubuntu-latest
@@ -67,9 +67,9 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -77,14 +77,14 @@ jobs:
       - name: Install package + dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e '.[pdf]' django-redis
+          pip install -e '.[pdf]' django-redis tblib
 
       - name: Run package Django test suite
         # A hang dumps every thread's Python stack (faulthandler on SIGABRT)
         # and fails the step, well inside the job's timeout-minutes.
         env:
           PYTHONFAULTHANDLER: "1"
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto
 
   dlb-viewer:
     # The backup viewer ships in every release (release.yml cross-compiles it);
@@ -92,9 +92,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.21"
 

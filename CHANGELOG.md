@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Parallel Test Suite In CI**: the `test` and `test-postgres` jobs in `ci.yml` and the release `test` job run `dlux/tests/test_all.py --parallel auto` with `tblib`. Tests that relied on test order were fixed: `test_settings_diff` `ChangeSetTests`/`SelectionTests` and the import-review table test need the database because `build_change_set` builds the real `SystemSettingsForm`, `test_the_task_is_registered` calls `load_task_modules()` itself, and the backup query-count test runs one unmeasured backup before comparing 50 rows with 400.
+- **Quiet Deliberate Failures In Test Output**: `dlux.tests.harness.expect_logs()` wraps the 37 tests that trigger a failure on purpose in `assertLogs`, so each also asserts the failure was logged and its traceback no longer appears as an error annotation in GitHub Actions; the OCR header-deadline test no longer prints `socketserver`'s traceback. `dlux.tests.settings` prints only errors, each with its logger and source line, and leaves `django.request` out.
+- **Workflow Actions On Node 24**: `actions/checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `download-artifact@v8`, `setup-go@v7` and `softprops/action-gh-release@v3` replace the Node 20 majors the runner warned about.
+
 ## v1.17.3
 
 - **Stable 1.17.3**: Promote the published and accepted 1.17.3b1: Email Apply works from the Options form on its query-free URL (`email_config_apply_view` binds the Email step through `SystemSettingsForm(step=...)`), each Options modal validates only its own category, and the tabbed Options card plays its entrance once (`dlux-options-card--tab-switched`). Accepted on testbed-dlux through the beta channel.

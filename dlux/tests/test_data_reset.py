@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -155,6 +155,7 @@ class ResetPermanentModeTests(TestCase):
         self.assertEqual(seen.get('actor'), self.su)
         self.assertTrue(seen.get('results'))
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_failing_receiver_never_fails_the_reset(self):
         self._rows(live=1, trashed=0)
 

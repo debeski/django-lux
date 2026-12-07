@@ -11,7 +11,7 @@ in a `restart: always`, `org.dlux.restart: protected` service; deleting any of
 them in the release a box upgrades *into* would produce a protected crash loop.
 Removal is 1.10.0 — see docs/deprecation-countdown.md#in-container-update-executor.
 """
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -272,6 +272,7 @@ class HandoffTests(TestCase):
         self.assertEqual(self._update_backups(), [])
         self.assertEqual(run.backup_token, "")
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_failed_backup_stops_the_update_before_the_request(self):
         from unittest import mock
 

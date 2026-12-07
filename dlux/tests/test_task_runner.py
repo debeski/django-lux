@@ -1,6 +1,6 @@
 """The DjangoLux task runner: dispatch, claiming, retries, recovery, the scheduler and exclusions."""
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -303,6 +303,7 @@ class RetryAndFailureTests(TaskRunnerTestCase):
         self.assertIn(f"gave up after {len(OCR_RETRY_DELAYS)} retries", give_up.call_args.args[1])
         self.assertEqual(DluxTaskRun.objects.get().status, "SUCCESSFUL")
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_an_exception_fails_the_run_and_keeps_its_traceback(self):
         boom.enqueue()
         burst()
@@ -360,6 +361,7 @@ class RecoveryTests(TaskRunnerTestCase):
         self.assertEqual(self.recover(), (1, 0))
         self.assertEqual(LOST, [])
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_failing_on_lost_does_not_stop_recovery(self):
         self.lose("tests.taskrunner.watched", "explode")
         self.lose("tests.taskrunner.watched", "w3")
@@ -461,6 +463,7 @@ class ScheduleTests(TaskRunnerTestCase):
         worker.maintain()
         self.assertLessEqual((DluxTaskRun.objects.get().run_after - timezone.now()).total_seconds(), 5)
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_failing_scheduled_task_stays_armed(self):
         burst(schedule={"bad": {"task": "tests.taskrunner.boom", "schedule": 60}})
         run = DluxTaskRun.objects.get()
