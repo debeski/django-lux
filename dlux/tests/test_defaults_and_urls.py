@@ -125,7 +125,9 @@ def _public_root_dependent_field_names(html):
     return parser.fields
 
 
-class DluxDefaultRouteTests(SimpleTestCase):
+class _DluxDefaultRouteBase(SimpleTestCase):
+    # Its tests live in six classes below, so a parallel run can spread them
+    # across workers instead of running one long class on one of them.
     databases = {'default'}
 
     def setUp(self):
@@ -133,6 +135,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         SystemSettings._default_manager.all().delete()
         super().setUp()
 
+
+class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
     def test_file_field_errors_are_visible_and_client_limit_is_rendered(self):
         class UploadForm(forms.Form):
             archive = forms.FileField(
@@ -873,6 +877,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
 
         self.assertEqual([crumb['label'] for crumb in crumbs], ['Archive', 'Library', 'Documents'])
 
+
+class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
     def test_navbar_hierarchy_does_not_match_app_index_node_for_project_root(self):
         request = RequestFactory().get('/')
         request.resolver_match = SimpleNamespace(view_name='index', url_name='index')
@@ -1559,6 +1565,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         self.assertTrue(form.cleaned_data['sidebar_enable_toolbar'])
         self.assertFalse(form.cleaned_data['sidebar_show_notification_badges'])
 
+
+class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
     def test_setup_form_import_restores_login_config_and_registration_mode(self):
         payload = {
             'format': 'django-lux.system-settings',
@@ -2435,6 +2443,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('default_theme', form.errors)
 
+
+class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
     def test_setup_form_saves_encrypted_db_email_secret_without_plaintext(self):
         form = SystemSettingsForm(
             data={
@@ -3135,6 +3145,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         self.assertIn('0%, 18% {\n        background-position: -160% 0, 0 -20%;', contents)
         self.assertIn('100% {\n        background-position: 180% 0, 0 120%;', contents)
 
+
+class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
     def test_selector_css_adds_vertical_padding_for_toggle_card_grids(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'helpers' / 'selector' / 'css' / 'main.css'
         contents = stylesheet.read_text(encoding='utf-8')
@@ -3699,6 +3711,8 @@ class DluxDefaultRouteTests(SimpleTestCase):
         self.assertIn("actions.querySelectorAll('button, input, select, textarea')", script)
         self.assertNotIn("actions.querySelector('.dlux-btn-next, .dlux-btn-prev')", script)
 
+
+class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
     def test_dynamic_modal_posts_the_clicked_submit_action(self):
         script_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'helpers' / 'dynamic_modal' / 'js' / 'main.js'
         script = script_path.read_text(encoding='utf-8')
