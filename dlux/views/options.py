@@ -8,6 +8,7 @@ named `general.py` until 1.8.0, which undersold it — nothing here is general,
 it is one domain, and the route has always been `sys/options/`.
 """
 # Fundemental imports
+import copy
 import os
 import platform
 import sys
@@ -36,7 +37,7 @@ from django.utils.text import slugify
 
 from dlux import __version__
 from dlux.guards import require_current_password
-from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT
+from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT, SETUP_STEP_EMAIL
 from dlux.notifications import notify
 from dlux.translations import get_current_language_code, get_strings
 from dlux.utils import (
@@ -1257,11 +1258,14 @@ def email_config_apply_view(request):
     SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
     instance = SystemSettings.load()
-    form = SystemSettingsForm(data=request.POST, instance=instance, request=request)
+    form_request = copy.copy(request)
+    form_request.GET = request.GET.copy()
+    form_request.GET['step'] = str(SETUP_STEP_EMAIL)
+    form = SystemSettingsForm(data=request.POST, instance=instance, request=form_request)
     if not form.is_valid():
         errors = [
-            str(error)
-            for field_errors in form.errors.values()
+            f"{form[field].label or field}: {error}"
+            for field, field_errors in form.errors.items()
             for error in field_errors
         ]
         return JsonResponse(

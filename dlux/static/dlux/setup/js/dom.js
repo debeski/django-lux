@@ -339,10 +339,14 @@
         syncSetupCustomValidation(form);
         const steps = Array.from(form.querySelectorAll('.wizard-step'));
         const navItems = Array.from(form.querySelectorAll('[data-dlux-wizard-step-target]'));
+        const singleStepIndex = form.dataset.dluxSingleStepIndex === undefined
+            ? null
+            : Number(form.dataset.dluxSingleStepIndex);
         let firstInvalidStep = -1;
 
         steps.forEach((step, index) => {
-            const hasError = stepHasValidationError(step);
+            const isActive = singleStepIndex === null || index === singleStepIndex;
+            const hasError = isActive && stepHasValidationError(step);
             if (hasError && firstInvalidStep === -1) {
                 firstInvalidStep = index;
             }

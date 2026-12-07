@@ -41,6 +41,34 @@ async function setToggle(page, name, on) {
   }, [name, on]);
 }
 
+test('Email Apply works from the Options form without a step query', async () => {
+  const { page, errors } = await optionsStep('email');
+  const wasEnabled = await page.locator('#universalDynamicModal [name="email_config_enabled"]').isChecked();
+  try {
+    await setToggle(page, 'email_config_enabled', true);
+    const applyButton = page.locator('#universalDynamicModal [data-email-apply]');
+    const responsePromise = page.waitForResponse((response) =>
+      response.url().includes('/sys/settings/email/apply/') && response.request().method() === 'POST'
+    );
+    await applyButton.click();
+    const response = await responsePromise;
+    assert.equal(new URL(response.url()).search, '');
+    assert.equal(response.status(), 200);
+    assert.equal((await response.json()).ok, true);
+    assert.deepEqual(errors, []);
+  } finally {
+    if (!wasEnabled && !page.isClosed()) {
+      await setToggle(page, 'email_config_enabled', false);
+      const restoreResponse = page.waitForResponse((response) =>
+        response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/modals/manager/')
+      );
+      await page.locator('#universalDynamicModal .dlux-btn-submit').click();
+      await restoreResponse;
+    }
+    await page.close();
+  }
+});
+
 // Wait until the live backdrop frame shows a page whose `selector` element has
 // data-`key` = `value`. No string is evaluated: the page's policy forbids eval.
 async function backdropWhere(page, selector, key, value) {

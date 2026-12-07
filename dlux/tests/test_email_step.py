@@ -467,7 +467,7 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
             'email_config_password': 'hunter2',
             **overrides,
         }
-        return self.client.post(f"{reverse('email_config_apply')}?step={SETUP_STEP_EMAIL}", data)
+        return self.client.post(reverse('email_config_apply'), data)
 
     def test_apply_persists_the_email_group_without_a_full_save(self):
         response = self._post()
@@ -497,6 +497,12 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
             with self.subTest(value=value):
                 response = self._post(email_config_default_from_email=value)
                 self.assertEqual(response.status_code, 400)
+
+    def test_invalid_field_error_names_the_field(self):
+        response = self._post(email_config_timeout='not-a-number')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('SMTP timeout (seconds):', response.json()['message'])
 
     def test_apply_leaves_other_settings_groups_untouched(self):
         """Only email_config is written; every other step keeps its stored value."""
