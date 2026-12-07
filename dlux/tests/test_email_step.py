@@ -504,6 +504,22 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('SMTP timeout (seconds):', response.json()['message'])
 
+    def test_form_wide_error_is_reported_without_a_label(self):
+        def add_form_error(form):
+            form.add_error(None, 'Whole-form problem.')
+
+        with patch.object(SystemSettingsForm, '_post_clean', add_form_error):
+            response = self._post()
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['message'], 'Whole-form problem.')
+
+    def test_step_argument_selects_the_single_step(self):
+        form = SystemSettingsForm(instance=SystemSettings.load(), step=SETUP_STEP_EMAIL)
+
+        self.assertTrue(form.single_step_mode)
+        self.assertEqual(form.single_step_index, SETUP_STEP_EMAIL)
+
     def test_apply_leaves_other_settings_groups_untouched(self):
         """Only email_config is written; every other step keeps its stored value."""
         instance = SystemSettings.load()

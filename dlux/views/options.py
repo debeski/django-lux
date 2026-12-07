@@ -8,7 +8,6 @@ named `general.py` until 1.8.0, which undersold it — nothing here is general,
 it is one domain, and the route has always been `sys/options/`.
 """
 # Fundemental imports
-import copy
 import os
 import platform
 import sys
@@ -1258,16 +1257,12 @@ def email_config_apply_view(request):
     SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
     instance = SystemSettings.load()
-    form_request = copy.copy(request)
-    form_request.GET = request.GET.copy()
-    form_request.GET['step'] = str(SETUP_STEP_EMAIL)
-    form = SystemSettingsForm(data=request.POST, instance=instance, request=form_request)
+    form = SystemSettingsForm(data=request.POST, instance=instance, request=request, step=SETUP_STEP_EMAIL)
     if not form.is_valid():
-        errors = [
-            f"{form[field].label or field}: {error}"
-            for field, field_errors in form.errors.items()
-            for error in field_errors
-        ]
+        errors = []
+        for field, field_errors in form.errors.items():
+            label = form.fields[field].label if field in form.fields else None
+            errors.extend(f"{label}: {error}" if label else str(error) for error in field_errors)
         return JsonResponse(
             {
                 'ok': False,
