@@ -83,8 +83,8 @@ class CatalogBooleanContracts(SimpleTestCase):
 
 
 class _SettingsPersistenceBase(TestCase):
-    # Its tests live in three classes below, balanced by run time, so a
-    # parallel run spreads them across workers.
+    # Its tests live in six classes below, balanced by run time on PostgreSQL,
+    # so a parallel run spreads them across workers.
     def setUp(self):
         cache.clear()
         self.user = get_user_model().objects.create_superuser('catalog-admin', 'admin@example.com', 'test-password')
@@ -202,6 +202,8 @@ class SettingsPersistenceContracts3(_SettingsPersistenceBase):
                     for name, value in expected.items():
                         self.assertEqual(rebound.cleaned_data.get(name), value, (name, step))
 
+
+class SettingsPersistenceContracts4(_SettingsPersistenceBase):
     def test_unrelated_saves_preserve_all_fourteen_reported_toggles(self):
         paths = {
             'languages': [('language_config', 'allow_user_language_override')],
@@ -248,6 +250,8 @@ class SettingsPersistenceContracts3(_SettingsPersistenceBase):
                 obj.refresh_from_db()
                 self.assertEqual(obj.system_names, names)
 
+
+class SettingsPersistenceContracts5(_SettingsPersistenceBase):
     def test_partial_imports_preserve_every_unsupplied_group_leaf(self):
         for group in iter_setting_groups():
             defaults = group.default_factory()
@@ -297,6 +301,8 @@ class SettingsPersistenceContracts3(_SettingsPersistenceBase):
                         reopened = self.form(obj, SETUP_STEP_SLUGS.index(slug), data)
                         self.assertIs(reopened.initial[name], enabled)
 
+
+class SettingsPersistenceContracts6(_SettingsPersistenceBase):
     def test_flat_auth_patch_does_not_disable_other_protections(self):
         obj = self.configured(True)
         before = deepcopy(obj.auth_config)
