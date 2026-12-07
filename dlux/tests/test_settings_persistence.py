@@ -82,7 +82,9 @@ class CatalogBooleanContracts(SimpleTestCase):
         self.assertFalse(normalize_email_config({'password_configured': 'false'})['password_configured'])
 
 
-class SettingsPersistenceContracts(TestCase):
+class _SettingsPersistenceBase(TestCase):
+    # Its tests live in three classes below, balanced by run time, so a
+    # parallel run spreads them across workers.
     def setUp(self):
         cache.clear()
         self.user = get_user_model().objects.create_superuser('catalog-admin', 'admin@example.com', 'test-password')
@@ -112,6 +114,66 @@ class SettingsPersistenceContracts(TestCase):
         request.session = {}
         return SystemSettingsForm(request.POST, instance=obj, request=request, user=self.user)
 
+
+class SettingsPersistenceContracts1(_SettingsPersistenceBase):
+    def test_import_review_apply_and_revert_preserve_credentials(self):
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.urls import reverse
+
+        obj = self.configured(False)
+        token = encrypt_email_secret('test-only-secret')
+        obj.email_config.update(secret_storage='encrypted_db', encrypted_password=token, password_configured=True)
+        obj.save()
+        timeout = obj.email_config['timeout']
+        self.client.force_login(self.user)
+        upload = SimpleUploadedFile('settings.json', json.dumps({'email_config': {'timeout': 25}}).encode(), content_type='application/json')
+        preview = self.client.post(reverse('system_settings_import_preview'), {'config_file': upload})
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json()['change_count'], 1)
+        response = self.client.post(reverse('system_settings_import_apply'), {'apply': ['email_config:timeout']})
+        self.assertEqual(response.status_code, 200)
+        obj.refresh_from_db()
+        self.assertEqual(obj.email_config['encrypted_password'], token)
+        self.assertEqual(obj.email_config['timeout'], 25)
+        response = self.client.post(reverse('system_settings_import_revert'))
+        self.assertEqual(response.status_code, 200)
+        obj.refresh_from_db()
+        self.assertEqual(obj.email_config['encrypted_password'], token)
+        self.assertEqual(obj.email_config['timeout'], timeout)
+
+
+class SettingsPersistenceContracts2(_SettingsPersistenceBase):
+    @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
+    def test_registration_safeguards_keep_their_value_while_registration_is_off(self, _verified_email):
+        # R2-036: the toggles are disabled, so an absent value is not an operator's choice.
+        obj = self.configured(True)
+        form = self.form(obj, SETUP_STEP_SLUGS.index('security'), {'default_language': 'ar'})
+        self.assertTrue(form.is_valid(), form.errors)
+        for name in REGISTRATION_DEPENDENT_TOGGLES:
+            self.assertIs(form.cleaned_data[name], True)
+
+    def test_stale_app_namespace_writers_merge_the_current_row(self):
+        for grouped in (False, True):
+            with self.subTest(grouped=grouped):
+                obj = self.configured(True)
+                stale = SystemSettings.objects.get(pk=obj.pk)
+                newer = SystemSettings.objects.get(pk=obj.pk)
+                newer.extra_config['app']['project.two'] = {'limit': 99}
+                newer.default_language = 'en'
+                newer.save()
+                with patch.object(SystemSettings, 'load', return_value=stale):
+                    if grouped:
+                        write_app_system_configs({'project.one': {'limit': 42}})
+                    else:
+                        write_app_system_config('project.one', {'limit': 42})
+                newer.refresh_from_db()
+                self.assertEqual(newer.extra_config['app']['project.two'], {'limit': 99})
+                self.assertEqual(newer.extra_config['app']['project.one'], {'limit': 42})
+                self.assertEqual(newer.default_language, 'en')
+
+
+class SettingsPersistenceContracts3(_SettingsPersistenceBase):
     def test_inactive_fields_ignore_missing_and_stale_payloads_in_every_section(self):
         for enabled in (False, True):
             for step in range(len(SETUP_STEP_SLUGS)):
@@ -206,15 +268,6 @@ class SettingsPersistenceContracts(TestCase):
                         self.assertEqual(_at(after, other), value, (group.key, other))
 
     @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
-    def test_registration_safeguards_keep_their_value_while_registration_is_off(self, _verified_email):
-        # R2-036: the toggles are disabled, so an absent value is not an operator's choice.
-        obj = self.configured(True)
-        form = self.form(obj, SETUP_STEP_SLUGS.index('security'), {'default_language': 'ar'})
-        self.assertTrue(form.is_valid(), form.errors)
-        for name in REGISTRATION_DEPENDENT_TOGGLES:
-            self.assertIs(form.cleaned_data[name], True)
-
-    @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
     def test_reported_toggles_still_accept_on_and_off_in_their_own_section(self, _verified_email):
         fields = {
             'languages': ['allow_user_language_override'],
@@ -286,32 +339,6 @@ class SettingsPersistenceContracts(TestCase):
         self.assertEqual(obj.translations_override, {})
         self.assertTrue(obj.allow_user_theme_override)
 
-    def test_import_review_apply_and_revert_preserve_credentials(self):
-        import json
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        from django.urls import reverse
-
-        obj = self.configured(False)
-        token = encrypt_email_secret('test-only-secret')
-        obj.email_config.update(secret_storage='encrypted_db', encrypted_password=token, password_configured=True)
-        obj.save()
-        timeout = obj.email_config['timeout']
-        self.client.force_login(self.user)
-        upload = SimpleUploadedFile('settings.json', json.dumps({'email_config': {'timeout': 25}}).encode(), content_type='application/json')
-        preview = self.client.post(reverse('system_settings_import_preview'), {'config_file': upload})
-        self.assertEqual(preview.status_code, 200)
-        self.assertEqual(preview.json()['change_count'], 1)
-        response = self.client.post(reverse('system_settings_import_apply'), {'apply': ['email_config:timeout']})
-        self.assertEqual(response.status_code, 200)
-        obj.refresh_from_db()
-        self.assertEqual(obj.email_config['encrypted_password'], token)
-        self.assertEqual(obj.email_config['timeout'], 25)
-        response = self.client.post(reverse('system_settings_import_revert'))
-        self.assertEqual(response.status_code, 200)
-        obj.refresh_from_db()
-        self.assertEqual(obj.email_config['encrypted_password'], token)
-        self.assertEqual(obj.email_config['timeout'], timeout)
-
     def test_partial_review_describes_a_patch_without_claiming_removed_neighbors(self):
         from dlux.system.settings_diff import build_change_set, selected_settings
 
@@ -323,25 +350,6 @@ class SettingsPersistenceContracts(TestCase):
         self.assertEqual(change['summary']['removed'], [])
         chosen = selected_settings(changes, ['extra_config'], current)
         self.assertEqual(chosen, incoming)
-
-    def test_stale_app_namespace_writers_merge_the_current_row(self):
-        for grouped in (False, True):
-            with self.subTest(grouped=grouped):
-                obj = self.configured(True)
-                stale = SystemSettings.objects.get(pk=obj.pk)
-                newer = SystemSettings.objects.get(pk=obj.pk)
-                newer.extra_config['app']['project.two'] = {'limit': 99}
-                newer.default_language = 'en'
-                newer.save()
-                with patch.object(SystemSettings, 'load', return_value=stale):
-                    if grouped:
-                        write_app_system_configs({'project.one': {'limit': 42}})
-                    else:
-                        write_app_system_config('project.one', {'limit': 42})
-                newer.refresh_from_db()
-                self.assertEqual(newer.extra_config['app']['project.two'], {'limit': 99})
-                self.assertEqual(newer.extra_config['app']['project.one'], {'limit': 42})
-                self.assertEqual(newer.default_language, 'en')
 
     def test_a_stale_section_save_lands_on_top_of_a_newer_write(self):
         sidebar, login = SETUP_STEP_SLUGS.index('sidebar'), SETUP_STEP_SLUGS.index('login_page')
@@ -444,7 +452,7 @@ class ConcurrentSettingsWriterContracts(TransactionTestCase):
         from threading import Event
         from django.db import close_old_connections, connection
 
-        contracts = SettingsPersistenceContracts()
+        contracts = _SettingsPersistenceBase()
         contracts.user = get_user_model().objects.create_superuser('race-admin', 'race@example.com', 'test-password')
         contracts.factory = RequestFactory()
         obj = contracts.configured(True)

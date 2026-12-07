@@ -290,8 +290,13 @@ class MailLatencyTests(TransactionTestCase):
         STARTED.clear()
         global connection_for_threads
         connection_for_threads = connections["default"]
-        connection_for_threads.inc_thread_sharing()
-        worker = SharedConnectionWorker(threads=1, schedule=False)
+        # Only an in-memory SQLite database needs the shared connection. On a server
+        # database the threads open their own, so the test's connection is never
+        # entered by two threads at once.
+        shared = connection_for_threads.vendor == "sqlite" and connection_for_threads.is_in_memory_db()
+        if shared:
+            connection_for_threads.inc_thread_sharing()
+        worker = (SharedConnectionWorker if shared else Worker)(threads=1, schedule=False)
         thread = threading.Thread(target=worker.run, daemon=True)
         thread.start()
         try:
@@ -313,4 +318,5 @@ class MailLatencyTests(TransactionTestCase):
             RELEASE.set()
             worker.stop()
             thread.join(30)
-            connection_for_threads.dec_thread_sharing()
+            if shared:
+                connection_for_threads.dec_thread_sharing()

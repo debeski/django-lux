@@ -142,6 +142,9 @@ class OCRHTTPTests(TestCase):
             finally:
                 self.engine.release.set()
             self.assertEqual(first.result()[0], 200)
+        # The handler thread frees its slot just after the client has the response.
+        self.assertTrue(self.server._connections.acquire(timeout=5))
+        self.server._connections.release()
         self.assertEqual(self.request()[0], 200)
 
     def call_service(self, body, address=None):
