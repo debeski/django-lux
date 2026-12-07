@@ -452,7 +452,7 @@ class ConcurrentSettingsWriterContracts(TransactionTestCase):
         from threading import Event
         from django.db import close_old_connections, connection
 
-        contracts = SettingsPersistenceContracts()
+        contracts = _SettingsPersistenceBase()
         contracts.user = get_user_model().objects.create_superuser('race-admin', 'race@example.com', 'test-password')
         contracts.factory = RequestFactory()
         obj = contracts.configured(True)
