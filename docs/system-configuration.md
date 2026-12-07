@@ -86,9 +86,9 @@ section with the rest of the wizard (see
 [App settings in first-run setup](ui-integration.md#app-settings-in-first-run-setup)).
 
 System Settings modal editors opened from Options use these same categories but show
-only the selected category. Browser validation checks only that category; the first-run
-wizard validates its complete form on the server and returns errors with their owning
-step available. Setup export/import is intended for reusable development
+only the selected category. Browser validation checks only that category, and the
+other categories keep their stored values on save; the first-run wizard checks every
+step before it saves. Setup export/import is intended for reusable development
 and staging configuration: it exports settings JSON, not uploaded logo/favicon
 binaries or host-specific email verification state. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file
@@ -263,9 +263,10 @@ web waits 15 seconds longer than the relay, so the relay's reason arrives first
 and a send web gave up on is never delivered later.
 
 **Apply email settings** saves the Email step, timeout included, without leaving
-it and reports invalid values with their field names. **Send test email** then sends with the
-applied configuration, which is the only way to validate the separate relay. The test address is an argument of the
-test, not a setting: it is never saved. A successful send verifies the exact
+it; an invalid value is reported with its field label. **Send test email** then
+sends with the applied configuration, which is the only way to validate the
+separate relay. The test address is an argument of the test, not a setting: it is
+never saved. A successful send verifies the exact
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 

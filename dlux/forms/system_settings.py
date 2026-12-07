@@ -1063,7 +1063,7 @@ class SystemSettingsForm(
 
 
 
-    def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, **kwargs):
+    def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, step=None, **kwargs):
         self._building_settings_form = True
         self.request = request if request is not None else kwargs.pop('request', None)
         self._user = user if user is not None else kwargs.pop('user', None)
@@ -1097,8 +1097,8 @@ class SystemSettingsForm(
         if hasattr(self, 'translations') and self.translations:
             s = self.translations
 
-        if self.mode != 'setup' and self.request is not None:
-            raw_step = self.request.GET.get('step')
+        if self.mode != 'setup' and (step is not None or self.request is not None):
+            raw_step = step if step is not None else self.request.GET.get('step')
             try:
                 parsed_step = int(raw_step)
             except (TypeError, ValueError):

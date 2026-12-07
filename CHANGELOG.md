@@ -6,11 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## v1.17.3b1
+## Unreleased
 
-- **Email Apply Works From Options**: the query-free `/sys/settings/email/apply/` endpoint binds the form to the Email step, matching the URL used by the Options modal; invalid field messages include the field label.
-- **Single-Step Validation Stays On Its Category**: browser validation state and submit feedback inspect only the active category in an Options modal while the first-run wizard continues validating its full form.
-- **Release Metadata Cleanup**: correct the manifest `release_url` indentation and remove the repeated claim that 1.17.2 is the final 1.17.x release.
+- **Email Apply Works From Options**: `email_config_apply_view` binds `SystemSettingsForm` to the Email step through the form's new `step` argument, so the query-free `/sys/settings/email/apply/` request the Options modal sends no longer fails on other categories (1.17.2 returned 400 "At least one theme must remain enabled"). Invalid values are reported with their field label; a form-wide error is reported without one.
+- **Single-Step Validation Stays On Its Category**: Options modals carry `data-dlux-single-step-index`, and `updateSetupStepValidationState` checks only that category; the first-run wizard still checks every step.
+- **Release Metadata Cleanup**: the manifest `release_url` indentation is corrected and the 1.17.1 and 1.17.2 entries no longer call themselves the last 1.17.x.
 
 ## v1.17.2
 
