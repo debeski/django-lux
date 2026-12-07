@@ -1,7 +1,7 @@
 // Options fades in like a project index: its title, cards, admin tiles and
 // settings tiles carry the shared entrance (data-dlux-reveal,
-// dlux/base/css/main.css), which plays once per load, does not replay when a
-// card moves afterwards, and stays off under prefers-reduced-motion.
+// dlux/base/css/main.css), which plays once per load, does not replay when it
+// ends or when a card moves afterwards, and stays off under prefers-reduced-motion.
 //
 // Run:  node --test --test-concurrency=1 'tests-e2e/*.test.mjs'
 
@@ -59,12 +59,27 @@ test('Options plays its entrance once as it loads', async () => {
     assert.deepEqual(first.tiles, ['dlux-reveal-in', 'dlux-reveal-in']);
     assert.deepEqual(first.tileDelays, ['0.36s', '0.39s']);
 
+    await page.evaluate(() => {
+      window.__replays = [];
+      document.addEventListener('animationstart', (event) => {
+        if (document.documentElement.classList.contains('dlux-reveal-done')) {
+          window.__replays.push(`${event.animationName} ${event.target.className}`);
+        }
+      }, true);
+    });
     await page.waitForFunction(
       () => document.documentElement.classList.contains('dlux-reveal-done'), null, { timeout: 5000 });
+    await page.waitForTimeout(300);
     const done = await entrance(page);
     assert.equal(done.title, 'none');
     assert.deepEqual(done.cards.slice(1), ['none', 'none']);
-    assert.equal(done.active[0], 'dlux-options-tab-fade', 'tab switches keep the quick tab fade');
+    assert.equal(done.active[0], 'none', 'the shown card does not fade in a second time');
+    assert.deepEqual(await page.evaluate(() => window.__replays), [], 'nothing replays when the entrance ends');
+
+    await page.click('.dlux-options-tabs > :nth-child(2)');
+    const switched = await entrance(page);
+    assert.equal(switched.active[0], 'dlux-options-tab-fade', 'tab switches keep the quick tab fade');
+    await page.click('.dlux-options-tabs > :nth-child(1)');
 
     const moved = await page.evaluate(() => {
       const grid = document.getElementById('dluxOptionsGrid');
