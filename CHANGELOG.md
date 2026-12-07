@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.17.3
+
+- **Stable 1.17.3**: Promote the published and accepted 1.17.3b1: Email Apply works from the Options form on its query-free URL (`email_config_apply_view` binds the Email step through `SystemSettingsForm(step=...)`), each Options modal validates only its own category, and the tabbed Options card plays its entrance once (`dlux-options-card--tab-switched`). Accepted on testbed-dlux through the beta channel.
+
 ## v1.17.3b1
 
 - **Email Apply Works From Options**: `email_config_apply_view` binds `SystemSettingsForm` to the Email step through the form's new `step` argument, so the query-free `/sys/settings/email/apply/` request the Options modal sends no longer fails on other categories (1.17.2 returned 400 "At least one theme must remain enabled"). Invalid values are reported with their field label; a form-wide error is reported without one.
