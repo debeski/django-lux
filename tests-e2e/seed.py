@@ -47,6 +47,20 @@ def main():
     configured = '--unconfigured' not in sys.argv
     s = SystemSettings.load()
     s.is_configured = configured
+    if '--display-name-email' in sys.argv:
+        email = dict(s.email_config or {})
+        email.update({
+            'enabled': True,
+            'transport': 'relay',
+            'secret_storage': 'encrypted_db',
+            'provider_preset': 'custom',
+            'host': 'mail.example.com',
+            'port': 465,
+            'use_ssl': True,
+            'username': 'sender@example.com',
+            'default_from_email': 'Debeski <info@debeski.ly>',
+        })
+        s.email_config = email
     if '--disable-language-override' in sys.argv:
         s.allow_user_language_override = False
     if '--always-search' in sys.argv:

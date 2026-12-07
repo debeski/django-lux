@@ -24,7 +24,7 @@ from django.urls import reverse
 from dlux import smtp_relay
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
-from dlux.system.constants import EMAIL_CONFIG_PROVIDER_PRESETS, SETUP_STEP_EMAIL
+from dlux.system.constants import EMAIL_CONFIG_PROVIDER_PRESETS
 from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
 from dlux.tests.smtp_mock import MockSMTPServer
 from dlux.tests.test_email_step import _IsolatedSettingsTestCase
@@ -416,7 +416,7 @@ class EnvStorageApplyTests(_IsolatedSettingsTestCase):
         self.client.login(username='mail-admin', password='adminpass123')
 
     def _apply(self, data):
-        return self.client.post(f"{reverse('email_config_apply')}?step={SETUP_STEP_EMAIL}", data)
+        return self.client.post(reverse('email_config_apply'), data)
 
     def test_environment_storage_asks_for_nothing_and_keeps_the_typed_provider(self):
         _store(

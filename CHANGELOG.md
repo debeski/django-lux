@@ -6,9 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.17.3b1
+
+- **Email Apply Works From Options**: the query-free `/sys/settings/email/apply/` endpoint binds the form to the Email step, matching the URL used by the Options modal; invalid field messages include the field label.
+- **Single-Step Validation Stays On Its Category**: browser validation state and submit feedback inspect only the active category in an Options modal while the first-run wizard continues validating its full form.
+- **Release Metadata Cleanup**: correct the manifest `release_url` indentation and remove the repeated claim that 1.17.2 is the final 1.17.x release.
+
 ## v1.17.2
 
-- **Stable 1.17.2 (last 1.17.x)**: Promote the published and accepted 1.17.2b1, including the System Settings save fix: hidden invalid values no longer block saves, and sender names accept display-name email addresses. Includes the 1.17.1 fixes and pairs with Composer 1.12.1.
+- **Stable 1.17.2**: Promote the published and accepted 1.17.2b1, including the System Settings save fix: hidden invalid values no longer block saves, and sender names accept display-name email addresses. Includes the 1.17.1 fixes and pairs with Composer 1.12.1.
 
 ## v1.17.2b1
 
@@ -17,7 +23,7 @@ This file owns the release history for `django-lux`.
 
 ## v1.17.1
 
-- **Stable 1.17.1 (last 1.17.x, fixes only)**: Promote the published and accepted 1.17.1b3, which includes 1.17.1b1 and b2: public pages load their fonts again (E30); no card image update across a stack-layout change (stack gate, `STACK_SCHEMA_FLOORS`); a stale Composer-floor error is worded in the reader's language and clears once Composer meets the floor (E31); commands in Arabic messages keep their order (N1); dark themes mute every secondary label, and muted labels and met password rules meet WCAG AA on every theme (L1, L2); a pre-1.16.3 legacy degraded flag clears once the active release verifies (F9); a cache-outage 503 is no longer logged as a 500. Pairs with Composer 1.12.1; needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+- **Stable 1.17.1 (fixes only)**: Promote the published and accepted 1.17.1b3, which includes 1.17.1b1 and b2: public pages load their fonts again (E30); no card image update across a stack-layout change (stack gate, `STACK_SCHEMA_FLOORS`); a stale Composer-floor error is worded in the reader's language and clears once Composer meets the floor (E31); commands in Arabic messages keep their order (N1); dark themes mute every secondary label, and muted labels and met password rules meet WCAG AA on every theme (L1, L2); a pre-1.16.3 legacy degraded flag clears once the active release verifies (F9); a cache-outage 503 is no longer logged as a 500. Pairs with Composer 1.12.1; needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.17.1b3
 

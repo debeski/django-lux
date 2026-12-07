@@ -44,12 +44,14 @@ export async function startServer({
   weather = false,
   ocrModels = false,
   ocrEnabled = false,
+  displayNameEmail = false,
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
   if (!configured) args.push('--unconfigured');
   if (scanlink) args.push('--scanlink');
   if (weather) args.push('--weather');
   if (ocrEnabled) args.push('--ocr-enabled');
+  if (displayNameEmail) args.push('--display-name-email');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
   execFileSync(PY, args, { cwd: HERE, stdio: 'pipe' });
