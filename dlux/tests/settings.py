@@ -93,3 +93,20 @@ CACHES = {
         'LOCATION': 'dlux-test-cache',
     },
 }
+
+# An error logged during a test names its logger and source line, so an
+# unexpected one points at where it came from. Below ERROR nothing is printed.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'source': {'format': '[%(levelname)s %(name)s %(pathname)s:%(lineno)d] %(message)s'},
+    },
+    'handlers': {
+        'errors': {'class': 'logging.StreamHandler', 'level': 'ERROR', 'formatter': 'source'},
+    },
+    'root': {'handlers': ['errors'], 'level': 'WARNING'},
+    # Every 5xx a test provokes is asserted by its status (or re-raised by the
+    # test client), and these lines always name Django's own log helper.
+    'loggers': {'django.request': {'level': 'CRITICAL'}},
+}

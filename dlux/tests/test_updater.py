@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest import mock
 import zipfile
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -820,6 +820,7 @@ class RuntimeStoreTests(TestCase):
                 reconciled = service_module.reconcile_state_if_due(service)
             self.assertEqual(reconciled.baked_version, "1.8.6")
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_a_failing_reconcile_never_takes_the_tick_down(self):
         from dlux.updater import service as service_module
 
@@ -2877,6 +2878,7 @@ class InlineProgressMirrorTests(TestCase):
             service._transition(run, DluxUpdateRun.STATUS_VERIFYING, "verifying")
             self.assertFalse(status_path(store).exists())
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_mirror_failure_never_derails_the_transition(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = RuntimeStore(temp_dir).ensure()

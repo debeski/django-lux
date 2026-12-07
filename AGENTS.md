@@ -114,5 +114,5 @@ Run these with the repo's own interpreter (`.venv/bin/python`); a bare `python` 
 not have Django installed.
 
 - `DJANGO_SETTINGS_MODULE=dlux.tests.settings .venv/bin/python -m django check`
-- `.venv/bin/python dlux/tests/test_all.py`
+- `.venv/bin/python dlux/tests/test_all.py` (add `--parallel auto` for a run about three times faster; it needs `tblib` in the venv)
 - For scaffold changes: `.venv/bin/python -m dlux startproject myproject` and `.venv/bin/python -m dlux startapp billing --register`

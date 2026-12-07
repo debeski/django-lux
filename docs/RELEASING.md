@@ -501,6 +501,23 @@ which runs only `dlux.tests.test_settings_persistence` on PostgreSQL; distributi
 builds depend on it so the concurrent-writer contract cannot silently skip on
 SQLite.
 
+The test jobs run the suite with `--parallel auto`: Django splits the test
+classes across one process per CPU, each with its own copy of the test database.
+`tblib`, installed by those jobs, carries a failing test's traceback back to the
+main process; without it the first failure stops the whole run. A test therefore
+cannot rely on another test having run before it in the same process: a cache, a
+task registry entry or an import that an earlier test left behind is not there in
+a fresh worker. Locally, `pip install tblib` and add `--parallel auto` to
+`test_all.py`.
+
+`dlux.tests.settings` prints only errors, each as
+`[ERROR <logger> <file>:<line>] <message>`, so an unexpected one names its source;
+`django.request` is left out, because every 5xx a test provokes is asserted by its
+status. A test that triggers a failure on purpose is decorated with
+`expect_logs(('dlux', 'ERROR'))` from `dlux.tests.harness`: it then asserts that
+the failure was logged, and the expected traceback stays out of the output, where
+GitHub's Python problem matcher would mark it as an error.
+
 Every test step runs under `timeout --signal=ABRT` with `PYTHONFAULTHANDLER=1`,
 and every test job has a `timeout-minutes` ceiling above it: 20 minutes for the
 full suite in a 30-minute job, 10 minutes for `settings-postgres` in a 15-minute

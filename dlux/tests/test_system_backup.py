@@ -2,7 +2,7 @@ import io
 import json
 import zipfile
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -137,6 +137,7 @@ class SystemBackupPolicyTests(TestCase):
         self.assertTrue(row.system_data_included)
         self.assertEqual(row.progress_log, [])
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_run_system_backup_reads_media_choice_from_row(self):
         # The runner must derive its options from the row (not arguments) so the
         # choice survives a Celery handoff, where the task only receives the pk.

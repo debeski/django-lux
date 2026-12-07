@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -157,6 +157,7 @@ class VisibilityGatingTests(TestCase):
                 fields=[{'name': 'enabled'}],
             )
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_visible_predicate_fails_closed(self):
         def boom(request):
             raise RuntimeError('config lookup failed')
@@ -214,6 +215,7 @@ class RenderSandboxTests(TestCase):
         self.assertContains(r, '&lt;script&gt;alert(1)&lt;/script&gt;')
         self.assertNotContains(r, '<script>alert(1)</script>')
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_broken_card_is_skipped_not_fatal(self):
         def boom(request):
             raise RuntimeError('bad builder')
@@ -227,6 +229,7 @@ class RenderSandboxTests(TestCase):
         self.assertContains(r, 'GOOD-BODY')
         self.assertNotContains(r, 'data-options-card="bad.card"')
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_missing_template_is_skipped(self):
         options.register_card(id='nope.card', title='Nope', template_name='does_not_exist_xyz.html')
         r = self._page()
@@ -328,6 +331,7 @@ class AppSettingsVisibilityTests(TestCase):
             ['proj.settings'],
         )
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_visible_predicate_fails_closed(self):
         def boom(request):
             raise RuntimeError('bad config')

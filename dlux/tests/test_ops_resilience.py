@@ -4,7 +4,7 @@ Each class pins one break-it round-2 finding (R2-###) so its regression names
 the failure it guards against.
 """
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -91,6 +91,7 @@ class BackupOutOfDiskTests(TestCase):
         folder = os.path.join(self.media, get_system_backup_storage_prefix())
         return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_failed_save_leaves_no_partial_file(self):
         SystemBackup = apps.get_model('dlux', 'SystemBackup')
         with override_settings(MEDIA_ROOT=self.media):
@@ -104,6 +105,7 @@ class BackupOutOfDiskTests(TestCase):
                     self.assertIn('No space left', backup.error)
         self.assertEqual(self._files(), [])
 
+    @expect_logs(('dlux', 'ERROR'))
     def test_a_backup_that_cannot_fit_fails_before_writing(self):
         SystemBackup = apps.get_model('dlux', 'SystemBackup')
         usage = namedtuple('usage', 'total used free')(100, 99, 1)
@@ -640,6 +642,8 @@ class OCRServiceTieUpTests(SimpleTestCase):
         return int(data.split(b' ', 2)[1]) if data else None
 
     def test_a_trickled_header_is_cut_at_the_header_deadline(self):
+        # The cut raises inside the handler thread; socketserver would print it.
+        self.server.handle_error = lambda request, client_address: None
         sock = self._connect()
         sock.sendall(b'POST /v1/ocr HTTP/1.1\r\n')
         started = time.monotonic()

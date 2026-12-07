@@ -16,6 +16,7 @@ except ImportError:
 from dlux.pdf.assembly import assemble_pdf
 from dlux.pdf import get_pdf_features
 from dlux.pdf.views import PdfEditorView
+from dlux.tests.harness import expect_logs
 
 
 class PdfIntegrationTests(SimpleTestCase):
@@ -161,6 +162,7 @@ class PdfTransportTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.adapter.save.assert_not_called()
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_save_exception_rolls_back_adapter_database_writes(self):
         def fail_save(request, document, data):
             document.username = 'changed-by-failed-save'

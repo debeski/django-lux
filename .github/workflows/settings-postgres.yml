@@ -29,8 +29,8 @@ jobs:
       DLUX_TEST_POSTGRES_HOST: localhost
       DLUX_TEST_POSTGRES_PORT: "5432"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip

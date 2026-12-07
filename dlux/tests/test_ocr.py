@@ -22,6 +22,7 @@ from dlux.files.registry import register_document_file, unregister_document_file
 from dlux.models import FileText, SystemSettings
 from dlux.ocr import service
 from dlux.tests.document_files_app.models import Paper
+from dlux.tests.harness import expect_logs
 
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
 
@@ -189,6 +190,7 @@ class SchedulingTests(OCRTestCase):
             self.assertTrue(service.schedule(paper, source='manual', force=True)[1])
         self.apply_async.assert_called_once()
 
+    @expect_logs(('dlux', 'WARNING'))
     def test_saves_survive_a_broker_outage(self):
         self.apply_async.side_effect = ConnectionError('redis down')
         self.assertEqual(self.rows(self.paper()).get().status, 'pending')

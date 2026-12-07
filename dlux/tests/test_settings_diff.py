@@ -74,7 +74,9 @@ class GroupCoverageTests(TestCase):
             self.assertIn(label_key, strings)
 
 
-class ChangeSetTests(SimpleTestCase):
+class ChangeSetTests(TestCase):
+    # build_change_set groups fields through the real SystemSettingsForm, which reads
+    # the database, so these need it even when review_groups() is already cached.
     def test_identical_settings_produce_no_changes(self):
         current = {'home_url': '/x/', 'footer_enabled': True}
         result = build_change_set(current, dict(current))
@@ -192,7 +194,7 @@ class SummarizeTests(SimpleTestCase):
         self.assertEqual(s, {'count_current': 1, 'count_incoming': 2})
 
 
-class SelectionTests(SimpleTestCase):
+class SelectionTests(TestCase):
     def setUp(self):
         self.current = {
             'home_url': '/x/',
