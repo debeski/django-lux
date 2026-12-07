@@ -57,7 +57,7 @@ jobs:
         # and fails the step, well inside the job's timeout-minutes.
         env:
           PYTHONFAULTHANDLER: "1"
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput --parallel auto
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput --parallel auto --durations 25
 
   test:
     runs-on: ubuntu-latest
@@ -81,10 +81,12 @@ jobs:
 
       - name: Run package Django test suite
         # A hang dumps every thread's Python stack (faulthandler on SIGABRT)
-        # and fails the step, well inside the job's timeout-minutes.
+        # and fails the step, well inside the job's timeout-minutes. The log
+        # ends with the slowest tests (Django offers --durations on 3.12+).
         env:
           PYTHONFAULTHANDLER: "1"
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto
+          DURATIONS: ${{ matrix.python-version != '3.11' && '--durations 25' || '' }}
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto $DURATIONS
 
   dlb-viewer:
     # The backup viewer ships in every release (release.yml cross-compiles it);

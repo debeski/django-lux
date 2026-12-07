@@ -521,7 +521,9 @@ GitHub's Python problem matcher would mark it as an error.
 Every test step runs under `timeout --signal=ABRT` with `PYTHONFAULTHANDLER=1`,
 and every test job has a `timeout-minutes` ceiling above it: 20 minutes for the
 full suite in a 30-minute job, 10 minutes for `settings-postgres` in a 15-minute
-job. The full suite normally takes 7–8 minutes. A hung or stalled test therefore
+job. The full suite normally takes 3–6 minutes on a hosted runner, and the
+jobs on Python 3.12 and later end their log with the 25 slowest tests
+(`--durations 25`). A hung or stalled test therefore
 fails its job with every thread's Python stack in the log, which names the
 blocking call and any thread an earlier test left running. Locally,
 `timeout -s ABRT 20m` with `python -X faulthandler` gives the same dump.
