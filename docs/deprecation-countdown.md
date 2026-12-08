@@ -13,9 +13,12 @@ DjangoLux runs none of its own work on Celery: its tasks run on `dlux_worker`
   `tasks.celery_deprecated` warns while a project has a Celery app, beat entries
   or `CELERY_BROKER_URL`. A stack migrated by `./start.sh check --fix` keeps a
   project-only `celery` service for the project's own tasks.
-- **1.18.0:** generated stacks stop installing Celery. A project that still uses
-  it is warned to move to `@dlux.taskrunner.task` and `DLUX_TASK_SCHEDULE`
-  ([Moving project tasks from Celery](task-runner.md#moving-project-tasks-from-celery)).
+- Generated stacks install no Celery. A stack that still runs a project `celery`
+  service keeps it: Composer's `./start.sh check` warns about it (`celery`) and
+  `check --fix` leaves it in place while it can run. Move the project's tasks to
+  `@dlux.taskrunner.task` and `DLUX_TASK_SCHEDULE`
+  ([Moving project tasks from Celery](task-runner.md#moving-project-tasks-from-celery)),
+  then remove the service by hand.
 
 DjangoLux keeps no Celery compatibility names: `dlux_settings()` does not define
 `CELERY_BEAT_SCHEDULE` (a project that still runs Celery defines its own), the
