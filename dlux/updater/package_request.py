@@ -146,6 +146,22 @@ def availability_notes(report):
     return release_notes(display, version)
 
 
+def composer_failure(token, store=None):
+    """Composer's reason for failing the request ``token``, or ''.
+
+    When Composer fails before its package child publishes a result (staging,
+    the attestation check, the executor hand-over), it marks the record of the
+    run that asked with ``status: failed`` and the reason under ``error``.
+    """
+    token = str(token or "").strip()
+    status = read_deploy_status(store)
+    if not token or not status or status.get("status") != "failed":
+        return ""
+    if token not in {str(status.get("request_token") or ""), str(status.get("run_token") or "")}:
+        return ""
+    return str(status.get("error") or "").strip()[:1000]
+
+
 def composer_progress(store=None):
     """Composer's progress for a package operation, or {}.
 

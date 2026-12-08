@@ -2201,6 +2201,7 @@ class UpdateService:
         # Composer failed or rolled back: whatever is active now still needs its
         # own static files.
         report["static_collected"] = self._collect_static_after_handoff(run)
+        message = message or package_request.composer_failure(run.token, self.store)
 
         if exit_code == 3:
             # Composer's "needs a human": the rollback did not come back healthy
