@@ -870,6 +870,9 @@ class SystemSettingsForm(
         initial=False,
     )
     inactivity_timeout_minutes = forms.IntegerField(required=False, min_value=1, max_value=1440, initial=10)
+    email_code_lifetime_minutes = forms.IntegerField(required=False, min_value=1, max_value=60, initial=5)
+    email_code_max_attempts = forms.IntegerField(required=False, min_value=1, max_value=10, initial=3)
+    email_code_resend_cooldown_seconds = forms.IntegerField(required=False, min_value=10, max_value=3600, initial=60)
     auth_config = forms.CharField(
         widget=forms.HiddenInput(),
         required=False,
@@ -2038,6 +2041,21 @@ class SystemSettingsForm(
         self.fields['inactivity_timeout_enabled'].help_text = s.get(
             'help_sys_inactivity_timeout',
             'Automatically sign users out after a period of no activity. A countdown warning appears shortly before sign-out.',
+        )
+        self.fields['email_code_lifetime_minutes'].label = s.get('form_sys_email_code_lifetime_minutes', 'Code lifetime (minutes)')
+        self.fields['email_code_lifetime_minutes'].help_text = s.get(
+            'help_sys_email_code_lifetime_minutes',
+            'How long an emailed sign-in or verification code works (1-60).',
+        )
+        self.fields['email_code_max_attempts'].label = s.get('form_sys_email_code_max_attempts', 'Wrong tries per code')
+        self.fields['email_code_max_attempts'].help_text = s.get(
+            'help_sys_email_code_max_attempts',
+            'Wrong entries that end a code; the user then asks for a new one (1-10).',
+        )
+        self.fields['email_code_resend_cooldown_seconds'].label = s.get('form_sys_email_code_resend_cooldown_seconds', 'Resend wait (seconds)')
+        self.fields['email_code_resend_cooldown_seconds'].help_text = s.get(
+            'help_sys_email_code_resend_cooldown_seconds',
+            'How long before another code can be sent to the same user (10-3600).',
         )
         self.fields['inactivity_timeout_minutes'].label = s.get('form_sys_inactivity_timeout_minutes', 'Inactivity timeout (minutes)')
         self.fields['inactivity_timeout_minutes'].help_text = s.get(
@@ -4686,6 +4704,9 @@ class SystemSettingsForm(
             'purge_session_on_exit': bool(auth_config.get('purge_session_on_exit', False)),
             'inactivity_timeout_enabled': bool(auth_config.get('inactivity_timeout_enabled', False)),
             'inactivity_timeout_minutes': auth_config.get('inactivity_timeout_minutes', 10),
+            'email_code_lifetime_minutes': auth_config.get('email_code_lifetime_minutes', 5),
+            'email_code_max_attempts': auth_config.get('email_code_max_attempts', 3),
+            'email_code_resend_cooldown_seconds': auth_config.get('email_code_resend_cooldown_seconds', 60),
             'client_ip_config': self.cleaned_data.get('client_ip_config', default_client_ip_config()),
             'public_root': bool(public_root_config.get('public_root', False)),
             'public_root_split_enabled': bool(public_root_config.get('public_root_split_enabled', False)),

@@ -147,6 +147,9 @@ SYSTEM_SETTING_GROUPS = (
             _field('auth', 'purge_session_on_exit', field_type='bool', default=False, widget='switch', legacy_flat=True),
             _field('auth', 'inactivity_timeout_enabled', field_type='bool', default=False, widget='switch', legacy_flat=True),
             _field('auth', 'inactivity_timeout_minutes', field_type='int', default=10, legacy_flat=True),
+            _field('auth', 'email_code_lifetime_minutes', field_type='int', default=5, legacy_flat=True),
+            _field('auth', 'email_code_max_attempts', field_type='int', default=3, legacy_flat=True),
+            _field('auth', 'email_code_resend_cooldown_seconds', field_type='int', default=60, legacy_flat=True),
         ),
     ),
     SettingGroup(

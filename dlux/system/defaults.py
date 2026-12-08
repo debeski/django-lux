@@ -55,6 +55,11 @@ def default_auth_config():
         # inactivity_timeout_minutes of no activity (a client countdown warns first).
         'inactivity_timeout_enabled': False,
         'inactivity_timeout_minutes': 10,
+        # Emailed sign-in and 2FA codes: how long a code works, how many wrong
+        # tries end it, and how long before another can be sent to the user.
+        'email_code_lifetime_minutes': 5,
+        'email_code_max_attempts': 3,
+        'email_code_resend_cooldown_seconds': 60,
     }
 
 

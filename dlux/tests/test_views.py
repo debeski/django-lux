@@ -3084,6 +3084,51 @@ class TwoFactorSecurityViewTests(TestCase):
         identify_hasher(cached['code_hash'])
         self.assertTrue(check_password('123456', cached['code_hash']))
 
+    def test_email_code_settings_set_lifetime_attempts_and_resend_wait(self):
+        from dlux.views import twofa
+
+        settings_config = {
+            'email_code_lifetime_minutes': 10,
+            'email_code_max_attempts': 2,
+            'email_code_resend_cooldown_seconds': 300,
+        }
+        captured = {}
+
+        def fake_mail(subject, body, recipients, fail_silently=False):
+            captured['body'] = body
+            return 1
+
+        with patch('dlux.views.twofa.get_system_config', return_value=settings_config), \
+             patch('dlux.views.twofa.queue_dlux_mail', side_effect=fake_mail), \
+             patch('dlux.views.twofa._generate_email_otp_code', return_value='123456'), \
+             patch('dlux.views.twofa.cache.set', wraps=cache.set) as cache_set:
+            self.assertTrue(twofa.send_otp(None, self.user, intent='login'))
+            self.assertIn('Valid for 10 minutes', captured['body'])
+            stored = [c for c in cache_set.call_args_list if c.args[0] == f'otp_{self.user.pk}_login']
+            self.assertEqual(stored[0].kwargs['timeout'], 600)
+            remaining = twofa._otp_cooldown_remaining(self.user, 'login', self.user.email)
+            self.assertGreater(remaining, 290)
+            self.assertFalse(twofa.send_otp(None, self.user, intent='login'))
+
+            self.assertEqual(twofa.verify_otp_logic(self.user, '000000'), (False, '2fa_invalid_code'))
+            self.assertIsNotNone(cache.get(f'otp_{self.user.pk}_login'))
+            self.assertEqual(twofa.verify_otp_logic(self.user, '000001'), (False, '2fa_invalid_code'))
+            self.assertIsNone(cache.get(f'otp_{self.user.pk}_login'))
+            self.assertEqual(twofa.verify_otp_logic(self.user, '123456'), (False, '2fa_invalid_code'))
+
+    def test_email_code_settings_are_clamped(self):
+        from dlux.system.normalizers import normalize_auth_config
+
+        cfg = normalize_auth_config({
+            'email_code_lifetime_minutes': 0,
+            'email_code_max_attempts': 99,
+            'email_code_resend_cooldown_seconds': 'x',
+        })
+        self.assertEqual(cfg['email_code_lifetime_minutes'], 1)
+        self.assertEqual(cfg['email_code_max_attempts'], 10)
+        self.assertEqual(cfg['email_code_resend_cooldown_seconds'], 60)
+        self.assertEqual(normalize_auth_config({})['email_code_lifetime_minutes'], 5)
+
     def test_enable_email_2fa_sends_to_confirmed_email_and_updates_after_verify(self):
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.email_verified_at = None
@@ -3326,7 +3371,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertEqual(verify_response.status_code, 302)
         self.assertEqual(verify_response.url, reverse('user_profile'))
 
-    def test_login_email_resend_returns_cooldown_payload_for_two_minutes(self):
+    def test_login_email_resend_returns_the_configured_cooldown(self):
         self._prime_pre_2fa_session()
         with patch('dlux.views.twofa.queue_dlux_mail', return_value=1) as mocked_mail:
             response = self.client.post(
@@ -3339,7 +3384,8 @@ class TwoFactorSecurityViewTests(TestCase):
         payload = json.loads(response.content)
         self.assertEqual(payload['status'], 'success')
         mocked_mail.assert_called_once()
-        self.assertGreaterEqual(payload['cooldown_seconds'], 119)
+        self.assertGreaterEqual(payload['cooldown_seconds'], 59)
+        self.assertLessEqual(payload['cooldown_seconds'], 60)
 
         second = self.client.post(
             reverse('resend_otp_login'),

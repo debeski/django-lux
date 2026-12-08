@@ -61,10 +61,7 @@ TWOFA_IP_SEND_WINDOW = int(getattr(settings, 'DLUX_2FA_IP_SEND_WINDOW', 3600))
 TWOFA_USER_VERIFY_LIMIT = int(getattr(settings, 'DLUX_2FA_USER_VERIFY_LIMIT', 10))
 TWOFA_USER_VERIFY_WINDOW = int(getattr(settings, 'DLUX_2FA_USER_VERIFY_WINDOW', 900))
 LOGIN_2FA_CHALLENGE_MAX_FAILURES = int(getattr(settings, 'DLUX_2FA_CHALLENGE_MAX_FAILURES', 5))
-EMAIL_OTP_MAX_ATTEMPTS = 3
 ENABLE_INTENTS = frozenset({'enable', 'enable_email', 'enable_phone', 'enable_totp'})
-LOGIN_EMAIL_RESEND_COOLDOWN_SECONDS = 120
-DEFAULT_OTP_RESEND_COOLDOWN_SECONDS = 60
 PRE_2FA_USER_ID_SESSION_KEY = 'pre_2fa_user_id'
 PRE_2FA_METHOD_SESSION_KEY = 'pre_2fa_method'
 PRE_2FA_EMAIL_SENT_SESSION_KEY = 'pre_2fa_email_sent'
@@ -213,8 +210,23 @@ def _otp_cooldown_key(user, intent):
     return f"otp_cooldown_{user.pk}_{intent}"
 
 
+def _email_code_setting(key, default):
+    try:
+        return max(1, int(get_system_config().get(key, default) or default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _email_code_lifetime_seconds():
+    return _email_code_setting('email_code_lifetime_minutes', 5) * 60
+
+
+def _email_code_max_attempts():
+    return _email_code_setting('email_code_max_attempts', 3)
+
+
 def _otp_cooldown_seconds(intent='login'):
-    return LOGIN_EMAIL_RESEND_COOLDOWN_SECONDS if intent == 'login' else DEFAULT_OTP_RESEND_COOLDOWN_SECONDS
+    return _email_code_setting('email_code_resend_cooldown_seconds', 60)
 
 
 def _otp_cooldown_scope(intent, recipient_email=None):
@@ -504,14 +516,15 @@ def send_otp(request, user, intent='login', recipient_email=None):
     payload = {'code_hash': make_password(code), 'attempts': 0}
     if intent == 'enable_email':
         payload['email'] = recipient_email
-    cache.set(cache_key, payload, timeout=300)
+    lifetime = _email_code_lifetime_seconds()
+    cache.set(cache_key, payload, timeout=lifetime)
     cache.delete(_otp_attempts_key(user, intent))
     _set_otp_cooldown(user, intent, recipient_email)
 
     s = get_strings()
     subject_key = '2fa_login_email_subject' if intent == 'login' else '2fa_setup_email_subject'
     subject = s.get(subject_key)
-    body = s.get('2fa_email_body').format(code=code)
+    body = s.get('2fa_email_body').format(code=code, minutes=lifetime // 60)
 
     if not queue_dlux_mail(subject, body, [recipient_email]):
         logger.warning("Failed to send OTP challenge email for user pk=%s intent=%s", user.pk, intent)
@@ -535,8 +548,9 @@ def verify_otp_logic(user, code, intent='login'):
     # Reserve the attempt atomically before comparing, so parallel guesses
     # cannot share one count.
     attempts_key = _otp_attempts_key(user, intent)
-    attempts = _increment_cache_counter(attempts_key, 300)
-    if attempts > EMAIL_OTP_MAX_ATTEMPTS:
+    attempts = _increment_cache_counter(attempts_key, _email_code_lifetime_seconds())
+    max_attempts = _email_code_max_attempts()
+    if attempts > max_attempts:
         cache.delete(cache_key)
         return False, '2fa_invalid_code'
 
@@ -545,7 +559,7 @@ def verify_otp_logic(user, code, intent='login'):
         cache.delete(attempts_key)
         return True, None
 
-    if attempts >= EMAIL_OTP_MAX_ATTEMPTS:
+    if attempts >= max_attempts:
         cache.delete(cache_key)
     return False, '2fa_invalid_code'
 

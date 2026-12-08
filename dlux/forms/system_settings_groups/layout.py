@@ -441,6 +441,13 @@ class LayoutMixin:
                             css_class='g-3 mb-3 dlux-auth-conditional-fields',
                             data_auth_conditional_fields='true',
                         ),
+                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_codes_settings_title', 'Emailed codes')}</h6>"),
+                        Row(
+                            Div(Field('email_code_lifetime_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
+                            Div(Field('email_code_max_attempts', css_class='form-control'), css_class='col-12 col-lg-4'),
+                            Div(Field('email_code_resend_cooldown_seconds', css_class='form-control'), css_class='col-12 col-lg-4'),
+                            css_class='g-3 mb-3',
+                        ),
                         Field('auth_config'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('client_ip_settings_title')}</h6>"),
                         HTML(

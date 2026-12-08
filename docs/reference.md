@@ -325,7 +325,7 @@ Report and backup routes are described with their features in
 - when `prevent_multiple_active_sessions` is disabled, successful logins do not revoke
   another browser's database- or cache-backed session; changing the system setting
   takes effect through normalized runtime config without a restart
-- email 2FA supports auto-send on login and 120s resend cooldown to reduce authentication friction
+- email 2FA supports auto-send on login and a resend wait (`email_code_resend_cooldown_seconds`) to reduce authentication friction
 - TOTP setup persists secret/enabled state through `set_profile_totp_state(...)`
   instead of the full `Profile.save()` path, so unrelated profile-save side effects do
   not block authenticator setup
@@ -494,6 +494,11 @@ Common keys in `get_system_config()`:
   armed (1–1440, default 15). The `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` /
   `DLUX_LOGIN_LOCKOUT_SECONDS` Django settings act only as a fallback when system
   config cannot be resolved.
+- `email_code_lifetime_minutes` — How long an emailed sign-in or verification code
+  works (1–60, default 5). The code mail states it.
+- `email_code_max_attempts` — Wrong entries that end a code (1–10, default 3).
+- `email_code_resend_cooldown_seconds` — Wait before another code can be sent to the
+  same user, for sign-in and for setup (10–3600, default 60).
 - `enforce_strong_passwords` — Enable the strict password validator on every set-password path.
 - `strong_password_min_length` — Minimum length the strict validator (and the live
   checklist card) requires while enforcement is on (8–64, default 12).

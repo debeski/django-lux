@@ -133,6 +133,9 @@ def export_system_settings_payload(instance=None):
             'purge_session_on_exit',
             'inactivity_timeout_enabled',
             'inactivity_timeout_minutes',
+            'email_code_lifetime_minutes',
+            'email_code_max_attempts',
+            'email_code_resend_cooldown_seconds',
         ):
             # These toggles/knobs are stored in the consolidated auth_config JSON
             # field; keep exporting them as flat keys for backward-compatible
@@ -496,6 +499,9 @@ def apply_system_settings_import(
             'login_lockout_duration_minutes',
             'strong_password_min_length',
             'inactivity_timeout_minutes',
+            'email_code_lifetime_minutes',
+            'email_code_max_attempts',
+            'email_code_resend_cooldown_seconds',
         ):
             # Flat auth int knobs also route into auth_config; the normalizer
             # clamps out-of-range values back to the shipped defaults.

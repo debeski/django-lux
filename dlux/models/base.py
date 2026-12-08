@@ -174,6 +174,9 @@ class SingletonModel(models.Model):
                         'login_lockout_duration_minutes',
                         'strong_password_min_length',
                         'inactivity_timeout_minutes',
+                        'email_code_lifetime_minutes',
+                        'email_code_max_attempts',
+                        'email_code_resend_cooldown_seconds',
                     ):
                         if auth_key in config:
                             try:

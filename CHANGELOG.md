@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Emailed Code Settings**: System Settings → Access & Security gains an "Emailed codes" section with `email_code_lifetime_minutes` (1–60, default 5), `email_code_max_attempts` (1–10, default 3) and `email_code_resend_cooldown_seconds` (10–3600, default 60), stored in `auth_config` and carried by import/export. `dlux/views/twofa.py` reads them instead of its hardcoded 300 s lifetime, 3 attempts and 120 s / 60 s cooldowns, so the sign-in resend wait drops from 120 s to the configured value (60 s by default). The `2fa_email_body` string takes `{minutes}`; a project override without it still sends. The public email-code sign-in in this release uses the same settings. Documented in `docs/system-configuration.md`, `docs/reference.md` and `docs/security-dsrp-1.md`.
+
 ## v1.17.4
 
 - **Stable 1.17.4**: Promote the published and accepted 1.17.4b2: a failed inline update keeps Composer's reason on the Updates card and in `deploy-log.txt` (`package_request.composer_failure`), the update dialog's heading follows the run in every language (`setProgressTitle()` in `updater.js`), and a new project's own `tests/test_scaffold.py` passes. Pairs with Composer 1.12.2, which downloads the wheel once, verifies the local file and retries, the cause of the 1.17.3 card staging failures. Accepted on testbed-dlux through the beta channel.
