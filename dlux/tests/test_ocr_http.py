@@ -64,6 +64,22 @@ class OCRHTTPTests(TestCase):
         self.server.server_close()
         self.thread.join(2)
 
+    def settle(self):
+        """Wait until the handler threads of earlier requests free their slots.
+
+        A handler frees its connection slot just after the client has the
+        response, so back-to-back requests on a slow runner can find every slot
+        still held and get a 503.
+        """
+        held = []
+        try:
+            for _ in range(serve.MAX_CONNECTIONS):
+                self.assertTrue(self.server._connections.acquire(timeout=5))
+                held.append(1)
+        finally:
+            for _ in held:
+                self.server._connections.release()
+
     def request(self, body=PDF, path='/v1/ocr', headers=None):
         connection = HTTPConnection(*self.server.server_address, timeout=3)
         try:
@@ -101,17 +117,23 @@ class OCRHTTPTests(TestCase):
     def test_oversized_invalid_and_ambiguous_uploads_never_reach_engine(self):
         with patch.object(serve, 'MAX_BYTES', 10):
             self.assertEqual(self.request()[0], 413)
+        self.settle()
         self.assertEqual(self.request(b'<html>')[0], 415)
+        self.settle()
         self.assertEqual(self.request(path='/v1/ocr?threads=bad')[0], 400)
+        self.settle()
         self.assertEqual(self.raw(b'POST /v1/ocr HTTP/1.1\r\nHost: ocr\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n')[0], 400)
+        self.settle()
         self.assertEqual(self.raw(b'POST /v1/ocr HTTP/1.1\r\nHost: ocr\r\nTransfer-Encoding: chunked\r\n\r\n')[0], 400)
         self.assertEqual(self.engine.calls, 0)
+        self.settle()
         self.assertEqual(self.request()[0], 200)
 
     def test_partial_and_stalled_uploads_release_the_worker(self):
         headers = b'POST /v1/ocr HTTP/1.1\r\nHost: ocr\r\nContent-Length: 100\r\n\r\n'
         self.assertEqual(self.raw(headers + b'%PDF-', eof=True)[0], 400)
         self.assertEqual(self.raw(headers + b'%PDF-')[0], 408)
+        self.settle()
         self.assertEqual(self.request()[0], 200)
         self.assertEqual(self.engine.calls, 1)
 

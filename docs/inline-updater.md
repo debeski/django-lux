@@ -395,6 +395,13 @@ versions the Options card reports, and finishes the run:
 | exit 3 | failed: the rollback was not healthy either, and the deployment needs an operator |
 | any other exit | failed, with Composer's message or the exit code |
 
+Composer's message is the `message` of its package result in `deploy-status.json`.
+When Composer fails before that result exists (staging, the attestation check, the
+hand-over to the executor), it marks the run's own record `failed` with the reason
+under `error`; DjangoLux reads that reason when the record names the run's token
+(`run_token` or `request_token`). Only when neither is there does the run say
+"Composer could not apply the release (exit N)".
+
 An exit 0 is checked before the run is reported complete:
 
 1. The active release (`state/active.json`, as the supervisor serves it) must be

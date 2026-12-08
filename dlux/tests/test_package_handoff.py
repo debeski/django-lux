@@ -770,6 +770,19 @@ class ProgressTests(SimpleTestCase):
         self._status({"status": "running", "kind": "image"})
         self.assertEqual(package_request.composer_progress(self.store), {})
 
+    def test_composers_failure_reason_is_read_for_its_own_request(self):
+        """Composer marks the requesting run's own record failed, with the reason
+        under ``error``; the card showed only "exit 1" (C2)."""
+        reason = "Could not stage the DjangoLux release: the verifier timed out."
+        self._status({"status": "failed", "kind": "inline", "run_token": "tok", "error": reason,
+                      "request_token": "tok", "exit_code": 1})
+        self.assertEqual(package_request.composer_failure("tok", self.store), reason)
+        self.assertEqual(package_request.composer_failure("other", self.store), "")
+
+    def test_a_failure_reason_needs_a_failed_record(self):
+        self._status({"status": "applying", "kind": "inline", "run_token": "tok", "error": "old"})
+        self.assertEqual(package_request.composer_failure("tok", self.store), "")
+
     def test_an_untagged_status_is_accepted(self):
         """Older Composer builds do not stamp a kind."""
         self._status({"status": "running"})
@@ -938,6 +951,25 @@ class HandoffCollectsStaticTests(TestCase):
             self._service().tick_package_update()
 
         self.assertEqual(len(self._collectstatic_calls()), 1)
+
+    def test_a_failed_apply_reports_composers_reason(self):
+        from dlux.updater.image_update import read_deploy_status, write_deploy_status
+
+        Run, _State = self._models()
+        run = self._applying_run()
+        reason = "Could not stage the DjangoLux release: The wheel's PyPI Trusted Publisher attestation is invalid."
+        write_deploy_status(self.store, "failed", kind="inline", run_token=run.token,
+                            error=reason, request_token=run.token, exit_code=1)
+        self._ack(run.token, 1)
+
+        with override_settings(BASE_DIR=self.base_dir):
+            finished = self._service().tick_package_update()
+
+        finished.refresh_from_db()
+        self.assertEqual(finished.status, Run.STATUS_FAILED)
+        self.assertIn(reason, finished.error)
+        self.assertNotIn("exit 1", finished.error)
+        self.assertIn(reason, read_deploy_status(self.store).get("error", ""))
 
     def test_a_failed_collect_is_named_and_never_hidden(self):
         run = self._applying_run()
