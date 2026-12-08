@@ -1471,3 +1471,23 @@ class CliVersionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeneratedProjectTestsPassTests(unittest.TestCase):
+    """A new project's own tests/test_scaffold.py must pass on the project it ships in."""
+
+    def test_the_generated_scaffold_tests_pass(self):
+        import importlib.util
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(create_project("demo", str(Path(tmp) / "demo"), image="demo:latest",
+                                       repo="acme/demo", interactive=False) or Path(tmp) / "demo")
+            spec = importlib.util.spec_from_file_location("generated_scaffold_tests", root / "tests" / "test_scaffold.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            suite = unittest.defaultTestLoader.loadTestsFromModule(module)
+            self.assertGreater(suite.countTestCases(), 0)
+            result = unittest.TestResult()
+            suite.run(result)
+        problems = [f"{test.id()}: {trace.strip().splitlines()[-1]}" for test, trace in result.failures + result.errors]
+        self.assertEqual(problems, [])
