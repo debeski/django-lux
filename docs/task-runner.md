@@ -55,9 +55,9 @@ every Django DjangoLux supports and regardless of a project's `TASKS` setting.
 `delay()` is `enqueue()` under Celery's name, so call sites moved from Celery,
 and the mocks in their tests, keep working.
 
-`dlux.tasks` exposes DjangoLux's tasks under their historical attribute names
-(`build_system_backup_task`, `ocr_file`, ...); they are the same `DluxTask`
-objects.
+DjangoLux's own tasks are declared in `dlux.jobs`. Send them by name
+(`dlux.tasks.<name>`) through `dlux.taskrunner.enqueue()`; there is no `dlux.tasks`
+module to import them from.
 
 ### Sending a task
 

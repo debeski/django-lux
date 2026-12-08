@@ -120,7 +120,3 @@ def system_backup_worker_available():
     from ..taskrunner import worker_alive
 
     return worker_alive()
-
-
-# Deprecated name, kept for code written against it (see the deprecation countdown).
-system_backup_celery_available = system_backup_worker_available
