@@ -87,6 +87,7 @@
         const progress = modalElement?.querySelector('[data-dlux-update-progress]');
         const progressBar = modalElement?.querySelector('[data-dlux-update-progress-bar]');
         const progressStatus = modalElement?.querySelector('[data-dlux-update-progress-status]');
+        const progressTitle = modalElement?.querySelector('[data-dlux-update-progress-title]');
         const progressLog = modalElement?.querySelector('[data-dlux-update-progress-log]');
         const warningsBox = modalElement?.querySelector('[data-dlux-update-warnings]');
         const warningsList = modalElement?.querySelector('[data-dlux-update-warnings-list]');
@@ -267,6 +268,14 @@
             );
         }
 
+        /** The progress panel's heading follows the run: in progress, completed or failed. */
+        function setProgressTitle(outcome) {
+            if (!progressTitle) return;
+            const text = outcome === 'failed' ? root.dataset.labelFailed
+                : (outcome === 'completed' ? root.dataset.labelCompleted : root.dataset.labelRunning);
+            if (text) progressTitle.textContent = text;
+        }
+
         function setRootStatus(message, clearAfter = 0) {
             if (!rootRunStatus) return;
             window.clearTimeout(rootStatusTimer);
@@ -321,6 +330,7 @@
                 progressBar.classList.toggle('bg-warning', run.status === 'rolled_back');
                 progressBar.classList.toggle('bg-success', run.status === 'completed');
             }
+            setProgressTitle(run.status === 'failed' ? 'failed' : (terminal ? 'completed' : 'running'));
             if (progressStatus) {
                 const label = run.status === 'failed'
                     ? root.dataset.labelFailed
@@ -432,6 +442,7 @@
                 );
             }
             if (progressPanel && !progressPanel.hidden) {
+                setProgressTitle(succeeded ? 'completed' : 'failed');
                 if (progressBar) {
                     progressBar.classList.remove('progress-bar-animated');
                     progressBar.classList.toggle('bg-success', succeeded && !warned);
@@ -439,8 +450,9 @@
                     progressBar.classList.toggle('bg-danger', !succeeded);
                 }
                 if (progressStatus) {
-                    progressStatus.textContent = warned ? completedLabel
-                        : (!succeeded && imageUpdate.error ? String(imageUpdate.error) : imageStatusLabel(imageUpdate.status));
+                        progressStatus.textContent = succeeded
+                        ? (warned || root.dataset.labelCompleted ? completedLabel : imageStatusLabel(imageUpdate.status))
+                        : (imageUpdate.error ? String(imageUpdate.error) : (root.dataset.labelFailed || imageStatusLabel(imageUpdate.status)));
                 }
                 renderDeployWarnings(warnings);
             }
@@ -455,6 +467,7 @@
             if (!modal) return;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             const pct = DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100;
+            setProgressTitle(st === 'failed' ? 'failed' : 'running');
             if (progressBar) {
                 progressBar.style.width = `${pct}%`;
                 progressBar.classList.toggle('progress-bar-animated', st !== 'failed');
