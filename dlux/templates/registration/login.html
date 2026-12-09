@@ -92,10 +92,17 @@
                 {% endif %}
                 {% if public_registration_enabled %}
                     <div class="login-register-action mt-3">
+                        {% if public_registration_method == 'email_code' %}
+                        <a href="{% url 'email_code_start' %}" class="login-register-link">
+                            <i class="bi bi-envelope-paper"></i>
+                            <span>{{ DLUX_STRINGS.email_code_start_link|default:"Sign in or sign up with an emailed code" }}</span>
+                        </a>
+                        {% else %}
                         <a href="{% url 'register' %}" class="login-register-link">
                             <i class="bi bi-person-plus"></i>
                             <span>{{ DLUX_STRINGS.create_account|default:"Create an account" }}</span>
                         </a>
+                        {% endif %}
                     </div>
                 {% endif %}
 

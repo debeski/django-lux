@@ -50,6 +50,8 @@ from ..system.constants import (
     MODAL_SIZE_CLASSES,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
+    REGISTRATION_METHOD_LINK,
+    REGISTRATION_METHOD_VALUES,
     NAVBAR_MODE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_VALUES,
@@ -404,6 +406,7 @@ def build_config_groups(config, current_language=None):
                 'registration_activation_mode',
                 REGISTRATION_ACTIVATION_AUTO_LOGIN,
             ),
+            'registration_method': config.get('registration_method', REGISTRATION_METHOD_LINK) or REGISTRATION_METHOD_LINK,
             'registration_throttle_enabled': bool(config.get('registration_throttle_enabled', True)),
             'honeypot_enabled': bool(config.get('honeypot_enabled', True)),
             'privacy_policy_url': config.get('privacy_policy_url', '') or '',
@@ -1322,6 +1325,15 @@ def _build_system_config():
             )
         ):
             db_config['registration_activation_mode'] = sys_settings.registration_activation_mode
+        if (
+            hasattr(sys_settings, 'registration_method')
+            and sys_settings.registration_method in REGISTRATION_METHOD_VALUES
+            and _should_apply_db_override(
+                sys_settings.registration_method,
+                default_config['registration_method'],
+            )
+        ):
+            db_config['registration_method'] = sys_settings.registration_method
         if (
             hasattr(sys_settings, 'registration_throttle_enabled')
             and _should_apply_db_override(

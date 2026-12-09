@@ -1,0 +1,48 @@
+{% extends 'registration/public_auth_base.html' %}
+{% block title %}{{ DLUX_STRINGS.email_code_title|default:'Sign in with an emailed code' }}{% endblock %}
+{% block public_auth_page_class %}dlux-public-auth-page--register{% endblock %}
+
+{% block public_auth_panel %}
+<div class="dlux-public-auth-header">
+    <div class="dlux-public-auth-icon"><i class="bi bi-envelope-paper"></i></div>
+    <h1>{{ DLUX_STRINGS.email_code_title|default:'Sign in with an emailed code' }}</h1>
+    <p class="text-muted small mb-0">{{ DLUX_STRINGS.email_code_intro|default:'Enter your email. We will send a 6-digit code that signs you in, or creates your account if you are new.' }}</p>
+</div>
+
+<form method="post" action="{% url 'email_code_start' %}" novalidate class="dlux-public-auth-fields">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="invalid-feedback d-block mb-3">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+    {% endif %}
+    <div class="mb-3">
+        <label for="{{ form.email.id_for_label }}">{{ DLUX_STRINGS.form_email|default:'Email Address' }}</label>
+        <input type="email"
+               class="login-input {% if form.email.errors %}is-invalid{% endif %}"
+               id="{{ form.email.id_for_label }}"
+               name="{{ form.email.html_name }}"
+               autocomplete="email"
+               autofocus
+               required
+               value="{{ form.email.value|default_if_none:'' }}">
+        {% if form.email.errors %}
+            <div class="invalid-feedback d-block">{% for error in form.email.errors %}{{ error }}{% endfor %}</div>
+        {% endif %}
+    </div>
+
+    <div class="d-none" aria-hidden="true">
+        {{ form.website.label_tag }}
+        {{ form.website }}
+    </div>
+
+    <button type="submit" class="w-100 btn btn-lg mt-3" id="submit" data-dlux-loading>
+        <i class="bi bi-send me-2"></i>{{ DLUX_STRINGS.btn_send_code|default:'Send code' }}
+    </button>
+    <div class="login-register-action mt-3">
+        <a href="{% url 'login' %}" class="login-register-link">
+            <i class="bi bi-arrow-{% if CURRENT_DIR == 'ltr' %}left{% else %}right{% endif %}-short"></i>
+            <span>{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</span>
+        </a>
+    </div>
+    {% include 'dlux/auth/privacy_notice.html' %}
+</form>
+{% endblock %}

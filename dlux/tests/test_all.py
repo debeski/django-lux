@@ -67,6 +67,7 @@ TEST_LABELS = [
     'dlux.tests.test_dlux_setup',
     'dlux.tests.test_doctor',
     'dlux.tests.test_downstream_compat',
+    'dlux.tests.test_email_code_signin',
     'dlux.tests.test_email_step',
     'dlux.tests.test_fixture_migrations',
     'dlux.tests.test_groups',

@@ -33,6 +33,54 @@ Approve and reject actions are POST-only and superuser-only.
 
 Users created through this path are marked as public-registration-originated in Dlux runtime surfaces so operators can distinguish them from manually created local accounts.
 
+## Sign-up Methods
+
+`registration_method` (System Settings → Access & Security, beside the
+activation mode) picks how public users sign up:
+
+| Method | Behavior |
+| --- | --- |
+| `link` | The form above: password, then a verification link. |
+| `email_code` | Passwordless: email, then a 6-digit emailed code that creates the account or signs it in. `/accounts/register/` redirects to `/accounts/email-code/`, and the sign-in page links there. |
+
+### Emailed-code sign-up and sign-in
+
+```text
+/accounts/email-code/           email address (+ honeypot)
+/accounts/email-code/verify/    the 6-digit code
+/accounts/email-code/resend/    POST: a new code after the resend wait
+/accounts/email-code/consent/   agreement, only for a new account when required
+```
+
+After a right code:
+
+| The address belongs to | Result |
+| --- | --- |
+| Nobody | A new account: inactive user with no usable password, `PublicRegistration` with `signup_method='email_code'`, verified, no link token. It is activated and signed in, or waits for approval in `verified_pending_approval` mode. When `registration_require_consent` is on, the consent step comes first, valid for 10 minutes. |
+| An active public-registration user | Signed in. A user with 2FA still goes through the second factor unless the device is trusted. |
+| A link sign-up still waiting for its link | Verified, as if the link had been opened. |
+| A sign-up waiting for approval | The pending-approval page. |
+| Staff, superusers, internal accounts, rejected or deactivated users | No code is sent; after any code the page says to sign in with a password. |
+
+No user is created before the code is right. The code is the 2FA emailed code:
+hashed in the cache, keyed by a keyed HMAC of the address, with the System
+Settings `email_code_lifetime_minutes`, `email_code_max_attempts` and
+`email_code_resend_cooldown_seconds`.
+
+Every address gets the same answer: the page, the redirect and the resend wait
+are the same for a new address, an existing account, an address that cannot use
+codes and a throttled one. Sends are limited per address and per IP by the
+registration throttle (`registration_throttle_enabled`) and by the 2FA send limit;
+wrong codes count against the 2FA verify limit per IP, which then refuses even the
+right code until the window ends.
+
+### Sending the link again
+
+`/accounts/register/sent/` offers a POST form to `/accounts/register/resend/`.
+After the resend wait (`email_code_resend_cooldown_seconds`, counted from the
+sign-up), it sends a new link to a pending link sign-up for that address; the old
+link stops working. The answer is the same for every address.
+
 ## Consent On Every Sign-up Path
 
 Every sign-up path (the link form, and any path a project or a later DjangoLux
@@ -52,7 +100,8 @@ It enforces `registration_require_consent` and returns the record that
 `PublicRegistration` stores: `consented_at` (set whenever the person agreed,
 required or not) and `consent_policy_version`, copied from the System Settings
 `registration_policy_version` at that moment. `signup_method` names the path
-(`link` for the form above).
+(`link` for the form above, `email_code` for emailed codes). The email-code path
+asks for agreement after the code and before it creates the account.
 
 ## Activation Signal
 

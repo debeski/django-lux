@@ -62,6 +62,8 @@ from .constants import (
     NOTIFICATION_UPDATE_MODES,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
+    REGISTRATION_METHOD_LINK,
+    REGISTRATION_METHOD_VALUES,
     SECURITY_NUDGE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_TOGGLE_ICON_MAX_LENGTH,
@@ -409,9 +411,13 @@ def normalize_registration_config(value):
     activation_mode = cfg.get('registration_activation_mode') or REGISTRATION_ACTIVATION_AUTO_LOGIN
     if activation_mode not in REGISTRATION_ACTIVATION_VALUES:
         activation_mode = REGISTRATION_ACTIVATION_AUTO_LOGIN
+    method = cfg.get('registration_method') or REGISTRATION_METHOD_LINK
+    if method not in REGISTRATION_METHOD_VALUES:
+        method = REGISTRATION_METHOD_LINK
     return {
         'public_registration_enabled': _to_bool(cfg.get('public_registration_enabled', False), False),
         'registration_activation_mode': activation_mode,
+        'registration_method': method,
         'registration_throttle_enabled': _to_bool(cfg.get('registration_throttle_enabled', True), True),
         'honeypot_enabled': _to_bool(cfg.get('honeypot_enabled', True), True),
         'privacy_policy_url': str(cfg.get('privacy_policy_url') or '').strip(),

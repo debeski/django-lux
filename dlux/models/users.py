@@ -368,6 +368,14 @@ class PublicRegistration(models.Model):
         )
         return registration, token
 
+    def rotate_token(self, ttl_seconds=86400):
+        """Replace the verification token (the old link stops working) and return the new one."""
+        token = secrets.token_urlsafe(32)
+        self.token_hash = self.hash_token(token)
+        self.expires_at = timezone.now() + timedelta(seconds=ttl_seconds)
+        self.save(update_fields=['token_hash', 'expires_at', 'updated_at'])
+        return token
+
     def token_matches(self, token):
         if not token or not self.token_hash:
             return False

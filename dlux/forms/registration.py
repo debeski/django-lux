@@ -65,3 +65,43 @@ class PublicRegistrationForm(forms.Form):
         if password1:
             validate_password(password1)
         return cleaned
+
+
+class EmailCodeStartForm(forms.Form):
+    """Email address for the passwordless sign-in / sign-up."""
+
+    email = forms.EmailField(
+        label=_("Email"),
+        max_length=254,
+        widget=forms.EmailInput(attrs={'autocomplete': 'email'}),
+    )
+    website = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={'autocomplete': 'off', 'tabindex': '-1'}),
+    )
+
+    def clean_email(self):
+        return str(self.cleaned_data['email']).strip().lower()
+
+
+class EmailCodeVerifyForm(forms.Form):
+    code = forms.RegexField(
+        regex=r'^\d{6}$',
+        max_length=6,
+        strip=True,
+        widget=forms.TextInput(attrs={'autocomplete': 'one-time-code', 'inputmode': 'numeric'}),
+    )
+
+
+class EmailCodeConsentForm(forms.Form):
+    consent = forms.BooleanField(required=False)
+
+
+class RegistrationResendForm(forms.Form):
+    """Address of a pending link sign-up whose verification link should be sent again."""
+
+    email = forms.EmailField(max_length=254)
+    website = forms.CharField(required=False)
+
+    def clean_email(self):
+        return str(self.cleaned_data['email']).strip().lower()

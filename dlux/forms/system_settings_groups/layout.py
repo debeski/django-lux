@@ -521,6 +521,15 @@ class LayoutMixin:
                         ),
                         Row(
                             Div(
+                                Field('registration_method'),
+                                css_class=f"col-12 dlux-public-registration-dependent dlux-dependent-settings{'' if self.initial.get('public_registration_enabled', False) else ' is-disabled'}",
+                                data_public_registration_dependent='true',
+                                aria_disabled='false' if self.initial.get('public_registration_enabled', False) else 'true',
+                            ),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
+                            Div(
                                 Field('registration_activation_mode'),
                                 css_class=f"col-12 dlux-public-registration-dependent dlux-dependent-settings{'' if self.initial.get('public_registration_enabled', False) else ' is-disabled'}",
                                 data_public_registration_dependent='true',

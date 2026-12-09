@@ -216,6 +216,11 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/register/sent/` | Generic registration email-sent response |
 | `/accounts/register/verify/<token>/` | Email verification endpoint for hashed-token registrations |
 | `/policies/terms/`, `/policies/privacy/` | Public page for a policy pasted in System Settings (`policy_page`); 404 when none is pasted |
+| `/accounts/register/resend/` | POST-only: send a pending link sign-up's verification link again after the resend wait; same answer for every address |
+| `/accounts/email-code/` | Passwordless sign-in / sign-up: email address; 404 unless `registration_method` is `email_code` |
+| `/accounts/email-code/verify/` | Enter the emailed 6-digit code |
+| `/accounts/email-code/resend/` | POST-only: a new code after the resend wait |
+| `/accounts/email-code/consent/` | Agreement step for a new account when `registration_require_consent` is on |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -548,6 +553,8 @@ Common keys in `get_system_config()`:
   it instead of starting another.
 - `public_registration_enabled` — Enable disabled-by-default public signup.
 - `registration_activation_mode` — `auto_login_after_verify` or `verified_pending_approval`.
+- `registration_method` — `link` (password + verification link, default) or
+  `email_code` (passwordless emailed code). See [Public Registration](registration.md#sign-up-methods).
 - `registration_throttle_enabled` — Enable cache throttles for public signup
   (default on). While `public_registration_enabled` is off, this and
   `honeypot_enabled` keep their stored values on save: their toggles are disabled

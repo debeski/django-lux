@@ -61,6 +61,8 @@ TWOFA_IP_SEND_WINDOW = int(getattr(settings, 'DLUX_2FA_IP_SEND_WINDOW', 3600))
 TWOFA_USER_VERIFY_LIMIT = int(getattr(settings, 'DLUX_2FA_USER_VERIFY_LIMIT', 10))
 TWOFA_USER_VERIFY_WINDOW = int(getattr(settings, 'DLUX_2FA_USER_VERIFY_WINDOW', 900))
 LOGIN_2FA_CHALLENGE_MAX_FAILURES = int(getattr(settings, 'DLUX_2FA_CHALLENGE_MAX_FAILURES', 5))
+# The public passwordless sign-in / sign-up (views/registration.py).
+EMAIL_SIGNIN_INTENT = 'email_signin'
 ENABLE_INTENTS = frozenset({'enable', 'enable_email', 'enable_phone', 'enable_totp'})
 PRE_2FA_USER_ID_SESSION_KEY = 'pre_2fa_user_id'
 PRE_2FA_METHOD_SESSION_KEY = 'pre_2fa_method'
@@ -255,7 +257,9 @@ def _set_otp_cooldown(user, intent='login', recipient_email=None):
 
 
 def _intent_family(intent):
-    return 'login' if intent == 'login' else 'enable'
+    if intent in ('login', EMAIL_SIGNIN_INTENT):
+        return intent
+    return 'enable'
 
 
 def _twofa_ip_key(kind, request, intent='login'):
@@ -522,9 +526,14 @@ def send_otp(request, user, intent='login', recipient_email=None):
     _set_otp_cooldown(user, intent, recipient_email)
 
     s = get_strings()
-    subject_key = '2fa_login_email_subject' if intent == 'login' else '2fa_setup_email_subject'
+    if intent == EMAIL_SIGNIN_INTENT:
+        subject_key, body_key = 'email_code_mail_subject', 'email_code_mail_body'
+    elif intent == 'login':
+        subject_key, body_key = '2fa_login_email_subject', '2fa_email_body'
+    else:
+        subject_key, body_key = '2fa_setup_email_subject', '2fa_email_body'
     subject = s.get(subject_key)
-    body = s.get('2fa_email_body').format(code=code, minutes=lifetime // 60)
+    body = s.get(body_key).format(code=code, minutes=lifetime // 60)
 
     if not queue_dlux_mail(subject, body, [recipient_email]):
         logger.warning("Failed to send OTP challenge email for user pk=%s intent=%s", user.pk, intent)

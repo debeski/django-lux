@@ -1,0 +1,58 @@
+{% extends 'registration/public_auth_base.html' %}
+{% block title %}{{ DLUX_STRINGS.check_email|default:'Check your email' }}{% endblock %}
+{% block public_auth_page_class %}dlux-public-auth-page--register{% endblock %}
+
+{% block public_auth_panel %}
+<div class="dlux-public-auth-header">
+    <div class="dlux-public-auth-icon"><i class="bi bi-envelope-check"></i></div>
+    <h1>{{ DLUX_STRINGS.check_email|default:'Check your email' }}</h1>
+    <p class="text-muted small mb-0">{{ DLUX_STRINGS.email_code_sent_desc|default:'If this address can sign in or sign up here, a 6-digit code is on its way to it.' }}</p>
+    <p class="small mb-0"><bdi dir="ltr">{{ email_code_email }}</bdi></p>
+</div>
+
+<form method="post" action="{% url 'email_code_verify' %}" novalidate class="dlux-public-auth-fields">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="invalid-feedback d-block mb-3">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+    {% endif %}
+    <div class="mb-3">
+        <label for="{{ form.code.id_for_label }}">{{ DLUX_STRINGS.form_email_code|default:'Code' }}</label>
+        <input type="text"
+               class="login-input {% if form.code.errors %}is-invalid{% endif %}"
+               id="{{ form.code.id_for_label }}"
+               name="{{ form.code.html_name }}"
+               autocomplete="one-time-code"
+               inputmode="numeric"
+               pattern="[0-9]{6}"
+               maxlength="6"
+               dir="ltr"
+               autofocus
+               required>
+        {% if form.code.errors %}
+            <div class="invalid-feedback d-block">{% for error in form.code.errors %}{{ error }}{% endfor %}</div>
+        {% endif %}
+    </div>
+    <button type="submit" class="w-100 btn btn-lg mt-3" id="submit" data-dlux-loading>
+        <i class="bi bi-box-arrow-in-right me-2"></i>{{ DLUX_STRINGS.btn_continue|default:'Continue' }}
+    </button>
+</form>
+
+<form method="post" action="{% url 'email_code_resend' %}" class="dlux-public-auth-fields mt-3">
+    {% csrf_token %}
+    {% if resend_status == 'sent' %}
+        <p class="small text-muted mb-2" role="status">{{ DLUX_STRINGS.email_code_resent|default:'If this address can sign in here, a new code is on its way.' }}</p>
+    {% endif %}
+    {% if resend_wait_seconds %}
+        <p class="small text-muted mb-2" role="status">{{ DLUX_STRINGS.email_code_resend_wait_prefix|default:'You can ask for a new code in' }} <bdi>{{ resend_wait_seconds }}</bdi> {{ DLUX_STRINGS.seconds_unit|default:'seconds' }}.</p>
+    {% endif %}
+    <button type="submit" class="w-100 btn btn-outline-secondary"{% if resend_wait_seconds %} disabled{% endif %}>
+        <i class="bi bi-arrow-repeat me-2"></i>{{ DLUX_STRINGS.btn_resend_code|default:'Send a new code' }}
+    </button>
+    <div class="login-register-action mt-3">
+        <a href="{% url 'email_code_start' %}" class="login-register-link">
+            <i class="bi bi-arrow-{% if CURRENT_DIR == 'ltr' %}left{% else %}right{% endif %}-short"></i>
+            <span>{{ DLUX_STRINGS.email_code_use_another|default:'Use a different email' }}</span>
+        </a>
+    </div>
+</form>
+{% endblock %}

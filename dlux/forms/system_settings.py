@@ -82,6 +82,10 @@ from ..system.constants import (
     REGISTRATION_ACTIVATION_CHOICES,
     REGISTRATION_ACTIVATION_PENDING_APPROVAL,
     REGISTRATION_ACTIVATION_VALUES,
+    REGISTRATION_METHOD_CHOICES,
+    REGISTRATION_METHOD_EMAIL_CODE,
+    REGISTRATION_METHOD_LINK,
+    REGISTRATION_METHOD_VALUES,
     NAVBAR_MODE_CHOICES,
     NAVBAR_MODE_VALUES,
     SIDEBAR_COLLAPSE_MODE_CHOICES,
@@ -937,6 +941,10 @@ class SystemSettingsForm(
         required=False,
         choices=REGISTRATION_ACTIVATION_CHOICES,
     )
+    registration_method = forms.ChoiceField(
+        required=False,
+        choices=REGISTRATION_METHOD_CHOICES,
+    )
     registration_throttle_enabled = forms.BooleanField(
         required=False,
         initial=True,
@@ -1044,6 +1052,7 @@ class SystemSettingsForm(
             'show_sidebar_on_public',
             'public_registration_enabled',
             'registration_activation_mode',
+            'registration_method',
             'registration_throttle_enabled',
             'honeypot_enabled',
             'privacy_policy_url',
@@ -2310,6 +2319,31 @@ class SystemSettingsForm(
             'help_sys_public_registration',
             'Allow anonymous users to request an account. Email verification is mandatory and SMTP/email delivery must be configured.',
         ) + f" Email service: {smtp_label}."
+        self.fields['registration_method'].label = s.get('form_sys_registration_method', 'Sign-up method')
+        self.fields['registration_method'].help_text = s.get(
+            'help_sys_registration_method',
+            'How public users sign up: a password with an emailed verification link, or an emailed 6-digit code with no password.',
+        )
+        self.fields['registration_method'].choices = (
+            (REGISTRATION_METHOD_LINK, s.get('registration_method_link', 'Password and link')),
+            (REGISTRATION_METHOD_EMAIL_CODE, s.get('registration_method_email_code', 'Emailed code')),
+        )
+        _bind_choice_selector_widget(
+            self.fields['registration_method'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    REGISTRATION_METHOD_LINK: {
+                        'icon': 'bi-key',
+                        'description': s.get('registration_method_link_desc', 'Users choose a password and confirm their email from a link.'),
+                    },
+                    REGISTRATION_METHOD_EMAIL_CODE: {
+                        'icon': 'bi-envelope-paper',
+                        'description': s.get('registration_method_email_code_desc', 'Users sign up and sign in with a code sent to their email; no password.'),
+                    },
+                },
+            ),
+        )
         self.fields['registration_activation_mode'].label = s.get('form_sys_registration_activation_mode', 'Registration Activation Mode')
         self.fields['registration_activation_mode'].help_text = s.get(
             'help_sys_registration_activation_mode',
@@ -3213,6 +3247,11 @@ class SystemSettingsForm(
                     or config.get('public_registration_enabled', False)
                 ),
                 'registration_activation_mode': registration_activation_mode,
+                'registration_method': (
+                    getattr(self.instance, 'registration_method', None)
+                    or config.get('registration_method')
+                    or REGISTRATION_METHOD_LINK
+                ),
                 'registration_throttle_enabled': (
                     getattr(self.instance, 'registration_throttle_enabled', True)
                     if hasattr(self.instance, 'registration_throttle_enabled')
@@ -4046,6 +4085,7 @@ class SystemSettingsForm(
             'public_root_split_enabled',
             'public_registration_enabled',
             'registration_activation_mode',
+            'registration_method',
             'registration_throttle_enabled',
             'privacy_policy_url',
             'terms_url',
@@ -4628,6 +4668,8 @@ class SystemSettingsForm(
             })
         if cleaned.get('registration_activation_mode') not in REGISTRATION_ACTIVATION_VALUES:
             cleaned['registration_activation_mode'] = 'auto_login_after_verify'
+        if cleaned.get('registration_method') not in REGISTRATION_METHOD_VALUES:
+            cleaned['registration_method'] = REGISTRATION_METHOD_LINK
         backend = getattr(settings, 'EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
         local_backends = {
             'django.core.mail.backends.console.EmailBackend',
@@ -4809,6 +4851,7 @@ class SystemSettingsForm(
             'show_sidebar_on_public': bool(public_root_config.get('show_sidebar_on_public', False)),
             'public_registration_enabled': bool(registration_config.get('public_registration_enabled', False)),
             'registration_activation_mode': registration_config.get('registration_activation_mode'),
+            'registration_method': registration_config.get('registration_method', REGISTRATION_METHOD_LINK),
             'registration_throttle_enabled': bool(registration_config.get('registration_throttle_enabled', True)),
             'honeypot_enabled': bool(registration_config.get('honeypot_enabled', True)),
             'privacy_policy_url': registration_config.get('privacy_policy_url', ''),

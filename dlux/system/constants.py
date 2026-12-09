@@ -487,6 +487,14 @@ REGISTRATION_ACTIVATION_CHOICES = (
 )
 REGISTRATION_ACTIVATION_VALUES = {value for value, _label in REGISTRATION_ACTIVATION_CHOICES}
 
+REGISTRATION_METHOD_LINK = 'link'
+REGISTRATION_METHOD_EMAIL_CODE = 'email_code'
+REGISTRATION_METHOD_CHOICES = (
+    (REGISTRATION_METHOD_LINK, 'Password and verification link'),
+    (REGISTRATION_METHOD_EMAIL_CODE, 'Emailed code, no password'),
+)
+REGISTRATION_METHOD_VALUES = {value for value, _label in REGISTRATION_METHOD_CHOICES}
+
 REGISTRATION_STATUS_PENDING_EMAIL = 'pending_email'
 REGISTRATION_STATUS_PENDING_APPROVAL = 'pending_approval'
 REGISTRATION_STATUS_ACTIVATED = 'activated'
@@ -776,6 +784,7 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'show_sidebar_on_public',
     'public_registration_enabled',
     'registration_activation_mode',
+    'registration_method',
     'registration_throttle_enabled',
     'honeypot_enabled',
     'privacy_policy_url',

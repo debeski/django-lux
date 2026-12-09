@@ -32,6 +32,11 @@ urlpatterns = [
     path('policies/<str:kind>/', views.policy_view, name='policy_page'),
     path('accounts/register/sent/', views.register_sent_view, name='register_sent'),
     path('accounts/register/verify/<str:token>/', views.register_verify_view, name='register_verify'),
+    path('accounts/register/resend/', views.register_resend_view, name='register_resend'),
+    path('accounts/email-code/', views.email_code_start_view, name='email_code_start'),
+    path('accounts/email-code/verify/', views.email_code_verify_view, name='email_code_verify'),
+    path('accounts/email-code/resend/', views.email_code_resend_view, name='email_code_resend'),
+    path('accounts/email-code/consent/', views.email_code_consent_view, name='email_code_consent'),
 
     # Forgot-password / reset flow (Dlux login-style, gated by forgot_password_enabled)
     path('accounts/password-reset/', views.DluxPasswordResetView.as_view(), name='password_reset'),

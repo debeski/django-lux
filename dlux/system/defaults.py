@@ -24,6 +24,7 @@ from .constants import (
     DEFAULT_TABLE_EDGES,
     DEFAULT_CARD_EDGES,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
+    REGISTRATION_METHOD_LINK,
     TITLEBAR_ACTIONS_ORDER,
     TITLEBAR_ACTIONS_LAYOUT_SCATTERED,
     TITLEBAR_USER_HUB_STYLE_DROPDOWN,
@@ -99,6 +100,8 @@ def default_registration_config():
     return {
         'public_registration_enabled': False,
         'registration_activation_mode': REGISTRATION_ACTIVATION_AUTO_LOGIN,
+        # 'link' (password + verification link) or 'email_code' (passwordless).
+        'registration_method': REGISTRATION_METHOD_LINK,
         'registration_throttle_enabled': True,
         'honeypot_enabled': True,
         # Privacy / consent (operator-supplied; the framework never ships legal

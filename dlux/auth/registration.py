@@ -1,16 +1,27 @@
 import hashlib
 import logging
 import secrets
+import time
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.text import slugify
 
-from ..system.constants import REGISTRATION_ACTIVATION_AUTO_LOGIN
+from ..system.constants import (
+    REGISTRATION_ACTIVATION_AUTO_LOGIN,
+    REGISTRATION_METHOD_EMAIL_CODE,
+    REGISTRATION_METHOD_LINK,
+    REGISTRATION_STATUS_ACTIVATED,
+    REGISTRATION_STATUS_EXPIRED,
+    REGISTRATION_STATUS_PENDING_APPROVAL,
+    REGISTRATION_STATUS_PENDING_EMAIL,
+)
 from ..models import PublicRegistration
 from ..utils.config import policy_link
 from ..utils import build_config_groups, get_client_ip, get_email_service_status, get_system_config, queue_dlux_mail
@@ -33,6 +44,7 @@ def public_registration_config():
     return {
         'enabled': bool(config.get('public_registration_enabled', False)),
         'activation_mode': config.get('registration_activation_mode') or REGISTRATION_ACTIVATION_AUTO_LOGIN,
+        'method': config.get('registration_method') or REGISTRATION_METHOD_LINK,
         'throttle_enabled': bool(config.get('registration_throttle_enabled', True)),
         'honeypot_enabled': bool(config.get('honeypot_enabled', True)),
         'require_consent': bool(config.get('registration_require_consent', False)),
@@ -174,3 +186,151 @@ def send_registration_verification_email(request, registration, token):
         logger.warning("Public registration verification email failed for registration id %s", registration.pk)
         return False
     return True
+
+
+EMAIL_CODE_ACCOUNT_NEW = 'new'
+EMAIL_CODE_ACCOUNT_ACTIVE = 'active'
+EMAIL_CODE_ACCOUNT_PENDING_EMAIL = 'pending_email'
+EMAIL_CODE_ACCOUNT_PENDING_APPROVAL = 'pending_approval'
+EMAIL_CODE_ACCOUNT_UNAVAILABLE = 'unavailable'
+
+
+class EmailCodeSubject:
+    """
+    The holder of an emailed sign-in code: an email address, known or not.
+
+    ``send_otp`` and ``verify_otp_logic`` key their cache entries on ``pk``; this
+    ``pk`` is a keyed HMAC of the normalised address, so a known and an unknown
+    address are handled the same way and no address is stored in a cache key.
+    """
+
+    def __init__(self, email):
+        self.email = normalize_registration_email(email)
+        digest = salted_hmac('dlux.auth.registration.email_code', self.email, algorithm='sha256').hexdigest()
+        self.pk = f"email-{digest[:40]}"
+
+
+def email_code_account(email):
+    """
+    Classify ``email`` for the emailed-code path: ``(state, user, registration)``.
+
+    Only public-registration accounts may use it. Staff, superusers, internal
+    accounts, rejected or deactivated users and ambiguous addresses are
+    ``unavailable``: they keep password sign-in (and their 2FA).
+    """
+    User = get_user_model()
+    users = list(User._default_manager.filter(email__iexact=normalize_registration_email(email))[:2])
+    if not users:
+        return EMAIL_CODE_ACCOUNT_NEW, None, None
+    if len(users) > 1:
+        return EMAIL_CODE_ACCOUNT_UNAVAILABLE, None, None
+    user = users[0]
+    registration = PublicRegistration.objects.filter(user=user).first()
+    if registration is None or user.is_staff or user.is_superuser:
+        return EMAIL_CODE_ACCOUNT_UNAVAILABLE, user, registration
+    if registration.status == REGISTRATION_STATUS_ACTIVATED:
+        state = EMAIL_CODE_ACCOUNT_ACTIVE if user.is_active else EMAIL_CODE_ACCOUNT_UNAVAILABLE
+        return state, user, registration
+    if registration.status in (REGISTRATION_STATUS_PENDING_EMAIL, REGISTRATION_STATUS_EXPIRED):
+        return EMAIL_CODE_ACCOUNT_PENDING_EMAIL, user, registration
+    if registration.status == REGISTRATION_STATUS_PENDING_APPROVAL:
+        return EMAIL_CODE_ACCOUNT_PENDING_APPROVAL, user, registration
+    return EMAIL_CODE_ACCOUNT_UNAVAILABLE, user, registration
+
+
+def create_email_code_registration(request, email, consent):
+    """
+    Create the account of a verified email-code sign-up.
+
+    The address is already proven by the code, so the registration starts
+    verified with no link token and no usable password. In
+    ``auto_login_after_verify`` mode it is activated (sending
+    ``public_user_activated(method='email_code')``); otherwise it waits for
+    staff approval.
+    """
+    config = public_registration_config()
+    email = normalize_registration_email(email)
+    User = get_user_model()
+    with transaction.atomic():
+        user = User(username=generate_registration_username(email), email=email, is_active=False)
+        user.set_unusable_password()
+        user._dlux_public_registration = True
+        user.save()
+        registration, _token = PublicRegistration.create_for_user(
+            user=user,
+            email=email,
+            activation_mode=config['activation_mode'],
+            ip_address=get_client_ip(request),
+            user_agent=request.META.get('HTTP_USER_AGENT', ''),
+            ttl_seconds=getattr(settings, 'DLUX_REGISTRATION_TOKEN_TTL_SECONDS', REGISTRATION_TOKEN_TTL_SECONDS),
+            consent=consent,
+            signup_method=REGISTRATION_METHOD_EMAIL_CODE,
+        )
+        registration.token_hash = ''
+        registration.verified_at = timezone.now()
+        update_fields = ['token_hash', 'verified_at', 'updated_at']
+        if config['activation_mode'] != REGISTRATION_ACTIVATION_AUTO_LOGIN:
+            registration.status = REGISTRATION_STATUS_PENDING_APPROVAL
+            update_fields.append('status')
+        registration.save(update_fields=update_fields)
+        profile = getattr(user, 'profile', None)
+        if profile is not None and not profile.email_verified_at:
+            profile.email_verified_at = registration.verified_at
+            profile.save(update_fields=['email_verified_at'])
+        if config['activation_mode'] == REGISTRATION_ACTIVATION_AUTO_LOGIN:
+            registration.activate(request=request)
+    return registration
+
+
+def resend_registration_link(request, email):
+    """
+    Send a fresh verification link to a pending link sign-up for ``email``.
+
+    Returns True when a link was queued. Callers answer the same way whatever
+    this returns, so the result never tells a visitor whether an address has a
+    pending sign-up.
+    """
+    registration = PublicRegistration.objects.filter(
+        email__iexact=normalize_registration_email(email),
+        status=REGISTRATION_STATUS_PENDING_EMAIL,
+        signup_method=REGISTRATION_METHOD_LINK,
+    ).select_related('user').first()
+    if registration is None or registration.user.is_active:
+        return False
+    token = registration.rotate_token(
+        ttl_seconds=getattr(settings, 'DLUX_REGISTRATION_TOKEN_TTL_SECONDS', REGISTRATION_TOKEN_TTL_SECONDS),
+    )
+    return send_registration_verification_email(request, registration, token)
+
+
+def email_code_resend_cooldown_seconds():
+    """The System Settings resend wait, shared by emailed codes and link resends."""
+    try:
+        return max(1, int(get_system_config().get('email_code_resend_cooldown_seconds', 60) or 60))
+    except (TypeError, ValueError):
+        return 60
+
+
+def _link_resend_key(email):
+    return f"dlux:registration:resend:{_hashed_key(normalize_registration_email(email))}"
+
+
+def claim_link_resend(email):
+    """
+    Start the resend wait for ``email``; False while one is already running.
+
+    Called for every link sign-up and resend whatever the address, so the wait a
+    visitor sees never depends on whether the address has an account.
+    """
+    seconds = email_code_resend_cooldown_seconds()
+    return bool(cache.add(_link_resend_key(email), time.time() + seconds, timeout=seconds))
+
+
+def link_resend_remaining(email):
+    raw_value = cache.get(_link_resend_key(email))
+    if not raw_value:
+        return 0
+    try:
+        return max(0, int(float(raw_value) - time.time()))
+    except (TypeError, ValueError):
+        return email_code_resend_cooldown_seconds()
