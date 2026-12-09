@@ -820,6 +820,49 @@ class SettingsTests(TestCase):
         self.assertEqual(config['google']['client_id'], 'other.apps.googleusercontent.com')
         self.assertEqual(social.decrypt_secret(config['google']['encrypted_client_secret']), 'GOCSPX-test-secret')
 
+    def render_with(self, request):
+        from crispy_forms.utils import render_crispy_form
+
+        request.user = self.admin
+        form = SystemSettingsForm(instance=SystemSettings.load(), request=request)
+        return render_crispy_form(form)
+
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_the_full_redirect_uris_are_shown_from_the_open_address(self):
+        request = RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY), secure=True, HTTP_HOST='App.Example.com')
+        html = self.render_with(request)
+        self.assertIn("value='https://app.example.com/accounts/social/google/callback/'", html)
+        self.assertIn("value='https://app.example.com/accounts/social/apple/callback/'", html)
+        self.assertEqual(html.count('data-signin-copy'), 2)
+        self.assertNotIn('is not https', html)
+        self.assertNotIn('not a public domain', html)
+
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_a_plain_http_or_local_address_is_warned_about(self):
+        request = RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY), HTTP_HOST='192.168.1.20:8088')
+        html = self.render_with(request)
+        self.assertIn("value='http://192.168.1.20:8088/accounts/social/google/callback/'", html)
+        self.assertEqual(html.count('is not https'), 2)
+        self.assertEqual(html.count('not a public domain'), 2)
+
+    def test_redirect_uri_warnings(self):
+        from dlux.system.signin import redirect_uri_warnings
+
+        cases = {
+            'https://app.example.com/accounts/social/google/callback/': [],
+            'https://portal.gov.ly/x/': [],
+            'http://app.example.com/x/': ['not_https'],
+            'http://localhost:8000/x/': ['not_https', 'not_public'],
+            'https://10.0.0.5/x/': ['not_public'],
+            'https://[::1]/x/': ['not_public'],
+            'https://intranet/x/': ['not_public'],
+            'https://server.local/x/': ['not_public'],
+            'https://app.localhost/x/': ['not_public'],
+        }
+        for uri, expected in cases.items():
+            with self.subTest(uri=uri):
+                self.assertEqual(redirect_uri_warnings(uri), expected)
+
     def test_every_new_string_exists_in_english_and_arabic(self):
         from dlux.translations.strings import ar, en
 

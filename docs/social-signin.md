@@ -17,13 +17,20 @@ with Google and Apple**. Secrets are stored encrypted, are never shown again, an
 blank field keeps the stored one. Exports leave secrets out; after an import, enter
 them again. Settings live in `extra_config['signin']`.
 
-Register this redirect URI with each provider, on the address users reach the site
-at:
+Register a redirect URI with each provider. The settings section shows both in
+full, with a copy button, built from the address the settings page is open on, so
+open it on the public address users sign in on:
 
 ```text
 https://<your host>/accounts/social/google/callback/
 https://<your host>/accounts/social/apple/callback/
 ```
+
+The section warns when that address would be refused: not https (Apple requires
+https; Google accepts http only for `localhost` testing), or not a public domain name
+(an IP address, `localhost`, a single-label name or a local suffix such as `.local`,
+`.lan` or `.internal`). The redirect URI each sign-in sends is built the same way
+from the request, so people must reach the site on the registered address.
 
 | Provider | What you enter | Where it comes from |
 | --- | --- | --- |

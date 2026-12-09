@@ -65,3 +65,30 @@ def with_secrets_of(value, existing):
     for provider, key in SECRET_KEYS.items():
         result[provider][key] = stored[provider][key]
     return result
+
+
+_LOCAL_SUFFIXES = ('.local', '.localhost', '.lan', '.internal', '.home', '.corp', '.test', '.invalid', '.example')
+
+
+def redirect_uri_warnings(uri):
+    """
+    Why Google or Apple would refuse ``uri`` as a redirect URI: ``not_https`` and
+    ``not_public`` (an IP address, ``localhost`` or a local-only name). Google allows
+    ``http://localhost`` for testing; Apple allows neither.
+    """
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(str(uri or ''))
+    host = (parts.hostname or '').lower().rstrip('.')
+    warnings = []
+    if parts.scheme != 'https':
+        warnings.append('not_https')
+    try:
+        ipaddress.ip_address(host)
+        local = True
+    except ValueError:
+        local = host == 'localhost' or '.' not in host or host.endswith(_LOCAL_SUFFIXES)
+    if local:
+        warnings.append('not_public')
+    return warnings

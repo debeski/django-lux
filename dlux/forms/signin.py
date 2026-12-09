@@ -65,15 +65,45 @@ def configure_signin_fields(form, strings):
             'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')
 
 
+def _redirect_uri(form, provider):
+    request = getattr(form, 'request', None)
+    if request is None:
+        return f'/accounts/social/{provider}/callback/'
+    from ..auth.social import redirect_uri
+    return redirect_uri(request, provider)
+
+
 def signin_settings_layout(form, strings):
+    from ..system.signin import redirect_uri_warnings
+
+    copy_label = escape(strings.get('signin_copy', 'Copy'))
+    copied_label = escape(strings.get('signin_copied', 'Copied'))
+    warning_text = {
+        'not_https': strings.get('signin_warn_not_https', 'This address is not https. Apple requires https; Google accepts http only for localhost testing.'),
+        'not_public': strings.get('signin_warn_not_public', 'This address is not a public domain name. Google and Apple refuse IP addresses and local names (Google allows localhost for testing). Open these settings on the address your users sign in on.'),
+    }
+
     def callback(provider):
-        path = f'/accounts/social/{provider}/callback/'
-        template = escape(strings.get('signin_redirect_uri_help', 'Redirect URI to register with the provider: {path}'))
-        return HTML(f"<p class='small text-muted mb-2'>{template.replace('{path}', f'<code dir=ltr>{path}</code>')}</p>")
+        uri = _redirect_uri(form, provider)
+        label = escape(strings.get('signin_redirect_uri_help', 'Redirect URI to register with the provider'))
+        warnings = ''.join(
+            f"<p class='small text-warning-emphasis mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
+            for code in (redirect_uri_warnings(uri) if uri.startswith('http') else [])
+        )
+        return HTML(
+            f"<div class='mb-2' data-signin-redirect>"
+            f"<label class='form-label small mb-1'>{label}</label>"
+            f"<div class='input-group input-group-sm'>"
+            f"<input type='text' class='form-control font-monospace' dir='ltr' readonly value='{escape(uri)}' data-signin-redirect-uri>"
+            f"<button type='button' class='btn btn-outline-secondary' data-signin-copy data-copied-label='{copied_label}'>"
+            f"<i class='bi bi-clipboard me-1'></i><span>{copy_label}</span></button>"
+            f"</div>{warnings}</div>"
+        )
 
     return Div(
         HTML(f"<h6 class='fw-bold my-3'>{escape(strings.get('signin_settings_title', 'Sign in with Google and Apple'))}</h6>"),
         HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_settings_desc', ''))}</p>"),
+        HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_redirect_from_here', 'The redirect URIs are built from the address this page is open on. Open it on the public address your users sign in on, then copy each one into the provider.'))}</p>"),
         Row(
             build_settings_toggle_field(form, 'signin_google_enabled', css_class='col-12 col-lg-6'),
             build_settings_toggle_field(form, 'signin_apple_enabled', css_class='col-12 col-lg-6'),

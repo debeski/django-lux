@@ -354,7 +354,9 @@ code works, how many wrong tries end it, and how long before another can be sent
 `email_code_resend_cooldown_seconds`; see [Reference](reference.md)). Its **Sign in
 with Google and Apple** section switches each provider on and holds its client ID and
 secret (Google) or Services ID, Team ID, Key ID and `.p8` key (Apple), stored in
-`extra_config['signin']` with the secrets encrypted and never shown again; see
+`extra_config['signin']` with the secrets encrypted and never shown again, and shows
+the full redirect URI to copy into each provider, with a warning when the open
+address is not https or not a public domain; see
 [Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
 current-password checks protect destructive profile and administrator actions.
 
