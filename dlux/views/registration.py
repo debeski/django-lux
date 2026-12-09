@@ -420,8 +420,8 @@ def email_code_consent_view(request):
     context.update({
         'form': form,
         'email_code_email': email,
-        'privacy_policy_url': reg_config.get('privacy_policy_url', ''),
-        'terms_url': reg_config.get('terms_url', ''),
+        'privacy_policy_url': reg_config.get('privacy_policy_link', ''),
+        'terms_url': reg_config.get('terms_link', ''),
     })
     return render(request, 'registration/email_code_consent.html', context)
 

@@ -156,6 +156,11 @@ class EmailCodeSignUpTests(EmailCodeTestBase):
         html = self.client.get(reverse('email_code_consent')).content.decode()
         self.assertIn('I agree to the terms and privacy policy.', html)
 
+        self.configure(registration_require_consent=True, terms_url='https://example.com/terms', terms_text={'en': 'Our terms'})
+        html = self.client.get(reverse('email_code_consent')).content.decode()
+        self.assertIn(f'href="{reverse("policy_page", args=["terms"])}"', html)
+        self.assertNotIn('https://example.com/terms', html)
+
     def test_consent_page_needs_a_verified_code(self):
         self.configure(registration_require_consent=True)
         self.start('skip@example.com')
