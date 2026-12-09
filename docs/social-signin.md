@@ -90,8 +90,13 @@ minutes.
 | No account, public registration on | A new public user: email as verified, no usable password, name from the provider. `auto_login_after_verify` signs them in; `verified_pending_approval` leaves them waiting for a superuser. |
 
 Every new account passes the registration throttle and, when
-`registration_require_consent` is on, asks for agreement first. An existing account
-is never asked. An account with two-factor authentication still goes through its
+`registration_require_consent` is on, asks for agreement first. The
+`PublicRegistration` row records `signup_method` (`google` or `apple`) and, when the
+person agreed, `consented_at` and the policy version. The account's activation sends
+`dlux.signals.public_user_activated` with `method` set to the provider: at once in
+`auto_login_after_verify`, on staff approval in `verified_pending_approval`
+([Activation Signal](registration.md#activation-signal)). An existing account is
+never asked and sends no signal. An account with two-factor authentication still goes through its
 second factor unless the browser is a trusted device. An inactive account does not
 sign in.
 

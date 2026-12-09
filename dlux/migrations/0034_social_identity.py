@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('dlux', '0032_singleton_cache_revision'),
+        ('dlux', '0033_public_registration_consent'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

@@ -602,7 +602,10 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
     from django.utils import timezone
 
     from ..models import SocialIdentity
-    from .registration import public_registration_config, registration_throttle_allows
+    from .registration import (
+        RegistrationConsentRequired, public_registration_config, registration_consent,
+        registration_throttle_allows,
+    )
 
     try:
         user, identity = _existing_user_for(provider, claims)
@@ -628,7 +631,9 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
     config = public_registration_config()
     if not config['enabled']:
         return Outcome('error', code='no_account')
-    if config['require_consent'] and not consent_agreed:
+    try:
+        consent = registration_consent(consent_agreed, config)
+    except RegistrationConsentRequired:
         return Outcome('consent')
     if not registration_throttle_allows(request, claims['email']):
         return Outcome('error', code='throttled')
@@ -639,6 +644,7 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
             first_name=first_name or claims.get('first_name', ''),
             last_name=last_name or claims.get('last_name', ''),
             activation_mode=config['activation_mode'],
+            consent=consent,
         )
         SocialIdentity.objects.create(
             user=user, provider=provider, subject=claims['sub'],
@@ -649,8 +655,12 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
     return Outcome('signin', user=user, created=True)
 
 
-def create_public_user(request, provider, claims, *, first_name, last_name, activation_mode):
-    """A public user whose email the provider has verified: active, or pending approval."""
+def create_public_user(request, provider, claims, *, first_name, last_name, activation_mode, consent):
+    """
+    A public user whose email the provider has verified. In auto-login mode the
+    registration activates (sending ``public_user_activated`` with ``method=provider``);
+    otherwise it waits for staff approval.
+    """
     from django.contrib.auth import get_user_model
 
     from ..models import PublicRegistration
@@ -673,7 +683,9 @@ def create_public_user(request, provider, claims, *, first_name, last_name, acti
         activation_mode=activation_mode,
         ip_address=get_client_ip(request),
         user_agent=request.META.get('HTTP_USER_AGENT', ''),
+        consent=consent,
+        signup_method=provider,
     )
-    registration.mark_verified()
+    registration.mark_verified(request=request)
     user.refresh_from_db(fields=['is_active'])
     return user, registration

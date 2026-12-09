@@ -661,6 +661,65 @@ class LinkingTests(FlowMixin, TestCase):
         self.sign_in('google')
         self.assertEqual(self.signed_in_user(), user)
 
+    def record_activations(self):
+        from dlux.signals import public_user_activated
+
+        calls = []
+
+        def receiver(sender, user, method, registration, request, **kwargs):
+            calls.append((user.pk, method, registration.pk, request is not None))
+
+        public_user_activated.connect(receiver, weak=False, dispatch_uid='test-social-activated')
+        self.addCleanup(public_user_activated.disconnect, dispatch_uid='test-social-activated')
+        return calls
+
+    def test_a_new_user_records_the_provider_and_activates_once(self):
+        self.enable_registration()
+        calls = self.record_activations()
+        self.sign_in('google')
+        user = self.signed_in_user()
+        registration = PublicRegistration.objects.get(user=user)
+        self.assertEqual(registration.signup_method, 'google')
+        self.assertIsNotNone(registration.activated_at)
+        self.assertIsNone(registration.consented_at)
+        self.assertEqual(calls, [(user.pk, 'google', registration.pk, True)])
+        # A later sign-in uses the linked identity and sends nothing.
+        self.client.logout()
+        self.sign_in('google')
+        self.assertEqual(self.signed_in_user(), user)
+        self.assertEqual(len(calls), 1)
+
+    def test_agreeing_records_the_consent_time_and_policy_version(self):
+        self.enable_registration(registration_require_consent=True, registration_policy_version='terms-4')
+        calls = self.record_activations()
+        self.sign_in('apple')
+        self.assertEqual(calls, [])
+        self.client.post(reverse('social_finish', args=['apple']), {'consent_step': '1', 'consent': 'on'})
+        registration = PublicRegistration.objects.get(email='person@example.com')
+        self.assertIsNotNone(registration.consented_at)
+        self.assertEqual(registration.consent_policy_version, 'terms-4')
+        self.assertEqual(registration.signup_method, 'apple')
+        self.assertEqual([call[1] for call in calls], ['apple'])
+
+    def test_approval_mode_activates_only_when_staff_approve(self):
+        self.enable_registration(registration_activation_mode='verified_pending_approval')
+        calls = self.record_activations()
+        self.sign_in('google')
+        self.assertEqual(calls, [])
+        registration = PublicRegistration.objects.get(email='person@example.com')
+        self.assertIsNone(registration.activated_at)
+        staff = User.objects.create_user('staff', 'staff@example.com', 'pw', is_staff=True)
+        registration.approve(staff)
+        self.assertEqual([call[1] for call in calls], ['google'])
+        self.assertTrue(User.objects.get(email='person@example.com').is_active)
+
+    def test_linking_an_existing_account_sends_no_activation(self):
+        User.objects.create_user('ada', 'person@example.com', 'pw')
+        calls = self.record_activations()
+        self.sign_in('google')
+        self.assertEqual(calls, [])
+        self.assertFalse(PublicRegistration.objects.exists())
+
     def test_a_second_factor_still_applies(self):
         user = User.objects.create_user('ada', 'person@example.com', 'pw')
         SocialIdentity.objects.create(user=user, provider='google', subject='1000001')

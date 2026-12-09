@@ -123,7 +123,7 @@ def create_customer(sender, user, method, registration, request, **kwargs):
 | --- | --- |
 | `sender` | `PublicRegistration` |
 | `user` | The activated user, already `is_active` |
-| `method` | The sign-up path, from `PublicRegistration.signup_method` (`link`, …) |
+| `method` | The sign-up path, from `PublicRegistration.signup_method` (`link`, `google`, `apple`, …) |
 | `registration` | The `PublicRegistration` row |
 | `request` | The request that activated the user, or `None` |
 
