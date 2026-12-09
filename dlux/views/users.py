@@ -180,6 +180,9 @@ class CustomLoginView(LoginView):
         context['public_registration_method'] = registration_config.get('method', 'link')
         from ..auth.password_reset import forgot_password_available
         context['forgot_password_enabled'] = forgot_password_available()
+        from ..auth.social import available_providers
+        context['social_providers'] = available_providers()
+        context['social_next'] = self.get_redirect_url()
         # A correct password here can still land back on this form: the browser
         # silently drops a session cookie it cannot store for this page, and
         # nothing in the login flow fails. Say so rather than loop in silence.

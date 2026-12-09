@@ -37,6 +37,12 @@ urlpatterns = [
     path('accounts/email-code/verify/', views.email_code_verify_view, name='email_code_verify'),
     path('accounts/email-code/resend/', views.email_code_resend_view, name='email_code_resend'),
     path('accounts/email-code/consent/', views.email_code_consent_view, name='email_code_consent'),
+    # Google and Apple sign-in for public users (docs/social-signin.md)
+    path('accounts/social/<str:provider>/start/', views.social_start_view, name='social_start'),
+    path('accounts/social/<str:provider>/callback/', views.social_callback_view, name='social_callback'),
+    path('accounts/social/<str:provider>/continue/', views.social_continue_view, name='social_continue'),
+    path('accounts/social/<str:provider>/status/', views.social_status_view, name='social_status'),
+    path('accounts/social/<str:provider>/finish/', views.social_finish_view, name='social_finish'),
 
     # Forgot-password / reset flow (Dlux login-style, gated by forgot_password_enabled)
     path('accounts/password-reset/', views.DluxPasswordResetView.as_view(), name='password_reset'),

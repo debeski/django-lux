@@ -29,6 +29,8 @@ map.
   and the privacy and consent controls.
 - [Public Registration](registration.md): the disabled-by-default, email-verified
   signup.
+- [Sign in with Google and Apple](social-signin.md): public users' sign-in and
+  sign-up through Google or Apple, its `id_token` checks and linking rules.
 - [Optional SSO Packages](sso.md): the OIDC provider plugin and client SDK.
 - [Deployment Configuration](deployment-configuration.md): every accepted `DLUX_*`
   setting and environment variable, with types, defaults and precedence.

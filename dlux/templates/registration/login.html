@@ -85,6 +85,7 @@
                     </div>
                 </div>
                 {% endif %}
+                {% include 'registration/_social_buttons.html' %}
                 {% if forgot_password_enabled %}
                     <div class="dlux-login-forgot mt-3 text-center">
                         <a href="{% url 'password_reset' %}" class="dlux-login-forgot-link">{{ DLUX_STRINGS.forgot_password_link|default:"Forgot password?" }}</a>
@@ -120,6 +121,7 @@
                 {% include 'dlux/auth/privacy_notice.html' %}
             </div>
         </form>
+        {% include 'registration/_social_form.html' %}
       </div>
 
       <div class="right d-none d-md-flex" data-login-logo-treatment="{{ lt }}" data-login-logo-treatment-shape="{{ lts }}"{% if lbc %} data-login-banner-color="{{ lbc }}"{% endif %}>

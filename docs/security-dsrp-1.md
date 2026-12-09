@@ -360,6 +360,30 @@ The first v1 policy is intentionally narrow:
   memberships after verification/approval and never uses the admin-created-user
   first-login password-change checkbox.
 
+## Google And Apple Sign-In Boundary
+
+[Sign in with Google and Apple](social-signin.md) is an OpenID Connect client for
+public users:
+
+- The start is a CSRF-protected POST. State and nonce are 32 random bytes; Google
+  also gets a PKCE S256 verifier. All three live in the server-side session.
+- The callback compares the state in constant time and spends it before anything
+  else, so a replay finds none. Flows expire after ten minutes. Apple's cross-site
+  POST is held under the state's digest (first answer wins) and claimed once by the
+  same-site GET.
+- The code exchange and the signing keys go through the Composer relay from the task
+  worker; the client secret is sealed to the agent and the operation returns only
+  `id_token`. Codes wait in the cache, never in a task's arguments.
+- An `id_token` passes only with an RS256 signature from the provider's published
+  key (2048 bits or more), the provider's issuer, our client ID as audience (and
+  `azp` with several), unexpired `exp`, a sane `iat` and our nonce. Anything else
+  fails closed.
+- Email linking reaches only ordinary, active accounts with a provider-verified
+  email; staff, superusers, duplicates and Apple relay addresses are never linked by
+  email. Two-factor accounts still pass their second factor.
+- New accounts enforce the registration switch, throttle, activation mode and
+  consent, and get no usable password.
+
 ## Optional SSO Extensions
 
 SSO is optional and must remain additive. The provider plugin and client SDK do

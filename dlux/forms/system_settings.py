@@ -196,6 +196,7 @@ def _system_settings_sidebar_tools_available(cleaned_data):
 
 
 from .system_settings_groups.email import EMAIL_CONNECTION_FIELDS, pack_email_config
+from .signin import FIELDS as SIGNIN_FIELDS
 from .system_settings_groups import (
     PreservedValueMixin,
     IdentityCleanMixin,
@@ -540,6 +541,15 @@ class SystemSettingsForm(
     }))
     weather_locations = forms.CharField(required=False, widget=forms.HiddenInput())
     weather_default_location = forms.CharField(required=False, widget=forms.HiddenInput())
+    # Google and Apple sign-in: stored in `extra_config['signin']` (forms/signin.py).
+    signin_google_enabled = SIGNIN_FIELDS['signin_google_enabled']
+    signin_google_client_id = SIGNIN_FIELDS['signin_google_client_id']
+    signin_google_client_secret = SIGNIN_FIELDS['signin_google_client_secret']
+    signin_apple_enabled = SIGNIN_FIELDS['signin_apple_enabled']
+    signin_apple_client_id = SIGNIN_FIELDS['signin_apple_client_id']
+    signin_apple_team_id = SIGNIN_FIELDS['signin_apple_team_id']
+    signin_apple_key_id = SIGNIN_FIELDS['signin_apple_key_id']
+    signin_apple_private_key = SIGNIN_FIELDS['signin_apple_private_key']
     # OCR: stored in `extra_config['ocr']` (dlux.ocr); OCR_* env strings are only fallbacks.
     ocr_enabled = forms.BooleanField(required=False)
     ocr_auto_on_save = forms.BooleanField(required=False)
@@ -1133,6 +1143,8 @@ class SystemSettingsForm(
 
         from .weather import configure_weather_fields
         configure_weather_fields(self, s)
+        from .signin import configure_signin_fields
+        configure_signin_fields(self, s)
         from .ocr import configure_ocr_fields
         configure_ocr_fields(self, s)
         from ..system.normalizers import normalize_entry_clipboard_config
@@ -4361,6 +4373,8 @@ class SystemSettingsForm(
         self._apply_imported_settings(cleaned, self._imported_settings)
         from .weather import clean_weather
         clean_weather(self, cleaned)
+        from .signin import clean_signin
+        clean_signin(self, cleaned)
         from .ocr import clean_ocr
         clean_ocr(self, cleaned)
         allowed_themes = cleaned.get('allowed_themes') or []
@@ -4736,6 +4750,8 @@ class SystemSettingsForm(
         self._apply_extra_features(instance)
         from .weather import apply_weather
         apply_weather(self, instance)
+        from .signin import apply_signin
+        apply_signin(self, instance)
         from .ocr import apply_ocr
         apply_ocr(self, instance)
         project_homepage = normalize_homepage_config(getattr(settings, 'DLUX_CONFIG', {}))
@@ -4931,6 +4947,10 @@ class SystemSettingsForm(
             if isinstance(login_background_selection, AssetSelection) and (login_background_selection.asset is not None or login_background_selection.clear):
                 instance.login_background_asset = login_background_selection.asset
         return instance
+
+    def _signin_settings_layout(self, strings):
+        from .signin import signin_settings_layout
+        return signin_settings_layout(self, strings)
 
     def _weather_settings_layout(self, strings):
         from .weather import weather_settings_layout

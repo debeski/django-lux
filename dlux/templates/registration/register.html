@@ -98,6 +98,7 @@
     <button type="submit" class="w-100 btn btn-lg mt-3" id="submit" data-dlux-loading>
         <i class="bi bi-person-check me-2"></i>{{ DLUX_STRINGS.btn_register|default:'Register' }}
     </button>
+    {% include 'registration/_social_buttons.html' %}
     <div class="login-register-action mt-3">
         <a href="{% url 'login' %}" class="login-register-link">
             <i class="bi bi-arrow-{% if CURRENT_DIR == 'ltr' %}left{% else %}right{% endif %}-short"></i>
@@ -106,4 +107,5 @@
     </div>
     {% include 'dlux/auth/privacy_notice.html' %}
 </form>
+{% include 'registration/_social_form.html' %}
 {% endblock %}

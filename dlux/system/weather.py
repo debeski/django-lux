@@ -61,9 +61,12 @@ def normalize_weather_config(value):
 
 
 def portable_extra_config(value):
-    """Keep project namespaces intact while excluding the weather credential."""
+    """Keep project namespaces intact while excluding the weather and sign-in credentials."""
     result = dict(value) if isinstance(value, dict) else {}
     if 'weather' in result:
         result['weather'] = normalize_weather_config(result['weather'])
         result['weather'].pop('encrypted_api_key', None)
+    if 'signin' in result:
+        from .signin import portable_signin_config
+        result['signin'] = portable_signin_config(result['signin'])
     return result

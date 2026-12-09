@@ -60,7 +60,10 @@ only the fields the operation defines.
 ## How a developer asks
 
 1. **Use a built-in operation** when Composer ships one. Composer ships
-   `weather.geocode` and `weather.current`, which [Weather](weather.md) uses.
+   `weather.geocode` and `weather.current`, which [Weather](weather.md) uses, and
+   `signin.google.token`, `signin.google.keys`, `signin.apple.token` and
+   `signin.apple.keys`, which [Sign in with Google and Apple](social-signin.md)
+   uses (Composer 1.12.4 or later).
 2. **Declare your own** in `relay/operations.json` in the project directory. The
    agent already mounts that directory read-only (`${PWD}:${PWD}:ro`) and `web` and
    `worker` do not, so application code can never widen its own network access, and

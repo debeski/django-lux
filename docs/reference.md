@@ -221,6 +221,11 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/email-code/verify/` | Enter the emailed 6-digit code |
 | `/accounts/email-code/resend/` | POST-only: a new code after the resend wait |
 | `/accounts/email-code/consent/` | Agreement step for a new account when `registration_require_consent` is on |
+| `/accounts/social/<provider>/start/` | POST: begin Google or Apple sign-in (`google`, `apple`); 404 unless the provider is configured and the relay offers it. See [Sign in with Google and Apple](social-signin.md) |
+| `/accounts/social/<provider>/callback/` | The provider's redirect URI: GET (Google), or Apple's form POST, held and resumed by GET |
+| `/accounts/social/<provider>/continue/` | "Signing you in" page that waits for the worker |
+| `/accounts/social/<provider>/status/` | JSON `{"state": "pending" \| "ready" \| "error"}` for that page; never the identity |
+| `/accounts/social/<provider>/finish/` | POST: find, link or create the account and sign in, asking for consent first when required |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -440,6 +445,17 @@ lives in JSON groups: `auth_config`, `email_config`, `registration_config`,
 `tables_config`, `navbar_config`, `log_config`, `profile_config`, `backup_config`
 and `extra_config`. Asset foreign keys stay standalone protected references and are
 never embedded in JSON.
+
+`extra_config['signin']` holds Google and Apple sign-in (edited in Access & Security):
+
+```json
+{
+  "google": {"enabled": false, "client_id": "", "encrypted_client_secret": ""},
+  "apple": {"enabled": false, "client_id": "", "team_id": "", "key_id": "", "encrypted_private_key": ""}
+}
+```
+
+The `encrypted_*` values are never exported, and an import keeps the stored ones.
 
 `homepage_config` is the home and public-page group:
 

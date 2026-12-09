@@ -20,6 +20,7 @@ TEST_LABELS = [
     'dlux.tests.test_ocr_background',
     'dlux.tests.test_entry_clipboard',
     'dlux.tests.test_weather',
+    'dlux.tests.test_social_signin',
     'dlux.tests.test_accent_edges',
     'dlux.tests.test_relay',
     'dlux.tests.test_mail_setup',

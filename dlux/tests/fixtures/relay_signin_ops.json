@@ -1,0 +1,165 @@
+{
+  "comment": "The Google and Apple sign-in operations Composer ships built in. Shared with DjangoLux's tests: dlux/auth/social.py must ask for exactly these parameters and read exactly these fields.",
+  "operations": [
+    {
+      "name": "signin.google.token",
+      "method": "POST",
+      "url": "https://oauth2.googleapis.com/token",
+      "params": {
+        "grant_type": {
+          "type": "string",
+          "in": "form",
+          "max": 32,
+          "pattern": "^authorization_code$"
+        },
+        "code": {
+          "type": "string",
+          "in": "form",
+          "max": 256,
+          "pattern": "^[A-Za-z0-9._~/+=-]{8,256}$"
+        },
+        "code_verifier": {
+          "type": "string",
+          "in": "form",
+          "max": 128,
+          "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+          "required": false
+        },
+        "redirect_uri": {
+          "type": "string",
+          "in": "form",
+          "max": 256,
+          "pattern": "^(https://[a-z0-9.-]+(:[0-9]{1,5})?|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)/[A-Za-z0-9._~/%-]*$"
+        },
+        "client_id": {
+          "type": "string",
+          "in": "form",
+          "max": 200,
+          "pattern": "^[A-Za-z0-9._-]{1,200}$"
+        }
+      },
+      "auth": {
+        "placement": "form",
+        "name": "client_secret"
+      },
+      "headers": {
+        "Accept": "application/json"
+      },
+      "response": {
+        "type": "json",
+        "fields": [
+          "id_token"
+        ],
+        "field_max": 8192,
+        "max_bytes": 65536
+      },
+      "timeout": 10,
+      "rate": {
+        "per_minute": 120
+      }
+    },
+    {
+      "name": "signin.google.keys",
+      "url": "https://www.googleapis.com/oauth2/v3/certs",
+      "headers": {
+        "Accept": "application/json"
+      },
+      "response": {
+        "type": "json",
+        "fields": [
+          "keys.[].kid",
+          "keys.[].kty",
+          "keys.[].alg",
+          "keys.[].use",
+          "keys.[].n",
+          "keys.[].e"
+        ],
+        "max_bytes": 65536
+      },
+      "timeout": 10,
+      "rate": {
+        "per_minute": 30
+      }
+    },
+    {
+      "name": "signin.apple.token",
+      "method": "POST",
+      "url": "https://appleid.apple.com/auth/token",
+      "params": {
+        "grant_type": {
+          "type": "string",
+          "in": "form",
+          "max": 32,
+          "pattern": "^authorization_code$"
+        },
+        "code": {
+          "type": "string",
+          "in": "form",
+          "max": 256,
+          "pattern": "^[A-Za-z0-9._~/+=-]{8,256}$"
+        },
+        "code_verifier": {
+          "type": "string",
+          "in": "form",
+          "max": 128,
+          "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+          "required": false
+        },
+        "redirect_uri": {
+          "type": "string",
+          "in": "form",
+          "max": 256,
+          "pattern": "^(https://[a-z0-9.-]+(:[0-9]{1,5})?|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)/[A-Za-z0-9._~/%-]*$"
+        },
+        "client_id": {
+          "type": "string",
+          "in": "form",
+          "max": 200,
+          "pattern": "^[A-Za-z0-9._-]{1,200}$"
+        }
+      },
+      "auth": {
+        "placement": "form",
+        "name": "client_secret"
+      },
+      "headers": {
+        "Accept": "application/json"
+      },
+      "response": {
+        "type": "json",
+        "fields": [
+          "id_token"
+        ],
+        "field_max": 8192,
+        "max_bytes": 65536
+      },
+      "timeout": 10,
+      "rate": {
+        "per_minute": 120
+      }
+    },
+    {
+      "name": "signin.apple.keys",
+      "url": "https://appleid.apple.com/auth/keys",
+      "headers": {
+        "Accept": "application/json"
+      },
+      "response": {
+        "type": "json",
+        "fields": [
+          "keys.[].kid",
+          "keys.[].kty",
+          "keys.[].alg",
+          "keys.[].use",
+          "keys.[].n",
+          "keys.[].e"
+        ],
+        "max_bytes": 65536
+      },
+      "timeout": 10,
+      "rate": {
+        "per_minute": 30
+      }
+    }
+  ]
+}

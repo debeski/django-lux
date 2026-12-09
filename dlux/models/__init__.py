@@ -82,6 +82,7 @@ from .notifications import (  # noqa: F401
 from .users import (  # noqa: F401
     Profile,
     PublicRegistration,
+    SocialIdentity,
     TrustedDevice,
     UserKnownDevice,
     UserPresenceSession,
@@ -143,6 +144,7 @@ __all__ = [
     'registered_asset_fields',
     'Profile',
     'PublicRegistration',
+    'SocialIdentity',
     'ReportBackup',
     'Scope',
     'ScopeForeignKey',

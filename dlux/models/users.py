@@ -463,3 +463,35 @@ class PublicRegistration(models.Model):
         self.user.is_active = False
         self.user.save(update_fields=['is_active'])
         self.save(update_fields=['status', 'rejected_at', 'rejected_by', 'token_hash', 'updated_at'])
+
+
+class SocialIdentity(models.Model):
+    """A Google or Apple account linked to a local user, by the provider's subject."""
+
+    dlux_auto_create_user_profile = False
+
+    PROVIDER_CHOICES = (('google', 'Google'), ('apple', 'Apple'))
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='social_identities',
+        verbose_name="User",
+    )
+    provider = models.CharField(max_length=16, choices=PROVIDER_CHOICES, verbose_name="Provider")
+    subject = models.CharField(max_length=255, verbose_name="Subject")
+    email = models.EmailField(blank=True, verbose_name="Email")
+    private_email = models.BooleanField(default=False, verbose_name="Private Relay Email")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Created At")
+    last_used_at = models.DateTimeField(blank=True, null=True, verbose_name="Last Used At")
+
+    class Meta:
+        verbose_name = "Social Identity"
+        verbose_name_plural = "Social Identities"
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'subject'], name='dlux_social_identity_provider_subject'),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}:{self.email or self.subject}"

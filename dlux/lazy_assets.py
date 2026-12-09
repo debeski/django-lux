@@ -56,6 +56,7 @@ ASSET_BUNDLES = {
             'dlux/setup/js/previews.js',
             'dlux/setup/js/main.js',
             'dlux/weather/js/settings.js',
+            'dlux/auth/js/signin_settings.js',
             'dlux/ocr/js/settings.js',
             'dlux/ribbon/js/ribbon_settings.js',
             'dlux/ribbon/js/ribbon_builder.js',

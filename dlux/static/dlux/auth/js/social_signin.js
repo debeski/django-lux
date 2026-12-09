@@ -1,0 +1,40 @@
+/* Google / Apple sign-in: wait for the task worker's answer, then post to finish.
+ * The page works without this script: its Continue button posts the same form. */
+(function () {
+    'use strict';
+
+    var form = document.querySelector('[data-dlux-social-finish]');
+    if (!form) {
+        return;
+    }
+    var statusUrl = form.getAttribute('data-dlux-social-status-url');
+    var delay = 700;
+    var deadline = Date.now() + 60000;
+
+    function finish() {
+        form.submit();
+    }
+
+    function poll() {
+        if (Date.now() > deadline) {
+            return;
+        }
+        fetch(statusUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (response) { return response.ok ? response.json() : { state: 'pending' }; })
+            .then(function (data) {
+                if (data.state === 'ready' || data.state === 'error') {
+                    finish();
+                    return;
+                }
+                delay = Math.min(delay * 1.4, 3000);
+                window.setTimeout(poll, delay);
+            })
+            .catch(function () { window.setTimeout(poll, 3000); });
+    }
+
+    if (form.getAttribute('data-dlux-social-ready') === 'true') {
+        finish();
+    } else {
+        window.setTimeout(poll, delay);
+    }
+}());

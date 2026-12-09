@@ -30,6 +30,9 @@ tags and helpers are in the [Reference](reference.md).
 - **Optional public registration** with mandatory email verification and optional
   approval, by password and link or by a passwordless emailed code, with consent
   recorded on every path. See [Registration](registration.md).
+- **Sign in with Google and Apple** for public users, linked by verified email, with
+  the code exchange through the Composer relay. See
+  [Sign in with Google and Apple](social-signin.md).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - **Nonce-only script policy:** generated projects allow scripts only from the site

@@ -94,11 +94,14 @@ def _public_auth_context(request):
         hero = hero.get(current_lang) or (next(iter(hero.values()), '') if hero else '')
     project_overrides = config.get('localization', {}).get('translations', config.get('translations', None))
 
+    from ..auth.social import available_providers
+
     return {
         'login_config': login_cfg,
         'login_hero_message': hero,
         'public_auth_language': current_lang,
         'DLUX_STRINGS': get_strings(current_lang, overrides=project_overrides),
+        'social_providers': available_providers(),
     }
 
 

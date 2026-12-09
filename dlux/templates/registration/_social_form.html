@@ -1,0 +1,6 @@
+{% if social_providers %}
+<form id="dlux-social-signin" method="post" action="{% url 'login' %}" class="d-none" aria-hidden="true">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ social_next|default:'' }}">
+</form>
+{% endif %}

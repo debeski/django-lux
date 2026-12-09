@@ -762,6 +762,9 @@ def normalize_extra_config(value):
         result['entry_clipboard'] = normalize_entry_clipboard_config(result['entry_clipboard'])
     if 'weather' in result:
         result['weather'] = normalize_weather_config(result['weather'])
+    if 'signin' in result:
+        from .signin import normalize_signin_config
+        result['signin'] = normalize_signin_config(result['signin'])
     if GROUP_HOME_URLS_KEY in result:
         urls = normalize_group_home_urls(result[GROUP_HOME_URLS_KEY])
         if urls:

@@ -123,7 +123,7 @@ def create_customer(sender, user, method, registration, request, **kwargs):
 | --- | --- |
 | `sender` | `PublicRegistration` |
 | `user` | The activated user, already `is_active` |
-| `method` | The sign-up path, from `PublicRegistration.signup_method` (`link`, …) |
+| `method` | The sign-up path, from `PublicRegistration.signup_method` (`link`, `google`, `apple`, …) |
 | `registration` | The `PublicRegistration` row |
 | `request` | The request that activated the user, or `None` |
 
@@ -216,6 +216,13 @@ Django email behavior to change.
   Dlux scope auto-creation.
 - Login accepts username or email only when public registration is enabled.
 - Email verification, readiness checks, and public registration all use the same Dlux email delivery contract as email 2FA.
+
+## Google And Apple
+
+With [Sign in with Google and Apple](social-signin.md) configured, the sign-in and
+sign-up pages also offer those providers. A new account made that way skips the
+verification email (the provider verified the address), follows the same activation
+mode, consent setting and throttle, and has no usable password.
 
 ## Relation To SSO
 
