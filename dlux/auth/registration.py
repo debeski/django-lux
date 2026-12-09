@@ -7,10 +7,12 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 from ..system.constants import REGISTRATION_ACTIVATION_AUTO_LOGIN
 from ..models import PublicRegistration
+from ..utils.config import policy_link
 from ..utils import build_config_groups, get_client_ip, get_email_service_status, get_system_config, queue_dlux_mail
 
 
@@ -34,9 +36,51 @@ def public_registration_config():
         'throttle_enabled': bool(config.get('registration_throttle_enabled', True)),
         'honeypot_enabled': bool(config.get('honeypot_enabled', True)),
         'require_consent': bool(config.get('registration_require_consent', False)),
+        'policy_version': str(config.get('registration_policy_version', '') or '').strip(),
         'privacy_policy_url': config.get('privacy_policy_url', '') or '',
         'terms_url': config.get('terms_url', '') or '',
+        'privacy_policy_link': policy_link('privacy', config),
+        'terms_link': policy_link('terms', config),
     }
+
+
+class RegistrationConsentRequired(Exception):
+    """Raised when a sign-up arrives without the agreement the site requires."""
+
+
+def registration_consent(agreed, config=None):
+    """
+    Enforce ``registration_require_consent`` and return the consent record for a
+    new :class:`PublicRegistration`.
+
+    Every sign-up path calls this before it creates a user. It raises
+    :class:`RegistrationConsentRequired` when agreement is required and missing.
+    The returned dict goes to ``PublicRegistration.create_for_user(consent=...)``:
+    ``consented_at`` is set whenever the person agreed (required or not), with the
+    operator's ``registration_policy_version`` at that moment.
+    """
+    config = config if config is not None else public_registration_config()
+    agreed = bool(agreed)
+    if config.get('require_consent') and not agreed:
+        raise RegistrationConsentRequired
+    if not agreed:
+        return {'consented_at': None, 'policy_version': ''}
+    return {
+        'consented_at': timezone.now(),
+        'policy_version': str(config.get('policy_version', '') or '')[:64],
+    }
+
+
+def activate_public_registration(registration, request=None):
+    """
+    Activate the user of ``registration`` and send ``public_user_activated`` once.
+
+    Every path that makes a public user active ends here: link verification,
+    staff approval, emailed code, and the identity-provider sign-ins. Returns
+    False when the registration was already activated. See
+    :meth:`PublicRegistration.activate`.
+    """
+    return registration.activate(request=request)
 
 
 def public_registration_available():
@@ -86,8 +130,10 @@ def existing_registration_email(email):
     return User._default_manager.filter(email__iexact=normalized).exists()
 
 
-def create_inactive_registration_user(form, request):
+def create_inactive_registration_user(form, request, consent=None):
     config = public_registration_config()
+    if consent is None:
+        consent = registration_consent(form.cleaned_data.get('consent'), config=config)
     email = normalize_registration_email(form.cleaned_data['email'])
     User = get_user_model()
     user = User(
@@ -107,6 +153,8 @@ def create_inactive_registration_user(form, request):
         ip_address=get_client_ip(request),
         user_agent=request.META.get('HTTP_USER_AGENT', ''),
         ttl_seconds=getattr(settings, 'DLUX_REGISTRATION_TOKEN_TTL_SECONDS', REGISTRATION_TOKEN_TTL_SECONDS),
+        consent=consent,
+        signup_method='link',
     )
     return registration, token
 

@@ -21,7 +21,7 @@ DLUX = Path(__file__).resolve().parents[1]
 FIXTURES = DLUX / 'tests' / 'fixtures' / 'js_escaping'
 STATIC = DLUX / 'static' / 'dlux'
 SECTION_MANAGER = STATIC / 'helpers' / 'context_menu' / 'js' / 'section_manager.js'
-LOGIN = STATIC / 'auth' / 'js' / 'login.js'
+MARKDOWN = STATIC / 'helpers' / 'markdown' / 'js' / 'main.js'
 ESCAPED = '&lt;img src=x onerror=&quot;window.__fired=1&quot;&gt;'
 
 
@@ -74,7 +74,7 @@ class SectionManagerModalTests(NodeFixtureTestCase):
 
 class LoginHeroMarkdownTests(NodeFixtureTestCase):
     fixture = 'login_markdown.mjs'
-    script = LOGIN
+    script = MARKDOWN
 
     def test_a_link_url_cannot_leave_its_attribute(self):
         html = self.results['breakout']

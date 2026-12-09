@@ -1,0 +1,7 @@
+{% if terms_url or privacy_policy_url %}
+{{ DLUX_STRINGS.consent_agree_prefix|default:'I agree to the' }}
+{% if terms_url %}<a href="{{ terms_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.terms_link|default:'Terms' }}</a>{% if privacy_policy_url %} {{ DLUX_STRINGS.consent_and|default:'and' }} {% endif %}{% endif %}
+{% if privacy_policy_url %}<a href="{{ privacy_policy_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.privacy_policy_link|default:'Privacy Policy' }}</a>{% endif %}.
+{% else %}
+{{ DLUX_STRINGS.consent_agree_fallback|default:'I agree to the terms and privacy policy.' }}
+{% endif %}

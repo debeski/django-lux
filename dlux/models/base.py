@@ -5,6 +5,7 @@ from django.conf import settings
 from django.utils import timezone
 from django.core.cache import cache
 from ..system.constants import TABLE_DENSITY_VALUES
+from ..system.normalizers import normalize_policy_text
 from ..managers import ScopedManager, ScopedQuerySet
 
 from ._shared import logger
@@ -208,9 +209,12 @@ class SingletonModel(models.Model):
                     obj.registration_throttle_enabled = bool(config.get('registration_throttle_enabled'))
                 if hasattr(obj, 'honeypot_enabled') and 'honeypot_enabled' in config:
                     obj.honeypot_enabled = bool(config.get('honeypot_enabled'))
-                for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text'):
+                for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text', 'registration_policy_version'):
                     if hasattr(obj, _reg_url_key) and _reg_url_key in config:
                         setattr(obj, _reg_url_key, str(config.get(_reg_url_key) or '').strip())
+                for _policy_key in ('terms_text', 'privacy_policy_text'):
+                    if hasattr(obj, _policy_key) and isinstance(config.get(_policy_key), (dict, str)):
+                        setattr(obj, _policy_key, normalize_policy_text(config.get(_policy_key)))
                 if hasattr(obj, 'registration_require_consent') and 'registration_require_consent' in config:
                     obj.registration_require_consent = bool(config.get('registration_require_consent'))
                 if hasattr(obj, 'default_form_density') and config.get('default_form_density') in TABLE_DENSITY_VALUES:

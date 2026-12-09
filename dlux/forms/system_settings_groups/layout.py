@@ -150,6 +150,9 @@ class _Prerendered:
 
 
 class LayoutMixin:
+    def _policy_lang_count_fields(self, policy_key):
+        return [entry for entry in getattr(self, '_policy_text_lang_fields', []) if entry[0] == policy_key]
+
     def _email_storage_initial(self):
         return self.initial.get('email_config_secret_storage') or 'env'
 
@@ -533,8 +536,30 @@ class LayoutMixin:
                             Div(Field('privacy_policy_url'), css_class='col-lg-6'),
                             Div(Field('terms_url'), css_class='col-lg-6'),
                             Div(Field('privacy_notice_text', dir='auto'), css_class='col-lg-12'),
+                            Div(Field('registration_policy_version', dir='auto'), css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
+                        *[
+                            Div(
+                                HTML(
+                                    f"<h6 class='fw-bold mt-3 mb-2'>{s.get(title_key, title_default)}</h6>"
+                                    f"<p class='small text-muted mb-3'>{s.get('help_sys_policy_text', 'Paste the policy here to have DjangoLux show it on its own page; the URL above is then not used. Supports Markdown: **bold**, *italic*, # Heading, [link](url), lists.')}</p>"
+                                ),
+                                Row(
+                                    *[
+                                        Div(Field(field_name), css_class='col-lg-6' if len(self._policy_lang_count_fields(policy_key)) > 1 else 'col-12')
+                                        for key, _lang_code, _lang_label, field_name in getattr(self, '_policy_text_lang_fields', [])
+                                        if key == policy_key
+                                    ],
+                                    css_class='g-3',
+                                ),
+                                css_class='mb-3',
+                            )
+                            for policy_key, title_key, title_default in (
+                                ('terms_text', 'form_sys_terms_text', 'Terms text'),
+                                ('privacy_policy_text', 'form_sys_privacy_policy_text', 'Privacy policy text'),
+                            )
+                        ],
                         css_class=self._step_css_class(SETUP_STEP_SECURITY),
                     ),
                     Div(

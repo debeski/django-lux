@@ -1,0 +1,32 @@
+{% extends 'dlux/base.html' %}
+{% load dlux_tags %}
+
+{% block title %}{{ policy_title }}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% dlux_static 'dlux/auth/css/policy.css' %}">
+{% endblock %}
+
+{% block titlebar %}{% endblock %}
+
+{% block layout %}
+<main class="dlux-policy-page container py-5">
+    {% if language_picker_enabled %}
+    <nav class="d-flex justify-content-end mb-3" aria-label="{{ DLUX_STRINGS.language|default:'Language' }}">
+        <div class="btn-group btn-group-sm">
+            {% for code, meta in LANGUAGES.items %}
+            <a href="?lang={{ code }}" class="btn btn-outline-secondary{% if CURRENT_LANG == code %} active{% endif %}"{% if CURRENT_LANG == code %} aria-current="true"{% endif %}>{{ meta.label|default:code|upper }}</a>
+            {% endfor %}
+        </div>
+    </nav>
+    {% endif %}
+    <article class="dlux-policy-page__body" dir="auto">
+        <h1 class="visually-hidden">{{ policy_title }}</h1>
+        <div class="dlux-policy-page__text" data-dlux-markdown="{{ policy_text }}">{{ policy_text|linebreaks }}</div>
+    </article>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% dlux_static 'dlux/helpers/markdown/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endblock %}

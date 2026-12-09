@@ -215,6 +215,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/register/` | Public registration form; returns 404 unless enabled |
 | `/accounts/register/sent/` | Generic registration email-sent response |
 | `/accounts/register/verify/<token>/` | Email verification endpoint for hashed-token registrations |
+| `/policies/terms/`, `/policies/privacy/` | Public page for a policy pasted in System Settings (`policy_page`); 404 when none is pasted |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -559,10 +560,18 @@ Common keys in `get_system_config()`:
   (`registration_config`). When `privacy_policy_url` is set, a privacy line/link is
   rendered on the sign-in and sign-up pages (shared `dlux/auth/privacy_notice.html`,
   reading `APP_CONFIG.security`). DjangoLux ships no legal text.
+- `terms_text` / `privacy_policy_text` — Policy text pasted as Markdown, a
+  `{language: text}` map (`registration_config`). A policy with text is served at
+  `/policies/terms/` or `/policies/privacy/` and its links point there instead of
+  the URL; `APP_CONFIG.security.terms_link` and `privacy_policy_link` hold where
+  each link points.
 - `privacy_notice_text` — Optional short notice shown with the privacy link.
 - `registration_require_consent` — When true, the public registration form shows a
   **required** "I agree to the Terms & Privacy Policy" checkbox (validated in
-  `PublicRegistrationForm(require_consent=...)`). See [Data & Privacy](data-privacy.md).
+  `PublicRegistrationForm(require_consent=...)`) and enforced on every sign-up path
+  by `registration_consent()`. See [Data & Privacy](data-privacy.md).
+- `registration_policy_version` — Optional label (max 64 characters) stored with
+  each sign-up's agreement as `PublicRegistration.consent_policy_version`.
 - Public-registration defaults are model markers, not configuration keys:
   `Scope.is_public_registration_default` selects the one default landing scope
   while scopes are enabled, and `GroupProfile.is_public_registration_default`
@@ -996,6 +1005,8 @@ def complaint(request):
 | `set_group_members(group, users, actor, manageable_users=None)` | Group-centric inverse of the above: set one preset's members, syncing `group.user_set` and audit rows |
 | `get_manageable_users_queryset(actor)` | Users an actor may add to/remove from presets, honouring the same tiers as the user directory |
 | `apply_public_registration_defaults(user)` | Apply the marked public-registration default scope and matching global/scope Group presets to an activated public-registration user |
+| `dlux.auth.registration.registration_consent(agreed, config=None)` | Enforce `registration_require_consent` (raises `RegistrationConsentRequired`) and return the `consent` record for `PublicRegistration.create_for_user()`. See [Public Registration](registration.md#consent-on-every-sign-up-path) |
+| `dlux.auth.registration.activate_public_registration(registration, request=None)` | Activate a public user once and send `dlux.signals.public_user_activated(user, method, registration, request)`; `False` when already active. See [Public Registration](registration.md#activation-signal) |
 | `collect_related_objects(instance, ignore_relations=None)` | Inspect reverse and related objects for reporting or delete warnings; `ignore_relations` names internal accessors to skip |
 | `has_related_records()` | Fast relation check before destructive actions |
 | `setup_filter_helper()` | Normalize filter UI and clear-button behavior |

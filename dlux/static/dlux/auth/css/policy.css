@@ -1,0 +1,20 @@
+.dlux-policy-page {
+    max-width: 52rem;
+}
+
+.dlux-policy-page__text {
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.dlux-policy-page__text h1,
+.dlux-policy-page__text h2,
+.dlux-policy-page__text h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    font-weight: 700;
+}
+
+.dlux-policy-page__text ul {
+    padding-inline-start: 1.5rem;
+}

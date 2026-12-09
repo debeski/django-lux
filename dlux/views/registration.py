@@ -12,15 +12,18 @@ from ..forms import PublicRegistrationForm
 from ..models import PublicRegistration
 from ..notifications import notify
 from ..auth.registration import (
+    RegistrationConsentRequired,
     create_inactive_registration_user,
     existing_registration_email,
     public_registration_available,
     public_registration_config,
+    registration_consent,
     registration_throttle_allows,
     send_registration_verification_email,
 )
 from ..translations import get_strings
 from ..utils import get_system_config, log_user_action
+from ..utils.config import POLICY_KINDS, policy_text
 
 
 def _ensure_public_registration():
@@ -60,8 +63,26 @@ def _public_auth_context(request):
     return {
         'login_config': login_cfg,
         'login_hero_message': hero,
+        'public_auth_language': current_lang,
         'DLUX_STRINGS': get_strings(current_lang, overrides=project_overrides),
     }
+
+
+def policy_view(request, kind):
+    """Show a policy pasted in System Settings; 404 when there is none."""
+    if kind not in POLICY_KINDS:
+        raise Http404
+    context = _public_auth_context(request)
+    text = policy_text(kind, get_system_config(), context['public_auth_language'])
+    if not text:
+        raise Http404
+    strings = context['DLUX_STRINGS']
+    context['policy_title'] = (
+        strings.get('terms_link', 'Terms') if kind == 'terms'
+        else strings.get('privacy_policy_link', 'Privacy Policy')
+    )
+    context['policy_text'] = text
+    return render(request, 'registration/policy.html', context)
 
 
 def register_view(request):
@@ -74,31 +95,40 @@ def register_view(request):
             return redirect('register_sent')
         form = PublicRegistrationForm(request.POST, require_consent=require_consent)
         if form.is_valid():
-            email = form.cleaned_data['email']
-            if not public_registration_available():
-                form.add_error(None, context['DLUX_STRINGS'].get(
-                    'msg_registration_not_configured',
-                    "Registration email delivery is not configured.",
-                ))
-            elif not registration_throttle_allows(request, email):
-                return redirect('register_sent')
-            elif existing_registration_email(email):
-                return redirect('register_sent')
+            try:
+                consent = registration_consent(form.cleaned_data.get('consent'), config=reg_config)
+            except RegistrationConsentRequired:
+                form.add_error('consent', context['DLUX_STRINGS'].get('consent_required', "You must agree to continue."))
             else:
-                registration, token = create_inactive_registration_user(form, request)
-                if not send_registration_verification_email(request, registration, token):
-                    _safe_error_message(request, context['DLUX_STRINGS'].get(
-                        'msg_verification_email_failed',
-                        "We could not send the verification email. Please try again later.",
-                    ))
-                return redirect('register_sent')
+                response = _start_link_registration(request, form, consent, context)
+                if response is not None:
+                    return response
     else:
         form = PublicRegistrationForm(require_consent=require_consent)
     context['form'] = form
     context['registration_require_consent'] = require_consent
-    context['privacy_policy_url'] = reg_config.get('privacy_policy_url', '')
-    context['terms_url'] = reg_config.get('terms_url', '')
+    context['privacy_policy_url'] = reg_config.get('privacy_policy_link', '')
+    context['terms_url'] = reg_config.get('terms_link', '')
     return render(request, 'registration/register.html', context)
+
+
+def _start_link_registration(request, form, consent, context):
+    email = form.cleaned_data['email']
+    if not public_registration_available():
+        form.add_error(None, context['DLUX_STRINGS'].get(
+            'msg_registration_not_configured',
+            "Registration email delivery is not configured.",
+        ))
+        return None
+    if not registration_throttle_allows(request, email) or existing_registration_email(email):
+        return redirect('register_sent')
+    registration, token = create_inactive_registration_user(form, request, consent=consent)
+    if not send_registration_verification_email(request, registration, token):
+        _safe_error_message(request, context['DLUX_STRINGS'].get(
+            'msg_verification_email_failed',
+            "We could not send the verification email. Please try again later.",
+        ))
+    return redirect('register_sent')
 
 
 def register_sent_view(request):
@@ -120,7 +150,7 @@ def register_verify_view(request, token):
         registration.mark_expired()
         return render(request, 'registration/register_verify.html', {**context, 'status': 'expired'}, status=400)
 
-    registration.mark_verified()
+    registration.mark_verified(request=request)
     if registration.user.is_active:
         login(request, registration.user, backend='django.contrib.auth.backends.ModelBackend')
         log_user_action(request, 'REGISTER_VERIFY', instance=registration, details={'status': registration.status})
@@ -159,7 +189,7 @@ def pending_registrations_view(request):
 @require_POST
 def approve_registration_view(request, pk):
     registration = get_object_or_404(PublicRegistration, pk=pk, status=REGISTRATION_STATUS_PENDING_APPROVAL)
-    registration.approve(request.user)
+    registration.approve(request.user, request=request)
     log_user_action(request, 'APPROVE', instance=registration, details={'email': registration.email})
     _safe_success_message(request, "Registration approved.")
     return redirect('pending_registrations')
