@@ -8,7 +8,7 @@ name = "django_lux"
 dynamic = ["version"]
 description = "DjangoLux - A modern UX/UI framework for Django: a themeable, multilingual design system plus batteries-included app infrastructure (auth, CRUD, audit, navigation)."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
@@ -39,7 +39,6 @@ classifiers = [
     "Framework :: Django :: 5",
     "Framework :: Django :: 6",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -83,9 +82,7 @@ ocr = [
     "indra-ocr==1.1.2",
     "onnxruntime==1.31.0",
     "opencv-python-headless==5.0.0.93",
-    # numpy 2.5 publishes no Python 3.11 wheels.
-    "numpy==2.4.6; python_version < '3.12'",
-    "numpy==2.5.4; python_version >= '3.12'",
+    "numpy==2.5.4",
     "pypdfium2==5.14.0",
     "huggingface_hub==2.3.0",
 ]

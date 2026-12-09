@@ -60,12 +60,17 @@ jobs:
         run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput --parallel auto --durations 25
 
   test:
+    name: test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.12", "3.13", "3.14"]
+        include:
+          # 3.12 tests the Django 5.2 LTS; 3.13 and 3.14 test the newest Django.
+          - python-version: "3.12"
+            django: "5.2"
     steps:
       - uses: actions/checkout@v7
 
@@ -77,16 +82,15 @@ jobs:
       - name: Install package + dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e '.[pdf]' django-redis tblib
+          pip install -e '.[pdf]' django-redis tblib ${{ matrix.django && format('"django~={0}.0"', matrix.django) || '' }}
 
       - name: Run package Django test suite
         # A hang dumps every thread's Python stack (faulthandler on SIGABRT)
         # and fails the step, well inside the job's timeout-minutes. The log
-        # ends with the slowest tests (Django offers --durations on 3.12+).
+        # ends with the slowest tests.
         env:
           PYTHONFAULTHANDLER: "1"
-          DURATIONS: ${{ matrix.python-version != '3.11' && '--durations 25' || '' }}
-        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto $DURATIONS
+        run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto --durations 25
 
   dlb-viewer:
     # The backup viewer ships in every release (release.yml cross-compiles it);

@@ -383,22 +383,17 @@ class StartappTests(unittest.TestCase):
 class OcrPackagingTests(unittest.TestCase):
     """R2-038: every ``ocr`` pin must have a wheel on each supported Python."""
 
-    def test_the_ocr_numpy_pin_supports_python_3_11(self):
+    def test_the_ocr_numpy_pin_supports_every_python(self):
         from packaging.requirements import Requirement
-        from packaging.version import Version
 
         project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-        self.assertEqual(project["requires-python"], ">=3.11")
+        self.assertEqual(project["requires-python"], ">=3.12")
         numpy = [Requirement(item) for item in project["optional-dependencies"]["ocr"] if item.startswith("numpy")]
-        for python in ("3.11", "3.12", "3.13", "3.14"):
+        for python in ("3.12", "3.13", "3.14"):
             with self.subTest(python=python):
                 env = {"python_version": python, "python_full_version": f"{python}.0", "extra": "ocr"}
                 chosen = [req for req in numpy if req.marker is None or req.marker.evaluate(env)]
                 self.assertEqual(len(chosen), 1, chosen)
-                pinned = Version(next(iter(chosen[0].specifier)).version)
-                if python == "3.11":
-                    # numpy 2.5 publishes no cp311 wheels.
-                    self.assertLess(pinned, Version("2.5"))
 
 
 class DocumentFilesNeedPypdfCheckTests(unittest.TestCase):
