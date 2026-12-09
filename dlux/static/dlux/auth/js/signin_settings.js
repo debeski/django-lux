@@ -13,15 +13,19 @@
             label.textContent = button.dataset.copiedLabel || original;
             window.setTimeout(() => { label.textContent = original; }, 1500);
         };
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(input.value).then(done, () => input.select());
-        } else {
+        const fallback = () => {
+            input.focus();
             input.select();
             try {
                 if (document.execCommand('copy')) done();
             } catch (error) {
-                // Selected for a manual copy.
+                // Left selected for a manual copy.
             }
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(input.value).then(done, fallback);
+        } else {
+            fallback();
         }
     }
 

@@ -147,11 +147,14 @@ def relay_offers(name):
 
 
 def available_providers():
-    """The providers whose button is shown: configured, and the relay can make their calls."""
+    """
+    The providers whose button is shown: configured, and the relay offers their
+    calls. DEBUG changes nothing here: every exchange goes through the relay.
+    """
     config = signin_config()
     names = []
     for name in PROVIDERS:
-        if provider_configured(name, config) and (relay_offers(name) or settings.DEBUG):
+        if provider_configured(name, config) and relay_offers(name):
             names.append(name)
     return names
 

@@ -521,15 +521,16 @@ class ViewFlowTests(FlowMixin, TestCase):
         self.assertIn('Continue with Apple', page)
         self.assertIn('form="dlux-social-signin"', page)
 
-    @override_settings(DEBUG=False)
-    def test_without_the_relay_operations_no_button_shows(self):
+    def test_without_the_relay_operations_no_button_shows_even_under_debug(self):
         from dlux.relay_testing import FakeAgent
         from dlux.updater.runtime import RuntimeStore
         from django.conf import settings as dj
 
         FakeAgent(RuntimeStore(dj.DLUX_UPDATE_RUNTIME_ROOT).ensure(), {'weather.current': lambda p, s: {}}).publish()
-        self.assertNotContains(self.client.get(reverse('login')), 'Continue with')
-        self.assertEqual(self.client.post(reverse('social_start', args=['google'])).status_code, 404)
+        for debug in (False, True):
+            with self.subTest(debug=debug), override_settings(DEBUG=debug):
+                self.assertNotContains(self.client.get(reverse('login')), 'Continue with')
+                self.assertEqual(self.client.post(reverse('social_start', args=['google'])).status_code, 404)
 
 
 @override_settings(DEBUG=True)

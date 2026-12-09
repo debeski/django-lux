@@ -42,7 +42,8 @@ DjangoLux makes Apple's client secret itself: a JWT signed with the `.p8` key
 
 The provider's button appears on the sign-in and sign-up pages when the provider is
 switched on, every field above is filled, and the Composer agent offers both of its
-operations. Under `DEBUG` the relay check is skipped.
+operations. `DEBUG` does not change this: every exchange goes through the relay,
+so a button never shows for a sign-in that could not finish.
 
 ## The flow
 
