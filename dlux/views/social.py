@@ -232,8 +232,8 @@ def social_finish_view(request, provider):
             status='consent',
             provider=provider,
             consent_missing=request.POST.get('consent_step') == '1',
-            privacy_policy_url=config.get('privacy_policy_url', ''),
-            terms_url=config.get('terms_url', ''),
+            privacy_policy_url=config.get('privacy_policy_link', ''),
+            terms_url=config.get('terms_link', ''),
         )
         return _no_store(render(request, 'registration/social.html', context))
     if outcome.kind == 'error':

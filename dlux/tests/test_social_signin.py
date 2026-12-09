@@ -655,6 +655,12 @@ class LinkingTests(FlowMixin, TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.signed_in_user().email, 'person@example.com')
 
+    def test_the_consent_step_links_a_pasted_policy_page(self):
+        self.enable_registration(registration_require_consent=True, terms_text={'en': 'Be kind.'})
+        response = self.sign_in('google')
+        self.assertContains(response, 'name="consent"')
+        self.assertContains(response, 'href="/policies/terms/"')
+
     def test_consent_is_not_asked_of_an_existing_account(self):
         self.enable_registration(registration_require_consent=True)
         user = User.objects.create_user('ada', 'person@example.com', 'pw')

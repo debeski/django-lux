@@ -668,7 +668,6 @@ STRINGS = {
     'privacy_policy_link': 'سياسة الخصوصية',
     'terms_link': 'الشروط',
     'consent_agree_prefix': 'أوافق على',
-    'consent_required': 'يجب أن توافق للمتابعة.',
     'social_or': 'أو',
     'social_continue_google': 'المتابعة باستخدام Google',
     'social_continue_apple': 'المتابعة باستخدام Apple',

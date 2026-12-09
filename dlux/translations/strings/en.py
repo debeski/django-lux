@@ -671,7 +671,6 @@ STRINGS = {
     'privacy_policy_link': 'Privacy Policy',
     'terms_link': 'Terms',
     'consent_agree_prefix': 'I agree to the',
-    'consent_required': 'You must agree to continue.',
     'social_or': 'or',
     'social_continue_google': 'Continue with Google',
     'social_continue_apple': 'Continue with Apple',
