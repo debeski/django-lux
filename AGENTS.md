@@ -22,11 +22,12 @@ Project state, tasks and known bugs: see `tracker.md`.
   example `1.13/operations_panel` or `1.14/table_builder`. Its checkout directory
   is the last path segment (`../operations_panel`).
 - **Release line: 1.18; the 1.17 fix line is closed after 1.17.4** (owner,
-  2026-12-09; Composer 1.12.x closed after 1.12.3). New features ship only in minor
-  releases (`x.y.0`); patch releases carry fixes and changes to existing features
-  only (owner, 2026-12-07). The roadmap and its release order are in `tracker.md`.
-  Work ships on `1.18/<work>` branches (`1.13/<work>` in Composer, its paired
-  1.13.x). Consumer releases stay postponed until the owner resumes them (owner,
+  2026-12-09). New features ship only in minor releases (`x.y.0`); patch releases
+  carry fixes and changes to existing features only (owner, 2026-12-07). The roadmap
+  and its release order are in `tracker.md`. Work ships on `1.18/<work>` branches.
+  Composer stays on its 1.12.x line, with every change or fix on `1.12/<work>`, until
+  Composer 1.13.0 pairs with DjangoLux 1.19.0 and ScanLink 1.0.0 (owner, 2026-12-09).
+  Consumer releases stay postponed until the owner resumes them (owner,
   2026-12-09). 1.18.0 drops Python 3.11; 3.15 waits for an onnxruntime build. DjangoLux
   owns the task manager since 1.16.0; 1.18.0 removes Celery and its compatibility
   layer, and generated stacks stop installing it.
