@@ -60,18 +60,17 @@ jobs:
         run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --noinput --parallel auto --durations 25
 
   test:
+    name: test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        python-version: ["3.12", "3.13", "3.14"]
         include:
-          # Django 5.2 LTS stays supported; the other jobs get the newest Django.
+          # 3.12 tests the Django 5.2 LTS; 3.13 and 3.14 test the newest Django.
           - python-version: "3.12"
             django: "5.2"
-          - python-version: "3.12"
-          - python-version: "3.13"
-          - python-version: "3.14"
     steps:
       - uses: actions/checkout@v7
 

@@ -401,7 +401,7 @@ DjangoLux's and the project's `@task` functions: `@dlux.taskrunner.task`, the qu
 scheduler do not use `django.tasks`. Only `dlux.taskrunner.backend` (the
 `django.tasks` adapter) needs Django 6.0; `dlux_settings()` sets `TASKS` only on
 6.0+, and project code written with `django.tasks` needs 6.0 anyway. CI runs the
-test suite on Django 5.2 (Python 3.12) and 6.x (Python 3.12 to 3.14).
+test suite on Django 5.2 (Python 3.12) and 6.x (Python 3.13 and 3.14).
 
 ## Operating it
 

@@ -523,8 +523,8 @@ and every test job has a `timeout-minutes` ceiling above it: 20 minutes for the
 full suite in a 30-minute job, 10 minutes for `settings-postgres` in a 15-minute
 job. The full suite normally takes 3–6 minutes on a hosted runner, and every
 job ends its log with the 25 slowest tests (`--durations 25`). The test matrix
-runs Python 3.12, 3.13 and 3.14 on the newest Django, plus Python 3.12 on the
-Django 5.2 LTS (`test (3.12, 5.2)`). A hung or stalled test therefore
+runs Python 3.12 on the Django 5.2 LTS and Python 3.13 and 3.14 on the newest
+Django. A hung or stalled test therefore
 fails its job with every thread's Python stack in the log, which names the
 blocking call and any thread an earlier test left running. Locally,
 `timeout -s ABRT 20m` with `python -X faulthandler` gives the same dump.
