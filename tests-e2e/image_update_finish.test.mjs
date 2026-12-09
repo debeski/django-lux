@@ -26,6 +26,7 @@ const BASE = `http://localhost:${PORT}`;
 const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
      data-image-url="/u/image" data-label-finish="Finish" data-label-last-check="Last check"
+     data-label-running="عملية تحديث قيد التنفيذ" data-label-completed="اكتملت عملية التحديث" data-label-failed="فشلت عملية التحديث"
      data-label-image-local="Local build" data-label-baked-dlux="baked dlux" data-note-baked-dlux="baked">
   <div class="dlux-upd-row">
     <button type="button" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
@@ -49,6 +50,7 @@ const UPDATER = `
     <input type="password" name="current_password">
   </div>
   <div data-dlux-update-progress-panel hidden>
+    <strong data-dlux-update-progress-title>عملية تحديث قيد التنفيذ</strong>
     <span data-dlux-update-progress-status></span>
     <div data-dlux-update-progress><div class="progress-bar" data-dlux-update-progress-bar></div></div>
     <pre data-dlux-update-progress-log>log of the previous update</pre>
@@ -168,6 +170,9 @@ describe('the update modal at the end of an image update', () => {
     assert.equal(await dismiss().isDisabled(), false);
     assert.match(await dismiss().getAttribute('class'), /btn-success/);
     assert.equal(loads['/updater'], 1, 'Finish waits for the operator');
+    // The heading and status are both in the page's language once it is over.
+    assert.equal(await page.locator('[data-dlux-update-progress-title]').textContent(), 'اكتملت عملية التحديث');
+    assert.equal(await page.locator('[data-dlux-update-progress-status]').textContent(), 'اكتملت عملية التحديث');
 
     await dismiss().click();
     await page.waitForFunction(() => document.readyState === 'complete' && !window.__s.started, null, { timeout: 10000 });
@@ -181,6 +186,7 @@ describe('the update modal at the end of an image update', () => {
     await page.waitForFunction(() => window.__s.polls >= 4 && !document.querySelector('[data-dlux-update-dismiss]').disabled, null, { timeout: 25000 });
     assert.equal(await dismiss().textContent(), 'Cancel');
     assert.match(await page.locator('[data-dlux-update-progress-bar]').getAttribute('class'), /bg-danger/);
+    assert.equal(await page.locator('[data-dlux-update-progress-title]').textContent(), 'فشلت عملية التحديث');
     await dismiss().click();
     await page.waitForTimeout(500);
     assert.equal(loads['/updater'], 1);
