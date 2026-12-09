@@ -766,7 +766,7 @@
                         </div>
                         <div data-dlux-update-progress-panel hidden aria-live="polite">
                             <div class="d-flex justify-content-between gap-3 mb-2">
-                                <strong>{{ DLUX_STRINGS.dlux_update_running|default:'Update operation in progress' }}</strong>
+                                <strong data-dlux-update-progress-title>{{ DLUX_STRINGS.dlux_update_running|default:'Update operation in progress' }}</strong>
                                 <span data-dlux-update-progress-status></span>
                             </div>
                             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-dlux-update-progress>

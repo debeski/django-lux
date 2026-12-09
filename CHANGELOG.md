@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **The Update Dialog's Heading Follows The Run**: the progress panel's heading in the Updates review dialog was static template text (`dlux_update_running`), so after an update finished it still said "update operation in progress" (in Arabic too) beside a completed status, and an image update's completed status was the hardcoded English "Image update completed." (`imageStatusLabel`). The heading now carries `data-dlux-update-progress-title`, and `setProgressTitle()` in `updater.js` sets it from `data-label-running` / `data-label-completed` / `data-label-failed` for inline runs (`showProgress`), image deploy phases (`renderDeployProgress`) and an image update's end (`finishImageNotice`), whose status now uses the translated completed or failed label. `tests-e2e/image_update_finish.test.mjs` checks both in Arabic.
+
 ## v1.17.4b1
 
 - **A New Project's Own Tests Pass (SwitchTag report)**: the generated `tests/test_scaffold.py` asserted the exact line `from dlux.utils import dlux_settings`, but `settings.py.tmpl` imports `get_project_version, get_secret, dlux_settings` on one line, so every new project started with `test_settings_uses_dlux_helper` failing. The template now matches any `from dlux.utils import` line that names `dlux_settings`. New `GeneratedProjectTestsPassTests` in `dlux/tests/test_scaffold.py` generates a project and runs its `tests/test_scaffold.py`. A project generated earlier keeps its failing copy; change its assertion the same way.
