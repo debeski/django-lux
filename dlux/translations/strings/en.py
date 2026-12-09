@@ -696,6 +696,7 @@ STRINGS = {
     'signin_copied': 'Copied',
     'signin_warn_not_https': 'This address is not https. Apple requires https; Google accepts http only for localhost testing.',
     'signin_warn_not_public': 'This address is not a public domain name. Google and Apple refuse IP addresses and local names (Google allows localhost for testing). Open these settings on the address your users sign in on.',
+    'signin_relay_missing': 'Unavailable: the Composer relay does not offer this sign-in. It needs Composer 1.12.4 or later with the sign-in operations approved.',
     'signin_secret_saved': 'Saved. Leave blank to keep it, or enter a replacement.',
     'signin_field_required': 'Required to switch this sign-in on.',
     'signin_field_invalid': 'This value is not valid.',

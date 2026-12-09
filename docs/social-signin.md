@@ -8,7 +8,8 @@ account's verified email, and checks every `id_token` itself.
 > **Requirement.** The code exchange and the signing keys come through the
 > [Composer relay](outbound-requests.md) (`signin.google.token`,
 > `signin.google.keys`, `signin.apple.token`, `signin.apple.keys`), which needs
-> Composer 1.12.4 or later. Without those operations the buttons stay hidden.
+> Composer 1.12.4 or later. Without those operations the buttons stay hidden, and
+> the provider's switch in System Settings is disabled with a note saying why.
 
 ## Setting it up
 
