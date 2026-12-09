@@ -211,15 +211,6 @@ def _apply_task_runner_settings(scope):
     for name, entry in DLUX_BUILTIN_TASK_SCHEDULE.items():
         task_schedule.setdefault(name, deepcopy(entry))
     scope["DLUX_TASK_SCHEDULE"] = task_schedule
-    # Kept as a dict for projects that still add their own Celery beat entries
-    # to it after this call (deprecated with project Celery; see the
-    # deprecation countdown). DjangoLux's entries never go there: a project
-    # Celery beat must not fire tasks dlux_worker runs.
-    beat = scope.get("CELERY_BEAT_SCHEDULE")
-    beat = dict(beat) if isinstance(beat, dict) else {}
-    scope["CELERY_BEAT_SCHEDULE"] = {
-        name: entry for name, entry in beat.items() if name not in DLUX_BUILTIN_TASK_SCHEDULE
-    }
     if "TASKS" not in scope:
         import django
 

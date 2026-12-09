@@ -198,10 +198,6 @@ def report_backup_worker_available():
     return worker_alive()
 
 
-# Deprecated name, kept for code written against it (see the deprecation countdown).
-report_backup_celery_available = report_backup_worker_available
-
-
 def dispatch_report_backup(backup):
     """Queue the backup build on the task worker. Returns True when queued."""
     if not report_backup_worker_available():

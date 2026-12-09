@@ -423,9 +423,9 @@ class WeatherWorkerTests(TestCase):
             provider.assert_not_called()
 
     def test_the_tasks_are_registered_under_the_names_web_sends(self):
-        from dlux import tasks
-        self.assertEqual(tasks.weather_refresh_task.name, 'dlux.tasks.weather_refresh')
-        self.assertEqual(tasks.weather_search_task.name, 'dlux.tasks.weather_search')
+        from dlux import jobs
+        self.assertEqual(jobs.weather_refresh.name, 'dlux.tasks.weather_refresh')
+        self.assertEqual(jobs.weather_search.name, 'dlux.tasks.weather_search')
 
 
 class WeatherKeyAndSaveTests(TestCase):

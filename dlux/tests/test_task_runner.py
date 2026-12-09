@@ -129,13 +129,11 @@ class DispatchTests(TaskRunnerTestCase):
             self.assertTrue(hasattr(api, name), name)
         self.assertIn("tests.taskrunner.record", api.registered_tasks())
 
-    def test_dlux_tasks_keeps_its_names_and_registers_nothing_with_celery(self):
-        from dlux import jobs, tasks
+    def test_task_names_stay_and_nothing_registers_with_celery(self):
+        from dlux import jobs
 
-        self.assertIs(tasks.ocr_file, jobs.ocr_file)
-        self.assertIs(tasks.build_system_backup_task, jobs.build_system_backup)
-        self.assertEqual(tasks.ocr_file.name, "dlux.tasks.ocr_file")
-        self.assertFalse(hasattr(tasks, "worker_ready"))
+        self.assertEqual(jobs.ocr_file.name, "dlux.tasks.ocr_file")
+        self.assertEqual(jobs.build_system_backup.name, "dlux.tasks.build_system_backup")
         self.assertFalse(hasattr(jobs.ocr_file, "celery"))
 
     def test_sensitive_arguments_are_encrypted_at_rest_and_cleared_after_the_run(self):
@@ -571,8 +569,7 @@ class SettingsTests(SimpleTestCase):
         self.assertEqual(own["dlux-ocr-background"]["options"]["priority"], -9)
         parse_schedule(own)
         self.assertNotIn("DLUX_TASK_BACKEND", scope)
-        # Kept as an (empty) dict for projects that still add Celery beat entries to it.
-        self.assertEqual(scope["CELERY_BEAT_SCHEDULE"], {})
+        self.assertNotIn("CELERY_BEAT_SCHEDULE", scope)
         if django.VERSION >= (6, 0):
             self.assertEqual(scope["TASKS"]["default"]["BACKEND"], "dlux.taskrunner.backend.DatabaseBackend")
 
@@ -584,15 +581,6 @@ class SettingsTests(SimpleTestCase):
         dlux_settings(scope)
         self.assertIn("refresh", scope["DLUX_TASK_SCHEDULE"])
         self.assertIn("dlux-state-tick", scope["DLUX_TASK_SCHEDULE"])
-        # A project's own Celery beat entries stay; DjangoLux's never reach Celery,
-        # even when a project copied them there.
-        project_beat = {
-            "crm-refresh": {"task": "crm.tasks.refresh", "schedule": 60},
-            "dlux-state-tick": {"task": "dlux.tasks.dlux_state_tick", "schedule": 5.0},
-        }
-        scope = {"CELERY_BEAT_SCHEDULE": dict(project_beat)}
-        dlux_settings(scope)
-        self.assertEqual(scope["CELERY_BEAT_SCHEDULE"], {"crm-refresh": project_beat["crm-refresh"]})
         own_tasks = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
         scope = {"TASKS": own_tasks}
         dlux_settings(scope)
