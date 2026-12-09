@@ -740,6 +740,9 @@ class LinkingTests(FlowMixin, TestCase):
         self.assertIsNone(self.signed_in_user())
 
 
+SIGNIN_OPERATIONS = ('signin.google.token', 'signin.google.keys', 'signin.apple.token', 'signin.apple.keys')
+
+
 class SettingsTests(TestCase):
     BASE = {'system_names': '{"en":"System","ar":"System"}', 'home_url': '/dashboard/',
             'default_language': 'en', 'default_theme': 'light', 'allowed_themes': ['light'],
@@ -753,6 +756,18 @@ class SettingsTests(TestCase):
         record.is_configured = True
         record.extra_config = {'app': {'crm': {'keep': 7}}}
         record.save()
+        self.publish_relay(SIGNIN_OPERATIONS)
+
+    def publish_relay(self, names):
+        from dlux.relay_testing import FakeAgent
+        from dlux.updater.runtime import RuntimeStore
+
+        root = tempfile.mkdtemp()
+        override = override_settings(DLUX_UPDATE_RUNTIME_ROOT=root)
+        override.enable()
+        self.addCleanup(override.disable)
+        FakeAgent(RuntimeStore(root).ensure(), {name: (lambda p, s: {}) for name in names}).publish()
+        cache.clear()
 
     def form(self, data, step=SETUP_STEP_SECURITY):
         request = RequestFactory().get('/?step=' + str(step))
@@ -785,6 +800,23 @@ class SettingsTests(TestCase):
         self.assertNotIn('GOCSPX', html)
         self.assertNotIn('PRIVATE KEY', html)
         self.assertNotIn(config['google']['encrypted_client_secret'], html)
+
+    def test_without_the_relay_operations_the_switches_are_disabled_and_keep_what_is_stored(self):
+        self.save(self.full())
+        self.publish_relay(['signin.google.token', 'signin.google.keys'])
+        form = self.form({})
+        self.assertFalse(form.fields['signin_google_enabled'].disabled)
+        self.assertTrue(form.fields['signin_apple_enabled'].disabled)
+        self.assertIn('Composer 1.12.4', str(form.fields['signin_apple_enabled'].help_text))
+        self.assertIn('disabled', form['signin_apple_enabled'].as_widget())
+        kept = self.full(signin_google_client_secret='', signin_apple_private_key='')
+        config = self.save({**kept, 'signin_google_enabled': '', 'signin_apple_enabled': ''})
+        self.assertFalse(config['google']['enabled'])
+        self.assertTrue(config['apple']['enabled'])
+        self.publish_relay([])
+        config = self.save({**kept, 'signin_apple_enabled': ''})
+        self.assertFalse(config['google']['enabled'])
+        self.assertTrue(config['apple']['enabled'])
 
     def test_switching_on_needs_every_field(self):
         form = self.form({'signin_google_enabled': 'on', 'signin_apple_enabled': 'on'})

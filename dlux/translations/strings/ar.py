@@ -693,6 +693,7 @@ STRINGS = {
     'signin_copied': 'تم النسخ',
     'signin_warn_not_https': 'هذا العنوان ليس https. تشترط Apple استخدام https، ولا تقبل Google عنوان http إلا لاختبار localhost.',
     'signin_warn_not_public': 'هذا العنوان ليس اسم نطاق عامًا. ترفض Google وApple عناوين IP والأسماء المحلية (تسمح Google بـ localhost للاختبار). افتح هذه الإعدادات على العنوان الذي يسجّل منه المستخدمون الدخول.',
+    'signin_relay_missing': 'غير متاح: وسيط Composer لا يوفّر هذا النوع من الدخول. يتطلب Composer 1.12.4 أو أحدث مع اعتماد عمليات الدخول.',
     'signin_secret_saved': 'محفوظ. اتركه فارغًا للإبقاء عليه، أو أدخل بديلًا.',
     'signin_field_required': 'مطلوب لتفعيل تسجيل الدخول هذا.',
     'signin_field_invalid': 'هذه القيمة غير صالحة.',
