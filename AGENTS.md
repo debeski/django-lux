@@ -21,14 +21,15 @@ Project state, tasks and known bugs: see `tracker.md`.
 - **Branch names.** Name a branch `<release line>/<work>` in snake_case, for
   example `1.13/operations_panel` or `1.14/table_builder`. Its checkout directory
   is the last path segment (`../operations_panel`).
-- **Release line: 1.17, a fix-only line; 1.16 is closed after 1.16.6** (owner,
-  2026-11-25). 1.17.x, with its paired Composer 1.11.x and ScanLink 0.8.x, carries
-  fixes and patches only: the break-it findings, every known bug, and anything new
-  that turns up. Features wait for 1.18.x. Every fix ships on a `1.17/<work>` branch
-  (`1.11/<work>` in Composer), and consumer releases wait until the owner calls the
-  line robust. DjangoLux owns the task manager since 1.16.0; Celery stays for
-  project-side tasks only, warned as deprecated, and generated stacks stop
-  installing it in 1.18.0.
+- **Release line: 1.18; the 1.17 fix line is closed after 1.17.4** (owner,
+  2026-12-09; Composer 1.12.x closed after 1.12.3). New features ship only in minor
+  releases (`x.y.0`); patch releases carry fixes and changes to existing features
+  only (owner, 2026-12-07). The roadmap and its release order are in `tracker.md`.
+  Work ships on `1.18/<work>` branches (`1.13/<work>` in Composer, its paired
+  1.13.x). Consumer releases stay postponed until the owner resumes them (owner,
+  2026-12-09). 1.18.0 drops Python 3.11; 3.15 waits for an onnxruntime build. DjangoLux
+  owns the task manager since 1.16.0; 1.18.0 removes Celery and its compatibility
+  layer, and generated stacks stop installing it.
 - **Retire merged branches without asking.** Once a branch is merged into `main`
   and safe to discard, retire it: move its ignored leftovers (`.xclude/`, venv
   links, e2e state and screenshots) into
