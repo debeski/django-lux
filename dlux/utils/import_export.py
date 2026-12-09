@@ -36,6 +36,7 @@ from ..system.constants import (
     DEFAULT_TABLE_DENSITY,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
+    REGISTRATION_METHOD_VALUES,
     NAVBAR_MODE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_VALUES,
@@ -384,6 +385,8 @@ def normalize_system_settings_import_payload(payload):
         and normalized['registration_activation_mode'] not in REGISTRATION_ACTIVATION_VALUES
     ):
         normalized.pop('registration_activation_mode', None)
+    if 'registration_method' in normalized and normalized['registration_method'] not in REGISTRATION_METHOD_VALUES:
+        normalized.pop('registration_method', None)
     for bool_field in (
         'allow_user_theme_override',
         'allow_user_font_override',

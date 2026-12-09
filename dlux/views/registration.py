@@ -1,3 +1,5 @@
+import time
+
 from django.contrib.auth import login
 from django.contrib.auth.decorators import user_passes_test
 from django.http import Http404
@@ -5,15 +7,34 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..system.constants import (
+    REGISTRATION_METHOD_EMAIL_CODE,
     REGISTRATION_STATUS_PENDING_APPROVAL,
     REGISTRATION_STATUS_PENDING_EMAIL,
 )
 from ..forms import PublicRegistrationForm
+from ..forms.registration import (
+    EmailCodeConsentForm,
+    EmailCodeStartForm,
+    EmailCodeVerifyForm,
+    RegistrationResendForm,
+)
 from ..models import PublicRegistration
 from ..notifications import notify
 from ..auth.registration import (
+    EMAIL_CODE_ACCOUNT_ACTIVE,
+    EMAIL_CODE_ACCOUNT_NEW,
+    EMAIL_CODE_ACCOUNT_PENDING_APPROVAL,
+    EMAIL_CODE_ACCOUNT_PENDING_EMAIL,
+    EMAIL_CODE_ACCOUNT_UNAVAILABLE,
+    EmailCodeSubject,
     RegistrationConsentRequired,
+    claim_link_resend,
+    create_email_code_registration,
     create_inactive_registration_user,
+    email_code_account,
+    link_resend_remaining,
+    normalize_registration_email,
+    resend_registration_link,
     existing_registration_email,
     public_registration_available,
     public_registration_config,
@@ -22,6 +43,19 @@ from ..auth.registration import (
     send_registration_verification_email,
 )
 from ..translations import get_strings
+from .twofa import (
+    EMAIL_SIGNIN_INTENT,
+    _otp_cooldown_remaining,
+    _record_twofa_ip_event,
+    _resolve_safe_login_redirect,
+    _set_otp_cooldown,
+    _sync_session_device_metadata,
+    _twofa_ip_limited,
+    get_trusted_device_for_login,
+    prepare_login_2fa_challenge,
+    send_otp,
+    verify_otp_logic,
+)
 from ..utils import get_system_config, log_user_action
 from ..utils.config import POLICY_KINDS, policy_text
 
@@ -85,10 +119,17 @@ def policy_view(request, kind):
     return render(request, 'registration/policy.html', context)
 
 
+REGISTER_EMAIL_SESSION_KEY = 'dlux_register_email'
+EMAIL_CODE_SESSION_KEY = 'dlux_email_code'
+EMAIL_CODE_CONSENT_TTL_SECONDS = 10 * 60
+
+
 def register_view(request):
     _ensure_public_registration()
-    context = _public_auth_context(request)
     reg_config = public_registration_config()
+    if reg_config.get('method') == REGISTRATION_METHOD_EMAIL_CODE:
+        return redirect('email_code_start')
+    context = _public_auth_context(request)
     require_consent = bool(reg_config.get('require_consent'))
     if request.method == 'POST':
         if reg_config.get('honeypot_enabled', True) and request.POST.get('website'):
@@ -120,6 +161,8 @@ def _start_link_registration(request, form, consent, context):
             "Registration email delivery is not configured.",
         ))
         return None
+    request.session[REGISTER_EMAIL_SESSION_KEY] = email
+    claim_link_resend(email)
     if not registration_throttle_allows(request, email) or existing_registration_email(email):
         return redirect('register_sent')
     registration, token = create_inactive_registration_user(form, request, consent=consent)
@@ -131,9 +174,43 @@ def _start_link_registration(request, form, consent, context):
     return redirect('register_sent')
 
 
+def _register_sent_context(request, email='', resend_status=''):
+    context = _public_auth_context(request)
+    email = email or request.session.get(REGISTER_EMAIL_SESSION_KEY, '')
+    context.update({
+        'resend_email': email,
+        'resend_status': resend_status,
+        'resend_wait_seconds': link_resend_remaining(email) if email else 0,
+    })
+    return context
+
+
 def register_sent_view(request):
     _ensure_public_registration()
-    return render(request, 'registration/register_sent.html', _public_auth_context(request))
+    return render(request, 'registration/register_sent.html', _register_sent_context(request))
+
+
+@require_POST
+def register_resend_view(request):
+    """Send a link sign-up's verification link again, after the resend wait.
+
+    The page answers the same way for every address: a pending sign-up, an
+    existing account, or nothing at all.
+    """
+    _ensure_public_registration()
+    reg_config = public_registration_config()
+    form = RegistrationResendForm(request.POST)
+    if not form.is_valid():
+        return render(request, 'registration/register_sent.html', _register_sent_context(request, resend_status='invalid'), status=400)
+    email = form.cleaned_data['email']
+    request.session[REGISTER_EMAIL_SESSION_KEY] = email
+    if reg_config.get('honeypot_enabled', True) and form.cleaned_data.get('website'):
+        return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'sent'))
+    if not claim_link_resend(email):
+        return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'wait'))
+    if public_registration_available() and registration_throttle_allows(request, email):
+        resend_registration_link(request, email)
+    return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'sent'))
 
 
 def register_verify_view(request, token):
@@ -157,6 +234,196 @@ def register_verify_view(request, token):
         return render(request, 'registration/register_verify.html', {**context, 'status': 'activated'})
 
     return render(request, 'registration/register_verify.html', {**context, 'status': 'pending_approval'})
+
+
+def _ensure_email_code_method():
+    reg_config = public_registration_config()
+    if not reg_config.get('enabled') or reg_config.get('method') != REGISTRATION_METHOD_EMAIL_CODE:
+        raise Http404
+    return reg_config
+
+
+def _send_email_code(request, email):
+    """Send a sign-in code to ``email`` when it may use this path.
+
+    Every address gets the same resend wait, sent or not, so neither the page
+    nor the wait tells a visitor whether the address has an account.
+    """
+    subject = EmailCodeSubject(email)
+    if _otp_cooldown_remaining(subject, EMAIL_SIGNIN_INTENT):
+        return
+    state, _user, _registration = email_code_account(email)
+    if state == EMAIL_CODE_ACCOUNT_UNAVAILABLE or not registration_throttle_allows(request, email):
+        _set_otp_cooldown(subject, EMAIL_SIGNIN_INTENT)
+        return
+    send_otp(request, subject, intent=EMAIL_SIGNIN_INTENT)
+
+
+def _email_code_pending(request):
+    pending = request.session.get(EMAIL_CODE_SESSION_KEY)
+    return pending if isinstance(pending, dict) and pending.get('email') else None
+
+
+def email_code_start_view(request):
+    reg_config = _ensure_email_code_method()
+    context = _public_auth_context(request)
+    if request.method == 'POST':
+        form = EmailCodeStartForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data['email']
+            if not public_registration_available():
+                form.add_error(None, context['DLUX_STRINGS'].get(
+                    'msg_registration_not_configured',
+                    "Registration email delivery is not configured.",
+                ))
+            else:
+                if not (reg_config.get('honeypot_enabled', True) and form.cleaned_data.get('website')):
+                    _send_email_code(request, email)
+                request.session[EMAIL_CODE_SESSION_KEY] = {'email': email}
+                return redirect('email_code_verify')
+    else:
+        initial = {'email': (_email_code_pending(request) or {}).get('email', '')}
+        form = EmailCodeStartForm(initial=initial)
+    context['form'] = form
+    return render(request, 'registration/email_code_start.html', context)
+
+
+def _email_code_verify_context(request, email, form, resend_status=''):
+    context = _public_auth_context(request)
+    context.update({
+        'form': form,
+        'email_code_email': email,
+        'resend_status': resend_status,
+        'resend_wait_seconds': _otp_cooldown_remaining(EmailCodeSubject(email), EMAIL_SIGNIN_INTENT),
+    })
+    return context
+
+
+def email_code_verify_view(request):
+    reg_config = _ensure_email_code_method()
+    pending = _email_code_pending(request)
+    if pending is None or pending.get('verified_at'):
+        return redirect('email_code_start')
+    email = pending['email']
+    strings = _public_auth_context(request)['DLUX_STRINGS']
+    if request.method == 'POST':
+        form = EmailCodeVerifyForm(request.POST)
+        if _twofa_ip_limited('verify', request, EMAIL_SIGNIN_INTENT):
+            form.is_valid()
+            form.add_error(None, strings.get('email_code_rate_limited', "Too many tries. Please wait and try again later."))
+        elif form.is_valid():
+            verified, _error = verify_otp_logic(EmailCodeSubject(email), form.cleaned_data['code'], intent=EMAIL_SIGNIN_INTENT)
+            if verified:
+                return _complete_email_code(request, email, reg_config)
+            _record_twofa_ip_event('verify', request, EMAIL_SIGNIN_INTENT)
+            form.add_error('code', strings.get('email_code_invalid', "That code is wrong or has expired. Ask for a new one."))
+        else:
+            _record_twofa_ip_event('verify', request, EMAIL_SIGNIN_INTENT)
+    else:
+        form = EmailCodeVerifyForm()
+    return render(request, 'registration/email_code_verify.html', _email_code_verify_context(request, email, form))
+
+
+@require_POST
+def email_code_resend_view(request):
+    _ensure_email_code_method()
+    pending = _email_code_pending(request)
+    if pending is None or pending.get('verified_at'):
+        return redirect('email_code_start')
+    email = pending['email']
+    if _otp_cooldown_remaining(EmailCodeSubject(email), EMAIL_SIGNIN_INTENT):
+        status = 'wait'
+    else:
+        _send_email_code(request, email)
+        status = 'sent'
+    return render(
+        request,
+        'registration/email_code_verify.html',
+        _email_code_verify_context(request, email, EmailCodeVerifyForm(), status),
+    )
+
+
+def _email_code_status(request, status, http_status=200):
+    context = _public_auth_context(request)
+    context['status'] = status
+    return render(request, 'registration/register_verify.html', context, status=http_status)
+
+
+def _email_code_sign_in(request, user):
+    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+    from ..auth.trust import enforce_single_active_session
+
+    trusted_device = None
+    profile = getattr(user, 'profile', None)
+    if profile is not None and profile.is_2fa_enabled:
+        trusted_device = get_trusted_device_for_login(request, user)
+        if not trusted_device:
+            prepare_login_2fa_challenge(request, user)
+            return redirect('verify_otp_login')
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    if trusted_device:
+        _sync_session_device_metadata(request, trusted_device=trusted_device)
+    enforce_single_active_session(request, user)
+    return redirect(_resolve_safe_login_redirect(request))
+
+
+def _finish_email_code_registration(request, registration):
+    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+    log_user_action(request, 'REGISTER_VERIFY', instance=registration, details={'status': registration.status})
+    if registration.user.is_active:
+        return _email_code_sign_in(request, registration.user)
+    return _email_code_status(request, 'pending_approval')
+
+
+def _complete_email_code(request, email, reg_config):
+    """The code is right: sign in, finish a pending sign-up, or create the account."""
+    state, user, registration = email_code_account(email)
+    if state == EMAIL_CODE_ACCOUNT_NEW:
+        if reg_config.get('require_consent'):
+            request.session[EMAIL_CODE_SESSION_KEY] = {'email': email, 'verified_at': time.time()}
+            return redirect('email_code_consent')
+        registration = create_email_code_registration(request, email, registration_consent(False, config=reg_config))
+        return _finish_email_code_registration(request, registration)
+    if state == EMAIL_CODE_ACCOUNT_ACTIVE:
+        return _email_code_sign_in(request, user)
+    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+    if state == EMAIL_CODE_ACCOUNT_PENDING_EMAIL:
+        registration.mark_verified(request=request)
+        return _finish_email_code_registration(request, registration)
+    if state == EMAIL_CODE_ACCOUNT_PENDING_APPROVAL:
+        return _email_code_status(request, 'pending_approval')
+    return _email_code_status(request, 'email_code_unavailable', http_status=403)
+
+
+def email_code_consent_view(request):
+    reg_config = _ensure_email_code_method()
+    pending = _email_code_pending(request)
+    verified_at = (pending or {}).get('verified_at')
+    if not verified_at or time.time() - float(verified_at) > EMAIL_CODE_CONSENT_TTL_SECONDS:
+        request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+        return redirect('email_code_start')
+    email = normalize_registration_email(pending['email'])
+    context = _public_auth_context(request)
+    form = EmailCodeConsentForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            consent = registration_consent(form.cleaned_data.get('consent'), config=reg_config)
+        except RegistrationConsentRequired:
+            form.add_error('consent', context['DLUX_STRINGS'].get('consent_required', "You must agree to continue."))
+        else:
+            state, _user, _registration = email_code_account(email)
+            if state != EMAIL_CODE_ACCOUNT_NEW:
+                request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+                return redirect('email_code_start')
+            registration = create_email_code_registration(request, email, consent)
+            return _finish_email_code_registration(request, registration)
+    context.update({
+        'form': form,
+        'email_code_email': email,
+        'privacy_policy_url': reg_config.get('privacy_policy_link', ''),
+        'terms_url': reg_config.get('terms_link', ''),
+    })
+    return render(request, 'registration/email_code_consent.html', context)
 
 
 def _superuser_required(user):

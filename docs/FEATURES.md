@@ -28,7 +28,8 @@ tags and helpers are in the [Reference](reference.md).
   trusted devices, session controls and password reset. See
   [DSRP-1](security-dsrp-1.md).
 - **Optional public registration** with mandatory email verification and optional
-  approval. See [Registration](registration.md).
+  approval, by password and link or by a passwordless emailed code, with consent
+  recorded on every path. See [Registration](registration.md).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - **Nonce-only script policy:** generated projects allow scripts only from the site

@@ -3856,7 +3856,8 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         # Emailed-code settings add three persisted fields.
         # The registration policy version adds one persisted field, and pasted
         # terms and privacy text one textarea each per language (four here).
-        self.assertLess(len(re.findall(r'\sname=', html)), 329)
+        # The sign-up method selector adds two radios.
+        self.assertLess(len(re.findall(r'\sname=', html)), 331)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'

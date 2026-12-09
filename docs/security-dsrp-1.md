@@ -331,7 +331,7 @@ The first v1 policy is intentionally narrow:
   `encrypted_db`). Export/import redacts secrets and requires re-entry after
   import.
 - Public signup creates an inactive user first.
-- Email verification is mandatory before activation or approval.
+- Email verification (a link or an emailed code) is mandatory before activation or approval.
 - `auto_login_after_verify` activates and signs in the verified local user.
 - `verified_pending_approval` keeps the user inactive until a superuser POSTs an
   approval.
@@ -340,6 +340,11 @@ The first v1 policy is intentionally narrow:
 - Every sign-up path enforces `registration_require_consent` server-side through
   `registration_consent()` before it creates a user, and stores the consent time
   and policy version on `PublicRegistration`.
+- The emailed-code path creates no user before the code is right, sends no code
+  to staff, superusers or internal accounts, and answers every address the same
+  way (page, redirect, resend wait). Codes are hashed in the cache under a keyed
+  HMAC of the address and use the 2FA lifetime, attempt, cooldown and IP limits.
+  A user with 2FA still passes the second factor.
 - Activation goes through `PublicRegistration.activate()`, which claims
   `activated_at` with one conditional update, so `public_user_activated` is sent
   once per user even under repeated or concurrent requests.

@@ -175,7 +175,9 @@ class CustomLoginView(LoginView):
             hero = hero.get(current_lang) or next(iter(hero.values()), '') if hero else ''
         context['login_hero_message'] = hero
         from ..auth.registration import public_registration_config
-        context['public_registration_enabled'] = public_registration_config().get('enabled', False)
+        registration_config = public_registration_config()
+        context['public_registration_enabled'] = registration_config.get('enabled', False)
+        context['public_registration_method'] = registration_config.get('method', 'link')
         from ..auth.password_reset import forgot_password_available
         context['forgot_password_enabled'] = forgot_password_available()
         # A correct password here can still land back on this form: the browser

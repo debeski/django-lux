@@ -182,6 +182,7 @@ SYSTEM_SETTING_GROUPS = (
         fields=(
             _field('registration', 'public_registration_enabled', field_type='bool', default=False, widget='switch', legacy_flat=True),
             _field('registration', 'registration_activation_mode', default='auto_login_after_verify', widget='choice', legacy_flat=True),
+            _field('registration', 'registration_method', default='link', widget='choice', legacy_flat=True),
             _field('registration', 'registration_throttle_enabled', field_type='bool', default=True, widget='switch', legacy_flat=True),
             _field('registration', 'honeypot_enabled', field_type='bool', default=True, widget='switch', legacy_flat=True),
             _field('registration', 'privacy_policy_url', field_type='str', default='', legacy_flat=True),

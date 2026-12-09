@@ -205,6 +205,8 @@ class SingletonModel(models.Model):
                     obj.public_registration_enabled = bool(config.get('public_registration_enabled'))
                 if hasattr(obj, 'registration_activation_mode') and config.get('registration_activation_mode'):
                     obj.registration_activation_mode = config.get('registration_activation_mode')
+                if hasattr(obj, 'registration_method') and config.get('registration_method'):
+                    obj.registration_method = config.get('registration_method')
                 if hasattr(obj, 'registration_throttle_enabled') and 'registration_throttle_enabled' in config:
                     obj.registration_throttle_enabled = bool(config.get('registration_throttle_enabled'))
                 if hasattr(obj, 'honeypot_enabled') and 'honeypot_enabled' in config:
