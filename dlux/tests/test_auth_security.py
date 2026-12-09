@@ -70,6 +70,83 @@ class AuthConfigFlatExposureTests(TestCase):
             self.assertTrue(config['enforce_strong_passwords'])
 
 
+class EmailCodeSettingsTests(TestCase):
+    def test_defaults_match_the_previous_fixed_values(self):
+        cfg = normalize_auth_config({})
+        self.assertEqual(cfg['email_code_lifetime_minutes'], 5)
+        self.assertEqual(cfg['email_code_max_attempts'], 3)
+        self.assertEqual(cfg['email_code_resend_cooldown_seconds'], 60)
+
+    def test_settings_flatten_into_system_config(self):
+        from dlux.utils import get_system_config
+
+        _fresh_config_state()
+        with override_settings(DLUX_CONFIG={'auth_config': {
+            'email_code_lifetime_minutes': 10,
+            'email_code_max_attempts': 5,
+            'email_code_resend_cooldown_seconds': 90,
+        }}):
+            config = get_system_config()
+        self.assertEqual(config['email_code_lifetime_minutes'], 10)
+        self.assertEqual(config['email_code_max_attempts'], 5)
+        self.assertEqual(config['email_code_resend_cooldown_seconds'], 90)
+
+    def test_export_import_roundtrip_keeps_them(self):
+        from dlux.models import SystemSettings
+        from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
+
+        _fresh_config_state()
+        instance = SystemSettings.load()
+        instance.auth_config = {'email_code_lifetime_minutes': 15, 'email_code_max_attempts': 4,
+                                'email_code_resend_cooldown_seconds': 120}
+        instance.save()
+        payload = export_system_settings_payload(instance)
+        exported = payload.get('settings', payload)
+        self.assertEqual(exported['email_code_lifetime_minutes'], 15)
+
+        _fresh_config_state()
+        target = SystemSettings.load()
+        target.auth_config = {}
+        target.save()
+        apply_system_settings_import(target, payload)
+        stored = normalize_auth_config(SystemSettings.load().auth_config)
+        self.assertEqual(stored['email_code_lifetime_minutes'], 15)
+        self.assertEqual(stored['email_code_max_attempts'], 4)
+        self.assertEqual(stored['email_code_resend_cooldown_seconds'], 120)
+
+    def test_system_settings_form_saves_them(self):
+        from dlux.forms import SystemSettingsForm
+        from dlux.models import SystemSettings
+
+        _fresh_config_state()
+        data = {
+            'system_names': '{"en": "System", "ar": "System"}',
+            'home_url': '/dashboard/',
+            'default_language': 'en',
+            'default_theme': 'light',
+            'allowed_themes': ['light'],
+            'languages': '{}',
+            'translations_override': '{}',
+            'sidebar_config': '{"enabled":true,"entries":[]}',
+            'default_table_density': 'balanced',
+            'email_code_lifetime_minutes': '10',
+            'email_code_max_attempts': '2',
+            'email_code_resend_cooldown_seconds': '30',
+        }
+        request = RequestFactory().post('/sys/setup/')
+        form = SystemSettingsForm(data=data, instance=SystemSettings(), request=request, mode='setup')
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = normalize_auth_config(form.save(commit=False).auth_config)
+        self.assertEqual(saved['email_code_lifetime_minutes'], 10)
+        self.assertEqual(saved['email_code_max_attempts'], 2)
+        self.assertEqual(saved['email_code_resend_cooldown_seconds'], 30)
+
+        data['email_code_lifetime_minutes'] = '0'
+        form = SystemSettingsForm(data=data, instance=SystemSettings(), request=request, mode='setup')
+        self.assertFalse(form.is_valid())
+        self.assertIn('email_code_lifetime_minutes', form.errors)
+
+
 class SessionPolicyConfigTests(TestCase):
     def test_defaults_include_session_lifecycle_knobs(self):
         cfg = normalize_auth_config({})

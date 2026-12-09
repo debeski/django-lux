@@ -380,6 +380,9 @@ def normalize_auth_config(value):
         'purge_session_on_exit': _to_bool(cfg.get('purge_session_on_exit', False), False),
         'inactivity_timeout_enabled': _to_bool(cfg.get('inactivity_timeout_enabled', False), False),
         'inactivity_timeout_minutes': _to_int(cfg.get('inactivity_timeout_minutes', 10), 10, min_value=1, max_value=1440),
+        'email_code_lifetime_minutes': _to_int(cfg.get('email_code_lifetime_minutes', 5), 5, min_value=1, max_value=60),
+        'email_code_max_attempts': _to_int(cfg.get('email_code_max_attempts', 3), 3, min_value=1, max_value=10),
+        'email_code_resend_cooldown_seconds': _to_int(cfg.get('email_code_resend_cooldown_seconds', 60), 60, min_value=10, max_value=3600),
     }
 
 

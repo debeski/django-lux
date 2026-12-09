@@ -185,6 +185,15 @@ class SecurityCleanMixin:
     def clean_inactivity_timeout_minutes(self):
         return self._auth_int_clean('inactivity_timeout_minutes', 10)
 
+    def clean_email_code_lifetime_minutes(self):
+        return self._auth_int_clean('email_code_lifetime_minutes', 5)
+
+    def clean_email_code_max_attempts(self):
+        return self._auth_int_clean('email_code_max_attempts', 3)
+
+    def clean_email_code_resend_cooldown_seconds(self):
+        return self._auth_int_clean('email_code_resend_cooldown_seconds', 60)
+
     def clean_show_audit_fields(self):
         return self._clean_preserved_toggle('show_audit_fields', SETUP_STEP_TABLES, False)
 

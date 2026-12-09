@@ -279,8 +279,10 @@ fallbacks when runtime configuration cannot be resolved.
 - **2FA completion window.** The pre-2FA challenge carries a server timestamp and
   is abandoned after `DLUX_2FA_CHALLENGE_WINDOW_SECONDS` (default 300s), so a
   half-finished challenge cannot persist for the whole session lifetime. This is
-  in addition to the 5-minute email-code expiry, 3-attempt per-code lockout,
-  per-IP 2FA send/verify limits, and resend cooldowns.
+  in addition to the email-code lifetime (`email_code_lifetime_minutes`, default
+  5), the per-code limit of wrong tries (`email_code_max_attempts`, default 3),
+  per-IP 2FA send/verify limits, and the resend wait
+  (`email_code_resend_cooldown_seconds`, default 60).
 - **2FA wrong codes.** Every wrong code is counted before anything else runs:
   against the client IP (`DLUX_2FA_IP_VERIFY_LIMIT` per
   `DLUX_2FA_IP_VERIFY_WINDOW`, one counter per flow whatever `intent` a POST

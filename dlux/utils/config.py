@@ -389,6 +389,9 @@ def build_config_groups(config, current_language=None):
             'purge_session_on_exit': bool(config.get('purge_session_on_exit', False)),
             'inactivity_timeout_enabled': bool(config.get('inactivity_timeout_enabled', False)),
             'inactivity_timeout_minutes': int(config.get('inactivity_timeout_minutes', 10) or 10),
+            'email_code_lifetime_minutes': int(config.get('email_code_lifetime_minutes', 5) or 5),
+            'email_code_max_attempts': int(config.get('email_code_max_attempts', 3) or 3),
+            'email_code_resend_cooldown_seconds': int(config.get('email_code_resend_cooldown_seconds', 60) or 60),
             'public_root_theme': config.get('public_root_theme', '') or '',
             'public_root_title': config.get('public_root_title', '') or '',
             'public_root_meta_description': config.get('public_root_meta_description', '') or '',
@@ -1203,6 +1206,12 @@ def _build_system_config():
                 'purge_session_on_exit',
                 'inactivity_timeout_enabled',
                 'inactivity_timeout_minutes',
+        'email_code_lifetime_minutes',
+        'email_code_max_attempts',
+        'email_code_resend_cooldown_seconds',
+                'email_code_lifetime_minutes',
+                'email_code_max_attempts',
+                'email_code_resend_cooldown_seconds',
             ):
                 # auth_config is already normalized (bools are bools, the lockout /
                 # min-length knobs are clamped ints) — don't bool()-coerce here.

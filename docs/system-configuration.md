@@ -347,7 +347,10 @@ required front-proxy headers.
 
 The same category controls login lockout, strong-password policy, browser-close and
 inactivity sign-out, public registration, email/TOTP 2FA, trusted devices, and
-privacy-consent presentation. Security mutations are POST-backed, and
+privacy-consent presentation. Its **Emailed codes** section sets how long an emailed
+code works, how many wrong tries end it, and how long before another can be sent
+(`email_code_lifetime_minutes`, `email_code_max_attempts`,
+`email_code_resend_cooldown_seconds`; see [Reference](reference.md)). Security mutations are POST-backed, and
 current-password checks protect destructive profile and administrator actions.
 
 ## Titlebar
