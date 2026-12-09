@@ -477,3 +477,157 @@ class PublicUserActivatedSignalTests(RegistrationFlowMixin, TestCase):
         registration = PublicRegistration.objects.select_related('user').get(pk=registration.pk)
         self.assertIsNone(registration.activated_at)
         self.assertFalse(registration.user.is_active)
+
+
+def _settings_form_data(**overrides):
+    data = {
+        'system_names': '{"en":"System","ar":"System"}',
+        'home_url': '/accounts/profile/',
+        'default_language': 'en',
+        'default_theme': 'light',
+        'allowed_themes': ['light'],
+        'languages': '{}',
+        'translations_override': '{}',
+        'sidebar_config': '{"entries":[]}',
+        'default_table_density': 'balanced',
+        'table_edges': 'curved',
+        'card_edges': 'curved',
+        'default_form_density': 'balanced',
+        'default_modal_size': 'standard',
+        'row_actions_style': 'context',
+        'ribbon_layout': 'default',
+        'ribbon_style': 'accent',
+        'ribbon_advanced_trigger': 'button',
+        'public_registration_enabled': 'on',
+        'registration_activation_mode': 'auto_login_after_verify',
+    }
+    data.update(overrides)
+    return data
+
+
+class PolicyTextTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = Client()
+        s = SystemSettings.load()
+        s.is_configured = True
+        s.public_registration_enabled = True
+        s.registration_throttle_enabled = False
+        s.registration_require_consent = True
+        s.terms_url = 'https://example.com/terms'
+        s.privacy_policy_url = 'https://example.com/privacy'
+        s.terms_text = {'en': '# Our terms\n\nBe **kind**. <script>alert(1)</script>', 'ar': '# شروطنا'}
+        s.save()
+        cache.clear()
+
+    def _form(self, step, **overrides):
+        from django.test import RequestFactory
+        from dlux.forms import SystemSettingsForm
+
+        request = RequestFactory().get(f'/sys/modals/dlux/systemsettings/1/?step={step}')
+        return SystemSettingsForm(data=_settings_form_data(**overrides), instance=SystemSettings.load(), request=request)
+
+    def test_pasted_terms_are_served_by_dlux_and_replace_the_url(self):
+        html = self.client.get(reverse('register')).content.decode()
+        self.assertIn(f'href="{reverse("policy_page", args=["terms"])}"', html)
+        self.assertNotIn('https://example.com/terms', html)
+        self.assertIn('href="https://example.com/privacy"', html)
+
+    def test_policy_page_shows_the_text_escaped_in_the_current_language(self):
+        response = self.client.get(reverse('policy_page', args=['terms']))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('data-dlux-markdown="# Our terms', html)
+        self.assertNotIn('<script>alert(1)</script>', html)
+        self.assertIn('&lt;script&gt;alert(1)&lt;/script&gt;', html)
+        self.assertIn("dlux/helpers/markdown/js/main.js", html)
+        self.assertRegex(html, r'<script src="[^"]*markdown/js/main\.js[^"]*" nonce="')
+
+        arabic = self.client.get(reverse('policy_page', args=['terms']) + '?lang=ar').content.decode()
+        self.assertIn('data-dlux-markdown="# شروطنا"', arabic)
+
+    def test_policy_page_falls_back_to_another_language(self):
+        s = SystemSettings.load()
+        s.terms_text = {'en': 'English only'}
+        s.save()
+        cache.clear()
+        html = self.client.get(reverse('policy_page', args=['terms']) + '?lang=ar').content.decode()
+        self.assertIn('English only', html)
+
+    def test_policy_page_is_missing_without_text_or_for_unknown_kinds(self):
+        self.assertEqual(self.client.get(reverse('policy_page', args=['privacy'])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('policy_page', args=['cookies'])).status_code, 404)
+
+    def test_login_privacy_notice_links_to_the_pasted_policy(self):
+        html = self.client.get(reverse('login')).content.decode()
+        self.assertIn(f'href="{reverse("policy_page", args=["terms"])}"', html)
+
+    def test_settings_save_per_language_text(self):
+        from dlux.system.constants import SETUP_STEP_SECURITY
+
+        form = self._form(
+            SETUP_STEP_SECURITY,
+            registration_require_consent='on',
+            terms_text_en='  New terms  ',
+            terms_text_ar='',
+            privacy_policy_text_en='',
+            privacy_policy_text_ar='سياسة',
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertEqual(saved.terms_text, {'en': 'New terms'})
+        self.assertEqual(saved.privacy_policy_text, {'ar': 'سياسة'})
+
+    def test_saving_another_step_keeps_the_pasted_text(self):
+        from dlux.system.constants import SETUP_STEP_TABLES
+
+        form = self._form(SETUP_STEP_TABLES)
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertEqual(saved.terms_text['en'].splitlines()[0], '# Our terms')
+        self.assertEqual(saved.terms_text['ar'], '# شروطنا')
+
+    def test_required_agreement_needs_a_policy(self):
+        from dlux.system.constants import SETUP_STEP_SECURITY
+
+        empty = dict(terms_url='', privacy_policy_url='', terms_text_en='', terms_text_ar='',
+                     privacy_policy_text_en='', privacy_policy_text_ar='')
+        form = self._form(SETUP_STEP_SECURITY, registration_require_consent='on', **empty)
+        self.assertFalse(form.is_valid())
+        self.assertIn('registration_require_consent', form.errors)
+
+        for key, value in (('terms_url', 'https://example.com/t'), ('privacy_policy_text_ar', 'نص')):
+            with self.subTest(key=key):
+                form = self._form(SETUP_STEP_SECURITY, registration_require_consent='on', **{**empty, key: value})
+                self.assertTrue(form.is_valid(), form.errors)
+
+        form = self._form(SETUP_STEP_SECURITY, **empty)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_other_steps_save_while_an_older_site_requires_agreement_without_policy(self):
+        from dlux.system.constants import SETUP_STEP_TABLES
+
+        s = SystemSettings.load()
+        s.terms_url = s.privacy_policy_url = ''
+        s.terms_text = {}
+        s.save()
+        form = self._form(SETUP_STEP_TABLES)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_policy_text_survives_export_and_import(self):
+        from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
+
+        payload = export_system_settings_payload(SystemSettings.load())
+        self.assertEqual(payload['settings']['terms_text']['ar'], '# شروطنا')
+        s = SystemSettings.load()
+        s.terms_text = {}
+        s.save()
+        apply_system_settings_import(SystemSettings.load(), payload)
+        self.assertEqual(SystemSettings.load().terms_text['ar'], '# شروطنا')
+
+    def test_policy_text_normalizes_strings_and_drops_blank_languages(self):
+        from dlux.system.normalizers import normalize_policy_text
+
+        self.assertEqual(normalize_policy_text('Plain'), {'*': 'Plain'})
+        self.assertEqual(normalize_policy_text({'en': '  ', 'ar': ' x '}), {'ar': 'x'})
+        self.assertEqual(normalize_policy_text(None), {})

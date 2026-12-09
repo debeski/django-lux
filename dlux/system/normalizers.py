@@ -386,6 +386,24 @@ def normalize_auth_config(value):
     }
 
 
+POLICY_TEXT_MAX_LENGTH = 50000
+
+
+def normalize_policy_text(value):
+    """Return ``{language: markdown}`` with empty languages dropped."""
+    if isinstance(value, str):
+        value = {'*': value}
+    if not isinstance(value, dict):
+        return {}
+    cleaned = {}
+    for lang, text in value.items():
+        lang = str(lang or '').strip()
+        text = str(text or '').strip()[:POLICY_TEXT_MAX_LENGTH]
+        if lang and text:
+            cleaned[lang] = text
+    return cleaned
+
+
 def normalize_registration_config(value):
     cfg = value if isinstance(value, dict) else {}
     activation_mode = cfg.get('registration_activation_mode') or REGISTRATION_ACTIVATION_AUTO_LOGIN
@@ -401,6 +419,8 @@ def normalize_registration_config(value):
         'privacy_notice_text': str(cfg.get('privacy_notice_text') or '').strip(),
         'registration_require_consent': _to_bool(cfg.get('registration_require_consent', False), False),
         'registration_policy_version': str(cfg.get('registration_policy_version') or '').strip()[:64],
+        'terms_text': normalize_policy_text(cfg.get('terms_text')),
+        'privacy_policy_text': normalize_policy_text(cfg.get('privacy_policy_text')),
     }
 
 

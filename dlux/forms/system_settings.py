@@ -166,6 +166,7 @@ from ..utils import (
     normalize_allowed_fonts,
     seed_navbar_config_from_sidebar,
 )
+from ..system.normalizers import POLICY_TEXT_MAX_LENGTH, normalize_policy_text
 from ..system.registry import get_setting_group
 from ..widgets import DluxChoiceSelectorWidget
 from .assets import AssetPickerField, AssetSelection
@@ -949,6 +950,9 @@ class SystemSettingsForm(
     privacy_notice_text = forms.CharField(required=False, max_length=500)
     registration_require_consent = forms.BooleanField(required=False, initial=False)
     registration_policy_version = forms.CharField(required=False, max_length=64)
+    # Filled from the per-language textareas (terms_text_<lang>, ...) in clean().
+    terms_text = forms.CharField(required=False, widget=forms.HiddenInput)
+    privacy_policy_text = forms.CharField(required=False, widget=forms.HiddenInput)
 
     @cached_property
     def table_columns_catalog(self):
@@ -1957,6 +1961,29 @@ class SystemSettingsForm(
                 }),
             )
             self._login_hero_lang_fields.append((lang_code, lang_label, field_name))
+        self._policy_text_lang_fields = []
+        self.fields['terms_text'].label = s.get('form_sys_terms_text', 'Terms text')
+        self.fields['privacy_policy_text'].label = s.get('form_sys_privacy_policy_text', 'Privacy policy text')
+        for policy_key in ('terms_text', 'privacy_policy_text'):
+            initial_policy = normalize_policy_text(
+                getattr(self.instance, policy_key, None) if hasattr(self.instance, policy_key) else config.get(policy_key)
+            )
+            for lang_code, lang_meta in current_languages.items():
+                field_name = f'{policy_key}_{lang_code}'
+                lang_label = lang_meta.get('name', lang_code) if isinstance(lang_meta, dict) else str(lang_meta)
+                lang_dir = lang_meta.get('dir', 'ltr') if isinstance(lang_meta, dict) else 'ltr'
+                self.fields[field_name] = forms.CharField(
+                    required=False,
+                    max_length=POLICY_TEXT_MAX_LENGTH,
+                    initial=initial_policy.get(lang_code, ''),
+                    label=lang_label,
+                    widget=forms.Textarea(attrs={
+                        'rows': 6,
+                        'class': 'form-control font-monospace',
+                        'dir': lang_dir,
+                    }),
+                )
+                self._policy_text_lang_fields.append((policy_key, lang_code, lang_label, field_name))
         _bind_choice_selector_widget(
             self.fields['login_style'],
             DluxChoiceSelectorWidget(
@@ -4033,6 +4060,13 @@ class SystemSettingsForm(
         for field_name in direct_fields:
             if field_name in imported:
                 cleaned[field_name] = imported[field_name]
+        for policy_key in ('terms_text', 'privacy_policy_text'):
+            if policy_key in imported:
+                texts = normalize_policy_text(imported[policy_key])
+                for key, lang_code, _label, field_name in getattr(self, '_policy_text_lang_fields', []):
+                    if key == policy_key:
+                        cleaned[field_name] = texts.get(lang_code, '')
+                        self._imported_policy_fields.add(field_name)
 
         extra_config = imported.get('extra_config')
         if isinstance(extra_config, dict):
@@ -4224,6 +4258,47 @@ class SystemSettingsForm(
 
     REGISTRATION_SAFEGUARD_FIELDS = ('registration_throttle_enabled', 'honeypot_enabled')
 
+    def _collect_policy_text(self, cleaned):
+        """Gather the per-language policy textareas into ``{language: text}``.
+
+        A textarea that was not posted (its step was not shown) keeps the stored
+        text for that language.
+        """
+        stored = {
+            key: normalize_policy_text(getattr(self.instance, key, None))
+            for key in ('terms_text', 'privacy_policy_text')
+        }
+        collected = {key: dict(stored[key]) for key in stored}
+        for policy_key, lang_code, _label, field_name in getattr(self, '_policy_text_lang_fields', []):
+            if self.is_bound and field_name not in self.data and field_name not in self._imported_policy_fields:
+                continue
+            collected[policy_key][lang_code] = str(cleaned.get(field_name) or '').strip()
+        for key, texts in collected.items():
+            cleaned[key] = normalize_policy_text(texts)
+
+    def _check_consent_has_policy(self, registration_config):
+        """Refuse required agreement when there is no policy to agree to.
+
+        Checked only where the toggle is shown, so a site saved before the
+        check existed can still save its other steps.
+        """
+        if not registration_config.get('registration_require_consent'):
+            return
+        if getattr(self, 'single_step_mode', False) and self.single_step_index != SETUP_STEP_SECURITY:
+            return
+        if any((
+            registration_config.get('terms_url'),
+            registration_config.get('privacy_policy_url'),
+            registration_config.get('terms_text'),
+            registration_config.get('privacy_policy_text'),
+        )):
+            return
+        s = get_strings()
+        self.add_error('registration_require_consent', s.get(
+            'error_consent_needs_policy',
+            'Add a terms or privacy policy, as a URL or pasted text, before requiring agreement.',
+        ))
+
     def _keep_registration_safeguards(self, cleaned):
         """Keep the sign-up throttle and honeypot while public registration is off.
 
@@ -4242,6 +4317,7 @@ class SystemSettingsForm(
     def clean(self):
         cleaned = super().clean()
         self._imported_settings = self._read_imported_settings()
+        self._imported_policy_fields = set()
         self._apply_imported_settings(cleaned, self._imported_settings)
         from .weather import clean_weather
         clean_weather(self, cleaned)
@@ -4293,9 +4369,11 @@ class SystemSettingsForm(
             },
         })
         self._keep_registration_safeguards(cleaned)
+        self._collect_policy_text(cleaned)
         registration_config = self._schema_group_from_cleaned('registration_config')
         cleaned['registration_config'] = registration_config
         cleaned.update(registration_config)
+        self._check_consent_has_policy(registration_config)
 
         sidebar = cleaned.get('sidebar_config')
         if isinstance(sidebar, dict):
@@ -4738,6 +4816,8 @@ class SystemSettingsForm(
             'privacy_notice_text': registration_config.get('privacy_notice_text', ''),
             'registration_require_consent': bool(registration_config.get('registration_require_consent', False)),
             'registration_policy_version': registration_config.get('registration_policy_version', ''),
+            'terms_text': registration_config.get('terms_text', {}),
+            'privacy_policy_text': registration_config.get('privacy_policy_text', {}),
             'email_config': self.cleaned_data.get('email_config', default_email_config()),
             'sidebar_config': self.cleaned_data.get('sidebar_config', {'home_url_name': None, 'entries': []}),
             'navbar_config': self.cleaned_data.get('navbar_config', default_navbar_config()),

@@ -189,6 +189,8 @@ SYSTEM_SETTING_GROUPS = (
             _field('registration', 'privacy_notice_text', field_type='str', default='', legacy_flat=True),
             _field('registration', 'registration_require_consent', field_type='bool', default=False, widget='switch', legacy_flat=True),
             _field('registration', 'registration_policy_version', field_type='str', default='', legacy_flat=True),
+            _field('registration', 'terms_text', field_type='dict', default={}, widget='json', legacy_flat=True),
+            _field('registration', 'privacy_policy_text', field_type='dict', default={}, widget='json', legacy_flat=True),
         ),
     ),
     SettingGroup(

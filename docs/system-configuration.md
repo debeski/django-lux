@@ -326,7 +326,8 @@ locked. Local debug backends are supported too; see
 
 The step reads toggles first, then selectors, then the fields each one reveals: the
 sign-in and session switches, record visibility, client-IP resolution, public
-registration, and privacy links with the policy version stored with each sign-up.
+registration, and privacy policies (a URL or pasted Markdown text per language) with
+the policy version stored with each sign-up.
 Client IP source and registration activation mode are Dlux selectors; the
 trusted-hops and custom-header fields appear only for the mode that uses them.
 

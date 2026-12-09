@@ -29,6 +29,7 @@ urlpatterns = [
     path('accounts/session-ended/', views.session_ended_view, name='session_ended'),
     path('accounts/session-keepalive/', views.session_keepalive_view, name='session_keepalive'),
     path('accounts/register/', views.register_view, name='register'),
+    path('policies/<str:kind>/', views.policy_view, name='policy_page'),
     path('accounts/register/sent/', views.register_sent_view, name='register_sent'),
     path('accounts/register/verify/<str:token>/', views.register_verify_view, name='register_verify'),
 

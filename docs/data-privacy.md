@@ -83,6 +83,7 @@ Configure these in **System Settings → Access & Security → Privacy & Consent
 | --- | --- | --- |
 | Privacy policy URL | `privacy_policy_url` | When set, a small privacy line/link appears on the **sign-in and sign-up** pages |
 | Terms of service URL | `terms_url` | Optional link shown alongside the privacy policy (and in the consent line) |
+| Terms text / Privacy policy text | `terms_text` / `privacy_policy_text` | The policy pasted as Markdown, one box per language (`{"en": "...", "ar": "..."}`, up to 50,000 characters each). DjangoLux shows it at `/policies/terms/` or `/policies/privacy/`, and every link to that policy points there instead of the URL |
 | Privacy notice text | `privacy_notice_text` | Optional short sentence shown with the privacy link on the auth pages |
 | Require agreement to sign up | `registration_require_consent` | Adds a **required** "I agree to the Terms & Privacy Policy" checkbox to every public sign-up path |
 | Policy version | `registration_policy_version` | Optional label (up to 64 characters, such as a date) stored with each sign-up's agreement as `PublicRegistration.consent_policy_version`; change it when the policy changes |
@@ -91,15 +92,23 @@ Each sign-up stores `PublicRegistration.consented_at` when the person agreed,
 whether or not agreement was required, so you can show who agreed to which
 version and when.
 
-DjangoLux ships **no legal text** — you supply the policy at the URLs above. The
-privacy line renders only when you set a policy URL or notice text; the consent
-checkbox appears only when you enable it and only affects public sign-up. Its line
-names and links whichever policies have a URL; with neither set it reads "I agree to
-the terms and privacy policy" without links.
+DjangoLux ships **no legal text** — you supply each policy, either as a URL or as
+pasted text. Pasted text wins over the URL for that policy. The policy page shows
+the visitor's language, or another language's text when theirs is empty, and
+renders Markdown with the same escaping renderer as the login hero message; it opens
+in a new tab, and it returns 404 when nothing is pasted.
+
+The privacy line renders only when you set a policy or notice text; the consent
+checkbox appears only when you enable it and only affects public sign-up. System
+Settings will not save **Require agreement to sign up** unless at least one policy
+is set, as a URL or pasted text. The consent line names and links whichever
+policies are set; if none are (an imported configuration, say), it reads "I agree
+to the terms and privacy policy" without links.
 
 ## Recommended baseline
 
-1. Publish your own privacy policy and set `privacy_policy_url` (and `terms_url`).
+1. Publish your own privacy policy: set `privacy_policy_url` (and `terms_url`), or
+   paste the text in `privacy_policy_text` (and `terms_text`).
 2. Decide your **activity-log/audit retention** and set it deliberately.
 3. If your jurisdiction/users need it, enable `registration_require_consent`.
 4. Have your legal/compliance function review the above for your jurisdiction.

@@ -133,5 +133,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{% dlux_static 'dlux/helpers/markdown/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
 <script src="{% dlux_static 'dlux/auth/js/login.js' %}" nonce="{{ request.csp_nonce }}"></script>
 {% endblock %}

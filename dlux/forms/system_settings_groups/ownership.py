@@ -27,13 +27,17 @@ def _field_names(node):
 
 
 def settings_field_steps(form):
-    from ...system.constants import SETUP_STEP_APPEARANCE, SETUP_STEP_TITLEBAR
+    from ...system.constants import SETUP_STEP_APPEARANCE, SETUP_STEP_SECURITY, SETUP_STEP_TITLEBAR
 
     # These builders render their transport inputs only on the active section.
+    # The policy texts are never rendered: clean() fills them from their
+    # per-language textareas, which the security step shows.
     template_fields = {
         'allowed_fonts': SETUP_STEP_APPEARANCE,
         'allowed_themes': SETUP_STEP_APPEARANCE,
         'titlebar_config': SETUP_STEP_TITLEBAR,
+        'terms_text': SETUP_STEP_SECURITY,
+        'privacy_policy_text': SETUP_STEP_SECURITY,
     }
     owners = {}
     step = 0

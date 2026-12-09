@@ -215,6 +215,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/register/` | Public registration form; returns 404 unless enabled |
 | `/accounts/register/sent/` | Generic registration email-sent response |
 | `/accounts/register/verify/<token>/` | Email verification endpoint for hashed-token registrations |
+| `/policies/terms/`, `/policies/privacy/` | Public page for a policy pasted in System Settings (`policy_page`); 404 when none is pasted |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -559,6 +560,11 @@ Common keys in `get_system_config()`:
   (`registration_config`). When `privacy_policy_url` is set, a privacy line/link is
   rendered on the sign-in and sign-up pages (shared `dlux/auth/privacy_notice.html`,
   reading `APP_CONFIG.security`). DjangoLux ships no legal text.
+- `terms_text` / `privacy_policy_text` — Policy text pasted as Markdown, a
+  `{language: text}` map (`registration_config`). A policy with text is served at
+  `/policies/terms/` or `/policies/privacy/` and its links point there instead of
+  the URL; `APP_CONFIG.security.terms_link` and `privacy_policy_link` hold where
+  each link points.
 - `privacy_notice_text` — Optional short notice shown with the privacy link.
 - `registration_require_consent` — When true, the public registration form shows a
   **required** "I agree to the Terms & Privacy Policy" checkbox (validated in

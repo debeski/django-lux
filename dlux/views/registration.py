@@ -23,6 +23,7 @@ from ..auth.registration import (
 )
 from ..translations import get_strings
 from ..utils import get_system_config, log_user_action
+from ..utils.config import POLICY_KINDS, policy_text
 
 
 def _ensure_public_registration():
@@ -62,8 +63,26 @@ def _public_auth_context(request):
     return {
         'login_config': login_cfg,
         'login_hero_message': hero,
+        'public_auth_language': current_lang,
         'DLUX_STRINGS': get_strings(current_lang, overrides=project_overrides),
     }
+
+
+def policy_view(request, kind):
+    """Show a policy pasted in System Settings; 404 when there is none."""
+    if kind not in POLICY_KINDS:
+        raise Http404
+    context = _public_auth_context(request)
+    text = policy_text(kind, get_system_config(), context['public_auth_language'])
+    if not text:
+        raise Http404
+    strings = context['DLUX_STRINGS']
+    context['policy_title'] = (
+        strings.get('terms_link', 'Terms') if kind == 'terms'
+        else strings.get('privacy_policy_link', 'Privacy Policy')
+    )
+    context['policy_text'] = text
+    return render(request, 'registration/policy.html', context)
 
 
 def register_view(request):
@@ -88,8 +107,8 @@ def register_view(request):
         form = PublicRegistrationForm(require_consent=require_consent)
     context['form'] = form
     context['registration_require_consent'] = require_consent
-    context['privacy_policy_url'] = reg_config.get('privacy_policy_url', '')
-    context['terms_url'] = reg_config.get('terms_url', '')
+    context['privacy_policy_url'] = reg_config.get('privacy_policy_link', '')
+    context['terms_url'] = reg_config.get('terms_link', '')
     return render(request, 'registration/register.html', context)
 
 

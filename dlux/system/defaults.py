@@ -110,6 +110,11 @@ def default_registration_config():
         'registration_require_consent': False,
         # Recorded with each sign-up's consent; change it when the policy changes.
         'registration_policy_version': '',
+        # Policy text pasted in System Settings, per language code (Markdown).
+        # When a language has text, its policy is served by DjangoLux and the
+        # matching URL above is not used.
+        'terms_text': {},
+        'privacy_policy_text': {},
     }
 
 

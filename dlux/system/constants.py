@@ -783,6 +783,8 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'privacy_notice_text',
     'registration_require_consent',
     'registration_policy_version',
+    'terms_text',
+    'privacy_policy_text',
     'email_config',
     'languages',
     'translations_override',

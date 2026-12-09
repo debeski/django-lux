@@ -149,6 +149,7 @@ from .profile import initial_user_setup, revoke_profile_session, trust_current_d
 from .registration import (
     approve_registration_view,
     pending_registrations_view,
+    policy_view,
     register_sent_view,
     register_verify_view,
     register_view,

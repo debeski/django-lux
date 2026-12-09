@@ -27,6 +27,7 @@ from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
 from django.db.utils import OperationalError, ProgrammingError
+from django.urls import NoReverseMatch, reverse
 from django.utils.module_loading import import_string
 from ..db_errors import clear_read_failure, last_read_failure, note_read_failure, read_recently_failed
 from ..system.constants import (
@@ -102,6 +103,7 @@ from ..system.defaults import (
     default_profile_config as _default_profile_config,
 )
 from ..system.normalizers import (
+    normalize_policy_text,
     normalize_group_home_urls,
     _normalize_client_ip_header_name as _system_normalize_client_ip_header_name,
     normalize_allowed_fonts as _system_normalize_allowed_fonts,
@@ -340,6 +342,35 @@ def resolve_system_name(system_names, lang_code=None, default_language='en'):
     return 'DjangoLux'
 
 # System Config - Function builds grouped config views for templates and forms.
+POLICY_KINDS = {
+    'terms': ('terms_text', 'terms_url'),
+    'privacy': ('privacy_policy_text', 'privacy_policy_url'),
+}
+
+
+def policy_text(kind, config, language=None):
+    """Return the pasted Markdown for a policy, in ``language`` when it has one."""
+    texts = normalize_policy_text(config.get(POLICY_KINDS[kind][0]))
+    if not texts:
+        return ''
+    default_language = (config.get('localization') or {}).get('default_language') or config.get('default_language')
+    for lang in (language, default_language, '*'):
+        if lang and texts.get(lang):
+            return texts[lang]
+    return next(iter(texts.values()))
+
+
+def policy_link(kind, config):
+    """Where a policy link points: DjangoLux's own page when text is pasted, else the URL."""
+    text_key, url_key = POLICY_KINDS[kind]
+    if normalize_policy_text(config.get(text_key)):
+        try:
+            return reverse('policy_page', kwargs={'kind': kind})
+        except NoReverseMatch:
+            pass
+    return str(config.get(url_key) or '').strip()
+
+
 def build_config_groups(config, current_language=None):
     languages = normalize_language_catalog(config.get('languages', {}))
     default_language = _normalize_language_code(config.get('default_language')) or 'en'
@@ -380,6 +411,8 @@ def build_config_groups(config, current_language=None):
             'privacy_notice_text': config.get('privacy_notice_text', '') or '',
             'registration_require_consent': bool(config.get('registration_require_consent', False)),
             'registration_policy_version': config.get('registration_policy_version', '') or '',
+            'terms_link': policy_link('terms', config),
+            'privacy_policy_link': policy_link('privacy', config),
             'forgot_password_enabled': bool(config.get('forgot_password_enabled', False)),
             'login_lockout_enabled': bool(config.get('login_lockout_enabled', True)),
             'login_lockout_threshold': int(config.get('login_lockout_threshold', 5) or 5),
@@ -1303,6 +1336,10 @@ def _build_system_config():
                 _reg_url_val = str(getattr(sys_settings, _reg_url_key) or '').strip()
                 if _should_apply_db_override(_reg_url_val, default_config[_reg_url_key]):
                     db_config[_reg_url_key] = _reg_url_val
+        for _policy_key in ('terms_text', 'privacy_policy_text'):
+            _policy_val = getattr(sys_settings, _policy_key, None)
+            if isinstance(_policy_val, dict) and _policy_val:
+                db_config[_policy_key] = _policy_val
         if hasattr(sys_settings, 'registration_require_consent') and _should_apply_db_override(
             bool(sys_settings.registration_require_consent),
             default_config['registration_require_consent'],

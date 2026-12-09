@@ -41,8 +41,9 @@ authorization decision.
   entry or user agent that starts with `=` never becomes a formula.
 - Browser code that builds markup keeps data text. The section manager's View and
   blocked-Delete modals escape record names, field values and related rows;
-  row-action labels and dynamic-modal errors are set as text; the login hero's
-  markdown escapes quotes, so a link URL cannot leave its `href`. Superuser- and
+  row-action labels and dynamic-modal errors are set as text; the shared Markdown
+  renderer (`dlux/helpers/markdown/js/main.js`, used by the login hero and pasted
+  policy pages) escapes quotes, so a link URL cannot leave its `href`. Superuser- and
   staff-editable values are escaped too: sidebar and navbar builder entries,
   language names in the translation matrix, the permissions tier preview (tier,
   scope name, badges, capabilities, warnings), and translated labels placed beside

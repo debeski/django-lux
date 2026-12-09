@@ -12,6 +12,7 @@ from django.utils.text import slugify
 
 from ..system.constants import REGISTRATION_ACTIVATION_AUTO_LOGIN
 from ..models import PublicRegistration
+from ..utils.config import policy_link
 from ..utils import build_config_groups, get_client_ip, get_email_service_status, get_system_config, queue_dlux_mail
 
 
@@ -38,6 +39,8 @@ def public_registration_config():
         'policy_version': str(config.get('registration_policy_version', '') or '').strip(),
         'privacy_policy_url': config.get('privacy_policy_url', '') or '',
         'terms_url': config.get('terms_url', '') or '',
+        'privacy_policy_link': policy_link('privacy', config),
+        'terms_link': policy_link('terms', config),
     }
 
 
