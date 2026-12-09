@@ -145,6 +145,17 @@ class EmailCodeSignUpTests(EmailCodeTestBase):
         self.assertEqual(registration.consent_policy_version, '2026-12')
         self.assertEqual(self.activations, [('agree@example.com', 'email_code')])
 
+    def test_consent_line_links_policies_or_reads_whole(self):
+        self.configure(registration_require_consent=True, terms_url='https://example.com/terms')
+        self.start('words@example.com')
+        self.verify(self.last_code())
+        html = self.client.get(reverse('email_code_consent')).content.decode()
+        self.assertIn('href="https://example.com/terms"', html)
+
+        self.configure(registration_require_consent=True, terms_url='')
+        html = self.client.get(reverse('email_code_consent')).content.decode()
+        self.assertIn('I agree to the terms and privacy policy.', html)
+
     def test_consent_page_needs_a_verified_code(self):
         self.configure(registration_require_consent=True)
         self.start('skip@example.com')

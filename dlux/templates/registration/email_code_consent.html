@@ -17,9 +17,7 @@
                id="{{ form.consent.id_for_label }}" name="{{ form.consent.html_name }}" value="on"
                {% if form.consent.value %}checked{% endif %} required>
         <label class="form-check-label small" for="{{ form.consent.id_for_label }}">
-            {{ DLUX_STRINGS.consent_agree_prefix|default:'I agree to the' }}
-            {% if terms_url %}<a href="{{ terms_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.terms_link|default:'Terms' }}</a>{% if privacy_policy_url %} {{ DLUX_STRINGS.consent_and|default:'and' }} {% endif %}{% endif %}
-            {% if privacy_policy_url %}<a href="{{ privacy_policy_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.privacy_policy_link|default:'Privacy Policy' }}</a>{% endif %}.
+            {% include 'registration/_consent_label.html' %}
         </label>
         {% if form.consent.errors %}<div class="invalid-feedback d-block">{% for error in form.consent.errors %}{{ error }}{% endfor %}</div>{% endif %}
     </div>
