@@ -1,7 +1,6 @@
 """DjangoLux's background tasks, run by ``dlux_worker``.
 
-Their names stay ``dlux.tasks.*`` (``dlux.tasks`` also exposes them under their
-historical attribute names). Callers send by name through
+Their names stay ``dlux.tasks.*``. Callers send by name through
 ``dlux.taskrunner.enqueue`` and never import this module, which is what keeps it
 out of the backup/reports/updater import knot.
 """

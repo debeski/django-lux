@@ -112,10 +112,7 @@
       },
       "allowed_services": [
         "composer-executor"
-      ],
-      "tolerated": {
-        "docker-socket-proxy": "ro"
-      }
+      ]
     },
     "runtime_volume": {
       "volume": "dlux_runtime",

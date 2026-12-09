@@ -1107,7 +1107,7 @@ def _check_project_celery(ctx):
     if not signals:
         return ok('This project has no Celery app, beat entries or broker setting.')
     return warn(
-        'Celery for project tasks is deprecated, and generated stacks stop installing it in 1.18: '
+        'DjangoLux no longer supports Celery for project tasks: '
         + '; '.join(signals) + '.',
         'Move project tasks to @dlux.taskrunner.task and their schedule to DLUX_TASK_SCHEDULE, then '
         'remove the celery service, celery.py and the CELERY_* settings (docs/task-runner.md, '

@@ -1123,11 +1123,11 @@ class StackContractTests(unittest.TestCase):
         # A removed service must not also be a live service.
         self.assertFalse(set(removed) & set(self.contract["services"]))
 
-    def test_a_leftover_docker_proxy_is_tolerated_read_only_only(self):
+    def test_only_composer_executor_reaches_the_docker_socket(self):
         socket = self.contract["invariants"]["docker_socket"]
         self.assertEqual(socket["allowed_services"], ["composer-executor"])
         self.assertEqual(socket["access"], {"composer-executor": "rw"})
-        self.assertEqual(socket["tolerated"], {"docker-socket-proxy": "ro"})
+        self.assertNotIn("tolerated", socket)
         self.assertNotIn("docker-socket-proxy", self.contract["invariants"]["restart"]["protected"])
 
     def test_removed_services_present_flags_leftovers(self):

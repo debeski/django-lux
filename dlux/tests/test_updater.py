@@ -2108,9 +2108,9 @@ class AutoUpdateCheckSchedulingTests(TestCase):
 
     @override_settings(DLUX_INLINE_UPDATES_ENABLED=True)
     def test_the_scheduled_task_enqueues_a_check(self):
-        from dlux.tasks import dlux_update_check_task
+        from dlux.jobs import dlux_update_check
 
-        dlux_update_check_task.call()
+        dlux_update_check.call()
         self.assertEqual(self._checks().count(), 1)
 
 

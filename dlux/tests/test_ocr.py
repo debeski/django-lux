@@ -275,7 +275,8 @@ class RunTests(OCRTestCase):
 
     def test_task_retries_with_growing_delay_then_gives_up(self):
         from dlux.taskrunner import Retry, TaskContext
-        from dlux.tasks import OCR_RETRY_DELAYS, ocr_file
+        from dlux.jobs import ocr_file
+        from dlux.ocr import RETRY_DELAYS as OCR_RETRY_DELAYS
 
         row = self.rows(self.paper()).get()
         with patch('dlux.ocr.service.run', side_effect=ocr.client.OCRUnavailable('down')), \
@@ -295,10 +296,10 @@ class RunTests(OCRTestCase):
         result = subprocess.run([sys.executable, '-c', '''
 import sys
 sys.modules['celery'] = None
-import dlux.tasks as tasks
-assert tasks.ocr_file.name == 'dlux.tasks.ocr_file'
-assert tasks.ocr_background.name == 'dlux.tasks.ocr_background'
-assert tasks.OCR_RETRY_DELAYS == (30, 60, 120, 300, 600, 900, 1800, 3600)
+import dlux.jobs as jobs
+assert jobs.ocr_file.name == 'dlux.tasks.ocr_file'
+assert jobs.ocr_background.name == 'dlux.tasks.ocr_background'
+assert jobs.OCR_RETRY_DELAYS == (30, 60, 120, 300, 600, 900, 1800, 3600)
 '''], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 

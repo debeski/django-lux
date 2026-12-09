@@ -13,20 +13,18 @@ DjangoLux runs none of its own work on Celery: its tasks run on `dlux_worker`
   `tasks.celery_deprecated` warns while a project has a Celery app, beat entries
   or `CELERY_BROKER_URL`. A stack migrated by `./start.sh check --fix` keeps a
   project-only `celery` service for the project's own tasks.
-- **1.18.0:** generated stacks stop installing Celery. A project that still uses
-  it is warned to move to `@dlux.taskrunner.task` and `DLUX_TASK_SCHEDULE`
-  ([Moving project tasks from Celery](task-runner.md#moving-project-tasks-from-celery)).
+- Generated stacks install no Celery. A stack that still runs a project `celery`
+  service keeps it: Composer's `./start.sh check` warns about it (`celery`) and
+  `check --fix` leaves it in place while it can run. Move the project's tasks to
+  `@dlux.taskrunner.task` and `DLUX_TASK_SCHEDULE`
+  ([Moving project tasks from Celery](task-runner.md#moving-project-tasks-from-celery)),
+  then remove the service by hand.
 
-Compatibility kept until **1.18.0**:
-- `dlux_settings()` still defines `CELERY_BEAT_SCHEDULE` (as a dict without
-  DjangoLux's entries) for projects that add their own beat entries to it after
-  the call.
-- `dlux.backup.system_backup_celery_available` and
-  `dlux.reports.report_backup_celery_available` alias
-  `system_backup_worker_available` and `report_backup_worker_available`.
-- The `dlux.tasks` attribute names (`build_system_backup_task`, `ocr_file`, ...)
-  are the `DluxTask` objects from `dlux.jobs`; send by name with
-  `dlux.taskrunner.enqueue()` instead.
+DjangoLux keeps no Celery compatibility names: `dlux_settings()` does not define
+`CELERY_BEAT_SCHEDULE` (a project that still runs Celery defines its own), the
+backup and report availability checks are `system_backup_worker_available` and
+`report_backup_worker_available`, and there is no `dlux.tasks` module; send
+DjangoLux's tasks by name with `dlux.taskrunner.enqueue()`.
 
 Task names stay `dlux.tasks.*`. The stored config keys `use_celery` (backups)
 and `backup_use_celery` (reports) keep their names; they switch background
@@ -37,12 +35,10 @@ builds on the task worker.
 Generated stacks have no `docker-socket-proxy`: `composer-executor` answers
 `composer-agent`'s Docker reads, and the proxy's container inspect would hand the
 agent every service's environment. The stack contract lists it under
-`removed_services` and tolerates its read-only socket mount
-(`invariants.docker_socket.tolerated`) on stacks that still run it. Composer's
+`removed_services`, and only `composer-executor` may mount the Docker socket, so a
+proxy still in the stack is a contract violation. Composer's
 `./start.sh check` warns about it (`docker-proxy`), and `./start.sh check --fix`
 removes its container and its service from the generated Composer block.
-- **1.18.0:** the tolerance ends. A proxy still in the stack is a contract
-  violation.
 
 ### Homepage settings aliases
 
