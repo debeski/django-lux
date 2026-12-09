@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.17.4b2
 
 - **The Update Dialog's Heading Follows The Run**: the progress panel's heading in the Updates review dialog was static template text (`dlux_update_running`), so after an update finished it still said "update operation in progress" (in Arabic too) beside a completed status, and an image update's completed status was the hardcoded English "Image update completed." (`imageStatusLabel`). The heading now carries `data-dlux-update-progress-title`, and `setProgressTitle()` in `updater.js` sets it from `data-label-running` / `data-label-completed` / `data-label-failed` for inline runs (`showProgress`), image deploy phases (`renderDeployProgress`) and an image update's end (`finishImageNotice`), whose status now uses the translated completed or failed label. `tests-e2e/image_update_finish.test.mjs` checks both in Arabic.
 
