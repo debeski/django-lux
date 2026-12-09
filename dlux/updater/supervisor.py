@@ -392,13 +392,13 @@ def stop_child(process, grace_seconds, sig=signal.SIGTERM):
     """Stop the child, then its group, and return the direct child's exit code.
 
     The signal goes to the direct child first, so a server that shuts its own
-    workers down (Celery's warm shutdown, gunicorn's graceful stop) does so: a
-    signal to the whole group reached Celery's pool children mid-task. Once the
-    direct child has exited, whatever is left of its group (a ``bash -c``
-    wrapper's server) gets the signal too. Returns only once every process of
-    the group has exited, so a restart never starts the next generation while
-    the old server still holds its port. The group is SIGKILLed after
-    ``grace_seconds``.
+    workers down (gunicorn's graceful stop, the task worker's wait for running
+    tasks) does so: a signal to the whole group would reach them mid-request or
+    mid-task. Once the direct child has exited, whatever is left of its group
+    (a ``bash -c`` wrapper's server) gets the signal too. Returns only once
+    every process of the group has exited, so a restart never starts the next
+    generation while the old server still holds its port. The group is
+    SIGKILLed after ``grace_seconds``.
     """
     try:
         process.send_signal(sig)
