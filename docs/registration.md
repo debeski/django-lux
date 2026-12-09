@@ -217,6 +217,13 @@ Django email behavior to change.
 - Login accepts username or email only when public registration is enabled.
 - Email verification, readiness checks, and public registration all use the same Dlux email delivery contract as email 2FA.
 
+## Google And Apple
+
+With [Sign in with Google and Apple](social-signin.md) configured, the sign-in and
+sign-up pages also offer those providers. A new account made that way skips the
+verification email (the provider verified the address), follows the same activation
+mode, consent setting and throttle, and has no usable password.
+
 ## Relation To SSO
 
 Public registration creates local users in the deployed Dlux project. It

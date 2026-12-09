@@ -115,6 +115,15 @@ def weather_search(token, query, encrypted_api_key):
     run_search(token, query, encrypted_api_key)
 
 
+# Google and Apple sign-in: the code exchange and the key fetch go through the
+# Composer relay, which only the worker may write. The answer goes to the cache.
+@task(name="dlux.tasks.social_exchange")
+def social_exchange(flow_id):
+    from .auth.social import run_exchange
+
+    run_exchange(flow_id)
+
+
 @task(name="dlux.tasks.api_status_probe")
 def api_status_probe():
     from .utils.api_status import refresh_api_status

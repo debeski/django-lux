@@ -460,6 +460,9 @@ def apply_system_settings_import(
                 value = merge_settings_patch(instance.extra_config or {}, value)
             if 'weather' in value:
                 value['weather'] = {**value['weather'], 'encrypted_api_key': existing['encrypted_api_key']}
+            if 'signin' in value:
+                from ..system.signin import with_secrets_of
+                value['signin'] = with_secrets_of(value['signin'], (instance.extra_config or {}).get('signin'))
             instance.extra_config = value
         elif field_name == 'email_config':
             existing = instance.email_config or {}

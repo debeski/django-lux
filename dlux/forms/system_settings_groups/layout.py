@@ -537,6 +537,7 @@ class LayoutMixin:
                             ),
                             css_class='g-3',
                         ),
+                        self._signin_settings_layout(s),
                         # Privacy links + notice apply to BOTH the sign-in and sign-up
                         # pages, so they are shown regardless of the registration toggle.
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('privacy_settings_title', 'Privacy & Consent')}</h6>"),

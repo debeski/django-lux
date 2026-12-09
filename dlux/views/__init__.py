@@ -161,6 +161,15 @@ from .registration import (
     reject_registration_view,
 )
 
+# Google and Apple sign-in
+from .social import (
+    social_callback_view,
+    social_continue_view,
+    social_finish_view,
+    social_start_view,
+    social_status_view,
+)
+
 # Forgot-password / reset flow
 from .password_reset import (
     DluxPasswordResetCompleteView,

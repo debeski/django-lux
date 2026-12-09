@@ -1,0 +1,51 @@
+{% extends 'registration/public_auth_base.html' %}
+{% load dlux_tags %}
+{% block title %}{{ DLUX_STRINGS.social_signing_in|default:'Signing you in' }}{% endblock %}
+{% block public_auth_page_class %}dlux-public-auth-page--state{% endblock %}
+
+{% block public_auth_panel %}
+<div class="dlux-public-auth-status dlux-social-status">
+    {% if status == 'error' %}
+        <div class="dlux-public-auth-status__icon dlux-public-auth-status__icon--danger"><i class="bi bi-shield-x"></i></div>
+        <h1>{{ DLUX_STRINGS.social_error_title|default:'Sign-in did not complete' }}</h1>
+        <p>{{ error_message }}</p>
+        <a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'login' %}">{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</a>
+    {% elif status == 'consent' %}
+        <div class="dlux-public-auth-status__icon"><i class="bi bi-person-check"></i></div>
+        <h1>{{ DLUX_STRINGS.social_consent_title|default:'One more step' }}</h1>
+        <p>{{ DLUX_STRINGS.social_consent_body|default:'Agree to the terms to create your account.' }}</p>
+        <form method="post" action="{% url 'social_finish' provider %}" class="dlux-public-auth-fields text-start">
+            {% csrf_token %}
+            <input type="hidden" name="consent_step" value="1">
+            <div class="form-check dlux-auth-consent mb-3">
+                <input class="form-check-input{% if consent_missing %} is-invalid{% endif %}" type="checkbox" id="dlux-social-consent" name="consent" value="on" required>
+                <label class="form-check-label small" for="dlux-social-consent">
+                    {{ DLUX_STRINGS.consent_agree_prefix|default:'I agree to the' }}
+                    {% if terms_url %}<a href="{{ terms_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.terms_link|default:'Terms' }}</a>{% if privacy_policy_url %} {{ DLUX_STRINGS.consent_and|default:'and' }} {% endif %}{% endif %}
+                    {% if privacy_policy_url %}<a href="{{ privacy_policy_url }}" target="_blank" rel="noopener noreferrer">{{ DLUX_STRINGS.privacy_policy_link|default:'Privacy Policy' }}</a>{% endif %}.
+                </label>
+                {% if consent_missing %}<div class="invalid-feedback d-block">{{ DLUX_STRINGS.consent_required|default:'You must agree to continue.' }}</div>{% endif %}
+            </div>
+            <button type="submit" class="w-100 btn btn-lg mt-2" id="submit" data-dlux-loading>{{ DLUX_STRINGS.btn_continue|default:'Continue' }}</button>
+        </form>
+        <a class="d-block mt-3 text-center" href="{% url 'login' %}">{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</a>
+        {% include 'dlux/auth/privacy_notice.html' %}
+    {% else %}
+        <div class="dlux-public-auth-status__icon"><i class="bi bi-{{ provider }}"></i></div>
+        <h1>{{ DLUX_STRINGS.social_signing_in|default:'Signing you in' }}</h1>
+        <p data-dlux-social-wait>{{ DLUX_STRINGS.social_signing_in_body|default:'Checking your account. This takes a few seconds.' }}</p>
+        <form method="post" action="{% url 'social_finish' provider %}"
+              data-dlux-social-finish data-dlux-social-status-url="{% url 'social_status' provider %}" data-dlux-social-ready="{% if status == 'ready' %}true{% else %}false{% endif %}">
+            {% csrf_token %}
+            <button type="submit" class="w-100 btn btn-lg mt-3" id="submit" data-dlux-loading>{{ DLUX_STRINGS.btn_continue|default:'Continue' }}</button>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+{% if status == 'pending' or status == 'ready' %}
+<script src="{% dlux_static 'dlux/auth/js/social_signin.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% endblock %}

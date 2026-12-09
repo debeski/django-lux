@@ -1,0 +1,108 @@
+# Sign in with Google and Apple
+
+Public users can sign in, or sign up while [public registration](registration.md)
+is on, with a Google or Apple account. DjangoLux is an OpenID Connect client using
+the authorization-code flow. It finds, links or creates a local user from the
+account's verified email, and checks every `id_token` itself.
+
+> **Requirement.** The code exchange and the signing keys come through the
+> [Composer relay](outbound-requests.md) (`signin.google.token`,
+> `signin.google.keys`, `signin.apple.token`, `signin.apple.keys`), which needs
+> Composer 1.12.4 or later. Without those operations the buttons stay hidden.
+
+## Setting it up
+
+Both providers are configured in **System Settings → Access & Security → Sign in
+with Google and Apple**. Secrets are stored encrypted, are never shown again, and a
+blank field keeps the stored one. Exports leave secrets out; after an import, enter
+them again. Settings live in `extra_config['signin']`.
+
+Register this redirect URI with each provider, on the address users reach the site
+at:
+
+```text
+https://<your host>/accounts/social/google/callback/
+https://<your host>/accounts/social/apple/callback/
+```
+
+| Provider | What you enter | Where it comes from |
+| --- | --- | --- |
+| Google | Client ID, client secret | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application) |
+| Apple | Services ID, Team ID, Key ID, private key (`.p8`) | Apple Developer → Identifiers (a Services ID with Sign in with Apple and the return URL above) and Keys (a Sign in with Apple key) |
+
+DjangoLux makes Apple's client secret itself: a JWT signed with the `.p8` key
+(ES256), valid for five minutes, made fresh for each exchange.
+
+The provider's button appears on the sign-in and sign-up pages when the provider is
+switched on, every field above is filled, and the Composer agent offers both of its
+operations. Under `DEBUG` the relay check is skipped.
+
+## The flow
+
+```text
+browser  POST /accounts/social/<provider>/start/      (CSRF-protected button)
+web      state, nonce and (Google) a PKCE verifier into the session; 302 to the provider
+browser  signs in at the provider, comes back to /callback/
+web      checks and spends the state; code into the cache; queues dlux.tasks.social_exchange
+worker   relay: code -> id_token; relay: signing keys; id_token verified
+browser  /continue/ waits (polls /status/), then POSTs /finish/
+web      finds, links or creates the user; signs in (through 2FA when the user has it)
+```
+
+`web` and `worker` have no internet: the worker asks the Composer agent, and the
+browser redirect needs no relay. Apple answers with a cross-site POST that carries
+no session cookie (`SameSite=Lax`), so its callback holds that answer under the
+state's digest and sends the browser on to the same address with a GET, which
+does. Only the session that issued the state can claim it, once.
+
+The continue page works without JavaScript: its **Continue** button posts the same
+form `dlux/auth/js/social_signin.js` submits once the worker has answered.
+
+## What an `id_token` must pass
+
+- Signature: RS256 only (never `none` or an HMAC), with an RSA key of at least 2048
+  bits that the provider publishes under the token's `kid`. An unknown `kid`
+  fetches the keys once more (at most once a minute per provider); keys are
+  otherwise reused for an hour.
+- `iss`: `https://accounts.google.com` (or `accounts.google.com`), or
+  `https://appleid.apple.com`.
+- `aud`: the configured client ID; with several audiences, `azp` must be it too.
+- `exp` not passed and `iat` not in the future (two minutes of clock difference),
+  and `iat` no older than ten minutes.
+- `nonce`: the one this sign-in sent; `sub` present.
+
+State, nonce and the exchange are single-use. A callback whose state does not match
+the session, arrives after ten minutes, or comes back a second time is refused, and
+the worker's answer is read once. Starts are limited to 30 per address per ten
+minutes.
+
+## Linking rules
+
+| The account | Result |
+| --- | --- |
+| Already linked (same provider and `sub`) | Signs in, whatever the email is now. |
+| Not linked, verified email matches one ordinary account | Linked to it, then signs in. The account keeps its password. |
+| Email matches a staff or superuser account | Refused: those accounts sign in with their password. Nothing is linked. |
+| Email matches more than one account | Refused. |
+| Email missing or not verified by the provider | Refused. Nothing is linked or created. |
+| Apple private relay address (`@privaterelay.appleid.com`, or `is_private_email`) | Never linked by email: matched by `sub` only, otherwise a new account. |
+| No account, public registration off | Refused ("no account for this email"). |
+| No account, public registration on | A new public user: email as verified, no usable password, name from the provider. `auto_login_after_verify` signs them in; `verified_pending_approval` leaves them waiting for a superuser. |
+
+Every new account passes the registration throttle and, when
+`registration_require_consent` is on, asks for agreement first. An existing account
+is never asked. An account with two-factor authentication still goes through its
+second factor unless the browser is a trusted device. An inactive account does not
+sign in.
+
+Linked accounts are `SocialIdentity` rows (provider, `sub`, the email at linking,
+whether it was an Apple relay address, last use).
+
+## Troubleshooting
+
+| What the user sees | Likely cause |
+| --- | --- |
+| No button | Provider switched off, a field missing, or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
+| "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (a changed `SECRET_KEY`): re-enter it. |
+| "This sign-in link is no longer valid." | The callback came from another browser, took over ten minutes, or was replayed. |
+| Provider error page before coming back | The redirect URI registered with the provider does not match the site's address exactly. |
