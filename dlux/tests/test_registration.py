@@ -18,12 +18,7 @@ from dlux.models import GroupProfile, PublicRegistration, Scope, ScopeSettings, 
 User = get_user_model()
 
 
-@override_settings(
-    DEBUG=True,
-    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
-    DEFAULT_FROM_EMAIL='security@example.com',
-)
-class PublicRegistrationTests(TestCase):
+class RegistrationFlowMixin:
     def setUp(self):
         cache.clear()
         mail.outbox = []
@@ -61,6 +56,13 @@ class PublicRegistrationTests(TestCase):
         self.assertIsNotNone(match, body)
         return match.group(1)
 
+
+@override_settings(
+    DEBUG=True,
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    DEFAULT_FROM_EMAIL='security@example.com',
+)
+class PublicRegistrationTests(RegistrationFlowMixin, TestCase):
     def test_registration_disabled_returns_404(self):
         response = self.client.get(reverse('register'))
         self.assertEqual(response.status_code, 404)
@@ -323,3 +325,139 @@ class RegistrationConsentAndPrivacyTests(TestCase):
         html = self.client.get(reverse('login')).content.decode()
         self.assertIn('dlux-auth-privacy', html)
         self.assertIn('https://example.com/privacy', html)
+
+    def test_signup_records_consent_time_and_policy_version(self):
+        s = SystemSettings.load()
+        s.registration_policy_version = '2026-12'
+        s.save()
+        cache.clear()
+        self._post_register(self._payload(consent='on'))
+        registration = PublicRegistration.objects.get(email='consent@example.com')
+        self.assertIsNotNone(registration.consented_at)
+        self.assertEqual(registration.consent_policy_version, '2026-12')
+        self.assertEqual(registration.signup_method, 'link')
+
+
+class RegistrationConsentHelperTests(TestCase):
+    def test_required_consent_refused_without_agreement(self):
+        from dlux.auth.registration import RegistrationConsentRequired, registration_consent
+
+        with self.assertRaises(RegistrationConsentRequired):
+            registration_consent(False, config={'require_consent': True, 'policy_version': 'v1'})
+
+    def test_agreement_recorded_with_policy_version(self):
+        from dlux.auth.registration import registration_consent
+
+        consent = registration_consent(True, config={'require_consent': True, 'policy_version': 'v1'})
+        self.assertIsNotNone(consent['consented_at'])
+        self.assertEqual(consent['policy_version'], 'v1')
+
+    def test_optional_consent_recorded_only_when_given(self):
+        from dlux.auth.registration import registration_consent
+
+        config = {'require_consent': False, 'policy_version': 'v1'}
+        self.assertEqual(registration_consent(False, config=config), {'consented_at': None, 'policy_version': ''})
+        self.assertIsNotNone(registration_consent(True, config=config)['consented_at'])
+
+    def test_policy_version_reads_system_settings(self):
+        from dlux.auth.registration import public_registration_config
+
+        s = SystemSettings.load()
+        s.registration_policy_version = '  terms-3  '
+        s.save()
+        cache.clear()
+        self.assertEqual(public_registration_config()['policy_version'], 'terms-3')
+
+    def test_policy_version_survives_export_and_import(self):
+        from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
+
+        s = SystemSettings.load()
+        s.registration_policy_version = 'v7'
+        s.save()
+        payload = export_system_settings_payload(s)
+        self.assertEqual(payload['settings']['registration_policy_version'], 'v7')
+
+        s.registration_policy_version = ''
+        s.save()
+        apply_system_settings_import(SystemSettings.load(), payload)
+        self.assertEqual(SystemSettings.load().registration_policy_version, 'v7')
+
+
+@override_settings(
+    DEBUG=True,
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    DEFAULT_FROM_EMAIL='security@example.com',
+)
+class PublicUserActivatedSignalTests(RegistrationFlowMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        from dlux.signals import public_user_activated
+
+        self.calls = []
+
+        def receiver(sender, user, method, registration, request, **kwargs):
+            self.calls.append((user.pk, method, registration.pk, user.is_active, request is not None))
+
+        public_user_activated.connect(receiver, weak=False, dispatch_uid='test-public-user-activated')
+        self.addCleanup(public_user_activated.disconnect, dispatch_uid='test-public-user-activated')
+
+    def test_link_verification_sends_signal_once(self):
+        self._enable_registration()
+        self._post_register(self._registration_payload())
+        token = self._posted_token()
+        self.assertEqual(self.calls, [])
+
+        self.client.get(reverse('register_verify', args=[token]))
+        self.client.get(reverse('register_verify', args=[token]))
+
+        user = User.objects.get(email='newuser@example.com')
+        registration = PublicRegistration.objects.get(user=user)
+        self.assertEqual(self.calls, [(user.pk, 'link', registration.pk, True, True)])
+        self.assertIsNotNone(registration.activated_at)
+
+    def test_approval_sends_signal_once_not_at_verification(self):
+        self._enable_registration(REGISTRATION_ACTIVATION_PENDING_APPROVAL)
+        self._post_register(self._registration_payload())
+        self.client.get(reverse('register_verify', args=[self._posted_token()]))
+        self.assertEqual(self.calls, [])
+
+        registration = PublicRegistration.objects.get(email='newuser@example.com')
+        admin = User.objects.create_superuser('admin', 'admin@example.com', 'adminpass123')
+        self.client.force_login(admin)
+        self.client.post(reverse('approve_registration', args=[registration.pk]))
+        self.client.post(reverse('approve_registration', args=[registration.pk]))
+
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0][1], 'link')
+
+    def test_helper_is_idempotent_for_stale_copies(self):
+        from dlux.auth.registration import activate_public_registration
+
+        self._enable_registration()
+        self._post_register(self._registration_payload())
+        registration = PublicRegistration.objects.get(email='newuser@example.com')
+        stale = PublicRegistration.objects.get(pk=registration.pk)
+
+        self.assertTrue(activate_public_registration(registration))
+        self.assertFalse(activate_public_registration(stale))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_failing_receiver_rolls_activation_back(self):
+        from dlux.auth.registration import activate_public_registration
+        from dlux.signals import public_user_activated
+
+        def broken(**kwargs):
+            raise RuntimeError('receiver failed')
+
+        public_user_activated.connect(broken, weak=False, dispatch_uid='test-broken-receiver')
+        self.addCleanup(public_user_activated.disconnect, dispatch_uid='test-broken-receiver')
+        self._enable_registration()
+        self._post_register(self._registration_payload())
+        registration = PublicRegistration.objects.get(email='newuser@example.com')
+
+        with self.assertRaises(RuntimeError):
+            activate_public_registration(registration)
+
+        registration = PublicRegistration.objects.select_related('user').get(pk=registration.pk)
+        self.assertIsNone(registration.activated_at)
+        self.assertFalse(registration.user.is_active)

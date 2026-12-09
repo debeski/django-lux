@@ -379,6 +379,7 @@ def build_config_groups(config, current_language=None):
             'terms_url': config.get('terms_url', '') or '',
             'privacy_notice_text': config.get('privacy_notice_text', '') or '',
             'registration_require_consent': bool(config.get('registration_require_consent', False)),
+            'registration_policy_version': config.get('registration_policy_version', '') or '',
             'forgot_password_enabled': bool(config.get('forgot_password_enabled', False)),
             'login_lockout_enabled': bool(config.get('login_lockout_enabled', True)),
             'login_lockout_threshold': int(config.get('login_lockout_threshold', 5) or 5),
@@ -1297,7 +1298,7 @@ def _build_system_config():
         ):
             db_config['registration_throttle_enabled'] = bool(sys_settings.registration_throttle_enabled)
 
-        for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text'):
+        for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text', 'registration_policy_version'):
             if hasattr(sys_settings, _reg_url_key):
                 _reg_url_val = str(getattr(sys_settings, _reg_url_key) or '').strip()
                 if _should_apply_db_override(_reg_url_val, default_config[_reg_url_key]):

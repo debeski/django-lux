@@ -10,6 +10,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.contrib.auth import get_user_model
+from .auth.signals import public_user_activated  # noqa: F401  (public API)
 from .middleware import get_current_user, get_current_request
 from .utils import (
     SENSITIVE_ACTIVITY_MASK,

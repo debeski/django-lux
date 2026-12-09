@@ -108,6 +108,8 @@ def default_registration_config():
         'terms_url': '',
         'privacy_notice_text': '',
         'registration_require_consent': False,
+        # Recorded with each sign-up's consent; change it when the policy changes.
+        'registration_policy_version': '',
     }
 
 

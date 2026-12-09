@@ -400,6 +400,7 @@ def normalize_registration_config(value):
         'terms_url': str(cfg.get('terms_url') or '').strip(),
         'privacy_notice_text': str(cfg.get('privacy_notice_text') or '').strip(),
         'registration_require_consent': _to_bool(cfg.get('registration_require_consent', False), False),
+        'registration_policy_version': str(cfg.get('registration_policy_version') or '').strip()[:64],
     }
 
 

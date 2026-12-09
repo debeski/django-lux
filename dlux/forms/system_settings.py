@@ -948,6 +948,7 @@ class SystemSettingsForm(
     terms_url = forms.CharField(required=False, max_length=500)
     privacy_notice_text = forms.CharField(required=False, max_length=500)
     registration_require_consent = forms.BooleanField(required=False, initial=False)
+    registration_policy_version = forms.CharField(required=False, max_length=64)
 
     @cached_property
     def table_columns_catalog(self):
@@ -1045,6 +1046,7 @@ class SystemSettingsForm(
             'terms_url',
             'privacy_notice_text',
             'registration_require_consent',
+            'registration_policy_version',
             'email_config',
             'languages',
             'translations_override',
@@ -2342,6 +2344,11 @@ class SystemSettingsForm(
             'help_sys_registration_require_consent',
             'Show a required "I agree to the Terms & Privacy Policy" checkbox on the public sign-up form. Set the policy links above.',
         )
+        self.fields['registration_policy_version'].label = s.get('form_sys_registration_policy_version', 'Policy version')
+        self.fields['registration_policy_version'].help_text = s.get(
+            'help_sys_registration_policy_version',
+            'Optional label, such as a date, saved with each sign-up agreement. Change it when your terms or privacy policy change.',
+        )
         self.sidebar_sections_manager_available = bool(has_section_models())
         _bind_choice_selector_widget(
             self.fields['default_table_density'],
@@ -3209,6 +3216,11 @@ class SystemSettingsForm(
                     if hasattr(self.instance, 'registration_require_consent')
                     else config.get('registration_require_consent', False)
                 ),
+                'registration_policy_version': (
+                    getattr(self.instance, 'registration_policy_version', '')
+                    if hasattr(self.instance, 'registration_policy_version')
+                    else config.get('registration_policy_version', '')
+                ),
             },
             hidden_field=False,
         )
@@ -4012,6 +4024,7 @@ class SystemSettingsForm(
             'terms_url',
             'privacy_notice_text',
             'registration_require_consent',
+            'registration_policy_version',
             'email_config',
             'notification_config',
             'search_config',
@@ -4724,6 +4737,7 @@ class SystemSettingsForm(
             'terms_url': registration_config.get('terms_url', ''),
             'privacy_notice_text': registration_config.get('privacy_notice_text', ''),
             'registration_require_consent': bool(registration_config.get('registration_require_consent', False)),
+            'registration_policy_version': registration_config.get('registration_policy_version', ''),
             'email_config': self.cleaned_data.get('email_config', default_email_config()),
             'sidebar_config': self.cleaned_data.get('sidebar_config', {'home_url_name': None, 'entries': []}),
             'navbar_config': self.cleaned_data.get('navbar_config', default_navbar_config()),

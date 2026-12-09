@@ -1,7 +1,7 @@
 """Profiles, devices, presence and public registration."""
 
 from django.apps import apps
-from django.db import models
+from django.db import models, transaction
 from django.conf import settings
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
@@ -22,6 +22,7 @@ import secrets
 from datetime import timedelta
 from PIL import Image
 
+from ..auth.signals import public_user_activated
 from ._shared import logger
 from .base import ScopedModel
 from .scopes import GroupProfile, Scope, ScopeSettings
@@ -298,6 +299,10 @@ class PublicRegistration(models.Model):
         verbose_name="Activation Mode",
     )
     token_hash = models.CharField(max_length=64, blank=True, verbose_name="Verification Token Hash")
+    signup_method = models.CharField(max_length=32, default='link', db_default='link', verbose_name="Sign-up Method")
+    consented_at = models.DateTimeField(blank=True, null=True, verbose_name="Consented At")
+    consent_policy_version = models.CharField(max_length=64, blank=True, default='', db_default='', verbose_name="Consent Policy Version")
+    activated_at = models.DateTimeField(blank=True, null=True, verbose_name="Activated At")
     ip_address = models.GenericIPAddressField(blank=True, null=True, verbose_name="IP Address")
     user_agent = models.TextField(blank=True, verbose_name="User Agent")
     expires_at = models.DateTimeField(verbose_name="Expires At")
@@ -336,13 +341,27 @@ class PublicRegistration(models.Model):
         return hashlib.sha256(str(token).encode('utf-8')).hexdigest()
 
     @classmethod
-    def create_for_user(cls, user, email, activation_mode, ip_address=None, user_agent='', ttl_seconds=86400):
+    def create_for_user(
+        cls,
+        user,
+        email,
+        activation_mode,
+        ip_address=None,
+        user_agent='',
+        ttl_seconds=86400,
+        consent=None,
+        signup_method='link',
+    ):
+        consent = consent or {}
         token = secrets.token_urlsafe(32)
         registration = cls.objects.create(
             user=user,
             email=email,
             activation_mode=activation_mode,
             token_hash=cls.hash_token(token),
+            signup_method=signup_method,
+            consented_at=consent.get('consented_at'),
+            consent_policy_version=consent.get('policy_version', '') or '',
             ip_address=ip_address,
             user_agent=(user_agent or '')[:2000],
             expires_at=timezone.now() + timedelta(seconds=ttl_seconds),
@@ -366,33 +385,67 @@ class PublicRegistration(models.Model):
             self.user.save(update_fields=['is_active'])
             self.save(update_fields=['status', 'token_hash', 'updated_at'])
 
-    def mark_verified(self):
-        self.verified_at = timezone.now()
-        self.token_hash = ''
-        if self.activation_mode == REGISTRATION_ACTIVATION_AUTO_LOGIN:
-            self.status = REGISTRATION_STATUS_ACTIVATED
+    def mark_verified(self, request=None):
+        with transaction.atomic():
+            self.verified_at = timezone.now()
+            self.token_hash = ''
+            update_fields = ['verified_at', 'token_hash', 'updated_at']
+            if self.activation_mode != REGISTRATION_ACTIVATION_AUTO_LOGIN:
+                self.status = REGISTRATION_STATUS_PENDING_APPROVAL
+                update_fields.append('status')
+                self.user.is_active = False
+                self.user.save(update_fields=['is_active'])
+            self.save(update_fields=update_fields)
+
+            profile = getattr(self.user, 'profile', None)
+            if profile and not profile.email_verified_at:
+                profile.email_verified_at = self.verified_at
+                profile.save(update_fields=['email_verified_at'])
+
+            if self.activation_mode == REGISTRATION_ACTIVATION_AUTO_LOGIN:
+                self.activate(request=request)
+
+    def approve(self, actor, request=None):
+        with transaction.atomic():
+            self.approved_at = timezone.now()
+            self.approved_by = actor
+            self.save(update_fields=['approved_at', 'approved_by', 'updated_at'])
+            self.activate(request=request)
+
+    def activate(self, request=None):
+        """
+        Activate the user and send ``public_user_activated`` once.
+
+        The claim is one conditional UPDATE, so a second call (a double-clicked
+        link, two approvals, a stale copy) returns False and sends nothing.
+        Receivers run inside this transaction; an exception rolls it back.
+        """
+        with transaction.atomic():
+            if not self.claim_activation():
+                return False
             self.user.is_active = True
             self.user.save(update_fields=['is_active'])
             apply_public_registration_defaults(self.user)
-        else:
-            self.status = REGISTRATION_STATUS_PENDING_APPROVAL
-            self.user.is_active = False
-            self.user.save(update_fields=['is_active'])
-        self.save(update_fields=['verified_at', 'token_hash', 'status', 'updated_at'])
+            public_user_activated.send(
+                sender=type(self),
+                user=self.user,
+                method=self.signup_method or 'link',
+                registration=self,
+                request=request,
+            )
+        return True
 
-        profile = getattr(self.user, 'profile', None)
-        if profile and not profile.email_verified_at:
-            profile.email_verified_at = self.verified_at
-            profile.save(update_fields=['email_verified_at'])
-
-    def approve(self, actor):
-        self.status = REGISTRATION_STATUS_ACTIVATED
-        self.approved_at = timezone.now()
-        self.approved_by = actor
-        self.user.is_active = True
-        self.user.save(update_fields=['is_active'])
-        apply_public_registration_defaults(self.user)
-        self.save(update_fields=['status', 'approved_at', 'approved_by', 'updated_at'])
+    def claim_activation(self):
+        """Mark this registration activated once; False when it already was."""
+        now = timezone.now()
+        claimed = type(self).objects.filter(pk=self.pk, activated_at__isnull=True).exclude(
+            status=REGISTRATION_STATUS_ACTIVATED,
+        ).update(activated_at=now, status=REGISTRATION_STATUS_ACTIVATED, updated_at=now)
+        if claimed:
+            self.activated_at = now
+            self.status = REGISTRATION_STATUS_ACTIVATED
+            self.updated_at = now
+        return bool(claimed)
 
     def reject(self, actor):
         self.status = REGISTRATION_STATUS_REJECTED

@@ -33,6 +33,59 @@ Approve and reject actions are POST-only and superuser-only.
 
 Users created through this path are marked as public-registration-originated in Dlux runtime surfaces so operators can distinguish them from manually created local accounts.
 
+## Consent On Every Sign-up Path
+
+Every sign-up path (the link form, and any path a project or a later DjangoLux
+feature adds) calls one helper before it creates a user:
+
+```python
+from dlux.auth.registration import RegistrationConsentRequired, registration_consent
+
+try:
+    consent = registration_consent(agreed)  # agreed: the person ticked the box
+except RegistrationConsentRequired:
+    ...  # registration_require_consent is on and the box was not ticked
+registration, token = PublicRegistration.create_for_user(..., consent=consent, signup_method='...')
+```
+
+It enforces `registration_require_consent` and returns the record that
+`PublicRegistration` stores: `consented_at` (set whenever the person agreed,
+required or not) and `consent_policy_version`, copied from the System Settings
+`registration_policy_version` at that moment. `signup_method` names the path
+(`link` for the form above).
+
+## Activation Signal
+
+`dlux.signals.public_user_activated` is sent once when a public user becomes
+active, whatever the path: link verification in `auto_login_after_verify` mode,
+staff approval in `verified_pending_approval` mode, or another sign-up path. A
+project connects to it to set up its own records without knowing the path:
+
+```python
+from django.dispatch import receiver
+from dlux.signals import public_user_activated
+
+@receiver(public_user_activated)
+def create_customer(sender, user, method, registration, request, **kwargs):
+    ...
+```
+
+| Argument | Value |
+| --- | --- |
+| `sender` | `PublicRegistration` |
+| `user` | The activated user, already `is_active` |
+| `method` | The sign-up path, from `PublicRegistration.signup_method` (`link`, …) |
+| `registration` | The `PublicRegistration` row |
+| `request` | The request that activated the user, or `None` |
+
+Every path activates through
+`dlux.auth.registration.activate_public_registration(registration, request=None)`
+(the same as `registration.activate(request=None)`).
+It claims `PublicRegistration.activated_at` with one conditional update, so a
+second call (a double-clicked link, a repeated approval) returns `False` and
+sends nothing. Receivers run inside the activation transaction: an exception in a
+receiver rolls the activation back and reaches the caller.
+
 ## Required Email Setup
 
 Public registration requires Dlux email delivery. Setup/System Settings
@@ -100,6 +153,7 @@ Django email behavior to change.
 ## Security Defaults
 
 - Email verification is mandatory.
+- Consent is enforced and recorded on every sign-up path (see above).
 - Verification tokens are generated with `secrets` and stored as SHA-256 hashes.
 - Duplicate email signup returns the same generic sent page and does not reveal
   whether an account exists.

@@ -208,7 +208,7 @@ class SingletonModel(models.Model):
                     obj.registration_throttle_enabled = bool(config.get('registration_throttle_enabled'))
                 if hasattr(obj, 'honeypot_enabled') and 'honeypot_enabled' in config:
                     obj.honeypot_enabled = bool(config.get('honeypot_enabled'))
-                for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text'):
+                for _reg_url_key in ('privacy_policy_url', 'terms_url', 'privacy_notice_text', 'registration_policy_version'):
                     if hasattr(obj, _reg_url_key) and _reg_url_key in config:
                         setattr(obj, _reg_url_key, str(config.get(_reg_url_key) or '').strip())
                 if hasattr(obj, 'registration_require_consent') and 'registration_require_consent' in config:

@@ -336,6 +336,12 @@ The first v1 policy is intentionally narrow:
   approval.
 - Duplicate, throttled, and honeypot submissions use generic responses and must
   not disclose account existence.
+- Every sign-up path enforces `registration_require_consent` server-side through
+  `registration_consent()` before it creates a user, and stores the consent time
+  and policy version on `PublicRegistration`.
+- Activation goes through `PublicRegistration.activate()`, which claims
+  `activated_at` with one conditional update, so `public_user_activated` is sent
+  once per user even under repeated or concurrent requests.
 - Bulk password-change enforcement is an admin-panel command, not a setting. The
   `/sys/admin/force-password-change-all/` POST endpoint is superuser-only,
   requires the acting user's current password, skips all superusers, and reuses

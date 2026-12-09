@@ -3854,7 +3854,8 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertEqual(len(re.findall(r'name=[\"\']table_builder_entry_icon[\"\']', html)), 1)
         # Background OCR adds four persisted controls and its model selector.
         # Emailed-code settings add three persisted fields.
-        self.assertLess(len(re.findall(r'\sname=', html)), 324)
+        # The registration policy version adds one persisted field.
+        self.assertLess(len(re.findall(r'\sname=', html)), 325)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'

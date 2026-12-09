@@ -562,7 +562,10 @@ Common keys in `get_system_config()`:
 - `privacy_notice_text` — Optional short notice shown with the privacy link.
 - `registration_require_consent` — When true, the public registration form shows a
   **required** "I agree to the Terms & Privacy Policy" checkbox (validated in
-  `PublicRegistrationForm(require_consent=...)`). See [Data & Privacy](data-privacy.md).
+  `PublicRegistrationForm(require_consent=...)`) and enforced on every sign-up path
+  by `registration_consent()`. See [Data & Privacy](data-privacy.md).
+- `registration_policy_version` — Optional label (max 64 characters) stored with
+  each sign-up's agreement as `PublicRegistration.consent_policy_version`.
 - Public-registration defaults are model markers, not configuration keys:
   `Scope.is_public_registration_default` selects the one default landing scope
   while scopes are enabled, and `GroupProfile.is_public_registration_default`
@@ -996,6 +999,8 @@ def complaint(request):
 | `set_group_members(group, users, actor, manageable_users=None)` | Group-centric inverse of the above: set one preset's members, syncing `group.user_set` and audit rows |
 | `get_manageable_users_queryset(actor)` | Users an actor may add to/remove from presets, honouring the same tiers as the user directory |
 | `apply_public_registration_defaults(user)` | Apply the marked public-registration default scope and matching global/scope Group presets to an activated public-registration user |
+| `dlux.auth.registration.registration_consent(agreed, config=None)` | Enforce `registration_require_consent` (raises `RegistrationConsentRequired`) and return the `consent` record for `PublicRegistration.create_for_user()`. See [Public Registration](registration.md#consent-on-every-sign-up-path) |
+| `dlux.auth.registration.activate_public_registration(registration, request=None)` | Activate a public user once and send `dlux.signals.public_user_activated(user, method, registration, request)`; `False` when already active. See [Public Registration](registration.md#activation-signal) |
 | `collect_related_objects(instance, ignore_relations=None)` | Inspect reverse and related objects for reporting or delete warnings; `ignore_relations` names internal accessors to skip |
 | `has_related_records()` | Fast relation check before destructive actions |
 | `setup_filter_helper()` | Normalize filter UI and clear-button behavior |

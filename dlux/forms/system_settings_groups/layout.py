@@ -533,6 +533,7 @@ class LayoutMixin:
                             Div(Field('privacy_policy_url'), css_class='col-lg-6'),
                             Div(Field('terms_url'), css_class='col-lg-6'),
                             Div(Field('privacy_notice_text', dir='auto'), css_class='col-lg-12'),
+                            Div(Field('registration_policy_version', dir='auto'), css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
                         css_class=self._step_css_class(SETUP_STEP_SECURITY),

@@ -41,7 +41,7 @@ DjangoLux does not do.
 | **Login lockout** | Django cache (not the DB) | Rolling per-**IP** and per-**username** (normalised) failed-attempt counters and lock keys; expire with the configured window/lock duration |
 | **2FA limits** | Django cache (not the DB) | Per-IP and per-account wrong-code counters and the last accepted TOTP time step per account; expire within minutes |
 | **Public form limits** | Django cache (not the DB) | Per-form POST counters keyed by a `SECRET_KEY`-keyed HMAC of the client address (IPv6: its /64), never the address itself; expire a few seconds after their window ends |
-| **Public registration** | `PublicRegistration` | Email, hashed verification token, **IP address**, **user agent**, activation/approval metadata (only when public registration is enabled) |
+| **Public registration** | `PublicRegistration` | Email, hashed verification token, **IP address**, **user agent**, sign-up method, consent time and policy version, activation/approval metadata (only when public registration is enabled) |
 | **Notifications** | `DluxNotification` | User-facing event content and target metadata, delivered only through per-recipient state after scope and view-permission checks |
 
 Client-IP resolution (which header DjangoLux trusts for the IP addresses above) is
@@ -84,11 +84,16 @@ Configure these in **System Settings → Access & Security → Privacy & Consent
 | Privacy policy URL | `privacy_policy_url` | When set, a small privacy line/link appears on the **sign-in and sign-up** pages |
 | Terms of service URL | `terms_url` | Optional link shown alongside the privacy policy (and in the consent line) |
 | Privacy notice text | `privacy_notice_text` | Optional short sentence shown with the privacy link on the auth pages |
-| Require agreement to sign up | `registration_require_consent` | Adds a **required** "I agree to the Terms & Privacy Policy" checkbox to the public registration form |
+| Require agreement to sign up | `registration_require_consent` | Adds a **required** "I agree to the Terms & Privacy Policy" checkbox to every public sign-up path |
+| Policy version | `registration_policy_version` | Optional label (up to 64 characters, such as a date) stored with each sign-up's agreement as `PublicRegistration.consent_policy_version`; change it when the policy changes |
+
+Each sign-up stores `PublicRegistration.consented_at` when the person agreed,
+whether or not agreement was required, so you can show who agreed to which
+version and when.
 
 DjangoLux ships **no legal text** — you supply the policy at the URLs above. The
 privacy line renders only when you set a policy URL or notice text; the consent
-checkbox appears only when you enable it and only affects the public sign-up form.
+checkbox appears only when you enable it and only affects public sign-up.
 
 ## Recommended baseline
 

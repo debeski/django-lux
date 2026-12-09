@@ -157,3 +157,6 @@ class LoginCleanMixin:
 
     def clean_privacy_notice_text(self):
         return self._clean_preserved_text('privacy_notice_text', SETUP_STEP_SECURITY, 500)
+
+    def clean_registration_policy_version(self):
+        return self._clean_preserved_text('registration_policy_version', SETUP_STEP_SECURITY, 64)
