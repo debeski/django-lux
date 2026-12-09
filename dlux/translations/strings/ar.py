@@ -626,6 +626,7 @@ STRINGS = {
     'form_sys_privacy_notice_text': 'نص إشعار الخصوصية',
     'help_sys_privacy_notice_text': 'نص قصير اختياري يظهر مع رابط الخصوصية في صفحات الدخول (مثل: البيانات التي نجمعها ولماذا). اتركه فارغاً لسطر افتراضي.',
     'form_sys_registration_require_consent': 'اشتراط الموافقة للتسجيل',
+    'consent_agree_fallback': 'أوافق على الشروط وسياسة الخصوصية.',
     'consent_required': 'يجب أن توافق للمتابعة.',
     'form_sys_registration_policy_version': 'إصدار السياسة',
     'help_sys_registration_policy_version': 'تسمية اختيارية، مثل تاريخ، تُحفظ مع موافقة كل تسجيل. غيّرها عند تغيير الشروط أو سياسة الخصوصية.',

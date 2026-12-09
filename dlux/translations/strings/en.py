@@ -629,6 +629,7 @@ STRINGS = {
     'form_sys_privacy_notice_text': 'Privacy notice text',
     'help_sys_privacy_notice_text': 'Optional short notice shown with the privacy link on the auth pages (e.g. what data you collect and why). Leave blank for a default line.',
     'form_sys_registration_require_consent': 'Require agreement to sign up',
+    'consent_agree_fallback': 'I agree to the terms and privacy policy.',
     'consent_required': 'You must agree to continue.',
     'form_sys_registration_policy_version': 'Policy version',
     'help_sys_registration_policy_version': 'Optional label, such as a date, saved with each sign-up agreement. Change it when your terms or privacy policy change.',

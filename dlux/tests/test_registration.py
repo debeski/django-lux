@@ -326,6 +326,22 @@ class RegistrationConsentAndPrivacyTests(TestCase):
         self.assertIn('dlux-auth-privacy', html)
         self.assertIn('https://example.com/privacy', html)
 
+    def test_consent_line_names_the_linked_policies(self):
+        html = self.client.get(reverse('register')).content.decode()
+        self.assertIn('href="https://example.com/terms"', html)
+        self.assertIn('href="https://example.com/privacy"', html)
+        self.assertNotIn('I agree to the terms and privacy policy.', html)
+
+    def test_consent_line_reads_whole_without_policy_links(self):
+        s = SystemSettings.load()
+        s.privacy_policy_url = ''
+        s.terms_url = ''
+        s.save()
+        cache.clear()
+        html = self.client.get(reverse('register')).content.decode()
+        self.assertIn('I agree to the terms and privacy policy.', html)
+        self.assertNotRegex(html, r'I agree to the\s*\.')
+
     def test_signup_records_consent_time_and_policy_version(self):
         s = SystemSettings.load()
         s.registration_policy_version = '2026-12'

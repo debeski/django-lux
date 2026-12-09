@@ -93,7 +93,9 @@ version and when.
 
 DjangoLux ships **no legal text** — you supply the policy at the URLs above. The
 privacy line renders only when you set a policy URL or notice text; the consent
-checkbox appears only when you enable it and only affects public sign-up.
+checkbox appears only when you enable it and only affects public sign-up. Its line
+names and links whichever policies have a URL; with neither set it reads "I agree to
+the terms and privacy policy" without links.
 
 ## Recommended baseline
 
