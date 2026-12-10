@@ -1,15 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
-    const resetPasswordModal = document.getElementById('resetPasswordModal');
-    if (resetPasswordModal && resetPasswordModal.dataset.dluxOpenOnLoad === 'true' && window.bootstrap?.Modal) {
-        resetPasswordModal.addEventListener('shown.bs.modal', function focusInvalidField() {
-            resetPasswordModal.removeEventListener('shown.bs.modal', focusInvalidField);
-            const target = resetPasswordModal.querySelector('.is-invalid, [aria-invalid="true"]')
-                || resetPasswordModal.querySelector('input[type="password"]');
-            if (target && typeof target.focus === 'function') {
-                target.focus();
-            }
-        });
-        window.bootstrap.Modal.getOrCreateInstance(resetPasswordModal).show();
+    const resetPasswordForm = document.getElementById('resetPasswordForm');
+    if (resetPasswordForm) {
+        resetPasswordForm.addEventListener('submit', submitResetPassword);
     }
 
 
@@ -24,9 +16,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (modalEl && form) {
             const usernameInput = form.querySelector('input[name$="username"]');
-            if (form.getAttribute('action') !== eventData.url) {
-                clearResetPasswordErrors(form);
-            }
+            clearResetPasswordErrors(form);
             form.action = eventData.url;
             if (usernameInput && eventData.username) {
                 usernameInput.value = eventData.username;
@@ -319,6 +309,54 @@ function performScopeToggle(url, csrfToken, checkbox, targetState) {
         console.error('Error:', err);
         alert('حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.');
         checkbox.checked = !targetState; // Revert
+    });
+}
+
+// Validated in place: errors come back as the re-rendered form, so the dialog
+// stays open. A plain POST (no script) still works through the redirect.
+function submitResetPassword(event) {
+    const form = event.currentTarget;
+    if (!form.getAttribute('action') || !window.fetch) {
+        return;
+    }
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) {
+        submit.disabled = true;
+    }
+    const username = form.querySelector('input[name$="username"]')?.value;
+    fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+    })
+    .then(function (response) {
+        return response.json().catch(function () { return { reload: true }; });
+    })
+    .then(function (data) {
+        if (data.html) {
+            form.innerHTML = data.html;
+            const usernameInput = form.querySelector('input[name$="username"]');
+            if (usernameInput && username) {
+                usernameInput.value = username;
+            }
+            const target = form.querySelector('.is-invalid') || form.querySelector('input[type="password"]');
+            if (target) {
+                target.focus();
+            }
+            return;
+        }
+        window.location.reload();
+    })
+    .catch(function () {
+        form.submit();
+    })
+    .finally(function () {
+        const current = form.querySelector('[type="submit"]');
+        if (current) {
+            current.disabled = false;
+        }
     });
 }
 

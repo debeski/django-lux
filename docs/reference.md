@@ -281,9 +281,12 @@ shipped pages call are left out; `dlux/urls.py` has every route.
   staff, scope, superuser and rank checks as the user-management modals
   (`can_modify_target_user`). A new password equal to the target's current one is
   refused, and so is one the password validators reject (including the configured
-  strong-password rules). A refusal changes nothing, reopens the Reset Password
-  dialog on the users page with the errors and sends an error notification; the
-  submitted password is never kept. A successful reset sends a success notification.
+  strong-password rules). The users page submits the Reset Password dialog in the
+  background (`X-Requested-With: XMLHttpRequest`): a refusal changes nothing and
+  answers `400` with the re-rendered form, so the errors show in the open dialog
+  without the submitted passwords; a success answers `{"ok": true}`, sends a success
+  notification and reloads the page. A plain form POST redirects to the users list
+  with an error or success notification.
 - `/accounts/profile/` offers `sign_out_other_sessions` only on the user's own
   password-change form, and only while `prevent_multiple_active_sessions` is off.
   When ticked, a successful change keeps the current browser, deletes every other
