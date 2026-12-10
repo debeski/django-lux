@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "version": "1.18.0b1",
+  "version": "1.18.0",
   "display": {
-    "summary": "Public sign-in. Public users can sign up and sign in with an emailed 6-digit code and no password, and with Google or Apple. Consent is recorded on every sign-up path, terms and privacy pages can be pasted into System Settings, and a public_user_activated signal tells projects when a public user becomes active. Emailed-code lifetime, tries and resend wait are System Settings shared with 2FA, and the verification link can be resent. Google and Apple sign-in need Composer 1.12.4 or later; without it their buttons and switches stay hidden or disabled. Celery is gone: no compatibility layer and no CELERY_BEAT_SCHEDULE from dlux_settings(), and the docker-socket-proxy is no longer tolerated. Python 3.11 is no longer supported. Pairs with Composer 1.12.4b1. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release with two additive migrations.",
+    "summary": "Public sign-in. Public users can sign up and sign in with an emailed 6-digit code and no password, and with Google or Apple. Consent is recorded on every sign-up path, terms and privacy pages can be pasted into System Settings, and a public_user_activated signal tells projects when a public user becomes active. Emailed-code lifetime, tries and resend wait are System Settings shared with 2FA, and the verification link can be resent. Google and Apple sign-in need Composer 1.12.4 or later; without it their buttons and switches stay hidden or disabled. Celery is gone: no compatibility layer and no CELERY_BEAT_SCHEDULE from dlux_settings(), and the docker-socket-proxy is no longer tolerated. Python 3.11 is no longer supported. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release with two additive migrations.",
     "highlights": [
       "Passwordless sign-up and sign-in with an emailed 6-digit code; the verification link and the code can be resent.",
       "Sign in with Google and Apple, through the Composer relay (Composer 1.12.4 or later).",
@@ -10,10 +10,10 @@
       "Emailed-code lifetime, tries and resend wait are System Settings, shared with 2FA.",
       "Celery compatibility layer removed; a leftover docker-socket-proxy is no longer tolerated.",
       "Python 3.11 is no longer supported; Python 3.12 to 3.14.",
-      "Pairs with Composer 1.12.4b1.",
+      "Pairs with Composer 1.12.4.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.0b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.0"
   },
   "requires": {
     "updater_schema": ">=1",
