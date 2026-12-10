@@ -21,6 +21,9 @@ from dlux import ocr
 from dlux.files.registry import register_document_file, unregister_document_file
 from dlux.models import FileText, SystemSettings
 from dlux.ocr import service
+from dlux.ocr.views import text_available
+
+REAL_ENGINE_INSTALLED = ocr.engine_installed
 from dlux.tests.document_files_app.models import Paper
 from dlux.tests.harness import expect_logs
 
@@ -78,6 +81,10 @@ class OCRTestCase(TestCase):
         self.addCleanup(media.disable)
         register_document_file(Paper, 'pdf_file')
         self.addCleanup(unregister_document_file, Paper, 'pdf_file')
+        # The test environment has no `ocr` extra; these tests run as an image that has it.
+        engine = patch('dlux.ocr.engine_installed', return_value=True)
+        engine.start()
+        self.addCleanup(engine.stop)
         configure()
         send = patch('dlux.ocr.service._queue')
         self.apply_async = send.start()
@@ -459,6 +466,54 @@ class SettingsFormTests(OCRTestCase):
         self.assertFalse(form.fields['ocr_service_url'].clean('http://ocr:8080') is None)
         with self.assertRaises(Exception):
             form.fields['ocr_service_url'].clean('file:///etc/passwd')
+
+
+class EngineMissingTests(OCRTestCase):
+    """An image without the `ocr` extra offers no OCR, whatever the stored switch says."""
+
+    def setUp(self):
+        super().setUp()
+        configure(enabled=True)
+        missing = patch('dlux.ocr.engine_installed', return_value=False)
+        missing.start()
+        self.addCleanup(missing.stop)
+
+    def test_engine_and_service_url_decide_availability(self):
+        self.assertFalse(ocr.available())
+        self.assertFalse(ocr.runnable())
+        self.assertFalse(ocr.enabled())
+        configure(enabled=True, service_url='http://ocr-elsewhere:8080')
+        self.assertTrue(ocr.available())
+        self.assertTrue(ocr.runnable())
+
+    def test_engine_installed_checks_the_extra_modules(self):
+        with patch('importlib.util.find_spec', side_effect=lambda name: None if name == 'onnxruntime' else object()):
+            self.assertFalse(REAL_ENGINE_INSTALLED.__wrapped__())
+        with patch('importlib.util.find_spec', return_value=object()):
+            self.assertTrue(REAL_ENGINE_INSTALLED.__wrapped__())
+
+    def test_settings_switch_is_disabled_and_keeps_the_stored_value(self):
+        from dlux.forms.system_settings import SystemSettingsForm
+
+        form = SystemSettingsForm(instance=SystemSettings.load())
+        field = form.fields['ocr_enabled']
+        self.assertTrue(field.disabled)
+        self.assertTrue(form.initial['ocr_enabled'])
+        self.assertIn('django-lux[ocr]', str(field.help_text))
+
+    def test_nothing_is_scheduled_and_a_manual_run_is_refused(self):
+        paper = self.paper()
+        self.assertFalse(self.rows(paper).exists())
+        self.assertEqual(service.schedule(paper, 'pdf_file', source='manual'), (None, False))
+        self.assertFalse(text_available(paper))
+        user = get_user_model().objects.create_user('editor', password='x')
+        user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='document_files_app', codename__in=['view_paper', 'change_paper']))
+        self.client.force_login(user)
+        url = reverse('dlux_document_file_text', kwargs={
+            'app_label': 'document_files_app', 'model_name': 'paper', 'pk': paper.pk, 'field_name': 'pdf_file'})
+        self.assertEqual(self.client.post(url).status_code, 409)
+        self.assertNotIn('data-dlux-ocr-run', self.client.get(url).json()['html'])
 
 
 class ServiceSwitchTests(OCRTestCase):

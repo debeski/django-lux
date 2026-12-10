@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from . import config
+from . import runnable
 from .service import ACTIVE_STATUSES, current_result, ocr_spec, schedule
 
 
@@ -18,10 +18,10 @@ def text_url(document, field_name='pdf_file'):
 
 
 def text_available(document, field_name='pdf_file'):
-    """Whether the viewer offers the text panel: OCR is on for this field, or text was read before."""
+    """Whether the viewer offers the text panel: OCR can run for this field, or text was read before."""
     if ocr_spec(document, field_name) is None:
         return False
-    return config()['enabled'] or current_result(document, field_name) is not None
+    return runnable() or current_result(document, field_name) is not None
 
 
 def viewer_context(document, field_name='pdf_file'):
@@ -33,7 +33,7 @@ def panel_context(request, spec, document):
     from dlux.files.views import can_access
 
     result = current_result(document, spec.field_name)
-    enabled = config()['enabled']
+    enabled = runnable()
     file_field = getattr(document, spec.field_name, None)
     return {
         'document': document,
@@ -71,7 +71,7 @@ def document_file_text(request, app_label, model_name, pk, field_name):
         return JsonResponse({'error': strings.get('ocr_field_off', 'OCR is off for this file.')}, status=404)
     if request.method == 'GET':
         return _panel_response(request, spec, document)
-    if not config()['enabled']:
+    if not runnable():
         return _panel_response(request, spec, document, 409, strings.get('ocr_disabled', 'OCR is not enabled.'))
     file_field = getattr(document, field_name)
     if not file_field or not file_field.name:

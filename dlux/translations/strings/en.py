@@ -2922,6 +2922,7 @@ STRINGS = {
     'form_sys_ocr_timeout': 'Time limit per file (seconds)',
     'help_sys_ocr_enabled': "Reads the text of registered document files with the stack's ocr service. Saving a change here also starts or stops that service (current password required).",
     'help_sys_ocr_threads': 'CPU threads used for each file.',
+    'ocr_engine_missing': 'Unavailable: this project image does not include the OCR engine. Add django-lux[ocr] to the project requirements and rebuild the image.',
     'ocr_already_running': 'OCR is already running for this file.',
     'ocr_confidence': 'Mean confidence',
     'ocr_disabled': 'OCR is not enabled; an administrator can turn it on in System Settings > Extra Features.',

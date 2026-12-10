@@ -13,7 +13,7 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from . import RETRY_DELAYS, automatic_model_allowed, config
+from . import RETRY_DELAYS, automatic_model_allowed, config, runnable
 from .client import OCRBusy, OCRRejected, OCRUnavailable, call_service
 
 log = logging.getLogger('dlux')
@@ -94,7 +94,7 @@ def schedule(document, field_name='pdf_file', *, source='auto', user=None, force
     """
     from dlux.models import FileVersion
 
-    if not config()['enabled'] or ocr_spec(document, field_name) is None or getattr(document, 'deleted_at', None):
+    if not runnable() or ocr_spec(document, field_name) is None or getattr(document, 'deleted_at', None):
         return None, False
     if source != 'manual' and not automatic_model_allowed(document):
         return None, False
@@ -193,8 +193,8 @@ def run(result_id, *, takeover=False):
             return result
         if claimed:
             log.warning('OCR for file text %s takes over the claim of a run lost with its worker.', result.pk)
-        if not config()['enabled']:
-            raise OCRUnavailable('OCR is disabled; queued work will retry after it is enabled.')
+        if not runnable():
+            raise OCRUnavailable('OCR is disabled or this image has no OCR engine; queued work will retry after it can run.')
         document = result.document
         if document is not None and result.source != 'manual' and not automatic_model_allowed(document):
             from dlux.translations import get_strings
@@ -273,7 +273,7 @@ def saved_file_changed(model, pk, fields):
     document = manager.filter(pk=pk).first()
     for field_name in fields if document is not None else ():
         options = config()
-        if options['enabled'] and options['auto_on_save'] and automatic_model_allowed(document, options):
+        if runnable(options) and options['auto_on_save'] and automatic_model_allowed(document, options):
             schedule(document, field_name, source='auto')
         else:
             invalidate_changed_file(document, field_name)

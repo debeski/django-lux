@@ -8,6 +8,7 @@ only on the internal network. Everything here tolerates that service being
 off, missing or down: a document save never fails because of OCR.
 """
 
+import functools
 import os
 import ipaddress
 import re
@@ -17,6 +18,9 @@ CONFIG_KEY = 'ocr'
 SERVICE_NAME = 'ocr'
 MODES = ('auto', 'ocr')
 RETRY_DELAYS = (30, 60, 120, 300, 600, 900, 1800, 3600)
+# Modules of the `ocr` extra the default engine imports; see dlux.ocr.engine.
+ENGINE_MODULES = ('indra_ocr', 'onnxruntime')
+
 DEFAULTS = {
     'enabled': False,
     'auto_on_save': True,
@@ -130,8 +134,28 @@ def config():
     return normalize_ocr_config(extra.get(CONFIG_KEY) if isinstance(extra, dict) else None)
 
 
+@functools.lru_cache(maxsize=None)
+def engine_installed():
+    """Whether this image carries the engine (the ``django-lux[ocr]`` extra) the ``ocr`` service runs."""
+    from importlib.util import find_spec
+
+    return all(find_spec(name) is not None for name in ENGINE_MODULES)
+
+
+def available(options=None):
+    """Whether the stack can run OCR: the image has the engine, or OCR is served from another URL."""
+    options = options if options is not None else config()
+    return engine_installed() or options['service_url'] != DEFAULTS['service_url']
+
+
+def runnable(options=None):
+    """OCR is switched on and the stack can run it."""
+    options = options if options is not None else config()
+    return bool(options['enabled']) and available(options)
+
+
 def enabled():
-    return config()['enabled']
+    return runnable()
 
 
 def automatic_model_allowed(model_or_instance, options=None):
