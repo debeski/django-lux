@@ -2825,6 +2825,7 @@ STRINGS = {
     'msg_registration_approved': 'تمت الموافقة على التسجيل.',
     'msg_registration_rejected': 'تم رفض التسجيل.',
     'err_invalid_method': 'طريقة غير صالحة.',
+    'err_2fa_method_unavailable': 'طريقة التحقق الثنائي هذه غير متاحة هنا.',
     'err_already_enabled': 'مفعل بالفعل.',
     'err_failed_send_otp': 'فشل في إرسال رمز التحقق.',
     'msg_code_sent': 'تم إرسال الرمز.',

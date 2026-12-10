@@ -49,7 +49,7 @@ from ..auth.trust import (
     trusted_device_model,
     trusted_device_token_hash,
 )
-from ..utils import get_client_ip, get_profile_totp_secret, get_system_config, log_audit_event, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
+from ..utils import get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
 
 User = get_user_model()
 logger = logging.getLogger('dlux')
@@ -573,12 +573,12 @@ def verify_otp_logic(user, code, intent='login'):
     return False, '2fa_invalid_code'
 
 
-# 2FA Config — Returns available 2FA methods based on server environment
+# 2FA Config — The 2FA methods a user may set up: switched on and deliverable
 def get_2fa_config():
-    """Returns available 2FA methods based on system config (DB + DLUX_CONFIG)."""
+    """The methods offered for setup: email needs the admin switch and working email delivery."""
     config = get_system_config()
     return {
-        'email': bool(config.get('email_2fa', False)),
+        'email': bool(config.get('email_2fa', False)) and bool(get_email_service_status().get('available')),
         'phone': bool(os.getenv('SMS_BACKEND')),
         'totp': bool(pyotp and qrcode),
     }
@@ -848,6 +848,8 @@ def enable_2fa(request):
     method = request.POST.get('method', 'email')
     if method not in {'email', 'phone'}:
         return JsonResponse({'status': 'error', 'message': s.get('err_invalid_method')}, status=400)
+    if not get_2fa_config()[method]:
+        return JsonResponse({'status': 'error', 'message': s.get('err_2fa_method_unavailable')}, status=403)
 
     if method == 'email' and request.user.profile.is_email_2fa_enabled:
         return JsonResponse({'status': 'error', 'message': s.get('err_already_enabled')})

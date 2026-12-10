@@ -2936,6 +2936,29 @@ class TwoFactorSecurityViewTests(TestCase):
         session['pre_2fa_user_id'] = self.user.pk
         session.save()
 
+    def _offer_email_2fa(self):
+        offered = patch('dlux.views.twofa.get_2fa_config', return_value={'email': True, 'phone': False, 'totp': True})
+        offered.start()
+        self.addCleanup(offered.stop)
+
+    def test_email_2fa_is_offered_only_when_switched_on_and_mail_is_ready(self):
+        from dlux.views.twofa import get_2fa_config
+
+        for switch, mail, expected in ((False, True, False), (True, False, False), (True, True, True)):
+            with self.subTest(switch=switch, mail=mail), \
+                 patch('dlux.views.twofa.get_system_config', return_value={'email_2fa': switch}), \
+                 patch('dlux.views.twofa.get_email_service_status', return_value={'available': mail}):
+                self.assertEqual(get_2fa_config()['email'], expected)
+
+    def test_enable_2fa_refuses_a_method_that_is_not_offered(self):
+        self.user.profile.is_email_2fa_enabled = False
+        self.user.profile.save(update_fields=['is_email_2fa_enabled'])
+        with patch('dlux.views.twofa.get_2fa_config', return_value={'email': False, 'phone': False, 'totp': True}), \
+             patch('dlux.views.twofa.send_otp') as send:
+            response = self.client.post(reverse('enable_2fa'), {'method': 'email', 'email': 'twofa@example.com'})
+        self.assertEqual(response.status_code, 403)
+        send.assert_not_called()
+
     def test_two_factor_mutation_endpoints_reject_get_requests(self):
         before_secret = self.user.profile.totp_secret
         before_codes = list(self.user.profile.backup_codes or [])
@@ -3213,6 +3236,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertEqual(normalize_auth_config({})['email_code_lifetime_minutes'], 5)
 
     def test_enable_email_2fa_sends_to_confirmed_email_and_updates_after_verify(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.email_verified_at = None
         self.user.profile.save(update_fields=['is_email_2fa_enabled', 'email_verified_at'])
@@ -3254,6 +3278,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertIsNotNone(self.user.profile.email_verified_at)
 
     def test_enable_email_2fa_rejects_invalid_confirmed_email_before_send(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.save(update_fields=['is_email_2fa_enabled'])
 
@@ -3268,6 +3293,7 @@ class TwoFactorSecurityViewTests(TestCase):
         mocked_mail.assert_not_called()
 
     def test_enable_email_2fa_send_cooldown_is_per_confirmed_email(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.save(update_fields=['is_email_2fa_enabled'])
 

@@ -2825,6 +2825,7 @@ STRINGS = {
     'msg_registration_approved': 'Registration approved.',
     'msg_registration_rejected': 'Registration rejected.',
     'err_invalid_method': 'Invalid method.',
+    'err_2fa_method_unavailable': 'This two-factor method is not available here.',
     'err_already_enabled': 'Already enabled.',
     'err_failed_send_otp': 'Failed to send OTP.',
     'msg_code_sent': 'Code sent.',
