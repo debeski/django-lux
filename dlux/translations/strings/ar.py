@@ -240,6 +240,7 @@ STRINGS = {
     "weather_search_button": "بحث",
     "weather_locations_help": "اختر حتى عشر مدن وحدد الموقع الافتراضي.",
     "weather_corner_help": "تتبع البداية والنهاية اتجاه الواجهة: البداية هي اليسار في الإنجليزية واليمين في العربية.",
+    "weather_relay_missing": "غير متاح: لا يوفّر وسيط Composer عمليات الطقس. وافق عليها باستخدام \u2066composer relay approve\u2069 ثم أعد النشر.",
     "weather_choose_location": "يجب أن تكون المواقع صحيحة، وعشرة مواقع كحد أقصى.",
     "weather_default": "افتراضي",
     "weather_set_default": "تعيين كافتراضي",

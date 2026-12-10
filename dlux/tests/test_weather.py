@@ -30,6 +30,12 @@ class WeatherTests(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        # These run as a stack whose Composer relay offers the weather operations.
+        for target in ('dlux.system.weather.weather_offered', 'dlux.forms.weather.weather_offered',
+                       'dlux.views.weather.weather_offered'):
+            offered = patch(target, return_value=True)
+            offered.start()
+            self.addCleanup(offered.stop)
         self.admin = get_user_model().objects.create_superuser(username='weather-admin', password='test-password')
         self.record = SystemSettings.load()
         self.record.is_configured = True
@@ -671,3 +677,72 @@ class WeatherRelayTests(TestCase):
             __import__('os').path.dirname(__file__), '..', 'templates', 'dlux', 'weather', 'settings.html')).read()
         for label in ('key', 'egress', 'worker', 'relay', 'provider'):
             self.assertIn(f'data-label-error-{label}=', template)
+
+
+class WeatherRelayMissingTests(TestCase):
+    """Without the relay's weather operations a generated stack cannot read the weather: it is not offered."""
+
+    setUp = WeatherTests.setUp
+    save_form = WeatherTests.save_form
+    enable = WeatherTests.enable
+
+    def offered(self, value):
+        for target in ('dlux.system.weather.weather_offered', 'dlux.forms.weather.weather_offered',
+                       'dlux.views.weather.weather_offered'):
+            patcher = patch(target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_weather_offered_needs_both_relay_operations_or_a_development_server(self):
+        import tempfile
+        from dlux.relay_testing import FakeAgent
+        from dlux.system.weather import RELAY_OPERATIONS
+        from dlux.updater.runtime import RuntimeStore
+        from dlux.weather import CURRENT_OPERATION, GEOCODE_OPERATION
+
+        self.assertEqual(set(RELAY_OPERATIONS), {GEOCODE_OPERATION, CURRENT_OPERATION})
+        patch.stopall()
+        from dlux.system.weather import weather_offered
+
+        root = tempfile.mkdtemp()
+        store = RuntimeStore(root).ensure()
+        with override_settings(DLUX_UPDATE_RUNTIME_ROOT=root, DEBUG=False):
+            cache.clear()
+            self.assertFalse(weather_offered())
+            with override_settings(DEBUG=True):
+                self.assertTrue(weather_offered())
+            spec = {'response': 'json', 'auth': True, 'params': []}
+            FakeAgent(store, {}, operations={GEOCODE_OPERATION: spec}).publish()
+            cache.clear()
+            self.assertFalse(weather_offered())
+            FakeAgent(store, {}, operations={name: spec for name in RELAY_OPERATIONS}).publish()
+            cache.clear()
+            self.assertTrue(weather_offered())
+
+    def test_stored_weather_is_hidden_and_refused(self):
+        from dlux.context_processors import _weather_titlebar_action
+
+        config = {**self.enable(), 'placement': 'titlebar'}
+        self.assertIsNotNone(_weather_titlebar_action({'extra_config': {'weather': config}}, {}))
+        self.offered(False)
+        request = RequestFactory().get('/')
+        request.user = self.admin
+        html = Template('{% load dlux_weather %}{% weather_widget variant="action" %}').render(Context({'request': request}))
+        self.assertEqual(html, '')
+        self.assertIsNone(_weather_titlebar_action({'extra_config': {'weather': config}}, {}))
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('weather_current')).status_code, 404)
+        search = self.client.post(reverse('weather_locations'), json.dumps({'query': 'Tripoli', 'enabled': True}),
+                                  content_type='application/json')
+        self.assertEqual(search.status_code, 404)
+
+    def test_settings_switch_is_disabled_and_keeps_the_stored_value(self):
+        self.enable()
+        self.offered(False)
+        request = RequestFactory().get('/?step=' + str(SETUP_STEP_EXTRAS))
+        request.user = self.admin
+        form = SystemSettingsForm(instance=SystemSettings.load(), request=request)
+        field = form.fields['weather_enabled']
+        self.assertTrue(field.disabled)
+        self.assertTrue(form.initial['weather_enabled'])
+        self.assertIn('composer relay approve', str(field.help_text))

@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 from django.core.exceptions import ValidationError
 
 from ..system.constants import SETUP_STEP_EXTRAS
-from ..system.weather import normalize_locations, normalize_weather_config
+from ..system.weather import normalize_locations, normalize_weather_config, weather_offered
 from ..widgets import DluxChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, build_settings_toggle_field
 
@@ -60,6 +60,12 @@ def configure_weather_fields(form, strings):
         )
     form.fields['weather_corner'].help_text = strings.get('weather_corner_help', 'Start and end follow the interface direction.')
     form.fields['weather_api_key'].help_text = strings.get('weather_key_saved', 'API key saved. Leave blank to keep it, or enter a replacement.') if config['encrypted_api_key'] else strings.get('weather_key_help', 'Enter an OpenWeather API key with Current Weather and Geocoding access.')
+    if not weather_offered():
+        form.fields['weather_enabled'].disabled = True
+        form.fields['weather_enabled'].help_text = strings.get(
+            'weather_relay_missing',
+            'Unavailable: the Composer relay does not offer the weather operations. Approve them with '
+            '`composer relay approve` and redeploy.')
 
 
 def weather_settings_layout(form, strings):

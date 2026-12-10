@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from ..system.weather import weather_offered
 from ..weather import (
     SearchNotFound, WeatherPending, WeatherUnavailable, api_key, current_weather, get_weather_config,
     location_search_result, start_location_search,
@@ -19,7 +20,7 @@ from ..weather import (
 @never_cache
 def weather_current(request):
     config = get_weather_config()
-    if not config['enabled']:
+    if not config['enabled'] or not weather_offered():
         return JsonResponse({'error': 'disabled'}, status=404)
     selected = request.GET.get('location', config['default_location'])
     location = next((item for item in config['locations'] if item['id'] == selected), None)
@@ -42,6 +43,8 @@ def weather_current(request):
 def weather_locations(request):
     if not request.user.is_superuser:
         return JsonResponse({'error': 'forbidden'}, status=403)
+    if not weather_offered():
+        return JsonResponse({'error': 'disabled'}, status=404)
     if len(request.body) > 4096:
         return JsonResponse({'error': 'invalid'}, status=400)
     try:

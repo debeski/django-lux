@@ -309,10 +309,12 @@ def _weather_titlebar_action(final_config, dlux_strings):
     Reads the system config this processor already loaded, through the leaf
     normaliser: `dlux.weather` would pull this module into an import cluster.
     """
-    from .system.weather import normalize_weather_config
+    from .system.weather import normalize_weather_config, weather_offered
 
     config = normalize_weather_config((final_config.get('extra_config') or {}).get('weather'))
     if not config['enabled'] or config['placement'] not in ('titlebar', 'user_hub'):
+        return None
+    if not weather_offered():
         return None
     if not any(item['id'] == config['default_location'] for item in config['locations']):
         return None
