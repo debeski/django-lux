@@ -24,7 +24,7 @@ def weather_widget(context, variant='compact', location='', placement=''):
     if request is None or not getattr(request.user, 'is_authenticated', False):
         return ''
     from ..translations import get_strings
-    from ..system.weather import weather_offered
+    from ..weather_relay import weather_offered
     from ..weather import get_weather_config
     from ..widgets import DluxChoiceSelectorWidget
 

@@ -6,7 +6,8 @@ from django.template.loader import render_to_string
 from django.core.exceptions import ValidationError
 
 from ..system.constants import SETUP_STEP_EXTRAS
-from ..system.weather import normalize_locations, normalize_weather_config, weather_offered
+from ..system.weather import normalize_locations, normalize_weather_config
+from ..weather_relay import weather_offered
 from ..widgets import DluxChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, build_settings_toggle_field
 

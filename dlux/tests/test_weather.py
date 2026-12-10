@@ -31,7 +31,7 @@ class WeatherTests(TestCase):
         cache.clear()
         self.addCleanup(cache.clear)
         # These run as a stack whose Composer relay offers the weather operations.
-        for target in ('dlux.system.weather.weather_offered', 'dlux.forms.weather.weather_offered',
+        for target in ('dlux.weather_relay.weather_offered', 'dlux.forms.weather.weather_offered',
                        'dlux.views.weather.weather_offered'):
             offered = patch(target, return_value=True)
             offered.start()
@@ -687,7 +687,7 @@ class WeatherRelayMissingTests(TestCase):
     enable = WeatherTests.enable
 
     def offered(self, value):
-        for target in ('dlux.system.weather.weather_offered', 'dlux.forms.weather.weather_offered',
+        for target in ('dlux.weather_relay.weather_offered', 'dlux.forms.weather.weather_offered',
                        'dlux.views.weather.weather_offered'):
             patcher = patch(target, return_value=value)
             patcher.start()
@@ -696,13 +696,13 @@ class WeatherRelayMissingTests(TestCase):
     def test_weather_offered_needs_both_relay_operations_or_a_development_server(self):
         import tempfile
         from dlux.relay_testing import FakeAgent
-        from dlux.system.weather import RELAY_OPERATIONS
+        from dlux.weather_relay import RELAY_OPERATIONS
         from dlux.updater.runtime import RuntimeStore
         from dlux.weather import CURRENT_OPERATION, GEOCODE_OPERATION
 
         self.assertEqual(set(RELAY_OPERATIONS), {GEOCODE_OPERATION, CURRENT_OPERATION})
         patch.stopall()
-        from dlux.system.weather import weather_offered
+        from dlux.weather_relay import weather_offered
 
         root = tempfile.mkdtemp()
         store = RuntimeStore(root).ensure()
@@ -723,13 +723,20 @@ class WeatherRelayMissingTests(TestCase):
         from dlux.context_processors import _weather_titlebar_action
 
         config = {**self.enable(), 'placement': 'titlebar'}
-        self.assertIsNotNone(_weather_titlebar_action({'extra_config': {'weather': config}}, {}))
+        record = SystemSettings.load()
+        record.extra_config = {**record.extra_config, 'weather': {**record.extra_config['weather'], 'placement': 'titlebar'}}
+        record.save()
+        cache.clear()
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('manage_users')), 'data-titlebar-action-key="weather"')
         self.offered(False)
+        # The context processor cannot ask the relay (import cluster); the titlebar drops the empty slot.
+        self.assertNotContains(self.client.get(reverse('manage_users')), 'data-titlebar-action-key="weather"')
         request = RequestFactory().get('/')
         request.user = self.admin
         html = Template('{% load dlux_weather %}{% weather_widget variant="action" %}').render(Context({'request': request}))
         self.assertEqual(html, '')
-        self.assertIsNone(_weather_titlebar_action({'extra_config': {'weather': config}}, {}))
+        self.assertIsNotNone(_weather_titlebar_action({'extra_config': {'weather': config}}, {}))
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(reverse('weather_current')).status_code, 404)
         search = self.client.post(reverse('weather_locations'), json.dumps({'query': 'Tripoli', 'enabled': True}),

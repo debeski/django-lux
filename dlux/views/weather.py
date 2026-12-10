@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from ..system.weather import weather_offered
+from ..weather_relay import weather_offered
 from ..weather import (
     SearchNotFound, WeatherPending, WeatherUnavailable, api_key, current_weather, get_weather_config,
     location_search_result, start_location_search,
