@@ -16,6 +16,12 @@
     padding-inline-end: 2.25rem;
 }
 
+/* The wrapper sits between the input and its server error, which breaks
+   Bootstrap's `.is-invalid ~ .invalid-feedback` and hid every password error. */
+.dlux-reveal:has(> .is-invalid) ~ .invalid-feedback {
+    display: block;
+}
+
 .dlux-reveal__toggle {
     position: absolute;
     inset-inline-end: 0.5rem;

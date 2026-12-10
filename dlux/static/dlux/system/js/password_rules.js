@@ -124,11 +124,37 @@
 
         input.addEventListener('focus', function () { update(); box.hidden = false; box.setAttribute('aria-hidden', 'false'); });
         input.addEventListener('input', update);
-        input.addEventListener('blur', function () { box.hidden = true; box.setAttribute('aria-hidden', 'true'); });
+        input.addEventListener('blur', function () {
+            whenPointerReleased(function () {
+                if (document.activeElement === input) { return; }
+                box.hidden = true;
+                box.setAttribute('aria-hidden', 'true');
+            });
+        });
         // Editing the primary while the confirm checklist is visible should re-evaluate the match.
         if (primary) {
             primary.addEventListener('input', function () { if (!box.hidden) { update(); } });
         }
+    }
+
+    // Collapsing the checklist moves everything below it. A press on the submit
+    // button blurs the field first, so hiding at once moved the button out from
+    // under the pointer and the release missed it: the first click did nothing.
+    var pointerHeld = false;
+    var afterRelease = [];
+    document.addEventListener('pointerdown', function () { pointerHeld = true; }, true);
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+
+    function release() {
+        pointerHeld = false;
+        var queued = afterRelease.splice(0);
+        // After the click this release produces, not before it.
+        setTimeout(function () { queued.forEach(function (fn) { fn(); }); }, 0);
+    }
+
+    function whenPointerReleased(fn) {
+        if (pointerHeld) { afterRelease.push(fn); } else { fn(); }
     }
 
     function scan(root) {
