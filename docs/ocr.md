@@ -43,6 +43,13 @@ tooltip naming the switch, and keeps its saved value; turning the switch on make
 them editable at once. The current password and the Operations panel button stay
 available, since turning OCR on needs them.
 
+Enable OCR is disabled, with a note, when the project image does not include the OCR
+engine (no `django-lux[ocr]` extra) and OCR is served from the default
+`http://ocr:8080`. The stored value is kept, but nothing is queued, the viewer offers
+no Run OCR, and a run request is refused with `409`; text read earlier stays visible
+and searchable. Add the extra and rebuild the image to offer OCR. A non-default
+service address counts as an engine elsewhere, so it is offered.
+
 Replacing or clearing a file invalidates its previous current text even when
 automatic reads are off or the replacement exceeds the size limit; historical
 text remains stored.

@@ -319,7 +319,9 @@ timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
 locked until delivery is enabled and verified. They retain their saved values while
-locked. Local debug backends are supported too; see
+locked. At runtime the same features need working delivery: users are offered email
+2FA on their profile only while Email 2FA is on and email can be sent, and enabling
+it is refused otherwise. Local debug backends are supported too; see
 [Deployment Configuration](deployment-configuration.md) for the runtime settings.
 
 ## Access and security

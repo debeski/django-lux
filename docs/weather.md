@@ -119,28 +119,21 @@ holds, so it is never on the shared volume in the clear, and the agent returns o
 the fields weather reads. This requires **Composer 1.6.0 or later**; nothing has
 to change in `compose.yml`.
 
-If the agent does not offer the operation (an older Composer), the worker tries the
-call itself, which works only if you gave `worker` a route out:
-
-```yaml
-  worker:
-    networks:
-      - internal
-      - egress
-```
-
-That is a stopgap and an exception to the network rule in
-[Outbound Requests](outbound-requests.md): granting the worker egress lets every
-task reach the internet. Update Composer instead. Keep `web` off `egress`.
-Under `DEBUG` (a development server with no task worker) web makes the calls
-itself, which works where your machine can reach the internet.
+Weather is offered only when the agent offers both operations. Otherwise the Weather
+switch in System Settings is disabled with a note, the widget and titlebar action are
+not shown, and the weather endpoints answer `404`; the stored settings are kept. The
+operations are built into Composer and need no approval, so this means the agent is not
+answering or predates them: `./start.sh self update` and `./start.sh agent update`. Under `DEBUG` (a development server with no task
+worker) weather is always offered and web makes the calls itself, which works where
+your machine can reach the internet. Keep `web` and `worker` off `egress`
+([Outbound Requests](outbound-requests.md)).
 
 The settings page tells you which of these applies when a search fails:
 
 | Reason | Meaning and fix |
 | --- | --- |
 | `credentials` | OpenWeather refused the key; check it is active and has Geocoding access. |
-| `network` | The worker has no route out and no agent offered the operation: update Composer, or give `worker` the `egress` network. |
+| `network` | OpenWeather could not be reached from the agent; check the host's internet access. |
 | `relay` | The agent did not answer in time: check `composer-agent` is running and up to date. |
 | `worker` | No `dlux_worker` is running or it did not answer in time: check the `worker` service is running. |
 | `provider` | OpenWeather answered with an error (or an unexpected reply); try again. |

@@ -7,7 +7,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
+from django.forms.utils import ErrorDict, ErrorList
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, get_object_or_404, render
 from django.template.loader import render_to_string
@@ -51,6 +52,8 @@ from ..translations import get_strings
 
 
 logger = logging.getLogger('dlux')
+
+RESET_PASSWORD_ERRORS_SESSION_KEY = 'dlux_reset_password_errors'
 User = get_user_model() # Use custom user model
 
 
@@ -420,6 +423,19 @@ class UserListView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, FilterV
         if self.request.user.is_authenticated:
             ResetPasswordForm = import_string('dlux.forms.ResetPasswordForm')
             context["form_reset"] = ResetPasswordForm(user=self.request.user, prefix='reset_password')
+            failed = self.request.session.pop(RESET_PASSWORD_ERRORS_SESSION_KEY, None)
+            target = None
+            if isinstance(failed, dict):
+                target = User.objects.filter(pk=failed.get('pk')).first()
+            if target is not None and can_modify_target_user(self.request.user, target):
+                form = ResetPasswordForm(user=target, prefix='reset_password')
+                form._errors = ErrorDict({
+                    field: ErrorList(messages)
+                    for field, messages in (failed.get('errors') or {}).items()
+                    if field in form.fields or field == NON_FIELD_ERRORS
+                })
+                context["form_reset"] = form
+                context["reset_password_open_url"] = reverse('reset_password', args=[target.pk])
             
         return context
 
@@ -477,16 +493,23 @@ def reset_password(request, pk):
         return redirect('manage_users')
 
     if request.method == "POST":
-        form = ResetPasswordForm(user=user, data=request.POST, prefix='reset_password')  # ✅ Correct usage with SetPasswordForm
+        s = get_strings()
+        form = ResetPasswordForm(user=user, data=request.POST, prefix='reset_password')
         if form.is_valid():
             form.save()
             log_user_action(request, "RESET", instance=user, model_name="password")
+            notify.success(s.get('msg_user_password_reset'), request=request, action='user_password_reset', category='users', metadata={'message_key': 'msg_user_password_reset'})
             return redirect("manage_users")
-        else:
-            logger.warning("Password reset validation failed for target user pk=%s", user.pk)
-            return redirect("manage_users")
-    
-    return redirect("manage_users")  # Fallback redirect
+        logger.warning("Password reset validation failed for target user pk=%s", user.pk)
+        # Only the target and the error texts are kept, never the submitted password.
+        request.session[RESET_PASSWORD_ERRORS_SESSION_KEY] = {
+            'pk': user.pk,
+            'errors': {field: [str(e) for e in errs] for field, errs in form.errors.items()},
+        }
+        notify.error(s.get('err_user_password_reset_invalid'), request=request, action='user_password_reset_invalid', category='users', metadata={'message_key': 'err_user_password_reset_invalid'})
+        return redirect("manage_users")
+
+    return redirect("manage_users")
 # User Management — Quick-view modal for user details and recent activity
 class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
     model = User

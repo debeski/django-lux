@@ -4,7 +4,7 @@ from crispy_forms.layout import Div, Field, HTML, Row
 from django.urls import reverse
 from django.utils.html import escape
 
-from ..ocr import CONFIG_KEY, MODES, normalize_ocr_config
+from ..ocr import CONFIG_KEY, MODES, available, normalize_ocr_config
 from ..system.constants import SETUP_STEP_EXTRAS
 from ..widgets import DluxChoiceSelectorWidget, DluxMultipleChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, _boolean_field_checked, build_settings_toggle_field
@@ -52,6 +52,12 @@ def configure_ocr_fields(form, strings):
         "Reads the text of registered document files with the stack's ocr service. Saving a change here also starts or stops that service (current password required).",
     )
     form.fields['ocr_threads'].help_text = strings.get('help_sys_ocr_threads', 'CPU threads used for each file.')
+    if not available(config):
+        form.fields['ocr_enabled'].disabled = True
+        form.fields['ocr_enabled'].help_text = strings.get(
+            'ocr_engine_missing',
+            'Unavailable: this project image does not include the OCR engine. Add django-lux[ocr] to the '
+            'project requirements and rebuild the image.')
     from ..files.specs import registered_document_files
     from ..utils.activity_log import translate_activity_log_model_name
     models = {spec.model._meta.label_lower: spec.model for spec in registered_document_files() if spec.ocr}

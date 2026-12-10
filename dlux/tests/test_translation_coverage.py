@@ -169,3 +169,13 @@ class ArabicCommandIsolationTests(SimpleTestCase):
                 if before.count('\u2066') <= before.count('\u2069'):
                     bare.append(f'{key}: {match.group(0)!r}')
         self.assertEqual(bare, [], 'wrap commands in \\u2066…\\u2069 so RTL text keeps their order')
+
+    def test_arabic_and_stays_apart_from_latin_words(self):
+        from dlux.translations.strings.ar import STRINGS
+
+        joined = [
+            f'{key}: {match.group(0)!r}'
+            for key, text in STRINGS.items() if isinstance(text, str)
+            for match in re.finditer(r'(?<![؀-ۿ])و[A-Za-z]', text)
+        ]
+        self.assertEqual(joined, [], 'put a space after و before a Latin word, or RTL display reorders it')

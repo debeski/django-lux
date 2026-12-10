@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from . import RETRY_DELAYS, automatic_model_allowed, config
+from . import RETRY_DELAYS, automatic_model_allowed, config, runnable
 from .client import service_health
 from .service import schedule
 
@@ -18,7 +18,7 @@ LOCK_KEY = 'dlux:ocr:background:lock'
 
 def tick():
     options = config()
-    if not options['enabled'] or not options['background_enabled']:
+    if not runnable(options) or not options['background_enabled']:
         return {'state': 'disabled', 'queued': 0}
     token = uuid4().hex
     if not cache.add(LOCK_KEY, token, 120):

@@ -280,7 +280,10 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 - `/sys/reset_password/<int:pk>/` requires `auth.change_user` and the same
   staff, scope, superuser and rank checks as the user-management modals
   (`can_modify_target_user`). A new password equal to the target's current one is
-  refused.
+  refused, and so is one the password validators reject (including the configured
+  strong-password rules). A refusal changes nothing, reopens the Reset Password
+  dialog on the users page with the errors and sends an error notification; the
+  submitted password is never kept. A successful reset sends a success notification.
 - `/accounts/profile/` offers `sign_out_other_sessions` only on the user's own
   password-change form, and only while `prevent_multiple_active_sessions` is off.
   When ticked, a successful change keeps the current browser, deletes every other

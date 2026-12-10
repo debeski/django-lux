@@ -96,9 +96,12 @@
                             {% include 'dlux/notifications/main.html' %}
                         </div>
                     {% elif action.kind == 'weather' %}
+                        {% weather_widget variant="action" as weather_action_html %}
+                        {% if weather_action_html %}
                         <div class="titlebar__action-slot" data-titlebar-action-key="{{ action.key }}" data-titlebar-action-scope="{{ action.scope|default:'shared' }}">
-                            {% weather_widget variant="action" %}
+                            {{ weather_action_html }}
                         </div>
+                        {% endif %}
                     {% elif action.kind == 'logout' %}
                         <form method="POST" action="{{ action.url }}" class="titlebar__action-form" data-titlebar-action-key="{{ action.key }}" data-titlebar-action-scope="{{ action.scope|default:'shared' }}">
                             {% csrf_token %}

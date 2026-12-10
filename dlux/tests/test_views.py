@@ -2239,6 +2239,89 @@ class SecurityHardeningViewTests(TestCase):
         self.assertEqual(self.regular_user.password, original_password_hash)
         self.assertTrue(self.regular_user.check_password('regularpass123'))
 
+    def test_reset_password_success_notifies(self):
+        self.client.login(username='root', password='rootpass123')
+
+        response = self.client.post(
+            reverse('reset_password', args=[self.regular_user.pk]),
+            {
+                'reset_password-username': self.regular_user.username,
+                'reset_password-new_password1': 'ResetPass456!',
+                'reset_password-new_password2': 'ResetPass456!',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.regular_user.refresh_from_db()
+        self.assertTrue(self.regular_user.check_password('ResetPass456!'))
+        notification = apps.get_model('dlux', 'DluxNotification').objects.get(action='user_password_reset')
+        self.assertEqual(notification.metadata['message_key'], 'msg_user_password_reset')
+        self.assertNotIn('dlux_reset_password_errors', self.client.session)
+
+    @override_settings(
+        AUTH_PASSWORD_VALIDATORS=[{'NAME': 'dlux.auth.password_validation.DluxStrongPasswordValidator'}],
+    )
+    def test_reset_password_too_short_reopens_dialog_with_error(self):
+        from django.contrib.auth.password_validation import get_default_password_validators
+
+        get_default_password_validators.cache_clear()
+        self.addCleanup(get_default_password_validators.cache_clear)
+        settings_obj = SystemSettings.load()
+        settings_obj.auth_config = {
+            **(settings_obj.auth_config or {}),
+            'enforce_strong_passwords': True,
+            'strong_password_min_length': 12,
+        }
+        settings_obj.save()
+        cache.clear()
+        self.client.login(username='root', password='rootpass123')
+        original_password_hash = self.regular_user.password
+
+        response = self.client.post(
+            reverse('reset_password', args=[self.regular_user.pk]),
+            {
+                'reset_password-username': self.regular_user.username,
+                'reset_password-new_password1': 'Ab1!cdef',
+                'reset_password-new_password2': 'Ab1!cdef',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.password, original_password_hash)
+        notification = apps.get_model('dlux', 'DluxNotification').objects.get(action='user_password_reset_invalid')
+        self.assertEqual(notification.metadata['message_key'], 'err_user_password_reset_invalid')
+        stored = self.client.session['dlux_reset_password_errors']
+        self.assertEqual(stored['pk'], self.regular_user.pk)
+        self.assertNotIn('Ab1!cdef', json.dumps(stored))
+
+        page = self.client.get(reverse('manage_users'))
+
+        self.assertEqual(page.status_code, 200)
+        reset_url = reverse('reset_password', args=[self.regular_user.pk])
+        self.assertEqual(page.context['reset_password_open_url'], reset_url)
+        self.assertContains(page, 'data-dlux-open-on-load="true"')
+        self.assertContains(page, f'action="{reset_url}"')
+        self.assertContains(page, 'At least 12 characters')
+        self.assertContains(page, f'value="{self.regular_user.username}"')
+        self.assertNotContains(page, 'Ab1!cdef')
+        self.assertNotIn('dlux_reset_password_errors', self.client.session)
+
+        again = self.client.get(reverse('manage_users'))
+        self.assertNotContains(again, 'data-dlux-open-on-load="true"')
+
+    def test_reset_password_errors_for_an_unmanageable_user_are_dropped(self):
+        self.client.login(username='root', password='rootpass123')
+        session = self.client.session
+        session['dlux_reset_password_errors'] = {'pk': 999999, 'errors': {'new_password2': ['x']}}
+        session.save()
+
+        page = self.client.get(reverse('manage_users'))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn('reset_password_open_url', page.context)
+        self.assertNotContains(page, 'data-dlux-open-on-load="true"')
+
     def test_manage_sections_requires_sections_view_permission(self):
         self.client.login(username='regular', password='regularpass123')
 
@@ -2853,6 +2936,29 @@ class TwoFactorSecurityViewTests(TestCase):
         session['pre_2fa_user_id'] = self.user.pk
         session.save()
 
+    def _offer_email_2fa(self):
+        offered = patch('dlux.views.twofa.get_2fa_config', return_value={'email': True, 'phone': False, 'totp': True})
+        offered.start()
+        self.addCleanup(offered.stop)
+
+    def test_email_2fa_is_offered_only_when_switched_on_and_mail_is_ready(self):
+        from dlux.views.twofa import get_2fa_config
+
+        for switch, mail, expected in ((False, True, False), (True, False, False), (True, True, True)):
+            with self.subTest(switch=switch, mail=mail), \
+                 patch('dlux.views.twofa.get_system_config', return_value={'email_2fa': switch}), \
+                 patch('dlux.views.twofa.get_email_service_status', return_value={'available': mail}):
+                self.assertEqual(get_2fa_config()['email'], expected)
+
+    def test_enable_2fa_refuses_a_method_that_is_not_offered(self):
+        self.user.profile.is_email_2fa_enabled = False
+        self.user.profile.save(update_fields=['is_email_2fa_enabled'])
+        with patch('dlux.views.twofa.get_2fa_config', return_value={'email': False, 'phone': False, 'totp': True}), \
+             patch('dlux.views.twofa.send_otp') as send:
+            response = self.client.post(reverse('enable_2fa'), {'method': 'email', 'email': 'twofa@example.com'})
+        self.assertEqual(response.status_code, 403)
+        send.assert_not_called()
+
     def test_two_factor_mutation_endpoints_reject_get_requests(self):
         before_secret = self.user.profile.totp_secret
         before_codes = list(self.user.profile.backup_codes or [])
@@ -3130,6 +3236,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertEqual(normalize_auth_config({})['email_code_lifetime_minutes'], 5)
 
     def test_enable_email_2fa_sends_to_confirmed_email_and_updates_after_verify(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.email_verified_at = None
         self.user.profile.save(update_fields=['is_email_2fa_enabled', 'email_verified_at'])
@@ -3171,6 +3278,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertIsNotNone(self.user.profile.email_verified_at)
 
     def test_enable_email_2fa_rejects_invalid_confirmed_email_before_send(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.save(update_fields=['is_email_2fa_enabled'])
 
@@ -3185,6 +3293,7 @@ class TwoFactorSecurityViewTests(TestCase):
         mocked_mail.assert_not_called()
 
     def test_enable_email_2fa_send_cooldown_is_per_confirmed_email(self):
+        self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
         self.user.profile.save(update_fields=['is_email_2fa_enabled'])
 
