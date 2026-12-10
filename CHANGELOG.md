@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.1b1
 
 - **Admin Password Reset Reports Its Outcome**: `reset_password` (`dlux/views/users.py`) redirected to the users list whether or not `ResetPasswordForm` was valid, so a password the validators refused (for example under the strong-password minimum length) looked saved but was not changed, and a real change was silent too. The Reset Password dialog (`manage_users.js`) now submits in the background and is validated in place: a refusal answers `400` with the form re-rendered from `dlux/users/_reset_password_form.html` (errors shown, passwords not sent back), a success answers `{"ok": true}` with `notify.success` (`msg_user_password_reset`) and reloads. A plain POST redirects with `notify.error` (`err_user_password_reset_invalid`) or `notify.success`. Found on a 1.17.1 deployment.
 - **OCR Only Where It Can Run**: `dlux.ocr.engine_installed()` (the `indra_ocr` and `onnxruntime` modules of the `ocr` extra), `available()` (engine in this image, or a non-default `service_url`) and `runnable()` (switched on and available). Without the engine, System Settings disables Enable OCR with `ocr_engine_missing` and keeps the stored value; scheduling, automatic and background reads, the viewer's text panel and Run OCR use `runnable()`, and a run request answers `409`.

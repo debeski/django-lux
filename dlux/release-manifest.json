@@ -1,19 +1,17 @@
 {
   "schema_version": 2,
-  "version": "1.18.0",
+  "version": "1.18.1b1",
   "display": {
-    "summary": "Public sign-in. Public users can sign up and sign in with an emailed 6-digit code and no password, and with Google or Apple. Consent is recorded on every sign-up path, terms and privacy pages can be pasted into System Settings, and a public_user_activated signal tells projects when a public user becomes active. Emailed-code lifetime, tries and resend wait are System Settings shared with 2FA, and the verification link can be resent. Google and Apple sign-in need Composer 1.12.4 or later; without it their buttons and switches stay hidden or disabled. Celery is gone: no compatibility layer and no CELERY_BEAT_SCHEDULE from dlux_settings(), and the docker-socket-proxy is no longer tolerated. Python 3.11 is no longer supported. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release with two additive migrations.",
+    "summary": "Fixes only. An admin's Reset Password now says whether it worked: a password the rules refuse keeps the dialog open with the reason under the field instead of looking saved, and a change shows a success notification. Password errors are visible under the show/hide toggle everywhere, and the first click on Submit after a password field is no longer lost. Features the stack cannot run are offered no more: OCR needs the OCR engine in the image (or OCR served elsewhere), weather needs the Composer relay's weather operations, and email 2FA needs mail that can be sent; their switches are disabled with a note and stored settings are kept. Arabic messages keep و apart from English words. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "Passwordless sign-up and sign-in with an emailed 6-digit code; the verification link and the code can be resent.",
-      "Sign in with Google and Apple, through the Composer relay (Composer 1.12.4 or later).",
-      "Consent recorded on every sign-up path; pasted terms and privacy pages; public_user_activated signal.",
-      "Emailed-code lifetime, tries and resend wait are System Settings, shared with 2FA.",
-      "Celery compatibility layer removed; a leftover docker-socket-proxy is no longer tolerated.",
-      "Python 3.11 is no longer supported; Python 3.12 to 3.14.",
+      "Reset Password shows a refusal in the dialog and a success notification; it no longer looks saved when it was not.",
+      "Password errors show under the show/hide toggle; the first Submit click after a password field is kept.",
+      "OCR, weather and email 2FA are offered only where the stack can run them; switches are disabled with a note, settings kept.",
+      "Arabic messages keep و apart from English words.",
       "Pairs with Composer 1.12.4.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.0"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.1b1"
   },
   "requires": {
     "updater_schema": ">=1",
