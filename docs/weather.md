@@ -122,8 +122,8 @@ to change in `compose.yml`.
 Weather is offered only when the agent offers both operations. Otherwise the Weather
 switch in System Settings is disabled with a note, the widget and titlebar action are
 not shown, and the weather endpoints answer `404`; the stored settings are kept. The
-operations are built in, so `composer relay approve` and a redeploy bring them back
-if they were left unapproved. Under `DEBUG` (a development server with no task
+operations are built into Composer and need no approval, so this means the agent is not
+answering or predates them: `./start.sh self update` and `./start.sh agent update`. Under `DEBUG` (a development server with no task
 worker) weather is always offered and web makes the calls itself, which works where
 your machine can reach the internet. Keep `web` and `worker` off `egress`
 ([Outbound Requests](outbound-requests.md)).

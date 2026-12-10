@@ -752,4 +752,4 @@ class WeatherRelayMissingTests(TestCase):
         field = form.fields['weather_enabled']
         self.assertTrue(field.disabled)
         self.assertTrue(form.initial['weather_enabled'])
-        self.assertIn('composer relay approve', str(field.help_text))
+        self.assertIn('agent update', str(field.help_text))

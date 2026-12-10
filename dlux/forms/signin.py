@@ -65,8 +65,8 @@ def configure_signin_fields(form, strings):
             field.disabled = True
             field.help_text = strings.get(
                 'signin_relay_missing',
-                'Unavailable: the Composer relay does not offer this sign-in. It needs Composer 1.12.4 '
-                'or later with the sign-in operations approved.')
+                'Unavailable: the Composer agent is not answering or does not offer this sign-in. '
+                'It needs Composer 1.12.4 or later.')
     if config['google']['encrypted_client_secret']:
         form.fields['signin_google_client_secret'].help_text = strings.get(
             'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')

@@ -65,8 +65,8 @@ def configure_weather_fields(form, strings):
         form.fields['weather_enabled'].disabled = True
         form.fields['weather_enabled'].help_text = strings.get(
             'weather_relay_missing',
-            'Unavailable: the Composer relay does not offer the weather operations. Approve them with '
-            '`composer relay approve` and redeploy.')
+            'Unavailable: the Composer agent is not answering or does not offer the weather operations. '
+            'Update it with `./start.sh self update` and `./start.sh agent update`.')
 
 
 def weather_settings_layout(form, strings):
