@@ -2037,6 +2037,8 @@ STRINGS = {
     # Messages
     'msg_password_changed': 'تم تغيير كلمة المرور بنجاح!',
     'msg_password_changed_sessions_ended': 'تم تغيير كلمة المرور وتسجيل الخروج من جميع الأجهزة الأخرى.',
+    'msg_user_password_reset': 'تم تغيير كلمة مرور المستخدم.',
+    'err_user_password_reset_invalid': 'لم يتم تغيير كلمة المرور. صحّح الحقول المحددة ثم حاول مرة أخرى.',
     'force_password_change_required': 'يجب تغيير كلمة المرور قبل المتابعة.',
     'force_password_change_required_detail': 'تم تفعيل هذا المتطلب عند إنشاء حسابك.',
     'err_password_unchanged': 'يجب أن تكون كلمة المرور الجديدة مختلفة عن كلمة المرور الحالية.',

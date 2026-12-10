@@ -2239,6 +2239,89 @@ class SecurityHardeningViewTests(TestCase):
         self.assertEqual(self.regular_user.password, original_password_hash)
         self.assertTrue(self.regular_user.check_password('regularpass123'))
 
+    def test_reset_password_success_notifies(self):
+        self.client.login(username='root', password='rootpass123')
+
+        response = self.client.post(
+            reverse('reset_password', args=[self.regular_user.pk]),
+            {
+                'reset_password-username': self.regular_user.username,
+                'reset_password-new_password1': 'ResetPass456!',
+                'reset_password-new_password2': 'ResetPass456!',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.regular_user.refresh_from_db()
+        self.assertTrue(self.regular_user.check_password('ResetPass456!'))
+        notification = apps.get_model('dlux', 'DluxNotification').objects.get(action='user_password_reset')
+        self.assertEqual(notification.metadata['message_key'], 'msg_user_password_reset')
+        self.assertNotIn('dlux_reset_password_errors', self.client.session)
+
+    @override_settings(
+        AUTH_PASSWORD_VALIDATORS=[{'NAME': 'dlux.auth.password_validation.DluxStrongPasswordValidator'}],
+    )
+    def test_reset_password_too_short_reopens_dialog_with_error(self):
+        from django.contrib.auth.password_validation import get_default_password_validators
+
+        get_default_password_validators.cache_clear()
+        self.addCleanup(get_default_password_validators.cache_clear)
+        settings_obj = SystemSettings.load()
+        settings_obj.auth_config = {
+            **(settings_obj.auth_config or {}),
+            'enforce_strong_passwords': True,
+            'strong_password_min_length': 12,
+        }
+        settings_obj.save()
+        cache.clear()
+        self.client.login(username='root', password='rootpass123')
+        original_password_hash = self.regular_user.password
+
+        response = self.client.post(
+            reverse('reset_password', args=[self.regular_user.pk]),
+            {
+                'reset_password-username': self.regular_user.username,
+                'reset_password-new_password1': 'Ab1!cdef',
+                'reset_password-new_password2': 'Ab1!cdef',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.password, original_password_hash)
+        notification = apps.get_model('dlux', 'DluxNotification').objects.get(action='user_password_reset_invalid')
+        self.assertEqual(notification.metadata['message_key'], 'err_user_password_reset_invalid')
+        stored = self.client.session['dlux_reset_password_errors']
+        self.assertEqual(stored['pk'], self.regular_user.pk)
+        self.assertNotIn('Ab1!cdef', json.dumps(stored))
+
+        page = self.client.get(reverse('manage_users'))
+
+        self.assertEqual(page.status_code, 200)
+        reset_url = reverse('reset_password', args=[self.regular_user.pk])
+        self.assertEqual(page.context['reset_password_open_url'], reset_url)
+        self.assertContains(page, 'data-dlux-open-on-load="true"')
+        self.assertContains(page, f'action="{reset_url}"')
+        self.assertContains(page, 'At least 12 characters')
+        self.assertContains(page, f'value="{self.regular_user.username}"')
+        self.assertNotContains(page, 'Ab1!cdef')
+        self.assertNotIn('dlux_reset_password_errors', self.client.session)
+
+        again = self.client.get(reverse('manage_users'))
+        self.assertNotContains(again, 'data-dlux-open-on-load="true"')
+
+    def test_reset_password_errors_for_an_unmanageable_user_are_dropped(self):
+        self.client.login(username='root', password='rootpass123')
+        session = self.client.session
+        session['dlux_reset_password_errors'] = {'pk': 999999, 'errors': {'new_password2': ['x']}}
+        session.save()
+
+        page = self.client.get(reverse('manage_users'))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn('reset_password_open_url', page.context)
+        self.assertNotContains(page, 'data-dlux-open-on-load="true"')
+
     def test_manage_sections_requires_sections_view_permission(self):
         self.client.login(username='regular', password='regularpass123')
 

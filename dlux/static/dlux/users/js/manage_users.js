@@ -1,4 +1,16 @@
 document.addEventListener('DOMContentLoaded', function() {
+    const resetPasswordModal = document.getElementById('resetPasswordModal');
+    if (resetPasswordModal && resetPasswordModal.dataset.dluxOpenOnLoad === 'true' && window.bootstrap?.Modal) {
+        resetPasswordModal.addEventListener('shown.bs.modal', function focusInvalidField() {
+            resetPasswordModal.removeEventListener('shown.bs.modal', focusInvalidField);
+            const target = resetPasswordModal.querySelector('.is-invalid, [aria-invalid="true"]')
+                || resetPasswordModal.querySelector('input[type="password"]');
+            if (target && typeof target.focus === 'function') {
+                target.focus();
+            }
+        });
+        window.bootstrap.Modal.getOrCreateInstance(resetPasswordModal).show();
+    }
 
 
     document.addEventListener('dlux:reset-password', function(e) {
@@ -12,6 +24,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (modalEl && form) {
             const usernameInput = form.querySelector('input[name$="username"]');
+            if (form.getAttribute('action') !== eventData.url) {
+                clearResetPasswordErrors(form);
+            }
             form.action = eventData.url;
             if (usernameInput && eventData.username) {
                 usernameInput.value = eventData.username;
@@ -304,5 +319,18 @@ function performScopeToggle(url, csrfToken, checkbox, targetState) {
         console.error('Error:', err);
         alert('حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.');
         checkbox.checked = !targetState; // Revert
+    });
+}
+
+function clearResetPasswordErrors(form) {
+    form.querySelectorAll('.is-invalid').forEach(function (field) {
+        field.classList.remove('is-invalid');
+        field.removeAttribute('aria-invalid');
+    });
+    form.querySelectorAll('.invalid-feedback, .alert-danger').forEach(function (node) {
+        node.remove();
+    });
+    form.querySelectorAll('input[type="password"]').forEach(function (field) {
+        field.value = '';
     });
 }

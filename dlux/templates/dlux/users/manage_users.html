@@ -68,7 +68,7 @@
     </form>
 
     <!-- Reset Password Modal -->
-    <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
+    <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true"{% if reset_password_open_url %} data-dlux-open-on-load="true"{% endif %}>
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
@@ -78,7 +78,7 @@
                 <div class="modal-body dlux-form">
                     {% if form_reset %}
                     <!-- Action will be set via JS -->
-                    <form method="post" id="resetPasswordForm" action="" class="dlux-form">
+                    <form method="post" id="resetPasswordForm" action="{{ reset_password_open_url|default:'' }}" class="dlux-form">
                         {% csrf_token %}
                         {% crispy form_reset %}
                     </form>

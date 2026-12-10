@@ -2040,6 +2040,8 @@ STRINGS = {
     # Messages
     'msg_password_changed': 'Password changed successfully!',
     'msg_password_changed_sessions_ended': 'Password changed and all other signed-in devices were signed out.',
+    'msg_user_password_reset': "The user's password was changed.",
+    'err_user_password_reset_invalid': 'The password was not changed. Fix the highlighted fields and try again.',
     'force_password_change_required': 'You must change your password before continuing.',
     'force_password_change_required_detail': 'This requirement was enabled when your account was created.',
     'err_password_unchanged': 'New password must be different from the current password.',
