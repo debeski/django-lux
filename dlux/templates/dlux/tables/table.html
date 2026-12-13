@@ -7,12 +7,6 @@
     data-dlux-table-resizable="{% if table.dlux_resizable_columns %}true{% else %}false{% endif %}"
     {% if table.dlux_density_locked %}data-dlux-table-density-locked="true"{% endif %}
 >
-    {% if table.dlux_user_columns_url %}
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-personal-columns-launch="{{ table.dlux_user_columns_key }}" data-dynamic-modal="{{ table.dlux_user_columns_url }}" data-modal-title="{{ DLUX_STRINGS.personal_columns_title }}"
-                aria-label="{{ DLUX_STRINGS.personal_columns_title }}: {{ table.dlux_user_columns_label }}" data-dlux-tooltip="{{ DLUX_STRINGS.personal_columns_title }}: {{ table.dlux_user_columns_label }}">
-            <i class="bi bi-layout-three-columns" aria-hidden="true"></i>
-        </button>
-    {% endif %}
     <div class="dlux-table-scroll">
         <table {{ table.attrs.as_html }}>
             <colgroup>
@@ -160,6 +154,7 @@
                 <span>{{ DLUX_STRINGS.table_of_label|default:"of" }}</span>
                 <strong>{{ table.paginator.num_pages }}</strong>
             </div>
+            {% if table.dlux_user_columns_url %}{% include "dlux/tables/_columns_launch.html" %}{% endif %}
         </div>
 
         {% if table.paginator.num_pages > 1 %}
@@ -222,5 +217,7 @@
         </div>
         {% endif %}
     </div>
+    {% elif table.dlux_user_columns_url %}
+    <div class="dlux-table-tools" data-dlux-table-tools>{% include "dlux/tables/_columns_launch.html" %}</div>
     {% endif %}
 </div>

@@ -196,6 +196,54 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         html = render_to_string('dlux/tables/table.html', {'table': table, 'DLUX_STRINGS': get_strings('en')})
         self.assertIn('data-modal-title="Arrange columns"', html)
 
+    def _render(self, table):
+        from django.template.loader import render_to_string
+        from dlux.translations import get_strings
+
+        return render_to_string('dlux/tables/table.html', {'table': table, 'DLUX_STRINGS': get_strings('en')})
+
+    def test_the_launcher_starts_in_a_paginated_table_footer(self):
+        request = self.factory.get('/')
+        request.user = self.user
+        request.session = {}
+        table = ColumnFixtureTable([{'first_name': 'Ada', 'username': 'ada', 'email': 'ada@example.test'}], request=request)
+        table.paginate(page=1, per_page=10)
+        html = self._render(table)
+
+        meta = html.index('class="dlux-table-footer-meta"')
+        self.assertEqual(html.count('data-personal-columns-launch'), 1)
+        self.assertGreater(html.index('data-personal-columns-launch'), meta)
+        self.assertGreater(html.index('data-personal-columns-launch'), html.index('</table>'))
+        self.assertNotIn('data-dlux-table-tools', html)
+
+    def test_a_table_without_a_footer_keeps_the_launcher_in_a_tools_bar(self):
+        html = self._render(self.table())
+
+        self.assertEqual(html.count('data-personal-columns-launch'), 1)
+        self.assertIn('class="dlux-table-tools" data-dlux-table-tools', html)
+        self.assertNotIn('dlux-table-footer', html)
+        self.assertGreater(html.index('data-personal-columns-launch'), html.index('</table>'))
+
+    def test_without_layouts_there_is_no_launcher_footer(self):
+        self.configure({'hidden': ['email'], 'user_columns': False})
+        html = self._render(self.table())
+
+        self.assertNotIn('data-personal-columns-launch', html)
+        self.assertNotIn('data-dlux-table-tools', html)
+
+    def test_without_a_ribbon_the_launcher_never_moves_into_a_column_header(self):
+        from pathlib import Path
+
+        js = (Path(__file__).resolve().parents[1] / 'static/dlux/personal_columns/js/main.js').read_text(encoding='utf-8')
+        self.assertNotIn('dlux-table-head-content', js)
+        self.assertIn('if (!ribbon) return;', js)
+
+    def test_launchers_from_any_loader_are_placed(self):
+        from pathlib import Path
+
+        js = (Path(__file__).resolve().parents[1] / 'static/dlux/personal_columns/js/main.js').read_text(encoding='utf-8')
+        self.assertIn("window.DluxDom?.onAdded('[data-personal-columns-launch]', place);", js)
+
     def test_dialog_toggles_visibility_with_eyes_not_an_inspector(self):
         html = json.loads(self.send(method='GET').content)['html']
         self.assertIn('data-show="Show column"', html)

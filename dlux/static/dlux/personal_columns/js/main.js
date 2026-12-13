@@ -84,26 +84,30 @@
         });
         paint();
     }
+    function place(button) {
+        if (button.dataset.placed) return;
+        const table = button.closest('.dlux-table-shell');
+        if (!table) return;
+        const area = table.closest('.modal') || table.closest('main') || document;
+        const ribbon = [...area.querySelectorAll('.dlux-ribbon-header')]
+            .filter(node => node.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+        button.dataset.placed = 'true';
+        // Without a ribbon the button stays in the table's footer, where the template put it.
+        if (!ribbon) return;
+        let host = ribbon.querySelector('.dlux-ribbon-actions');
+        if (!host) {
+            host = document.createElement('div');host.className = 'dlux-ribbon-actions';ribbon.appendChild(host);
+        }
+        host.appendChild(button);
+        table.querySelector(':scope > [data-dlux-table-tools]')?.remove();
+    }
     function boot(scope) {
         (scope || document).querySelectorAll('[data-personal-columns]').forEach(init);
-        (scope || document).querySelectorAll('[data-personal-columns-launch]').forEach(button => {
-            if (button.dataset.placed) return;
-            const table = button.closest('.dlux-table-shell');
-            if (!table) return;
-            const area = table.closest('.modal') || table.closest('main') || document;
-            const ribbon = [...area.querySelectorAll('.dlux-ribbon-header')]
-                .filter(node => node.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
-            let host = ribbon?.querySelector('.dlux-ribbon-actions');
-            if (ribbon && !host) {
-                host = document.createElement('div');host.className = 'dlux-ribbon-actions';ribbon.appendChild(host);
-            }
-            host ||= table.querySelector('.dlux-table-footer-meta') || table.querySelector('.dlux-table-head-content');
-            if (!host) return;
-            button.dataset.placed = 'true';
-            host.appendChild(button);
-        });
+        (scope || document).querySelectorAll('[data-personal-columns-launch]').forEach(place);
     }
     document.addEventListener('dlux:modal-content-loaded', event => boot(event.target));
+    // Tables that arrive through other loaders (the groups manager, swapped list bodies) are placed too.
+    window.DluxDom?.onAdded('[data-personal-columns-launch]', place);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot(document));
     else boot(document);
 }());
