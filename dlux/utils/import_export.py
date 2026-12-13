@@ -422,6 +422,7 @@ def apply_system_settings_import(
     commit=True,
     preserve_email_secret=False,
     replace_groups=False,
+    keep_email_verification=False,
 ):
     """Apply supplied keys as a patch; complete forms/snapshot restores may replace groups."""
     raw_settings = payload.get('settings') if isinstance(payload, dict) and payload.get('format') == SYSTEM_SETTINGS_EXPORT_FORMAT else payload
@@ -475,6 +476,11 @@ def apply_system_settings_import(
                 source.pop('encrypted_password', None)
             else:
                 source.setdefault('encrypted_password', existing.get('encrypted_password', ''))
+            if keep_email_verification and isinstance(raw_email_config, dict):
+                # The settings form packs verification from the stored row, so it
+                # is this host's own test result; a file import never carries one.
+                for key in ('verified', 'verified_at', 'verified_fingerprint'):
+                    source[key] = raw_email_config.get(key, '')
             email_config = normalize_email_config(source)
             if email_config.get('secret_storage') == 'encrypted_db' and not email_config.get('encrypted_password'):
                 email_config['password_configured'] = False

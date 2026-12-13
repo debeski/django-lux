@@ -171,6 +171,9 @@ def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *,
         f"<div class='dlux-settings-toggle-field__content flex-grow-1'>"
         f"<div class='dlux-settings-toggle-field__label fw-semibold'>{label}</div>"
         f"{help_html}"
+        # Built before validation, so the errors are read when crispy renders.
+        f"{{% for error in form.{field_name}.errors %}}"
+        f"<div class='invalid-feedback d-block'>{{{{ error }}}}</div>{{% endfor %}}"
         f"</div>"
         f"<div class='dlux-settings-toggle-field__control form-switch'>"
         f"<input class='form-check-input dlux-settings-toggle-field__input' type='checkbox' id='{conditional_escape(bound_field.auto_id)}' "
