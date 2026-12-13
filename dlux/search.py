@@ -153,6 +153,7 @@ def _component_index(lang_code):
     if options_url:
         options_group = strings.get('search_group_options', 'Options')
         visible_slugs = _visible_option_slugs(config)
+        staff_slugs = _staff_only_option_slugs(config)
         for slug, label_key, fallback, icon, keywords in OPTIONS_CARDS:
             # A card this configuration does not render must not be offered:
             # its deep link would land on Options and highlight nothing.
@@ -166,7 +167,7 @@ def _component_index(lang_code):
                 'url': f'{options_url}#dlux-option-{slug}',
                 'mode': 'link',
                 'keywords': ' '.join(keywords),
-                '_vis': ('authenticated', ()),
+                '_vis': ('staff' if slug in staff_slugs else 'authenticated', ()),
             })
 
     return entries
@@ -218,6 +219,15 @@ def _app_card_entries(request, lang_code):
             '_vis': ('authenticated', ()),
         })
     return entries
+
+
+def _staff_only_option_slugs(config):
+    """Options cards rendered only for staff: the sidebar's, while only staff see it."""
+    from .system.constants import SIDEBAR_AUDIENCE_STAFF
+    from .utils import normalize_sidebar_behavior
+
+    sidebar = normalize_sidebar_behavior(config.get('sidebar', {}) or {})
+    return {'sidebar-density'} if sidebar.get('audience') == SIDEBAR_AUDIENCE_STAFF else set()
 
 
 def _visible_option_slugs(config):
@@ -296,6 +306,9 @@ def _entry_visible(entry, user):
         return bool(user and getattr(user, 'is_superuser', False))
     if kind == 'authenticated':
         return bool(user and getattr(user, 'is_authenticated', False))
+    if kind == 'staff':
+        from .utils.authorization import user_matches_permission_token
+        return user_matches_permission_token(user, 'is_staff') or user_matches_permission_token(user, 'is_superuser')
     if kind == 'permissions':
         from .discovery import _user_has_sidebar_permission
         return _user_has_sidebar_permission(user, list(payload))

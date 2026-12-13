@@ -700,6 +700,10 @@ class LayoutMixin:
                             f"data-sections-manager-available=\"{'true' if self.sidebar_sections_manager_available else 'false'}\"></div>"
                         ),
                         Row(
+                            Div(Field('sidebar_audience'), css_class='col-lg-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
                             build_settings_toggle_field(self, 'sidebar_enable_reorder', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'sidebar_enable_toolbar', css_class='col-lg-6'),
                             css_class='g-3 mb-3',

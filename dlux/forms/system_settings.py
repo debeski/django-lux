@@ -91,6 +91,9 @@ from ..system.constants import (
     SIDEBAR_COLLAPSE_MODE_CHOICES,
     SIDEBAR_TOGGLE_DIRECTIONAL_ICONS,
     SIDEBAR_TOGGLE_ICON_MAX_LENGTH,
+    SIDEBAR_AUDIENCE_EVERYONE,
+    SIDEBAR_AUDIENCE_STAFF,
+    SIDEBAR_AUDIENCE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_CHOICES,
     SIDEBAR_DENSITY_VALUES,
@@ -619,6 +622,11 @@ class SystemSettingsForm(
         required=False,
         choices=SIDEBAR_COLLAPSE_MODE_CHOICES,
         initial=DEFAULT_SIDEBAR_COLLAPSE_MODE,
+    )
+    sidebar_audience = forms.ChoiceField(
+        required=False,
+        choices=[(value, value) for value in SIDEBAR_AUDIENCE_VALUES],
+        initial=SIDEBAR_AUDIENCE_EVERYONE,
     )
     sidebar_toggle_icon = forms.CharField(
         required=False,
@@ -1601,6 +1609,16 @@ class SystemSettingsForm(
         self.fields['sidebar_allow_user_density'].help_text = s.get(
             'help_sys_sidebar_allow_user_density',
             'Allow users to change sidebar density from the sidebar toolbar at runtime.',
+        )
+        self.fields['sidebar_audience'].label = s.get('form_sys_sidebar_audience', 'Show the sidebar to')
+        self.fields['sidebar_audience'].help_text = s.get(
+            'help_sys_sidebar_audience',
+            'Everyone, or only staff and superusers. Standard users without it still reach their pages '
+            'through links, dashboards and search.',
+        )
+        self.fields['sidebar_audience'].choices = (
+            (SIDEBAR_AUDIENCE_EVERYONE, s.get('sidebar_audience_everyone', 'Everyone')),
+            (SIDEBAR_AUDIENCE_STAFF, s.get('sidebar_audience_staff', 'Staff only')),
         )
         self.fields['sidebar_collapse_mode'].label = s.get('form_sys_sidebar_collapse_mode', 'Desktop collapse mode')
         self.fields['sidebar_collapse_mode'].help_text = s.get(
@@ -2711,6 +2729,22 @@ class SystemSettingsForm(
             ),
         )
         _bind_choice_selector_widget(
+            self.fields['sidebar_audience'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    SIDEBAR_AUDIENCE_EVERYONE: {
+                        'icon': 'bi-people',
+                        'description': s.get('sidebar_audience_everyone_desc', 'Every signed-in user, and public page visitors when the public page shows it.'),
+                    },
+                    SIDEBAR_AUDIENCE_STAFF: {
+                        'icon': 'bi-person-badge',
+                        'description': s.get('sidebar_audience_staff_desc', 'Staff and superusers. Standard users work without it.'),
+                    },
+                },
+            ),
+        )
+        _bind_choice_selector_widget(
             self.fields['sidebar_collapse_mode'],
             DluxChoiceSelectorWidget(
                 variant='toggle',
@@ -3391,6 +3425,7 @@ class SystemSettingsForm(
         self.initial['sidebar_density'] = initial_sidebar_config.get('density', DEFAULT_SIDEBAR_DENSITY)
         self.initial['sidebar_allow_user_density'] = bool(initial_sidebar_config.get('allow_user_density', True))
         self.initial['sidebar_collapse_mode'] = initial_sidebar_config.get('collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
+        self.initial['sidebar_audience'] = initial_sidebar_config.get('audience', SIDEBAR_AUDIENCE_EVERYONE)
         self.initial['sidebar_toggle_icon'] = normalize_sidebar_toggle_icon(
             initial_sidebar_config.get('toggle_icon')
         )
@@ -4178,6 +4213,7 @@ class SystemSettingsForm(
             cleaned['sidebar_density'] = sidebar.get('density', DEFAULT_SIDEBAR_DENSITY)
             cleaned['sidebar_allow_user_density'] = bool(sidebar.get('allow_user_density', True))
             cleaned['sidebar_collapse_mode'] = sidebar.get('collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
+            cleaned['sidebar_audience'] = sidebar.get('audience', SIDEBAR_AUDIENCE_EVERYONE)
             cleaned['sidebar_toggle_icon'] = sidebar.get('toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON)
 
         navbar = imported.get('navbar_config')
@@ -4444,6 +4480,7 @@ class SystemSettingsForm(
                 sidebar['density'] = cleaned.get('sidebar_density', DEFAULT_SIDEBAR_DENSITY)
                 sidebar['allow_user_density'] = bool(cleaned.get('sidebar_allow_user_density', True))
                 sidebar['collapse_mode'] = cleaned.get('sidebar_collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
+                sidebar['audience'] = cleaned.get('sidebar_audience') or SIDEBAR_AUDIENCE_EVERYONE
                 sidebar['toggle_icon'] = cleaned.get('sidebar_toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON)
             if sidebar['enabled'] and not _system_settings_sidebar_tools_available(cleaned):
                 sidebar['show_toolbar'] = False
@@ -4462,6 +4499,7 @@ class SystemSettingsForm(
             cleaned['sidebar_density'] = sidebar.get('density', DEFAULT_SIDEBAR_DENSITY)
             cleaned['sidebar_allow_user_density'] = bool(sidebar.get('allow_user_density', True))
             cleaned['sidebar_collapse_mode'] = sidebar.get('collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
+            cleaned['sidebar_audience'] = sidebar.get('audience', SIDEBAR_AUDIENCE_EVERYONE)
             cleaned['sidebar_toggle_icon'] = sidebar.get('toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON)
         navbar = cleaned.get('navbar_config')
         if isinstance(navbar, dict):

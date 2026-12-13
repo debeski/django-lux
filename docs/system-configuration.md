@@ -441,6 +441,17 @@ visibility is permission-aware; a page does not become available merely because 
 appears in the tree. User reordering, if allowed, is a personal layer on top of the
 saved system tree.
 
+### Sidebar audience
+
+While the sidebar is on, **Show the sidebar to** (`sidebar_config.audience`, in
+step 7, **Sidebar**) chooses who sees it: `everyone` (the default) or `staff`, which
+draws it only for staff and superusers. For everyone else the page renders as if
+the sidebar were switched off: no sidebar, no sidebar toolbar, no Sidebar Density
+card on Options or in global search, and the main layout expands. Public page
+visitors count as everyone else. The audience hides navigation only: every page
+still checks its own permission, and users without the sidebar reach their pages
+through links, dashboards and search.
+
 ### Sidebar toggle icon
 
 `toggle_icon` (in `sidebar_config`) is the glyph on the titlebar's sidebar-toggle

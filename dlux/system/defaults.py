@@ -18,6 +18,7 @@ from .constants import (
     DEFAULT_ROW_ACTIONS_STYLE,
     DEFAULT_SECURITY_NUDGE,
     DEFAULT_SIDEBAR_COLLAPSE_MODE,
+    SIDEBAR_AUDIENCE_EVERYONE,
     DEFAULT_SIDEBAR_TOGGLE_ICON,
     DEFAULT_SIDEBAR_DENSITY,
     DEFAULT_TABLE_DENSITY,
@@ -323,6 +324,7 @@ def default_search_config():
 def default_sidebar_config():
     return {
         'enabled': True,
+        'audience': SIDEBAR_AUDIENCE_EVERYONE,
         'accent_edge': False,
         'home_url_name': None,
         'entries': [],

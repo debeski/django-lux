@@ -243,6 +243,7 @@
         const parsed = parseJson(hiddenInput.value || '{}', {});
         const nextConfig = parsed && typeof parsed === 'object' ? parsed : {};
         nextConfig.enabled = readBooleanField(form, '#id_sidebar_enabled', true);
+        nextConfig.audience = getNamedFieldValue(form, 'sidebar_audience') || 'everyone';
         nextConfig.accent_edge = readBooleanField(form, '#id_sidebar_accent_edge', false);
         nextConfig.enable_reorder = readBooleanField(form, '#id_sidebar_enable_reorder', true);
         nextConfig.show_toolbar = readBooleanField(form, '#id_sidebar_enable_toolbar', true);
@@ -1987,6 +1988,7 @@
             setCheckboxField(form, 'sidebar_allow_user_density', sidebar.allow_user_density !== false);
             setNamedFieldValue(form, 'sidebar_density', sidebar.density || 'balanced');
             setNamedFieldValue(form, 'sidebar_collapse_mode', sidebar.collapse_mode || 'icons');
+            setNamedFieldValue(form, 'sidebar_audience', sidebar.audience || 'everyone');
             setNamedFieldValue(form, 'sidebar_toggle_icon', sidebar.toggle_icon || 'bi-list');
         }
 
@@ -2137,6 +2139,7 @@
             'sidebar_allow_user_density',
             'sidebar_density',
             'sidebar_collapse_mode',
+            'sidebar_audience',
             'sidebar_toggle_icon',
         ],
         navbar: [

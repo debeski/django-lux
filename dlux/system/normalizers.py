@@ -65,6 +65,7 @@ from .constants import (
     REGISTRATION_METHOD_LINK,
     REGISTRATION_METHOD_VALUES,
     SECURITY_NUDGE_VALUES,
+    SIDEBAR_AUDIENCE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_TOGGLE_ICON_MAX_LENGTH,
     SIDEBAR_TOGGLE_ICON_PATTERN,
@@ -928,6 +929,8 @@ def normalize_sidebar_behavior(sidebar_config):
     config = sidebar_config if isinstance(sidebar_config, dict) else {}
     normalized = default_sidebar_config()
     normalized['enabled'] = _to_bool(config.get('enabled', normalized['enabled']), normalized['enabled'])
+    if config.get('audience') in SIDEBAR_AUDIENCE_VALUES:
+        normalized['audience'] = config['audience']
     normalized['accent_edge'] = _to_bool(config.get('accent_edge', normalized['accent_edge']), normalized['accent_edge'])
     normalized['home_url_name'] = config.get('home_url_name') if config.get('home_url_name') else None
     if isinstance(config.get('entries'), list):
