@@ -823,8 +823,21 @@ class SettingsTests(TestCase):
         form = self.form({})
         self.assertFalse(form.fields['signin_google_enabled'].disabled)
         self.assertTrue(form.fields['signin_apple_enabled'].disabled)
-        self.assertIn('Composer 1.12.4', str(form.fields['signin_apple_enabled'].help_text))
+        self.assertIn('Composer 1.12.4', str(form.fields['signin_apple_enabled'].dlux_lock_reason))
         self.assertIn('disabled', form['signin_apple_enabled'].as_widget())
+        # Reported: no tooltip said why, and the provider's fields stayed editable.
+        for name in ('signin_apple_client_id', 'signin_apple_team_id', 'signin_apple_key_id', 'signin_apple_private_key'):
+            self.assertTrue(form.fields[name].disabled, name)
+        for name in ('signin_google_client_id', 'signin_google_client_secret'):
+            self.assertFalse(form.fields[name].disabled, name)
+        from django.template import Context, Template
+        html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
+        start = html.index("data-dlux-settings-toggle-field='signin_apple_enabled'")
+        self.assertIn('data-dlux-tooltip=', html[start:html.index('>', start)])
+        self.assertIn('Composer 1.12.4', html[start:html.index('>', start)])
+        config = self.save({**self.full(signin_google_client_secret='', signin_apple_private_key=''),
+                            'signin_apple_client_id': 'com.example.other'})
+        self.assertEqual(config['apple']['client_id'], APPLE_CLIENT)
         kept = self.full(signin_google_client_secret='', signin_apple_private_key='')
         config = self.save({**kept, 'signin_google_enabled': '', 'signin_apple_enabled': ''})
         self.assertFalse(config['google']['enabled'])

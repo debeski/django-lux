@@ -9,7 +9,8 @@ account's verified email, and checks every `id_token` itself.
 > [Composer relay](outbound-requests.md) (`signin.google.token`,
 > `signin.google.keys`, `signin.apple.token`, `signin.apple.keys`), which needs
 > Composer 1.12.4 or later. Without those operations the buttons stay hidden, and
-> the provider's switch in System Settings is disabled with a note saying why.
+> the provider's switch and fields in System Settings are disabled, keeping their
+> stored values, with a tooltip on the switch saying why.
 
 ## Setting it up
 
