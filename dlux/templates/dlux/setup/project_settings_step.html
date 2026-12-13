@@ -6,7 +6,7 @@
     </div>
     <div class="alert alert-info">{{ DLUX_STRINGS.system_setup_project_settings_intro|default:"Settings your project adds. Each section is saved to its own settings when you finish setup, exactly as its tile under Options saves it." }}</div>
     {% for section in sections %}
-    <section class="dlux-setup-project-section mb-4" data-dlux-app-settings-namespace="{{ section.definition.namespace }}">
+    <section class="dlux-setup-project-section dlux-settings-section" data-dlux-app-settings-namespace="{{ section.definition.namespace }}">
         <h6 class="fw-bold my-3"><i class="bi {{ section.definition.icon }} me-1" aria-hidden="true"></i>{{ section.definition.title }}</h6>
         {% if section.definition.description %}
         <p class="text-muted small mb-3">{{ section.definition.description }}</p>

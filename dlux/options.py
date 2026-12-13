@@ -648,15 +648,17 @@ def build_app_settings_form(definition, request, data=None, prefix=None):
 
     current_value = get_app_system_config(definition['namespace'], definition['defaults'])
     initial = current_value if isinstance(current_value, dict) else {}
+    from .forms.settings_sections import prepare_settings_form
+
     form_class = definition.get('form_class')
     if form_class is None:
-        return AppSettingsForm(
+        return prepare_settings_form(AppSettingsForm(
             data=data,
             definition=definition,
             current_value=current_value,
             request=request,
             prefix=prefix,
-        )
+        ))
     kwargs = _custom_form_kwargs(
         form_class,
         data=data,
@@ -676,7 +678,7 @@ def build_app_settings_form(definition, request, data=None, prefix=None):
     helper = getattr(form, 'helper', None)
     if helper is not None and hasattr(helper, 'form_tag'):
         helper.form_tag = False
-    return form
+    return prepare_settings_form(form)
 
 
 def get_app_settings_form_value(definition, form):

@@ -456,6 +456,44 @@ The form receives `data` and `initial` (the stored value), plus whichever of
 decides the saved value; without it, the cleaned data is merged into the stored
 value.
 
+#### How a settings tile looks
+
+A tile's form is drawn the way System Settings steps are: as a panel in which
+each switch, number, short list and choice selector of six options or fewer is
+a row, its label and description on the start side and its control on the end
+side, mirrored for right-to-left languages. The crispy `Row`s of the form show
+two settings per line on wide screens, and a setting left alone in its line
+takes the whole line. Text fields, text areas and larger selectors keep their
+label above the control. The same panel holds the tile in the first-run setup
+step and in a [group tile](#grouping-several-settings-into-one-tile), where each
+registered form is a panel of its own.
+
+A tile is one panel. A long custom form splits itself into several with
+`settings_section()` from `dlux.forms`; the title is escaped and may be lazy:
+
+```python
+from crispy_forms.helper import FormHelper
+from crispy_forms.layout import Div, Field, Layout, Row
+from django.utils.translation import gettext_lazy as _
+from dlux.forms import build_settings_toggle_field, settings_section
+
+class PointOfSaleSettingsForm(forms.Form):
+    ...
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.layout = Layout(
+            settings_section(
+                _("Receipts"),
+                Row(
+                    build_settings_toggle_field(self, "print_receipts", css_class="col-12 col-lg-6"),
+                    Div(Field("receipt_copies"), css_class="col-12 col-lg-6"),
+                ),
+            ),
+            settings_section(_("Cash drawer"), Row(Div(Field("drawer_port"), css_class="col-12"))),
+        )
+```
+
 ### Grouping several settings into one tile
 
 A project with several small settings surfaces can show them as one tile instead

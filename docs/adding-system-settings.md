@@ -222,7 +222,13 @@ owns a field is wherever the settings layout renders it.
    self.fields['show_audit_fields'].label = s.get('form_sys_show_audit_fields', 'Show audit fields')
    self.fields['show_audit_fields'].help_text = s.get('help_sys_show_audit_fields', '…')
    ```
-4. **Render** it in the step layout via `build_settings_toggle_field(self, 'show_audit_fields', css_class='col-12 col-lg-6')`.
+4. **Render** it in the step layout via `build_settings_toggle_field(self, 'show_audit_fields', css_class='col-12 col-lg-6')`,
+   inside the section it belongs to. Each top-level `<h6 class='fw-bold my-3'>` heading of a
+   step starts a panel (`dlux/forms/settings_sections.py`); no `<hr>` goes between sections.
+   Inside a panel every switch, number, short list and choice selector of six options or fewer
+   is a row, label and description on the start side and control on the end side; the `Row`s
+   of a panel show two settings per line on wide screens, and a setting left alone in its line
+   takes the whole line.
 5. **`clean_<name>()`** using the preservation helper with the **correct step index**:
    ```python
    def clean_show_audit_fields(self):
