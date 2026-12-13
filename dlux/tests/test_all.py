@@ -127,6 +127,7 @@ TEST_LABELS = [
     'dlux.tests.test_setup_project_settings',
     'dlux.tests.test_sidebar_discovery',
     'dlux.tests.test_sidebar_toggle_icon',
+    'dlux.tests.test_sidebar_audience',
     'dlux.tests.test_signals',
     'dlux.tests.test_smtp_relay',
     'dlux.tests.test_smtp_timeouts',

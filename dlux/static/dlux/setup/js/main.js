@@ -2130,6 +2130,7 @@
     // drifted (a new field disabled in one copy and live in the other).
     const DEPENDENT_FIELDS = {
         sidebar: [
+            'sidebar_audience',
             'sidebar_accent_edge',
             'sidebar_enable_reorder',
             'sidebar_enable_toolbar',
@@ -2139,7 +2140,6 @@
             'sidebar_allow_user_density',
             'sidebar_density',
             'sidebar_collapse_mode',
-            'sidebar_audience',
             'sidebar_toggle_icon',
         ],
         navbar: [
