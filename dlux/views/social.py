@@ -81,7 +81,11 @@ def social_start_view(request, provider):
     if not social.start_allowed(request):
         return _error(request, provider, 'throttled', status=429)
     url = social.begin(request, provider, _safe_next(request, request.POST.get('next', '')))
-    return _no_store(redirect(url))
+    # A page, not a redirect: browsers hold the redirect that answers a form post
+    # to the form's own CSP form-action, and the provider is another origin.
+    context = _public_auth_context(request)
+    context.update(status='redirect', provider=provider, provider_url=url)
+    return _no_store(render(request, 'registration/social.html', context))
 
 
 @csrf_exempt

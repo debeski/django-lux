@@ -674,6 +674,7 @@ STRINGS = {
     'social_continue_apple': 'المتابعة باستخدام Apple',
     'social_signing_in': 'جارٍ تسجيل دخولك',
     'social_signing_in_body': 'نتحقق من حسابك. يستغرق ذلك بضع ثوانٍ.',
+    'social_redirecting_body': 'جارٍ فتح صفحة تسجيل الدخول لدى المزوّد.',
     'social_error_title': 'لم يكتمل تسجيل الدخول',
     'social_error_generic': 'لم يكتمل تسجيل الدخول. ابدأ من جديد.',
     'social_error_state': 'رابط تسجيل الدخول هذا لم يعد صالحًا. ابدأ من جديد.',

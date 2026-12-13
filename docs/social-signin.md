@@ -50,7 +50,8 @@ so a button never shows for a sign-in that could not finish.
 
 ```text
 browser  POST /accounts/social/<provider>/start/      (CSRF-protected button)
-web      state, nonce and (Google) a PKCE verifier into the session; 302 to the provider
+web      state, nonce and (Google) a PKCE verifier into the session; a hand-off page
+browser  the hand-off page opens the provider (script, or its Continue link)
 browser  signs in at the provider, comes back to /callback/
 web      checks and spends the state; code into the cache; queues dlux.tasks.social_exchange
 worker   relay: code -> id_token; relay: signing keys; id_token verified
@@ -64,8 +65,15 @@ no session cookie (`SameSite=Lax`), so its callback holds that answer under the
 state's digest and sends the browser on to the same address with a GET, which
 does. Only the session that issued the state can claim it, once.
 
-The continue page works without JavaScript: its **Continue** button posts the same
-form `dlux/auth/js/social_signin.js` submits once the worker has answered.
+The start answers with a page rather than a redirect. Browsers hold the redirect
+that answers a form post to the posting page's CSP `form-action`, which is `'self'`
+in a generated project, so a redirect to the provider would be refused and the
+button would appear to do nothing. A navigation from the page is not covered by
+`form-action`, so the CSP stays as it is.
+
+Both pages work without JavaScript: the hand-off page's **Continue** link opens the
+provider, and the continue page's **Continue** button posts the same form
+`dlux/auth/js/social_signin.js` submits once the worker has answered.
 
 ## What an `id_token` must pass
 

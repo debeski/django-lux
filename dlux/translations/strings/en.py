@@ -677,6 +677,7 @@ STRINGS = {
     'social_continue_apple': 'Continue with Apple',
     'social_signing_in': 'Signing you in',
     'social_signing_in_body': 'Checking your account. This takes a few seconds.',
+    'social_redirecting_body': "Opening the provider's sign-in page.",
     'social_error_title': 'Sign-in did not complete',
     'social_error_generic': 'Sign-in did not complete. Start again.',
     'social_error_state': 'This sign-in link is no longer valid. Start again.',
