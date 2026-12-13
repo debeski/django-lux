@@ -1008,6 +1008,7 @@ def complaint(request):
 | --- | --- |
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
 | `build_settings_toggle_field(form, 'field_name', css_class='...')` | Render the shared setup/System Settings toggle-card control for boolean fields. |
+| `settings_section(title, *items)` | A titled panel for a project settings form's layout, to split a long tile into several panels. See [UI Integration](ui-integration.md#how-a-settings-tile-looks). |
 | `DluxLookupField(queryset=..., create={...})` | Turn a ForeignKey into a search-and-add box: type a name, reuse an exact match, get warned about a near miss, add what is genuinely new. See [UI Integration](ui-integration.md#search-and-add-fields). |
 
 ### Frequently Used Helpers

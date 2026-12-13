@@ -13,8 +13,7 @@
     <div class="alert alert-danger" data-autoclose="false">{{ error }}</div>
     {% endif %}
     {% for section in sections %}
-    <section class="dlux-app-settings-section" data-dlux-app-settings-section="{{ section.definition.namespace }}">
-        {% if not forloop.first %}<hr class="my-4">{% endif %}
+    <section class="dlux-app-settings-section dlux-settings-section" data-dlux-app-settings-section="{{ section.definition.namespace }}">
         <h6 class="fw-bold my-3">{{ section.definition.title }}</h6>
         {% if section.definition.description %}
         <p class="text-muted small mb-3">{{ section.definition.description }}</p>

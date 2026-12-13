@@ -177,6 +177,7 @@ from ..system.normalizers import POLICY_TEXT_MAX_LENGTH, normalize_policy_text
 from ..system.registry import get_setting_group
 from ..widgets import DluxChoiceSelectorWidget
 from .assets import AssetPickerField, AssetSelection
+from .settings_sections import group_step_sections
 from ..assets import adopt_stored_asset, create_managed_asset
 from ..models.assets import DEFAULT_ASSET_NAMESPACE
 from ..fonts import get_font_choices
@@ -3961,12 +3962,12 @@ class SystemSettingsForm(
             ),
         ])
 
-        self.helper.layout = self._build_layout(
+        self.helper.layout = group_step_sections(self._build_layout(
             s=s,
             step_1_fields=step_1_fields,
             email_password_field_class=email_password_field_class,
             field_name=field_name,
-        )
+        ))
         from .system_settings_groups.ownership import protect_inactive_settings
         protect_inactive_settings(self)
         self._building_settings_form = False
