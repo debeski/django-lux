@@ -136,8 +136,9 @@ produce — the project's own pages and branding included.
 
 A preview request:
 
-- renders in the draft's default language (`_dlux_preview_lang` picks another) and
-  keeps the viewer's personal theme, table/form density, modal size and font unless
+- renders in the viewer's own language (their profile or session choice, when the
+  draft lets users choose a language and offers it), otherwise in the draft's default
+  language; `_dlux_preview_lang` picks another. It keeps the viewer's personal theme, table/form density, modal size and font unless
   the draft changes that default, in which case the new default shows;
 - is superuser-only and GET-only, and its token only works for the superuser who
   drafted it;

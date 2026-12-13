@@ -102,7 +102,7 @@ def system_settings_preview_draft_view(request):
         'param': settings_preview.PREVIEW_PARAM,
         'as_param': settings_preview.AS_PARAM,
         'lang_param': settings_preview.LANG_PARAM,
-        'language': getattr(draft, 'default_language', '') or 'en',
+        'language': settings_preview.preview_language(draft, '', request),
         'languages': [
             {'code': code, 'name': (meta or {}).get('name', code), 'dir': (meta or {}).get('dir', 'ltr')}
             for code, meta in (languages.items() if isinstance(languages, dict) else [])

@@ -207,7 +207,13 @@ def build_draft(request, entry):
 # ── The preview request ────────────────────────────────────────────────────
 
 
-def _draft_language(draft, requested):
+def preview_language(draft, requested, request=None):
+    """The language a preview renders in: the one asked for, else the viewer's own.
+
+    A preview shows what a save would show the person looking, so their own
+    language (profile or session, when the draft lets users choose) wins over the
+    draft's default. The default applies only when they have none the draft offers.
+    """
     from dlux.system.normalizers import normalize_language_catalog
 
     try:
@@ -216,8 +222,24 @@ def _draft_language(draft, requested):
         languages = getattr(draft, 'languages', None) or {}
     if requested and requested in languages:
         return requested
+    viewer = _viewer_language(request) if getattr(draft, 'allow_user_language_override', True) else ''
+    if viewer and (not languages or viewer in languages):
+        return viewer
     default = getattr(draft, 'default_language', '') or 'en'
     return default if not languages or default in languages else next(iter(languages))
+
+
+def _viewer_language(request):
+    if request is None:
+        return ''
+    user = getattr(request, 'user', None)
+    profile = getattr(user, 'profile', None) if getattr(user, 'is_authenticated', False) else None
+    preferences = getattr(profile, 'preferences', None)
+    code = preferences.get('language') if isinstance(preferences, dict) else ''
+    session = getattr(request, 'session', None)
+    if not code and session is not None:
+        code = session.get('lang') or session.get('django_language') or ''
+    return str(code or '').split('-')[0].strip().lower()
 
 
 def begin(request):
@@ -257,7 +279,7 @@ def begin(request):
                 pass
     audience = request.GET.get(AS_PARAM) or ''
     request.dlux_preview = {'token': token, 'audience': audience, 'kind': entry.get('kind')}
-    request.dlux_preview_language = _draft_language(draft, request.GET.get(LANG_PARAM) or '')
+    request.dlux_preview_language = preview_language(draft, request.GET.get(LANG_PARAM) or '', request)
 
     profile = getattr(user, 'profile', None) if getattr(user, 'is_authenticated', False) else None
     if profile is not None and isinstance(profile.preferences, dict):

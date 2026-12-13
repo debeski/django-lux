@@ -195,7 +195,7 @@ class PreviewRenderTests(_PreviewCase):
         url = reverse('user_profile') + f'?{settings_preview.PREVIEW_PARAM}={token}'
         self.assertNotIn(FOOTER, self.client.post(url, {}).content.decode())
 
-    def test_the_draft_default_language_is_the_preview_language(self):
+    def test_without_a_choice_the_draft_default_language_is_the_preview_language(self):
         languages = '{"en": {"name": "English", "dir": "ltr"}, "ar": {"name": "Arabic", "dir": "rtl"}}'
         token = self.token(default_language='ar', languages=languages)
         body = self.preview(self.sample('components'), token).content.decode()
@@ -203,6 +203,47 @@ class PreviewRenderTests(_PreviewCase):
         self.assertIn('dir="rtl"', body)
         english = self.preview(self.sample('components'), token, **{settings_preview.LANG_PARAM: 'en'})
         self.assertIn('lang="en"', english.content.decode())
+
+    def test_a_viewer_who_chose_a_language_previews_in_it(self):
+        # Reported: an Arabic-default project edited in English showed the page
+        # behind the Options modal in Arabic while a selector changed.
+        languages = '{"en": {"name": "English", "dir": "ltr"}, "ar": {"name": "Arabic", "dir": "rtl"}}'
+        profile = self.admin.profile
+        profile.preferences = {'language': 'en'}
+        profile.save()
+        response = self.draft(default_language='ar', languages=languages, allow_user_language_override='on')
+        self.assertEqual(response.json()['language'], 'en')
+        body = self.preview(self.sample('components'), response.json()['token']).content.decode()
+        self.assertIn('lang="en"', body)
+        self.assertIn('dir="ltr"', body)
+
+    def test_a_step_draft_keeps_the_viewer_language(self):
+        # The Options step editor posts one step; the stored language settings stay.
+        stored = SystemSettings.load()
+        stored.languages = {'en': {'name': 'English', 'dir': 'ltr'}, 'ar': {'name': 'Arabic', 'dir': 'rtl'}}
+        stored.default_language = 'ar'
+        stored.allow_user_language_override = True
+        stored.save()
+        cache.clear()
+        profile = self.admin.profile
+        profile.preferences = {'language': 'en'}
+        profile.save()
+        layout_step = 10
+        response = self.client.post(
+            reverse('system_settings_preview_draft') + f'?step={layout_step}', _form_data(),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['language'], 'en')
+        body = self.preview(self.sample('components'), response.json()['token']).content.decode()
+        self.assertIn('lang="en"', body)
+
+    def test_a_viewer_language_the_draft_drops_falls_back_to_the_default(self):
+        profile = self.admin.profile
+        profile.preferences = {'language': 'fr'}
+        profile.save()
+        languages = '{"en": {"name": "English", "dir": "ltr"}, "ar": {"name": "Arabic", "dir": "rtl"}}'
+        body = self.preview(self.sample('components'), self.token(default_language='ar', languages=languages, allow_user_language_override='on')).content.decode()
+        self.assertIn('lang="ar"', body)
 
     def test_personal_preferences_do_not_mask_the_defaults_being_edited(self):
         profile = self.admin.profile
