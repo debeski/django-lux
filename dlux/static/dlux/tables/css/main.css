@@ -254,13 +254,13 @@ body.dlux-table-resizing * {
     border-start-end-radius: max(0px, calc(var(--dlux-table-edge-top-radius) - 2px));
 }
 
-.dlux-table-shell:not(:has(.dlux-table-footer)) .dlux-data-table > tbody > tr:last-child > td:first-child,
-.dlux-table-shell:not(:has(.dlux-table-footer)) .dlux-data-table > tbody > tr:last-child > th:first-child {
+.dlux-table-shell:not(:has(.dlux-table-footer, .dlux-table-tools)) .dlux-data-table > tbody > tr:last-child > td:first-child,
+.dlux-table-shell:not(:has(.dlux-table-footer, .dlux-table-tools)) .dlux-data-table > tbody > tr:last-child > th:first-child {
     border-end-start-radius: max(0px, calc(var(--dlux-table-edge-bottom-radius) - 2px));
 }
 
-.dlux-table-shell:not(:has(.dlux-table-footer)) .dlux-data-table > tbody > tr:last-child > td:last-child,
-.dlux-table-shell:not(:has(.dlux-table-footer)) .dlux-data-table > tbody > tr:last-child > th:last-child {
+.dlux-table-shell:not(:has(.dlux-table-footer, .dlux-table-tools)) .dlux-data-table > tbody > tr:last-child > td:last-child,
+.dlux-table-shell:not(:has(.dlux-table-footer, .dlux-table-tools)) .dlux-data-table > tbody > tr:last-child > th:last-child {
     border-end-end-radius: max(0px, calc(var(--dlux-table-edge-bottom-radius) - 2px));
 }
 
@@ -500,6 +500,18 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     justify-content: space-between;
     gap: 1rem;
     padding: 1rem;
+    background: var(--dlux-table-footer-surface);
+    border-top: 1px solid var(--dlux-table-footer-border);
+    border-radius: 0 0 max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px)) max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px));
+}
+
+/* Holds the Arrange columns launcher when the table shows no footer and no
+   ribbon takes it; it is not a footer, so footer opt-outs stay chrome-free. */
+.dlux-table-tools {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
     background: var(--dlux-table-footer-surface);
     border-top: 1px solid var(--dlux-table-footer-border);
     border-radius: 0 0 max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px)) max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px));

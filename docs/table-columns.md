@@ -248,9 +248,11 @@ template, so builder header overrides apply to them. Their page size is fixed by
 Signed-in viewers can open **Arrange columns** for a Dlux table and change, for
 themselves, which columns show and in what order.
 
-- The ribbon carries an icon-only Arrange columns action with a Dlux tooltip.
-  Without a ribbon, the icon joins the table's footer or header controls; no
-  separate button row is added.
+- The ribbon carries an icon-only Arrange columns action with a Dlux tooltip,
+  including a ribbon inside a dialog. Without a ribbon, the icon stays in the
+  table's footer, at the end of its controls; a table that shows no footer
+  (unpaginated, empty, or opted out) gets a slim bar under it that holds only
+  the icon.
 - The dialog uses the same header strip as the administrator builder, without
   an inspector. Each header carries an eye: open means the column shows for you;
   struck means it is hidden, and the header is dimmed. Click the eye to switch.
