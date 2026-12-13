@@ -1516,7 +1516,7 @@
 }
 
 .dlux-settings-section > h6:not(:first-child),
-.dlux-settings-section > div > h6.fw-bold {
+.dlux-settings-section > div:not(.dlux-settings-section) > h6.fw-bold {
   margin: 1rem 0 0.2rem !important;
   font-size: 0.9rem;
   color: var(--bs-secondary-color);
@@ -1536,15 +1536,15 @@
 }
 
 @media (min-width: 992px) {
-  /* Two settings side by side at most; three or four were too narrow for a description. */
-  .dlux-settings-rows > :is(.col-md-3, .col-md-4, .col-lg-2, .col-lg-3, .col-lg-4, .col-xl-2, .col-xl-3, .col-xl-4) {
-    flex: 0 0 auto;
-    width: 50%;
+  /* Two settings share a line at most; three or four were too narrow for a description.
+     A setting alone on its line, because it is last or its neighbour takes a whole
+     line, grows across it, so its control sits at the panel's end. */
+  .dlux-settings-rows > :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.col-lg-12, .col-xl-12) {
+    flex: 1 0 50%;
+    width: auto;
+    max-width: 100%;
   }
 
-  /* The last setting left alone in its line takes the whole line, so its control
-     sits at the panel's end instead of halfway across it. */
-  .dlux-settings-rows > :nth-child(odd of :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.d-none, [hidden])):nth-last-child(1 of :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.d-none, [hidden])),
   .dlux-settings-rows > :has(> [id^="div_id_"] > .dlux-choice-selector--toggle) {
     flex: 0 0 auto;
     width: 100%;

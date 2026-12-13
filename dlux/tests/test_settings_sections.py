@@ -258,3 +258,13 @@ class StylesheetTests(SimpleTestCase):
             ':not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle',
         ):
             self.assertIn(selector, css)
+
+    def test_a_setting_alone_on_its_line_fills_it_wherever_it_sits(self):
+        css = CSS.read_text(encoding='utf-8')
+        self.assertIn('flex: 1 0 50%;', css)
+        self.assertNotIn('nth-last-child(1 of', css)
+
+    def test_a_panel_inside_a_panel_keeps_a_full_title(self):
+        css = CSS.read_text(encoding='utf-8')
+        self.assertIn('.dlux-settings-section > div:not(.dlux-settings-section) > h6.fw-bold', css)
+        self.assertNotIn('.dlux-settings-section > div > h6.fw-bold', css)
