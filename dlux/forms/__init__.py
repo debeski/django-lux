@@ -45,6 +45,7 @@ from .builders import (  # noqa: F401
     build_settings_toggle_field,
     build_titlebar_actions_order_builder,
 )
+from .settings_sections import settings_section  # noqa: F401
 from .assets import (  # noqa: F401
     AssetPickerField,
     AssetPickerWidget,

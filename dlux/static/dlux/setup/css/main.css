@@ -1490,6 +1490,262 @@
   outline-offset: 1px;
 }
 
+/* Settings panels (dlux/forms/settings_sections.py). Each section of a settings
+   step, project tile or setup section is a panel; inside it each setting is a
+   row, its label and description on the start side and its control on the end
+   side, so the steps stay short. The tint follows the text colour, so a panel
+   reads the same in light and dark themes. */
+.dlux-settings-section {
+  --dlux-settings-row-gap: 3rem;
+  margin-bottom: 1rem;
+  padding: 0.35rem 1.25rem 0.6rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+/* A project form that splits itself with settings_section() draws its own panels. */
+.dlux-settings-section:has(.dlux-settings-section) {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dlux-settings-section > h6:first-child {
+  margin: 0.8rem 0 0.3rem !important;
+  font-size: 1rem;
+}
+
+.dlux-settings-section > h6:not(:first-child),
+.dlux-settings-section > div > h6.fw-bold {
+  margin: 1rem 0 0.2rem !important;
+  font-size: 0.9rem;
+  color: var(--bs-secondary-color);
+}
+
+.dlux-settings-section > p:first-of-type {
+  margin-bottom: 0.35rem !important;
+}
+
+/* Above `.dlux-form .row` and `.dlux-form .row.mb-3` (forms/css/form_fields.css):
+   inside a panel the settings carry the spacing, not the rows. */
+:is(div, section).dlux-settings-section .row.dlux-settings-rows {
+  --bs-gutter-x: var(--dlux-settings-row-gap);
+  --bs-gutter-y: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+@media (min-width: 992px) {
+  /* Two settings side by side at most; three or four were too narrow for a description. */
+  .dlux-settings-rows > :is(.col-md-3, .col-md-4, .col-lg-2, .col-lg-3, .col-lg-4, .col-xl-2, .col-xl-3, .col-xl-4) {
+    flex: 0 0 auto;
+    width: 50%;
+  }
+
+  /* The last setting left alone in its line takes the whole line, so its control
+     sits at the panel's end instead of halfway across it. */
+  .dlux-settings-rows > :nth-child(odd of :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.d-none, [hidden])):nth-last-child(1 of :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.d-none, [hidden])),
+  .dlux-settings-rows > :has(> [id^="div_id_"] > .dlux-choice-selector--toggle) {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+/* Switches: the toggle card becomes a plain row inside a panel. */
+.dlux-settings-section .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field] {
+  align-items: center !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0.65rem 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__control {
+  align-self: center;
+}
+
+.dlux-settings-section [id^="div_id_"] {
+  margin-bottom: 0 !important;
+  padding-block: 0.65rem;
+}
+
+/* Field labels read like the switches beside them, not like the small captions
+   `.dlux-form` gives labels elsewhere (forms/css/form_fields.css). */
+.dlux-settings-section [id^="div_id_"] > label.form-label:not(.form-check-label):not(.visually-hidden),
+.dlux-settings-section [id^="div_id_"] > legend {
+  margin-bottom: 0.15rem;
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Numbers, short lists and pill choices: label and description on the start
+   side, the control on the end side. */
+.dlux-settings-section [id^="div_id_"]:has(> input[type="number"], > select.form-select:not([multiple], [size])),
+.dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7))) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1.5rem;
+  align-items: center;
+}
+
+/* :where() keeps this below the control rules that follow. */
+.dlux-settings-section :where([id^="div_id_"]:has(> input[type="number"], > select.form-select:not([multiple], [size]))) > *,
+.dlux-settings-section :where([id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7)))) > * {
+  grid-column: 1;
+  margin-bottom: 0;
+}
+
+.dlux-settings-section [id^="div_id_"] > input[type="number"],
+.dlux-settings-section [id^="div_id_"] > select.form-select:not([multiple], [size]),
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+}
+
+.dlux-settings-section [id^="div_id_"] > input[type="number"] {
+  width: 6.5rem;
+  text-align: center;
+}
+
+.dlux-settings-section [id^="div_id_"] > select.form-select:not([multiple], [size]) {
+  width: auto;
+  min-width: 8rem;
+  max-width: 18rem;
+}
+
+.dlux-settings-section [id^="div_id_"] > .form-text {
+  margin-top: 0.2rem;
+  padding-inline: 0;
+}
+
+/* Choice selectors drop their own box inside a panel; six choices or fewer
+   become pills, more keep their tiles. */
+.dlux-settings-section .dlux-choice-selector-field--toggle {
+  padding: 0.65rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle {
+  margin: 0;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-selector__options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  max-width: 34rem;
+  padding-block: 0;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option--toggle {
+  width: auto;
+  height: auto;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 0;
+  height: auto;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--dlux-choice-border);
+  border-radius: 999px;
+  background: var(--dlux-choice-surface);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__surface--toggle {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0 !important;
+  background: none;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__surface--toggle:not(:has(.dlux-choice-option__icon)),
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle__surface-label,
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle__caption-meta {
+  display: none;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__icon i {
+  font-size: 0.95rem;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle__caption {
+  min-height: 0;
+  width: auto;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle__caption-label {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  width: auto;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option--toggle:hover .dlux-choice-toggle {
+  border-color: rgba(var(--primal-rgb, 35, 99, 195), 0.4);
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__input:checked + .dlux-choice-toggle {
+  border-color: var(--bs-primary, var(--primal, #2363c3));
+  background: color-mix(in srgb, var(--bs-primary, #2363c3) 12%, transparent);
+  color: var(--bs-primary, var(--primal, #2363c3));
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__input:checked + .dlux-choice-toggle .dlux-choice-toggle__caption-label {
+  font-weight: 700;
+}
+
+.dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option__input:focus-visible + .dlux-choice-toggle {
+  outline: 2px solid rgba(var(--bs-primary-rgb, var(--primal-rgb, 35, 99, 195)), 0.65);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+  .dlux-settings-section {
+    padding-inline: 0.9rem;
+  }
+
+  /* Pills and lists stack under their label on a phone; numbers stay beside it. */
+  .dlux-settings-section [id^="div_id_"]:has(> select.form-select:not([multiple], [size])),
+  .dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dlux-settings-section [id^="div_id_"] > select.form-select:not([multiple], [size]),
+  .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle {
+    grid-column: 1;
+    grid-row: auto;
+    order: 1;
+    margin-top: 0.5rem;
+  }
+
+  .dlux-settings-section [id^="div_id_"] > select.form-select:not([multiple], [size]) {
+    max-width: none;
+    width: 100%;
+  }
+
+  .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-selector__options {
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
 body.dlux-system-preview-active .modal-backdrop.show {
   opacity: 0.08;
 }
