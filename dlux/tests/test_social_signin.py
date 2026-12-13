@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 
 from dlux.auth import social
 from dlux.forms import SystemSettingsForm
@@ -286,8 +287,8 @@ class FlowMixin:
 
     def start(self, provider='google'):
         response = self.client.post(reverse('social_start', args=[provider]))
-        self.assertEqual(response.status_code, 302, getattr(response, 'content', b'')[:300])
-        return parse_qs(urlparse(response['Location']).query)
+        self.assertEqual(response.status_code, 200, getattr(response, 'content', b'')[:300])
+        return parse_qs(urlparse(response.context['provider_url']).query)
 
     def callback(self, provider='google', state=None, **extra):
         state = state if state is not None else self.client.session[social.FLOW_SESSION_KEY]['state']
@@ -391,6 +392,21 @@ class ViewFlowTests(FlowMixin, TestCase):
             self.assertEqual(strict.post(reverse('social_start', args=['google'])).status_code, 403)
         self.assertEqual(self.client.post(reverse('social_start', args=['github'])).status_code, 404)
 
+    def test_start_hands_off_with_a_page_not_a_cross_origin_redirect(self):
+        # Reported: the button did nothing. form-action 'self' covers the redirect
+        # that answers a form post, so a 302 to the provider was refused.
+        response = self.client.post(reverse('social_start', args=['google']))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('Location', response)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertEqual(response['Referrer-Policy'], 'no-referrer')
+        body = response.content.decode()
+        url = response.context['provider_url']
+        self.assertTrue(url.startswith('https://accounts.google.com/'))
+        self.assertIn('data-dlux-social-redirect', body)
+        self.assertIn(f'href="{escape(url)}"', body)
+        self.assertRegex(body, r'<script src="[^"]*social_signin\.js[^"]*" nonce=')
+
     def test_a_disabled_or_unconfigured_provider_does_not_start(self):
         configure(google=False)
         response = self.client.post(reverse('social_start', args=['google']))
@@ -400,7 +416,7 @@ class ViewFlowTests(FlowMixin, TestCase):
     def test_starts_are_limited_per_address(self):
         with patch.object(social, 'START_IP_LIMIT', 2):
             for _ in range(2):
-                self.assertEqual(self.client.post(reverse('social_start', args=['google'])).status_code, 302)
+                self.assertEqual(self.client.post(reverse('social_start', args=['google'])).status_code, 200)
             self.assertEqual(self.client.post(reverse('social_start', args=['google'])).status_code, 429)
 
     def test_a_wrong_state_is_refused_and_a_spent_state_cannot_be_replayed(self):
@@ -807,8 +823,21 @@ class SettingsTests(TestCase):
         form = self.form({})
         self.assertFalse(form.fields['signin_google_enabled'].disabled)
         self.assertTrue(form.fields['signin_apple_enabled'].disabled)
-        self.assertIn('Composer 1.12.4', str(form.fields['signin_apple_enabled'].help_text))
+        self.assertIn('Composer 1.12.4', str(form.fields['signin_apple_enabled'].dlux_lock_reason))
         self.assertIn('disabled', form['signin_apple_enabled'].as_widget())
+        # Reported: no tooltip said why, and the provider's fields stayed editable.
+        for name in ('signin_apple_client_id', 'signin_apple_team_id', 'signin_apple_key_id', 'signin_apple_private_key'):
+            self.assertTrue(form.fields[name].disabled, name)
+        for name in ('signin_google_client_id', 'signin_google_client_secret'):
+            self.assertFalse(form.fields[name].disabled, name)
+        from django.template import Context, Template
+        html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
+        start = html.index("data-dlux-settings-toggle-field='signin_apple_enabled'")
+        self.assertIn('data-dlux-tooltip=', html[start:html.index('>', start)])
+        self.assertIn('Composer 1.12.4', html[start:html.index('>', start)])
+        config = self.save({**self.full(signin_google_client_secret='', signin_apple_private_key=''),
+                            'signin_apple_client_id': 'com.example.other'})
+        self.assertEqual(config['apple']['client_id'], APPLE_CLIENT)
         kept = self.full(signin_google_client_secret='', signin_apple_private_key='')
         config = self.save({**kept, 'signin_google_enabled': '', 'signin_apple_enabled': ''})
         self.assertFalse(config['google']['enabled'])

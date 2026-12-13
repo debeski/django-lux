@@ -672,7 +672,8 @@ def dlux_context(request):
     context['sidebar_auto_items'] = navigation.get('auto_items', [])
     context['sidebar_extra_groups'] = navigation.get('extra_groups', [])
     sidebar_runtime_config = normalize_sidebar_behavior(final_config.get('sidebar', {}))
-    sidebar_enabled = bool(sidebar_runtime_config.get('enabled', True))
+    from .utils.authorization import sidebar_shown_to
+    sidebar_enabled = sidebar_shown_to(getattr(request, 'user', None), sidebar_runtime_config)
     context['sidebar_enabled'] = sidebar_enabled
     context['sidebar_notification_badges_enabled'] = bool(
         sidebar_enabled

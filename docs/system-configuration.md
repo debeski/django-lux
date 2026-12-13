@@ -136,8 +136,9 @@ produce — the project's own pages and branding included.
 
 A preview request:
 
-- renders in the draft's default language (`_dlux_preview_lang` picks another) and
-  keeps the viewer's personal theme, table/form density, modal size and font unless
+- renders in the viewer's own language (their profile or session choice, when the
+  draft lets users choose a language and offers it), otherwise in the draft's default
+  language; `_dlux_preview_lang` picks another. It keeps the viewer's personal theme, table/form density, modal size and font unless
   the draft changes that default, in which case the new default shows;
 - is superuser-only and GET-only, and its token only works for the superuser who
   drafted it;
@@ -318,8 +319,10 @@ SMTP exception as it happens. It holds one web thread for at most the SMTP
 timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
-locked until delivery is enabled and verified. They retain their saved values while
-locked. At runtime the same features need working delivery: users are offered email
+locked until delivery is enabled and verified. A passed **Send test email**
+verifies the connection it ran over; saving any settings step keeps that, and only
+changing a connection field or the password asks for a new test. An imported
+settings file never carries verification. Locked controls retain their saved values. At runtime the same features need working delivery: users are offered email
 2FA on their profile only while Email 2FA is on and email can be sent, and enabling
 it is refused otherwise. Local debug backends are supported too; see
 [Deployment Configuration](deployment-configuration.md) for the runtime settings.
@@ -437,6 +440,17 @@ The sidebar and Navbar are runtime navigation, not setup-only previews. Saved si
 visibility is permission-aware; a page does not become available merely because it
 appears in the tree. User reordering, if allowed, is a personal layer on top of the
 saved system tree.
+
+### Sidebar audience
+
+While the sidebar is on, **Show the sidebar to** (`sidebar_config.audience`, in
+step 7, **Sidebar**) chooses who sees it: `everyone` (the default) or `staff`, which
+draws it only for staff and superusers. For everyone else the page renders as if
+the sidebar were switched off: no sidebar, no sidebar toolbar, no Sidebar Density
+card on Options or in global search, and the main layout expands. Public page
+visitors count as everyone else. The audience hides navigation only: every page
+still checks its own permission, and users without the sidebar reach their pages
+through links, dashboards and search.
 
 ### Sidebar toggle icon
 

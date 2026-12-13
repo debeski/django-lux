@@ -257,6 +257,77 @@ class EmailDependentLockTests(_IsolatedSettingsTestCase):
         self.assertTrue(email_features_unlocked())
 
 
+class ToggleErrorTests(_IsolatedSettingsTestCase):
+    def test_a_refused_switch_shows_why_under_it(self):
+        # Reported: "Require agreement" re-rendered the step with no visible reason.
+        from django.template import Context, Template
+        from django.test import RequestFactory
+
+        admin = get_user_model().objects.create_superuser(username='toggle-admin', email='t@e.com', password='adminpass123')
+        data = {'registration_require_consent': 'on'}
+        request = RequestFactory().post(f'/?step={SETUP_STEP_SECURITY}', data)
+        request.user = admin
+        form = SystemSettingsForm(data=data, instance=SystemSettings.load(), request=request, user=admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn('registration_require_consent', form.errors)
+        html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
+        start = html.index("data-dlux-settings-toggle-field='registration_require_consent'")
+        toggle = html[start:html.index("name='registration_require_consent'", start)]
+        self.assertIn('invalid-feedback d-block', toggle)
+        self.assertIn('before requiring agreement', toggle)
+
+
+class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
+    """Reported: a passed test unlocked the mail switches, the next save locked them again."""
+
+    def setUp(self):
+        super().setUp()
+        instance = SystemSettings.load()
+        instance.is_configured = True
+        instance.save(update_fields=['is_configured'])
+        get_user_model().objects.create_superuser(username='step-admin', email='s@e.com', password='adminpass123')
+        self.client = Client()
+        self.client.login(username='step-admin', password='adminpass123')
+        _store_email_config(enabled=True)
+        _mark_verified()
+
+    def _save_step(self, step, data):
+        url = reverse('modal_manager', args=['dlux', 'SystemSettings', 1]) + f'?step={step}'
+        response = self.client.post(url, data, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('"success": true', response.content.decode())
+
+    def test_saving_another_step_keeps_the_verification(self):
+        from dlux.system.constants import SETUP_STEP_LAYOUT
+
+        self._save_step(SETUP_STEP_LAYOUT, {'zebra_striping': 'on'})
+        self.assertTrue(SystemSettings.load().email_config['verified'])
+        self.assertTrue(email_features_unlocked())
+
+    def test_saving_the_email_step_unchanged_keeps_the_verification(self):
+        stored = SystemSettings.load().email_config
+        self._save_step(SETUP_STEP_EMAIL, {
+            'email_config_transport': stored['transport'],
+            'email_config_secret_storage': stored['secret_storage'],
+            'email_config_provider_preset': stored.get('provider_preset') or 'custom',
+            'email_config_host': stored['host'],
+            'email_config_port': str(stored['port']),
+            **({'email_config_use_tls': 'on'} if stored['use_tls'] else {}),
+            **({'email_config_use_ssl': 'on'} if stored['use_ssl'] else {}),
+            'email_config_username': stored['username'],
+            'email_config_default_from_email': stored['default_from_email'],
+            'email_config_enabled': 'on',
+            'email_config_password': '',
+        })
+        self.assertTrue(SystemSettings.load().email_config['verified'])
+
+    def test_a_settings_file_still_cannot_carry_verification(self):
+        # Same connection and a matching digest: only a test on this host verifies.
+        instance = SystemSettings.load()
+        apply_system_settings_import(instance, {'email_config': dict(instance.email_config)}, preserve_email_secret=True)
+        self.assertFalse(SystemSettings.load().email_config['verified'])
+
+
 class EncryptedSecretVisibilityTests(_IsolatedSettingsTestCase):
     """A secret stored under a different SECRET_KEY must be reported, not silently blank."""
 

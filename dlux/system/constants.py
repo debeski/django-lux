@@ -337,6 +337,10 @@ SIDEBAR_COLLAPSE_MODE_CHOICES = (
     ('locked_expanded', 'Locked Expanded'),
 )
 SIDEBAR_COLLAPSE_MODE_VALUES = {value for value, _label in SIDEBAR_COLLAPSE_MODE_CHOICES}
+# Who sees the sidebar while it is on: every user, or staff and superusers only.
+SIDEBAR_AUDIENCE_EVERYONE = 'everyone'
+SIDEBAR_AUDIENCE_STAFF = 'staff'
+SIDEBAR_AUDIENCE_VALUES = (SIDEBAR_AUDIENCE_EVERYONE, SIDEBAR_AUDIENCE_STAFF)
 
 # Glyph on the titlebar's sidebar-toggle button. Any icon from the loaded
 # Bootstrap Icons font is allowed; the value lands in a `class` attribute, so the

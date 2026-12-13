@@ -424,6 +424,7 @@ Common `Profile.preferences` keys:
 Common runtime sidebar config keys in `get_system_config()["sidebar"]`:
 
 - `enabled`
+- `audience` — `everyone` (default) or `staff`
 - `home_url_name`
 - `entries`
 - `enable_reorder`
@@ -436,6 +437,9 @@ Common runtime sidebar config keys in `get_system_config()["sidebar"]`:
 
 When `enabled` is `false`, Dlux does not render the runtime sidebar, ignores
 sidebar toolbar/reorder/density controls, and lets the main layout expand.
+`dlux.utils.authorization.sidebar_shown_to(user, sidebar_config)` answers whether
+the sidebar is drawn for one user; the context processor's `sidebar_enabled` is
+that answer.
 
 The sidebar step and `toggle_icon` are described in
 [System Configuration](system-configuration.md).

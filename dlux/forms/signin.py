@@ -34,6 +34,11 @@ FIELDS = {
 
 SECRET_FIELDS = {'signin_google_client_secret': 'google', 'signin_apple_private_key': 'apple'}
 
+PROVIDER_FIELDS = {
+    provider: tuple(name for name in FIELDS if name.startswith(f'signin_{provider}_'))
+    for provider in ('google', 'apple')
+}
+
 
 def _stored(form):
     return normalize_signin_config((form.instance.extra_config or {}).get('signin'))
@@ -59,14 +64,17 @@ def configure_signin_fields(form, strings):
         field.disabled = not active
     from ..auth.social import relay_offers
 
+    unavailable = strings.get(
+        'signin_relay_missing',
+        'Unavailable: the Composer agent is not answering or does not offer this sign-in. '
+        'It needs Composer 1.12.4 or later.')
     for provider in ('google', 'apple'):
-        if not relay_offers(provider):
-            field = form.fields[f'signin_{provider}_enabled']
-            field.disabled = True
-            field.help_text = strings.get(
-                'signin_relay_missing',
-                'Unavailable: the Composer agent is not answering or does not offer this sign-in. '
-                'It needs Composer 1.12.4 or later.')
+        if relay_offers(provider):
+            continue
+        # Disabled fields keep their stored values on save; a blank secret keeps the stored one.
+        for name in PROVIDER_FIELDS[provider]:
+            form.fields[name].disabled = True
+        form.fields[f'signin_{provider}_enabled'].dlux_lock_reason = unavailable
     if config['google']['encrypted_client_secret']:
         form.fields['signin_google_client_secret'].help_text = strings.get(
             'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')

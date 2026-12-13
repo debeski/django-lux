@@ -1,7 +1,14 @@
-/* Google / Apple sign-in: wait for the task worker's answer, then post to finish.
- * The page works without this script: its Continue button posts the same form. */
+/* Google / Apple sign-in: open the provider's page, then wait for the task
+ * worker's answer and post to finish. The pages work without this script: their
+ * Continue link and button do the same. */
 (function () {
     'use strict';
+
+    var handoff = document.querySelector('[data-dlux-social-redirect]');
+    if (handoff) {
+        window.location.replace(handoff.href);
+        return;
+    }
 
     var form = document.querySelector('[data-dlux-social-finish]');
     if (!form) {

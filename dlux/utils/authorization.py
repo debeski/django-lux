@@ -226,6 +226,20 @@ def user_has_model_permission(user, model, action):
     return user.has_perm(permission)
 
 # Authorization - Function resolves Dlux permission tokens and Django permissions.
+def sidebar_shown_to(user, sidebar_config):
+    """Whether the sidebar is drawn for this user: switched on, and for the ``staff``
+    audience only for staff and superusers. Navigation, not authorization: every
+    page still checks its own permission."""
+    from ..system.constants import SIDEBAR_AUDIENCE_STAFF
+
+    config = sidebar_config if isinstance(sidebar_config, dict) else {}
+    if not config.get('enabled', True):
+        return False
+    if config.get('audience') == SIDEBAR_AUDIENCE_STAFF:
+        return user_matches_permission_token(user, 'is_staff') or user_matches_permission_token(user, 'is_superuser')
+    return True
+
+
 def user_matches_permission_token(user, permission):
     """
     Resolve Dlux-internal permission tokens plus normal Django permission strings.

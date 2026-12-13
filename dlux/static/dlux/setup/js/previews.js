@@ -5,7 +5,7 @@
  * with a token, and a frame loads an ordinary page carrying that token. The
  * server swaps the stored settings for the draft for that one request only, so
  * what the frame shows is exactly what a save would produce — the project's own
- * pages, its branding and the draft's default language included. See
+ * pages and its branding included, in the viewer's own language. See
  * dlux/system/preview.py and docs/system-configuration.md.
  *
  * Three surfaces:
