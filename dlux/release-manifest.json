@@ -1,19 +1,18 @@
 {
   "schema_version": 2,
-  "version": "1.18.1",
+  "version": "1.18.2b1",
   "display": {
-    "summary": "Fixes and changes to existing features. System Settings steps are grouped into panels with one row per setting: each setting sits beside its label, choices become pills and two settings share a line, so a step is about a fifth shorter; project settings tiles look the same. Reset Password says whether it worked, password errors show under the show/hide toggle, and the first Submit click after a password field is kept. OCR, weather and email 2FA are offered only where the stack can run them. The live preview keeps the viewer's language, saving a step keeps mail verification, settings switches show their errors, Google and Apple sign-in leave through a page, and providers the stack cannot use lock fully. The sidebar can be staff-only, and the Arrange columns button sits in the table footer or ribbon. Arabic messages keep و apart from English words. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "Fixes and changes to existing features. The update dialog's run log follows the site's language, and every line keeps its own direction. After a change of update channel the card asks for a fresh check instead of offering the old channel's answer, and the review dialog shows every highlight. The ScanLink switch saves with the Extra Features step like every other setting, and installers can be published while ScanLink is off; workstations get nothing until it is on. Without the pdf extra the PDF editor refuses with a clear message and Enable page editing is locked with that reason. Modals in the light, blue and mono themes blur the page behind them. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "System Settings steps in panels with one row per setting, about a fifth shorter; project settings tiles share the look.",
-      "Reset Password shows a refusal in the dialog and a success notification; password errors show under the show/hide toggle.",
-      "OCR, weather and email 2FA are offered only where the stack can run them; switches are disabled with a note, settings kept.",
-      "The live preview keeps the viewer's language; saving a step keeps mail verification; settings switches show their errors.",
-      "Google and Apple sign-in leave through a page; providers the stack cannot use lock fully. The sidebar can be staff-only.",
-      "The Arrange columns button sits in the table footer or the ribbon, never on top of the table.",
+      "The update run log follows the site's language; every line keeps its own direction in the dialog.",
+      "After a channel change the card asks for a fresh check; the review dialog shows every highlight.",
+      "The ScanLink switch saves with the Extra Features step; installers can be published while ScanLink is off.",
+      "Without the pdf extra the PDF editor refuses with a clear message and Enable page editing is locked.",
+      "Modals in the light, blue and mono themes blur the page behind them.",
       "Pairs with Composer 1.12.4.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.2b1"
   },
   "requires": {
     "updater_schema": ">=1",

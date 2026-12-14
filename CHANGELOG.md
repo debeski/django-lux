@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.2b1
 
 - **Update run log in the site's language**: `dlux.updater.service` writes its own run-log lines (start, backup, Composer hand-off, check, apply, recovery, image update) through 27 new `dlux_update_log_*` catalog keys in English and Arabic; Composer's messages and command output stay as written. The update dialog (`updater.js`) renders the log one line per element with `dir="auto"`, so English lines keep their punctuation in a right-to-left dialog.
 - **ScanLink switch saves with the step**: the switch no longer saves itself on every `change` event (settings scripts fire that event too, so a page left open wrote its stale value back); `scanlink_enabled` is saved by the Extra Features step like every other switch, and the `scanlink_toggle` view, its `/scanlink/toggle/` route and the `scanlink_toggle_failed` string are removed (no consumer uses them). Manage installers no longer needs ScanLink on: `scanlink_release_upload` accepts an installer while it is off, the releases dialog shows the form with a note, and the update manifest and downloads stay shut until it is on.
