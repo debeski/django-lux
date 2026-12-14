@@ -519,7 +519,8 @@ Common keys in `get_system_config()`:
   record but must start a new session next time.
 - `login_lockout_enabled` — Cache-based failed-login lockout on the password step (default on).
 - `login_lockout_threshold` — Failed attempts from the same IP or username before the
-  lock arms (1–50, default 5).
+  lock arms (1–50, default 5). A browser that has signed in to the account before
+  ignores both locks and counts only its own failures against the same threshold.
 - `login_lockout_window_minutes` — Rolling window during which failed attempts keep
   counting (1–1440, default 15).
 - `login_lockout_duration_minutes` — How long sign-in stays blocked once the lock is

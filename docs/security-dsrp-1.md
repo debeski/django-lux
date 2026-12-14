@@ -246,6 +246,19 @@ fallbacks when runtime configuration cannot be resolved.
   `login_lockout_window_minutes` (default 15). A successful login clears the
   counters. The locked POST is rejected with HTTP 429 before authentication runs,
   and `login_lockout_enabled` gates the policy (default on).
+  A browser that has signed in to the account before is exempt from both locks:
+  its signed `dlux_device_id` cookie matches one of the account's
+  `UserKnownDevice` rows, which are written only after a complete sign-in (2FA
+  included). It has its own counter for that account instead, with the same
+  threshold, window and duration; its failures do not count against the username,
+  and its successful sign-in clears only its own counter, so the account owner
+  signing in never hands strangers a fresh set of attempts. A script failing one
+  username therefore cannot lock its owner out. A device cookie known to another
+  account, or one whose signature does not verify, gets no exemption.
+  When strangers' failures lock a username that belongs to an account, the account
+  gets a security notification (warning, linked to its profile) at most once every
+  24 hours: in-app, and by email when notification email is on and the account has
+  an address. The browser making the attempts is told nothing more than the 429.
   The username key is the NFKC-normalised, case-folded username — the form Django
   authenticates with — and an email the login form accepts resolves to its
   account's username, so compatibility spellings (`ｕ_noperm`, `ｕ＿ｎｏｐｅｒｍ`,
