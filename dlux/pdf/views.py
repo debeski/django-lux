@@ -9,7 +9,7 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views import View
 
-from . import get_pdf_features
+from . import PDF_UNAVAILABLE, get_pdf_features, pdf_available
 from .assembly import assemble_pdf
 from dlux.widgets import DluxFileInput
 
@@ -30,8 +30,13 @@ class PdfEditorView(LoginRequiredMixin, View):
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
+        from dlux.translations import get_strings
+
+        if not pdf_available():
+            strings = get_strings()
+            return JsonResponse({'error': strings.get('pdf_editing_unavailable', PDF_UNAVAILABLE)}, status=503)
         if not get_pdf_features()['editing_enabled']:
-            return JsonResponse({'error': 'PDF editing is disabled.'}, status=403)
+            return JsonResponse({'error': get_strings().get('pdf_editing_disabled', 'PDF editing is disabled.')}, status=403)
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, *args, **kwargs):

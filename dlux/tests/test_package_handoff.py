@@ -200,6 +200,27 @@ class HandoffTests(TestCase):
         self.assertEqual(self._payload()["payload"]["mode"], package_request.ROLLBACK)
         self.assertEqual(self._payload()["payload"]["target_version"], "")
 
+    def test_the_run_log_is_written_in_the_site_language(self):
+        """The log read English inside the Arabic dialog; dlux's own lines follow the site."""
+        from unittest.mock import patch
+
+        from dlux.translations.strings.ar import STRINGS as AR
+
+        Run = self._run_model()
+        self._queue(Run.ACTION_ROLLBACK, target_version="1.8.7", backup_mode="skip")
+        with patch("dlux.translations.get_strings", return_value=AR):
+            run = self._service().process_next()
+
+        self.assertEqual(run.status, Run.STATUS_APPLYING, run.error)
+        lines = run.progress_log.splitlines()
+        for key in (
+            "dlux_update_log_started_rollback",
+            "dlux_update_log_backup_skip_rollback",
+            "dlux_update_log_handoff_rollback",
+        ):
+            self.assertIn(AR[key], lines)
+        self.assertNotIn("Started rollback request.", run.progress_log)
+
     def test_composers_progress_is_not_overwritten_while_it_executes(self):
         """That file is the only progress the modal has once web restarts.
 
@@ -444,6 +465,46 @@ class HandoffCompletionTests(TestCase):
 
     def test_nothing_happens_without_an_active_run(self):
         self.assertIsNone(self._tick())
+
+
+class RunLogCatalogTests(SimpleTestCase):
+    """Every run-log line the updater writes has both catalogs, and English matches the code."""
+
+    def test_literal_keys_match_their_english_and_have_arabic(self):
+        import re
+
+        from dlux.translations.strings.ar import STRINGS as AR
+        from dlux.translations.strings.en import STRINGS as EN
+
+        source = (Path(__file__).resolve().parents[1] / "updater" / "service.py").read_text(encoding="utf-8")
+        pairs = re.findall(r'_log_line\(\s*"(dlux_update_log_[a-z_]+)",\s*((?:"[^"]*"\s*)+)', source)
+        self.assertGreaterEqual(len(pairs), 14)
+        for key, literals in pairs:
+            with self.subTest(key=key):
+                english = "".join(re.findall(r'"([^"]*)"', literals))
+                self.assertEqual(EN[key], english)
+                self.assertTrue(AR[key].strip())
+
+    def test_slots_are_filled_once(self):
+        from dlux.updater.service import _log_line
+
+        line = _log_line("dlux_update_log_missing_key", "{error} at {version}", error="bad {version}", version="1.2")
+        self.assertEqual(line, "bad {version} at 1.2")
+
+    def test_composed_keys_exist_for_every_action(self):
+        from dlux.translations.strings.ar import STRINGS as AR
+        from dlux.translations.strings.en import STRINGS as EN
+
+        keys = [f"dlux_update_log_started_{action}" for action in ("check", "apply", "rollback")]
+        keys += [f"dlux_update_log_handoff_{mode}" for mode in (package_request.APPLY, package_request.ROLLBACK)]
+        keys += [
+            f"dlux_update_log_backup_{scope}_{action}"
+            for scope in ("data", "full", "skip") for action in ("update", "rollback")
+        ]
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIn(key, EN)
+                self.assertIn(key, AR)
 
 
 class PendingTokenTests(SimpleTestCase):

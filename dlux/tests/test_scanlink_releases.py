@@ -5,10 +5,15 @@ must never be reachable over MEDIA_URL, the SHA-256 the manifest publishes must
 come from the stored file rather than from operator input, and every endpoint
 must be inert while the integration is switched off.
 """
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from dlux.models import ManagedAsset, ScanLinkRelease, SystemSettings
@@ -281,6 +286,27 @@ class ToggleEndpointTests(ScanLinkTestCase):
 
         stored = SystemSettings.load().extra_config
         self.assertEqual(stored['app'], {'myproject.settings': {'keep': 'me'}})
+
+
+class ToggleScriptTests(SimpleTestCase):
+    """The switch posts only for a person's click that moves it off the saved state.
+
+    Settings scripts fire synthetic `change` events while syncing or importing;
+    posting on those wrote a stale page's value back over the stored one.
+    """
+
+    def test_only_real_changes_post_and_failures_put_the_switch_back(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        root = Path(__file__).resolve().parents[2]
+        script = root / 'dlux/tests/fixtures/scanlink/toggle_scenarios.mjs'
+        result = subprocess.run(
+            [node, str(script), str(root)],
+            capture_output=True, text=True, timeout=30, cwd=root,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['passed'], 5)
 
 
 class ReleasesModalTests(ScanLinkTestCase):

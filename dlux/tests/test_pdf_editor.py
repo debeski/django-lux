@@ -14,7 +14,7 @@ except ImportError:
     PdfReader = PdfWriter = None
 
 from dlux.pdf.assembly import assemble_pdf
-from dlux.pdf import get_pdf_features
+from dlux.pdf import get_pdf_features, pdf_available
 from dlux.pdf.views import PdfEditorView
 from dlux.tests.harness import expect_logs
 
@@ -31,6 +31,11 @@ class PdfIntegrationTests(SimpleTestCase):
             self.assertEqual(values['max_source_mb'],500)
         with patch('dlux.utils.get_app_system_config',return_value={'max_pages':'invalid'}):
             self.assertEqual(get_pdf_features()['max_pages'],500)
+
+    def test_pdf_available_follows_the_pdf_extra(self):
+        with patch('importlib.util.find_spec', return_value=None):
+            self.assertFalse(pdf_available())
+        self.assertEqual(pdf_available(), PdfWriter is not None)
 
     def test_viewer_uses_explicit_context_without_a_model_field_contract(self):
         html = render_to_string('dlux/pdf/viewer.html',{'source_url':'/protected/opaque/','file_name':'custom.pdf','download_url':'/download/opaque/','pdf_features':{'editing_enabled':False,'history_enabled':False}})
@@ -152,6 +157,26 @@ class PdfTransportTests(TestCase):
         with patch('dlux.pdf.views.get_pdf_features', return_value={'editing_enabled': False}):
             self.assertEqual(self.view(self.request()).status_code, 403)
         self.adapter.lookup.assert_not_called()
+
+    def test_without_the_pdf_extra_the_editor_refuses_before_the_adapter(self):
+        """Opening or saving said nothing useful: the save failed on `import pypdf`."""
+        import json
+
+        from dlux.translations.strings.ar import STRINGS as AR
+        from dlux.translations.strings.en import STRINGS as EN
+
+        for strings in (EN, AR):
+            with self.subTest(language=strings['lang_code_id']):
+                with patch('dlux.pdf.views.pdf_available', return_value=False), \
+                        patch('dlux.translations.get_strings', return_value=strings):
+                    get = self.factory.get('/pdf/edit/')
+                    get.user = self.user
+                    for response in (self.view(get), self.view(self.request())):
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(json.loads(response.content)['error'], strings['pdf_editing_unavailable'])
+                self.assertIn('django-lux[pdf]', strings['pdf_editing_unavailable'])
+        self.adapter.lookup.assert_not_called()
+        self.adapter.save.assert_not_called()
 
     def test_authorization_denial_and_revision_conflict_never_save(self):
         self.adapter.lookup.side_effect = PermissionDenied

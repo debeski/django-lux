@@ -12,6 +12,12 @@ wheel's dependency metadata, so it requires a project image rebuild; the inline
 updater cannot install it. `pypdf` is imported only when assembly runs, so other
 DjangoLux users do not acquire that dependency.
 
+Without the extra, `PdfEditorView` refuses every request with 503 and a message
+naming `django-lux[pdf]`, before the adapter is called, and Extra Features locks
+**Enable page editing** with the same reason while keeping its stored choice.
+`dlux.pdf.pdf_available()` says whether the extra is installed; a project's own
+Edit button checks it beside `get_pdf_features()['editing_enabled']`.
+
 Viewer and editor assets, PDF.js (the legacy build), its worker, its image
 decoders and its license are packaged locally under
 `dlux/static/dlux/pdf/vendor/` (`vendor/README.md` records the version, source

@@ -6,6 +6,14 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Update run log in the site's language**: `dlux.updater.service` writes its own run-log lines (start, backup, Composer hand-off, check, apply, recovery, image update) through 27 new `dlux_update_log_*` catalog keys in English and Arabic; Composer's messages and command output stay as written. The update dialog (`updater.js`) renders the log one line per element with `dir="auto"`, so English lines keep their punctuation in a right-to-left dialog.
+- **ScanLink switch posts only on a real change**: `scanlink_releases.js` posts `/scanlink/toggle/` only for a trusted click that moves `scanlink_enabled` off its saved state (`defaultChecked`), so synthetic `change` events from settings scripts no longer write a stale page's value back; a refused or failed post puts the switch back and says so.
+- **Fresh check after a channel switch (E1)**: changing the update channel (Options switch or `composer dlux channel`) clears `DluxUpdateState.last_checked_at`; the card shows Check for updates instead of Review until a check on the new channel lands, and the worker runs that check on its next tick.
+- **Review dialog highlights uncapped (D1)**: `.dlux-update-highlights` loses its 11rem inner scroll, which clipped the last bullet against the Compatibility row; its indent is `padding-inline-start` for RTL.
+- **PDF editor without the `pdf` extra**: new `dlux.pdf.pdf_available()`; `PdfEditorView` answers 503 with a translated "add `django-lux[pdf]`" message before the adapter runs (the save used to fail on `import pypdf`), Extra Features locks **Enable page editing** with that reason and keeps its stored value, and the disabled-editing refusal is translated (`pdf_editing_disabled`, `pdf_editing_unavailable`).
+
 ## v1.18.1
 
 - **Stable 1.18.1**: Promote the published and accepted 1.18.1b2, which carries the 1.18.1b1 fixes: System Settings steps in panels with one row per setting (project tiles share the look), the Arrange columns button in the table footer or ribbon, the live preview in the viewer's language, mail verification kept across step saves, settings switches that show their errors, Google and Apple sign-in through a hand-off page, unavailable sign-in providers locked fully and a staff-only sidebar option; from b1, Reset Password reports its outcome, OCR, weather and email 2FA only where the stack can run them, password errors under the reveal toggle, the first Submit click after a password field kept, and Arabic و apart from English words. No migrations; updates inline from any 1.16 release. Pairs with Composer 1.12.4. Accepted on testbed-dlux (Archive) through the beta channel, in Arabic.

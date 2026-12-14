@@ -89,6 +89,20 @@
         const progressStatus = modalElement?.querySelector('[data-dlux-update-progress-status]');
         const progressTitle = modalElement?.querySelector('[data-dlux-update-progress-title]');
         const progressLog = modalElement?.querySelector('[data-dlux-update-progress-log]');
+        // One element per line, each with its own direction: the log mixes the
+        // site's language with Composer's English output, and a single RTL block
+        // moves an English line's punctuation to the wrong end.
+        function renderProgressLog(text) {
+            if (!progressLog) return;
+            const rows = String(text || '').split('\n').map((line) => {
+                const row = document.createElement('div');
+                row.dir = 'auto';
+                row.textContent = line || '\u00a0';
+                return row;
+            });
+            progressLog.replaceChildren(...rows);
+            progressLog.scrollTop = progressLog.scrollHeight;
+        }
         const warningsBox = modalElement?.querySelector('[data-dlux-update-warnings]');
         const warningsList = modalElement?.querySelector('[data-dlux-update-warnings-list]');
         const submit = modalElement?.querySelector('[data-dlux-update-submit]');
@@ -337,10 +351,7 @@
                     : (terminal ? root.dataset.labelCompleted : root.dataset.labelRunning);
                 progressStatus.textContent = `${label || run.status} · ${percent}%`;
             }
-            if (progressLog && typeof run.progress_log === 'string') {
-                progressLog.textContent = run.progress_log;
-                progressLog.scrollTop = progressLog.scrollHeight;
-            }
+            if (typeof run.progress_log === 'string') renderProgressLog(run.progress_log);
             modal.show();
         }
 
@@ -361,7 +372,7 @@
                 dismissAction.classList.remove('btn-success');
                 dismissAction.classList.add('btn-secondary');
             }
-            if (progressLog) progressLog.textContent = '';
+            if (progressLog) progressLog.replaceChildren();
             renderDeployWarnings([]);
             if (progressBar) {
                 progressBar.style.width = '100%';
@@ -369,10 +380,7 @@
                 progressBar.classList.remove('bg-danger', 'bg-success', 'bg-warning');
             }
             if (progressStatus) progressStatus.textContent = root.dataset.labelImageStarted || 'Image update started.';
-            if (progressLog && typeof imageUpdate?.progress_log === 'string') {
-                progressLog.textContent = imageUpdate.progress_log;
-                progressLog.scrollTop = progressLog.scrollHeight;
-            }
+            if (typeof imageUpdate?.progress_log === 'string') renderProgressLog(imageUpdate.progress_log);
             modal.show();
         }
 
@@ -478,10 +486,7 @@
                     ? String(doc.error)
                     : (DEPLOY_LABEL[st] || root.dataset.labelImageStarted || 'Updating…');
             }
-            if (progressLog && logText) {
-                progressLog.textContent = logText;
-                progressLog.scrollTop = progressLog.scrollHeight;
-            }
+            if (logText) renderProgressLog(logText);
             renderDeployWarnings(doc && doc.warnings);
         }
 
@@ -748,8 +753,11 @@
             const checkedOnce = Boolean(state.last_checked_at);
             const degraded = Boolean(state.degraded);
             const fwOk = checkedOnce && !updateAvailable && !state.last_check_error && !degraded;
+            // No check since the channel changed: the stored offer answers the old
+            // channel, so ask for a check instead of reviewing it.
+            const reviewable = updateAvailable && !inlineRefused && checkedOnce;
             if (checkButton) {
-                checkButton.hidden = updateAvailable && !inlineRefused;
+                checkButton.hidden = reviewable;
                 checkButton.classList.toggle('is-ok', fwOk);
                 checkButton.classList.toggle('dlux-upd-ic--warn', degraded);
                 // Looked up each time, never kept: the loading-button helper swaps
@@ -765,7 +773,7 @@
                 withCheckTime(checkButton, checkButton.dataset.titleBase, state.last_checked_at);
             }
             if (reviewButton) {
-                reviewButton.hidden = !updateAvailable || inlineRefused;
+                reviewButton.hidden = !reviewable;
                 withCheckTime(reviewButton, reviewButton.dataset.titleBase, state.last_checked_at);
             }
             if (rollbackButton) rollbackButton.hidden = !state.previous_version;

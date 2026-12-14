@@ -1,7 +1,8 @@
 # ScanLink workstation setup
 
-Enable ScanLink in System Settings → Extra Features, then publish the Windows
-installer through Options → ScanLink. Operators download the installer from the
+Enable ScanLink in System Settings → Extra Features (the switch applies when you
+click it, without a save; a value from an imported configuration applies when the
+step is saved), then publish the Windows installer through Options → ScanLink. Operators download the installer from the
 project they use, install it, open ScanLink, and approve any Windows or browser
 prompt. The first time they scan from this site, ScanLink asks them once to allow
 it (see [Allowed websites](#allowed-websites)). They do not run commands or import
