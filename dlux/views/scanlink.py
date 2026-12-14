@@ -109,32 +109,6 @@ def scanlink_download(request, pk):
     return response
 
 
-@require_POST
-@user_passes_test(lambda user: user.is_superuser)
-def scanlink_toggle(request):
-    """Flip the ScanLink switch immediately, without waiting for a form save.
-
-    Managing installers is gated on the integration being on, so the save-then-
-    reopen-the-step dance stood between an operator and the thing they came to
-    do. This writes the same key the settings form writes, so a later Save of the
-    Extra Features step agrees with it rather than fighting it.
-
-    Copy-then-set: `extra_config` also holds every downstream project's config
-    under `app`, so this must never rebuild the dict.
-    """
-    from ..models import SystemSettings
-
-    enabled = str(request.POST.get('enabled', '')).strip().lower() in {'1', 'true', 'on', 'yes'}
-    record = SystemSettings.load()
-    extra_config = dict(record.extra_config or {})
-    scanlink = dict(extra_config.get('scanlink') or {}) if isinstance(extra_config.get('scanlink'), dict) else {}
-    scanlink['enabled'] = enabled
-    extra_config['scanlink'] = scanlink
-    record.extra_config = extra_config
-    record.save()
-    return JsonResponse({'ok': True, 'enabled': enabled})
-
-
 @user_passes_test(lambda user: user.is_superuser)
 def scanlink_releases_modal(request):
     """Publish form plus the current releases, for the dynamic modal.
@@ -160,20 +134,16 @@ def scanlink_releases_modal(request):
 @require_POST
 @user_passes_test(lambda user: user.is_superuser)
 def scanlink_release_upload(request):
-    """Publish an installer from the Extra Features settings modal."""
+    """Publish an installer from the Extra Features settings modal.
+
+    Allowed whether ScanLink is on or off: a release published while it is off
+    stays out of reach, since the update manifest and downloads answer only
+    while it is on.
+    """
     from ..forms.scanlink import ScanLinkReleaseForm
     from ..notifications import notify
 
     s = _strings()
-    if not scanlink_enabled():
-        return JsonResponse(
-            {'ok': False, 'message': s.get(
-                'scanlink_disabled_message',
-                'ScanLink is switched off. Enable it under Extra Features first.',
-            )},
-            status=400,
-        )
-
     form = ScanLinkReleaseForm(request.POST, request.FILES, user=request.user)
     if not form.is_valid():
         details = []
@@ -206,4 +176,3 @@ scanlink_update_manifest.sidebar_exclude = True
 # modal manager, so a ribbon button opening it is exactly what it is for. It stays
 # out of the navigation catalogs.
 scanlink_releases_modal.dlux_exclude = ('sidebar', 'navbar', 'navbar_root', 'search', 'landing')
-scanlink_toggle.sidebar_exclude = True

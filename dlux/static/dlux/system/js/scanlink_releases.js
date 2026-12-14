@@ -78,39 +78,4 @@
                 notify('error', t('scanlink_release_failed', 'Could not publish the release.'));
             });
     });
-
-    // The switch takes effect on click, not on save: managing installers is
-    // gated on ScanLink being on, so requiring a save-and-reopen first put a
-    // detour between the operator and the thing they opened the step to do.
-    // Only a person's click counts, and only when it moves the switch away from
-    // the saved state (`defaultChecked`): settings scripts fire synthetic
-    // `change` events while syncing or importing, and posting on those wrote a
-    // stale page's value back over the stored one.
-    document.addEventListener('change', (event) => {
-        const toggle = event.target.closest('[name="scanlink_enabled"]');
-        if (!toggle || !event.isTrusted || toggle.checked === toggle.defaultChecked) return;
-        const revert = () => { toggle.checked = toggle.defaultChecked; };
-        const body = new FormData();
-        body.append('csrfmiddlewaretoken', csrfToken());
-        body.append('enabled', toggle.checked ? 'true' : 'false');
-        fetch('/scanlink/toggle/', { method: 'POST', body, credentials: 'same-origin' })
-            .then((response) => response.json())
-            .then((data) => {
-                if (!data || !data.ok) {
-                    revert();
-                    notify('error', t('scanlink_toggle_failed', 'Could not change the ScanLink setting.'));
-                    return;
-                }
-                toggle.defaultChecked = Boolean(data.enabled);
-                toggle.checked = Boolean(data.enabled);
-                document.querySelectorAll('[data-scanlink-requires-enabled]').forEach((el) => {
-                    el.toggleAttribute('disabled', !data.enabled);
-                    el.classList.toggle('disabled', !data.enabled);
-                });
-            })
-            .catch(() => {
-                revert();
-                notify('error', t('scanlink_toggle_failed', 'Could not change the ScanLink setting.'));
-            });
-    });
 })();

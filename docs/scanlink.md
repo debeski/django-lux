@@ -1,12 +1,11 @@
 # ScanLink workstation setup
 
-Enable ScanLink in System Settings → Extra Features (the switch applies when you
-click it, without a save; a value from an imported configuration applies when the
-step is saved), then publish the Windows installer through Options → ScanLink. Operators download the installer from the
-project they use, install it, open ScanLink, and approve any Windows or browser
-prompt. The first time they scan from this site, ScanLink asks them once to allow
-it (see [Allowed websites](#allowed-websites)). They do not run commands or import
-certificates.
+Enable ScanLink in System Settings → Extra Features and save the step, then
+publish the Windows installer through Options → ScanLink. Operators download the
+installer from the project they use, install it, open ScanLink, and approve any
+Windows or browser prompt. The first time they scan from this site, ScanLink asks
+them once to allow it (see [Allowed websites](#allowed-websites)). They do not run
+commands or import certificates.
 
 ## Allowed websites
 
@@ -174,7 +173,9 @@ appropriate application address in browsers enforcing this restriction.
 
 ## Publishing installers
 
-Upload the x64 and x86 installers through Options → ScanLink. A version may carry
+Upload the x64 and x86 installers through Options → ScanLink, whether ScanLink is
+on or off. While it is off the releases dialog says so, and workstations can
+neither read the update manifest nor download an installer. A version may carry
 a beta or RC suffix (`bN` or `rcN`) and is ordered like a package version: beta <
 RC < stable for the same numeric release, and a newer release's beta outranks an
 older stable.

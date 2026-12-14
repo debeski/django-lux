@@ -175,7 +175,6 @@ urlpatterns = [
     path('scanlink/download/<int:pk>/', views.scanlink_download, name='scanlink_download'),
     path('scanlink/releases/upload/', views.scanlink_release_upload, name='scanlink_release_upload'),
     path('scanlink/releases/', views.scanlink_releases_modal, name='scanlink_releases_modal'),
-    path('scanlink/toggle/', views.scanlink_toggle, name='scanlink_toggle'),
     path('sys/options/app-settings/<str:namespace>/', views.app_settings_modal_view, name='dlux_app_settings_modal'),
     path('sys/options/app-settings-group/<str:group_id>/', views.app_settings_group_modal_view, name='dlux_app_settings_group_modal'),
     path('sys/api/task-worker-health/', views.task_worker_health_view, name='task_worker_health'),

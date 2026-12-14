@@ -28,7 +28,6 @@ from .scanlink import (
     scanlink_download,
     scanlink_release_upload,
     scanlink_releases_modal,
-    scanlink_toggle,
     scanlink_update_manifest,
 )
 from .settings_import import (
