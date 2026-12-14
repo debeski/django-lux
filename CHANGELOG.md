@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.2b2
 
 - **Sign-in lock no longer shuts out the account owner**: a script failing one username (5 tries every 15 minutes) kept that account locked indefinitely, its owner included. `dlux.auth.login_throttle` now exempts a browser that has signed in to the account before: its signed `dlux_device_id` cookie matches one of the account's `UserKnownDevice` rows, and it counts only its own failures for that account (same threshold, window and duration), ignoring the username and IP locks. Its failures do not count against the username, and its successful sign-in clears only its own counter, so strangers stay locked. A device known to another account, or a cookie whose signature fails, gets no exemption.
 - **Account told about strangers' failed sign-ins**: when strangers' failures lock a username that belongs to an account, the account gets a `security` warning notification linked to its profile, at most once every 24 hours: in-app, and by email when notification email is on and the account has an address (`login_lockout_alert_title`, `login_lockout_alert_message`, English and Arabic). Nothing is flashed to the browser making the attempts.
