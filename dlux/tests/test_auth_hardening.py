@@ -278,6 +278,138 @@ class LoginLockoutTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
 
+class KnownDeviceLockoutTests(TestCase):
+    """A script failing one username must not lock its owner out.
+
+    Strangers' failures lock the username; a browser that has signed in to the
+    account before is limited only by its own failures, and the account is told.
+    """
+
+    def setUp(self):
+        _fresh()
+        self.user = User.objects.create_user('u_owner', 'owner@example.com', 'rightpass12345')
+        self.other = User.objects.create_user('u_other', 'other@example.com', 'otherpass12345')
+
+    def _post(self, username, password, ip='10.0.0.1', client=None):
+        client = client or Client()
+        return client.post(reverse('login'), {'username': username, 'password': password}, REMOTE_ADDR=ip)
+
+    def _lock(self, username='u_owner'):
+        for n in range(5):
+            self._post(username, 'wrong', ip=f'10.9.0.{n + 1}')
+
+    def _known_client(self, user=None, token='known-browser-token'):
+        from django.apps import apps
+        from django.http import HttpResponse
+
+        from dlux.auth.session_history import DEVICE_ID_COOKIE_NAME, hash_token, set_device_identity_cookie
+        apps.get_model('dlux', 'UserKnownDevice').objects.create(
+            user=user or self.user, device_hash=hash_token(token),
+        )
+        client = Client()
+        response = set_device_identity_cookie(HttpResponse(), token)
+        client.cookies[DEVICE_ID_COOKIE_NAME] = response.cookies[DEVICE_ID_COOKIE_NAME].value
+        return client
+
+    def _alerts(self, user=None):
+        from django.apps import apps
+        return apps.get_model('dlux', 'DluxNotificationState').objects.filter(
+            user=user or self.user, notification__category='security',
+        )
+
+    def test_a_browser_that_signed_in_before_gets_past_strangers_lock(self):
+        owner = Client()
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.0.1', client=owner).status_code, 302)
+        owner.get(reverse('user_profile'), REMOTE_ADDR='10.8.0.1')
+        from dlux.auth.session_history import DEVICE_ID_COOKIE_NAME
+        self.assertIn(DEVICE_ID_COOKIE_NAME, owner.cookies, 'signing in left no device cookie')
+        owner.post(reverse('logout'), REMOTE_ADDR='10.8.0.1')
+
+        self._lock()
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.0.2').status_code, 429)
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.0.1', client=owner).status_code, 302)
+
+    def test_the_known_browser_also_ignores_a_locked_address(self):
+        known = self._known_client()
+        for n in range(5):
+            self._post(f'stranger{n}', 'wrong', ip='10.6.6.6')
+        self.assertEqual(self._post('u_other', 'otherpass12345', ip='10.6.6.6').status_code, 429)
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.6.6.6', client=known).status_code, 302)
+
+    def test_a_known_browser_is_limited_by_its_own_failures(self):
+        known = self._known_client()
+        for _ in range(5):
+            self._post('u_owner', 'wrong', ip='10.8.1.1', client=known)
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.1.1', client=known).status_code, 429)
+        # Its failures are its own: the account is not locked for anyone else.
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.1.2').status_code, 302)
+
+    def test_the_owner_signing_in_does_not_lift_strangers_lock(self):
+        self._lock()
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.2.1', client=self._known_client()).status_code, 302)
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.2.2').status_code, 429)
+
+    def test_a_browser_known_to_another_account_gets_no_exemption(self):
+        self._lock()
+        borrowed = self._known_client(user=self.other)
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.3.1', client=borrowed).status_code, 429)
+
+    def test_a_forged_device_cookie_gets_no_exemption(self):
+        from dlux.auth.session_history import DEVICE_ID_COOKIE_NAME
+        self._known_client()
+        self._lock()
+        forged = Client()
+        forged.cookies[DEVICE_ID_COOKIE_NAME] = 'known-browser-token'
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.8.4.1', client=forged).status_code, 429)
+
+    def test_strangers_lock_notifies_the_account_once_a_day(self):
+        from dlux.auth import login_throttle
+
+        attacker = Client()
+        for n in range(5):
+            self._post('U_OWNER', 'wrong', ip=f'10.9.1.{n + 1}', client=attacker)
+        alerts = self._alerts()
+        self.assertEqual(alerts.count(), 1)
+        notification = alerts.get().notification
+        self.assertEqual(notification.level, 'warning')
+        self.assertEqual(notification.metadata.get('message_key'), 'login_lockout_alert_message')
+        self.assertEqual(notification.target_url, reverse('user_profile'))
+        session = attacker.session
+        self.assertFalse(session.get('_dlux_notification_flash_queue'), 'the attempt was told about the alert')
+
+        # The lock runs out and the script locks it again: still one alert today.
+        cache.delete(login_throttle.LOCK_PREFIX + 'user:u_owner')
+        self._post('u_owner', 'wrong', ip='10.9.2.1')
+        self.assertEqual(_activity_log().objects.filter(action='LOCKOUT').count(), 2)
+        self.assertEqual(self._alerts().count(), 1)
+
+    def test_the_alert_goes_in_app_and_by_email_to_that_account_only(self):
+        from dlux import notifications
+
+        with patch.object(notifications, 'notify') as notify:
+            self._lock()
+        kwargs = notify.warning.call_args.kwargs
+        self.assertEqual(kwargs['recipients'], [self.user])
+        self.assertEqual(kwargs['to'], [])
+        self.assertIs(kwargs['email'], True)
+        self.assertIs(kwargs['flash'], False)
+        self.assertIs(kwargs['persist'], True)
+
+    def test_no_alert_for_an_unknown_username_or_a_known_browsers_own_lock(self):
+        self._lock('nobody_here')
+        known = self._known_client()
+        for _ in range(5):
+            self._post('u_owner', 'wrong', ip='10.9.3.1', client=known)
+        self.assertEqual(self._alerts().count(), 0)
+
+    def test_both_languages_carry_the_alert(self):
+        from dlux.translations.strings.ar import STRINGS as AR
+        from dlux.translations.strings.en import STRINGS as EN
+        for key in ('login_lockout_alert_title', 'login_lockout_alert_message'):
+            self.assertTrue(EN.get(key))
+            self.assertTrue(AR.get(key))
+
+
 class TargetRankTests(TestCase):
     """R2-009: a scoped admin cannot take over a more-privileged user in its scope."""
 

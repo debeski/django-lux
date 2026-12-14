@@ -2773,6 +2773,8 @@ STRINGS = {
     'check_email': 'Check your email',
     'registration_sent_desc': 'If the address can be registered, a verification link has been sent.',
     'forgot_password_link': 'Forgot password?',
+    'login_lockout_alert_message': 'Someone failed to sign in to your account several times, so sign-in from other browsers is paused for a while. Browsers you have signed in with before can still sign in. If this was not you, change your password.',
+    'login_lockout_alert_title': 'Failed sign-in attempts on your account',
     'login_lockout_countdown': 'Too many failed attempts. Try again in {time}.',
     'login_lockout_expired': 'You can try signing in again now.',
     'login_cookie_insecure': 'Signing in cannot be completed: the session cookie is marked Secure, but this page was served over HTTP, so the browser discards it. Open the site over HTTPS, or set DEBUG_STATUS=True for local access.',

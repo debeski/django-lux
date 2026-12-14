@@ -15,6 +15,13 @@ The username key is the NFKC-normalised, case-folded username, the same
 normalisation Django's login form applies before authenticating, so
 compatibility spellings (full-width letters, ``＿``) share one counter.
 
+A browser that has signed in to the account before (its signed device cookie
+matches one of the account's ``UserKnownDevice`` rows) counts only against its
+own counter for that account: strangers locking the username, or sharing its IP,
+cannot lock it out, and its own failures and successes leave theirs alone. When
+strangers' failures lock a username, the account gets a security notification,
+at most once a day.
+
 Config (SystemSettings ``auth_config``, resolved via get_system_config):
 - ``login_lockout_enabled``          -> on/off toggle
 - ``login_lockout_threshold``        -> failed attempts before the lock arms (default 5)
@@ -34,7 +41,10 @@ from django.core.cache import cache
 
 CACHE_PREFIX = 'dlux:login:count:'
 LOCK_PREFIX = 'dlux:login:lock:'
+ALERT_PREFIX = 'dlux:login:alerted:'
+ALERT_INTERVAL_SECONDS = 24 * 60 * 60
 RESERVATION_ATTR = '_dlux_login_reservation'
+KNOWN_DEVICE_ATTR = '_dlux_login_known_device'
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_LOCKOUT_SECONDS = 15 * 60
 
@@ -122,11 +132,73 @@ def _username_for_email(value):
         return None
 
 
-def _keys(request, username):
-    keys = [f'{CACHE_PREFIX}ip:{_client_ip(request)}']
+def _accounts_for(username):
+    """The accounts whose lockout key ``username`` maps to (normally one)."""
     uname = normalize_login_username(username)
-    if uname:
-        keys.append(f'{CACHE_PREFIX}user:{uname}')
+    if not uname:
+        return []
+    try:
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        value = unicodedata.normalize('NFKC', str(username or '')).strip()
+        if '@' in value:
+            value = _username_for_email(value) or value
+        field = User.USERNAME_FIELD
+        candidates = User._default_manager.filter(**{f'{field}__iexact': value})[:5]
+        return [user for user in candidates if normalize_login_username(user.get_username()) == uname]
+    except Exception:
+        return []
+
+
+def _known_device_key(request, username):
+    """This browser's own counter for the account when it has signed in to it before, else ''.
+
+    The device cookie is signed and set only once a sign-in completes (2FA
+    included), and a ``UserKnownDevice`` row ties its hash to the account.
+    """
+    if request is None:
+        return ''
+    uname = normalize_login_username(username)
+    cached = getattr(request, KNOWN_DEVICE_ATTR, None)
+    if cached and cached[0] == uname:
+        return cached[1]
+    key = ''
+    try:
+        from django.core.signing import BadSignature
+
+        from .session_history import DEVICE_ID_COOKIE_NAME, DEVICE_ID_COOKIE_SALT, hash_token
+        try:
+            token = str(request.get_signed_cookie(DEVICE_ID_COOKIE_NAME, salt=DEVICE_ID_COOKIE_SALT) or '').strip()
+        except (KeyError, BadSignature):
+            token = ''
+        accounts = _accounts_for(username) if token else []
+        if accounts:
+            from django.apps import apps
+            device_hash = hash_token(token)
+            owner = apps.get_model('dlux', 'UserKnownDevice').objects.filter(
+                user__in=accounts, device_hash=device_hash,
+            ).values_list('user_id', flat=True).first()
+            if owner:
+                key = f'{CACHE_PREFIX}device:{device_hash}:{owner}'
+    except Exception:
+        key = ''
+    setattr(request, KNOWN_DEVICE_ATTR, (uname, key))
+    return key
+
+
+def _username_key(username):
+    uname = normalize_login_username(username)
+    return f'{CACHE_PREFIX}user:{uname}' if uname else ''
+
+
+def _keys(request, username):
+    device_key = _known_device_key(request, username)
+    if device_key:
+        return [device_key]
+    keys = [f'{CACHE_PREFIX}ip:{_client_ip(request)}']
+    user_key = _username_key(username)
+    if user_key:
+        keys.append(user_key)
     return keys
 
 
@@ -200,6 +272,39 @@ def _log_failed_login(request, username, locked):
         logging.getLogger('dlux').warning('Could not write the failed sign-in audit event', exc_info=True)
 
 
+def _alert_account(username):
+    """Tell the account that strangers' failed sign-ins locked it (once a day at most).
+
+    In-app always; by email too when the site sends notification emails and the
+    account has an address. Nothing reaches the browser that made the attempt.
+    """
+    try:
+        from django.urls import reverse
+
+        from dlux.notifications import notify
+        for user in _accounts_for(username):
+            if not getattr(user, 'is_active', True):
+                continue
+            if not cache.add(f'{ALERT_PREFIX}{user.pk}', 1, timeout=ALERT_INTERVAL_SECONDS):
+                continue
+            notify.warning(
+                title_key='login_lockout_alert_title',
+                message_key='login_lockout_alert_message',
+                category='security',
+                action='lockout',
+                recipients=[user],
+                to=[],
+                persist=True,
+                flash=False,
+                email=True,
+                include_actor=True,
+                target_url=reverse('user_profile'),
+            )
+    except Exception:
+        import logging
+        logging.getLogger('dlux').warning('Could not notify the account about its sign-in lock', exc_info=True)
+
+
 def register_failed_login(request, username):
     """Count a failed attempt; arm the lock when a counter reaches the threshold."""
     if not _enabled():
@@ -215,19 +320,28 @@ def register_failed_login(request, username):
     duration = _lockout_seconds()
     now = time.time()
     newly_locked = False
+    username_locked = False
+    user_key = _username_key(username)
     for key, count in counts.items():
         if count < threshold:
             continue
         if cache.add(_lock_key(key), now + duration, timeout=duration):
             newly_locked = True
+            username_locked = username_locked or key == user_key
         # After the lock ends one more attempt is checked before it re-arms;
         # the counter outlives the lock so it still counts toward the next one.
         cache.set(key, threshold - 1, timeout=duration + window)
     _log_failed_login(request, username, locked=newly_locked)
+    if username_locked:
+        _alert_account(username)
 
 
 def clear_failed_logins(request, username):
-    """Reset counters after a successful authentication."""
+    """Reset counters after a successful authentication.
+
+    A known browser clears only its own counter, so the account owner signing
+    in does not hand strangers a fresh set of attempts.
+    """
     for key in _keys(request, username):
         cache.delete(key)
         cache.delete(_lock_key(key))
