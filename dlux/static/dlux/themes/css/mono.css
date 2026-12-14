@@ -558,6 +558,12 @@
     box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
 }
 
+/* Frosted: the page behind a modal shows through the 95% white as a blur, not as readable detail. */
+:root.theme-mono .modal-content.glass-card {
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+}
+
 :root.theme-mono .info-label,
 :root.theme-mono .info-label-sm,
 :root.theme-mono .form-label-custom {
