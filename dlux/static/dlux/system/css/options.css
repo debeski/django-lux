@@ -593,12 +593,12 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
 .dlux-upd-reason:empty { display: none; }
 
 /* Curated release highlights in the update modal — short bullets instead of a
-   long prose summary. Capped height keeps the modal from growing tall. */
+   long prose summary. The list is never capped: the dialog body scrolls, and a
+   capped list clipped its last bullet against the Compatibility row with no
+   visible scrollbar. */
 .dlux-update-highlights {
     margin: 0;
-    padding-left: 1.15rem;
-    max-height: 11rem;
-    overflow-y: auto;
+    padding-inline-start: 1.15rem;
 }
 
 .dlux-update-highlights li {

@@ -2,14 +2,16 @@
 
 The risky parts are all about the bytes: an installer is an executable, so it
 must never be reachable over MEDIA_URL, the SHA-256 the manifest publishes must
-come from the stored file rather than from operator input, and every endpoint
-must be inert while the integration is switched off.
+come from the stored file rather than from operator input, and nothing may
+reach a workstation while the integration is switched off.
 """
+from pathlib import Path
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from dlux.models import ManagedAsset, ScanLinkRelease, SystemSettings
 from dlux.models.assets import PROTECTED_ASSET_PREFIX
@@ -126,11 +128,15 @@ class UploadTests(ScanLinkTestCase):
         self._publish(version='1.0', arch='x86', content=b'MZ other')
         self.assertEqual(ScanLinkRelease.objects.count(), 2)
 
-    def test_publishing_is_refused_while_scanlink_is_off(self):
+    def test_an_installer_published_while_scanlink_is_off_stays_out_of_reach(self):
+        """Publishing needs no switch; the manifest and downloads stay shut until it is on."""
         _enable(False)
         response = self._publish()
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(ScanLinkRelease.objects.count(), 0)
+        self.assertEqual(response.status_code, 200, response.content)
+        release = ScanLinkRelease.objects.get()
+        self.client.force_login(self.plain)
+        self.assertEqual(self.client.get(reverse('scanlink_update_manifest')).json()['downloads'], {})
+        self.assertEqual(self.client.get(reverse('scanlink_download', args=[release.pk])).status_code, 404)
 
 
 class ManifestTests(ScanLinkTestCase):
@@ -225,62 +231,35 @@ class CspTests(TestCase):
         self.assertIn('http://localhost:5000', SCANLINK_CONNECT_ORIGINS)
 
 
-class ToggleEndpointTests(ScanLinkTestCase):
-    """The switch takes effect on click, not on save.
+class SwitchSavesWithTheStepTests(ScanLinkTestCase):
+    """The ScanLink switch is saved by the Extra Features step, like every other switch.
 
-    Managing installers is gated on ScanLink being on, so requiring a save and a
-    reopen of the step first put a detour between the operator and the thing they
-    opened the step to do.
+    It used to save itself on every `change` event so that Manage installers
+    worked at once. Settings scripts fire that event too, so a page left open
+    wrote its stale value back over the stored one. Publishing no longer needs
+    the switch, so nothing has to save ahead of the step.
     """
 
-    def setUp(self):
-        super().setUp()
+    def test_there_is_no_route_that_saves_the_switch_on_its_own(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse('scanlink_toggle')
+        script = Path(__file__).resolve().parents[1] / 'static/dlux/system/js/scanlink_releases.js'
+        source = script.read_text(encoding='utf-8')
+        self.assertNotIn('scanlink_enabled', source)
+        self.assertNotIn('/scanlink/toggle/', source)
+
+    def test_the_modal_offers_publishing_while_scanlink_is_off(self):
         _enable(False)
-        self.url = reverse('scanlink_toggle')
-
-    def test_a_superuser_can_switch_it_on_immediately(self):
-        from dlux.utils import scanlink_enabled
         self.client.force_login(self.admin)
-        response = self.client.post(self.url, {'enabled': 'true'})
+        html = self.client.get(reverse('scanlink_releases_modal')).json()['html']
+        self.assertIn('data-scanlink-upload-form', html)
+        self.assertIn('data-scanlink-off-note', html)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()['enabled'])
-        cache.clear()
-        self.assertTrue(scanlink_enabled())
-
-    def test_it_can_be_switched_back_off(self):
-        from dlux.utils import scanlink_enabled
+    def test_with_scanlink_on_the_modal_has_no_off_note(self):
         self.client.force_login(self.admin)
-        self.client.post(self.url, {'enabled': 'true'})
-        self.client.post(self.url, {'enabled': 'false'})
-        cache.clear()
-        self.assertFalse(scanlink_enabled())
-
-    def test_the_releases_modal_works_straight_after_the_toggle(self):
-        """The whole point: no save, no reopen, no second trip."""
-        self.client.force_login(self.admin)
-        self.client.post(self.url, {'enabled': 'true'})
-        response = self.client.get(reverse('scanlink_releases_modal'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn('scanlink_disabled_message', response.json()['html'])
-
-    def test_a_non_superuser_cannot_flip_it(self):
-        self.client.force_login(self.plain)
-        self.assertNotEqual(self.client.post(self.url, {'enabled': 'true'}).status_code, 200)
-
-    def test_get_is_rejected(self):
-        self.client.force_login(self.admin)
-        self.assertEqual(self.client.get(self.url).status_code, 405)
-
-    def test_flipping_it_preserves_project_namespaces(self):
-        record = SystemSettings.load()
-        record.extra_config = {'app': {'myproject.settings': {'keep': 'me'}}}
-        record.save()
-        self.client.force_login(self.admin)
-        self.client.post(self.url, {'enabled': 'true'})
-
-        stored = SystemSettings.load().extra_config
-        self.assertEqual(stored['app'], {'myproject.settings': {'keep': 'me'}})
+        html = self.client.get(reverse('scanlink_releases_modal')).json()['html']
+        self.assertIn('data-scanlink-upload-form', html)
+        self.assertNotIn('data-scanlink-off-note', html)
 
 
 class ReleasesModalTests(ScanLinkTestCase):

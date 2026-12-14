@@ -58,6 +58,22 @@ class PdfExtraFeaturesTests(TestCase):
         self.assertTrue(self.record.extra_config['app']['crm']['keep'])
         self.assertEqual(pdf.get_pdf_features(), {'editing_enabled': False, 'history_enabled': True, 'max_pages': 120, 'max_source_mb': 64})
 
+    def test_without_the_pdf_extra_the_editing_switch_is_locked_and_keeps_its_choice(self):
+        with patch.object(pdf, 'pdf_available', return_value=False):
+            form = self.save_step({'pdf_editing_enabled': '', 'pdf_history_enabled': 'on', 'pdf_max_pages': '40', 'pdf_max_source_mb': '100'})
+        field = form.fields['pdf_editing_enabled']
+        self.assertTrue(field.disabled)
+        self.assertIn('django-lux[pdf]', str(field.help_text))
+        self.assertTrue(pdf.get_pdf_features()['editing_enabled'], 'a locked switch overwrote the stored choice')
+        self.assertTrue(pdf.get_pdf_features()['history_enabled'])
+
+    def test_with_the_pdf_extra_the_editing_switch_is_free(self):
+        request = RequestFactory().get('/?step=' + str(SETUP_STEP_EXTRAS))
+        request.user = self.user
+        with patch.object(pdf, 'pdf_available', return_value=True):
+            form = SystemSettingsForm(instance=self.record, request=request)
+        self.assertFalse(form.fields['pdf_editing_enabled'].disabled)
+
     def test_another_step_leaves_pdf_settings_alone(self):
         form = self.save_step({'pdf_editing_enabled': '', 'pdf_max_pages': '9'}, step=SETUP_STEP_BACKUPS)
         self.assertTrue(all(form.fields[name].disabled for name in PDF_FIELDS))

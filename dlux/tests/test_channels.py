@@ -148,6 +148,55 @@ class WorkerReconciliationTests(TestCase):
         self.assertTrue(state.latest_compatible)
         self.assertEqual(state.latest_version, "1.8.14")
 
+    def test_a_switch_asks_for_a_check_on_the_new_channel(self):
+        """E1: an opt-in kept offering the last stable while a newer beta waited.
+
+        The stored offer answers the old channel, so the switch clears the last
+        check: the card asks for a check instead of reviewing it, and the
+        worker's next tick runs one.
+        """
+        from django.utils import timezone
+
+        from dlux.models.updater import DluxUpdateRun
+        from dlux.updater.service import queue_daily_check_if_due
+
+        for via_worker in (False, True):
+            with self.subTest(via_worker=via_worker):
+                DluxUpdateRun.objects.all().delete()
+                DluxUpdateState.objects.filter(pk=1).update(
+                    update_channel=channel.STABLE,
+                    latest_version="1.8.14",
+                    latest_compatible=True,
+                    active_version="1.8.13",
+                    last_checked_at=timezone.now(),
+                    active_run_token="",
+                )
+                channel.publish_policy(self.store, channel.STABLE)
+                with override_settings(DLUX_UPDATE_RUNTIME_ROOT=str(self.root)):
+                    if via_worker:
+                        channel.write_request(channel.BETA, store=self.store)
+                        self._reconcile()
+                    else:
+                        set_update_channel(channel.BETA, username="admin", store=self.store)
+                state = DluxUpdateState.load()
+                self.assertIsNone(state.last_checked_at)
+                self.assertEqual(state.latest_version, "1.8.14")
+                with override_settings(
+                    DLUX_UPDATE_RUNTIME_ROOT=str(self.root), DLUX_INLINE_UPDATES_ENABLED=True,
+                ):
+                    run = queue_daily_check_if_due()
+                self.assertIsNotNone(run, "no fresh check was queued after the switch")
+                self.assertEqual(run.action, DluxUpdateRun.ACTION_CHECK)
+
+    def test_a_save_on_the_same_channel_keeps_the_last_check(self):
+        from django.utils import timezone
+
+        checked = timezone.now()
+        DluxUpdateState.objects.filter(pk=1).update(update_channel=channel.BETA, last_checked_at=checked)
+        with override_settings(DLUX_UPDATE_RUNTIME_ROOT=str(self.root)):
+            set_update_channel(channel.BETA, username="admin", store=self.store)
+        self.assertEqual(DluxUpdateState.load().last_checked_at, checked)
+
     def test_web_writes_nothing_and_the_worker_publishes_the_column(self):
         # Called without a store: the read-only side of the mount.
         with override_settings(DLUX_UPDATE_RUNTIME_ROOT=str(self.root)):

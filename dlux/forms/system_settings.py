@@ -5028,11 +5028,19 @@ class SystemSettingsForm(
             for name in self.PDF_FIELDS:
                 self.fields.pop(name, None)
             return
+        from ..pdf import PDF_UNAVAILABLE, pdf_available
+
         features = get_pdf_features()
         outside_step = self.single_step_mode and self.single_step_index != SETUP_STEP_EXTRAS
         for name, key in self.PDF_FIELDS.items():
             self.initial.setdefault(name, features[key])
             self.fields[name].disabled = outside_step
+        if not pdf_available():
+            # Disabled, so a save keeps the stored choice for when the extra is installed.
+            from ..translations import get_strings
+
+            self.fields['pdf_editing_enabled'].disabled = True
+            self.fields['pdf_editing_enabled'].help_text = get_strings().get('pdf_editing_unavailable', PDF_UNAVAILABLE)
 
     def _apply_extra_features(self, instance):
         """Write the Extra Features toggles into `extra_config`.

@@ -2,6 +2,10 @@
 
 NAMESPACE = 'dlux.pdf'
 DEFAULTS = {'editing_enabled': True, 'history_enabled': True, 'max_pages': 500, 'max_source_mb': 100}
+PDF_UNAVAILABLE = (
+    'Unavailable: this project image does not include the PDF tools. Add django-lux[pdf] to the '
+    'project requirements and rebuild the image.'
+)
 
 
 def get_pdf_features():
@@ -18,6 +22,17 @@ def get_pdf_features():
             value = DEFAULTS[key]
         result[key] = max(1, min(maximum, value))
     return result
+
+
+def pdf_available():
+    """Whether this install can build PDFs: the ``pdf`` extra (``pypdf``) is installed.
+
+    The editor refuses without it, and a project's own Edit button should check
+    it beside ``get_pdf_features()['editing_enabled']``.
+    """
+    from importlib.util import find_spec
+
+    return find_spec('pypdf') is not None
 
 
 _registered = False

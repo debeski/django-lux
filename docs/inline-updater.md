@@ -255,6 +255,12 @@ strictly above the installed one, so a deployment on a beta that leaves the beta
 channel waits for the next stable release above it rather than being walked back.
 Going backwards is the rollback path, which has its own checks.
 
+Changing the channel clears the last check, because its offer answered the other
+channel: the card shows **Check for updates** instead of **Review** until a check
+on the new channel finishes, and the worker runs that check on its next tick. A
+prerelease offer the stable channel does not admit is dropped outright, with the
+reason.
+
 Three processes need the same answer and none of them can own it alone:
 
 | | reads | writes |
@@ -493,6 +499,10 @@ files and finishes the run. `manage.py` output joins the run log without DEBUG l
 records (lines starting `DEBUG:` or `DEBUG `), so a project that turns debug
 logging on, for example with `logging.basicConfig(level=logging.DEBUG)` when
 `DEBUG` is set, does not fill the update dialog with them.
+
+DjangoLux writes its own run-log lines in the site's default language. Composer's
+messages and command output stay as written, and the dialog gives every line its
+own direction, so an English line reads correctly in a right-to-left dialog.
 
 Success turns the dismiss button into **Finish**, and closing the dialog reloads
 the page: the card's rows were rendered by the previous release (the Backup &

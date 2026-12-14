@@ -178,15 +178,23 @@ def set_update_channel(new_channel, *, username="", store=None):
 
 
 def _invalidate_stale_offer(state, new_channel):
-    """Clear a `latest_*` offer the new channel would not have produced."""
+    """Forget the answer the previous channel gave.
+
+    The last check named the newest release *that* channel admits, so after a
+    switch it answers the old question: an opt-in kept offering the last stable
+    while a newer prerelease waited. Clearing ``last_checked_at`` keeps the
+    card's Review hidden until a check on the new channel lands, and the
+    worker's next tick runs that check. A prerelease offer the new channel does
+    not admit is dropped outright, with the reason.
+    """
+    state.last_checked_at = None
+    fields = ["last_checked_at", "updated_at"]
     version = str(state.latest_version or "").strip()
-    if not version:
-        return
     try:
-        offered = Version(version)
+        offered = Version(version) if version else None
     except InvalidVersion:
-        return
-    if offered.is_prerelease and not channel.prereleases_allowed(new_channel):
+        offered = None
+    if offered is not None and offered.is_prerelease and not channel.prereleases_allowed(new_channel):
         baseline = state.active_version or state.baked_version
         state.latest_version = baseline
         state.latest_wheel_url = ""
@@ -197,10 +205,11 @@ def _invalidate_stale_offer(state, new_channel):
             f"DjangoLux {version} is a prerelease and this deployment is on the "
             "stable channel."
         )
-        state.save(update_fields=[
+        fields += [
             "latest_version", "latest_wheel_url", "latest_wheel_sha256",
-            "latest_manifest", "latest_compatible", "latest_reason", "updated_at",
-        ])
+            "latest_manifest", "latest_compatible", "latest_reason",
+        ]
+    state.save(update_fields=fields)
 
 
 def reconcile_channel_policy(service):
@@ -601,6 +610,28 @@ def running_version():
     from dlux import __version__
 
     return str(__version__)
+
+
+def _log_line(key, default, **params):
+    """A run-log line in the site's language; ``params`` fill its ``{name}`` slots.
+
+    The worker writes the log, so the catalog resolves to the site's default
+    language. Text from Composer and the commands it runs is not ours and stays
+    as it was written.
+    """
+    try:
+        from ..translations import get_strings
+
+        text = get_strings().get(key) or default
+    except Exception:
+        text = default
+    if not params:
+        return text
+    return re.sub(
+        r"\{(\w+)\}",
+        lambda match: str(params[match.group(1)]) if match.group(1) in params else match.group(0),
+        text,
+    )
 
 
 def _same_version(left, right):
@@ -1637,7 +1668,10 @@ class UpdateService:
 
         report = {**(run.report or {}), "interrupted": True}
         run.report = report
-        run.append_log("The update worker restarted before this operation completed.")
+        run.append_log(_log_line(
+            "dlux_update_log_worker_restarted",
+            "The update worker restarted before this operation completed.",
+        ))
         run.save(update_fields=["report", "progress_log"])
         pointer_switched = bool(report.get("pointer_switched"))
         try:
@@ -1667,7 +1701,7 @@ class UpdateService:
             return run
 
         run.report = report
-        run.append_log("Interrupted operation recovery completed.")
+        run.append_log(_log_line("dlux_update_log_recovery_done", "Interrupted operation recovery completed."))
         run.save(update_fields=["report", "progress_log"])
         status = (
             run.STATUS_ROLLED_BACK
@@ -1729,7 +1763,7 @@ class UpdateService:
                 return None
             run.started_at = timezone.now()
             run.status = Run.STATUS_CHECKING if run.action == Run.ACTION_CHECK else Run.STATUS_DOWNLOADING
-            run.append_log(f"Started {run.action} request.")
+            run.append_log(_log_line(f"dlux_update_log_started_{run.action}", f"Started {run.action} request."))
             run.save(update_fields=["started_at", "status", "progress_log"])
             return run
 
@@ -1862,7 +1896,7 @@ class UpdateService:
             logger.warning("Could not request a Composer check; reading its last report.", exc_info=True)
             return self._finish_check_from_report(run)
         run.report = {"check_requested_at": timezone.now().isoformat()}
-        run.append_log("Asked Composer for a fresh check.")
+        run.append_log(_log_line("dlux_update_log_check_requested", "Asked Composer for a fresh check."))
         run.save(update_fields=["report", "progress_log"])
         return None
 
@@ -1885,10 +1919,11 @@ class UpdateService:
             waited = (timezone.now() - started).total_seconds() if started else None
             if waited is not None and waited < check_policy.REQUEST_TIMEOUT_SECONDS:
                 return None
-            run.append_log(
+            run.append_log(_log_line(
+                "dlux_update_log_check_no_answer",
                 "Composer did not answer the check request; showing its last report. "
-                "Composer 1.4.0 or later checks on request."
-            )
+                "Composer 1.4.0 or later checks on request.",
+            ))
             run.save(update_fields=["progress_log"])
         try:
             self._finish_check_from_report(run)
@@ -1928,7 +1963,11 @@ class UpdateService:
             state.last_check_error = self._check_error_text(report)[:4000]
             state.latest_compatible = False
             state.save()
-            run.append_log(f"Composer could not check for updates: {state.last_check_error}")
+            run.append_log(_log_line(
+                "dlux_update_log_check_failed",
+                "Composer could not check for updates: {error}",
+                error=state.last_check_error,
+            ))
             run.save(update_fields=["progress_log"])
             self._complete(run, report={"update_available": False, "error": state.last_check_error})
             return
@@ -1961,7 +2000,9 @@ class UpdateService:
         state.save()
 
         run.target_version = state.latest_version
-        run.append_log(state.latest_reason or f"DjangoLux {version} is available.")
+        run.append_log(state.latest_reason or _log_line(
+            "dlux_update_log_available", "DjangoLux {version} is available.", version=version,
+        ))
         run.save(update_fields=["target_version", "progress_log"])
         self._complete(run, report={
             "update_available": state.latest_compatible,
@@ -2058,7 +2099,10 @@ class UpdateService:
         self._transition(
             run,
             run.STATUS_APPLYING,
-            f"Handed the {mode} to Composer; it stages, restarts and health-gates it.",
+            _log_line(
+                f"dlux_update_log_handoff_{mode}",
+                f"Handed the {mode} to Composer; it stages, restarts and health-gates it.",
+            ),
         )
         return True
 
@@ -2079,10 +2123,16 @@ class UpdateService:
     def _backup_phase_message(run, phase):
         Run = _run_model()
         mode = getattr(run, "backup_mode", Run.BACKUP_DATA) or Run.BACKUP_DATA
+        action = "rollback" if phase == "pre-rollback" else "update"
         if mode == Run.BACKUP_SKIP:
-            return f"Skipping the {phase} backup (operator choice)."
+            return _log_line(
+                f"dlux_update_log_backup_skip_{action}", f"Skipping the {phase} backup (operator choice)."
+            )
         scope = "full" if mode == Run.BACKUP_FULL else "data-only"
-        return f"Creating a {scope} {phase} DjangoLux backup."
+        key = "full" if mode == Run.BACKUP_FULL else "data"
+        return _log_line(
+            f"dlux_update_log_backup_{key}_{action}", f"Creating a {scope} {phase} DjangoLux backup."
+        )
 
     def _create_backup(self, run):
         """Create the pre-update/-rollback backup per the run's backup_mode.
@@ -2193,7 +2243,7 @@ class UpdateService:
                 run.save(update_fields=["report"])
                 self._handle_failure(run, UpdaterError(verdict))
                 return run
-            run.append_log(message or "Composer applied the release.")
+            run.append_log(message or _log_line("dlux_update_log_composer_applied", "Composer applied the release."))
             run.save(update_fields=["progress_log"])
             self._complete(run, report=report)
             return run
@@ -2211,7 +2261,11 @@ class UpdateService:
                 "healthy either. The deployment needs an operator."
             )
         elif not message:
-            message = f"Composer could not apply the release (exit {exit_code})."
+            message = _log_line(
+                "dlux_update_log_composer_failed",
+                "Composer could not apply the release (exit {code}).",
+                code=exit_code,
+            )
 
         if detail.get("rolled_back"):
             run.append_log(message)
@@ -2264,7 +2318,11 @@ class UpdateService:
             report["web_probe"] = web_problem
             if not report.get("web_probe_logged"):
                 report["web_probe_logged"] = True
-                run.append_log(f"The web version could not be checked: {web_problem}")
+                run.append_log(_log_line(
+                    "dlux_update_log_web_unchecked",
+                    "The web version could not be checked: {problem}",
+                    problem=web_problem,
+                ))
         elif not _same_version(web_version, active_version):
             lagging.append(f"web runs {web_version}")
         if not lagging:
@@ -2324,11 +2382,13 @@ class UpdateService:
             logger.warning(
                 "Could not collect static files after Composer's update.", exc_info=True
             )
-            run.append_log(
-                f"The release is active, but its static files could not be collected: {exc} "
+            run.append_log(_log_line(
+                "dlux_update_log_static_failed",
+                "The release is active, but its static files could not be collected: {error} "
                 "Until `manage.py collectstatic --noinput --clear` is run on the "
-                "deployment it will serve the previous release's CSS and JS."
-            )
+                "deployment it will serve the previous release's CSS and JS.",
+                error=exc,
+            ))
             run.save(update_fields=["progress_log"])
             return False
         return True
@@ -2505,7 +2565,7 @@ class UpdateService:
         write_deploy_status(self.store, "preparing")
         write_deploy_log(self.store, "")
         row.status = row.STATUS_BACKING_UP
-        row.append_log("Creating pre-update backup.")
+        row.append_log(_log_line("dlux_update_log_image_backup", "Creating pre-update backup."))
         row.save(update_fields=["status", "progress_log"])
         backup = self._create_backup(row)
         if backup is not None:
@@ -2518,7 +2578,9 @@ class UpdateService:
         write_composer_trigger(self.store, row)
         row.status = row.STATUS_AWAITING_RECREATE
         row.handoff_at = timezone.now()
-        row.append_log("Maintenance enabled; requested image recreate from composer.")
+        row.append_log(_log_line(
+            "dlux_update_log_image_handoff", "Maintenance enabled; requested image recreate from composer."
+        ))
         row.save(update_fields=["status", "handoff_at", "progress_log"])
 
     def _finalize_image_update(self, row):
@@ -2622,8 +2684,26 @@ class UpdateService:
         from .image_update import image_update_warnings
 
         warnings = image_update_warnings(row)
-        suffix = f" with {len(warnings)} warning{'s' if len(warnings) != 1 else ''}" if warnings else ""
-        row.append_log(f"Image update to {row.target_version or baked} completed{suffix} (baked {baked}).")
+        version = row.target_version or baked
+        if len(warnings) == 1:
+            line = _log_line(
+                "dlux_update_log_image_done_warning",
+                "Image update to {version} completed with 1 warning (baked {baked}).",
+                version=version, baked=baked,
+            )
+        elif warnings:
+            line = _log_line(
+                "dlux_update_log_image_done_warnings",
+                "Image update to {version} completed with {count} warnings (baked {baked}).",
+                version=version, count=len(warnings), baked=baked,
+            )
+        else:
+            line = _log_line(
+                "dlux_update_log_image_done",
+                "Image update to {version} completed (baked {baked}).",
+                version=version, baked=baked,
+            )
+        row.append_log(line)
         row.save(update_fields=["status", "is_active", "completed_at", "progress_log"])
 
     def _fail_image_update(self, row, error):
@@ -2631,7 +2711,7 @@ class UpdateService:
         row.is_active = False
         row.completed_at = timezone.now()
         row.error = _sanitize(error)
-        row.append_log(f"Image update failed: {row.error}")
+        row.append_log(_log_line("dlux_update_log_image_failed", "Image update failed: {error}", error=row.error))
         row.save(update_fields=["status", "is_active", "completed_at", "error", "progress_log"])
 
     def _image_env(self):
