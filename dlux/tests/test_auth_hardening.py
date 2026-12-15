@@ -453,6 +453,13 @@ class KnownDeviceLockoutTests(TestCase):
         self.assertFalse(_activity_log().objects.filter(action='LOGIN_FAILED').exists())
         self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.9.5.2').status_code, 429)
 
+    def test_accounts_locked_moments_apart_are_each_alerted(self):
+        # Strangers lock both accounts within two seconds, with the same alert text.
+        self._lock('u_owner')
+        self._lock('u_other')
+        self.assertEqual(self._alerts().count(), 1)
+        self.assertEqual(self._alerts(self.other).count(), 1)
+
     def test_the_alert_goes_in_app_and_by_email_to_that_account_only(self):
         from dlux import notifications
 
