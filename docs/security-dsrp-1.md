@@ -258,7 +258,8 @@ fallbacks when runtime configuration cannot be resolved.
   When strangers' failures lock a username that belongs to an account, the account
   gets a security notification (warning, linked to its profile) at most once every
   24 hours: in-app, and by email when notification email is on and the account has
-  an address. The browser making the attempts is told nothing more than the 429.
+  an address. Accounts locked at the same moment are each notified. The browser
+  making the attempts is told nothing more than the 429.
   The username key is the NFKC-normalised, case-folded username — the form Django
   authenticates with — and an email the login form accepts resolves to its
   account's username, so compatibility spellings (`ｕ_noperm`, `ｕ＿ｎｏｐｅｒｍ`,

@@ -1114,8 +1114,11 @@ Automatic behavior:
   notification row.
 - Automatic CRUD uses `crud:activity:<pk>` as its durable event key. Other
   retryable/asynchronous callers should pass their own stable `event_key`; the
-  database unique constraint is the idempotency boundary, while the existing
-  two-second cache guard only suppresses same-request bursts.
+  database unique constraint is the idempotency boundary. A two-second cache
+  guard also drops an event identical to the previous one: same actor, level,
+  source, action, object, text, metadata and `event_key`. It does not look at the
+  recipients, so give events that differ only by recipient a per-recipient
+  `event_key`.
 
 Model tuning:
 

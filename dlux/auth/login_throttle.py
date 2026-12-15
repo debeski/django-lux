@@ -324,6 +324,9 @@ def _alert_account(username):
                 email=True,
                 include_actor=True,
                 target_url=reverse('user_profile'),
+                # The text is the same for every account: without its own key the
+                # two-second duplicate guard drops the next account's alert.
+                event_key=f'login_lockout:{user.pk}:{int(time.time())}',
             )
     except Exception:
         import logging
