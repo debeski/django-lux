@@ -149,6 +149,23 @@
         return active && active !== document.body ? active : focusBeforeHide;
     }
 
+    // Bootstrap keeps one focus listener per page: this prompt's trap replaced the
+    // one of the modal underneath, which still believes it is active. Switch it off
+    // and on, or Tab walks out to the page behind.
+    function rearmFocusTrap() {
+        const below = document.querySelector('.modal.show');
+        const trap = below && window.bootstrap.Modal.getInstance(below)?._focustrap;
+        if (!trap || typeof trap.activate !== 'function' || typeof trap.deactivate !== 'function') {
+            return;
+        }
+        const active = document.activeElement;
+        trap.deactivate();
+        trap.activate();
+        if (active && active !== document.body && below.contains(active)) {
+            active.focus({ preventScroll: true });
+        }
+    }
+
     function restoreFocus(control) {
         if (control && control !== document.body && control.isConnected) {
             control.focus({ preventScroll: true });
@@ -318,6 +335,7 @@
             if (document.querySelector('.modal.show')) {
                 document.body.classList.add('modal-open');
             }
+            rearmFocusTrap();
             cleanup();
         }
 
