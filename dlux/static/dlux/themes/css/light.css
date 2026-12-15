@@ -2,7 +2,7 @@
 :root.theme-light {
     --title: #334155; /* Slate 700 */
     --body: #f8fafc;   /* Slate 50 */
-    --htitle: #64748b; /* Slate 500 */
+    --htitle: #58677d; /* Slate 500, deep enough for text on --hbody */
     --hbody: #f1f5f9;  /* Slate 100 */
     --table-row: #f7f8fa;
     --table-row-hover: #f1f5f9;

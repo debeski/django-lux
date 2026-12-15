@@ -76,7 +76,7 @@
 
 .dlux-managed-asset-title:hover,
 .dlux-managed-asset-title:focus-visible {
-    color: var(--bs-primary);
+    color: var(--dlux-accent-text, var(--bs-primary));
     text-decoration: underline;
 }
 

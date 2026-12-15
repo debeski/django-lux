@@ -46,7 +46,7 @@
                 </div>
                 <p class="small text-muted mt-2 mb-2">{{ asset.filename }} · {{ asset.size_bytes }} B{% if asset.width %} · {{ asset.width }}×{{ asset.height }}{% endif %}</p>
                 {% if asset.usage_report %}
-                <p class="small text-warning mb-2"><i class="bi bi-shield-lock me-1"></i>{{ DLUX_STRINGS.asset_used_by|default:'Used by' }}: {% for relation, items in asset.usage_report.items %}{{ relation }} ({{ items|length }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+                <p class="small dlux-warning-text mb-2"><i class="bi bi-shield-lock me-1"></i>{{ DLUX_STRINGS.asset_used_by|default:'Used by' }}: {% for relation, items in asset.usage_report.items %}{{ relation }} ({{ items|length }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
                 {% else %}
                 <p class="small text-success mb-2"><i class="bi bi-check-circle me-1"></i>{{ DLUX_STRINGS.asset_unused|default:'Not currently referenced' }}</p>
                 {% endif %}

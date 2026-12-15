@@ -120,6 +120,11 @@
     --primal-rgb: 212, 165, 116;
     --on-primal: var(--retro-black);
     --on-primal_dark: var(--retro-black);
+    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
+    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
+    --dlux-warning-text: var(--bs-warning, #ffc107);
     --btn-primary-shadow: rgba(212, 165, 116, 0.4);
     --nav-item-color: var(--retro-amber);
     color-scheme: dark;
@@ -377,7 +382,13 @@
 
 :root.theme-retro .text-muted,
 :root.theme-retro .text-secondary {
-    color: #908070 !important;
+    color: #a8988a !important;
+}
+
+/* Bootstrap's dark ink is for light fills; on this theme's surfaces it is the title colour. */
+:root.theme-retro .text-dark:not([class*="bg-"]),
+:root.theme-retro .text-dark.bg-light {
+    color: var(--title) !important;
 }
 
 :root.theme-retro .bg-light {
@@ -409,7 +420,7 @@
 
 :root.theme-retro .titlebar .btn-light:hover {
     background-color: rgba(212, 165, 116, 0.1) !important;
-    color: var(--retro-copper) !important;
+    color: #cc8f55 !important;
     box-shadow: 0 0 15px rgba(212, 165, 116, 0.2) !important;
 }
 
@@ -430,7 +441,7 @@
 
 :root.theme-retro .bi-three-dots,
 :root.theme-retro .bi-three-dots-vertical,
-:root.theme-retro .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi) {
+:root.theme-retro .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--retro-amber) !important;
     text-shadow: 0 0 5px rgba(212, 165, 116, 0.22) !important;
 }
@@ -852,14 +863,14 @@
 :root.theme-retro .alert-info {
     background-color: rgba(184, 115, 51, 0.12) !important;
     border-color: rgba(184, 115, 51, 0.3) !important;
-    color: var(--retro-copper) !important;
+    color: #cc8f55 !important;
 }
 
 /* 12. Pagination - Warm Navigation */
 :root.theme-retro .pagination .page-link {
     background-color: var(--retro-panel) !important;
     border-color: rgba(212, 165, 116, 0.15) !important;
-    color: #908070 !important;
+    color: #a8988a !important;
 }
 
 :root.theme-retro .pagination .page-link:hover {

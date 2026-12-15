@@ -171,7 +171,8 @@ hand-code a third public page chrome.
   on `--primal`, and `--on-primal_dark` on the `--primal_dark` hover and pressed
   fill. A project's own accent-filled control, such as a selected filter chip, uses
   the same pair (`background: var(--primal); color: var(--on-primal);`), so it stays
-  readable in every theme. See
+  readable in every theme. Accent-coloured text uses `--dlux-accent-text` instead of
+  `--primal`. See
   [Project Configuration](project-configuration.md#themes-and-fonts) for the tokens.
 
 Its blocks are `title`, `meta`, `extra_css`, `header`, `content`, `footer` and

@@ -74,7 +74,7 @@
     align-items: center;
     padding: 2px 12px;
     background: rgba(var(--primal-rgb), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     border-radius: 50px;
     font-size: 0.75rem;
     font-weight: 700;
@@ -125,7 +125,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     background: #fff;
     border: 1px solid rgba(var(--primal-rgb), 0.1);
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -136,7 +136,7 @@
 
 .dlux-tool-btn:hover {
     background: var(--primal);
-    color: #fff;
+    color: var(--on-primal, #fff);
     transform: translateY(-3px);
     box-shadow: 0 6px 12px rgba(var(--primal-rgb), 0.2);
 }
@@ -183,7 +183,7 @@
     height: 42px;
     border-radius: 50%;
     background: var(--primal);
-    color: #fff;
+    color: var(--on-primal, #fff);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -196,7 +196,7 @@
 
 .dlux-login-round:hover {
     transform: scale(1.1) rotate(15deg);
-    color: #fff;
+    color: var(--on-primal, #fff);
     box-shadow: 0 8px 16px rgba(var(--primal-rgb), 0.3);
 }
 

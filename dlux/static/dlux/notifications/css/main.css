@@ -47,8 +47,8 @@
     line-height: 1;
 }
 
-.dlux-notifications__badge--success { background: #16a34a; }
-.dlux-notifications__badge--warning { background: #d97706; }
+.dlux-notifications__badge--success { background: #15803d; }
+.dlux-notifications__badge--warning { background: #b45309; }
 .dlux-notifications__badge--error { background: #dc2626; }
 
 .dlux-notifications__panel {

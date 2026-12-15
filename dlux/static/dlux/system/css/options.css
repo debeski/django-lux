@@ -62,7 +62,7 @@
     margin-inline-end: 0.55rem !important;
     border-radius: 0.85rem;
     background: rgba(var(--primal-rgb), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.12);
 }
 
@@ -97,7 +97,7 @@
     border: 1px dashed rgba(var(--primal-rgb), 0.22);
     border-radius: 0.9rem;
     background: rgba(var(--primal-rgb), 0.045);
-    color: color-mix(in srgb, var(--title) 76%, var(--primal));
+    color: color-mix(in srgb, var(--title) 76%, var(--dlux-accent-text, var(--primal)));
     transition:
         background 0.18s ease,
         border-color 0.18s ease,
@@ -109,7 +109,7 @@
 .dlux-options-card-handle:focus-visible {
     background: rgba(var(--primal-rgb), 0.1);
     border-color: rgba(var(--primal-rgb), 0.34);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     transform: translateY(-1px);
 }
 
@@ -248,7 +248,7 @@
 .dlux-system-backup-metric span {
     display: block;
     margin-bottom: 0.22rem;
-    color: color-mix(in srgb, var(--text) 72%, var(--primal));
+    color: color-mix(in srgb, var(--text) 72%, var(--dlux-accent-text, var(--primal)));
     font-size: 0.78rem;
     font-weight: 650;
     line-height: 1.2;
@@ -319,7 +319,7 @@
     border-radius: 1.02rem;
     background:
         linear-gradient(145deg, rgba(var(--primal-rgb), 0.072), rgba(255, 255, 255, 0.76));
-    color: color-mix(in srgb, var(--title) 82%, var(--primal));
+    color: color-mix(in srgb, var(--title) 82%, var(--dlux-accent-text, var(--primal)));
     text-align: start;
     text-decoration: none;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
@@ -338,7 +338,7 @@
     border-color: rgba(var(--primal-rgb), 0.34);
     background:
         linear-gradient(145deg, rgba(var(--primal-rgb), 0.13), rgba(255, 255, 255, 0.88));
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.58),
         0 12px 24px -22px rgba(var(--primal-rgb), 0.5);
@@ -353,7 +353,7 @@
     height: 2.15rem;
     border-radius: 0.82rem;
     background: rgba(var(--primal-rgb), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.12);
 }
 
@@ -372,7 +372,7 @@
 
 .dlux-system-settings-action--secondary .dlux-system-settings-tile-icon {
     background: rgba(var(--primal-rgb), 0.055);
-    color: color-mix(in srgb, var(--title) 70%, var(--primal));
+    color: color-mix(in srgb, var(--title) 70%, var(--dlux-accent-text, var(--primal)));
 }
 
 @media (max-width: 900px) {
@@ -444,7 +444,7 @@
 }
 
 .dlux-updater-run-status {
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
 }
 
 /* Compact Updates card: two icon rows (DjangoLux + application image) + ribbon. */
@@ -476,7 +476,7 @@
     border: none;
     border-radius: 0.6rem;
     background: color-mix(in srgb, var(--primal) 10%, transparent);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 1.02rem;
     line-height: 1;
     cursor: pointer;
@@ -500,7 +500,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
 }
 .dlux-upd-ver {
     flex: none;
-    color: color-mix(in srgb, var(--title) 78%, transparent);
+    color: color-mix(in srgb, var(--title) 90%, transparent);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -510,7 +510,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     max-width: 100%;
     overflow: hidden;
     font-size: 0.68rem;
-    color: color-mix(in srgb, var(--title) 52%, transparent);
+    color: color-mix(in srgb, var(--title) 86%, transparent);
     font-variant-numeric: tabular-nums;
     border: 1px solid color-mix(in srgb, var(--title) 18%, transparent);
     border-radius: 0.5rem;
@@ -578,7 +578,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     max-width: 100%;
     margin-inline-start: auto;
     font-size: 0.72rem;
-    color: color-mix(in srgb, var(--title) 48%, transparent);
+    color: color-mix(in srgb, var(--title) 86%, transparent);
     overflow-wrap: anywhere;
     text-align: end;
 }
@@ -588,7 +588,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     flex-wrap: wrap;
     gap: 0.15rem 0.85rem;
     font-size: 0.74rem;
-    color: color-mix(in srgb, var(--title) 55%, transparent);
+    color: color-mix(in srgb, var(--title) 86%, transparent);
 }
 .dlux-upd-reason:empty { display: none; }
 
@@ -676,7 +676,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     border-radius: 50%;
     flex: 0 0 auto;
     background: rgba(var(--primal-rgb), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     box-shadow:
         inset 0 0 0 1px rgba(var(--primal-rgb), 0.16),
         0 10px 24px -20px rgba(var(--primal-rgb), 0.7);
@@ -730,7 +730,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     padding: 0.42rem 0.68rem;
     border-radius: 999px;
     background: rgba(var(--primal-rgb), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 0.82rem;
     font-weight: 740;
     line-height: 1.1;
@@ -893,7 +893,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
 }
 
 .dlux-admin-tile-title > i {
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 1rem;
 }
 
@@ -922,7 +922,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     font-size: 0.74rem;
     font-weight: 650;
     line-height: 1.2;
-    color: color-mix(in srgb, var(--text) 68%, var(--primal));
+    color: color-mix(in srgb, var(--text) 68%, var(--dlux-accent-text, var(--primal)));
 }
 
 .dlux-admin-stat-value {
@@ -955,11 +955,11 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     border: 0;
     border-top: 1px solid rgba(var(--primal-rgb), 0.12);
     background: none;
-    color: color-mix(in srgb, var(--primal) 75%, transparent);
+    color: color-mix(in srgb, var(--dlux-accent-text, var(--primal)) 75%, transparent);
     cursor: pointer;
 }
 
-.dlux-admin-expand:hover { color: var(--primal); }
+.dlux-admin-expand:hover { color: var(--dlux-accent-text, var(--primal)); }
 
 .dlux-admin-expand .bi { transition: transform 0.15s ease-in-out; }
 
@@ -1283,7 +1283,7 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
 .dlux-options-tab.is-active {
     background: rgba(var(--primal-rgb), 0.14);
     border-color: rgba(var(--primal-rgb), 0.34);
-    color: var(--primal, #475569);
+    color: var(--dlux-accent-text, var(--primal, #475569));
 }
 .dlux-options-tab .bi {
     font-size: 1rem;

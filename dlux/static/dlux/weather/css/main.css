@@ -194,7 +194,7 @@
     padding: 0.1rem 0.35rem;
     border-radius: 999px;
     background: var(--primal);
-    color: #fff;
+    color: var(--on-primal, #fff);
     font-size: 0.68rem;
     font-weight: 700;
     line-height: 1.2;

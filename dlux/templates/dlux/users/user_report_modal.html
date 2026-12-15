@@ -182,7 +182,7 @@
                                     <td class="small">{% if device.ip_addresses %}{{ device.ip_addresses|join:", " }}{% else %}{{ DLUX_STRINGS.user_report_not_available }}{% endif %}</td>
                                     <td>
                                         {% if device.trusted_device and device.trusted_device.is_active %}
-                                            <span class="badge bg-success-subtle text-success border">{{ DLUX_STRINGS.current }}</span>
+                                            <span class="badge bg-success-subtle text-success-emphasis border">{{ DLUX_STRINGS.current }}</span>
                                         {% else %}
                                             <span class="badge bg-light text-muted border">{{ DLUX_STRINGS.user_report_no }}</span>
                                         {% endif %}

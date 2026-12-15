@@ -121,6 +121,11 @@
     --primal-rgb: 0, 180, 216;
     --on-primal: var(--gothic-black);
     --on-primal_dark: #ffffff;
+    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
+    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
+    --dlux-warning-text: var(--bs-warning, #ffc107);
     --dlux-btn-primary-end: var(--gothic-cyan);
     --btn-primary-shadow: rgba(0, 180, 216, 0.4);
     --nav-item-color: var(--gothic-teal);
@@ -387,7 +392,13 @@
 
 :root.theme-gothic .text-muted,
 :root.theme-gothic .text-secondary {
-    color: #9080a0 !important;
+    color: #a394b3 !important;
+}
+
+/* Bootstrap's dark ink is for light fills; on this theme's surfaces it is the title colour. */
+:root.theme-gothic .text-dark:not([class*="bg-"]),
+:root.theme-gothic .text-dark.bg-light {
+    color: var(--title) !important;
 }
 
 :root.theme-gothic .bg-light {
@@ -931,7 +942,7 @@
 
 /* 10. Nav Tabs - Chrome Tabs */
 :root.theme-gothic .nav-link {
-    color: #9080a0 !important;
+    color: #a394b3 !important;
 }
 
 :root.theme-gothic .nav-link:hover {
@@ -991,7 +1002,7 @@
 :root.theme-gothic .pagination .page-link {
     background-color: var(--gothic-panel) !important;
     border-color: rgba(192, 192, 192, 0.15) !important;
-    color: #9080a0 !important;
+    color: #a394b3 !important;
 }
 
 :root.theme-gothic .pagination .page-link:hover {

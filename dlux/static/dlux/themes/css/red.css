@@ -11,6 +11,8 @@
     --primal-rgb: 239, 68, 68;
     --on-primal: #111827;
     --on-primal_dark: #ffffff;
+    --dlux-accent-text: #b91c1c;
+    --dlux-accent-text_dark: #991b1b;
     --dlux-btn-primary-end: color-mix(in srgb, var(--primal) 90%, var(--primal_dark));
     --btn-primary-shadow: rgba(239, 68, 68, 0.4);
     --nav-item-color: var(--table-row);
@@ -27,8 +29,8 @@
     --bs-btn-border-color: var(--primal);
     --bs-btn-hover-bg: var(--primal_dark);
     --bs-btn-hover-border-color: var(--primal_dark);
-    --bs-link-color: var(--primal);
-    --bs-link-hover-color: var(--primal_dark);
+    --bs-link-color: var(--dlux-accent-text);
+    --bs-link-hover-color: var(--dlux-accent-text_dark);
     --dlux-table-header-surface: linear-gradient(180deg, rgba(239, 68, 68, 0.075), rgba(255, 255, 255, 0.975));
     --dlux-table-border-strong: rgba(239, 68, 68, 0.22);
     --dlux-table-row-odd: rgba(255, 250, 250, 0.98);

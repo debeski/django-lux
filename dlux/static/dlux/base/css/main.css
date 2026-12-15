@@ -18,7 +18,7 @@
     /* Fallback Default Theme Variables (Light) */
     --title: #334155; 
     --body: #f8fafc;   
-    --htitle: #64748b; 
+    --htitle: #58677d; 
     --hbody: #f1f5f9;  
     --table-row: #ffffff;
     --table-row-hover: #f1f5f9;
@@ -27,6 +27,14 @@
     --primal-rgb: 71, 85, 105;
     --on-primal: #ffffff;
     --on-primal_dark: #ffffff;
+    /* The accent and its dark shade as text or icons on a page surface. */
+    --dlux-accent-text: var(--primal);
+    --dlux-accent-text_dark: var(--primal_dark);
+    /* Status written as text. `.text-danger` and `.text-success` use these; `.text-warning`
+       stays Bootstrap's yellow for icons, and `.dlux-warning-text` is its readable twin. */
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 85%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 80%, var(--title));
+    --dlux-warning-text: #8a5a00;
     /* Glass Input Variables */
     --glass-input-bg: rgba(255, 255, 255, 0.6);
     --glass-input-focus-bg: rgba(255, 255, 255, 0.6); /* No opacity change on focus */
@@ -48,7 +56,7 @@
     --dlux-setup-tree-accent: rgba(var(--primal-rgb), 0.24);
     --dlux-setup-connector: rgba(148, 163, 184, 0.5);
     --dlux-setup-badge-bg: rgba(var(--primal-rgb), 0.1);
-    --dlux-setup-badge-color: var(--primal_dark);
+    --dlux-setup-badge-color: var(--dlux-accent-text_dark, var(--primal_dark));
     --dlux-setup-text: var(--title);
     --dlux-setup-muted: var(--htitle);
 }
@@ -102,7 +110,7 @@ select.glass-input,
 .badge.bg-primary,
 .text-bg-primary,
 .badge.text-bg-primary {
-    color: #fff !important;
+    color: var(--on-primal, #fff) !important;
 }
 
 .form-check-input:checked {
@@ -123,13 +131,13 @@ select.glass-input,
 .btn-check:checked + .btn {
     background-color: var(--primal) !important;
     border-color: var(--primal) !important;
-    color: #fff !important;
+    color: var(--on-primal, #fff) !important;
 }
 
 .btn-check:checked + .btn-outline-primary {
     background-color: var(--primal) !important;
     border-color: var(--primal) !important;
-    color: #fff !important;
+    color: var(--on-primal, #fff) !important;
 }
 
 /* Active Theme Selection Ring */
@@ -141,16 +149,32 @@ select.glass-input,
     transform: scale(1.1);
 }
 
+.text-primary {
+    color: color-mix(in srgb, var(--dlux-accent-text) calc(var(--bs-text-opacity, 1) * 100%), transparent) !important;
+}
+
+.dlux-warning-text {
+    color: var(--dlux-warning-text);
+}
+
+.text-danger:not([class*="-subtle"]) {
+    color: var(--dlux-danger-text) !important;
+}
+
+.text-success:not([class*="-subtle"]) {
+    color: var(--dlux-success-text) !important;
+}
+
 .granour {
     color: var(--granour) !important;
 }
 
 .primal {
-    color: var(--primal) !important;
+    color: var(--dlux-accent-text, var(--primal)) !important;
 }
 
 .primal:hover {
-    color: var(--primal_dark) !important;
+    color: var(--dlux-accent-text_dark, var(--primal_dark)) !important;
 }
 
 input[dir="rtl"] {
@@ -401,7 +425,7 @@ form label {
 
 .dlux-log-detail-status.is-changed {
     background: rgba(var(--primal-rgb), 0.14);
-    color: var(--primal_dark);
+    color: var(--dlux-accent-text_dark, var(--primal_dark));
 }
 
 .dlux-log-detail-status.is-info {
@@ -476,6 +500,7 @@ form label {
    background already resolves through var(--bs-body-bg). */
 .nav-pills {
     --bs-nav-pills-link-active-bg: var(--bs-primary);
+    --bs-nav-pills-link-active-color: var(--on-primal, #fff);
 }
 
 /* A link button is a link: no fill, ever. Twelve of the thirteen themes set a
@@ -691,7 +716,7 @@ body.dlux-modal-stacked-open .modal-backdrop:last-of-type {
 
 .dlux-assist-bar__legend {
     font-weight: 650;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     margin-inline-end: auto;
 }
 

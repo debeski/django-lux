@@ -141,13 +141,13 @@ body {
 }
 
 .dlux-login-lang-toggle .lang-option:hover {
-    color: var(--primal, var(--primary-color));
+    color: var(--dlux-accent-text, var(--primal, var(--primary-color)));
     opacity: 1;
 }
 
 .dlux-login-lang-toggle .lang-option.active {
     background: var(--primal, var(--primary-color));
-    color: #fff;
+    color: var(--on-primal, #fff);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     opacity: 1;
 }
@@ -249,7 +249,7 @@ input::-moz-focus-inner { border: 0; }
   min-height: 2.45rem;
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  color: var(--primal_dark, var(--primary-color));
+  color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
   background: rgba(var(--primal-rgb, 35, 99, 195), 0.09);
   text-decoration: none;
   font-weight: 700;
@@ -259,7 +259,7 @@ input::-moz-focus-inner { border: 0; }
 
 .login-register-link:hover,
 .login-register-link:focus-visible {
-  color: var(--primal_dark, var(--primary-color));
+  color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
   background: rgba(var(--primal-rgb, 35, 99, 195), 0.15);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
   transform: translateY(-1px);
@@ -268,7 +268,7 @@ input::-moz-focus-inner { border: 0; }
 
 /* "Forgot password?" — a quiet inline link under the sign-in button. */
 .dlux-login-forgot-link {
-  color: var(--primal_dark, var(--primary-color));
+  color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9rem;
@@ -279,7 +279,7 @@ input::-moz-focus-inner { border: 0; }
 
 .dlux-login-forgot-link:hover,
 .dlux-login-forgot-link:focus-visible {
-  color: var(--primal_dark, var(--primary-color));
+  color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
   background: rgba(var(--primal-rgb, 35, 99, 195), 0.10);
   text-decoration: underline;
   outline: none;
@@ -403,13 +403,13 @@ input::-moz-focus-inner { border: 0; }
 }
 
 .lang-option:hover {
-    color: var(--primary-color);
+    color: var(--dlux-accent-text, var(--primary-color));
     opacity: 1;
 }
 
 .lang-option.active {
     background: var(--bg-card, #fff);
-    color: var(--primary-color);
+    color: var(--dlux-accent-text, var(--primary-color));
     box-shadow: 0 2px 5px rgba(0,0,0,0.1);
     opacity: 1;
     font-weight: 700;
@@ -533,7 +533,7 @@ input.is-invalid:focus {
     background: rgba(var(--primal-rgb, 35, 99, 195), 0.1);
     border: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.16);
     border-radius: 18px;
-    color: var(--primal_dark, var(--primary-color));
+    color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
     display: inline-flex;
     font-size: 1.35rem;
     height: 3.1rem;
@@ -623,7 +623,7 @@ input.is-invalid:focus {
     height: 3.1rem;
     border-radius: 999px;
     font-size: 1.5rem;
-    color: var(--primal_dark, var(--primary-color));
+    color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
     background: rgba(var(--primal-rgb, 35, 99, 195), 0.1);
     border: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.16);
 }
@@ -645,7 +645,7 @@ input.is-invalid:focus {
     border-radius: 999px;
     font-size: 1.05rem;
     line-height: 1;
-    color: var(--primal_dark, var(--primary-color));
+    color: var(--dlux-accent-text_dark, var(--primal_dark, var(--primary-color)));
     background: color-mix(in srgb, var(--bg-card, #fff) 78%, transparent);
     border: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.25);
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
@@ -657,7 +657,7 @@ input.is-invalid:focus {
 .login-2fa-method-btn:focus-visible {
     background: var(--primal, var(--primary-color));
     border-color: var(--primal, var(--primary-color));
-    color: #fff;
+    color: var(--on-primal, #fff);
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(var(--primal-rgb, 35, 99, 195), 0.28);
     outline: none;
@@ -800,7 +800,7 @@ input.is-invalid:focus {
 
 .login-2fa-back:hover,
 .login-2fa-back:focus-visible {
-    color: var(--primal, var(--primary-color));
+    color: var(--dlux-accent-text, var(--primal, var(--primary-color)));
     border-color: rgba(var(--primal-rgb, 35, 99, 195), 0.4);
     background: rgba(var(--primal-rgb, 35, 99, 195), 0.08);
     outline: none;
@@ -832,7 +832,7 @@ input.is-invalid:focus {
 }
 
 .dlux-auth-privacy a {
-    color: var(--primal, var(--primary-color));
+    color: var(--dlux-accent-text, var(--primal, var(--primary-color)));
     font-weight: 600;
     text-decoration: none;
 }
@@ -899,7 +899,7 @@ input.is-invalid:focus {
 }
 
 .dlux-auth-consent .form-check-label a {
-    color: var(--primal, var(--primary-color));
+    color: var(--dlux-accent-text, var(--primal, var(--primary-color)));
     font-weight: 600;
     text-decoration: none;
 }

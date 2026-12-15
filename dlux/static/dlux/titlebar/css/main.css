@@ -245,7 +245,7 @@
 .titlebar .btn-light {
     background-color: transparent !important;
     border: none !important;
-    color: var(--primal) !important;
+    color: var(--dlux-accent-text, var(--primal)) !important;
     font-weight: 600 !important;
     transition: all 0.2s ease;
     border-radius: 8px !important;
@@ -253,7 +253,7 @@
 
 .titlebar .btn-light:hover {
     background-color: rgba(var(--primal-rgb), 0.08) !important;
-    color: var(--primal) !important;
+    color: var(--dlux-accent-text, var(--primal)) !important;
     transform: translateY(-1px);
 }
 
@@ -348,7 +348,7 @@
 :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:hover,
 :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus,
 :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus-visible {
-    color: var(--primal_dark);
+    color: var(--dlux-accent-text_dark, var(--primal_dark));
     background: rgba(255, 255, 255, 0.9);
     border-color: rgba(var(--primal-rgb), 0.22);
     transform: translateY(-1px);

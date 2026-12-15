@@ -2,7 +2,8 @@
 .pagination {
     --bs-pagination-active-bg: var(--primal) !important;
     --bs-pagination-active-border-color: var(--primal) !important;
-    --bs-pagination-color: var(--primal) !important;
+    --bs-pagination-active-color: var(--on-primal, #fff) !important;
+    --bs-pagination-color: var(--dlux-accent-text, var(--primal)) !important;
 }
 
 /* Replace "next" with "➡ Next" */

@@ -200,7 +200,7 @@
   align-items: center;
   justify-content: center;
   background: rgba(var(--primal-rgb, 35, 99, 195), 0.08);
-  color: var(--primal, #2363c3);
+  color: var(--dlux-accent-text, var(--primal, #2363c3));
   box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb, 35, 99, 195), 0.12);
 }
 
@@ -442,12 +442,12 @@
 .dlux-choice-option--toggle .dlux-choice-option__surface--toggle.lang-active {
   border-color: var(--bs-primary, var(--primal, #2363c3)) !important;
   background: var(--dlux-choice-toggle-surface-active);
-  color: var(--bs-primary, var(--primal, #2363c3));
+  color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #2363c3)));
   box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb, var(--primal-rgb, 35, 99, 195)), 0.2), 0 4px 14px rgba(var(--bs-primary-rgb, var(--primal-rgb, 35, 99, 195)), 0.12) !important;
 }
 
 .dlux-choice-option--toggle .dlux-choice-option__input:checked + .dlux-choice-toggle .dlux-choice-toggle__caption-label {
-  color: var(--bs-primary, var(--primal, #2363c3));
+  color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #2363c3)));
 }
 
 .dlux-choice-option--toggle .dlux-choice-option__input:focus-visible:not(:checked) + .dlux-choice-toggle .dlux-choice-option__surface--toggle {

@@ -69,7 +69,7 @@
     padding: 0.4rem 0.6rem;
     border: 1px dashed var(--dlux-report-border);
     border-radius: 0.75rem;
-    color: var(--primal, #0d6efd);
+    color: var(--dlux-accent-text, var(--primal, #0d6efd));
     font-size: 0.76rem;
     font-weight: 600;
     text-decoration: none;
@@ -77,7 +77,7 @@
 
 .dlux-report-backup-latest:hover {
     background: rgba(var(--primal-rgb, 13, 110, 253), 0.07);
-    color: var(--primal, #0d6efd);
+    color: var(--dlux-accent-text, var(--primal, #0d6efd));
 }
 
 .dlux-report-backup-latest [data-reports-backup-latest-meta] {
@@ -113,7 +113,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    color: var(--primal, #0d6efd);
+    color: var(--dlux-accent-text, var(--primal, #0d6efd));
     font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.07em;

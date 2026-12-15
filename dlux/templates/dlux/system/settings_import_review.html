@@ -65,7 +65,7 @@
                                         <span class="dlux-settings-import__delta text-muted">
                                             {% if change.summary.added %}<span class="text-success">+{{ change.summary.added|length }}</span>{% endif %}
                                             {% if change.summary.removed %}<span class="text-danger ms-1">&minus;{{ change.summary.removed|length }}</span>{% endif %}
-                                            {% if change.summary.changed %}<span class="text-warning ms-1">~{{ change.summary.changed|length }}</span>{% endif %}
+                                            {% if change.summary.changed %}<span class="dlux-warning-text ms-1">~{{ change.summary.changed|length }}</span>{% endif %}
                                             {% if not change.summary.added and not change.summary.removed and not change.summary.changed %}{{ change.summary.count_current|default:"?" }} &rarr; {{ change.summary.count_incoming|default:"?" }} {{ DLUX_STRINGS.settings_import_items|default:"items" }}{% endif %}
                                             <em class="ms-1">{{ DLUX_STRINGS.settings_import_atomic_note|default:"applied as a whole" }}</em>
                                         </span>

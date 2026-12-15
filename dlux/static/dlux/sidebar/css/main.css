@@ -27,7 +27,7 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.22),
         inset 0 -1px 0 rgba(15, 23, 42, 0.04);
     --sidebar-root-active-bg: rgba(var(--primal-rgb, 35, 99, 195), 0.14);
-    --sidebar-active-color: var(--primal, #2363c3);
+    --sidebar-active-color: var(--dlux-accent-text, var(--primal, #2363c3));
     --sidebar-active-underline: linear-gradient(
         90deg,
         transparent 0%,
@@ -550,7 +550,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar-toggle:hover {
-    color: var(--primal) !important;
+    color: var(--dlux-accent-text, var(--primal)) !important;
     background-color: rgba(var(--primal-rgb), 0.1) !important;
     border-color: rgba(var(--primal-rgb), 0.16) !important;
     transform: translateY(-1px);
@@ -560,7 +560,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 /* The old rule killed the ring with `box-shadow: none !important`, leaving
    keyboard users no focus indicator at all. */
 .sidebar-toggle:focus-visible {
-    color: var(--primal) !important;
+    color: var(--dlux-accent-text, var(--primal)) !important;
     background-color: rgba(var(--primal-rgb), 0.1) !important;
     border-color: rgba(var(--primal-rgb), 0.35) !important;
     outline: 2px solid rgba(var(--primal-rgb), 0.55);
@@ -582,7 +582,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 /* Sidebar open: the button reads as engaged, which is the only state cue a
    symmetric glyph (bi-list, bi-menu-app) can carry. */
 .sidebar-toggle[aria-expanded="true"] {
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     background-color: rgba(var(--primal-rgb), 0.07);
     border-color: rgba(var(--primal-rgb), 0.1);
 }
@@ -686,7 +686,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar-toolbar-link:hover {
-    color: var(--primal, #2363c3);
+    color: var(--dlux-accent-text, var(--primal, #2363c3));
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%),
         rgba(255, 255, 255, 0.6);
@@ -720,7 +720,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar-density-indicator:hover {
-    color: var(--primal, #2363c3);
+    color: var(--dlux-accent-text, var(--primal, #2363c3));
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%),
         rgba(255, 255, 255, 0.6);
@@ -792,7 +792,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 
 .sidebar-density-chip.is-active,
 .sidebar-density-chip:hover {
-    color: var(--primal, #2363c3);
+    color: var(--dlux-accent-text, var(--primal, #2363c3));
     border-color: rgba(var(--primal-rgb), 0.32);
     background: rgba(var(--primal-rgb), 0.08);
 }

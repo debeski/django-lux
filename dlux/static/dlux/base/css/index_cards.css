@@ -121,18 +121,19 @@
 .module-dark .module-icon-wrapper   { background: rgba(33, 37, 41, 0.1); color: #212529; }
 .module-silver .module-icon-wrapper { background: rgba(100, 116, 139, 0.1); color: #64748b; }
 
-.module-forest .text-forest { color: #198754; }
-.module-lime .text-lime     { color: #65a30d; }
-.module-sky .text-sky       { color: #0d6efd; }
-.module-teal .text-teal     { color: #0d9488; }
-.module-aqua .text-aqua     { color: #0dcaf0; }
-.module-indigo .text-indigo { color: #6f42c1; }
-.module-violet .text-violet { color: #7c3aed; }
-.module-gold .text-gold     { color: #ffc107; }
-.module-bronze .text-bronze { color: #b45309; }
-.module-blood .text-blood   { color: #dc3545; }
+/* As text the tile's colour leans on the title colour: deeper on light themes, lighter on dark. */
+.module-forest .text-forest { color: color-mix(in srgb, #198754 50%, var(--title)); }
+.module-lime .text-lime     { color: color-mix(in srgb, #65a30d 50%, var(--title)); }
+.module-sky .text-sky       { color: color-mix(in srgb, #0d6efd 50%, var(--title)); }
+.module-teal .text-teal     { color: color-mix(in srgb, #0d9488 50%, var(--title)); }
+.module-aqua .text-aqua     { color: color-mix(in srgb, #0891b2 50%, var(--title)); }
+.module-indigo .text-indigo { color: color-mix(in srgb, #6f42c1 50%, var(--title)); }
+.module-violet .text-violet { color: color-mix(in srgb, #7c3aed 50%, var(--title)); }
+.module-gold .text-gold     { color: var(--dlux-warning-text, #8a5a00); }
+.module-bronze .text-bronze { color: color-mix(in srgb, #b45309 50%, var(--title)); }
+.module-blood .text-blood   { color: color-mix(in srgb, #dc3545 50%, var(--title)); }
 .module-dark .text-dark     { color: #212529; }
-.module-silver .text-silver { color: #64748b; }
+.module-silver .text-silver { color: color-mix(in srgb, #64748b 50%, var(--title)); }
 
 
 /* Micro-animations */

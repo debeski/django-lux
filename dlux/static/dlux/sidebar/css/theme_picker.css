@@ -24,7 +24,7 @@
     bottom: calc(100% - 4px);
     inset-inline-start: 50%;
     transform: translateX(-50%);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 1.15rem;
     opacity: 0;
     visibility: hidden;

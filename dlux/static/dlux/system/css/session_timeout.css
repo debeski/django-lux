@@ -70,7 +70,7 @@
     margin: 0 0.15em;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--primal, #475569);
+    color: var(--dlux-accent-text, var(--primal, #475569));
     font-size: 1.15em;
     opacity: 1;
 }

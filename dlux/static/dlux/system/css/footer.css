@@ -28,7 +28,7 @@
        (`--hbody` surface tint, `--htitle`/`--title` text) instead of being a
        fixed white bar that looks wrong on dark-based themes (dark, aether,
        gothic, neon, prism, retro, mono). */
-    color: var(--dlux-footer-color, color-mix(in srgb, var(--htitle, #64748b) 78%, transparent));
+    color: var(--dlux-footer-color, var(--htitle, #58677d));
     background: var(--dlux-footer-bg, color-mix(in srgb, var(--hbody, #f1f5f9) 60%, transparent));
     -webkit-backdrop-filter: blur(8px) saturate(1.1);
     backdrop-filter: blur(8px) saturate(1.1);
