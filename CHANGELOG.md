@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.2b4
 
 - **Each locked account gets its own alert (F2 from the 1.18.2b3 stress run)**: when strangers' failures locked two accounts within two seconds, only the first was told. The alert text is the same for every account and `notify`'s two-second duplicate guard does not look at recipients, so it dropped the second account's alert after its once-a-day marker was set. `_alert_account` now passes a per-account `event_key`.
 
