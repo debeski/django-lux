@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from . import UpdaterError, get_baked_version
+from . import RunActiveError, UpdaterError, get_baked_version
 from . import channel, check_policy, shared_files
 from . import policy as update_policy
 from .manifest import package_release_notes
@@ -1099,7 +1099,7 @@ def queue_run(action, username="", backup_mode=None):
         if state.active_run_token:
             active = Run.objects.filter(token=state.active_run_token, is_active=True).first()
             if active:
-                raise UpdaterError("Another DjangoLux update operation is already running.")
+                raise RunActiveError("Another DjangoLux update operation is already running.", active)
             state.active_run_token = ""
         if action == Run.ACTION_APPLY:
             if not state.latest_version or not state.latest_compatible:
@@ -1273,6 +1273,22 @@ def queue_daily_check_if_due():
         return queue_run(_run_model().ACTION_CHECK, username="system")
     except UpdaterError:
         return None
+
+
+def queue_channel_switch_check(service):
+    """Queue the check a channel switch owes, on the state tick.
+
+    A switch clears ``last_checked_at``. It is also empty on a deployment that
+    was never checked, where Composer may not have reported yet and a check
+    would leave that error on the card for a day; that one waits for the hourly
+    look. The policy file tells them apart: it exists only once a channel was
+    chosen. A refused run (another update is active) is tried again next tick.
+    """
+    if not channel.policy_path(service.store).exists():
+        return None
+    if _state_model().load().last_checked_at is not None:
+        return None
+    return queue_daily_check_if_due()
 
 
 class UpdateService:

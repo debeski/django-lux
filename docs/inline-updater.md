@@ -257,9 +257,10 @@ Going backwards is the rollback path, which has its own checks.
 
 Changing the channel clears the last check, because its offer answered the other
 channel: the card shows **Check for updates** instead of **Review** until a check
-on the new channel finishes, and the worker runs that check on its next tick. A
-prerelease offer the stable channel does not admit is dropped outright, with the
-reason.
+on the new channel finishes. The worker's state tick starts that check itself,
+within seconds of publishing the new channel; if another update is running, as
+soon as it ends. A prerelease offer the stable channel does not admit is dropped
+outright, with the reason.
 
 Three processes need the same answer and none of them can own it alone:
 
@@ -307,11 +308,13 @@ images and packages immediately and acknowledges in `check-request.json.ack`, an
 the next worker tick finishes the run from the fresh report. Composer 1.4.0 or
 later checks on request; an older Composer never acknowledges, so after 20 seconds
 the run falls back to its last report and says so in the run log. A repeat click
-within 10 seconds of a finished check returns that check's result.
+within 10 seconds of a finished check returns that check's result, and a click
+while a check is running follows that check.
 
 DjangoLux also queues a check run of its own once `DLUX_UPDATE_CHECK_INTERVAL`
 seconds (default one day) have passed since the last check; the
-`dlux-update-check` schedule entry looks hourly.
+`dlux-update-check` schedule entry looks hourly. The check owed after a channel
+change does not wait for that look.
 
 A check that fails because the release needs a newer Composer ("DjangoLux X
 requires Composer >=Y; this deployment is running Z.", or the report's

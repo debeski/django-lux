@@ -2267,6 +2267,21 @@ class UpdaterApiTests(TestCase):
         self.assertTrue(cached.json()["cached"])
         self.assertIsNone(cached.json()["run"])
 
+    def test_a_manual_check_joins_one_already_running(self):
+        # The worker starts its own check after a channel switch.
+        from dlux.updater.service import queue_run
+
+        own = queue_run(DluxUpdateRun.ACTION_CHECK, username="system")
+        joined = self.client.post(reverse("dlux_update_check"))
+        self.assertEqual(joined.status_code, 200)
+        self.assertEqual(joined.json()["run"]["token"], own.token)
+        self.assertIn(own.token, joined.json()["run_url"])
+        self.assertEqual(DluxUpdateRun.objects.count(), 1)
+
+        DluxUpdateRun.objects.filter(pk=own.pk).update(action=DluxUpdateRun.ACTION_APPLY)
+        refused = self.client.post(reverse("dlux_update_check"))
+        self.assertEqual(refused.status_code, 409, "a check must not pass off an update as its own run")
+
     def test_the_card_can_read_the_installed_releases_own_notes(self):
         # The review modal describes the release you have NOT installed. What
         # the running version said about itself is a different question, and the

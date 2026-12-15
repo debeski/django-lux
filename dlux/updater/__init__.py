@@ -11,6 +11,14 @@ class UpdaterError(RuntimeError):
     """A safe, user-displayable updater failure."""
 
 
+class RunActiveError(UpdaterError):
+    """Refused because ``run`` is still in progress."""
+
+    def __init__(self, message, run):
+        super().__init__(message)
+        self.run = run
+
+
 def get_baked_version():
     """Return the immutable image version captured before runtime activation."""
     from dlux import __version__

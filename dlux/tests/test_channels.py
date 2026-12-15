@@ -188,6 +188,64 @@ class WorkerReconciliationTests(TestCase):
                 self.assertIsNotNone(run, "no fresh check was queued after the switch")
                 self.assertEqual(run.action, DluxUpdateRun.ACTION_CHECK)
 
+    def _tick(self):
+        from django.core.cache import cache
+
+        from dlux.jobs import dlux_state_tick
+
+        cache.delete("dlux.state_tick.lock")
+        with override_settings(
+            DLUX_UPDATE_RUNTIME_ROOT=str(self.root), DLUX_INLINE_UPDATES_ENABLED=True,
+        ):
+            dlux_state_tick.func()
+
+    def _checks(self):
+        from dlux.models.updater import DluxUpdateRun
+
+        return DluxUpdateRun.objects.filter(action=DluxUpdateRun.ACTION_CHECK)
+
+    def test_the_state_tick_runs_the_check_a_switch_owes(self):
+        """E2: only the hourly look ran it, so it could take an hour."""
+        from django.utils import timezone
+
+        for via_worker in (False, True):
+            with self.subTest(via_worker=via_worker):
+                self._checks().delete()
+                channel.publish_policy(self.store, channel.STABLE)
+                DluxUpdateState.objects.filter(pk=1).update(
+                    update_channel=channel.STABLE, last_checked_at=timezone.now(), active_run_token="",
+                )
+                self._tick()
+                self.assertFalse(self._checks().exists(), "a tick without a switch queued a check")
+
+                if via_worker:
+                    channel.write_request(channel.BETA, store=self.store)
+                else:
+                    with override_settings(DLUX_UPDATE_RUNTIME_ROOT=str(self.root)):
+                        set_update_channel(channel.BETA, username="admin")
+                self._tick()
+                self.assertEqual(channel.read_policy(self.store)[0], channel.BETA)
+                run = self._checks().get()
+                self.assertTrue(run.is_active)
+                request = json.loads(check_policy.request_path(self.store).read_text(encoding="utf-8"))
+                self.assertEqual(request["token"], run.token, "Composer was not asked in the same tick")
+
+                self._tick()
+                self.assertEqual(self._checks().count(), 1, "the owed check was queued twice")
+
+                DluxUpdateState.objects.filter(pk=1).update(last_checked_at=timezone.now(), active_run_token="")
+                self._checks().update(is_active=False)
+                self._tick()
+                self.assertEqual(self._checks().count(), 1, "the check kept coming back once answered")
+
+    def test_the_state_tick_leaves_a_new_deployment_to_the_hourly_look(self):
+        # Never checked and never switched: Composer may not have reported yet,
+        # and a check now would keep "not reported" on the card for a day.
+        self.assertIsNone(DluxUpdateState.load().last_checked_at)
+        self.assertFalse(channel.policy_path(self.store).exists())
+        self._tick()
+        self.assertFalse(self._checks().exists())
+
     def test_a_save_on_the_same_channel_keeps_the_last_check(self):
         from django.utils import timezone
 
