@@ -25,7 +25,8 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="csrf-
 <body>
 <div class="dlux-ops" data-dlux-ops data-state-url="/state.json" data-run-url="/run" data-can-manage="true"
      data-label-agent-update="Update the Composer agent" data-label-agent-update-note="Recreates the pair."
-     data-label-last-check="Last check">
+     data-label-last-check="Last check"
+     data-label-composer-unmoved="The update finished, but the agent still runs v{version}.">
   <div class="dlux-upd-row">
     <span class="dlux-upd-lead">
       <button type="button" class="dlux-upd-ic" data-dlux-ops-check="agent-check" title="check Composer"><i class="bi bi-arrow-clockwise" data-dlux-ops-glyph="agent-check"></i></button>
@@ -34,6 +35,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="csrf-
       <span class="dlux-upd-ver" data-dlux-ops-composer-version></span><span class="dlux-upd-target" data-dlux-ops-composer-target hidden></span>
     </span>
   </div>
+  <div data-dlux-ops-composer-notice hidden></div>
   <div data-dlux-ops-status hidden></div>
 </div>
 <script src="/dlux/system/js/ops.js"></script>
@@ -119,6 +121,18 @@ describe('the resident Composer row', () => {
       resident: { version: '1.6.0', published_version: '1.6.0', checked: true, update_available: false } });
     assert.match(await glyph('agent-check'), /bi-check-circle-fill/);
     assert.equal(await amber('agent-update').isVisible(), false);
+  });
+
+  test('an update that moved nothing keeps its offer and says so', async () => {
+    const resident = { version: '1.5.2', published_version: '1.6.0', channel: 'stable', checked: true, update_available: true };
+    const notice = page.locator('[data-dlux-ops-composer-notice]');
+    const run = { operation: 'agent-update', status: 'completed', active: false };
+    await load({ operations: OPERATIONS, run, composer_version: '1.5.2', resident: { ...resident, update_unmoved: true } });
+    assert.equal(await notice.textContent(), 'The update finished, but the agent still runs v1.5.2.');
+    assert.equal(await notice.isVisible(), true);
+    assert.equal(await amber('agent-update').isVisible(), true);
+    await load({ operations: OPERATIONS, run, composer_version: '1.5.2', resident });
+    assert.equal(await notice.isVisible(), false);
   });
 
   test('updating confirms with the password through the shared prompt', async () => {

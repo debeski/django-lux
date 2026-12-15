@@ -362,6 +362,7 @@
                                          data-state-url="{% url 'dlux_ops_state' %}"
                                          data-run-url="{% url 'dlux_ops_run' %}"
                                          data-can-manage="{% if can_manage_dlux_updates %}true{% else %}false{% endif %}"
+                                         data-label-composer-unmoved="{{ DLUX_STRINGS.dlux_ops_composer_unmoved|default:'The update finished, but the Composer agent still runs v{version}. On the server, run ./start.sh agent update.' }}"
                                          data-label-composer-unknown="{{ DLUX_STRINGS.dlux_ops_composer_unknown|default:'Could not check for a Composer update: {reason}' }}"
                                          data-label-agent-update="{{ DLUX_STRINGS.dlux_ops_agent_update|default:'Update the Composer agent' }}"
                                          data-label-agent-update-note="{{ DLUX_STRINGS.dlux_ops_agent_update_note|default:"Pulls the channel's Composer image and recreates composer-agent and composer-executor. The deployment keeps running." }}"

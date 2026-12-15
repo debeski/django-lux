@@ -104,12 +104,18 @@
             const bare = (value) => String(value || '').replace(/^v/, '');
             const resident = state.resident || {};
             const unknown = Boolean(resident.checked_at) && !resident.checked;
-            noticeEl.textContent = template
-                ? template.replace('{version}', bare(behind.version)).replace('{required}', bare(behind.required))
-                : (unknown
-                    ? (labels.labelComposerUnknown || 'Could not check for a Composer update: {reason}')
-                        .replace('{reason}', resident.detail || '')
-                    : '');
+            let text = '';
+            if (resident.update_unmoved) {
+                text = (labels.labelComposerUnmoved
+                    || 'The update finished, but the Composer agent still runs v{version}. On the server, run ./start.sh agent update.')
+                    .replace('{version}', bare(resident.version));
+            } else if (template) {
+                text = template.replace('{version}', bare(behind.version)).replace('{required}', bare(behind.required));
+            } else if (unknown) {
+                text = (labels.labelComposerUnknown || 'Could not check for a Composer update: {reason}')
+                    .replace('{reason}', resident.detail || '');
+            }
+            noticeEl.textContent = text;
             noticeEl.hidden = !noticeEl.textContent;
         }
 

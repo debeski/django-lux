@@ -415,18 +415,27 @@ def _resident_status(composer_version):
     offers a check rather than claiming to know. Claiming "on latest" from a
     check that predates the update would be a guess, and the row's whole job is
     to be the thing an administrator can believe without opening a shell.
+
+    ``update_unmoved``: an update finished, yet the pair reports the version the
+    check saw. The update runs in the resident executor, so an older one can end
+    in success without replacing anything; that check still holds.
     """
     status = {"version": composer_version, "checked": False, "update_available": False,
-              "published_version": "", "channel": "", "checked_at": None, "detail": ""}
+              "published_version": "", "channel": "", "checked_at": None, "detail": "",
+              "update_unmoved": False}
     checked = _latest_completed("agent-check")
     if checked is None:
-        return status
-    updated = _latest_completed("agent-update")
-    if updated is not None and updated.created_at > checked.created_at:
         return status
     resident = (checked.result or {}).get("resident")
     if not isinstance(resident, dict):
         return status
+    updated = _latest_completed("agent-update")
+    if updated is not None and updated.created_at > checked.created_at:
+        unmoved = bool(composer_version and resident.get("update_available")
+                       and composer_version == str(resident.get("version") or ""))
+        if not unmoved:
+            return status
+        status["update_unmoved"] = True
     status.update({
         "version": composer_version or str(resident.get("version") or ""),
         "checked": bool(resident.get("checked")),

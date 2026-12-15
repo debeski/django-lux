@@ -1534,6 +1534,7 @@ STRINGS = {
     'dlux_ops_composer': 'وكيل Composer',
     'dlux_ops_composer_behind_host': 'إصدار Composer ‏v{version} أقدم مما يحتاجه هذا الإصدار من DjangoLux ‏(v{required})، لذا لا يمكنه تشغيل الفحص أو التحديث من هنا. على الخادم، شغّل ⁦./start.sh self update⁩ ثم ⁦./start.sh agent update⁩.',
     'dlux_ops_composer_behind_card': 'إصدار Composer ‏v{version} أقدم مما يحتاجه هذا الإصدار من DjangoLux ‏(v{required}). افحص وكيل Composer وحدّثه من هنا.',
+    'dlux_ops_composer_unmoved': 'انتهى التحديث، لكن وكيل Composer ما زال يعمل بالإصدار ‏v{version}. على الخادم، شغّل ⁦./start.sh agent update⁩.',
     'dlux_ops_composer_unknown': 'تعذّر التحقق من وجود تحديث لـ Composer: {reason}',
     'dlux_ops_panel_title': 'العمليات',
     'dlux_ops_panel_desc': 'افحص النشر وأصلحه، وأعد تشغيل الخدمات واقرأ سجلاتها.',

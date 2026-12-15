@@ -610,6 +610,47 @@ class RowStateTests(TestCase):
         self.assertFalse(resident["checked"], "the pair was replaced; what it is now is unknown")
         self.assertFalse(resident["update_available"])
 
+    def _reports(self, version):
+        agent = ops.state_dir(RuntimeStore(self._tmp.name)) / "agent"
+        agent.mkdir(parents=True, exist_ok=True)
+        (agent / "agent-status.json").write_text(json.dumps({"composer_version": version}), encoding="utf-8")
+
+    def _updated_after_a_check(self, *, update_available=True):
+        self._completed("agent-check", {"resident": {
+            "version": "1.12.4", "published_version": "1.12.5", "channel": "stable",
+            "checked": True, "update_available": update_available,
+        }}, minutes_ago=5)
+        self._completed("agent-update", {"exit_code": 0})
+        return self._state()["resident"]
+
+    def test_an_update_that_moved_nothing_keeps_the_offer_and_says_so(self):
+        self._reports("1.12.4")
+        resident = self._updated_after_a_check()
+        self.assertTrue(resident["update_unmoved"])
+        self.assertTrue(resident["update_available"])
+        self.assertEqual((resident["version"], resident["published_version"]), ("1.12.4", "1.12.5"))
+
+    def test_an_update_that_replaced_the_pair_has_nothing_to_report(self):
+        self._reports("1.12.5")
+        resident = self._updated_after_a_check()
+        self.assertFalse(resident["update_unmoved"])
+        self.assertFalse(resident["checked"])
+        self.assertFalse(resident["update_available"])
+
+    def test_only_an_offered_update_can_fail_to_move_the_pair(self):
+        self._reports("1.12.4")
+        self.assertFalse(self._updated_after_a_check(update_available=False)["update_unmoved"])
+
+    def test_the_next_check_replaces_the_unmoved_notice(self):
+        self._reports("1.12.4")
+        self._updated_after_a_check()
+        self._completed("agent-check", {"resident": {
+            "version": "1.12.4", "published_version": "1.12.5", "checked": True, "update_available": True,
+        }})
+        resident = self._state()["resident"]
+        self.assertFalse(resident["update_unmoved"])
+        self.assertTrue(resident["update_available"])
+
     def test_a_result_without_a_resident_block_is_not_a_check(self):
         # A 1.5.2 agent answers `agent-check`; an older one would answer with a
         # refusal, and the row must not read that as "up to date".
@@ -633,7 +674,8 @@ class RowStateTests(TestCase):
         card_script = (root / "static/dlux/system/js/ops.js").read_text(encoding="utf-8")
         panel_script = (root / "static/dlux/system/js/operations_panel.js").read_text(encoding="utf-8")
         self.assertIn("data-label-composer-unknown", card)
-        for name in ("TONE_GLYPH", "labelComposerUnknown"):
+        self.assertIn("data-label-composer-unmoved", card)
+        for name in ("TONE_GLYPH", "labelComposerUnknown", "labelComposerUnmoved"):
             self.assertIn(name, card_script)
         for hook in ("data-dlux-ops-panel-norepair", "data-dlux-ops-panel-apply", "data-label-no-repair"):
             self.assertIn(hook, panel)
