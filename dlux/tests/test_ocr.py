@@ -501,6 +501,31 @@ class EngineMissingTests(OCRTestCase):
         self.assertTrue(form.initial['ocr_enabled'])
         self.assertIn('django-lux[ocr]', str(field.help_text))
 
+    def test_only_the_service_address_stays_outside_the_greyed_options(self):
+        from crispy_forms.utils import render_crispy_form
+        from dlux.forms.system_settings import SystemSettingsForm
+
+        html = render_crispy_form(SystemSettingsForm(instance=SystemSettings.load()))
+        before, _, after = html.partition('data-ocr-dependent')
+        self.assertIn('name="ocr_service_url"', before)
+        self.assertNotIn('name="ocr_service_url"', after)
+        self.assertIn('data-ocr-locked-reason=', before)
+
+    def test_a_save_keeps_the_greyed_options_and_takes_the_service_address(self):
+        from dlux.forms.ocr import apply_ocr
+
+        for enabled in (True, False):
+            configure(enabled=enabled, auto_on_save=True, search=True, automatic_models=['document_files_app.paper'])
+            record = SystemSettings.load()
+            form = type('Form', (), {'single_step_mode': False, 'single_step_index': 0, 'cleaned_data': {
+                'ocr_enabled': enabled, 'ocr_auto_on_save': False, 'ocr_search': False,
+                'ocr_automatic_models': [], 'ocr_service_url': 'http://ocr-elsewhere:8080'}})()
+            apply_ocr(form, record)
+            saved = record.extra_config['ocr']
+            self.assertEqual((saved['enabled'], saved['service_url']), (enabled, 'http://ocr-elsewhere:8080'))
+            self.assertTrue(saved['auto_on_save'] and saved['search'])
+            self.assertEqual(saved['automatic_models'], ['document_files_app.paper'])
+
     def test_nothing_is_scheduled_and_a_manual_run_is_refused(self):
         paper = self.paper()
         self.assertFalse(self.rows(paper).exists())

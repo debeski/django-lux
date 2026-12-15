@@ -5,6 +5,12 @@ from django.conf.urls.static import static
 from django.urls import include, path
 
 
+if os.environ.get('DLUX_E2E_OCR_ENGINE'):
+    # The dev venv usually lacks the `ocr` extra; the tests choose the answer.
+    import dlux.ocr
+
+    dlux.ocr.engine_installed = lambda: os.environ['DLUX_E2E_OCR_ENGINE'] == '1'
+
 if os.environ.get('DLUX_E2E_OCR_MODELS'):
     # Six models with a file field, so Extra Features lists six models under
     # "Models included in automatic OCR". Layout only: nothing is read or saved.
