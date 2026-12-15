@@ -29,6 +29,8 @@ logger = logging.getLogger("dlux.updater")
 # How long a run handed to Composer may sit unacknowledged. Its work is bounded
 # (download, swap, restart, health wait); past this, nothing is coming.
 PACKAGE_HANDOFF_TIMEOUT = timedelta(minutes=30)
+#: How long after a Composer update the card waits for the agent's next report.
+COMPOSER_REPORT_WAIT = timedelta(minutes=3)
 #: Free space an inline update needs on the runtime volume before it is handed over:
 #: the wheel, its unpacked copy and Composer's status and acknowledgement.
 RUNTIME_MIN_FREE_BYTES = 32 * 1024 * 1024
@@ -415,18 +417,36 @@ def _resident_status(composer_version):
     offers a check rather than claiming to know. Claiming "on latest" from a
     check that predates the update would be a guess, and the row's whole job is
     to be the thing an administrator can believe without opening a shell.
+
+    ``update_unmoved``: an update finished, yet the pair has since reported the
+    version the check saw. The update runs in the resident executor, so an older
+    one can end in success without replacing anything; that check still holds.
+    ``update_settling``: the pair has not reported since the update finished, so
+    the version on file may be the replaced agent's.
     """
+    from . import ops
+
     status = {"version": composer_version, "checked": False, "update_available": False,
-              "published_version": "", "channel": "", "checked_at": None, "detail": ""}
+              "published_version": "", "channel": "", "checked_at": None, "detail": "",
+              "update_unmoved": False, "update_settling": False}
     checked = _latest_completed("agent-check")
     if checked is None:
-        return status
-    updated = _latest_completed("agent-update")
-    if updated is not None and updated.created_at > checked.created_at:
         return status
     resident = (checked.result or {}).get("resident")
     if not isinstance(resident, dict):
         return status
+    updated = _latest_completed("agent-update")
+    if updated is not None and updated.created_at > checked.created_at:
+        same = bool(composer_version and resident.get("update_available")
+                    and composer_version == str(resident.get("version") or ""))
+        if not same:
+            return status
+        finished = updated.completed_at or updated.created_at
+        reported = ops.resident_reported_at()
+        if reported is None or reported <= finished:
+            status["update_settling"] = timezone.now() - finished < COMPOSER_REPORT_WAIT
+            return status
+        status["update_unmoved"] = True
     status.update({
         "version": composer_version or str(resident.get("version") or ""),
         "checked": bool(resident.get("checked")),

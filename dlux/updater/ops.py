@@ -21,6 +21,7 @@ so a read-only question — "is there an update?" — never asks for one.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from django.utils import timezone
@@ -204,6 +205,20 @@ def resident_composer_version(store=None):
     # of (see dlux.tests.test_import_graph), and this is one JSON file.
     status = _read_json(state_dir(store) / "agent" / "agent-status.json")
     return str(status.get("composer_version") or status.get("agent_version") or "").strip()
+
+
+def resident_reported_at(store=None):
+    """When the resident composer-agent last wrote its status, or ``None``.
+
+    The agent rewrites the file every minute. After the pair is replaced it
+    holds the previous agent's version until the new one writes.
+    """
+    status = _read_json(state_dir(store) / "agent" / "agent-status.json")
+    try:
+        stamp = datetime.fromisoformat(str(status.get("observed_at")))
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo else None
 
 
 def supports(operation, composer_version):

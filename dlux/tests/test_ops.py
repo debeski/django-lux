@@ -610,6 +610,84 @@ class RowStateTests(TestCase):
         self.assertFalse(resident["checked"], "the pair was replaced; what it is now is unknown")
         self.assertFalse(resident["update_available"])
 
+    def _reports(self, version, *, seconds_from_now=60):
+        agent = ops.state_dir(RuntimeStore(self._tmp.name)) / "agent"
+        agent.mkdir(parents=True, exist_ok=True)
+        observed_at = (timezone.now() + timedelta(seconds=seconds_from_now)).isoformat()
+        (agent / "agent-status.json").write_text(
+            json.dumps({"composer_version": version, "observed_at": observed_at}), encoding="utf-8")
+
+    def _updated_after_a_check(self, *, update_available=True):
+        self._completed("agent-check", {"resident": {
+            "version": "1.12.4", "published_version": "1.12.5", "channel": "stable",
+            "checked": True, "update_available": update_available,
+        }}, minutes_ago=5)
+        self._completed("agent-update", {"exit_code": 0})
+        return self._state()["resident"]
+
+    def test_an_update_that_moved_nothing_keeps_the_offer_and_says_so(self):
+        self._reports("1.12.4")
+        resident = self._updated_after_a_check()
+        self.assertTrue(resident["update_unmoved"])
+        self.assertTrue(resident["update_available"])
+        self.assertEqual((resident["version"], resident["published_version"]), ("1.12.4", "1.12.5"))
+        self.assertFalse(resident["update_settling"])
+
+    def test_a_version_reported_before_the_update_finished_proves_nothing(self):
+        # The replaced agent's last word: the new one has not written yet.
+        self._reports("1.12.4", seconds_from_now=-30)
+        resident = self._updated_after_a_check()
+        self.assertFalse(resident["update_unmoved"])
+        self.assertFalse(resident["update_available"])
+        self.assertTrue(resident["update_settling"])
+
+    def test_the_card_stops_waiting_for_an_agent_that_never_reports(self):
+        self._reports("1.12.4", seconds_from_now=-1800)
+        self._completed("agent-check", {"resident": {
+            "version": "1.12.4", "published_version": "1.12.5", "checked": True, "update_available": True,
+        }}, minutes_ago=20)
+        self._completed("agent-update", {"exit_code": 0}, minutes_ago=10)
+        resident = self._state()["resident"]
+        self.assertFalse(resident["update_settling"])
+        self.assertFalse(resident["update_unmoved"])
+
+    def test_a_report_without_a_readable_time_is_not_proof(self):
+        agent = ops.state_dir(RuntimeStore(self._tmp.name)) / "agent"
+        agent.mkdir(parents=True, exist_ok=True)
+        for stamp in (None, "", "yesterday", "2099-01-01T00:00:00"):
+            (agent / "agent-status.json").write_text(
+                json.dumps({"composer_version": "1.12.4", "observed_at": stamp}), encoding="utf-8")
+            self.assertFalse(self._updated_after_a_check()["update_unmoved"], stamp)
+
+    def test_an_update_that_replaced_the_pair_has_nothing_to_report(self):
+        self._reports("1.12.5")
+        resident = self._updated_after_a_check()
+        self.assertFalse(resident["update_unmoved"])
+        self.assertFalse(resident["checked"])
+        self.assertFalse(resident["update_available"])
+
+    def test_only_an_offered_update_can_fail_to_move_the_pair(self):
+        self._reports("1.12.4")
+        self.assertFalse(self._updated_after_a_check(update_available=False)["update_unmoved"])
+
+    def test_the_next_check_replaces_the_unmoved_notice(self):
+        self._reports("1.12.4")
+        self._updated_after_a_check()
+        self._completed("agent-check", {"resident": {
+            "version": "1.12.4", "published_version": "1.12.5", "checked": True, "update_available": True,
+        }})
+        resident = self._state()["resident"]
+        self.assertFalse(resident["update_unmoved"])
+        self.assertTrue(resident["update_available"])
+
+    def test_no_arabic_text_ends_with_a_server_command(self):
+        # In right-to-left text the closing full stop lands against the "./" of a
+        # command that ends the sentence, which then reads "../start.sh".
+        from dlux.translations.strings.ar import STRINGS
+        ends = [key for key, text in STRINGS.items()
+                if isinstance(text, str) and "start.sh" in text and text.rstrip(".").endswith("\u2069")]
+        self.assertEqual(ends, [])
+
     def test_a_result_without_a_resident_block_is_not_a_check(self):
         # A 1.5.2 agent answers `agent-check`; an older one would answer with a
         # refusal, and the row must not read that as "up to date".
@@ -633,7 +711,8 @@ class RowStateTests(TestCase):
         card_script = (root / "static/dlux/system/js/ops.js").read_text(encoding="utf-8")
         panel_script = (root / "static/dlux/system/js/operations_panel.js").read_text(encoding="utf-8")
         self.assertIn("data-label-composer-unknown", card)
-        for name in ("TONE_GLYPH", "labelComposerUnknown"):
+        self.assertIn("data-label-composer-unmoved", card)
+        for name in ("TONE_GLYPH", "labelComposerUnknown", "labelComposerUnmoved"):
             self.assertIn(name, card_script)
         for hook in ("data-dlux-ops-panel-norepair", "data-dlux-ops-panel-apply", "data-label-no-repair"):
             self.assertIn(hook, panel)

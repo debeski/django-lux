@@ -1538,6 +1538,7 @@ STRINGS = {
     'dlux_ops_composer': 'Composer agent',
     'dlux_ops_composer_behind_host': 'Composer v{version} is older than this DjangoLux needs (v{required}), so it cannot run checks or updates from here. On the server, run ./start.sh self update, then ./start.sh agent update.',
     'dlux_ops_composer_behind_card': 'Composer v{version} is older than this DjangoLux needs (v{required}). Check the Composer agent and update it from here.',
+    'dlux_ops_composer_unmoved': 'The update finished, but the Composer agent still runs v{version}. On the server, run ./start.sh agent update.',
     'dlux_ops_composer_unknown': 'Could not check for a Composer update: {reason}',
     'dlux_ops_panel_title': 'Operations',
     'dlux_ops_panel_desc': 'Check and repair the deployment, restart services and read their logs.',

@@ -10,6 +10,8 @@
     const TERMINAL = new Set(['completed', 'failed']);
     const TONE_GLYPH = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', fail: 'bi-x-circle-fill' };
     const AGENT_OPERATIONS = new Set(['agent-check', 'agent-update']);
+    // After an update, how often to ask whether the agent has reported again.
+    const SETTLE_POLL_MS = 10000;
 
     function csrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -104,12 +106,18 @@
             const bare = (value) => String(value || '').replace(/^v/, '');
             const resident = state.resident || {};
             const unknown = Boolean(resident.checked_at) && !resident.checked;
-            noticeEl.textContent = template
-                ? template.replace('{version}', bare(behind.version)).replace('{required}', bare(behind.required))
-                : (unknown
-                    ? (labels.labelComposerUnknown || 'Could not check for a Composer update: {reason}')
-                        .replace('{reason}', resident.detail || '')
-                    : '');
+            let text = '';
+            if (resident.update_unmoved) {
+                text = (labels.labelComposerUnmoved
+                    || 'The update finished, but the Composer agent still runs v{version}. On the server, run ./start.sh agent update.')
+                    .replace('{version}', bare(resident.version));
+            } else if (template) {
+                text = template.replace('{version}', bare(behind.version)).replace('{required}', bare(behind.required));
+            } else if (unknown) {
+                text = (labels.labelComposerUnknown || 'Could not check for a Composer update: {reason}')
+                    .replace('{reason}', resident.detail || '');
+            }
+            noticeEl.textContent = text;
             noticeEl.hidden = !noticeEl.textContent;
         }
 
@@ -158,15 +166,19 @@
             try {
                 const data = await jsonRequest(root.dataset.stateUrl, { method: 'GET' });
                 render(data);
-                if (data.run && !TERMINAL.has(data.run.status)) { schedulePoll(); }
+                if (data.run && !TERMINAL.has(data.run.status)) {
+                    schedulePoll();
+                } else if (data.resident?.update_settling) {
+                    schedulePoll(SETTLE_POLL_MS);
+                }
             } catch (_error) {
                 // A transient failure must not wipe what is already rendered.
             }
         }
 
-        function schedulePoll() {
+        function schedulePoll(delay = 2000) {
             window.clearTimeout(pollTimer);
-            pollTimer = window.setTimeout(refresh, 2000);
+            pollTimer = window.setTimeout(refresh, delay);
         }
 
         async function run(operation, extra) {
