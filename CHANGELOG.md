@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.2
+
+- **Stable 1.18.2**: Promote the published and accepted 1.18.2b4, which carries every 1.18.2 beta: a browser that signed in to the account before keeps access through a sign-in lock and counts only its own failures (b2), and every account strangers lock is told, at most once a day, under parallel attempts (b3) and when several accounts are locked at once (b4); from b1, the update run log in the site's language, a fresh check after a channel switch, every highlight shown in the review dialog, the ScanLink switch saved with its step and installers published while ScanLink is off, a clear refusal from the PDF editor without the `pdf` extra, and frosted modals in the light, blue and mono themes. No migrations; updates inline from any 1.16 release. Pairs with Composer 1.12.4. Accepted on testbed-dlux (Archive) through the beta channel, in Arabic.
+
 ## v1.18.2b4
 
 - **Each locked account gets its own alert (F2 from the 1.18.2b3 stress run)**: when strangers' failures locked two accounts within two seconds, only the first was told. The alert text is the same for every account and `notify`'s two-second duplicate guard does not look at recipients, so it dropped the second account's alert after its once-a-day marker was set. `_alert_account` now passes a per-account `event_key`.
