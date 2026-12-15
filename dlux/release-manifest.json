@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "version": "1.18.2b2",
+  "version": "1.18.2b3",
   "display": {
-    "summary": "Fixes and changes to existing features. A script failing one username can no longer lock its owner out: a browser that has signed in to the account before keeps signing in through the lock and counts only its own failures, and the account is notified when strangers lock it. The update dialog's run log follows the site's language, and every line keeps its own direction. After a change of update channel the card asks for a fresh check, and the review dialog shows every highlight. The ScanLink switch saves with the Extra Features step, and installers can be published while ScanLink is off. Without the pdf extra the PDF editor refuses with a clear message and Enable page editing is locked. Modals in the light, blue and mono themes blur the page behind them. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "Fixes and changes to existing features. A script failing one username can no longer lock its owner out: a browser that has signed in to the account before keeps signing in through the lock and counts only its own failures, and the account is notified when strangers lock it, also when they try many passwords at once. The update dialog's run log follows the site's language, and every line keeps its own direction. After a change of update channel the card asks for a fresh check, and the review dialog shows every highlight. The ScanLink switch saves with the Extra Features step, and installers can be published while ScanLink is off. Without the pdf extra the PDF editor refuses with a clear message and Enable page editing is locked. Modals in the light, blue and mono themes blur the page behind them. Pairs with Composer 1.12.4. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "A browser that signed in before keeps access through a sign-in lock; the account is told when strangers lock it.",
+      "A browser that signed in before keeps access through a sign-in lock; the account is told when strangers lock it, parallel attempts included.",
       "The update run log follows the site's language; every line keeps its own direction in the dialog.",
       "After a channel change the card asks for a fresh check; the review dialog shows every highlight.",
       "The ScanLink switch saves with the Extra Features step; installers can be published while ScanLink is off.",
@@ -13,7 +13,7 @@
       "Pairs with Composer 1.12.4.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.2b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.2b3"
   },
   "requires": {
     "updater_schema": ">=1",
