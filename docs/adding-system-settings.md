@@ -320,6 +320,13 @@ each of them. The list only affects what a refused form displays, never what is 
 A dependent needs nothing of its own for this, as long as it is disabled in the page
 and is a field of the form; read it with `form[name].value()`, not from `form.data`.
 
+What the admin typed survives a refused save through a copy the page keeps in
+`sessionStorage` (`setup/js/state.js`), because the server never sends a password back.
+A step opened in the dialog takes that copy only when the server marked the form
+`data-dlux-refused`; any other opening drops it and shows what is stored, so one admin
+cannot save old values over another's change. `base/js/base_head.js` drops what is left
+on the next signed-in page. Only the first-run wizard restores its copy after a reload.
+
 ### Step 7b — Bind a visible widget (choice fields)
 
 A choice field declared with `widget=forms.HiddenInput()` — the house pattern for

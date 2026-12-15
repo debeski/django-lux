@@ -3,11 +3,17 @@
  * The wizard mirrors the form into sessionStorage under
  * `dlux.systemSetupState:<surface>` so a rejected submit does not lose whatever
  * the operator already typed. Session-scoped on purpose: it survives a reload,
- * not a new tab. Written on submit and on settings-import only — a step change
- * merely records the index in a dataset attribute.
+ * not a new tab. Written on submit, on settings-import and when the titlebar
+ * buttons are reordered — a step change merely records the index in a dataset
+ * attribute.
+ *
+ * The first-run wizard restores it on any load. A settings step in the dialog
+ * restores it only onto the form the server refused (`data-dlux-refused`): any
+ * other opening must show what is stored, so there the copy is dropped. It can hold
+ * typed passwords, so base_head.js also drops it on the next page after a save.
  *
  * Covered by tests-e2e/wizard.test.mjs ("submitting caches the form",
- * "a cached state is restored").
+ * "a cached state is restored") and tests-e2e/settings_saved_state.test.mjs.
  *
  * Depends on setup/js/dom.js.
  */
@@ -136,6 +142,16 @@
         sessionStorage.setItem(getSetupStateKey(form), JSON.stringify(state));
     }
 
+    function forgetSetupFormState(form) {
+        try {
+            sessionStorage.removeItem(getSetupStateKey(form));
+        } catch (err) { /* storage is blocked, so there is no copy */ }
+    }
+
+    function mayRestoreSetupFormState(form) {
+        return !form.closest('.modal') || form.hasAttribute('data-dlux-refused');
+    }
+
     function readSetupWizardCurrentStep(form) {
         if (!form) {
             return null;
@@ -178,7 +194,9 @@
 
     root.DluxSetup = Object.assign(root.DluxSetup || {}, {
         applySetupFormStateValues,
+        forgetSetupFormState,
         getSetupStateKey,
+        mayRestoreSetupFormState,
         persistSetupFormState,
         readSetupWizardCurrentStep,
         rememberSetupWizardStep,

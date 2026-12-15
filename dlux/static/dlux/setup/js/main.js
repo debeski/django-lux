@@ -49,7 +49,9 @@
         initLogBuilder,
         initProfileBuilder,
         applySetupFormStateValues,
+        forgetSetupFormState,
         getSetupStateKey,
+        mayRestoreSetupFormState,
         persistSetupFormState,
         readSetupWizardCurrentStep,
         rememberSetupWizardStep,
@@ -149,6 +151,10 @@
                 return;
             }
             form.dataset.setupStateRestored = 'true';
+            if (!mayRestoreSetupFormState(form)) {
+                forgetSetupFormState(form);
+                return;
+            }
 
             const state = readSetupState(form);
             const expectedSurface = resolveSetupStateSurface(form);
@@ -184,7 +190,7 @@
                 restoreImportedEmailPasswordNotice(form);
                 syncTranslationOverrides(form);
                 applySystemSettingsPreview(form);
-                sessionStorage.removeItem(getSetupStateKey(form));
+                forgetSetupFormState(form);
                 delete form.__dluxPendingSetupState;
             });
         });
