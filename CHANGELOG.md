@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **A Refused Save Blanked Greyed Options (F1 from the 1.18.3b1 acceptance)**: options greyed out by their switch are disabled in the page and never posted, so when a System Settings save was refused for another reason they came back blank, and turning the switch on next stored the blanks (OCR reading and search off with no models; Weather without its locations; also the greyed options in Security, Sidebar, Notifications, Titlebar, Navbar and Email). Older than 1.18.3. `setup/js/dom.js` now posts the names of the disabled controls as `dlux_locked_fields`, and `SystemSettingsForm` shows the stored value for each of them (`SettingsBoundField`). The list never changes what is saved.
+- **Correcting A Wrong OCR Address (F2 from the 1.18.3b1 acceptance)**: on an image without `django-lux[ocr]`, saving another OCR service address put the field back under Enable OCR, so a mistyped one could only be corrected by turning OCR on. In such an image the address now stays editable and is saved whatever the switch says.
+
 ## v1.18.3b1
 
 - **Check After a Channel Switch (E2)**: The worker's 5-second state tick now starts the check that a change of update channel owes (`queue_channel_switch_check`); only the hourly `dlux-update-check` task did, so the card could ask for a check for up to an hour. A deployment that was never checked and never chose a channel still waits for the hourly look. **Check for updates** follows a check that is already running instead of refusing with "already running" (`RunActiveError`); a running update or rollback is still refused.

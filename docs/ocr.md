@@ -50,8 +50,9 @@ no Run OCR, and a run request is refused with `409`; text read earlier stays vis
 and searchable. Add the extra and rebuild the image to offer OCR. A non-default
 service address counts as an engine elsewhere, so it is offered.
 Until then the other options are greyed out with the same note and keep their saved
-values; only the OCR service address stays editable, above them, because saving a
-non-default address unlocks Enable OCR.
+values. In such an image the OCR service address sits above them and stays editable
+whether Enable OCR is on or off: saving a non-default address unlocks Enable OCR, and
+a wrong address can be corrected without turning OCR on.
 
 Replacing or clearing a file invalidates its previous current text even when
 automatic reads are off or the replacement exceeds the size limit; historical

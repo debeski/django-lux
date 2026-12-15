@@ -19,7 +19,7 @@
 (function (root) {
     'use strict';
 
-    const { getNamedFieldValue } = root.DluxSetupDom;
+    const { LOCKED_FIELDS_KEY, getNamedFieldValue } = root.DluxSetupDom;
 
     // Mirrors TITLEBAR_ACTIONS_ORDER in dlux/system/constants.py. Keep this
     // complete: normalization also feeds the titlebar order builder.
@@ -329,7 +329,7 @@
     }
 
     function serializeForm(form) {
-        const ignored = nonvisualNames(form);
+        const ignored = nonvisualNames(form).add(LOCKED_FIELDS_KEY);
         return JSON.stringify(Array.from(new FormData(form).entries())
             .filter(([key, value]) => !ignored.has(key) && !(value instanceof File))
             .map(([key, value]) => [key, String(value)]));

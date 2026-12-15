@@ -17,7 +17,8 @@ before(async () => {
 }, { timeout: 120000 });
 after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });
 
-async function openExtras({ arabic = false } = {}) {
+// The weather widget keeps asking for an answer, so a page showing it never goes idle.
+async function openExtras({ arabic = false, waitUntil = 'networkidle' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await ctx.newPage();
   page.setDefaultTimeout(10000);
@@ -28,7 +29,7 @@ async function openExtras({ arabic = false } = {}) {
   await page.fill('[name="username"]', CREDENTIALS.username);
   await page.fill('[name="password"]', CREDENTIALS.password);
   await Promise.all([page.waitForURL((url) => !url.pathname.includes('/login/')), page.click('button[type="submit"]')]);
-  await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/sys/options/`, { waitUntil });
   if (arabic) {
     const status = await page.evaluate(async () => {
       const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -40,7 +41,7 @@ async function openExtras({ arabic = false } = {}) {
       return response.status;
     });
     assert.equal(status, 200);
-    await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/sys/options/`, { waitUntil });
   }
   await page.locator('[data-dlux-settings-step="extras"]').click();
   await page.locator('[data-ocr-dependent]').waitFor({ state: 'visible' });
@@ -139,4 +140,65 @@ test('without the OCR engine the options are disabled and the service address st
     assert.equal((await state(again.page)).disabled, 0);
     assert.deepEqual([...errors, ...again.errors], []);
   } finally { await again.ctx.close(); }
+});
+
+test('a refused save keeps the greyed options, and a wrong address is corrected with OCR off', async () => {
+  await server.stop();
+  server = await startServer({ ocrEngine: false, weather: true });
+  const errors = [];
+  const shown = (page) => page.evaluate(() => {
+    const value = (name) => {
+      const controls = [...document.querySelectorAll(`#universalDynamicModal [name="${name}"]`)];
+      const picked = controls.filter((c) => !['checkbox', 'radio'].includes(c.type) || c.checked);
+      return picked.map((c) => c.value).join(',');
+    };
+    return Object.fromEntries(['ocr_auto_on_save', 'ocr_search', 'ocr_mode', 'ocr_threads', 'ocr_timeout',
+      'weather_units', 'weather_placement', 'weather_locations'].map((name) => [name, value(name)]));
+  });
+  const save = async (page, address) => {
+    await page.locator('[name="ocr_service_url"]').fill(address);
+    const answer = page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname.includes('/sys/modals/manager/'));
+    await page.locator('#universalDynamicModal .dlux-btn-submit').click();
+    // An accepted save reloads the page; the next openExtras() reads what was stored.
+    assert.equal((await answer).status(), 200);
+  };
+
+  const first = await openExtras({ waitUntil: 'load' });
+  let stored;
+  try {
+    await first.page.locator('[name="weather_enabled"]').uncheck({ force: true });
+    stored = await shown(first.page);
+    assert.ok(stored.ocr_search && stored.ocr_threads && stored.weather_locations.includes('Tripoli'), JSON.stringify(stored));
+
+    await save(first.page, 'http://public.example.com');
+    await first.page.locator('.invalid-feedback', { hasText: /internal service name/i }).waitFor({ state: 'visible' });
+    assert.deepEqual(await shown(first.page), stored, 'greyed options keep their stored values');
+    await first.page.locator('[name="ocr_service_url"]').scrollIntoViewIfNeeded();
+    await first.page.screenshot({ path: `${SHOTS}ocr-settings-refused.png` });
+
+    // Switching a section on after the refusal stores what it shows.
+    await first.page.locator('[name="weather_enabled"]').check({ force: true });
+    await save(first.page, 'http://ocr-typo:8080');
+    errors.push(...first.errors);
+  } finally { await first.ctx.close(); }
+
+  const second = await openExtras({ waitUntil: 'load' });
+  try {
+    assert.deepEqual(await shown(second.page), stored);
+    assert.equal(await second.page.locator('[name="ocr_enabled"]').isChecked(), false);
+    const address = second.page.locator('[name="ocr_service_url"]');
+    assert.equal(await address.inputValue(), 'http://ocr-typo:8080');
+    assert.equal(await address.isEnabled(), true, 'the address does not wait on Enable OCR');
+    await save(second.page, 'http://ocr:8080');
+    errors.push(...second.errors);
+  } finally { await second.ctx.close(); }
+
+  const third = await openExtras({ waitUntil: 'load' });
+  try {
+    assert.equal(await third.page.locator('[name="ocr_service_url"]').inputValue(), 'http://ocr:8080');
+    assert.equal(await third.page.locator('[name="ocr_enabled"]').isDisabled(), true);
+    // The weather widget has no relay behind it here and answers 503.
+    assert.deepEqual([...errors, ...third.errors].filter((error) => !error.includes('status of 503')), []);
+  } finally { await third.ctx.close(); }
 });

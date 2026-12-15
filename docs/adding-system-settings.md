@@ -313,6 +313,13 @@ configuration and only flips `enabled` when the master toggle is off. Never rebu
 a group from flat fields without that guard, or switching the feature off will
 reset it (Trap 9).
 
+A refused save must not blank them either. In a POST a disabled control and an
+unchecked box look the same, so `setup/js/dom.js` adds `dlux_locked_fields`, the names
+of the controls that were disabled, and `SettingsBoundField` shows the stored value for
+each of them. The list only affects what a refused form displays, never what is saved.
+A dependent needs nothing of its own for this, as long as it is disabled in the page
+and is a field of the form; read it with `form[name].value()`, not from `form.data`.
+
 ### Step 7b — Bind a visible widget (choice fields)
 
 A choice field declared with `widget=forms.HiddenInput()` — the house pattern for

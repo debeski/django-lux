@@ -6,6 +6,7 @@ matching server-side guard or switching a feature off would silently wipe the
 configuration the admin is only parking.
 """
 from pathlib import Path
+from unittest.mock import patch
 
 from dlux.tests.harness import setup_test_environment
 
@@ -14,9 +15,10 @@ setup_test_environment()
 from django.template import Context, Template
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
+from dlux import ocr
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
-from dlux.system.constants import SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS, SETUP_STEP_SIDEBAR
+from dlux.system.constants import SETUP_STEP_EXTRAS, SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS, SETUP_STEP_SIDEBAR
 
 _SETUP_JS_DIR = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'js'
 
@@ -323,3 +325,58 @@ class DisabledReasonTooltipTests(SimpleTestCase):
         block = block[:block.index('\n    function ', 10)]
 
         self.assertIn('applyDependentTooltip(field, enabled, reason);', block)
+
+
+class LockedControlsAfterRefusalTests(TestCase):
+    """A refused save shows stored values, not blanks, for controls the page had locked."""
+
+    def setUp(self):
+        for target in ('dlux.forms.weather.weather_offered', 'dlux.ocr.engine_installed'):
+            patcher = patch(target, return_value=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        record = SystemSettings.load()
+        record.is_configured = True
+        record.extra_config = {'ocr': {**ocr.DEFAULTS, 'enabled': False, 'auto_on_save': True, 'search': True, 'mode': 'ocr', 'threads': 4}}
+        record.save()
+
+    def _refused(self, **data):
+        # Weather on without a key is refused; OCR is off, so its options are locked.
+        form = SystemSettingsForm(
+            data={**_BASE_DATA, 'weather_enabled': 'on', **data}, instance=SystemSettings.load(),
+            request=RequestFactory().get(f'/?step={SETUP_STEP_EXTRAS}'),
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('weather_api_key', form.errors)
+        return form
+
+    _LOCKED = 'ocr_auto_on_save,ocr_search,ocr_mode,ocr_threads,ocr_service_url'
+
+    def test_locked_controls_show_their_stored_values(self):
+        form = self._refused(dlux_locked_fields=self._LOCKED)
+        shown = {name: form[name].value() for name in self._LOCKED.split(',')}
+        self.assertEqual(shown, {'ocr_auto_on_save': True, 'ocr_search': True, 'ocr_mode': 'ocr', 'ocr_threads': 4,
+                                 'ocr_service_url': 'http://ocr:8080'})
+        from dlux.forms.builders import _boolean_field_checked
+
+        self.assertTrue(_boolean_field_checked(form, 'ocr_search'))
+        self.assertTrue(_boolean_field_checked(form, 'weather_enabled'))
+
+    def test_live_controls_keep_what_was_entered(self):
+        form = self._refused(ocr_enabled='on', ocr_threads='9', dlux_locked_fields='')
+        self.assertEqual(form['ocr_threads'].value(), '9')
+        self.assertFalse(form['ocr_search'].value())
+
+    def test_a_posted_value_is_never_hidden_by_the_list(self):
+        form = self._refused(ocr_threads='9', dlux_locked_fields='ocr_threads,not_a_field')
+        self.assertEqual(form['ocr_threads'].value(), '9')
+        self.assertEqual(form.locked_fields, frozenset())
+
+    def test_the_list_never_changes_what_is_saved(self):
+        record = SystemSettings.load()
+        form = SystemSettingsForm(
+            data={**_BASE_DATA, 'ocr_enabled': '', 'dlux_locked_fields': 'entry_clipboard_enabled'}, instance=record,
+            request=RequestFactory().get(f'/?step={SETUP_STEP_EXTRAS}'),
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertFalse(form.cleaned_data['entry_clipboard_enabled'])

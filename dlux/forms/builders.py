@@ -128,7 +128,7 @@ def build_asset_field(field_name, css_class=None):
 
 def _boolean_field_checked(form, field_name):
     field = form.fields[field_name]
-    if form.is_bound:
+    if form.is_bound and field_name not in getattr(form, 'locked_fields', ()):
         return bool(field.widget.value_from_datadict(form.data, form.files, form.add_prefix(field_name)))
     if field_name in form.initial:
         return bool(form.initial.get(field_name))
