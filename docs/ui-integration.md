@@ -141,7 +141,8 @@ settle. The `#dluxUnsavedModal` prompt offers:
 - **Save** — submits through `requestSubmit` with the form's named submitter, so
   the form's own validation runs;
 - **Discard** — closes or leaves, and drops the edits;
-- **Go back** — cancels the close or move and returns to the form.
+- **Go back** — cancels the close or move and returns to the form. Escape inside
+  the prompt does the same, and keyboard focus returns to the control that had it.
 
 Only one prompt is open at a time, and Save submits once, even though a click on a
 dynamic modal's X raises `hide.bs.modal` twice (Bootstrap's dismiss handler and

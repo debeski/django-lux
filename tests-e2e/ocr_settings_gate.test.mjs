@@ -105,3 +105,38 @@ test('Arabic: the tooltip names the Arabic switch', async () => {
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
+
+test('without the OCR engine the options are disabled and the service address stays usable', async () => {
+  await server.stop();
+  server = await startServer({ ocrEngine: false });
+  const { ctx, page, errors } = await openExtras();
+  try {
+    const locked = await state(page);
+    assert.equal(locked.greyed, true);
+    assert.equal(locked.disabled, locked.total, JSON.stringify(locked));
+    assert.ok(locked.total >= 9, JSON.stringify(locked));
+    assert.ok(locked.tooltip.includes('django-lux[ocr]'), locked.tooltip);
+    assert.equal(await page.locator('[name="ocr_enabled"]').isDisabled(), true);
+    const address = page.locator('[name="ocr_service_url"]');
+    assert.equal(await address.isEnabled(), true);
+    await address.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}ocr-settings-no-engine.png` });
+
+    // An engine at another address unlocks the switch once it is saved.
+    await address.fill('http://ocr-elsewhere:8080');
+    const saved = page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname.includes('/sys/modals/manager/'));
+    await page.locator('#universalDynamicModal .dlux-btn-submit').click();
+    assert.equal((await saved).status(), 200);
+  } finally { await ctx.close(); }
+
+  const again = await openExtras();
+  try {
+    assert.equal(await again.page.locator('[name="ocr_service_url"]').inputValue(), 'http://ocr-elsewhere:8080');
+    const enable = again.page.locator('[name="ocr_enabled"]');
+    assert.equal(await enable.isEnabled(), true);
+    await enable.check({ force: true });
+    assert.equal((await state(again.page)).disabled, 0);
+    assert.deepEqual([...errors, ...again.errors], []);
+  } finally { await again.ctx.close(); }
+});

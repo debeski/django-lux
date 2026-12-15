@@ -299,6 +299,8 @@ describe('Options System Settings previews', { concurrency: 1 }, () => {
   test('the settings modal takes the draft default font of its language', async () => {
     const { ctx, page, errors } = await optionsStep('appearance');
     try {
+      // An edit made before the unsaved guard's snapshot is part of it.
+      await page.waitForSelector('#universalDynamicModal .dlux-system-setup-form[data-dlux-unsaved-baseline]');
       const family = await page.evaluate(() => {
         const form = document.querySelector('#universalDynamicModal .dlux-system-setup-form');
         form.querySelectorAll('[data-setup-font-allowed]').forEach((box) => { if (!box.checked) box.click(); });

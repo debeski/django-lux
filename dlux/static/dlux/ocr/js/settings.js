@@ -5,12 +5,19 @@
 
     // Everything below Enable OCR waits on it: greyed out with the shared
     // dependent tooltip naming the switch, and live again as soon as it is on.
+    // Without the OCR engine the switch is locked as well, and the tooltip says why.
     function gateDependents(panel) {
         const helpers = window.DluxSetupDom;
         const toggle = panel.querySelector('[name="ocr_enabled"]');
         const dependent = panel.querySelector('[data-ocr-dependent]');
-        if (!helpers || !toggle || !dependent || toggle.disabled || gated.has(panel)) return;
+        if (!helpers || !toggle || !dependent || gated.has(panel)) return;
+        const lockedReason = panel.dataset.ocrLockedReason;
+        if (toggle.disabled && !lockedReason) return;
         gated.add(panel);
+        if (lockedReason) {
+            helpers.setDependentFieldEnabled(dependent, false, lockedReason);
+            return;
+        }
         const sync = () => helpers.setDependentFieldEnabled(dependent, toggle.checked, helpers.dependentReason(toggle));
         toggle.addEventListener('change', sync);
         sync();

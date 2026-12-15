@@ -10,6 +10,9 @@
  *   Discard       → closes and drops the edits
  *   Go back       → cancels the close and returns to the form
  *
+ * Escape inside the prompt is Go back. Going back puts keyboard focus on the
+ * control that had it when the close was asked for.
+ *
  * The prompt carries a "don't ask again" switch. Turning it on stores
  * `skip_unsaved_settings_prompt` on the profile, after which closing a dirty
  * form always discards without prompting.
@@ -134,6 +137,30 @@
     // reaches this guard; a second prompt would bind Save again and submit twice.
     let promptOpen = false;
 
+    // The dynamic modal blurs its focused control on every hide request, even one
+    // this guard then cancels, so note that control before any handler runs.
+    let focusBeforeHide = null;
+    document.addEventListener('hide.bs.modal', () => {
+        focusBeforeHide = document.activeElement;
+    }, true);
+
+    function focusedControl() {
+        const active = document.activeElement;
+        return active && active !== document.body ? active : focusBeforeHide;
+    }
+
+    function restoreFocus(control) {
+        if (control && control !== document.body && control.isConnected) {
+            control.focus({ preventScroll: true });
+        }
+        if (!document.activeElement || document.activeElement === document.body) {
+            const modalEl = document.querySelector('.modal.show');
+            if (modalEl) {
+                modalEl.focus({ preventScroll: true });
+            }
+        }
+    }
+
     function showUnsavedPrompt(config) {
         if (promptOpen) {
             return;
@@ -148,6 +175,7 @@
         }
 
         const form = config.form;
+        const returnFocus = focusedControl();
         const skipToggle = modalEl.querySelector('[data-dlux-unsaved-skip]');
         const errorEl = modalEl.querySelector('[data-dlux-unsaved-error]');
         const saveBtn = modalEl.querySelector('[data-dlux-unsaved-save]');
@@ -172,15 +200,25 @@
 
         let outcome = 'stay';
         let saving = false;
+        let shown = false;
+        let answered = false;
         promptOpen = true;
 
+        // Bootstrap ignores hide() while the prompt fades in, so an answer given
+        // that early is carried out by onShown.
         function finish(next) {
+            if (answered) {
+                return;
+            }
             outcome = next;
-            instance.hide();
+            answered = true;
+            if (shown) {
+                instance.hide();
+            }
         }
 
         function onSave() {
-            if (saving) {
+            if (saving || answered) {
                 return;
             }
             saving = true;
@@ -216,6 +254,9 @@
         }
 
         function onDiscard() {
+            if (answered) {
+                return;
+            }
             if (skipToggle && skipToggle.checked) {
                 persistSkipPreference();
             }
@@ -227,8 +268,13 @@
             if (saveBtn) { saveBtn.removeEventListener('click', onSave); }
             if (discardBtn) { discardBtn.removeEventListener('click', onDiscard); }
             stayBtns.forEach((btn) => btn.removeEventListener('click', onStay));
+            modalEl.removeEventListener('shown.bs.modal', onShown);
+            modalEl.removeEventListener('keydown', onKeydown, true);
             modalEl.removeEventListener('hidden.bs.modal', onHidden);
 
+            if (outcome === 'stay') {
+                restoreFocus(returnFocus);
+            }
             if (outcome === 'discard' && typeof config.onDiscard === 'function') {
                 config.onDiscard();
             } else if (outcome === 'stay' && typeof config.onStay === 'function') {
@@ -238,6 +284,30 @@
 
         function onStay() {
             finish('stay');
+        }
+
+        // While this prompt opens, the focus trap of the modal underneath is still
+        // active and pulls focus back, so take it once this prompt's own trap is on.
+        function onShown() {
+            shown = true;
+            if (answered) {
+                instance.hide();
+                return;
+            }
+            modalEl.focus();
+        }
+
+        // Captured so Bootstrap's static-backdrop bounce does not run as well. A
+        // held key must not answer the prompt it just opened.
+        function onKeydown(event) {
+            if (event.key !== 'Escape') {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) {
+                onStay();
+            }
         }
 
         function onHidden() {
@@ -254,6 +324,8 @@
         if (saveBtn) { saveBtn.addEventListener('click', onSave); }
         if (discardBtn) { discardBtn.addEventListener('click', onDiscard); }
         stayBtns.forEach((btn) => btn.addEventListener('click', onStay));
+        modalEl.addEventListener('shown.bs.modal', onShown);
+        modalEl.addEventListener('keydown', onKeydown, true);
         modalEl.addEventListener('hidden.bs.modal', onHidden);
 
         instance.show();

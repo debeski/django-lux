@@ -44,6 +44,7 @@ export async function startServer({
   weather = false,
   ocrModels = false,
   ocrEnabled = false,
+  ocrEngine = true,
   displayNameEmail = false,
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
@@ -66,6 +67,8 @@ export async function startServer({
       DLUX_E2E_PROJECT_SETTINGS: projectSettings ? '1' : '',
       DLUX_E2E_WEATHER: weather ? '1' : '',
       DLUX_E2E_OCR_MODELS: ocrModels ? '1' : '',
+      // urls.py answers for the OCR engine, whatever the venv has installed.
+      DLUX_E2E_OCR_ENGINE: ocrEngine ? '1' : '0',
     },
     stdio: 'ignore',
   });
