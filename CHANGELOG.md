@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.3b3
 
 - **A Settings Step Reopened With Old Values**: the copy of a System Settings form kept in the tab, so that a refused save loses nothing, outlived an accepted save. The next opening of that step in the same tab showed the last submitted values instead of the stored ones, and saving it untouched put them back over another admin's change without a warning; reordered titlebar buttons came back the same way after closing without saving. Older than 1.18.3. In the dialog the copy now goes back only onto a form the server refused (`data-dlux-refused` in `dynamic_modal_form.html`); any other opening drops it.
 - **Typed Mail Password Left In The Tab**: the same copy includes password fields, so after an accepted save, or after finishing the first-run setup, a typed SMTP password stayed in that tab's `sessionStorage` until the tab was closed or the step opened again. `base_head.js` now drops every copy that does not belong to the page being opened.
