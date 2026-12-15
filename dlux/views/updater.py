@@ -11,7 +11,7 @@ from django.views.decorators.csrf import csrf_protect
 
 from .. import __version__
 from ..guards import require_current_password
-from ..updater import UpdaterError
+from ..updater import RunActiveError, UpdaterError
 from ..updater.health import runtime_probe_token
 from ..updater.image_update import (
     active_image_update,
@@ -151,6 +151,12 @@ def dlux_update_check_view(request):
         return _queue_response(request, None, cached=True)
     try:
         run = queue_run(_run_model().ACTION_CHECK, request.user.get_username())
+    except RunActiveError as exc:
+        # The worker starts its own check after a channel switch: a click right
+        # after the switch follows that one instead of being refused.
+        if exc.run.action != exc.run.ACTION_CHECK:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        run = exc.run
     except UpdaterError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=409)
     log_audit_event(

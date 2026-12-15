@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Check After a Channel Switch (E2)**: The worker's 5-second state tick now starts the check that a change of update channel owes (`queue_channel_switch_check`); only the hourly `dlux-update-check` task did, so the card could ask for a check for up to an hour. A deployment that was never checked and never chose a channel still waits for the hourly look. **Check for updates** follows a check that is already running instead of refusing with "already running" (`RunActiveError`); a running update or rollback is still refused.
+
 ## v1.18.2
 
 - **Stable 1.18.2**: Promote the published and accepted 1.18.2b4, which carries every 1.18.2 beta: a browser that signed in to the account before keeps access through a sign-in lock and counts only its own failures (b2), and every account strangers lock is told, at most once a day, under parallel attempts (b3) and when several accounts are locked at once (b4); from b1, the update run log in the site's language, a fresh check after a channel switch, every highlight shown in the review dialog, the ScanLink switch saved with its step and installers published while ScanLink is off, a clear refusal from the PDF editor without the `pdf` extra, and frosted modals in the light, blue and mono themes. No migrations; updates inline from any 1.16 release. Pairs with Composer 1.12.4. Accepted on testbed-dlux (Archive) through the beta channel, in Arabic.

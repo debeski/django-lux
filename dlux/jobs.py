@@ -171,8 +171,9 @@ def dlux_state_tick():
             consume_agent_requests, publish_agent_results, publish_agent_snapshot,
         )
         from .updater.service import (
-            UpdateService, reconcile_channel_policy, reconcile_check_policy,
-            reconcile_state_if_due, record_worker_volume_report, tick_ops_run,
+            UpdateService, queue_channel_switch_check, reconcile_channel_policy,
+            reconcile_check_policy, reconcile_state_if_due, record_worker_volume_report,
+            tick_ops_run,
         )
 
         try:
@@ -201,6 +202,9 @@ def dlux_state_tick():
         except (UpdaterError, OSError):
             pass
         consume_agent_requests(service)
+        # After the agent's requests, so an update it asks for is not refused
+        # because this check got in first.
+        queue_channel_switch_check(service)
         service.process_next()
         # A manual check waits for Composer's fresh report; this finishes it.
         service.tick_check_request()
