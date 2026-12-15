@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Sign-in lock armed under parallel attempts (F1 from the 1.18.2b2 stress run)**: a burst fills the address and username counters in different orders, so the attempt that brought one counter to the threshold could be refused by the other and never reach `register_failed_login`. Every attempt was still refused, but no lock key was armed, no `LOCKOUT` audit row was written and the account got no notification (2 of 5 bursts on testbed-dlux). `reserve_login_attempt` now arms the lock of any counter a refused attempt brought to the threshold (`_arm_locks`, shared with `register_failed_login`), writes the `LOCKOUT` row and notifies the account when its username lock newly arms. It also reads the lock keys after reserving (`cache.get_many`) and refuses an attempt that finds one armed: arming puts the counter back one below the threshold, which could give an attempt already in flight another password check.
+
 ## v1.18.2b2
 
 - **Sign-in lock no longer shuts out the account owner**: a script failing one username (5 tries every 15 minutes) kept that account locked indefinitely, its owner included. `dlux.auth.login_throttle` now exempts a browser that has signed in to the account before: its signed `dlux_device_id` cookie matches one of the account's `UserKnownDevice` rows, and it counts only its own failures for that account (same threshold, window and duration), ignoring the username and IP locks. Its failures do not count against the username, and its successful sign-in clears only its own counter, so strangers stay locked. A device known to another account, or a cookie whose signature fails, gets no exemption.

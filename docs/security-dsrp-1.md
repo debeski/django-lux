@@ -265,6 +265,11 @@ fallbacks when runtime configuration cannot be resolved.
   `U_NOPERM`) and the email share one counter. Each attempt reserves its slot with
   an atomic `cache.incr` before the password is checked, so a parallel burst gets
   at most the threshold of password checks; attempts past it are refused with 429.
+  The attempt that brings a counter to the threshold arms that counter's lock once
+  its password check fails, or at once when the other counter refuses it (a burst
+  fills the address and username counters in different orders), so every lock is
+  armed, audited and, for a username, notified. An attempt that finds a lock
+  armed after reserving its slot is refused too.
   Every failure writes a `LOGIN_FAILED` audit row and each new lock a `LOCKOUT`
   row; anonymous events are stored without an actor (`created_by` empty). The
   audit log's two-second duplicate window keys anonymous events on the attempted

@@ -8,8 +8,10 @@ Every password attempt reserves a slot in two rolling counters — one keyed on
 the client IP, one on the attempted username — before the password is checked.
 The reservation is an atomic ``cache.incr``, so a parallel burst cannot read the
 same count: once the threshold is reached, the attempts past it are refused
-without a password check. A failure that brings a counter to the threshold arms
-a separate lock key for the lock duration; a successful login clears both.
+without a password check. The attempt that brings a counter to the threshold
+arms a separate lock key for the lock duration: once its password check fails,
+or straight away when the other counter refuses it (in a parallel burst the two
+counters fill in different orders). A successful login clears both.
 
 The username key is the NFKC-normalised, case-folded username, the same
 normalisation Django's login form applies before authenticating, so
@@ -206,12 +208,15 @@ def _lock_key(counter_key):
     return LOCK_PREFIX + counter_key[len(CACHE_PREFIX):]
 
 
-def _lock_remaining(counter_key, now):
-    locked_until = cache.get(_lock_key(counter_key))
+def _seconds_left(locked_until, now):
     try:
         return max(int(float(locked_until or 0) - now), 0)
     except (TypeError, ValueError):
         return 0
+
+
+def _lock_remaining(counter_key, now):
+    return _seconds_left(cache.get(_lock_key(counter_key)), now)
 
 
 def _increment(key, window):
@@ -249,22 +254,42 @@ def reserve_login_attempt(request, username):
     counts = {key: _increment(key, window) for key in _keys(request, username)}
     if request is not None:
         setattr(request, RESERVATION_ATTR, counts)
-    if all(count <= threshold for count in counts.values()):
-        return 0
+    # A lock armed while this attempt was in flight refuses it too, so the
+    # counter reset that comes with arming cannot hand out another check.
     now = time.time()
-    remaining = 0
-    for key, count in counts.items():
-        if count > threshold:
-            remaining = max(remaining, _lock_remaining(key, now) or _lockout_seconds())
-    return remaining
+    locks = cache.get_many([_lock_key(key) for key in counts])
+    held = {key: _seconds_left(locks.get(_lock_key(key)), now) for key in counts}
+    if all(count <= threshold and not held[key] for key, count in counts.items()):
+        return 0
+    # This attempt may hold one counter's last slot while the other refuses it;
+    # it never reaches ``register_failed_login``, so that lock arms here.
+    armed = _arm_locks([key for key, count in counts.items() if count == threshold], threshold, window)
+    if armed:
+        _record_lock(request, username, armed, failed=False)
+    return max(held[key] or (_lockout_seconds() if count > threshold else 0) for key, count in counts.items())
 
 
-def _log_failed_login(request, username, locked):
-    """Record a failed-login (and, on threshold, a lockout) audit event."""
+def _arm_locks(keys, threshold, window):
+    """Arm the lock of each counter in ``keys``; return the ones newly locked."""
+    duration = _lockout_seconds()
+    now = time.time()
+    armed = []
+    for key in keys:
+        if cache.add(_lock_key(key), now + duration, timeout=duration):
+            armed.append(key)
+        # After the lock ends one more attempt is checked before it re-arms;
+        # the counter outlives the lock so it still counts toward the next one.
+        cache.set(key, threshold - 1, timeout=duration + window)
+    return armed
+
+
+def _log_failed_login(request, username, locked, failed=True):
+    """Record a failed-login and, when a lock newly arms, a lockout audit event."""
     try:
         from dlux.utils import log_audit_event
         uname = str(username or '').strip()[:50] or None
-        log_audit_event(request, 'login_failed', 'LOGIN_FAILED', model_name='auth', number=uname)
+        if failed:
+            log_audit_event(request, 'login_failed', 'LOGIN_FAILED', model_name='auth', number=uname)
         if locked:
             log_audit_event(request, 'lockout', 'LOCKOUT', model_name='auth', number=uname)
     except Exception:
@@ -305,6 +330,13 @@ def _alert_account(username):
         logging.getLogger('dlux').warning('Could not notify the account about its sign-in lock', exc_info=True)
 
 
+def _record_lock(request, username, armed, failed):
+    """Audit the attempt; alert the account when its username lock newly armed."""
+    _log_failed_login(request, username, locked=bool(armed), failed=failed)
+    if _username_key(username) in armed:
+        _alert_account(username)
+
+
 def register_failed_login(request, username):
     """Count a failed attempt; arm the lock when a counter reaches the threshold."""
     if not _enabled():
@@ -316,24 +348,8 @@ def register_failed_login(request, username):
     if request is not None and hasattr(request, RESERVATION_ATTR):
         delattr(request, RESERVATION_ATTR)
     threshold = _max_attempts()
-    window = _window_seconds()
-    duration = _lockout_seconds()
-    now = time.time()
-    newly_locked = False
-    username_locked = False
-    user_key = _username_key(username)
-    for key, count in counts.items():
-        if count < threshold:
-            continue
-        if cache.add(_lock_key(key), now + duration, timeout=duration):
-            newly_locked = True
-            username_locked = username_locked or key == user_key
-        # After the lock ends one more attempt is checked before it re-arms;
-        # the counter outlives the lock so it still counts toward the next one.
-        cache.set(key, threshold - 1, timeout=duration + window)
-    _log_failed_login(request, username, locked=newly_locked)
-    if username_locked:
-        _alert_account(username)
+    armed = _arm_locks([key for key, count in counts.items() if count >= threshold], threshold, _window_seconds())
+    _record_lock(request, username, armed, failed=True)
 
 
 def clear_failed_logins(request, username):
