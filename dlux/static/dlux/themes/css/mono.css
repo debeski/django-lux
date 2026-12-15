@@ -19,6 +19,7 @@
     --mono-300: #cbd5e1;
     --mono-400: #94a3b8;
     --mono-500: #64748b;
+    --mono-muted: #58677d; /* --mono-500, deep enough for text on the page colour */
     --mono-600: #475569;
     --mono-700: #334155;
     --mono-800: #1e293b;
@@ -77,7 +78,7 @@
     --dlux-setup-badge-bg: rgba(71, 85, 105, 0.1);
     --dlux-setup-badge-color: var(--mono-700);
     --dlux-setup-text: var(--title);
-    --dlux-setup-muted: var(--mono-500);
+    --dlux-setup-muted: var(--mono-muted);
     --dlux-table-header-surface: linear-gradient(180deg, rgba(71, 85, 105, 0.055), rgba(255, 255, 255, 0.985));
     --dlux-table-border-strong: rgba(71, 85, 105, 0.2);
     --dlux-table-row-odd: rgba(251, 252, 254, 0.98);
@@ -174,7 +175,7 @@
 
 :root.theme-mono .text-muted,
 :root.theme-mono .text-secondary {
-    color: var(--mono-500) !important;
+    color: var(--mono-muted) !important;
 }
 
 :root.theme-mono .bg-light {
@@ -218,7 +219,7 @@
     --dlux-document-form-border: var(--mono-200);
     --dlux-document-form-border-strong: var(--mono-400);
     --dlux-document-form-focus-ring: rgba(71, 85, 105, 0.12);
-    --dlux-document-form-muted: var(--mono-500);
+    --dlux-document-form-muted: var(--mono-muted);
 }
 
 :root.theme-mono .form-control,
@@ -735,17 +736,17 @@
 }
 
 :root.theme-mono .badge.bg-success {
-    background-color: #22c55e !important;
+    background-color: #15803d !important;
     color: #ffffff !important;
 }
 
 :root.theme-mono .badge.bg-warning {
     background-color: #eab308 !important;
-    color: #ffffff !important;
+    color: #111827 !important;
 }
 
 :root.theme-mono .badge.bg-danger {
-    background-color: #ef4444 !important;
+    background-color: #dc2626 !important;
     color: #ffffff !important;
 }
 
@@ -945,7 +946,7 @@
 :root.theme-mono .driver-popover-progress-text,
 :root.theme-mono .driver-popover-close-btn,
 :root.theme-mono .text-white-50 {
-    color: var(--mono-500) !important;
+    color: var(--mono-muted) !important;
 }
 
 :root.theme-mono .activity-timeline {
@@ -1120,7 +1121,7 @@
 .theme-mono .lang-option {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(248, 250, 252, 0.96)) !important;
     border-color: rgba(71, 85, 105, 0.1) !important;
-    color: var(--mono-500) !important;
+    color: var(--mono-muted) !important;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
 :root.theme-mono .lang-option:hover,

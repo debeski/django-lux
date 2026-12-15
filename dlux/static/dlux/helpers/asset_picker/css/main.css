@@ -1,6 +1,6 @@
 .dlux-file-tool-library {
     background: rgba(var(--primal-rgb, 13, 110, 253), 0.12);
-    color: var(--primal_dark, #0d6efd);
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd));
 }
 
 .dlux-file-field--asset {

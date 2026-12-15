@@ -176,7 +176,7 @@ html[dir="rtl"] .driver-popover-description {
 .driver-popover-title {
     font-size: 1.25rem !important;
     font-weight: 700 !important;
-    color: var(--primal, #0d6efd) !important; /* Use app primary color or fallback to bootstrap blue */
+    color: var(--dlux-accent-text, var(--primal, #0d6efd)) !important; /* Use app primary color or fallback to bootstrap blue */
     margin-bottom: 12px !important;
     font-family: var(--dlux-main-font, var(--dlux-font-fallback, sans-serif)) !important;
     line-height: 1.4 !important;
@@ -230,7 +230,7 @@ html[dir="rtl"] .driver-popover-description {
 /* Next / Done Button */
 .driver-popover-next-btn {
     background-color: var(--primal, #0d6efd) !important;
-    color: white !important;
+    color: var(--on-primal, #fff) !important;
     border: 1px solid var(--primal, #0d6efd) !important;
 }
 

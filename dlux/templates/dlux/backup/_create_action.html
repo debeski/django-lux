@@ -73,10 +73,10 @@
                 </button>
             </fieldset>
         </form>
-        <small id="sysbackup-busy-note" class="text-warning-emphasis"{% if not active_backup %} hidden{% endif %}>
+        <small id="sysbackup-busy-note" class="dlux-warning-text"{% if not active_backup %} hidden{% endif %}>
             <i class="bi bi-hourglass-split me-1"></i>{{ DLUX_STRINGS.sysbackup_busy|default:'A backup is still running. Wait for it to finish before starting another.' }}
         </small>
-        <small id="sysbackup-encryption-note" class="text-danger-emphasis" hidden>
+        <small id="sysbackup-encryption-note" class="text-danger" hidden>
             <i class="bi bi-unlock me-1"></i>{{ DLUX_STRINGS.sysbackup_encryption_none_warning|default:'An unencrypted backup exposes user password hashes and all data to anyone who obtains the file.' }}
         </small>
         <div id="sysbackup-chain-status">{% include 'dlux/backup/_chain_status.html' %}</div>

@@ -69,7 +69,7 @@
 }
 
 .dlux-user-report-card h5 {
-    color: color-mix(in srgb, var(--primal, #0d6efd) 84%, var(--dlux-user-report-text));
+    color: color-mix(in srgb, var(--dlux-accent-text, var(--primal, #0d6efd)) 84%, var(--dlux-user-report-text));
     font-weight: 800;
     margin-bottom: 1rem;
 }
@@ -119,7 +119,7 @@
 .dlux-user-report-badge {
     background: color-mix(in srgb, var(--primal, #0d6efd) 14%, var(--dlux-user-report-surface-strong)) !important;
     border: 1px solid rgba(var(--primal-rgb, 13, 110, 253), 0.22);
-    color: color-mix(in srgb, var(--primal, #0d6efd) 78%, var(--dlux-user-report-text)) !important;
+    color: color-mix(in srgb, var(--dlux-accent-text, var(--primal, #0d6efd)) 78%, var(--dlux-user-report-text)) !important;
 }
 
 /* Merged per-model activity breakdown (model header + its action-type chips) */
@@ -165,7 +165,7 @@
 
 .dlux-user-report-chip-count {
     font-weight: 800;
-    color: color-mix(in srgb, var(--primal, #0d6efd) 78%, var(--dlux-user-report-text));
+    color: color-mix(in srgb, var(--dlux-accent-text, var(--primal, #0d6efd)) 78%, var(--dlux-user-report-text));
 }
 
 .dlux-user-report-pagination {

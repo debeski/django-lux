@@ -51,7 +51,7 @@
 }
 
 .glass-profile .page-title {
-    color: var(--primal_dark);
+    color: var(--dlux-accent-text_dark, var(--primal_dark));
     font-weight: 800;
     margin-bottom: 2rem;
     text-shadow: 0 2px 4px rgba(0,0,0,0.05);
@@ -69,7 +69,7 @@
 }
 
 .glass-card .page-title {
-    color: var(--primal_dark);
+    color: var(--dlux-accent-text_dark, var(--primal_dark));
     font-weight: 800;
     margin-bottom: 1.5rem;
     text-shadow: 0 2px 4px rgba(0,0,0,0.05);
@@ -142,7 +142,7 @@
 .stats-value {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
 }
 .stats-label {
     font-size: 0.85rem;
@@ -200,13 +200,13 @@ html[dir="rtl"] .timeline-dot {
 }
 .timeline-time {
     font-size: 0.75rem;
-    color: #999;
+    color: var(--bs-secondary-color, #6c757d);
 }
 .timeline-title {
     font-size: 0.95rem;
     font-weight: 600;
     margin-bottom: 0.25rem;
-    color: var(--primal_dark);
+    color: var(--dlux-accent-text_dark, var(--primal_dark));
 }
 
 /* --- Profile Completeness --- */
@@ -242,7 +242,7 @@ html[dir="rtl"] .timeline-dot {
 }
 .badge-verified {
     background-color: var(--primal); /* or similar */
-    color: #fff;
+    color: var(--on-primal, #fff);
 }
 
 .security-method-row {
@@ -250,7 +250,7 @@ html[dir="rtl"] .timeline-dot {
     border-radius: 12px;
     margin-bottom: 0.65rem;
     padding: 0.8rem !important;
-    background: rgba(255, 255, 255, 0.42) !important;
+    background: var(--dlux-profile-row-bg, rgba(255, 255, 255, 0.42)) !important;
 }
 
 .security-method-row .btn {
@@ -305,7 +305,7 @@ html[dir="rtl"] .timeline-dot {
     /* Follows the Card edges setting: a panel sitting inside a card looks
        wrong keeping its own corner while the card changes shape around it. */
     border-radius: var(--dlux-card-edge-shape, 14px);
-    background: rgba(255, 255, 255, 0.42);
+    background: var(--dlux-profile-row-bg, rgba(255, 255, 255, 0.42));
 }
 
 .profile-session-row.is-current {
@@ -321,7 +321,7 @@ html[dir="rtl"] .timeline-dot {
     justify-content: center;
     border-radius: 0.9rem;
     background: rgba(var(--primal-rgb, 35, 99, 195), 0.1);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 1.05rem;
 }
 
@@ -407,7 +407,7 @@ html[dir="rtl"] .timeline-dot {
 
 .dlux-image-placeholder {
     background: rgba(var(--primal-rgb), 0.05);
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 4rem;
 }
 
@@ -419,7 +419,7 @@ html[dir="rtl"] .timeline-dot {
     height: 40px;
     border-radius: 50%;
     background: var(--primal);
-    color: #fff;
+    color: var(--on-primal, #fff);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -428,6 +428,10 @@ html[dir="rtl"] .timeline-dot {
     border: 3px solid #fff;
     transition: all 0.3s;
     font-size: 1.1rem;
+}
+/* Set on the icon: the themes colour every label. */
+.dlux-image-upload-label .bi {
+    color: var(--on-primal, #fff);
 }
 
 .dlux-image-upload-label:hover {

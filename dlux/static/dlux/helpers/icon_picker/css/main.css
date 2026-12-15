@@ -41,7 +41,7 @@
 
 .dlux-icon-picker-trigger:hover,
 .dlux-icon-picker-trigger[aria-expanded="true"] {
-  color: var(--primal);
+  color: var(--dlux-accent-text, var(--primal));
   background: var(--dlux-setup-item-hover-bg);
 }
 

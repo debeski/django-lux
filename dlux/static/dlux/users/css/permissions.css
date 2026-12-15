@@ -42,7 +42,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--primal_dark, #0d6efd);
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd));
     margin-bottom: 0.35rem;
 }
 
@@ -154,7 +154,7 @@
 }
 
 .text-primary {
-    color: var(--primal_dark, #0d6efd) !important;
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd)) !important;
 }
 
 .permissions-card-header .app-title {
@@ -237,7 +237,7 @@
     font-size: 0.62rem;
     font-weight: 600;
     vertical-align: middle;
-    color: var(--primal_dark, #0d6efd);
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd));
     background: rgba(var(--primal-rgb, 13, 110, 253), 0.12);
     border: 1px solid rgba(var(--primal-rgb, 13, 110, 253), 0.25);
     border-radius: 999px;

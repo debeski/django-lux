@@ -38,7 +38,7 @@
   display: inline-flex;
   align-items: center;
   margin-inline: 0.52rem;
-  color: color-mix(in srgb, var(--primal) 55%, var(--muted, currentColor));
+  color: color-mix(in srgb, var(--dlux-accent-text, var(--primal)) 55%, var(--muted, currentColor));
   content: "/";
   font-weight: 800;
 }
@@ -61,13 +61,13 @@
 
 .dlux-navbar__crumb a:hover,
 .dlux-navbar__crumb a:focus-visible {
-  color: var(--primal);
+  color: var(--dlux-accent-text, var(--primal));
   background: rgba(var(--primal-rgb), 0.12);
   box-shadow: 0 0 0 1px rgba(var(--primal-rgb), 0.16);
 }
 
 .dlux-navbar__crumb.is-current {
-  color: var(--primal);
+  color: var(--dlux-accent-text, var(--primal));
   font-weight: 700;
 }
 

@@ -338,6 +338,41 @@ class OnAccentTokenContrastTests(SimpleTestCase):
         self.assertNotIn('color: #fff', block)
 
 
+class AccentTextTokenTests(SimpleTestCase):
+    """An accent that carries dark ink is too faint to be text on a page: CSS prints
+    the accent through `--dlux-accent-text`, which those themes set to a deeper shade."""
+
+    LIGHT = ('light', 'blue', 'gold', 'green', 'red', 'mono')
+
+    def test_the_accent_as_text_is_readable_on_the_page_in_every_theme(self):
+        for path in _theme_files():
+            tokens = _root_tokens(path)
+            page = '#ffffff' if path.stem in self.LIGHT else _resolve(tokens['--body'], tokens)
+            for token, fallback in (('--dlux-accent-text', '--primal'), ('--dlux-accent-text_dark', '--primal_dark')):
+                with self.subTest(theme=path.stem, token=token):
+                    text = _resolve(tokens.get(token, tokens[fallback]), tokens)
+                    if path.stem not in self.LIGHT and token.endswith('_dark'):
+                        continue  # a dark theme's second accent is a fill, checked rendered in tests-e2e
+                    self.assertGreaterEqual(round(_contrast(text, page), 2), 4.5, (text, page))
+
+    def test_package_css_never_prints_the_bare_accent(self):
+        bare = re.compile(r'(?<![\w-])color\s*:\s*[^;{}]*var\(\s*--(?:primal|primal_dark|bs-primary)\b[^;{}]*;')
+        for path in sorted((STATIC / 'dlux').rglob('*.css')):
+            if 'themes' in path.parts:
+                continue
+            for declaration in bare.findall(_strip_comments(path.read_text(encoding='utf-8'))):
+                with self.subTest(path=path.name, declaration=declaration):
+                    self.assertIn('--dlux-accent-text', declaration)
+
+    def test_dark_themes_set_light_status_text(self):
+        for path in _theme_files():
+            if path.stem not in self.LIGHT:
+                with self.subTest(theme=path.stem):
+                    tokens = _root_tokens(path)
+                    for token in ('--dlux-danger-text', '--dlux-success-text', '--dlux-warning-text'):
+                        self.assertIn(token, tokens)
+
+
 class FormActionThemeTests(SimpleTestCase):
     """The modal footer's ✓/✗ actions and the form cards take every colour from theme tokens."""
 

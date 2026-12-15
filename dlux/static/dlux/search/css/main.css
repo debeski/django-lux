@@ -194,7 +194,7 @@
     flex-shrink: 0;
     width: 1.4rem;
     text-align: center;
-    color: var(--primal, #475569);
+    color: var(--dlux-accent-text, var(--primal, #475569));
     opacity: 0.9;
 }
 .dlux-global-search__item-text {

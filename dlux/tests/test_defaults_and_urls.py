@@ -3056,14 +3056,14 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('.badge.bg-primary,', contents)
         self.assertIn('.text-bg-primary,', contents)
         self.assertIn('.badge.text-bg-primary {', contents)
-        self.assertIn('color: #fff !important;', contents)
+        self.assertIn('color: var(--on-primal, #fff) !important;', contents)
 
     def test_navbar_current_crumb_uses_unfilled_theme_color_treatment(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'navbar' / 'css' / 'main.css'
         contents = stylesheet.read_text(encoding='utf-8')
 
         self.assertIn('.dlux-navbar__crumb.is-current {', contents)
-        self.assertIn('color: var(--primal);', contents)
+        self.assertIn('color: var(--dlux-accent-text, var(--primal));', contents)
         self.assertIn('font-weight: 700;', contents)
         self.assertNotIn('.dlux-navbar__crumb.is-current span', contents)
 

@@ -30,7 +30,7 @@
     --aether-pearl: #f2f0ea;
     --aether-silver: #c8d1dc;
     --aether-accent: #aab8c8;
-    --aether-muted: #909cae;
+    --aether-muted: #9ca8ba;
     --aether-mint: #a8ffe4;
     --aether-sky: #83c9ff;
     --aether-violet: #c8a4ff;
@@ -51,6 +51,11 @@
     --primal-rgb: 168, 255, 228;
     --on-primal: var(--aether-void);
     --on-primal_dark: var(--aether-void);
+    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
+    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
+    --dlux-warning-text: var(--bs-warning, #ffc107);
     --btn-primary-shadow: rgba(168, 255, 228, 0.24);
     --nav-item-color: var(--aether-sky);
     color-scheme: dark;
@@ -347,6 +352,12 @@
 :root.theme-aether .text-muted,
 :root.theme-aether .text-secondary {
     color: var(--aether-muted) !important;
+}
+
+/* Bootstrap's dark ink is for light fills; on this theme's surfaces it is the title colour. */
+:root.theme-aether .text-dark:not([class*="bg-"]),
+:root.theme-aether .text-dark.bg-light {
+    color: var(--title) !important;
 }
 
 :root.theme-aether .bg-light {
@@ -875,7 +886,7 @@
 
 :root.theme-aether .bi-three-dots,
 :root.theme-aether .bi-three-dots-vertical,
-:root.theme-aether .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi) {
+:root.theme-aether .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--aether-accent) !important;
     text-shadow: none !important;
 }
@@ -1336,12 +1347,13 @@
     box-shadow: inset 0 -2px 0 rgba(168, 255, 228, 0.34) !important;
 }
 
-:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link) {
+/* Links painted as an accent fill keep their own ink. */
+:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)) {
     color: var(--aether-silver) !important;
     text-shadow: none !important;
 }
 
-:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):hover {
+:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)):hover {
     color: #ffffff !important;
 }
 

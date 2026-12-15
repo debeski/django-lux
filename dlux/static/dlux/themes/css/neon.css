@@ -119,6 +119,11 @@
     --primal-rgb: 0, 255, 255;
     --on-primal: var(--cyber-black);
     --on-primal_dark: var(--cyber-black);
+    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
+    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
+    --dlux-warning-text: var(--bs-warning, #ffc107);
     --dlux-btn-primary-end: #00cccc;
     --btn-primary-shadow: rgba(0, 255, 255, 0.5);
     --nav-item-color: var(--neon-cyan);
@@ -682,7 +687,7 @@
 }
 
 :root.theme-neon .dlux-file-meta {
-    color: #8080a0 !important;
+    color: #9090b0 !important;
 }
 
 /* 4. Tables - Cyberpunk Data Grid */
@@ -1117,7 +1122,7 @@
 
 /* 11. Nav Tabs - Neon Tabs */
 :root.theme-neon .nav-link {
-    color: #8080a0 !important;
+    color: #9090b0 !important;
     border-color: transparent !important;
 }
 
@@ -1194,7 +1199,8 @@
 }
 
 /* 13. Utilities & Icons - Neon Glow */
-:root.theme-neon .text-dark {
+:root.theme-neon .text-dark:not([class*="bg-"]),
+:root.theme-neon .text-dark.bg-light {
     color: #ffffff !important;
 }
 
@@ -1204,7 +1210,7 @@
 
 :root.theme-neon .bi-three-dots,
 :root.theme-neon .bi-three-dots-vertical,
-:root.theme-neon .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi) {
+:root.theme-neon .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--neon-cyan) !important;
     text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
 }
@@ -1639,7 +1645,7 @@
 }
 
 :root.theme-neon .breadcrumb-item {
-    color: #8080a0 !important;
+    color: #9090b0 !important;
 }
 
 :root.theme-neon .breadcrumb-item.active {
@@ -1944,14 +1950,15 @@
 }
 
 /* 39. Links - Neon Glow */
-:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link) {
+/* Links painted as an accent fill keep their own ink. */
+:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)) {
     color: var(--neon-cyan) !important;
     text-decoration: none !important;
     text-shadow: 0 0 5px rgba(0, 255, 255, 0.2) !important;
     transition: color 0.2s ease, text-shadow 0.2s ease !important;
 }
 
-:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):hover {
+:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)):hover {
     color: var(--neon-pink) !important;
     text-shadow: 0 0 10px rgba(255, 0, 255, 0.4) !important;
 }
@@ -1989,7 +1996,7 @@
 
 /* 44. Floating Labels - Neon Float */
 :root.theme-neon .form-floating > label {
-    color: #8080a0 !important;
+    color: #9090b0 !important;
 }
 
 :root.theme-neon .form-floating > .form-control:focus ~ label,
@@ -2322,7 +2329,7 @@ html[dir="rtl"] :root.theme-neon .activity-timeline {
 /* 50. Figures/Captions - Neon Caption */
 :root.theme-neon figure figcaption,
 :root.theme-neon .figure-caption {
-    color: #8080a0 !important;
+    color: #9090b0 !important;
 }
 
 

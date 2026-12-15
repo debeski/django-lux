@@ -27,7 +27,7 @@
 }
 
 .reorder-toggle:hover {
-    color: var(--primal, #2363c3);
+    color: var(--dlux-accent-text, var(--primal, #2363c3));
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%),
         rgba(255, 255, 255, 0.6);
@@ -36,7 +36,7 @@
 }
 
 .reorder-toggle.active {
-    color: var(--primal, #2363c3);
+    color: var(--dlux-accent-text, var(--primal, #2363c3));
     border-color: rgba(var(--primal-rgb), 0.24);
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb), 0.18), transparent 70%),

@@ -47,7 +47,7 @@
 
 .dlux-public-brand:hover,
 .dlux-public-brand:focus-visible {
-    color: var(--primal, #475569);
+    color: var(--dlux-accent-text, var(--primal, #475569));
 }
 
 .dlux-public-brand__logo {

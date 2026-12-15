@@ -53,7 +53,7 @@
     padding: 0.15rem 0.4rem;
     border: 0;
     background: transparent;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     line-height: 1;
 }
 

@@ -59,6 +59,12 @@ colour for each:
 | `--primal_dark` | The accent's hover and pressed fill. |
 | `--on-primal` | Text and icons on a `--primal` fill. |
 | `--on-primal_dark` | Text and icons on a `--primal_dark` fill. |
+| `--dlux-accent-text` | The accent as text or an icon on a page surface. Defaults to `--primal`. |
+| `--dlux-accent-text_dark` | Its darker shade: headings, hover. Defaults to `--primal_dark`. |
+| `--dlux-danger-text`, `--dlux-success-text` | What `.text-danger` and `.text-success` print. |
+| `--dlux-warning-text` | What `.dlux-warning-text` prints. `.text-warning` is Bootstrap's yellow, for icons only. |
+| `--dlux-btn-outline-bg` | Fill of the outline buttons. Defaults to a translucent white; a dark theme sets a faint one. |
+| `--dlux-profile-row-bg` | Fill of the profile page's session and sign-in method rows. Same default and rule. |
 
 Each `--on-*` colour meets WCAG AA (4.5:1) against its fill. That is usually dark
 ink on a light accent and white on a deep one, and a theme may need different ink
@@ -70,6 +76,17 @@ puts text on an accent fill uses these tokens and never a literal `#fff`. A cust
 theme that leaves them out gets white, the light theme's value, from
 `base/css/main.css`. `test_theme_tokens` checks every shipped pair, and the
 `on_accent_contrast` browser test checks the rendered controls in both shells.
+
+An accent bright enough to carry dark ink is too faint to be text itself, so CSS
+that prints the accent on a page or card uses
+`color: var(--dlux-accent-text, var(--primal))`, never `color: var(--primal)`. Gold,
+green and red set a deeper shade there, and `.text-primary`, links and outline
+buttons follow it. A dark custom theme sets the three status tokens to light shades
+and the two fills to a faint white such as `rgba(255, 255, 255, 0.06)`, since its
+light text is unreadable on the default ones.
+The `theme_text_contrast` browser test measures every text on the main staff pages
+and the login page in every theme, and samples of what pages show only with data:
+status colours, badges, outline buttons, session rows, home page tiles, page numbers.
 
 A page links only the active theme's stylesheet. The server resolves the reader's
 theme (their preference, the scope or system default, or the forced public-page

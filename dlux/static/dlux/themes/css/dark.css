@@ -101,6 +101,11 @@
     --primal-rgb: 203, 213, 225;
     --on-primal: var(--body);
     --on-primal_dark: var(--body);
+    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
+    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
+    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
+    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
+    --dlux-warning-text: var(--bs-warning, #ffc107);
     --btn-primary-shadow: rgba(203, 213, 225, 0.4);
     --nav-item-color: var(--table-row);
     color-scheme: dark;
@@ -940,7 +945,8 @@
 }
 
 /* 13. Utilities & Icons Fix */
-:root.theme-dark .text-dark {
+:root.theme-dark .text-dark:not([class*="bg-"]),
+:root.theme-dark .text-dark.bg-light {
     color: #ffffff !important;
 }
 
@@ -950,7 +956,7 @@
 
 :root.theme-dark .bi-three-dots,
 :root.theme-dark .bi-three-dots-vertical,
-:root.theme-dark .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi) {
+:root.theme-dark .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: #e9ecef !important;
 }
 
@@ -1491,6 +1497,10 @@ html[dir="rtl"] :root.theme-dark .activity-timeline {
 
 .bg-primary {
     background-color: var(--table-row-hover) !important;
+}
+
+:root.theme-dark .badge.bg-primary {
+    color: var(--title) !important;
 }
 
 .theme-dark .module-dark .module-icon-wrapper { background: rgba(255, 255, 255, 0.1); color: #fff; }

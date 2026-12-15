@@ -33,7 +33,7 @@
     align-items: center;
     gap: 0.45rem;
     margin-bottom: 0.85rem;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.12em;
@@ -51,7 +51,7 @@
     display: grid;
     place-items: center;
     flex: 0 0 auto;
-    color: var(--primal);
+    color: var(--dlux-accent-text, var(--primal));
     background: rgba(var(--primal-rgb), 0.1);
     box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.15);
 }
@@ -198,7 +198,7 @@
     z-index: 1;
     inset-inline-start: 1rem;
     top: 50%;
-    color: color-mix(in srgb, var(--text) 72%, var(--primal));
+    color: color-mix(in srgb, var(--text) 72%, var(--dlux-accent-text, var(--primal)));
     transform: translateY(-50%);
     pointer-events: none;
 }

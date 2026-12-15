@@ -162,7 +162,7 @@
 }
 
 .dlux-filter .btn.dlux-filter-toggle[aria-expanded="true"] {
-    color: var(--primal_dark, #0d6efd) !important;
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd)) !important;
     border-color: rgba(var(--primal-rgb, 13, 110, 253), 0.3) !important;
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb, 13, 110, 253), 0.1), transparent 58%),
@@ -222,7 +222,7 @@
 
 .dlux-filter .btn.dlux-filter-action.btn-outline-primary,
 .dlux-filter a.dlux-filter-action.btn-outline-primary {
-    color: var(--primal_dark, #0d6efd) !important;
+    color: var(--dlux-accent-text_dark, var(--primal_dark, #0d6efd)) !important;
     border-color: rgba(var(--primal-rgb, 13, 110, 253), 0.18) !important;
     background:
         radial-gradient(circle at top, rgba(var(--primal-rgb, 13, 110, 253), 0.05), transparent 56%),
@@ -441,7 +441,7 @@
 .dlux-form-action-secondary .dlux-form-action-icon,
 .archive-form-action-secondary .archive-form-action-icon {
     background: rgba(var(--primal-rgb, 71, 85, 105), 0.14);
-    color: color-mix(in srgb, var(--primal, #475569) 55%, var(--title, #334155));
+    color: color-mix(in srgb, var(--dlux-accent-text, var(--primal, #475569)) 55%, var(--title, #334155));
 }
 
 .dlux-form-action-neutral:hover,
