@@ -5,7 +5,9 @@ Mixed into SystemSettingsForm; see dlux/forms/system_settings.py.
 """
 
 import json
+from django import forms
 from django.template.loader import render_to_string
+from django.utils.functional import cached_property
 from ...system.constants import (
     SETUP_STEP_IDENTITY,
     SETUP_STEP_LANGUAGES,
@@ -127,7 +129,34 @@ from ...models.assets import DEFAULT_ASSET_NAMESPACE
 from .._shared import FONT_CHOICES, THEME_CHOICES, _LEGACY_HOME_URL, _json_dump, logger
 
 
+# The browser names the controls it had disabled (setup/js/dom.js), because a
+# disabled control and an unchecked box look the same in a POST.
+LOCKED_FIELDS_KEY = 'dlux_locked_fields'
+
+
+class SettingsBoundField(forms.BoundField):
+    """Shows the stored value for a control the page had locked.
+
+    A locked control is never posted, so a refused save would show it blank, and
+    turning its switch on afterwards would store the blank.
+    """
+
+    def value(self):
+        if self.name in self.form.locked_fields:
+            return self.field.prepare_value(self.initial)
+        return super().value()
+
+
 class PreservedValueMixin:
+    bound_field_class = SettingsBoundField
+
+    @cached_property
+    def locked_fields(self):
+        if not self.is_bound:
+            return frozenset()
+        names = str(self.data.get(LOCKED_FIELDS_KEY) or '').split(',')
+        return frozenset(name for name in names if name in self.fields and self.add_prefix(name) not in self.data)
+
     def _clean_preserved_toggle(self, field_name, step_index, default):
         # Boolean toggles vanish from POST both when unchecked and when their step
         # isn't the active one, so a single-step save of another step must restore

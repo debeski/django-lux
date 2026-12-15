@@ -4,6 +4,7 @@ from crispy_forms.layout import Div, Field, HTML, Row
 from django.urls import reverse
 from django.utils.html import escape
 
+from .. import ocr
 from ..ocr import CONFIG_KEY, MODES, available, normalize_ocr_config
 from ..system.constants import SETUP_STEP_EXTRAS
 from ..widgets import DluxChoiceSelectorWidget, DluxMultipleChoiceSelectorWidget
@@ -169,8 +170,10 @@ def ocr_settings_layout(form, strings):
     # the Operations panel stay outside: turning OCR on needs them. The class only
     # covers the first paint; the controls are never disabled server-side, which
     # would keep them greyed after the switch comes back on.
-    # Without the engine the switch is locked too, and the service address is the
-    # one option that can unlock it, so it moves out of the greyed section.
+    # Without the engine in this image the service address decides whether OCR can
+    # run at all, so it stays out of the greyed section, and the switch is locked
+    # until another address is saved.
+    remote_only = not ocr.engine_installed()
     locked = not available(normalize_ocr_config((form.instance.extra_config or {}).get(CONFIG_KEY)))
     live = _boolean_field_checked(form, 'ocr_enabled') and not locked
     dependent_class = 'dlux-dependent-settings' + ('' if live else ' is-disabled')
@@ -180,7 +183,7 @@ def ocr_settings_layout(form, strings):
         build_settings_toggle_field(form, 'ocr_enabled', css_class='col-12'),
         Div(
             HTML(status),
-            *([service_url] if locked else []),
+            *([service_url] if remote_only else []),
             Div(
                 Row(
                     Div(build_settings_toggle_field(form, 'ocr_auto_on_save', css_class='col-12'), css_class='col-lg-6'),
@@ -197,7 +200,7 @@ def ocr_settings_layout(form, strings):
                     css_class='g-3 mb-3',
                 ),
                 Row(
-                    *([] if locked else [service_url]),
+                    *([] if remote_only else [service_url]),
                     Div(Field('ocr_timeout'), css_class='col-12 col-md-4'),
                     Div(Field('ocr_max_file_mb'), css_class='col-12 col-md-4'),
                     Div(Field('ocr_threads'), css_class='col-12 col-md-4'),
@@ -237,10 +240,11 @@ def apply_ocr(form, instance):
     config['enabled'] = bool(form.cleaned_data.get('ocr_enabled'))
     # With OCR off, or no engine to run it, its other controls are disabled and
     # never posted, so the stored options stay as they were instead of reading
-    # as cleared. Without the engine the service address is still posted.
-    if locked:
+    # as cleared. Without the engine in this image the service address is always
+    # posted, so a wrong one can be corrected with OCR off.
+    if not ocr.engine_installed():
         config['service_url'] = form.cleaned_data.get('ocr_service_url') or config['service_url']
-    elif config['enabled']:
+    if config['enabled'] and not locked:
         for key in FIELDS:
             value = form.cleaned_data.get('ocr_' + key)
             if key != 'enabled' and value not in (None, ''):

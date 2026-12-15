@@ -115,6 +115,21 @@
         });
     }
 
+    // A disabled control posts nothing, exactly like an unchecked box. Naming the
+    // disabled ones lets a refused save show their stored values instead of blanks.
+    const LOCKED_FIELDS_KEY = 'dlux_locked_fields';
+
+    document.addEventListener('formdata', (event) => {
+        const form = event.target;
+        if (!form.matches || !form.matches('form.dlux-system-setup-form')) return;
+        const locked = new Set();
+        const live = new Set();
+        Array.from(form.elements).forEach((control) => {
+            if (control.name) (control.matches(':disabled') ? locked : live).add(control.name);
+        });
+        event.formData.set(LOCKED_FIELDS_KEY, Array.from(locked).filter((name) => !live.has(name)).join(','));
+    });
+
     function getSetupStepControls(step) {
         if (!step) return [];
         return Array.from(step.querySelectorAll('input, select, textarea')).filter((field) => {
@@ -369,6 +384,7 @@
     }
 
     root.DluxSetupDom = Object.assign(root.DluxSetupDom || {}, {
+        LOCKED_FIELDS_KEY,
         t,
         namedFieldSelector,
         getNamedFieldInputs,

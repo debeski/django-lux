@@ -526,6 +526,27 @@ class EngineMissingTests(OCRTestCase):
             self.assertTrue(saved['auto_on_save'] and saved['search'])
             self.assertEqual(saved['automatic_models'], ['document_files_app.paper'])
 
+    def test_the_service_address_stays_correctable_after_another_one_is_saved(self):
+        # A saved address counts as an engine elsewhere and unlocks the switch. A
+        # wrong one must not need OCR turned on to be corrected.
+        from crispy_forms.utils import render_crispy_form
+        from dlux.forms.ocr import apply_ocr
+        from dlux.forms.system_settings import SystemSettingsForm
+
+        configure(enabled=False, service_url='http://ocr-typo:8080')
+        record = SystemSettings.load()
+        html = render_crispy_form(SystemSettingsForm(instance=record))
+        before, _, after = html.partition('data-ocr-dependent')
+        self.assertIn('name="ocr_service_url"', before)
+        self.assertNotIn('name="ocr_service_url"', after)
+        self.assertNotIn('data-ocr-locked-reason=', before)
+        for address in ('http://ocr-elsewhere:8080', 'http://ocr:8080'):
+            form = type('Form', (), {'single_step_mode': False, 'single_step_index': 0,
+                                     'cleaned_data': {'ocr_enabled': False, 'ocr_service_url': address}})()
+            apply_ocr(form, record)
+            self.assertEqual(record.extra_config['ocr']['service_url'], address)
+            self.assertTrue(record.extra_config['ocr']['search'])
+
     def test_nothing_is_scheduled_and_a_manual_run_is_refused(self):
         paper = self.paper()
         self.assertFalse(self.rows(paper).exists())
