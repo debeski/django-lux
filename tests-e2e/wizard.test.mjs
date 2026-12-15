@@ -198,6 +198,40 @@ describe('setup wizard', { concurrency: 1 }, () => {
     }
   });
 
+  test('finishing the setup leaves no copy of the form in the tab', async () => {
+    // The copy holds what was typed, the mail password included.
+    const { ctx, page, errors } = await wizard();
+    try {
+      const mailStep = await page.evaluate(() => [...document.querySelectorAll('.wizard-step')]
+        .findIndex((panel) => panel.contains(document.querySelector('[name="email_config_password"]'))));
+      await page.click(`[data-dlux-wizard-step-target="${mailStep}"]`);
+      await setToggle(page, 'email_config_enabled', true);
+      await page.locator('[name="email_config_secret_storage"][value="encrypted_db"]').check({ force: true });
+      await page.fill('[name="email_config_password"]', 'typed-once');
+      const lastNav = await page.evaluate(
+        () => document.querySelectorAll('[data-dlux-wizard-step-target]').length - 1,
+      );
+      await page.click(`[data-dlux-wizard-step-target="${lastNav}"]`);
+      await page.waitForTimeout(200);
+      for (let i = 0; i < 4 && !(await page.isVisible('.dlux-btn-submit')); i += 1) {
+        await page.click('.dlux-btn-next');
+        await page.waitForTimeout(200);
+      }
+      await Promise.all([
+        page.waitForURL((url) => !url.pathname.includes('/setup/')),
+        page.click('.dlux-btn-submit'),
+      ]);
+      assert.deepEqual(
+        await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('dlux.systemSetupState:'))), [],
+      );
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+      await server.stop();
+      server = await startServer({ configured: false });
+    }
+  });
+
   test('a cached state is restored into the form on load', async () => {
     // The other half: whatever submit banked must come back. Seeding the cache
     // directly keeps this deterministic — it does not depend on being able to

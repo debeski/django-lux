@@ -13,6 +13,7 @@ from dlux.tests.harness import setup_test_environment
 setup_test_environment()
 
 from django.template import Context, Template
+from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
 from dlux import ocr
@@ -380,3 +381,13 @@ class LockedControlsAfterRefusalTests(TestCase):
         )
         self.assertTrue(form.is_valid(), form.errors)
         self.assertFalse(form.cleaned_data['entry_clipboard_enabled'])
+
+    def test_only_a_refused_form_may_take_the_tab_copy_back(self):
+        # setup/js/state.js restores what was typed onto this marker and nothing else.
+        request = RequestFactory().get(f'/?step={SETUP_STEP_EXTRAS}')
+        opened = SystemSettingsForm(instance=SystemSettings.load(), request=request)
+        for form, marked in ((opened, False), (self._refused(), True)):
+            html = render_to_string('dlux/helpers/dynamic_modal_form.html', {'form': form, 'request': request})
+            tag = html[html.index('<form'):html.index('>', html.index('<form'))]
+            self.assertIn('dlux-system-setup-form', tag)
+            self.assertEqual('data-dlux-refused' in tag, marked)

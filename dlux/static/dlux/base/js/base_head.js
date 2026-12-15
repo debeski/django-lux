@@ -28,6 +28,18 @@
             }
             sessionStorage.setItem('dlux:entry-clipboard-owner', clipboardUser);
         } catch (_) {}
+        // The copy of a settings form (setup/js/state.js) can hold typed passwords, and
+        // only the first-run wizard reads it back after a load, on its own address. A
+        // signed-out page keeps it, for a session that ended during the setup, and so
+        // does a preview frame, which shares the storage of the form around it.
+        if (clipboardUser && window === window.top) {
+            try {
+                const prefix = 'dlux.systemSetupState:';
+                for (const key of Object.keys(sessionStorage)) {
+                    if (key.startsWith(prefix) && key.slice(prefix.length).split('?')[0] !== window.location.pathname) sessionStorage.removeItem(key);
+                }
+            } catch (_) {}
+        }
         window.addEventListener('pageshow', event => {
             if (!event.persisted) return;
             try {
