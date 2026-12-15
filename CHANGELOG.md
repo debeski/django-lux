@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.3b1
 
 - **Check After a Channel Switch (E2)**: The worker's 5-second state tick now starts the check that a change of update channel owes (`queue_channel_switch_check`); only the hourly `dlux-update-check` task did, so the card could ask for a check for up to an hour. A deployment that was never checked and never chose a channel still waits for the hourly look. **Check for updates** follows a check that is already running instead of refusing with "already running" (`RunActiveError`); a running update or rollback is still refused.
 - **Invisible Text In Gothic, Retro, Prism And Aether**: `.text-dark` kept Bootstrap's near-black ink on these themes' dark surfaces (1.1–1.3:1): the profile page's date joined, last login and name, and the backup type badges. It now takes the theme's title colour, on light fills excepted. The backup page's encryption warning, invisible in all six dark themes, is readable.
