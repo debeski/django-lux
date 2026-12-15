@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.2b3
 
 - **Sign-in lock armed under parallel attempts (F1 from the 1.18.2b2 stress run)**: a burst fills the address and username counters in different orders, so the attempt that brought one counter to the threshold could be refused by the other and never reach `register_failed_login`. Every attempt was still refused, but no lock key was armed, no `LOCKOUT` audit row was written and the account got no notification (2 of 5 bursts on testbed-dlux). `reserve_login_attempt` now arms the lock of any counter a refused attempt brought to the threshold (`_arm_locks`, shared with `register_failed_login`), writes the `LOCKOUT` row and notifies the account when its username lock newly arms. It also reads the lock keys after reserving (`cache.get_many`) and refuses an attempt that finds one armed: arming puts the counter back one below the threshold, which could give an attempt already in flight another password check.
 
