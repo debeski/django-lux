@@ -254,6 +254,61 @@ class LoginLockoutTests(TestCase):
                 thread.join()
         self.assertEqual(len(allowed), 5)
 
+    def test_an_attempt_in_flight_when_the_lock_arms_is_refused(self):
+        from dlux.auth import login_throttle
+        # Arming the lock put the counter back one below the threshold; this
+        # attempt passed the lock check before that and reserves only now.
+        cache.set(login_throttle.LOCK_PREFIX + 'user:u_noperm', time.time() + 900, 900)
+        cache.set(login_throttle.CACHE_PREFIX + 'user:u_noperm', 4, 900)
+        request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.3.1.1')
+        self.assertGreater(login_throttle.reserve_login_attempt(request, 'u_noperm'), 0)
+
+    def test_every_parallel_burst_from_one_address_arms_both_locks_and_alerts_once(self):
+        from dlux.auth import login_throttle
+        factory = RequestFactory()
+        alerts = []
+        checked = []
+        increment = login_throttle._increment
+
+        def increment_over_the_network(key, window):
+            # A shared cache answers over the network; the pause lets the
+            # threads interleave between the address and username counters.
+            count = increment(key, window)
+            time.sleep(0.002)
+            return count
+
+        def attempt(barrier):
+            barrier.wait()
+            request = factory.post('/accounts/login/', REMOTE_ADDR='10.4.1.1')
+            if login_throttle.reserve_login_attempt(request, 'u_noperm') == 0:
+                checked.append(1)
+                login_throttle.register_failed_login(request, 'u_noperm')
+
+        # Threads cannot share the test database; the policy values are fixed here.
+        with patch.object(login_throttle, '_enabled', return_value=True), \
+             patch.object(login_throttle, '_max_attempts', return_value=5), \
+             patch.object(login_throttle, '_window_seconds', return_value=900), \
+             patch.object(login_throttle, '_lockout_seconds', return_value=900), \
+             patch.object(login_throttle, '_client_ip', side_effect=lambda request: request.META['REMOTE_ADDR']), \
+             patch.object(login_throttle, '_increment', side_effect=increment_over_the_network), \
+             patch.object(login_throttle, '_log_failed_login'), \
+             patch.object(login_throttle, '_alert_account', side_effect=alerts.append):
+            for burst in range(20):
+                cache.clear()
+                alerts.clear()
+                checked.clear()
+                barrier = threading.Barrier(24)
+                threads = [threading.Thread(target=attempt, args=(barrier,)) for _ in range(24)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+                with self.subTest(burst=burst):
+                    self.assertTrue(cache.get(login_throttle.LOCK_PREFIX + 'user:u_noperm'))
+                    self.assertTrue(cache.get(login_throttle.LOCK_PREFIX + 'ip:10.4.1.1'))
+                    self.assertEqual(alerts, ['u_noperm'])
+                    self.assertLessEqual(len(checked), 5)
+
     def test_failed_sign_in_writes_an_audit_row(self):
         self._post('u_noperm', 'wrong')
         row = _activity_log().objects.get(action='LOGIN_FAILED')
@@ -382,6 +437,21 @@ class KnownDeviceLockoutTests(TestCase):
         self._post('u_owner', 'wrong', ip='10.9.2.1')
         self.assertEqual(_activity_log().objects.filter(action='LOCKOUT').count(), 2)
         self.assertEqual(self._alerts().count(), 1)
+
+    def test_an_attempt_the_address_refuses_still_locks_the_username_and_alerts(self):
+        from dlux.auth import login_throttle
+
+        # Mid-burst: another attempt from this address took its fifth slot and has
+        # not reached the username counter yet, so this one takes the username's
+        # fifth slot and is refused by the address before any password check.
+        cache.set(login_throttle.CACHE_PREFIX + 'ip:10.9.5.1', 5, 900)
+        cache.set(login_throttle.CACHE_PREFIX + 'user:u_owner', 4, 900)
+        self.assertEqual(self._post('u_owner', 'wrong', ip='10.9.5.1').status_code, 429)
+        self.assertTrue(cache.get(login_throttle.LOCK_PREFIX + 'user:u_owner'))
+        self.assertEqual(self._alerts().count(), 1)
+        self.assertEqual(_activity_log().objects.filter(action='LOCKOUT').count(), 1)
+        self.assertFalse(_activity_log().objects.filter(action='LOGIN_FAILED').exists())
+        self.assertEqual(self._post('u_owner', 'rightpass12345', ip='10.9.5.2').status_code, 429)
 
     def test_the_alert_goes_in_app_and_by_email_to_that_account_only(self):
         from dlux import notifications
