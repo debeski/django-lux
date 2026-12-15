@@ -813,9 +813,10 @@ version. Once the pair has been replaced, the row goes back to asking rather tha
 claiming, because what it runs now is something only a fresh check can say.
 
 The update runs in the resident executor, so an executor with an older Composer can
-finish it without replacing anything. When the pair still reports the version the
-check saw, the row keeps the offer, and a notice under it names that version and the
-command that moves the pair: `./start.sh agent update` on the server.
+finish it without replacing anything. When the agent's first report after the update
+(it reports every minute) still names the version the check saw, the row keeps the
+offer, and a notice under it names that version and the command that moves the pair:
+`./start.sh agent update` on the server. The card waits for that report by itself.
 
 The deployment check's icon is tri-state the same way: an arrow until checked,
 then a tick, warning or cross by the worst finding. In the results modal, findings

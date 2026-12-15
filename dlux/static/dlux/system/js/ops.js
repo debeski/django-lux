@@ -10,6 +10,8 @@
     const TERMINAL = new Set(['completed', 'failed']);
     const TONE_GLYPH = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', fail: 'bi-x-circle-fill' };
     const AGENT_OPERATIONS = new Set(['agent-check', 'agent-update']);
+    // After an update, how often to ask whether the agent has reported again.
+    const SETTLE_POLL_MS = 10000;
 
     function csrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -164,15 +166,19 @@
             try {
                 const data = await jsonRequest(root.dataset.stateUrl, { method: 'GET' });
                 render(data);
-                if (data.run && !TERMINAL.has(data.run.status)) { schedulePoll(); }
+                if (data.run && !TERMINAL.has(data.run.status)) {
+                    schedulePoll();
+                } else if (data.resident?.update_settling) {
+                    schedulePoll(SETTLE_POLL_MS);
+                }
             } catch (_error) {
                 // A transient failure must not wipe what is already rendered.
             }
         }
 
-        function schedulePoll() {
+        function schedulePoll(delay = 2000) {
             window.clearTimeout(pollTimer);
-            pollTimer = window.setTimeout(refresh, 2000);
+            pollTimer = window.setTimeout(refresh, delay);
         }
 
         async function run(operation, extra) {

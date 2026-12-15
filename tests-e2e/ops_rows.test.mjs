@@ -135,6 +135,23 @@ describe('the resident Composer row', () => {
     assert.equal(await notice.isVisible(), false);
   });
 
+  test('the card looks again by itself until the agent has reported', async () => {
+    const run = { operation: 'agent-update', status: 'completed', active: false };
+    const notice = page.locator('[data-dlux-ops-composer-notice]');
+    await page.clock.install();
+    await load({ operations: OPERATIONS, run, composer_version: '1.5.2',
+      resident: { version: '1.5.2', checked: false, update_available: false, update_settling: true } });
+    assert.equal(await notice.isVisible(), false, 'nothing is claimed while the report is old');
+    await page.evaluate(() => {
+      window.__state = { ...window.__state, resident: { version: '1.5.2', published_version: '1.6.0',
+        checked: true, update_available: true, update_unmoved: true } };
+    });
+    await page.clock.runFor(11000);
+    await notice.waitFor({ state: 'visible', timeout: 3000 });
+    assert.equal(await amber('agent-update').isVisible(), true);
+    await page.clock.resume();
+  });
+
   test('updating confirms with the password through the shared prompt', async () => {
     await load({ operations: OPERATIONS, run: null, composer_version: '1.5.2',
       resident: { version: '1.5.2', published_version: '1.6.0', channel: 'stable', checked: true, update_available: true } });
