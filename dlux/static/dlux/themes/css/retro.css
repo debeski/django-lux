@@ -902,6 +902,17 @@
     color: var(--retro-amber) !important;
 }
 
+:root.theme-retro .page input {
+    background: var(--retro-shadow) !important;
+    border-color: rgba(212, 165, 116, 0.2) !important;
+    color: var(--title) !important;
+}
+
+:root.theme-retro .page input:focus {
+    border-color: var(--retro-amber) !important;
+    box-shadow: 0 0 0 0.2rem rgba(212, 165, 116, 0.2) !important;
+}
+
 /* 15. Progress Bars */
 :root.theme-retro .progress-bar {
     background: linear-gradient(90deg, var(--retro-amber) 0%, var(--retro-copper) 100%) !important;

@@ -35,6 +35,9 @@ STRINGS = {
     'username': 'اسم المستخدم',
     'password': 'كلمة المرور',
     'login_submit': 'دخول',
+    'login_heading': 'تسجيل الدخول',
+    'login_continue_to': 'للمتابعة إلى',
+    'login_no_account': 'ليس لديك حساب؟',
     'login_logo_alt': 'شعار تسجيل الدخول',
 
     # Dashboard

@@ -48,7 +48,7 @@ if os.environ.get('DLUX_E2E_SOCIAL'):
             social.run_exchange(flow_id)
         return True
 
-    social.available_providers = lambda: ['google']
+    social.available_providers = lambda: os.environ['DLUX_E2E_SOCIAL'].split(',')
     social.exchange_code = exchange_code
     social.queue_exchange = queue_exchange
 

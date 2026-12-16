@@ -35,6 +35,9 @@ STRINGS = {
     'username': 'Username',
     'password': 'Password',
     'login_submit': 'Sign In',
+    'login_heading': 'Sign in',
+    'login_continue_to': 'to continue to',
+    'login_no_account': 'New here?',
     'login_logo_alt': 'Login logo',
 
     # Dashboard

@@ -14,7 +14,7 @@ const STAFF_PAGES = [
 
 let server;
 let browser;
-before(async () => { server = await startServer(); browser = await chromium.launch(); });
+before(async () => { server = await startServer({ everySignIn: true }); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await server?.stop(); });
 
 function faintText() {
@@ -58,10 +58,12 @@ function faintText() {
     return current;
   };
   const faint = {};
+  const written = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const text = walker.currentNode.textContent.trim();
-    const element = walker.currentNode.parentElement;
+  while (walker.nextNode()) written.push([walker.currentNode.textContent.trim(), walker.currentNode.parentElement]);
+  // What is typed on the sign-in pages is not a text node.
+  for (const field of document.querySelectorAll('.page .left input')) written.push([field.value, field]);
+  for (const [text, element] of written) {
     if (!text || !element?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const box = element.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) continue;
@@ -185,7 +187,13 @@ test('status text and badges are readable on a card in every theme', async () =>
   } finally { await ctx.close(); }
 });
 
-test('every text on the login page is readable in every theme', async () => {
-  const context = await browser.newContext({ viewport: VIEWPORT });
-  try { await assertReadable(await context.newPage(), '/accounts/login/'); } finally { await context.close(); }
-});
+for (const path of ['/accounts/login/', '/accounts/register/', '/accounts/password-reset/']) {
+  test(`every text on ${path} is readable in every theme`, async () => {
+    const context = await browser.newContext({ viewport: VIEWPORT });
+    const page = await context.newPage();
+    const type = async () => {
+      for (const field of await page.locator('.page .left .login-input').all()) await field.fill('typed here');
+    };
+    try { await assertReadable(page, path, type); } finally { await context.close(); }
+  });
+}

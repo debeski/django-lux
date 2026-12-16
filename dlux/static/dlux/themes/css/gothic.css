@@ -1060,6 +1060,17 @@
     color: var(--gothic-teal) !important;
 }
 
+:root.theme-gothic .page input {
+    background: var(--gothic-shadow) !important;
+    border-color: rgba(192, 192, 192, 0.18) !important;
+    color: var(--title) !important;
+}
+
+:root.theme-gothic .page input:focus {
+    border-color: var(--gothic-teal) !important;
+    box-shadow: 0 0 0 0.2rem rgba(0, 180, 216, 0.2) !important;
+}
+
 /* 15. Progress Bars - Chrome Fill */
 :root.theme-gothic .progress-bar {
     background: linear-gradient(90deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;

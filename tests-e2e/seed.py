@@ -100,6 +100,16 @@ def main():
         SocialIdentity.objects.create(
             user=User.objects.get(username=USERNAME), provider='google',
             subject='stranger', email='stranger@example.net')
+    if '--every-sign-in' in sys.argv:
+        # With --social: every part the sign-in card can show.
+        s.auth_config = {**(s.auth_config or {}), 'forgot_password_enabled': True}
+        s.privacy_policy_url = 'https://example.com/privacy'
+        s.terms_url = 'https://example.com/terms'
+        # The member is asked for a code, with every way to get one.
+        member = User.objects.get(username='member').profile
+        member.is_email_2fa_enabled = member.is_totp_2fa_enabled = True
+        member.totp_secret = 'JBSWY3DPEHPK3PXP'
+        member.save()
     s.extra_config = extra
     s.save()
 
