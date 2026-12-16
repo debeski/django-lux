@@ -6,12 +6,17 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.4b2
 
 - **Mail Switches Locked Again After A Passed Test**: Email 2FA, Forgot password, public registration and notification email open once a test email succeeds, yet saving the Email step right after the test locked them again. The password box still held the password; saving encrypted it anew, and the new ciphertext counted as a changed connection. `pack_email_config` keeps the stored ciphertext when the typed password is the stored one.
 - **Environment Route After A Typed Password**: with provider settings from the environment and an older typed password still stored, the first save of any settings step dropped that password, which also undid the passed test. It stays stored, so switching back to **Entered here** restores it as documented.
 - **Why A Mail Switch Is Locked**: the tooltip said only that email must be enabled and verified. It now says either that email is off, or that email is on but no test email has succeeded, and which button to press (`email_requires_test_tooltip`).
 - **Mail Password Box**: it is marked `autocomplete="new-password"`, so a browser does not fill in the administrator's own password.
+- **The Sign-In Card Fell Apart With Every Option On**: the default layout gave the card a fixed height, sized for two fields and a button. With Google or Apple, Forgot password and Create an account switched on, the username label stood above the card, half behind the banner, and the links fell out below it; the register page scrolled inside its card and cut off its own top. No layout has a fixed height any more: the card and the banner grow with what is shown, on sign-in, register, emailed code, password reset, two-factor and the notice pages, down to a 600 px high screen and a phone.
+- **Sign-In Card, In Order**: a heading with the system's name, the fields, **Forgot password?** under the password, one main button in the theme's accent, then "or" with the Google, Apple and emailed-code buttons, and "New here? Create an account" last. The fields carry `autocomplete="username"` and `current-password`. New strings `login_heading`, `login_continue_to`, `login_no_account`; new classes `dlux-login-form`, `dlux-login-heading`, `dlux-login-field`, `dlux-login-forgot`, `dlux-login-signup`.
+- **Sign-In Pages In Dark Themes**: "Continue with Google", "or" and the notes were dark text on a dark card, and gothic and retro showed white fields. Text, fields and button edges follow the theme in all 12, and `theme_text_contrast` measures the register and password-reset pages and what is typed there too.
+- **The Site's Own Logo On Phones**: the sign-in pages drew a flat DjangoLux outline there, whatever logo was configured. They show the configured logo, once.
+- **Settings Cards In The Bright Themes**: the panels of System Settings and of project settings tiles were a flat grey. In the light, blue, gold, green, red and mono themes they now have the white glass of the Options cards.
 
 ## v1.18.4b1
 
