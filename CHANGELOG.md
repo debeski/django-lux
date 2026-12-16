@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.3
+
+- **Stable 1.18.3**: Promote the published and accepted 1.18.3b3, which carries every 1.18.3 beta: a settings step always opens with the stored values and leaves no typed password in the tab (b3); a refused save keeps the greyed options, and a wrong OCR address can be corrected without the engine (b2); from b1, readable text on the main staff pages and the login page in all 12 themes, the check for updates within seconds of a channel switch, OCR options locked with their values kept on an image without the engine, the unsaved-changes prompt answering the keyboard, and a notice when a Composer update moved nothing. No migrations; updates inline from any 1.16 release. Pairs with Composer 1.12.5. Accepted on testbed-dlux (Archive) through the beta channel, in Arabic.
+
 ## v1.18.3b3
 
 - **A Settings Step Reopened With Old Values**: the copy of a System Settings form kept in the tab, so that a refused save loses nothing, outlived an accepted save. The next opening of that step in the same tab showed the last submitted values instead of the stored ones, and saving it untouched put them back over another admin's change without a warning; reordered titlebar buttons came back the same way after closing without saving. Older than 1.18.3. In the dialog the copy now goes back only onto a form the server refused (`data-dlux-refused` in `dynamic_modal_form.html`); any other opening drops it.

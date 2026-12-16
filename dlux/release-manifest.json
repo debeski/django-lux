@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.18.3b3",
+  "version": "1.18.3",
   "display": {
     "summary": "Fixes and changes to existing features. Every text on the main staff pages and the login page is readable in all 12 themes; some of it was invisible in gothic, retro, prism and aether. The unsaved-changes prompt answers the keyboard. A settings step always opens with the stored values, and a refused save keeps the greyed options instead of blanking them. On an image without the OCR engine the OCR options are locked and keep their values, and the service address can be corrected at any time. After a change of update channel the check runs within seconds. When a Composer update finishes without moving the agent, the card says so and names the server command. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
@@ -13,7 +13,7 @@
       "Pairs with Composer 1.12.5.",
       "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.3b3"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.3"
   },
   "requires": {
     "updater_schema": ">=1",
