@@ -69,6 +69,9 @@ The wizard has nineteen steps, in the order of `SETUP_STEPS`
 12. **Home and Public Pages** — authenticated homepage, per-user override, and
     anonymous public homepage.
 13. **Login Page** — layout, logo treatment, color, and localized hero message: one Markdown field per enabled language, each with its language's direction and placeholder.
+    The card shows, top to bottom, the fields, **Forgot password?**, **Sign In**, the Google, Apple
+    and emailed-code buttons, **Create an account** and the policy links; it takes its height from
+    the ones that are switched on, in every layout.
 14. **Profile Page** — user modules, onboarding, devices, and activity feed.
 15. **Global Search** — titlebar search display and optional record search.
 16. **Notifications** — flash, drawer, badge, bridge, email, and CRUD behavior.

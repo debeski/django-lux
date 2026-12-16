@@ -38,10 +38,15 @@
                 <input type="hidden" name="next" value="{{ next }}">
             {% endif %}
 
-            <div class="form m-0 mx-auto">
-                <div class="mb-4 position-relative">
+            <div class="form m-0 mx-auto dlux-login-form">
+                <div class="dlux-login-heading">
+                    <h1>{{ DLUX_STRINGS.login_heading|default:"Sign in" }}</h1>
+                    <p>{{ DLUX_STRINGS.login_continue_to|default:"to continue to" }} <bdi>{{ APP_CONFIG.identity.display_name|default:"DjangoLux" }}</bdi></p>
+                </div>
+
+                <div class="dlux-login-field">
                     <label for="username">{{ DLUX_STRINGS.username }}</label>
-                    <input type="text" class="login-input {% if form.username.errors or form.non_field_errors %}is-invalid{% endif %}" id="username" name="username" autofocus required value="{{ form.username.value|default:'' }}"{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>
+                    <input type="text" class="login-input {% if form.username.errors or form.non_field_errors %}is-invalid{% endif %}" id="username" name="username" autocomplete="username" autofocus required value="{{ form.username.value|default:'' }}"{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>
                     {% if form.username.errors %}
                         <div class="invalid-feedback d-block">
                             {% for error in form.username.errors %}{{ error }}{% endfor %}
@@ -49,9 +54,9 @@
                     {% endif %}
                 </div>
 
-                <div class="mb-4 position-relative">
+                <div class="dlux-login-field">
                     <label for="password">{{ DLUX_STRINGS.password }}</label>
-                    <input type="password" class="login-input {% if form.password.errors or form.non_field_errors %}is-invalid{% endif %}" id="password" name="password" required{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>
+                    <input type="password" class="login-input {% if form.password.errors or form.non_field_errors %}is-invalid{% endif %}" id="password" name="password" autocomplete="current-password" required{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>
                     {% if form.password.errors %}
                         <div class="invalid-feedback d-block">
                             {% for error in form.password.errors %}{{ error }}{% endfor %}
@@ -65,11 +70,16 @@
                             </div>
                         </div>
                     {% endif %}
+                    {% if forgot_password_enabled %}
+                        <div class="dlux-login-forgot">
+                            <a href="{% url 'password_reset' %}" class="dlux-login-forgot-link">{{ DLUX_STRINGS.forgot_password_link|default:"Forgot password?" }}</a>
+                        </div>
+                    {% endif %}
                 </div>
 
-                <button type="submit" class="w-100 btn btn-lg mt-4" id="submit" data-dlux-loading{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>{{ DLUX_STRINGS.login_submit }}</button>
+                <button type="submit" class="w-100 btn btn-lg" id="submit" data-dlux-loading{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>{{ DLUX_STRINGS.login_submit }}</button>
                 {% if lockout_remaining %}
-                <div class="dlux-login-lockout mt-3 shake-trigger"
+                <div class="dlux-login-lockout shake-trigger"
                      data-dlux-lockout-remaining="{{ lockout_remaining }}"
                      data-dlux-lockout-template="{{ DLUX_STRINGS.login_lockout_countdown|default:'Too many failed attempts. Try again in {time}.' }}"
                      data-dlux-lockout-expired="{{ DLUX_STRINGS.login_lockout_expired|default:'You can try signing in again now.' }}">
@@ -79,37 +89,27 @@
                 </div>
                 {% endif %}
                 {% if session_cookie_problem %}
-                <div class="dlux-login-cookie-problem mt-3">
+                <div class="dlux-login-cookie-problem">
                     <div class="alert alert-danger d-flex align-items-start gap-2 m-0" role="alert" data-autoclose="false">
                         <i class="bi bi-shield-exclamation"></i><span>{{ session_cookie_problem }}</span>
                     </div>
                 </div>
                 {% endif %}
-                {% include 'registration/_social_buttons.html' %}
-                {% if forgot_password_enabled %}
-                    <div class="dlux-login-forgot mt-3 text-center">
-                        <a href="{% url 'password_reset' %}" class="dlux-login-forgot-link">{{ DLUX_STRINGS.forgot_password_link|default:"Forgot password?" }}</a>
-                    </div>
+                {% if public_registration_enabled and public_registration_method == 'email_code' %}
+                    {% include 'registration/_social_buttons.html' with email_code_link=True %}
+                {% else %}
+                    {% include 'registration/_social_buttons.html' %}
                 {% endif %}
-                {% if public_registration_enabled %}
-                    <div class="login-register-action mt-3">
-                        {% if public_registration_method == 'email_code' %}
-                        <a href="{% url 'email_code_start' %}" class="login-register-link">
-                            <i class="bi bi-envelope-paper"></i>
-                            <span>{{ DLUX_STRINGS.email_code_start_link|default:"Sign in or sign up with an emailed code" }}</span>
-                        </a>
-                        {% else %}
-                        <a href="{% url 'register' %}" class="login-register-link">
-                            <i class="bi bi-person-plus"></i>
-                            <span>{{ DLUX_STRINGS.create_account|default:"Create an account" }}</span>
-                        </a>
-                        {% endif %}
-                    </div>
+                {% if public_registration_enabled and public_registration_method != 'email_code' %}
+                    <p class="dlux-login-signup">
+                        <span>{{ DLUX_STRINGS.login_no_account|default:"New here?" }}</span>
+                        <a href="{% url 'register' %}">{{ DLUX_STRINGS.create_account|default:"Create an account" }}</a>
+                    </p>
                 {% endif %}
 
                 {% if language_picker_enabled %}
                 <!-- Mobile Language Toggle (Below Button) -->
-                <div class="d-flex justify-content-center mt-4 d-md-none">
+                <div class="d-flex justify-content-center d-md-none">
                     <div class="lang-toggle-container">
                         {% for code, meta in LANGUAGES.items %}
                         <a href="?lang={{ code }}" class="lang-option {% if CURRENT_LANG == code %}active{% endif %}">{{ meta.label|default:code|upper }}</a>

@@ -116,7 +116,10 @@ class PublicRegistrationTests(RegistrationFlowMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'dlux-login--split dlux-login-has-register')
         self.assertContains(response, 'data-login-logo-treatment="none"')
-        self.assertContains(response, reverse('register'))
+        self.assertRegex(
+            response.content.decode(),
+            r'(?s)<p class="dlux-login-signup">.*href="%s"' % re.escape(reverse('register')),
+        )
 
     def test_signup_creates_inactive_user_and_hashed_pending_registration(self):
         self._enable_registration()

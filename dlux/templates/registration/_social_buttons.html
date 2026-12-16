@@ -1,16 +1,23 @@
 {% comment %}
 Google and Apple buttons. They submit the separate form in _social_form.html (the
 `form` attribute), so they can sit inside another form without posting its fields.
+`email_code_link` adds the emailed-code sign-in to the same list.
 {% endcomment %}
-{% if social_providers %}
-<div class="dlux-social-signin mt-3">
+{% if social_providers or email_code_link %}
+<div class="dlux-social-signin">
     <div class="dlux-social-signin__divider"><span>{{ DLUX_STRINGS.social_or|default:'or' }}</span></div>
     {% for name in social_providers %}
     <button type="submit" form="dlux-social-signin" formaction="{% url 'social_start' name %}" formnovalidate
-            class="w-100 btn btn-lg dlux-social-signin__button dlux-social-signin__button--{{ name }} mt-2">
+            class="w-100 btn btn-lg dlux-social-signin__button dlux-social-signin__button--{{ name }}">
         <i class="bi bi-{{ name }}" aria-hidden="true"></i>
         <span>{% if name == 'google' %}{{ DLUX_STRINGS.social_continue_google|default:'Continue with Google' }}{% else %}{{ DLUX_STRINGS.social_continue_apple|default:'Continue with Apple' }}{% endif %}</span>
     </button>
     {% endfor %}
+    {% if email_code_link %}
+    <a href="{% url 'email_code_start' %}" class="w-100 btn btn-lg dlux-social-signin__button dlux-social-signin__button--email-code">
+        <i class="bi bi-envelope-paper" aria-hidden="true"></i>
+        <span>{{ DLUX_STRINGS.email_code_start_link|default:'Sign in or sign up with an emailed code' }}</span>
+    </a>
+    {% endif %}
 </div>
 {% endif %}

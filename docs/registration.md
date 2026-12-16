@@ -41,7 +41,7 @@ activation mode) picks how public users sign up:
 | Method | Behavior |
 | --- | --- |
 | `link` | The form above: password, then a verification link. |
-| `email_code` | Passwordless: email, then a 6-digit emailed code that creates the account or signs it in. `/accounts/register/` redirects to `/accounts/email-code/`, and the sign-in page links there. |
+| `email_code` | Passwordless: email, then a 6-digit emailed code that creates the account or signs it in. `/accounts/register/` redirects to `/accounts/email-code/`, and the sign-in page has a button for it. |
 
 ### Emailed-code sign-up and sign-in
 

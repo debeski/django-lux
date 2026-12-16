@@ -47,6 +47,7 @@ export async function startServer({
   ocrEngine = true,
   displayNameEmail = false,
   social = false,
+  everySignIn = false,
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
   if (!configured) args.push('--unconfigured');
@@ -54,7 +55,8 @@ export async function startServer({
   if (weather) args.push('--weather');
   if (ocrEnabled) args.push('--ocr-enabled');
   if (displayNameEmail) args.push('--display-name-email');
-  if (social) args.push('--social');
+  if (social || everySignIn) args.push('--social');
+  if (everySignIn) args.push('--every-sign-in');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
   execFileSync(PY, args, { cwd: HERE, stdio: 'pipe' });
@@ -72,7 +74,7 @@ export async function startServer({
       // urls.py answers for the OCR engine, whatever the venv has installed.
       DLUX_E2E_OCR_ENGINE: ocrEngine ? '1' : '0',
       // urls.py answers for the relay and the worker of a Google sign-in.
-      DLUX_E2E_SOCIAL: social ? '1' : '',
+      DLUX_E2E_SOCIAL: everySignIn ? 'google,apple' : social ? 'google' : '',
     },
     stdio: 'ignore',
   });

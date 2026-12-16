@@ -85,7 +85,8 @@ buttons follow it. A dark custom theme sets the three status tokens to light sha
 and the two fills to a faint white such as `rgba(255, 255, 255, 0.06)`, since its
 light text is unreadable on the default ones.
 The `theme_text_contrast` browser test measures every text on the main staff pages
-and the login page in every theme, and samples of what pages show only with data:
+and on the sign-in, register and password-reset pages (what is typed there included)
+in every theme, and samples of what pages show only with data:
 status colours, badges, outline buttons, session rows, home page tiles, page numbers.
 
 A page links only the active theme's stylesheet. The server resolves the reader's
