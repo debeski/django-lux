@@ -85,6 +85,21 @@ def main():
         # preview reports that as an invalid draft (400).
         from dlux.ocr import normalize_ocr_config
         extra['ocr'] = normalize_ocr_config({'enabled': True})
+    if '--social' in sys.argv:
+        # Google sign-in for the member below and for new people, who must agree
+        # first. urls.py answers for the relay.
+        from dlux.system.signin import normalize_signin_config
+        extra['signin'] = normalize_signin_config({
+            'google': {'enabled': True, 'client_id': 'e2e.apps.googleusercontent.com'},
+        })
+        s.public_registration_enabled = True
+        s.registration_require_consent = True
+        User.objects.create_user(username='member', email='member@example.com', password=PASSWORD)
+        # An account that somebody else connected to the signed-in user.
+        from dlux.models import SocialIdentity
+        SocialIdentity.objects.create(
+            user=User.objects.get(username=USERNAME), provider='google',
+            subject='stranger', email='stranger@example.net')
     s.extra_config = extra
     s.save()
 

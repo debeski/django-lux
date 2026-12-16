@@ -1887,6 +1887,8 @@ STRINGS = {
     # User form Help Text
     'help_username': 'Username must be unique, 20 characters or fewer. Letters, digits and @/./+/-/_ only.',
     'help_email': 'Enter a valid email address (optional).',
+    'help_email_current_password': 'Needed only when you change the email.',
+    'help_email_no_password': 'This account has no password, so an administrator changes its email.',
     'help_phone': 'Enter a valid phone number (optional).',
     'help_password_common': 'Your password can’t be too similar to your personal information or a commonly used password.',
     'help_password_match': 'Enter the same password again, for verification.',
@@ -2046,6 +2048,9 @@ STRINGS = {
     'btn_confirm_password_change': 'Confirm Password Change',
     'form_sign_out_other_sessions': 'Sign out of all other signed-in devices',
     'help_sign_out_other_sessions': 'Keep this device signed in and end every other active session after your password changes.',
+    'form_disconnect_providers': 'Disconnect Google and Apple',
+    'help_disconnect_providers': 'Turn this on if you do not recognise an account below, or if somebody else may have used yours.',
+    'provider_other_email': 'Not the email of this account',
     'profile_update_title': 'Update Profile',
     'save_changes': 'Save Changes',
     'profile_picture': 'Profile Picture',
@@ -2075,7 +2080,9 @@ STRINGS = {
     # Messages
     'msg_password_changed': 'Password changed successfully!',
     'msg_password_changed_sessions_ended': 'Password changed and all other signed-in devices were signed out.',
+    'msg_providers_unlinked': 'Google and Apple accounts connected to yours were disconnected. Signing in with one that has the same email connects it again.',
     'msg_user_password_reset': "The user's password was changed.",
+    'err_reset_own_password': 'Change your own password from your profile. It asks for the current one.',
     'err_user_password_reset_invalid': 'The password was not changed. Fix the highlighted fields and try again.',
     'force_password_change_required': 'You must change your password before continuing.',
     'force_password_change_required_detail': 'This requirement was enabled when your account was created.',

@@ -1884,6 +1884,8 @@ STRINGS = {
     # User form Help Text
     'help_username': 'اسم المستخدم يجب أن يكون فريدًا، 20 حرفًا أو أقل. فقط حروف، أرقام و @ . + - _',
     'help_email': 'أدخل عنوان البريد الإلكتروني الصحيح (اختياري)',
+    'help_email_current_password': 'مطلوبة فقط عند تغيير البريد الإلكتروني.',
+    'help_email_no_password': 'ليس لهذا الحساب كلمة مرور، لذلك يغيّر المسؤول بريده الإلكتروني.',
     'help_phone': 'أدخل رقم الهاتف الصحيح (اختياري)',
     'help_password_common': 'يجب ألا تكون كلمة المرور مشابهة لمعلوماتك الشخصية أو شائعة الاستخدام.',
     'help_password_match': 'أدخل نفس كلمة المرور مجددا للتحقق.',
@@ -2043,6 +2045,9 @@ STRINGS = {
     'btn_confirm_password_change': 'تأكيد تغيير كلمة المرور',
     'form_sign_out_other_sessions': 'تسجيل الخروج من جميع الأجهزة الأخرى',
     'help_sign_out_other_sessions': 'أبقِ هذا الجهاز مسجّل الدخول وأنهِ جميع الجلسات النشطة الأخرى بعد تغيير كلمة المرور.',
+    'form_disconnect_providers': 'فصل حسابات Google و Apple',
+    'help_disconnect_providers': 'فعّل هذا الخيار إذا كنت لا تعرف أحد الحسابات أدناه، أو إذا كان من المحتمل أن شخصًا آخر استخدم حسابك.',
+    'provider_other_email': 'ليس البريد الإلكتروني لهذا الحساب',
     'profile_update_title': 'تحديث الملف الشخصي',
     'save_changes': 'حفظ التغييرات',
     'profile_picture': 'صورة الملف الشخصي',
@@ -2072,7 +2077,9 @@ STRINGS = {
     # Messages
     'msg_password_changed': 'تم تغيير كلمة المرور بنجاح!',
     'msg_password_changed_sessions_ended': 'تم تغيير كلمة المرور وتسجيل الخروج من جميع الأجهزة الأخرى.',
+    'msg_providers_unlinked': 'تم فصل حسابات Google و Apple المرتبطة بحسابك. تسجيل الدخول بحساب يحمل البريد الإلكتروني نفسه يعيد ربطه.',
     'msg_user_password_reset': 'تم تغيير كلمة مرور المستخدم.',
+    'err_reset_own_password': 'غيّر كلمة مرورك من ملفك الشخصي، حيث تُطلب كلمة المرور الحالية.',
     'err_user_password_reset_invalid': 'لم يتم تغيير كلمة المرور. صحّح الحقول المحددة ثم حاول مرة أخرى.',
     'force_password_change_required': 'يجب تغيير كلمة المرور قبل المتابعة.',
     'force_password_change_required_detail': 'تم تفعيل هذا المتطلب عند إنشاء حسابك.',

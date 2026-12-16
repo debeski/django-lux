@@ -76,6 +76,12 @@ Both pages work without JavaScript: the hand-off page's **Continue** link opens 
 provider, and the continue page's **Continue** button posts the same form
 `dlux/auth/js/social_signin.js` submits once the worker has answered.
 
+Every page of the flow sends `Referrer-Policy: same-origin`, so the provider and
+other sites never see its addresses. `no-referrer` would break it: under that policy
+a browser posts with `Origin: null`, which Django's CSRF check refuses with a 403. A
+project that sets `SECURE_REFERRER_POLICY = "no-referrer"` breaks its other forms the
+same way.
+
 ## What an `id_token` must pass
 
 - Signature: RS256 only (never `none` or an HMAC), with an RSA key of at least 2048
@@ -120,6 +126,17 @@ sign in.
 
 Linked accounts are `SocialIdentity` rows (provider, `sub`, the email at linking,
 whether it was an Apple relay address, last use).
+
+A user who changes their password on the profile chooses whether to disconnect these
+accounts (`disconnect_providers`). The choice appears only while one is connected,
+lists each with its email, and starts ticked when an email is not the account's own,
+because that one may belong to somebody else. A password set any other way (by an
+administrator, through the emailed reset or with `manage.py changepassword`) always
+removes the links, so a link that somebody else made does not outlive it. The next
+sign-in with the same email links an ordinary account again. An Apple account behind a
+relay address is never offered or removed: its link exists only on the account it
+created, and no address could match it again. After a break-in, put the account's email
+right first and change the password second.
 
 ## Troubleshooting
 

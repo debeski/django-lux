@@ -425,6 +425,25 @@ def create_user_profile(sender, instance, created, **kwargs):
             profile.save(update_fields=['scope'])
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def unlink_providers_on_password_change(sender, instance, created, raw=False, update_fields=None, **kwargs):
+    """A new password, however it was set, also ends Google and Apple sign-in to the account.
+
+    The profile's own form asks first, and marks a user who keeps them.
+    """
+    # Django holds the raw password here until save() returns, and clears it before
+    # saving a mere re-hash, so this is set only when the password really changed.
+    if created or raw or getattr(instance, '_password', None) is None:
+        return
+    if update_fields is not None and 'password' not in update_fields:
+        return
+    if getattr(instance, '_dlux_keep_provider_links', False):
+        return
+    from .auth.social import unlink_on_password_change
+
+    instance._dlux_providers_unlinked = unlink_on_password_change(instance)
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def create_user_connected_profiles(sender, instance, created, **kwargs):
     """
     Dynamically discover all models linked to User via OneToOneField and 

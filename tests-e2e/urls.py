@@ -26,6 +26,32 @@ if os.environ.get('DLUX_E2E_OCR_MODELS'):
     ):
         register_document_file(model, field)
 
+if os.environ.get('DLUX_E2E_SOCIAL'):
+    # Google sign-in without Google: the relay offers it, and the "worker"
+    # answers for the email in the code, after a moment when the code says so
+    # (`slow:ada@example.com`).
+    import threading
+
+    from dlux.auth import social
+
+    def exchange_code(entry, **kwargs):
+        email = entry['code'].rpartition(':')[2]
+        return social.identity_claims('google', {'sub': email, 'email': email, 'email_verified': True})
+
+    def queue_exchange(flow_id):
+        from django.core.cache import cache
+
+        slow = cache.get(social.exchange_key(flow_id))['code'].startswith('slow:')
+        if slow:
+            threading.Timer(1.5, social.run_exchange, [flow_id]).start()
+        else:
+            social.run_exchange(flow_id)
+        return True
+
+    social.available_providers = lambda: ['google']
+    social.exchange_code = exchange_code
+    social.queue_exchange = queue_exchange
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings

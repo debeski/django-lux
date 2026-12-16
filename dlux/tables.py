@@ -402,7 +402,10 @@ class GroupMembershipTable(DluxTable):
 
 
 def _build_user_row_actions(record):
+    from .middleware import get_current_user
+
     s = get_strings()
+    is_self = record.pk == getattr(get_current_user(), 'pk', None)
     display_name = ''
     if hasattr(record, 'get_full_name'):
         display_name = record.get_full_name() or ''
@@ -455,7 +458,8 @@ def _build_user_row_actions(record):
             },
             "permissions": ["auth.change_user"],
         },
-        {
+        # Your own password changes on the profile page, which asks for the current one.
+        *([] if is_self else [{
             "label": s.get("reset_password", "Reset Password"),
             "icon": "bi bi-key",
             "type": "event",
@@ -466,7 +470,7 @@ def _build_user_row_actions(record):
                 "url": reverse('reset_password', args=[record.pk]),
             },
             "permissions": ["auth.change_user"],
-        },
+        }]),
     ]
 
 

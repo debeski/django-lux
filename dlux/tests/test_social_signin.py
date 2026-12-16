@@ -399,7 +399,7 @@ class ViewFlowTests(FlowMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('Location', response)
         self.assertEqual(response['Cache-Control'], 'no-store')
-        self.assertEqual(response['Referrer-Policy'], 'no-referrer')
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
         body = response.content.decode()
         url = response.context['provider_url']
         self.assertTrue(url.startswith('https://accounts.google.com/'))
@@ -474,6 +474,9 @@ class ViewFlowTests(FlowMixin, TestCase):
         self.assertNotIn(' onclick=', content)
         self.assertIn('no-store', response['Cache-Control'])
         self.assertTrue(flow_session)
+        # Reported: Continue answered 403. Under 'no-referrer' a browser posts with
+        # 'Origin: null'; tests-e2e/social_signin.test.mjs drives the real thing.
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
 
     def test_finish_before_the_worker_answers_goes_back_to_waiting(self):
         self.start('google')
@@ -664,6 +667,7 @@ class LinkingTests(FlowMixin, TestCase):
         response = self.sign_in('google')
         self.assertContains(response, 'name="consent"')
         self.assertContains(response, 'https://example.com/terms')
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
         self.assertFalse(User.objects.filter(email='person@example.com').exists())
         response = self.client.post(reverse('social_finish', args=['google']), {'consent_step': '1'})
         self.assertContains(response, 'You must agree to continue.')

@@ -350,7 +350,8 @@ function submitResetPassword(event) {
         window.location.reload();
     })
     .catch(function () {
-        form.submit();
+        // Not form.submit(): the button is named "submit", so that name is the button.
+        HTMLFormElement.prototype.submit.call(form);
     })
     .finally(function () {
         const current = form.querySelector('[type="submit"]');

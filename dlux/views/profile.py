@@ -302,6 +302,14 @@ def user_profile(request):
                 category='security',
                 metadata={'message_key': message_key, 'sessions_ended': sessions_ended},
             )
+            if getattr(password_form.user, '_dlux_providers_unlinked', 0):
+                notify.info(
+                    s.get('msg_providers_unlinked'),
+                    request=request,
+                    action='providers_unlinked',
+                    category='security',
+                    metadata={'message_key': 'msg_providers_unlinked'},
+                )
             return redirect('user_profile')
         else:
             logger.warning("Password change validation failed for user pk=%s", user.pk)
