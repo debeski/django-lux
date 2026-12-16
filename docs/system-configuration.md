@@ -319,12 +319,15 @@ SMTP exception as it happens. It holds one web thread for at most the SMTP
 timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
-locked until delivery is enabled and verified. A passed **Send test email**
-verifies the connection it ran over; saving any settings step keeps that, and only
-changing a connection field or the password asks for a new test. An imported
-settings file never carries verification. Locked controls retain their saved values. At runtime the same features need working delivery: users are offered email
-2FA on their profile only while Email 2FA is on and email can be sent, and enabling
-it is refused otherwise. Local debug backends are supported too; see
+locked until delivery is enabled and verified: saving the Email step is not enough,
+a test email has to succeed. The tooltip of a locked control says whether email is
+off or only untested. A passed **Send test email** verifies the connection it ran
+over; saving any settings step keeps that, the Email step with the same password
+still in its box included, and only changing a connection field or the password asks
+for a new test. An imported settings file never carries verification. Locked controls
+retain their saved values. At runtime the same features need working delivery: users
+are offered email 2FA on their profile only while Email 2FA is on and email can be
+sent, and enabling it is refused otherwise. Local debug backends are supported too; see
 [Deployment Configuration](deployment-configuration.md) for the runtime settings.
 
 ## Access and security

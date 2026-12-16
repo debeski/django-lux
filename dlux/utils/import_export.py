@@ -469,9 +469,13 @@ def apply_system_settings_import(
             existing = instance.email_config or {}
             source = value if replace_groups else merge_settings_patch(existing, value)
             if preserve_email_secret and isinstance(raw_email_config, dict):
+                # The settings form keeps a typed provider behind the environment
+                # route, password included; dropping it here would also change the
+                # connection digest and revoke a passed test.
+                keep_secret = keep_email_verification or source.get('secret_storage') == 'encrypted_db'
                 source['encrypted_password'] = (
                     raw_email_config.get('encrypted_password') or existing.get('encrypted_password', '')
-                ) if source.get('secret_storage') == 'encrypted_db' else ''
+                ) if keep_secret else ''
             elif source.get('secret_storage') != 'encrypted_db':
                 source.pop('encrypted_password', None)
             else:

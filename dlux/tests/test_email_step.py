@@ -234,7 +234,7 @@ class EmailDependentLockTests(_IsolatedSettingsTestCase):
         self.assertIn('dlux-settings-toggle-field--locked dlux-dependent-settings is-disabled', html)
         self.assertIn("aria-disabled='true'", html)
         self.assertIn('data-dlux-tooltip=', html)
-        self.assertIn('Email must be enabled and verified', html)
+        self.assertIn('Email is off. Turn it on under Email Service', html)
 
     def test_locking_preserves_a_stored_value_instead_of_clearing_it(self):
         """A locked toggle must never silently turn off live 2FA or password recovery."""
@@ -320,6 +320,80 @@ class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
             'email_config_password': '',
         })
         self.assertTrue(SystemSettings.load().email_config['verified'])
+
+    def _email_post(self, **overrides):
+        return {
+            'email_config_transport': 'relay',
+            'email_config_secret_storage': 'encrypted_db',
+            'email_config_provider_preset': 'custom',
+            'email_config_host': 'mail.example.com',
+            'email_config_port': '587',
+            'email_config_use_tls': 'on',
+            'email_config_username': 'sender@example.com',
+            'email_config_default_from_email': 'sender@example.com',
+            'email_config_enabled': 'on',
+            'email_config_password': 'hunter2',
+            **overrides,
+        }
+
+    def _apply_and_test(self, data):
+        response = self.client.post(reverse('email_config_apply'), data)
+        self.assertEqual(response.status_code, 200, response.content)
+        with patch('dlux.views.options.send_dlux_mail', return_value=True):
+            response = self.client.post(reverse('email_send_test'), {'recipient': 'someone@example.com'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(email_features_unlocked())
+
+    def test_saving_with_the_tested_password_still_in_the_box_keeps_the_verification(self):
+        # Reported: Apply, a passed test, then Save locked the mail switches again.
+        data = self._email_post()
+        self._apply_and_test(data)
+        tested = SystemSettings.load().email_config['encrypted_password']
+
+        self._save_step(SETUP_STEP_EMAIL, data)
+
+        self.assertEqual(SystemSettings.load().email_config['encrypted_password'], tested)
+        self.assertTrue(email_features_unlocked())
+
+    def test_saving_a_different_password_asks_for_a_new_test(self):
+        from dlux.utils import decrypt_email_secret
+
+        self._apply_and_test(self._email_post())
+        self._save_step(SETUP_STEP_EMAIL, self._email_post(email_config_password='another'))
+
+        self.assertEqual(decrypt_email_secret(SystemSettings.load().email_config['encrypted_password']), 'another')
+        self.assertFalse(email_features_unlocked())
+
+    @override_settings(DEFAULT_FROM_EMAIL='noreply@example.com')
+    def test_environment_route_with_an_older_typed_password_keeps_the_verification(self):
+        from dlux.system.constants import SETUP_STEP_LAYOUT
+
+        self.client.post(reverse('email_config_apply'), self._email_post())
+        environment = {
+            'email_config_transport': 'relay',
+            'email_config_secret_storage': 'env',
+            'email_config_default_from_email': 'sender@example.com',
+            'email_config_enabled': 'on',
+        }
+        for step, data in ((SETUP_STEP_EMAIL, environment), (SETUP_STEP_LAYOUT, {'zebra_striping': 'on'})):
+            with self.subTest(step=step):
+                self._apply_and_test(environment)
+                self._save_step(step, data)
+                self.assertTrue(email_features_unlocked())
+                # Switching back to Entered here restores the typed provider.
+                self.assertTrue(SystemSettings.load().email_config['encrypted_password'])
+
+    def test_the_lock_says_whether_email_is_off_or_only_untested(self):
+        from dlux.translations import get_strings
+
+        strings = get_strings('en')
+        for enabled, key in ((False, 'email_requires_verification_tooltip'), (True, 'email_requires_test_tooltip')):
+            _store_email_config(enabled=enabled)
+            form = SystemSettingsForm(instance=SystemSettings.load())
+            for name in EMAIL_DEPENDENT_SETTING_FIELDS:
+                with self.subTest(enabled=enabled, field=name):
+                    self.assertTrue(form.fields[name].disabled)
+                    self.assertEqual(form.fields[name].dlux_lock_reason, strings[key])
 
     def test_a_settings_file_still_cannot_carry_verification(self):
         # Same connection and a matching digest: only a test on this host verifies.
