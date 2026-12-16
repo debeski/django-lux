@@ -255,7 +255,7 @@ input::-moz-focus-inner { border: 0; }
   outline: none;
 }
 
-/* "Forgot password?" — a quiet inline link under the sign-in button. */
+/* "Forgot password?" — a quiet link under the password field. */
 .dlux-login-forgot-link {
   color: var(--dlux-accent-text, var(--primal, var(--primary-color)));
   text-decoration: none;

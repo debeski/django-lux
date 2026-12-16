@@ -1493,8 +1493,9 @@
 /* Settings panels (dlux/forms/settings_sections.py). Each section of a settings
    step, project tile or setup section is a panel; inside it each setting is a
    row, its label and description on the start side and its control on the end
-   side, so the steps stay short. The tint follows the text colour, so a panel
-   reads the same in light and dark themes. */
+   side, so the steps stay short. The tint follows the text colour, which dark
+   themes keep; on a white page it is a flat grey, so the bright theme files draw
+   the white glass of the Options cards (system/css/options.css) instead. */
 .dlux-settings-section {
   --dlux-settings-row-gap: 3rem;
   margin-bottom: 1rem;
