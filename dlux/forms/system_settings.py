@@ -478,7 +478,8 @@ class SystemSettingsForm(
     email_config_username = forms.CharField(required=False, max_length=255)
     email_config_password = forms.CharField(
         required=False,
-        widget=forms.PasswordInput(render_value=False),
+        # new-password: a browser must not fill in the administrator's own password.
+        widget=forms.PasswordInput(render_value=False, attrs={'autocomplete': 'new-password'}),
     )
     email_config_default_from_email = forms.CharField(
         required=False,
@@ -2334,10 +2335,18 @@ class SystemSettingsForm(
         # turns off someone's 2FA or password recovery — it only prevents changes.
         self.email_features_unlocked = email_features_unlocked()
         if not self.email_features_unlocked:
-            lock_reason = s.get(
-                'email_requires_verification_tooltip',
-                'Email must be enabled and verified by a successful test email before this feature can be used.',
-            )
+            stored_email = normalize_email_config(getattr(self.instance, 'email_config', None))
+            if stored_email['enabled']:
+                lock_reason = s.get(
+                    'email_requires_test_tooltip',
+                    'Email is on, but no test email has succeeded with the current settings. '
+                    'Open Email Service and press Send test email.',
+                )
+            else:
+                lock_reason = s.get(
+                    'email_requires_verification_tooltip',
+                    'Email is off. Turn it on under Email Service, then press Send test email.',
+                )
             for locked_name in EMAIL_DEPENDENT_SETTING_FIELDS:
                 locked_field = self.fields.get(locked_name)
                 if locked_field is None:

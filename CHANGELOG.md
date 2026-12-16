@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Mail Switches Locked Again After A Passed Test**: Email 2FA, Forgot password, public registration and notification email open once a test email succeeds, yet saving the Email step right after the test locked them again. The password box still held the password; saving encrypted it anew, and the new ciphertext counted as a changed connection. `pack_email_config` keeps the stored ciphertext when the typed password is the stored one.
+- **Environment Route After A Typed Password**: with provider settings from the environment and an older typed password still stored, the first save of any settings step dropped that password, which also undid the passed test. It stays stored, so switching back to **Entered here** restores it as documented.
+- **Why A Mail Switch Is Locked**: the tooltip said only that email must be enabled and verified. It now says either that email is off, or that email is on but no test email has succeeded, and which button to press (`email_requires_test_tooltip`).
+- **Mail Password Box**: it is marked `autocomplete="new-password"`, so a browser does not fill in the administrator's own password.
+
 ## v1.18.4b1
 
 - **Security: Accounts In The Generic Record Editor**: the editor that builds a form from any model also opened users and profiles for staff, and its form carried fields the user manager protects, including superuser status. Any staff account could use it to raise its own rights. `DynamicModalManagerView` now refuses `User` and `Profile`, for superusers too, unless the view names its own `form_class` (or a `template_name` for a view without a form). Affects 1.0.0 to 1.18.3: update every deployment that has staff accounts.
