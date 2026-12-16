@@ -279,8 +279,9 @@ shipped pages call are left out; `dlux/urls.py` has every route.
   staff users; superusers bypass.
 - `/sys/reset_password/<int:pk>/` requires `auth.change_user` and the same
   staff, scope, superuser and rank checks as the user-management modals
-  (`can_modify_target_user`). A new password equal to the target's current one is
-  refused, and so is one the password validators reject (including the configured
+  (`can_modify_target_user`). It refuses the signed-in user's own account, which
+  changes on the profile page, and the users table does not offer it there. A new
+  password equal to the target's current one is refused, and so is one the password validators reject (including the configured
   strong-password rules). The users page submits the Reset Password dialog in the
   background (`X-Requested-With: XMLHttpRequest`): a refusal changes nothing and
   answers `400` with the re-rendered form, so the errors show in the open dialog
@@ -1122,7 +1123,10 @@ See [Task Runner](task-runner.md).
 
 - `DynamicModalManagerView` and `DynamicModalDeleteView` are backend-authorized
   surfaces, not login-only helpers
-- `accounts/profile/edit/<pk>/modal/` is self-only
+- `accounts/profile/edit/<pk>/modal/` is self-only, and changing the email there, or on
+  your own account in the user manager, needs `current_password`
+- `/sys/modals/manager/…` and any `DynamicModalManagerView` without its own `form_class`
+  refuse the `User` and `Profile` models
 - dedicated user-management modals follow the same staff/scope/superuser rules as
   `dlux/views/users.py`
 - changing another user — editing (including `is_active`), the permissions modal,

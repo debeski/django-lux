@@ -127,6 +127,14 @@ sign in.
 Linked accounts are `SocialIdentity` rows (provider, `sub`, the email at linking,
 whether it was an Apple relay address, last use).
 
+Every new password removes the account's links, whether it was set on the profile, by
+an administrator, through the emailed reset or with `manage.py changepassword`, so a
+link that somebody else made does not outlive it. The profile page tells the user when
+that happened. The next sign-in with the same email links an ordinary account again. An
+Apple account behind a relay address keeps its link: that link exists only on the
+account it created, and no address could match it again. After a break-in, put the
+account's email right first and change the password second.
+
 ## Troubleshooting
 
 | What the user sees | Likely cause |

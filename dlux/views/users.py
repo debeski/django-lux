@@ -481,6 +481,13 @@ def reset_password(request, pk):
             return JsonResponse({'ok': False, 'reload': True}, status=403)
         return redirect('manage_users')
 
+    if user.pk == request.user.pk:
+        # This reset never asks for the current password, so it is for other people's accounts.
+        notify.error(get_strings().get('err_reset_own_password'), request=request, action='user_change_denied', category='users', metadata={'message_key': 'err_reset_own_password'})
+        if in_dialog:
+            return JsonResponse({'ok': False, 'reload': True}, status=403)
+        return redirect('manage_users')
+
     if request.method == "POST":
         s = get_strings()
         form = ResetPasswordForm(user=user, data=request.POST, prefix='reset_password')

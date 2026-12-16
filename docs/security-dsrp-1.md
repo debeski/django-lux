@@ -330,6 +330,22 @@ fallbacks when runtime configuration cannot be resolved.
   policy). On expiry the user is logged out and routed to the session-ended
   interstitial with an `idle_timeout` / `session_timeout` reason. Timestamps are
   middleware-managed on the session; the idle clock write is throttled to ~30s.
+- **Your own email and password need the current password.** The account's email
+  receives password resets and is what a Google or Apple sign-in is matched on, so an
+  open session alone must not change it. The profile form and the user manager ask for
+  the current password when people change the email on their own account
+  (`OwnEmailNeedsPasswordMixin`); a wrong one is refused and writes a
+  `PERMISSION_DENIED` audit row. An account without a password cannot change its own
+  email; an administrator can. The user manager's password reset, which never asks for
+  the current password, refuses the signed-in user's own account: that one changes on
+  the profile page.
+- **Accounts never open in the generic editor.** `DynamicModalManagerView` refuses
+  `User` and `Profile` unless the view names its own `form_class` (or, for a surface
+  without a form, its own `template_name`), because an auto-built form carries every
+  column: the superuser flag, the password hash, the scope and the 2FA switches. This
+  holds for superusers too.
+- **A new password ends provider sign-in.** See
+  [Linking rules](social-signin.md#linking-rules).
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is

@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 from django import forms
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Permission as Permissions
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from crispy_forms.helper import FormHelper
@@ -494,7 +495,65 @@ class CustomUserCreationForm(UserCreationForm):
         return user
 
 
-class CustomUserChangeForm(UserChangeForm):
+class OwnEmailNeedsPasswordMixin:
+    """Ask for the current password when people change the email on their own account.
+
+    That address receives password resets and is what a Google or Apple sign-in is
+    matched on, so reaching someone's open session must not be enough to change it.
+    An account without a password cannot change its own address; an administrator can.
+    """
+
+    def _guard_own_email(self, strings):
+        if not self.instance.has_usable_password():
+            self.fields['email'].disabled = True
+            self.fields['email'].help_text = strings.get(
+                'help_email_no_password',
+                "This account has no password, so an administrator changes its email.",
+            )
+            return
+        self.fields['current_password'] = forms.CharField(
+            required=False,
+            strip=False,
+            label=strings.get('current_password', "Current password"),
+            help_text=strings.get('help_email_current_password', "Needed only when you change the email."),
+            widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+        )
+
+    def _own_email_password_row(self):
+        if 'current_password' not in self.fields:
+            return []
+        return [Row(
+            Div(Field("current_password", css_class="form-control"), css_class="col-md-6 ms-auto"),
+            css_class="row",
+        )]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if 'current_password' not in self.fields or 'email' not in self.changed_data:
+            return cleaned_data
+        s = get_strings()
+        password = self.cleaned_data.get('current_password')
+        if not password:
+            self.add_error('current_password', ValidationError(
+                s.get('current_password_required', "Please enter your current password."),
+                code='current_password_required',
+            ))
+        # hashers.check_password without a setter: a match must not re-hash (and
+        # save) the stored password, which would sign this session out.
+        elif not check_password(password, self.instance.password):
+            from ..middleware import get_current_request
+            from ..utils import log_audit_event
+
+            log_audit_event(get_current_request(), 'permission_denied', "PERMISSION_DENIED",
+                            instance=self.instance, model_name="password")
+            self.add_error('current_password', ValidationError(
+                s.get('current_password_incorrect', "Current password is incorrect."),
+                code='current_password_incorrect',
+            ))
+        return cleaned_data
+
+
+class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
     handles_save = True
     refresh_parent = True
 
@@ -585,6 +644,8 @@ class CustomUserChangeForm(UserChangeForm):
                     self.fields['scope'].initial = None
 
         self.fields["email"].required = False
+        if self.user_context and user_instance and self.user_context.pk == user_instance.pk:
+            self._guard_own_email(s)
 
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -605,6 +666,7 @@ class CustomUserChangeForm(UserChangeForm):
                 Div(Field("email", css_class="form-control"), css_class="col-md-6"),
                 css_class="row"
             ),
+            *self._own_email_password_row(),
             Field("is_active")
         ]
         
@@ -810,7 +872,7 @@ class UserModalForm:
         return form
 
 
-class UserProfileEditForm(forms.ModelForm):
+class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
     profile_picture = forms.ImageField(required=False, label="Profile Picture")
@@ -858,6 +920,7 @@ class UserProfileEditForm(forms.ModelForm):
                 'phone': 'tel',
             },
         )
+        self._guard_own_email(s)
 
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -876,6 +939,7 @@ class UserProfileEditForm(forms.ModelForm):
                 Div(Field("email", css_class="form-control"), css_class="col-md-6"),
                 css_class="row"
             ),
+            *self._own_email_password_row(),
             HTML("<hr>"),
             FormActions(
                 HTML(

@@ -571,7 +571,9 @@ override the ribbon copy; the title otherwise comes from the model's translated
 list needs `view`, a form needs `add` or `change`, and Add appears only for a
 user who may add. A model marked `is_section = True` uses section permissions in
 manager mode instead: `dlux.view_sections` for read surfaces and
-`dlux.manage_sections` for add/change/delete surfaces.
+`dlux.manage_sections` for add/change/delete surfaces. The `User` and `Profile` models
+open only with your own `form_class` (or a `template_name` for a view without a form),
+because an auto-built form would carry every column.
 
 Rows address the manager's own surfaces because the view sets
 `table.dlux_modal_manager_url`; the default row actions read it, and a table with

@@ -1197,7 +1197,20 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         return None
 
+    def _is_undeclared_account_surface(self, model, *, show_form):
+        """Whether a user or profile would open on an auto-built form, table or detail.
+
+        Those carry every column, including the superuser flag, the password hash,
+        the scope and the 2FA switches. Accounts open only through a view that names
+        its own form or, without a form, its own template.
+        """
+        if not (self._is_user_model(model) or self._is_profile_model(model)):
+            return False
+        return not (self.form_class if show_form else self.template_name)
+
     def _guard_model_access(self, model, instance=None, *, show_table=False, show_form=False, action=None):
+        if self._is_undeclared_account_surface(model, show_form=show_form):
+            return False
         mutating = bool(show_form) or action in {'add', 'change', 'delete'}
         special_access = self._has_special_modal_access(model, instance=instance, mutating=mutating)
         if special_access is not None:
