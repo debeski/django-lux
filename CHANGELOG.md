@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.4b1
 
 - **Security: Accounts In The Generic Record Editor**: the editor that builds a form from any model also opened users and profiles for staff, and its form carried fields the user manager protects, including superuser status. Any staff account could use it to raise its own rights. `DynamicModalManagerView` now refuses `User` and `Profile`, for superusers too, unless the view names its own `form_class` (or a `template_name` for a view without a form). Affects 1.0.0 to 1.18.3: update every deployment that has staff accounts.
 - **Security: Your Own Email Needs Your Current Password**: the address receives password resets and is what a Google or Apple sign-in is matched on, yet an open session was enough to change it. The profile form, and the user manager for your own account, now ask for the current password when the email changes. An account without a password cannot change its own email; an administrator can. The user manager no longer resets your own password, because that reset never asks for the current one: use the profile page. New strings `help_email_current_password`, `help_email_no_password`, `err_reset_own_password`.
