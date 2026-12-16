@@ -62,6 +62,33 @@ test('the rest of the profile saves without it', async () => {
   } finally { await ctx.close(); }
 });
 
+test('a new password disconnects Google only when asked', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const dialog = '#resetPasswordModal';
+  const change = async (from, to, disconnect) => {
+    await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+    await page.click('[data-bs-target="#resetPasswordModal"]');
+    await page.waitForSelector(`${dialog}.show`);
+    const toggle = page.locator(`${dialog} input[name="disconnect_providers"]`);
+    const shown = await toggle.count();
+    if (shown) {
+      assert.equal(await toggle.isChecked(), true, 'ticked for an address that is not the account\'s');
+      assert.match(await page.innerText(`${dialog} [data-dlux-connected-providers]`), /stranger@example\.net/);
+      await toggle.setChecked(disconnect);
+    }
+    await page.fill(`${dialog} input[name="old_password"]`, from);
+    await page.fill(`${dialog} input[name="new_password1"]`, to);
+    await page.fill(`${dialog} input[name="new_password2"]`, to);
+    await Promise.all([page.waitForNavigation(), page.click(`${dialog} button[name="change_password"]`)]);
+    return shown;
+  };
+  try {
+    assert.equal(await change(PASSWORD, 'a-Long-passphrase-9', false), 1);
+    assert.equal(await change('a-Long-passphrase-9', 'another-Long-phrase-8', true), 1);
+    assert.equal(await change('another-Long-phrase-8', PASSWORD, false), 0, 'nothing is connected any more');
+  } finally { await ctx.close(); }
+});
+
 test('the user menu resets other passwords, not your own', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {

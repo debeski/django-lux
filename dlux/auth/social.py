@@ -592,17 +592,22 @@ def _existing_user_for(provider, claims):
     return (users[0], None) if users else (None, None)
 
 
-def unlink_on_password_change(user):
-    """Remove the links somebody else could have added; returns how many went.
+def removable_links(user):
+    """The account's links that somebody else could have added.
 
-    A link is made when the provider's address matches the account's, so it can be
-    one that an intruder made. An ordinary account is linked again by the next
-    sign-in with the same address. An Apple account behind a relay address stays:
-    it is linked only when it creates the account, and no address could match it again.
+    A link is made when the provider's address matches the account's, so it can be one
+    that an intruder made. An Apple account behind a relay address is left out: it is
+    linked only when it creates the account, and no address could match it again.
     """
     from ..models import SocialIdentity
 
-    removed, _ = SocialIdentity.objects.filter(user=user, private_email=False).delete()
+    return SocialIdentity.objects.filter(user=user, private_email=False)
+
+
+def unlink_on_password_change(user):
+    """Remove ``removable_links``; returns how many went. The next sign-in with the
+    account's own address links an ordinary account again."""
+    removed, _ = removable_links(user).delete()
     return removed
 
 

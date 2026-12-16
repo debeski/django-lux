@@ -95,6 +95,11 @@ def main():
         s.public_registration_enabled = True
         s.registration_require_consent = True
         User.objects.create_user(username='member', email='member@example.com', password=PASSWORD)
+        # An account that somebody else connected to the signed-in user.
+        from dlux.models import SocialIdentity
+        SocialIdentity.objects.create(
+            user=User.objects.get(username=USERNAME), provider='google',
+            subject='stranger', email='stranger@example.net')
     s.extra_config = extra
     s.save()
 

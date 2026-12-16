@@ -344,8 +344,8 @@ fallbacks when runtime configuration cannot be resolved.
   without a form, its own `template_name`), because an auto-built form carries every
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
-- **A new password ends provider sign-in.** See
-  [Linking rules](social-signin.md#linking-rules).
+- **A new password can end provider sign-in.** The profile form asks; every other way
+  of setting a password does it. See [Linking rules](social-signin.md#linking-rules).
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is

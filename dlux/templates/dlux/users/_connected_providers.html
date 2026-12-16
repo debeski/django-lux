@@ -1,0 +1,11 @@
+{# The Google and Apple accounts that sign in to this account, under the choice to disconnect them. #}
+<ul class="list-unstyled small px-3 mb-2" data-dlux-connected-providers>
+    {% for link in links %}
+        <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <i class="bi bi-{{ link.name|lower }}" aria-hidden="true"></i>
+            <span class="fw-semibold">{{ link.name }}</span>
+            <bdi class="text-break">{{ link.email }}</bdi>
+            {% if link.other_email %}<span class="dlux-warning-text"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ DLUX_STRINGS.provider_other_email }}</span>{% endif %}
+        </li>
+    {% endfor %}
+</ul>

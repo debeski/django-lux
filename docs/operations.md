@@ -30,6 +30,13 @@ sessions. When single-session enforcement is enabled, a successful login or
 completed 2FA login ends the user's other sessions. Otherwise, password change can
 optionally end other signed-in devices while retaining the current browser.
 
+Administrators set a new password for anyone they manage from **Reset Password** in the
+users table; the person needs no email address for that. Nobody resets their own
+password there: it changes on the profile, which asks for the current one. A superuser
+cannot be reset by anyone else, so a superuser who forgot the password uses **Forgot
+password?** on the login page, or sets one on the server with
+`./start.sh run -m web changepassword <username>`.
+
 Administrators can use the Admin panel command rail for bulk forced password change
 and destructive data reset. Both require the current password. Reset data excludes
 System Settings, updater state, permission groups, superusers, and any model whose

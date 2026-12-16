@@ -6,6 +6,7 @@ from django.contrib.auth.hashers import check_password
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Field, Div, Submit
 from django.core.exceptions import ValidationError
+from django.template.loader import render_to_string
 from ..translations import get_strings
 from ..utils import get_system_config
 
@@ -101,8 +102,23 @@ class ResetPasswordForm(DluxPasswordMustChangeMixin, SetPasswordForm):
         return user
 
 
+class _ConnectedProviders:
+    """The connected accounts, listed under the choice to disconnect them.
+
+    Kept out of the toggle's help text: crispy compiles that as a template, and an
+    address is something a stranger can write.
+    """
+
+    def render(self, form, context, **kwargs):
+        return render_to_string(
+            'dlux/users/_connected_providers.html',
+            {'links': form.connected_providers, 'DLUX_STRINGS': get_strings()},
+        )
+
+
 class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
     sign_out_other_sessions = forms.BooleanField(required=False, initial=False)
+    disconnect_providers = forms.BooleanField(required=False)
 
     # Password managers need an account name to pair the password fields with.
     # Without one, Chrome hunts the page for the nearest plausible text input and
@@ -171,4 +187,41 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
                 'Keep this device signed in and end every other active session after your password changes.',
             )
             layout_fields.append(build_settings_toggle_field(self, 'sign_out_other_sessions'))
+        layout_fields.extend(self._provider_choice(s))
         self.helper.layout = Layout(*layout_fields)
+
+    def _provider_choice(self, strings):
+        """Offer to disconnect Google and Apple, only when one is connected.
+
+        Ticked beforehand when a connected address is not the account's own, because
+        that one may belong to somebody else.
+        """
+        from ..auth.social import removable_links
+
+        own = str(self.user.email or '').strip().lower()
+        self.connected_providers = [
+            {
+                'name': link.get_provider_display(),
+                'email': link.email,
+                'other_email': str(link.email or '').strip().lower() != own,
+            }
+            for link in removable_links(self.user)
+        ]
+        if not self.connected_providers:
+            self.fields.pop('disconnect_providers')
+            return []
+        field = self.fields['disconnect_providers']
+        field.initial = any(link['other_email'] for link in self.connected_providers)
+        field.label = strings.get('form_disconnect_providers', "Disconnect Google and Apple")
+        field.help_text = strings.get(
+            'help_disconnect_providers',
+            "Turn this on if you do not recognise an account below, or if somebody else may have used yours.",
+        )
+        return [
+            build_settings_toggle_field(self, 'disconnect_providers', fill_height=False),
+            _ConnectedProviders(),
+        ]
+
+    def save(self, commit=True):
+        self.user._dlux_keep_provider_links = not self.cleaned_data.get('disconnect_providers')
+        return super().save(commit)

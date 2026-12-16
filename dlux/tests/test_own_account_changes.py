@@ -14,7 +14,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from dlux.auth import social
-from dlux.forms import CustomUserChangeForm, UserProfileEditForm
+from dlux.forms import CustomPasswordChangeForm, CustomUserChangeForm, UserProfileEditForm
 from dlux.models import ActivityLog, SocialIdentity, SystemSettings
 from dlux.views import DynamicModalManagerView
 
@@ -210,23 +210,54 @@ class ProviderLinkTests(AccountCase):
     def links(self, user):
         return SocialIdentity.objects.filter(user=user).count()
 
-    def test_changing_your_password_removes_the_links_and_says_so(self):
+    def change_own_password(self, user, **extra):
+        self.client.force_login(user)
+        return self.client.post(reverse('user_profile'), {
+            'old_password': OLD, 'new_password1': NEW, 'new_password2': NEW, **extra,
+        }, follow=True)
+
+    def test_changing_your_password_disconnects_only_when_you_ask(self):
         user = self.user()
         self.link(user)
-        self.client.force_login(user)
-        response = self.client.post(reverse('user_profile'), {
-            'old_password': OLD, 'new_password1': NEW, 'new_password2': NEW,
-        }, follow=True)
+        response = self.change_own_password(user)
+        self.assertTrue(User.objects.get(pk=user.pk).check_password(NEW))
+        self.assertEqual(self.links(user), 1)
+        self.assertNotContains(response, 'were disconnected.')
+
+        User.objects.filter(pk=user.pk).update(password=make_password(OLD))
+        user.refresh_from_db()
+        response = self.change_own_password(user, disconnect_providers='on')
         self.assertEqual(self.links(user), 0)
         self.assertContains(response, 'Google and Apple accounts connected to yours were disconnected.')
 
-    def test_nothing_is_said_when_there_was_no_link(self):
+    def test_the_choice_lists_the_accounts_and_is_ticked_for_a_strangers(self):
         user = self.user()
+        self.assertNotIn('disconnect_providers', CustomPasswordChangeForm(user).fields)
+        SocialIdentity.objects.create(user=user, provider='google', subject='mine', email='Ada@Example.com')
+        self.assertFalse(CustomPasswordChangeForm(user).fields['disconnect_providers'].initial)
+
+        self.link(user, 'stranger')
+        self.assertTrue(CustomPasswordChangeForm(user).fields['disconnect_providers'].initial)
         self.client.force_login(user)
-        response = self.client.post(reverse('user_profile'), {
-            'old_password': OLD, 'new_password1': NEW, 'new_password2': NEW,
-        }, follow=True)
-        self.assertNotContains(response, 'were disconnected.')
+        page = self.client.get(reverse('user_profile'))
+        self.assertContains(page, 'Disconnect Google and Apple')
+        self.assertContains(page, 'Ada@Example.com')
+        self.assertContains(page, 'someone@example.net')
+        self.assertContains(page, 'Not the email of this account', count=1)
+        self.assertRegex(page.content.decode(), r'name=.disconnect_providers.[^>]*checked')
+
+    def test_an_address_is_shown_as_text(self):
+        user = self.user()
+        SocialIdentity.objects.create(
+            user=user, provider='google', subject='x', email='{{ form.user.password }}<b>@example.net')
+        self.client.force_login(user)
+        self.assertContains(
+            self.client.get(reverse('user_profile')), '{{ form.user.password }}&lt;b&gt;@example.net')
+
+    def test_an_apple_relay_account_is_not_offered(self):
+        user = self.user()
+        self.link(user, private_email=True)
+        self.assertNotIn('disconnect_providers', CustomPasswordChangeForm(user).fields)
 
     def test_an_administrators_reset_and_the_command_remove_them(self):
         admin = self.user('boss', 'change_user', is_staff=True)
