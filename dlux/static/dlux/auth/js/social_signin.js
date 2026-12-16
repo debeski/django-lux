@@ -17,13 +17,20 @@
     var statusUrl = form.getAttribute('data-dlux-social-status-url');
     var delay = 700;
     var deadline = Date.now() + 60000;
+    var sent = false;
 
+    // The worker's answer is read once: a click on Continue ends the waiting.
+    form.addEventListener('submit', function () { sent = true; });
+
+    // Not form.submit(): the button's id is "submit", so that name is the button.
     function finish() {
-        form.submit();
+        if (!sent) {
+            form.requestSubmit();
+        }
     }
 
     function poll() {
-        if (Date.now() > deadline) {
+        if (sent || Date.now() > deadline) {
             return;
         }
         fetch(statusUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })

@@ -76,6 +76,12 @@ Both pages work without JavaScript: the hand-off page's **Continue** link opens 
 provider, and the continue page's **Continue** button posts the same form
 `dlux/auth/js/social_signin.js` submits once the worker has answered.
 
+Every page of the flow sends `Referrer-Policy: same-origin`, so the provider and
+other sites never see its addresses. `no-referrer` would break it: under that policy
+a browser posts with `Origin: null`, which Django's CSRF check refuses with a 403. A
+project that sets `SECURE_REFERRER_POLICY = "no-referrer"` breaks its other forms the
+same way.
+
 ## What an `id_token` must pass
 
 - Signature: RS256 only (never `none` or an HMAC), with an RSA key of at least 2048

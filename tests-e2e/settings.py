@@ -47,7 +47,13 @@ from csp.constants import NONCE, SELF  # noqa: E402
 from dlux.system.constants import SCANLINK_CONNECT_ORIGINS  # noqa: E402
 
 INSTALLED_APPS = [*INSTALLED_APPS, 'csp']  # noqa: F405
-MIDDLEWARE = [*MIDDLEWARE, 'csp.middleware.CSPMiddleware']  # noqa: F405
+# A generated project also checks CSRF on every post; only a real browser sends
+# the Origin header that check reads, so the Python suite cannot stand in.
+MIDDLEWARE = [
+    'django.middleware.csrf.CsrfViewMiddleware',
+    *MIDDLEWARE,  # noqa: F405
+    'csp.middleware.CSPMiddleware',
+]
 CONTENT_SECURITY_POLICY = {
     'DIRECTIVES': {
         'default-src': [SELF],

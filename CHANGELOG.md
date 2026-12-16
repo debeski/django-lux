@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Google And Apple Sign-In Stopped At The Last Step**: after the provider's answer, the "Signing you in" page never went on by itself and its **Continue** button answered 403 (CSRF), so nobody could finish a sign-in; the terms step for a new account failed the same way. Since 1.18.0. These pages were sent with `Referrer-Policy: no-referrer`, under which a browser posts with `Origin: null` and Django's CSRF check refuses it; they now send `same-origin`. `social_signin.js` called `form.submit()` on a form whose button has the id `submit`, which is the button and not the method; it now uses `requestSubmit()`, and a click on Continue ends the waiting, so the answer is never posted twice.
+- **Reset Password After A Dropped Connection**: the plain post that the users page falls back to when its request fails had the same name clash and did nothing.
+- **Browser Suite**: every browser test now runs behind Django's CSRF middleware, like a generated project, and the Google sign-in is driven from the button to the signed-in page (`social_signin.test.mjs`).
+
 ## v1.18.3
 
 - **Stable 1.18.3**: Promote the published and accepted 1.18.3b3, which carries every 1.18.3 beta: a settings step always opens with the stored values and leaves no typed password in the tab (b3); a refused save keeps the greyed options, and a wrong OCR address can be corrected without the engine (b2); from b1, readable text on the main staff pages and the login page in all 12 themes, the check for updates within seconds of a channel switch, OCR options locked with their values kept on an image without the engine, the unsaved-changes prompt answering the keyboard, and a notice when a Composer update moved nothing. No migrations; updates inline from any 1.16 release. Pairs with Composer 1.12.5. Accepted on testbed-dlux (Archive) through the beta channel, in Arabic.

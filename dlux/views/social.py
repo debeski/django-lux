@@ -43,7 +43,10 @@ def _provider_or_404(provider):
 
 def _no_store(response):
     response['Cache-Control'] = 'no-store'
-    response['Referrer-Policy'] = 'no-referrer'
+    # Nothing to the provider or any other site. Not 'no-referrer': under it a
+    # browser posts these pages' own forms with 'Origin: null', which the CSRF
+    # check refuses.
+    response['Referrer-Policy'] = 'same-origin'
     return response
 
 
