@@ -259,6 +259,11 @@ class StylesheetTests(SimpleTestCase):
         ):
             self.assertIn(selector, css)
 
+    def test_the_light_theme_draws_panels_as_glass(self):
+        light = (CSS.parents[2] / 'themes' / 'css' / 'light.css').read_text(encoding='utf-8')
+        rule = light.split(':root.theme-light .dlux-settings-section:not(:has(.dlux-settings-section)) {', 1)[1]
+        self.assertIn('linear-gradient(160deg, rgba(255, 255, 255, 0.94)', rule.split('}', 1)[0])
+
     def test_a_setting_alone_on_its_line_fills_it_wherever_it_sits(self):
         css = CSS.read_text(encoding='utf-8')
         self.assertIn('flex: 1 0 50%;', css)
