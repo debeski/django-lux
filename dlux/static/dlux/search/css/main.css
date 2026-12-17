@@ -85,6 +85,10 @@
     outline: none;
     padding: 0;
 }
+/* 16px: see .glass-input in base/css/main.css. */
+@media (pointer: coarse) {
+    .dlux-global-search__input { font-size: max(1rem, 16px); }
+}
 .dlux-global-search__input::placeholder { color: var(--title, #6c757d); opacity: 0.55; }
 .dlux-global-search__input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .dlux-global-search__hint {

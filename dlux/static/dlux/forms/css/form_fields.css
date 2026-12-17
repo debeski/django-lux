@@ -62,6 +62,14 @@ body[data-dlux-form-density="roomy"] {
     font-size: 0.96rem;
 }
 
+/* 16px: see .glass-input in base/css/main.css. */
+@media (pointer: coarse) {
+    .dlux-filter .form-control,
+    .dlux-filter .form-select {
+        font-size: max(1rem, 16px);
+    }
+}
+
 .dlux-filter .form-select {
     padding-inline-end: 2.35rem;
 }

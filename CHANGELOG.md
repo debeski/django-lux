@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Fields No Longer Zoom An iPhone**: Safari zooms the page into a focused field whose text is under 16 px, and stays zoomed. Almost every form used a smaller size (`.glass-input` 14.4 px, filters 15.36 px, the titlebar search 14.4 px). On a touch screen they are at least 16 px; with a mouse nothing changes. `tests-e2e/phone_fields.test.mjs` measures every field on the pages, settings steps and dialogs.
+
 ## v1.18.6
 
 - **Stable 1.18.6, Three Fixes**: Promote the published and accepted 1.18.6b1. On a phone, action buttons stay at the end of their row, left in Arabic and right in English: page headers, Reports, Backup, the Email step and the PDF pages. Sign-up, emailed sign-in codes, password reset and setting up email 2FA are offered only when mail can arrive. Sign-in with an emailed code returns to the page the visitor came for. **A site whose mail provider needs no login must send one test email from System Settings > Email after the update**; until then sign-up and password reset are hidden there. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.
