@@ -272,7 +272,8 @@ and a send web gave up on is never delivered later.
 it; an invalid value is reported with its field label. **Send test email** then
 sends with the applied configuration, which is the only way to validate the
 separate relay. The test address is an argument of the test, not a setting: it is
-never saved. A successful send verifies the exact
+never saved. The **Email service** status line above follows both buttons, so it shows
+at once what a passed or failed test changed. A successful send verifies the exact
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 

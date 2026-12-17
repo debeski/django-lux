@@ -8,6 +8,7 @@ dies with the process that created it — a seeding process and a server process
 cannot share one. Everything else is inherited so the harness renders the same
 stack the suite does.
 """
+import os
 from pathlib import Path
 
 from dlux.tests.settings import *  # noqa: F401,F403
@@ -36,9 +37,10 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 365
 # The email step probes the internal SMTP relay and greys out the `relay`
 # transport when nothing answers. The default host `smtp-relay` resolves (or
 # times out) differently per network, which made the email tests flaky. A closed
-# loopback port answers "not running" immediately, on every machine.
+# loopback port answers "not running" immediately, on every machine. A test that
+# needs a relay starts one and passes its port (`startServer({ relayPort })`).
 DLUX_SMTP_RELAY_HOST = '127.0.0.1'
-DLUX_SMTP_RELAY_PORT = 1
+DLUX_SMTP_RELAY_PORT = int(os.environ.get('DLUX_E2E_RELAY_PORT') or 1)
 
 # The policy a generated project sends (dlux/scaffold/templates/project/package/
 # settings.py.tmpl), so every browser test runs under a nonce-only script-src

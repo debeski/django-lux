@@ -21,6 +21,7 @@ This file owns the release history for `django-lux`.
 - **Unreadable Photos Are Named**: the profile dialog refuses a picture that cannot be read, or a PNG or WebP above 50 million pixels, in the user's language; the message was English only, and a picture that failed later was stored as it came.
 - **Fields No Longer Zoom An iPhone**: Safari zooms the page into a focused field whose text is under 16 px, and stays zoomed. Almost every form used a smaller size (`.glass-input` 14.4 px, filters 15.36 px, the titlebar search 14.4 px). On a touch screen they are at least 16 px; with a mouse nothing changes. `tests-e2e/phone_fields.test.mjs` measures every field on the pages, settings steps and dialogs.
 - **The End Of A Page Shows On A Phone**: full-screen heights used `100vh`, which on a phone reaches below what shows while the browser's address bar does, so the end of the page and the footer could sit under it. They use `100dvh`, with `100vh` for browsers that do not know it: the content area, sidebar, sign-in and public pages, setup wizard and panels.
+- **Email Status Line Follows The Test Email**: on System Settings > Email the status line kept its old text after a test email, "the internal relay has no login" under a test that had just passed, until the step was opened again. The answer of `email_send_test` carries `service_reason`, as the one of **Apply email settings** does, and the line changes with it, also when a refused test takes "ready" back.
 
 ## v1.18.6
 

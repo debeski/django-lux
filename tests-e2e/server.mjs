@@ -49,6 +49,7 @@ export async function startServer({
   social = false,
   everySignIn = false,
   everyOption = false,
+  relayPort = 0,
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
   if (!configured) args.push('--unconfigured');
@@ -77,6 +78,12 @@ export async function startServer({
       DLUX_E2E_OCR_ENGINE: ocrEngine ? '1' : '0',
       // urls.py answers for the relay and the worker of a Google sign-in.
       DLUX_E2E_SOCIAL: everySignIn ? 'google,apple' : social ? 'google' : '',
+      // An internal mail relay on this port, with no login for its provider.
+      ...(relayPort ? {
+        DLUX_E2E_RELAY_PORT: String(relayPort),
+        SMTP_RELAY_HOST: 'smtp.provider.example', SMTP_RELAY_PORT: '587',
+        SMTP_RELAY_USER: '', SMTP_RELAY_PASSWORD_SET: '',
+      } : {}),
     },
     stdio: 'ignore',
   });

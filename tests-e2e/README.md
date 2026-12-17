@@ -54,6 +54,10 @@ empty tables, sort links and the Options tabs on a phone.
 `phone_fields.test.mjs` names every field under 16 px on a touch screen, which an iPhone zooms
 into (`small_fields.mjs` does the measuring).
 
+`smtp.mjs` is a local mail server for the tests that send one: it keeps what it receives and
+refuses like a provider that wants a login. `startServer({ relayPort })` makes it the internal
+relay of a site whose relay has no provider login (`email_status_line.test.mjs`).
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

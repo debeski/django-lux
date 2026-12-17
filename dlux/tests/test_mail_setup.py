@@ -757,6 +757,26 @@ class RelayWithoutALoginTests(_IsolatedSettingsTestCase):
         send.assert_called_once()
         self.assertEqual(offers, (True, True, True))
 
+    def test_the_test_answer_carries_the_status_it_leaves(self):
+        admin = get_user_model().objects.create_superuser('mail-admin', 'mail-admin@example.com', 'pw-Mail-12345')
+        client = Client()
+        client.force_login(admin)
+        refused = smtplib.SMTPResponseException(530, b'5.7.0 Authentication Required')
+        outcomes = (
+            ('passed', {'return_value': 1}, 200, 'relay_configured'),
+            ('refused', {'side_effect': refused}, 502, 'relay_no_login'),
+            ('passed again', {'return_value': 1}, 200, 'relay_configured'),
+            ('not sent', {'return_value': 0}, 502, 'relay_no_login'),
+        )
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='relay', secret_storage='env', enabled=True)
+            for name, send, status, reason in outcomes:
+                with self.subTest(name), patch('dlux.views.options.send_dlux_mail', **send):
+                    response = client.post(reverse('email_send_test'), {'recipient': 'owner@example.com'})
+                    self.assertEqual(response.status_code, status, response.content)
+                    self.assertEqual(response.json()['service_reason'], reason)
+                    self.assertEqual(get_email_service_status()['reason'], reason)
+
     def test_an_older_compose_that_hides_the_relay_settings_changes_nothing(self):
         env = _without(*[name for name in os.environ if name.startswith('SMTP_RELAY_')])
         with patch.dict('os.environ', env, clear=True):
