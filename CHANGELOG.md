@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.5b1
 
 - **System Settings Steps Aligned**: every step, in Options and in the setup wizard, keeps even gaps, level controls and full lines. In Email, the port dropped below its host and left half of both lines empty: the columns of a panel are always halves now, so host and port, user and password, and sender and recipients share a line, and STARTTLS, SSL and the certificate check are ordinary switches. Settings on one line are equally tall, so their controls stay level when one description is longer; a number or a list beside a text field puts its label above, like the text field.
 - **Order Within A Step**: switches, choices, fields, then editors, also in Languages, Themes & Fonts, Titlebar, Sidebar, Homepage, Login Page, Notifications and OCR. The switches of one list share one row, so none is left alone in the middle. Google and Apple sign-in follow each other instead of leaving half of the panel empty, and the policy texts follow the order of their links. Fields, stored settings and saving are unchanged.
