@@ -5,6 +5,7 @@ Disabled controls do not post, so every conversion from hide→disable needs a
 matching server-side guard or switching a feature off would silently wipe the
 configuration the admin is only parking.
 """
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,7 +20,10 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from dlux import ocr
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
-from dlux.system.constants import SETUP_STEP_EXTRAS, SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS, SETUP_STEP_SIDEBAR
+from dlux.system.constants import (
+    SETUP_STEP_EXTRAS, SETUP_STEP_HOMEPAGE, SETUP_STEP_LOGIN, SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS,
+    SETUP_STEP_SECURITY, SETUP_STEP_SIDEBAR,
+)
 
 _SETUP_JS_DIR = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'js'
 
@@ -141,9 +145,10 @@ class DependentSectionMarkupTests(TestCase):
 class DependentSettingsPreservedOnDisableTests(TestCase):
     """The point of the pattern: an off switch parks settings, never erases them."""
 
-    def _save(self, step, data, instance):
+    def _save(self, step, data, instance, locked=()):
         request = RequestFactory().get(f'/sys/modals/dlux/systemsettings/1/?step={step}')
-        form = SystemSettingsForm(data={**_BASE_DATA, **data}, instance=instance, request=request)
+        data = {**_BASE_DATA, 'dlux_locked_fields': ','.join(locked), **data}
+        form = SystemSettingsForm(data=data, instance=instance, request=request)
         self.assertTrue(form.is_valid(), form.errors)
         return form.save(commit=False)
 
@@ -187,23 +192,97 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
                     'timeout_ms': 9000,
                     'max_visible': 7,
                 },
-                'drawer': {'enabled': False, 'badge_enabled': False, 'preview_limit': 8},
+                'drawer': {'enabled': False, 'badge_enabled': False, 'preview_limit': 12},
                 'bridge': {'django_messages_enabled': True},
+                'retention': {'default_expiry_days': 90},
                 'automatic': {'scoped_model_crud': False, 'create': False,
                               'update': 'off', 'delete': False},
             },
         )
 
-        saved = self._save(SETUP_STEP_NOTIFICATIONS, {'notifications_enabled': ''}, instance)
+        # A browser posts nothing for the unchecked master, only the locked names.
+        saved = self._save(SETUP_STEP_NOTIFICATIONS, {}, instance, locked=(
+            'notification_flash_enabled', 'notification_flash_position', 'notification_flash_size',
+            'notification_flash_text_size', 'notification_flash_timeout_ms', 'notification_flash_max_visible',
+            'notification_drawer_enabled', 'notification_badge_enabled', 'notification_bridge_enabled',
+            'notification_auto_crud_enabled', 'notification_auto_create', 'notification_auto_update',
+            'notification_auto_delete',
+        ))
 
         stored = saved.notification_config
         self.assertFalse(stored['enabled'])
+        self.assertTrue(stored['flash']['enabled'])
+        self.assertEqual(stored['automatic']['update'], 'off')
+        self.assertEqual(stored['drawer']['preview_limit'], 12)
+        self.assertEqual(stored['retention']['default_expiry_days'], 90)
         self.assertEqual(stored['flash']['position'], 'bottom_end')
         self.assertEqual(stored['flash']['timeout_ms'], 9000)
         self.assertEqual(stored['flash']['max_visible'], 7)
         self.assertFalse(stored['drawer']['badge_enabled'])
         self.assertTrue(stored['bridge']['django_messages_enabled'])
         self.assertFalse(stored['automatic']['create'])
+
+    def test_saving_notifications_keeps_the_values_without_a_control(self):
+        instance = SystemSettings(is_configured=True, notification_config={
+            'enabled': True, 'drawer': {'preview_limit': 12}, 'retention': {'default_expiry_days': 90},
+        })
+
+        stored = self._save(SETUP_STEP_NOTIFICATIONS, {'notifications_enabled': 'on'}, instance).notification_config
+
+        self.assertEqual(stored['drawer']['preview_limit'], 12)
+        self.assertEqual(stored['retention']['default_expiry_days'], 90)
+        self.assertFalse(stored['flash']['enabled'])
+
+    def test_turning_the_public_page_off_keeps_its_options(self):
+        public = {
+            'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
+            'meta_description': 'About us', 'show_titlebar': True, 'show_sidebar': True,
+        }
+        instance = SystemSettings(is_configured=True, homepage_config={'default_url': '/', 'public': dict(public)})
+
+        saved = self._save(SETUP_STEP_HOMEPAGE, {}, instance, locked=(
+            'public_root_split_enabled', 'public_root_url', 'public_root_url_discovered', 'public_root_theme',
+            'public_root_title', 'public_root_meta_description', 'show_titlebar_on_public', 'show_sidebar_on_public',
+        ))
+
+        self.assertEqual(saved.homepage_config['public'], {**public, 'enabled': False})
+
+    def test_turning_the_sidebar_off_keeps_its_accent_edge_and_audience(self):
+        config = {'enabled': True, 'accent_edge': True, 'audience': 'staff'}
+        instance = SystemSettings(is_configured=True, sidebar_config=config)
+
+        saved = self._save(SETUP_STEP_SIDEBAR, {'sidebar_config': json.dumps({**config, 'enabled': False})}, instance,
+                           locked=('sidebar_accent_edge', 'sidebar_audience'))
+
+        self.assertFalse(saved.sidebar_config['enabled'])
+        self.assertTrue(saved.sidebar_config['accent_edge'])
+        self.assertEqual(saved.sidebar_config['audience'], 'staff')
+
+    def test_a_toolbar_without_tools_stays_switched_on(self):
+        config = {'enabled': True, 'show_toolbar': True, 'enable_reorder': False, 'allow_user_density': False,
+                  'show_sections_manager': False}
+        instance = SystemSettings(is_configured=True, sidebar_config=config, theme_config={'allow_user_theme_override': False})
+
+        saved = self._save(SETUP_STEP_SIDEBAR, {'sidebar_enabled': 'on', 'sidebar_config': json.dumps(config)}, instance,
+                           locked=('sidebar_enable_toolbar',))
+
+        self.assertTrue(saved.sidebar_config['show_toolbar'])
+
+    def test_another_sign_in_style_keeps_the_welcome_text(self):
+        instance = SystemSettings(is_configured=True, login_config={'style': 'fullpage', 'hero_message': {'en': 'Hello'}})
+
+        saved = self._save(SETUP_STEP_LOGIN, {'login_style': 'split'}, instance,
+                           locked=('login_hero_message_en', 'login_hero_message_ar'))
+
+        self.assertEqual(saved.login_config['style'], 'split')
+        self.assertEqual(saved.login_config['hero_message']['en'], 'Hello')
+
+    def test_required_agreement_kept_while_sign_up_is_off_does_not_refuse_the_save(self):
+        instance = SystemSettings(is_configured=True, registration_config={'registration_require_consent': True})
+
+        saved = self._save(SETUP_STEP_SECURITY, {}, instance, locked=('registration_require_consent',))
+
+        self.assertTrue(saved.registration_config['registration_require_consent'])
 
     def test_turning_notifications_back_on_still_reads_the_posted_values(self):
         # The preservation branch must not swallow a real edit.
@@ -329,7 +408,7 @@ class DisabledReasonTooltipTests(SimpleTestCase):
 
 
 class LockedControlsAfterRefusalTests(TestCase):
-    """A refused save shows stored values, not blanks, for controls the page had locked."""
+    """A refused or accepted save keeps stored values, not blanks, for controls the page had locked."""
 
     def setUp(self):
         for target in ('dlux.forms.weather.weather_offered', 'dlux.ocr.engine_installed'):
@@ -373,14 +452,20 @@ class LockedControlsAfterRefusalTests(TestCase):
         self.assertEqual(form['ocr_threads'].value(), '9')
         self.assertEqual(form.locked_fields, frozenset())
 
-    def test_the_list_never_changes_what_is_saved(self):
-        record = SystemSettings.load()
-        form = SystemSettingsForm(
-            data={**_BASE_DATA, 'ocr_enabled': '', 'dlux_locked_fields': 'entry_clipboard_enabled'}, instance=record,
-            request=RequestFactory().get(f'/?step={SETUP_STEP_EXTRAS}'),
-        )
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertFalse(form.cleaned_data['entry_clipboard_enabled'])
+    def test_only_a_locked_control_keeps_its_stored_value_on_save(self):
+        for locked, posted, kept in (('entry_clipboard_enabled', {}, True), ('', {}, False),
+                                     ('entry_clipboard_enabled', {'entry_clipboard_enabled': ''}, False)):
+            record = SystemSettings.load()
+            record.extra_config = {**record.extra_config, 'entry_clipboard': {'enabled': True}}
+            record.save()
+            form = SystemSettingsForm(
+                data={**_BASE_DATA, 'dlux_locked_fields': locked, **posted}, instance=record,
+                request=RequestFactory().get(f'/?step={SETUP_STEP_EXTRAS}'),
+            )
+            with self.subTest(locked=locked, posted=posted):
+                self.assertTrue(form.initial['entry_clipboard_enabled'])
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.cleaned_data['entry_clipboard_enabled'], kept)
 
     def test_only_a_refused_form_may_take_the_tab_copy_back(self):
         # setup/js/state.js restores what was typed onto this marker and nothing else.

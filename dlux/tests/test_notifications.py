@@ -68,6 +68,14 @@ class NotificationPipelineTests(TestCase):
         user.user_permissions.add(permission)
         return user
 
+    def test_email_is_the_default_only_while_its_channel_is_on(self):
+        from dlux.notifications import NotificationEvent, _base_delivery
+
+        for enabled in (True, False):
+            config = {'email': {'enabled': enabled, 'default': True}}
+            with self.subTest(enabled=enabled):
+                self.assertIs(_base_delivery(NotificationEvent(message='x'), config)['email'], enabled)
+
     def test_notify_success_creates_inbox_state_and_flash(self):
         request = self._request()
 

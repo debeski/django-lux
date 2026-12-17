@@ -186,19 +186,6 @@ from ._shared import FONT_CHOICES, THEME_CHOICES, _LEGACY_HOME_URL, _json_dump, 
 from .builders import EMAIL_DEPENDENT_SETTING_FIELDS, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
 
 
-def _system_settings_sidebar_tools_available(cleaned_data):
-    allowed_themes = cleaned_data.get('allowed_themes') or []
-    theme_picker_enabled = bool(cleaned_data.get('allow_user_theme_override', True)) and len(allowed_themes) > 1
-    density_picker_enabled = bool(cleaned_data.get('sidebar_allow_user_density', True))
-    reorder_enabled = bool(cleaned_data.get('sidebar_enable_reorder', True))
-    sections_manager_enabled = bool(
-        cleaned_data.get('sidebar_show_sections_manager', True) and has_section_models()
-    )
-    return bool(theme_picker_enabled or density_picker_enabled or reorder_enabled or sections_manager_enabled)
-
-
-
-
 from .system_settings_groups.email import EMAIL_CONNECTION_FIELDS, pack_email_config
 from .signin import FIELDS as SIGNIN_FIELDS
 from .system_settings_groups import (
@@ -4383,6 +4370,8 @@ class SystemSettingsForm(
         """
         if not registration_config.get('registration_require_consent'):
             return
+        if 'registration_require_consent' in self.locked_fields:
+            return
         if getattr(self, 'single_step_mode', False) and self.single_step_index != SETUP_STEP_SECURITY:
             return
         if any((
@@ -4451,8 +4440,6 @@ class SystemSettingsForm(
         cleaned['layout_config'] = layout_config
         cleaned.update(layout_config)
         public_root_config = self._schema_group_from_cleaned('public_root_config')
-        if not public_root_config.get('public_root', False):
-            public_root_config['public_root_split_enabled'] = False
         cleaned['public_root_config'] = public_root_config
         cleaned.update(public_root_config)
         cleaned['homepage_config'] = normalize_homepage_config({
@@ -4493,9 +4480,6 @@ class SystemSettingsForm(
                 sidebar['collapse_mode'] = cleaned.get('sidebar_collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
                 sidebar['audience'] = cleaned.get('sidebar_audience') or SIDEBAR_AUDIENCE_EVERYONE
                 sidebar['toggle_icon'] = cleaned.get('sidebar_toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON)
-            if sidebar['enabled'] and not _system_settings_sidebar_tools_available(cleaned):
-                sidebar['show_toolbar'] = False
-                cleaned['sidebar_enable_toolbar'] = False
             sidebar = normalize_sidebar_behavior(sidebar)
             cleaned['sidebar_config'] = sidebar
             cleaned['sidebar_enabled'] = bool(sidebar.get('enabled', True))
@@ -4671,15 +4655,6 @@ class SystemSettingsForm(
             'notification_auto_delete',
         )
         notification_fields_posted = any(field_name in self.data for field_name in notification_split_fields)
-        # Turning the master toggle off disables the dependent controls, so they
-        # stop posting. Rebuilding the group from them would read every absent
-        # field as its default and wipe the configuration the admin is only
-        # switching off — keep the stored group and flip `enabled` instead.
-        notifications_master_off = (
-            self.is_bound
-            and 'notifications_enabled' in self.data
-            and not cleaned.get('notifications_enabled', True)
-        )
         if (
             self.is_bound
             and self.mode != 'setup'
@@ -4690,15 +4665,14 @@ class SystemSettingsForm(
             cleaned['notification_config'] = normalize_notification_config(
                 getattr(self.instance, 'notification_config', None) or cleaned.get('notification_config')
             )
-        elif notifications_master_off:
-            stored = normalize_notification_config(
-                getattr(self.instance, 'notification_config', None) or cleaned.get('notification_config')
-            )
-            stored['enabled'] = False
-            cleaned['notification_config'] = normalize_notification_config(stored)
         else:
-            notification_email_enabled = bool(cleaned.get('notification_email_enabled', False))
+            # Not every stored key has a control; those follow the import or the row.
+            base = normalize_notification_config(
+                self._imported_settings.get('notification_config')
+                or getattr(self.instance, 'notification_config', None)
+            )
             cleaned['notification_config'] = normalize_notification_config({
+                **base,
                 'enabled': bool(cleaned.get('notifications_enabled', True)),
                 'flash': {
                     'enabled': bool(cleaned.get('notification_flash_enabled', True)),
@@ -4709,6 +4683,7 @@ class SystemSettingsForm(
                     'max_visible': cleaned.get('notification_flash_max_visible') if cleaned.get('notification_flash_max_visible') is not None else 3,
                 },
                 'drawer': {
+                    **base['drawer'],
                     'enabled': bool(cleaned.get('notification_drawer_enabled', True)),
                     'badge_enabled': bool(cleaned.get('notification_badge_enabled', True)),
                 },
@@ -4716,17 +4691,15 @@ class SystemSettingsForm(
                     'django_messages_enabled': bool(cleaned.get('notification_bridge_enabled', False)),
                 },
                 'email': {
-                    'enabled': notification_email_enabled,
-                    'default': bool(notification_email_enabled and cleaned.get('notification_email_default', False)),
+                    'enabled': bool(cleaned.get('notification_email_enabled', False)),
+                    'default': bool(cleaned.get('notification_email_default', False)),
                 },
                 'automatic': {
+                    **base['automatic'],
                     'scoped_model_crud': bool(cleaned.get('notification_auto_crud_enabled', True)),
                     'create': bool(cleaned.get('notification_auto_create', True)),
                     'update': cleaned.get('notification_auto_update') or 'summary',
                     'delete': bool(cleaned.get('notification_auto_delete', True)),
-                    'actor_flash_actions': (self.instance.notification_config or {}).get('automatic', {}).get('actor_flash_actions', ['create', 'delete', 'error']),
-                    'watchable': (self.instance.notification_config or {}).get('automatic', {}).get('watchable', True),
-                    'include_actor': (self.instance.notification_config or {}).get('automatic', {}).get('include_actor', False),
                 },
             })
         if cleaned.get('registration_activation_mode') not in REGISTRATION_ACTIVATION_VALUES:

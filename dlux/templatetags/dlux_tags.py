@@ -86,7 +86,7 @@ def dlux_public_shell(context):
         'font': resolve_font_slug(
             normalize_allowed_fonts(config.get('allowed_fonts')), config.get('default_fonts'), language,
         ),
-        'home_url': public['url'] if public['separate_url'] and public['url'] else '/',
+        'home_url': public['url'] if public['enabled'] and public['separate_url'] and public['url'] else '/',
     }
 
 

@@ -135,11 +135,17 @@ LOCKED_FIELDS_KEY = 'dlux_locked_fields'
 
 
 class SettingsBoundField(forms.BoundField):
-    """Shows the stored value for a control the page had locked.
+    """Keeps the stored value of a control the page had locked.
 
-    A locked control is never posted, so a refused save would show it blank, and
-    turning its switch on afterwards would store the blank.
+    A locked control is never posted. Read as blank, saving a step with its
+    switch off would clear everything the switch had greyed out.
     """
+
+    @property
+    def data(self):
+        if self.name in self.form.locked_fields:
+            return self.initial
+        return super().data
 
     def value(self):
         if self.name in self.form.locked_fields:

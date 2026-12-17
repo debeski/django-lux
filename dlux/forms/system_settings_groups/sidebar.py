@@ -153,6 +153,7 @@ class SidebarCleanMixin:
             'allow_user_density': parsed.get('allow_user_density', True),
             'collapse_mode': parsed.get('collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE),
             'toggle_icon': parsed.get('toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON),
+            'audience': parsed.get('audience'),
         }, allow_system_items=True)
 
     def clean_sidebar_density(self):
