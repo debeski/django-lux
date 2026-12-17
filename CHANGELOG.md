@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.7
+
+- **Stable 1.18.7, Closed Menus, Profile Photos And Phones**: Promote the published and accepted 1.18.7b1. The closed menu under the titlebar no longer takes clicks: a click on the empty-looking spot beside it could press Logout, search or notifications. Profile photos are stored upright and without their location, and Clear file removes them; a photo stored earlier stays as it is until it is uploaded again. On a phone, fields no longer make an iPhone zoom in, empty tables show their whole message, the Options tabs keep their names, a whole column header sorts and the end of a page no longer sits under the address bar. The user menu opens from the keyboard and the Tab key skips closed menus. The Email status line follows a test email. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.
+
 ## v1.18.7b1
 
 - **Closed Titlebar Rail Took Clicks**: the rail that holds the grouped titlebar actions was only see-through while closed, so it lay over the page under the titlebar, up to 370 x 99 px on a phone and 622 x 59 px on a desktop, and a click on that empty-looking spot pressed the action below it: search, notifications or, with the **Titlebar Actions** style, **Logout**. It is hidden while closed. Since 1.8.8, on phones in every project and on a desktop where the actions are grouped.
