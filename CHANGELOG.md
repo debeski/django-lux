@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **OCR Server Tests Wait For Their Slot**: two tests in `test_ocr_http` sent a request before the server had freed the slot of the one before; one of them got a 503 on a slow runner. They call `settle()` first, like the others.
+
 ## v1.18.4b2
 
 - **Mail Switches Locked Again After A Passed Test**: Email 2FA, Forgot password, public registration and notification email open once a test email succeeds, yet saving the Email step right after the test locked them again. The password box still held the password; saving encrypted it anew, and the new ciphertext counted as a changed connection. `pack_email_config` keeps the stored ciphertext when the typed password is the stored one.
