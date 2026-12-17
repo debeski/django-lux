@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.5
+
+- **Stable 1.18.5, Fixes To System Settings**: Promote the published and accepted 1.18.5b2, which carries both betas. Options greyed out by their switch keep their values when a step is saved, and a sidebar for staff only no longer comes back for everyone (b2); values that an earlier save cleared have to be set once more. All 19 steps are aligned and in the same order, in Options and in the setup wizard, and the Ribbon and Tables editors, the status lines and the close button are readable in the dark themes (b1). Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.
+
 ## v1.18.5b2
 
 - **Greyed-Out Settings Keep Their Values**: an option greyed out by its switch was cleared when the step was saved, because a browser does not send a disabled control and the server read that as off or empty. Turning a feature off and on again lost what was set up under it: the public page's address, theme, title, description and bars; every notification channel, its position and size; the lockout limits, the minimum password length and the idle timeout; the sign-up method and approval; the sidebar's audience and accent edge; the login page's welcome text; search in records; the logo's treatment. `SettingsBoundField.data` answers with the stored value for each name in `dlux_locked_fields`, so saving a step with its switch off changes the switch alone. Values cleared by an earlier save are not brought back; set them once more.

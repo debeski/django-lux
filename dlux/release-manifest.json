@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.18.5b2",
+  "version": "1.18.5",
   "display": {
     "summary": "Fixes to System Settings. Options greyed out by their switch keep their values when the step is saved; before, switching a feature off and on again cleared what was set up under it, and a sidebar for staff only came back for everyone. Values already cleared have to be set once more. All 19 steps, in Options and in the setup wizard, have even gaps, level switches and full lines, in the same order; in Email the port no longer drops below its host. In the dark themes the Ribbon and Tables editors can be read, the switch rows lose their band, the status lines of OCR, sign-in and Email are readable, and the close button of a window can be seen. A sender with a name shows its brackets correctly in Arabic. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
@@ -13,7 +13,7 @@
       "Includes the security fixes of 1.18.4; install it soon on a deployment older than that.",
       "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.5b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.5"
   },
   "requires": {
     "updater_schema": ">=1",
