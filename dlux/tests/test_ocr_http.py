@@ -132,6 +132,7 @@ class OCRHTTPTests(TestCase):
     def test_partial_and_stalled_uploads_release_the_worker(self):
         headers = b'POST /v1/ocr HTTP/1.1\r\nHost: ocr\r\nContent-Length: 100\r\n\r\n'
         self.assertEqual(self.raw(headers + b'%PDF-', eof=True)[0], 400)
+        self.settle()
         self.assertEqual(self.raw(headers + b'%PDF-')[0], 408)
         self.settle()
         self.assertEqual(self.request()[0], 200)
@@ -227,4 +228,5 @@ class OCRHTTPTests(TestCase):
         self.assertTrue(set(results) <= {200, 503, 'closed'}, results)
         self.assertIn(200, results)
         self.assertEqual(self.engine.peak, 1)
+        self.settle()
         self.assertEqual(self.request()[0], 200)
