@@ -14,6 +14,11 @@ This file owns the release history for `django-lux`.
 - **Empty Tables On A Phone**: "No records found" was centred on the whole width of a wide table, so a phone showed part of it or none. It stays in the part that shows, also while the table is scrolled sideways.
 - **Options Tabs On A Phone**: below 640 px the tabs were icons without a name, for screen readers too. They keep their labels in one row that slides, with the open tab in view. The arrow keys walk all the tabs, in the reading direction; they stopped after the first.
 - **Sort Links On Touch Screens**: the whole header cell sorts, instead of the 22 px high text.
+- **Profile Photos Are Upright**: a photo taken with the phone held upright was stored sideways, because the resize dropped the orientation note without turning the picture. `Profile.save()` now redraws it through `dlux.utils.images.redraw_picture()`, which also takes iPhone HDR photos (MPO), keeps transparency, black until now, and keeps the colour profile.
+- **WebP Profile Photos Keep No Hidden Data**: a `.webp` upload skipped the resize, so it was stored at full size with its GPS position and camera data. Every new photo is redrawn. A photo stored earlier stays as it is; upload it again to clean it.
+- **Clear File Removes The Profile Photo**: the button in the profile dialog changed nothing on save. The file itself stays on disk, as replaced files do.
+- **A Missing Photo File No Longer Blocks The Profile**: saving any profile change raised `FileNotFoundError` when the stored photo was not on disk, for example after a restore without media.
+- **Unreadable Photos Are Named**: the profile dialog refuses a picture that cannot be read, or a PNG or WebP above 50 million pixels, in the user's language; the message was English only, and a picture that failed later was stored as it came.
 
 ## v1.18.6
 
