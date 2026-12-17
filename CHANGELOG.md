@@ -6,6 +6,14 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **System Settings Steps Aligned**: every step, in Options and in the setup wizard, keeps even gaps, level controls and full lines. In Email, the port dropped below its host and left half of both lines empty: the columns of a panel are always halves now, so host and port, user and password, and sender and recipients share a line, and STARTTLS, SSL and the certificate check are ordinary switches. Settings on one line are equally tall, so their controls stay level when one description is longer; a number or a list beside a text field puts its label above, like the text field.
+- **Order Within A Step**: switches, choices, fields, then editors, also in Languages, Themes & Fonts, Titlebar, Sidebar, Homepage, Login Page, Notifications and OCR. The switches of one list share one row, so none is left alone in the middle. Google and Apple sign-in follow each other instead of leaving half of the panel empty, and the policy texts follow the order of their links. Fields, stored settings and saving are unchanged.
+- **Navbar Editor On A Phone**: it was 201 px wider than its panel, because a later rule undid its one-column layout; a long OCR choice was cut off the same way.
+- **`dlux-settings-block`**: new class for an editor, a notice or a button inside a settings panel; it keeps the distance the rows keep. Profile and Logging use the ordinary switch rows (`.dlux-profile-toggle` and `.dlux-profile-toggle-grid` are gone; no consumer used them).
+- **Settings Alignment Test**: `tests-e2e/settings_alignment.test.mjs` opens every step in both languages at three widths, clicks through the choices that show or lock fields, and measures the drawn form (`settings_layout_audit.mjs`).
+
 ## v1.18.4
 
 - **Stable 1.18.4, A Security Release**: Promote the published and accepted 1.18.4b2, which carries both betas. Staff can no longer raise their own rights through the generic record editor, and changing your own email or password needs your current password (b1); install it soon on every deployment that has staff accounts, then look through the user list for superusers you do not recognise. Sign in with Google and Apple finishes again (b1). Email 2FA, Forgot password, registration and notification email stay open after a passed test email, the sign-in card holds every option, and the settings cards of the bright themes are white glass (b2). A site whose switches had locked again needs one test email and **Save**. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.

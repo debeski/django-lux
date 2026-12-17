@@ -1337,7 +1337,7 @@ class SystemSettingsForm(
         self.fields['allow_user_home_url'].label = s.get('profile_allow_user_home_url', 'Allow users to set their landing page')
         self.fields['allow_user_home_url'].help_text = s.get(
             'help_sys_allow_user_home_url',
-            'Let each user choose their own landing page (from Options) instead of always using the system Home URL above.',
+            'Let each user choose their own landing page (from Options) instead of always using the system Home URL.',
         )
         self.fields['allowed_fonts'].label = s.get('form_sys_allowed_fonts', 'Allowed fonts')
         self.fields['allowed_fonts'].help_text = s.get(
@@ -2443,7 +2443,7 @@ class SystemSettingsForm(
         self.fields['registration_require_consent'].label = s.get('form_sys_registration_require_consent', 'Require agreement to sign up')
         self.fields['registration_require_consent'].help_text = s.get(
             'help_sys_registration_require_consent',
-            'Show a required "I agree to the Terms & Privacy Policy" checkbox on the public sign-up form. Set the policy links above.',
+            'Show a required "I agree to the Terms & Privacy Policy" checkbox on the public sign-up form. Set the policy links under Privacy & Consent.',
         )
         self.fields['registration_policy_version'].label = s.get('form_sys_registration_policy_version', 'Policy version')
         self.fields['registration_policy_version'].help_text = s.get(
@@ -5013,9 +5013,12 @@ class SystemSettingsForm(
             return []
         return [
             HTML(f"<h6 class='fw-bold my-3'>{strings.get('pdf_options_title', 'PDF tools')}</h6>"),
-            HTML(f"<p class='form-text mt-0'>{strings.get('pdf_options_description', 'Disable tools without removing documents or file history.')}</p>"),
-            build_settings_toggle_field(self, 'pdf_editing_enabled', css_class='col-12'),
-            build_settings_toggle_field(self, 'pdf_history_enabled', css_class='col-12'),
+            HTML(f"<p class='small text-muted mb-3'>{strings.get('pdf_options_description', 'Disable tools without removing documents or file history.')}</p>"),
+            Row(
+                build_settings_toggle_field(self, 'pdf_editing_enabled', css_class='col-12 col-lg-6'),
+                build_settings_toggle_field(self, 'pdf_history_enabled', css_class='col-12 col-lg-6'),
+                css_class='g-3 mb-3',
+            ),
             Row(
                 Div(Field('pdf_max_pages', css_class='form-control'), css_class='col-12 col-lg-6'),
                 Div(Field('pdf_max_source_mb', css_class='form-control'), css_class='col-12 col-lg-6'),

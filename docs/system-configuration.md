@@ -198,11 +198,13 @@ representation; their Preview is disabled with an explanatory tooltip.
 
 The Email step is grouped as:
 
-- **Delivery Path** — the hop (Internal SMTP relay or Direct SMTP) and where the
-  provider settings come from (Entered here or Environment);
-- **Provider Server** — provider preset, STARTTLS/SSL, certificate check (Internal
-  SMTP relay only), host, port, credentials (Entered here only);
-- **Sender & Alerts** — default from address, failure recipients.
+- **Email Delivery** — the main switch, the delivery path (Internal SMTP relay or
+  Direct SMTP), where the provider settings come from (Entered here or
+  Environment), and the provider preset (Entered here only);
+- **Provider Server** — STARTTLS/SSL, certificate check (Internal SMTP relay
+  only), host, port, credentials (Entered here only), and the timeout;
+- **Sender & Alerts** — default from address, failure recipients, then the
+  service status with **Apply email settings**, and the test email.
 
 The sender accepts one email address, optionally with a display name, for example
 `Debeski <info@debeski.ly>`.

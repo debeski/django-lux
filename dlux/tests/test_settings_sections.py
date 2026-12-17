@@ -185,6 +185,92 @@ class RenderedStepsTests(TestCase):
         self.assertNotIn("<hr class='my-4'>", render_crispy_form(self.form))
 
 
+class StepOrderTests(TestCase):
+    """Switches, then choices, then fields, then editors; what belongs together shares a line.
+
+    tests-e2e/settings_alignment.test.mjs measures the drawn result.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        form = SystemSettingsForm(instance=SystemSettings(is_configured=False), mode='setup')
+        cls.html = render_crispy_form(form)
+
+    def assertOrder(self, *markers):
+        places = []
+        for marker in markers:
+            needle = marker if marker.startswith('data-') else f'name="{marker}"'
+            place = self.html.find(needle)
+            if place < 0:
+                place = self.html.find(needle.replace('"', "'"))
+            self.assertGreaterEqual(place, 0, marker)
+            places.append(place)
+        self.assertEqual(places, sorted(places), markers)
+
+    def assertSameRow(self, *names):
+        """Nothing but the settings themselves sits between these names: no new row opens."""
+        start = re.search(rf'name=["\']{names[0]}["\']', self.html).start()
+        end = re.search(rf'name=["\']{names[-1]}["\']', self.html).start()
+        self.assertLess(start, end, names)
+        self.assertNotIn(ROWS_CLASS, self.html[start:end], names)
+
+    def test_related_fields_share_a_row(self):
+        for names in (
+            ('email_config_use_tls', 'email_config_use_ssl', 'email_config_tls_verify'),
+            ('email_config_host', 'email_config_port'),
+            ('email_config_username', 'email_config_password'),
+            ('email_config_default_from_email', 'email_config_failure_recipients'),
+            ('signin_google_client_id', 'signin_google_client_secret'),
+            ('signin_apple_team_id', 'signin_apple_key_id'),
+            ('privacy_policy_url', 'terms_url', 'privacy_notice_text', 'registration_policy_version'),
+            ('home_url_discovered', 'home_url'),
+        ):
+            with self.subTest(names=names):
+                self.assertSameRow(*names)
+
+    def test_a_list_of_switches_is_one_row(self):
+        # Split over several rows, an odd switch is left alone on a line in the middle of the list.
+        for names in (
+            ('titlebar_show_title', 'titlebar_show_logo', 'titlebar_show_home_button',
+             'titlebar_show_language_switcher', 'titlebar_accent_edge'),
+            ('sidebar_enable_reorder', 'sidebar_enable_toolbar', 'sidebar_show_sections_manager',
+             'sidebar_allow_user_density', 'sidebar_show_icons', 'sidebar_accent_edge',
+             'sidebar_show_notification_badges'),
+            ('notification_flash_enabled', 'notification_bridge_enabled', 'notification_email_enabled',
+             'notification_email_default', 'notification_auto_crud_enabled', 'notification_auto_delete'),
+            ('table_accent_edges', 'sticky_table_headers', 'zebra_striping', 'show_soft_deleted'),
+        ):
+            with self.subTest(names=names):
+                self.assertSameRow(*names)
+
+    def test_switches_come_before_choices_fields_and_editors(self):
+        for markers in (
+            ('allow_user_language_override', 'data-language-default'),
+            ('allow_user_theme_override', 'theme_picker_location', 'data-setup-theme-picker'),
+            ('allow_user_font_override', 'data-setup-font-picker'),
+            ('titlebar_accent_edge', 'titlebar_title_align', 'titlebar_logo_treatment',
+             'titlebar_user_hub_style', 'data-titlebar-actions-order'),
+            ('sidebar_show_notification_badges', 'sidebar_audience', 'sidebar_collapse_mode'),
+            ('allow_user_home_url', 'home_url_discovered', 'public_root', 'public_root_split_enabled',
+             'show_titlebar_on_public', 'public_root_theme', 'public_root_title'),
+            ('login_show_logo', 'login_style', 'login_logo_treatment', 'login_banner_color'),
+        ):
+            with self.subTest(markers=markers):
+                self.assertOrder(*markers)
+
+    def test_each_sign_in_provider_is_complete_before_the_next(self):
+        self.assertOrder(
+            'signin_google_enabled', 'signin_google_client_id', 'signin_google_client_secret',
+            'signin_apple_enabled', 'signin_apple_client_id', 'signin_apple_private_key',
+        )
+
+    def test_no_heading_repeats_the_label_under_it(self):
+        pairs = re.findall(
+            r"<h6[^>]*>(?:<span>)?([^<]+)(?:</span>.*?)?</h6>(?:(?!<h6).)*?form-label[^>]*>\s*([^<]+?)\s*<", self.html, re.S)
+        self.assertGreater(len(pairs), 10)
+        self.assertEqual([title for title, label in pairs if title.strip().lower() == label.strip().lower()], [])
+
+
 class ProjectSettingsTests(TestCase):
     def setUp(self):
         options.clear_registry()

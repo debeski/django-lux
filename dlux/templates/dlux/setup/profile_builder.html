@@ -2,9 +2,10 @@
 
   <h6 class="fw-bold my-3">{{ DLUX_STRINGS.profile_page_section|default:"Profile page" }}</h6>
 
-  <div class="dlux-profile-toggle-grid" data-profile-page-toggle-grid>
+  <div class="row dlux-settings-rows" data-profile-page-toggle-grid>
   {% for tile in page_toggles %}
-  <div class="dlux-settings-toggle-field dlux-profile-toggle d-flex justify-content-between align-items-start gap-3 p-3 border rounded">
+  <div class="col-12 col-lg-6">
+  <div class="dlux-settings-toggle-field d-flex justify-content-between align-items-start gap-3" data-dlux-settings-toggle-field="{{ tile.key }}">
     <div class="dlux-settings-toggle-field__content flex-grow-1">
       <div class="dlux-settings-toggle-field__label fw-semibold">{{ tile.label }}</div>
       {% if tile.help %}<div class="dlux-settings-toggle-field__help small text-muted mt-1">{{ tile.help }}</div>{% endif %}
@@ -14,10 +15,11 @@
              data-profile-key="{{ tile.key }}">
     </div>
   </div>
+  </div>
   {% endfor %}
   </div>
 
-  <div class="mb-3 mt-3">
+  <div id="div_id_profile_nudges">
     <label class="form-label fw-semibold" for="dlux-profile-nudges">{{ DLUX_STRINGS.profile_security_nudges|default:"Security nudges" }}</label>
     <select class="form-select" id="dlux-profile-nudges" data-profile-nudges aria-describedby="dlux-profile-nudges-help">
       {% for opt in nudge_options %}
@@ -27,11 +29,9 @@
     <div class="form-text" id="dlux-profile-nudges-help">{{ nudges_help }}</div>
   </div>
 
-  <hr class="my-4">
-
   <h6 class="fw-bold my-3">{{ DLUX_STRINGS.initial_user_setup_section|default:"Initial User Setup (first login)" }}</h6>
 
-  <div class="dlux-settings-toggle-field dlux-profile-toggle d-flex justify-content-between align-items-start gap-3 p-3 border rounded mb-2">
+  <div class="dlux-settings-toggle-field d-flex justify-content-between align-items-start gap-3" data-dlux-settings-toggle-field="onboarding_enabled">
     <div class="dlux-settings-toggle-field__content flex-grow-1">
       <div class="dlux-settings-toggle-field__label fw-semibold">{{ DLUX_STRINGS.profile_onboarding_enabled|default:"Show the first-login setup modal" }}</div>
       <div class="dlux-settings-toggle-field__help small text-muted mt-1">{{ DLUX_STRINGS.profile_onboarding_help|default:"New users pick their preferences on first login instead of digging into Options." }}</div>
@@ -41,8 +41,8 @@
     </div>
   </div>
 
-  <div data-profile-onboarding-dependent class="dlux-profile-onboarding-group p-3 border rounded mt-3">
-    <p class="text-muted small mb-3">{{ DLUX_STRINGS.profile_onboarding_offers|default:"Preferences the modal offers:" }}</p>
+  <div data-profile-onboarding-dependent class="dlux-profile-onboarding-group dlux-settings-block p-3 border rounded">
+    <p class="text-muted small mb-2">{{ DLUX_STRINGS.profile_onboarding_offers|default:"Preferences the modal offers:" }}</p>
     <div class="dlux-profile-onboarding-options" data-profile-onboarding-options>
     {% for tile in onboarding_toggles %}
     <div class="dlux-settings-toggle-field__control form-switch dlux-log-switch dlux-profile-onboarding-option">

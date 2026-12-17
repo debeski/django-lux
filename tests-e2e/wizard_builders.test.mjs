@@ -111,7 +111,7 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
-  test('profile page toggles share one responsive row', async () => {
+  test('profile page toggles pair up like every other switch', async () => {
     const { ctx, page, errors } = await wizard();
     try {
       await stepContaining(page, '[data-profile-page-toggle-grid]');
@@ -124,7 +124,8 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
         };
       });
       assert.equal(desktop.count, 3);
-      assert.equal(new Set(desktop.tops).size, 1, 'the three profile toggles are not on one desktop row');
+      assert.equal(desktop.tops[0], desktop.tops[1], 'the first two profile toggles share a line');
+      assert.ok(desktop.tops[2] > desktop.tops[1], 'the third one has the next line to itself');
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(200);

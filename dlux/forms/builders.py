@@ -229,8 +229,9 @@ def build_email_test_control(form, send_url, button_label, strings=None):
             f"{conditional_escape(button_label)}</button>"
             f"</div>"
             f"{help_html}"
+            f"<div class='small mt-2' data-email-send-test-result aria-live='polite'></div>"
         ),
-        css_class='col-12',
+        css_class='dlux-settings-block',
     )
 
 
@@ -341,7 +342,7 @@ def build_email_effective_panel(effective, strings, *, panel, relay_checks_certi
             + "</div>"
         )
     return (
-        f"<div class='dlux-email-effective border rounded-3 p-3 mb-3' data-email-env-panel='{panel}'>"
+        f"<div class='dlux-email-effective dlux-settings-block border rounded-3 p-3 mb-3' data-email-env-panel='{panel}'>"
         f"<div class='fw-semibold mb-1'><i class='bi bi-file-earmark-lock me-1' aria-hidden='true'></i>"
         f"{conditional_escape(title)}</div>"
         f"<p class='small text-muted mb-2'>{conditional_escape(source)}</p>"
@@ -367,11 +368,15 @@ def build_email_toggle_field(form, field_name, css_class=None, attrs=None, fill=
         f"<div class='dlux-email-toggle-field border rounded bg-light px-3 py-2 {fill}' "
         f"data-dlux-email-toggle-field='{conditional_escape(field_name)}'>"
         f"<div class='dlux-email-toggle-field__row d-flex align-items-center justify-content-between gap-3'>"
+        f"<div class='dlux-email-toggle-field__content flex-grow-1'>"
         f"<div class='dlux-email-toggle-field__label fw-semibold'>{label}</div>"
+        f"{help_html}"
+        f"</div>"
+        f"<div class='dlux-settings-toggle-field__control form-switch align-self-center'>"
         f"<input class='form-check-input dlux-email-toggle-field__input' type='checkbox' id='{conditional_escape(bound_field.auto_id)}' "
         f"name='{conditional_escape(bound_field.html_name)}' aria-label='{label}'{checked_attr}{disabled_attr}>"
         f"</div>"
-        f"{help_html}"
+        f"</div>"
         f"</div>"
     )
     if css_class:
@@ -443,7 +448,7 @@ def build_titlebar_actions_order_builder(order, strings, *, visible=True):
         )
     )
     return mark_safe(
-        f"<div class='dlux-titlebar-actions-order-builder border rounded bg-light p-3 mb-3{hidden_class}' "
+        f"<div class='dlux-titlebar-actions-order-builder dlux-settings-block border rounded bg-light p-3 mb-3{hidden_class}' "
         "data-titlebar-actions-order-builder>"
         "<div class='d-flex align-items-start justify-content-between gap-3 mb-2'>"
         f"<div><div class='fw-semibold'>{title}</div><div class='small text-muted'>{help_text}</div></div>"

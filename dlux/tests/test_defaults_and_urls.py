@@ -2568,8 +2568,8 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
 
         # Environment storage: no provider inputs, the relay's read-only panel instead.
         self.assertIn("class='dlux-email-provider-fields d-none'", html)
-        self.assertIn("class='dlux-email-effective border rounded-3 p-3 mb-3' data-email-env-panel='relay'", html)
-        self.assertIn("class='dlux-email-effective d-none border rounded-3 p-3 mb-3' data-email-env-panel='direct'", html)
+        self.assertIn("class='dlux-email-effective dlux-settings-block border rounded-3 p-3 mb-3' data-email-env-panel='relay'", html)
+        self.assertIn("class='dlux-email-effective d-none dlux-settings-block border rounded-3 p-3 mb-3' data-email-env-panel='direct'", html)
 
     @override_settings(
         DEFAULT_FROM_EMAIL='deployer@example.com',
@@ -3804,13 +3804,12 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertIn('var(--dlux-table-header-surface', rule)
         self.assertIn('var(--table-row, #fff) !important;', rule)
 
-    def test_profile_page_toggles_share_dynamic_grid(self):
+    def test_profile_page_toggles_are_ordinary_setting_rows(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / 'templates' / 'dlux' / 'setup' / 'profile_builder.html').read_text(encoding='utf-8')
-        css = (root / 'static' / 'dlux' / 'setup' / 'css' / 'main.css').read_text(encoding='utf-8')
 
-        self.assertIn('class="dlux-profile-toggle-grid" data-profile-page-toggle-grid', template)
-        self.assertIn('grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));', css)
+        self.assertIn('class="row dlux-settings-rows" data-profile-page-toggle-grid', template)
+        self.assertIn('data-dlux-settings-toggle-field="{{ tile.key }}"', template)
 
     def test_profile_onboarding_options_use_horizontal_flex(self):
         root = Path(__file__).resolve().parents[1]

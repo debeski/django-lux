@@ -465,8 +465,12 @@ each switch, number, short list and choice selector of six options or fewer is
 a row, its label and description on the start side and its control on the end
 side, mirrored for right-to-left languages. The crispy `Row`s of the form show
 two settings per line on wide screens, and a setting left alone in its line
-takes the whole line. Text fields, text areas and larger selectors keep their
-label above the control. The same panel holds the tile in the first-run setup
+takes the whole line. The two columns are always halves, whatever `col-md-*`,
+`col-lg-*` or `col-xl-*` span a column asks for; only `12` takes the whole line.
+Text fields, text areas and larger selectors keep their label above the control,
+and so do a number and a short list that share a line with a text field. Put
+all switches of a list in one `Row`: split over several, an odd switch is left
+alone on a line in the middle of the list. The same panel holds the tile in the first-run setup
 step and in a [group tile](#grouping-several-settings-into-one-tile), where each
 registered form is a panel of its own.
 
@@ -499,6 +503,12 @@ class PointOfSaleSettingsForm(forms.Form):
             settings_section(_("Cash drawer"), Row(Div(Field("drawer_port"), css_class="col-12"))),
         )
 ```
+
+Anything in a panel that is not a setting row, such as an editor, a notice or a
+button with its help text, takes the class `dlux-settings-block` on its outer
+element. It then keeps the same distance to its neighbours as the rows do, and a
+`label.form-label` directly inside it reads like a setting's label. Leave `mt-*`
+and `mb-*` classes off it.
 
 ### Grouping several settings into one tile
 
