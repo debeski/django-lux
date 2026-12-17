@@ -288,12 +288,12 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'languages', 'Languages'),
-                        HTML(self.language_catalog_html),
                         Row(
                             Div(Field('default_language'), css_class='d-none'),
                             build_settings_toggle_field(self, 'allow_user_language_override', css_class='col-lg-12'),
                             css_class='mb-3',
                         ),
+                        HTML(self.language_catalog_html),
                         HTML(self.translation_matrix_html),
                         Field('languages'),
                         Field('translations_override'),
@@ -316,7 +316,6 @@ class LayoutMixin:
                             f"{s.get('email_delivery_settings_desc', 'Choose the delivery path first. Internal SMTP relay is the route for projects created with python -m dlux startproject: web and the task worker have no internet access, and the relay service connects to your provider. Then choose where the provider settings come from: entered here, or the deployment environment.')}"
                             f"</p>"
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_delivery_path_title', 'Delivery Path')}</h6>"),
                         Row(
                             Div(Field('email_config_transport'), css_class='col-12 col-lg-6'),
                             Div(Field('email_config_secret_storage'), css_class='col-12 col-lg-6'),
@@ -333,13 +332,13 @@ class LayoutMixin:
                         ),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('email_connection_settings_title', 'Provider Server')}</h6>"),
                         Row(
-                            build_email_toggle_field(self, 'email_config_use_tls', css_class='col-6 col-lg-3'),
-                            build_email_toggle_field(self, 'email_config_use_ssl', css_class='col-6 col-lg-3'),
+                            build_email_toggle_field(self, 'email_config_use_tls', css_class='col-12 col-lg-6'),
+                            build_email_toggle_field(self, 'email_config_use_ssl', css_class='col-12 col-lg-6'),
                             Div(
                                 build_email_toggle_field(self, 'email_config_tls_verify', fill='flex-grow-1'),
                                 HTML("<input type='hidden' name='email_config_tls_verify_shown' value='1'>"),
                                 _Prerendered(lambda: self._relay_certificate_warning_html(s)),
-                                css_class='col-12 col-lg-6 dlux-email-tls-verify-column' + (
+                                css_class='col-12 dlux-email-tls-verify-column' + (
                                     '' if (self.initial.get('email_config_transport') or 'direct') == 'relay'
                                     else ' d-none'
                                 ),
@@ -347,8 +346,8 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Row(
-                            Div(Field('email_config_host'), css_class='col-12 col-lg-8'),
-                            Div(Field('email_config_port'), css_class='col-6 col-lg-4'),
+                            Div(Field('email_config_host'), css_class='col-12 col-lg-6'),
+                            Div(Field('email_config_port'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
                         Row(
@@ -370,7 +369,8 @@ class LayoutMixin:
                         ),
                         Field('email_config'),
                         HTML(
-                            "<div class='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>"
+                            "<div class='dlux-settings-block'>"
+                            "<div class='d-flex flex-wrap align-items-center justify-content-between gap-2'>"
                             "<span class='dlux-email-status small text-muted'>"
                             f"<i class='bi bi-info-circle me-1'></i>{s.get('email_service_status_label', 'Email service')}: "
                             f"<span data-email-service-reason>{self._email_status_text(s)}</span></span>"
@@ -381,17 +381,14 @@ class LayoutMixin:
                             "aria-hidden='true' data-email-apply-spinner></span>"
                             f"{s.get('email_apply_button', 'Apply email settings')}</button>"
                             "</div>"
-                            "<div class='small mb-2' data-email-apply-result aria-live='polite'></div>"
+                            "<div class='small' data-email-apply-result aria-live='polite'></div>"
+                            "</div>"
                         ),
-                        Row(
-                            build_email_test_control(
-                                self, reverse('email_send_test'),
-                                s.get('email_send_test_button', 'Send test email'),
-                                strings=s,
-                            ),
-                            css_class='g-3',
+                        build_email_test_control(
+                            self, reverse('email_send_test'),
+                            s.get('email_send_test_button', 'Send test email'),
+                            strings=s,
                         ),
-                        HTML("<div class='small mt-2' data-email-send-test-result aria-live='polite'></div>"),
                         HTML("</div>"),
                         css_class=self._step_css_class(SETUP_STEP_EMAIL),
                     ),
@@ -545,7 +542,7 @@ class LayoutMixin:
                         Row(
                             Div(Field('privacy_policy_url'), css_class='col-lg-6'),
                             Div(Field('terms_url'), css_class='col-lg-6'),
-                            Div(Field('privacy_notice_text', dir='auto'), css_class='col-lg-12'),
+                            Div(Field('privacy_notice_text', dir='auto'), css_class='col-lg-6'),
                             Div(Field('registration_policy_version', dir='auto'), css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
@@ -566,21 +563,14 @@ class LayoutMixin:
                                 css_class='mb-3',
                             )
                             for policy_key, title_key, title_default in (
-                                ('terms_text', 'form_sys_terms_text', 'Terms text'),
                                 ('privacy_policy_text', 'form_sys_privacy_policy_text', 'Privacy policy text'),
+                                ('terms_text', 'form_sys_terms_text', 'Terms text'),
                             )
                         ],
                         css_class=self._step_css_class(SETUP_STEP_SECURITY),
                     ),
                     Div(
                         self._step_badge(s, 'appearance', 'Themes & Fonts'),
-                        Row(
-                            Div(
-                                HTML(self.theme_picker_html),
-                                Field('default_theme'),
-                                css_class='mb-3'
-                            ),
-                        ),
                         Row(
                             build_settings_toggle_field(self, 'allow_user_theme_override', css_class='col-12')
                         ),
@@ -597,10 +587,11 @@ class LayoutMixin:
                             ),
                             css_class='g-3 mb-3',
                         ),
+                        HTML(self.theme_picker_html),
+                        Field('default_theme'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('typography_settings_title', 'Typography Settings')}</h6>"),
+                        build_settings_toggle_field(self, 'allow_user_font_override', css_class='col-12'),
                         HTML(self.font_picker_html),
-                        # Field('allowed_fonts'),
-                        build_settings_toggle_field(self, 'allow_user_font_override', css_class='col-12 mt-2'),
                         HTML(self.language_fonts_editor_html),
                         Field('default_fonts'),
                         HTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('edges_settings_title', 'Surfaces & Edges')}</span>{self._preview_eye(s, 'sample_table')}</h6>"),
@@ -615,12 +606,9 @@ class LayoutMixin:
                         self._step_badge(s, 'titlebar', 'Titlebar'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('titlebar_settings_title', 'Titlebar Settings')}</h6>"),
                         Row(
-                            build_settings_toggle_field(self, 'titlebar_show_title', css_class='col-lg-4'),
-                            build_settings_toggle_field(self, 'titlebar_show_logo', css_class='col-lg-4'),
-                            build_settings_toggle_field(self, 'titlebar_show_home_button', css_class='col-lg-4'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
+                            build_settings_toggle_field(self, 'titlebar_show_title', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'titlebar_show_logo', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'titlebar_show_home_button', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'titlebar_show_language_switcher', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'titlebar_accent_edge', css_class='col-lg-6'),
                             css_class='g-3 mb-3',
@@ -633,27 +621,6 @@ class LayoutMixin:
                             Div(Field('titlebar_home_shape'), css_class='col-lg-6'),
                             Div(Field('titlebar_height'), css_class='col-lg-6'),
                         ),
-                        Row(
-                            Div(Field('titlebar_user_hub_style'), css_class='col-lg-12'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
-                            Div(
-                                Field('titlebar_actions_layout'),
-                                css_class=(
-                                    "col-lg-12 dlux-titlebar-actions-layout-dependent dlux-dependent-settings"
-                                    f"{'' if self.initial.get('titlebar_user_hub_style') == TITLEBAR_USER_HUB_STYLE_ACTIONS else ' is-disabled'}"
-                                ),
-                                aria_disabled=(
-                                    'false'
-                                    if self.initial.get('titlebar_user_hub_style') == TITLEBAR_USER_HUB_STYLE_ACTIONS
-                                    else 'true'
-                                ),
-                            ),
-                            css_class='g-3 mb-3',
-                        ),
-                        HTML(self.titlebar_actions_order_html),
-                        Field('titlebar_actions_order'),
                         Row(
                             Div(Field('titlebar_surface'), css_class='col-lg-12'),
                         ),
@@ -680,6 +647,27 @@ class LayoutMixin:
                             ),
                             css_class='g-3 mb-3',
                         ),
+                        Row(
+                            Div(Field('titlebar_user_hub_style'), css_class='col-lg-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
+                            Div(
+                                Field('titlebar_actions_layout'),
+                                css_class=(
+                                    "col-lg-12 dlux-titlebar-actions-layout-dependent dlux-dependent-settings"
+                                    f"{'' if self.initial.get('titlebar_user_hub_style') == TITLEBAR_USER_HUB_STYLE_ACTIONS else ' is-disabled'}"
+                                ),
+                                aria_disabled=(
+                                    'false'
+                                    if self.initial.get('titlebar_user_hub_style') == TITLEBAR_USER_HUB_STYLE_ACTIONS
+                                    else 'true'
+                                ),
+                            ),
+                            css_class='g-3 mb-3',
+                        ),
+                        HTML(self.titlebar_actions_order_html),
+                        Field('titlebar_actions_order'),
                         css_class=self._step_css_class(SETUP_STEP_TITLEBAR),
                     ),
                     Div(
@@ -689,7 +677,7 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         HTML(
-                            f"<div class='alert alert-warning small mb-3{' d-none' if self.initial.get('sidebar_enabled', True) else ''}' "
+                            f"<div class='alert alert-warning small dlux-settings-block{' d-none' if self.initial.get('sidebar_enabled', True) else ''}' "
                             f"data-sidebar-disabled-note>"
                             f"{s.get('sidebar_disabled_navigation_note', 'Disabling the sidebar can leave the app without built-in navigation. You will need to rely on dashboards and modals, or add your own back buttons and navigation entries in forms, lists, and dashboards. As of v2.2.0, Dynamic Sections Manager is only available through the sidebar, so add a dashboard button or custom entry if you need access. This warning will be updated if a built-in workaround is added later.')}"
                             f"</div>"
@@ -700,33 +688,24 @@ class LayoutMixin:
                             f"data-sections-manager-available=\"{'true' if self.sidebar_sections_manager_available else 'false'}\"></div>"
                         ),
                         Row(
-                            Div(Field('sidebar_audience'), css_class='col-lg-12'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'sidebar_enable_reorder', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'sidebar_enable_toolbar', css_class='col-lg-6'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'sidebar_show_sections_manager', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'sidebar_allow_user_density', css_class='col-lg-6'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'sidebar_show_icons', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'sidebar_accent_edge', css_class='col-lg-6'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'sidebar_show_notification_badges', css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
                         HTML(
-                            f"<div class='alert alert-warning small mb-3{' d-none' if self.initial.get('sidebar_enable_toolbar', True) and self.initial.get('sidebar_show_sections_manager', True) else ''}' "
+                            f"<div class='alert alert-warning small dlux-settings-block{' d-none' if self.initial.get('sidebar_enable_toolbar', True) and self.initial.get('sidebar_show_sections_manager', True) else ''}' "
                             f"data-sidebar-toolbar-note>"
                             f"{s.get('sidebar_toolbar_disable_note', 'Disabling the sidebar toolbar also removes the only built-in shortcut to Dynamic Sections Manager. If you still want UI access, enable system items in the sidebar builder and add Section Management to your sidebar.')}"
                             f"</div>"
+                        ),
+                        Row(
+                            Div(Field('sidebar_audience'), css_class='col-lg-12'),
+                            css_class='g-3 mb-3',
                         ),
                         Row(
                             Div(Field('sidebar_density'), css_class='col-lg-6'),
@@ -760,7 +739,7 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'navbar_allow_user_mode_override', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        Div(Field('navbar_default_mode'), css_class='mb-3'),
+                        Field('navbar_default_mode'),
                         HTML(self.navbar_builder_html),
                         HTML("</div>"),
                         Field('navbar_config'),
@@ -803,14 +782,8 @@ class LayoutMixin:
                         Row(
                             build_settings_toggle_field(self, 'table_accent_edges', css_class='col-12 col-lg-6'),
                             build_settings_toggle_field(self, 'sticky_table_headers', css_class='col-12 col-lg-6'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'resizable_table_columns', css_class='col-12 col-lg-6'),
                             build_settings_toggle_field(self, 'zebra_striping', css_class='col-12 col-lg-6'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
                             build_settings_toggle_field(self, 'show_audit_fields', css_class='col-12 col-lg-6'),
                             build_settings_toggle_field(self, 'show_soft_deleted', css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
@@ -850,12 +823,15 @@ class LayoutMixin:
                         self._step_badge(s, 'homepage', 'Homepage'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('root_home_settings_title', 'Home & Public Page Destinations')}</h6>"),
                         Row(
+                            build_settings_toggle_field(self, 'allow_user_home_url', css_class='col-lg-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
                             Div(Field('home_url_discovered'), css_class='col-lg-6'),
                             Div(Field('home_url', dir='ltr'), css_class='col-lg-6'),
                         ),
                         Row(
-                            build_settings_toggle_field(self, 'allow_user_home_url', css_class='col-lg-6'),
-                            build_settings_toggle_field(self, 'public_root', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'public_root', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
                         Div(
@@ -883,19 +859,19 @@ class LayoutMixin:
                                     aria_disabled='false' if self.initial.get('public_root_split_enabled', False) else 'true',
                                 ),
                             ),
+                            HTML(f"<h6 class='fw-bold my-3'>{s.get('public_root_identity_settings_title', 'Public Page Identity')}</h6>"),
+                            Row(
+                                build_settings_toggle_field(self, 'show_titlebar_on_public', css_class='col-lg-6'),
+                                build_settings_toggle_field(self, 'show_sidebar_on_public', css_class='col-lg-6'),
+                                css_class='g-3 mb-3',
+                            ),
                             Row(
                                 Div(Field('public_root_theme'), css_class='col-lg-12'),
                                 css_class='g-3 mb-3',
                             ),
-                            HTML(f"<h6 class='fw-bold my-3'>{s.get('public_root_identity_settings_title', 'Public Page Identity')}</h6>"),
                             Row(
                                 Div(Field('public_root_title', dir='auto'), css_class='col-lg-6'),
                                 Div(Field('public_root_meta_description', dir='auto'), css_class='col-lg-6'),
-                                css_class='g-3 mb-3',
-                            ),
-                            Row(
-                                build_settings_toggle_field(self, 'show_titlebar_on_public', css_class='col-lg-6'),
-                                build_settings_toggle_field(self, 'show_sidebar_on_public', css_class='col-lg-6'),
                                 css_class='g-3 mb-3',
                             ),
                             css_class=f"dlux-public-page-dependent dlux-dependent-settings{'' if self.initial.get('public_root', False) else ' is-disabled'}",
@@ -909,22 +885,44 @@ class LayoutMixin:
                         self._step_badge(s, 'login_page', 'Login Page'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('login_page_settings_title', 'Login Page Settings')}</h6>"),
                         HTML(f"<p class='small text-muted mb-3'>{s.get('login_page_settings_desc', 'Choose the login page layout and customise the side banner and logo treatment.')}</p>"),
-                        # Row 1: layout style — full width, as-is
-                        Field('login_style'),
-                        # Logo visibility toggle
                         Row(
                             build_settings_toggle_field(self, 'login_show_logo', css_class='col-12'),
-                            css_class='g-3 mt-1 mb-2',
+                            css_class='g-3 mb-3',
+                        ),
+                        Field('login_style'),
+                        Row(
+                            Div(
+                                Field('login_logo_treatment'),
+                                css_class=(
+                                    "col-lg-6 dlux-logo-treatment-primary dlux-login-logo-treatment-primary"
+                                    f"{' dlux-logo-treatment-primary--wide' if self.initial.get('login_logo_treatment', 'none') != 'plate' else ''}"
+                                ),
+                            ),
+                            Div(
+                                Field('login_logo_treatment_shape'),
+                                css_class=(
+                                    "col-lg-6 dlux-login-plate-shape-field"
+                                    f"{' d-none' if self.initial.get('login_logo_treatment', 'none') != 'plate' else ''}"
+                                ),
+                                data_login_plate_shape='true',
+                                aria_hidden='false' if self.initial.get('login_logo_treatment', 'none') == 'plate' else 'true',
+                            ),
+                            css_class='g-3 mb-3',
                         ),
                         Row(
                             Div(build_file_field('login_logo'), css_class='col-lg-6'),
                             Div(build_file_field('login_background'), css_class='col-lg-6'),
-                            css_class='g-3 mb-2',
+                            css_class='g-3 mb-3',
                         ),
-                        # Row 2: hero message textareas — one column per language
+                        # Transparent by default.
+                        Row(
+                            Div(Field('login_banner_color'), css_class='col-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        # Hero message textareas — one column per language
                         Div(
                             HTML(
-                                f"<h6 class='fw-bold mt-4 mb-2'>{s.get('form_sys_login_hero_message', 'Hero Message')}</h6>"
+                                f"<h6 class='fw-bold mt-3 mb-2'>{s.get('form_sys_login_hero_message', 'Hero Message')}</h6>"
                                 f"<p class='small text-muted mb-3'>{s.get('help_sys_login_hero_message', 'Text shown on the start half. Supports Markdown: **bold**, *italic*, # Heading, [link](url), lists.')}</p>"
                             ),
                             Row(
@@ -949,35 +947,6 @@ class LayoutMixin:
                             data_login_hero_field='true',
                             aria_hidden='false' if self.initial.get('login_style', 'split') == 'fullpage' else 'true',
                         ),
-                        # Row 3: logo treatment + plate shape side by side
-                        # col-lg-7 (4 tiles) vs col-lg-5 (3 tiles) gives near-equal tile widths:
-                        # 7/12÷4 ≈ 14.6%  vs  5/12÷3 ≈ 13.9% — visually uniform.
-                        # align-items-stretch ensures both grids share the same row height.
-                        HTML(f"<h6 class='fw-bold mt-4 mb-2'>{s.get('form_sys_login_logo_treatment', 'Logo Treatment')}</h6>"),
-                        Row(
-                            Div(
-                                Field('login_logo_treatment'),
-                                css_class=(
-                                    "col-lg-7 d-flex flex-column dlux-logo-treatment-primary dlux-login-logo-treatment-primary"
-                                    f"{' dlux-logo-treatment-primary--wide' if self.initial.get('login_logo_treatment', 'none') != 'plate' else ''}"
-                                ),
-                            ),
-                            Div(
-                                Field('login_logo_treatment_shape'),
-                                css_class=(
-                                    "col-lg-5 d-flex flex-column dlux-login-plate-shape-field"
-                                    f"{' d-none' if self.initial.get('login_logo_treatment', 'none') != 'plate' else ''}"
-                                ),
-                                data_login_plate_shape='true',
-                                aria_hidden='false' if self.initial.get('login_logo_treatment', 'none') == 'plate' else 'true',
-                            ),
-                            css_class='g-3 align-items-stretch',
-                        ),
-                        # Row 4: optional banner colour (transparent by default)
-                        Row(
-                            Div(Field('login_banner_color'), css_class='col-lg-4'),
-                            css_class='g-3 mt-2 mb-3',
-                        ),
                         Field('login_config'),
                         css_class=self._step_css_class(SETUP_STEP_LOGIN),
                     ),
@@ -990,7 +959,6 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'search', 'Global Search'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('global_search_settings_title', 'Global Search')}</h6>"),
                         Row(
                             Div(Field('titlebar_global_search_mode'), css_class='col-lg-12'),
                             css_class='g-3 mb-3',
@@ -1021,21 +989,15 @@ class LayoutMixin:
                             f"data-notifications-dependent>"
                         ),
                         Row(
-                            build_settings_toggle_field(self, 'notification_flash_enabled', css_class='col-lg-6 col-xl-3'),
-                            build_settings_toggle_field(self, 'notification_drawer_enabled', css_class='col-lg-6 col-xl-3'),
-                            build_settings_toggle_field(self, 'notification_badge_enabled', css_class='col-lg-6 col-xl-3'),
-                            build_settings_toggle_field(self, 'notification_bridge_enabled', css_class='col-lg-6 col-xl-3'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
-                            build_settings_toggle_field(self, 'notification_auto_crud_enabled', css_class='col-lg-4'),
-                            build_settings_toggle_field(self, 'notification_auto_create', css_class='col-lg-4'),
-                            build_settings_toggle_field(self, 'notification_auto_delete', css_class='col-lg-4'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
+                            build_settings_toggle_field(self, 'notification_flash_enabled', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_drawer_enabled', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_badge_enabled', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_bridge_enabled', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'notification_email_enabled', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'notification_email_default', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_auto_crud_enabled', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_auto_create', css_class='col-lg-6'),
+                            build_settings_toggle_field(self, 'notification_auto_delete', css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
                         # Position carries six options, so it takes the full row
@@ -1107,9 +1069,9 @@ class LayoutMixin:
                         *self._pdf_settings_layout(s),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('scanlink_settings_title', 'ScanLink Scanning')}</h6>"),
                         build_settings_toggle_field(self, 'scanlink_enabled', css_class='col-12'),
-                        Div(Field('scanlink_sites', dir='ltr'), css_class='col-12 mt-2'),
+                        Div(Field('scanlink_sites', dir='ltr'), css_class='col-12'),
                         HTML(
-                            f"<div class='mt-3'>"
+                            f"<div class='dlux-settings-block'>"
                             f"<button type='button' class='btn btn-outline-primary rounded-pill px-4'"
                             f" data-dynamic-modal='{reverse('scanlink_releases_modal')}'"
                             f" data-modal-title=\"{s.get('scanlink_releases_title', 'ScanLink Releases')}\">"

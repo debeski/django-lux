@@ -105,14 +105,14 @@ def signin_settings_layout(form, strings):
         uri = _redirect_uri(form, provider)
         label = escape(strings.get('signin_redirect_uri_help', 'Redirect URI to register with the provider'))
         warnings = ''.join(
-            f"<p class='small text-warning-emphasis mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
+            f"<p class='small dlux-warning-text mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
             for code in (redirect_uri_warnings(uri) if uri.startswith('http') else [])
         )
         return HTML(
-            f"<div class='mb-2' data-signin-redirect>"
-            f"<label class='form-label small mb-1'>{label}</label>"
-            f"<div class='input-group input-group-sm'>"
-            f"<input type='text' class='form-control font-monospace' dir='ltr' readonly value='{escape(uri)}' data-signin-redirect-uri>"
+            f"<div class='dlux-settings-block' data-signin-redirect>"
+            f"<label class='form-label' for='signin_{provider}_redirect_uri'>{label}</label>"
+            f"<div class='input-group'>"
+            f"<input type='text' id='signin_{provider}_redirect_uri' class='form-control font-monospace' dir='ltr' readonly value='{escape(uri)}' data-signin-redirect-uri>"
             f"<button type='button' class='btn btn-outline-secondary' data-signin-copy data-copied-label='{copied_label}'>"
             f"<i class='bi bi-clipboard me-1'></i><span>{copy_label}</span></button>"
             f"</div>{warnings}</div>"
@@ -122,31 +122,24 @@ def signin_settings_layout(form, strings):
         HTML(f"<h6 class='fw-bold my-3'>{escape(strings.get('signin_settings_title', 'Sign in with Google and Apple'))}</h6>"),
         HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_settings_desc', ''))}</p>"),
         HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_redirect_from_here', 'The redirect URIs are built from the address this page is open on. Open it on the public address your users sign in on, then copy each one into the provider.'))}</p>"),
+        # One provider after the other: Google asks for two values and Apple for
+        # four, so side by side they left half of the panel empty.
+        build_settings_toggle_field(form, 'signin_google_enabled', css_class='col-12'),
+        callback('google'),
         Row(
-            build_settings_toggle_field(form, 'signin_google_enabled', css_class='col-12 col-lg-6'),
-            build_settings_toggle_field(form, 'signin_apple_enabled', css_class='col-12 col-lg-6'),
+            Div(Field('signin_google_client_id'), css_class='col-12 col-lg-6'),
+            Div(Field('signin_google_client_secret'), css_class='col-12 col-lg-6'),
             css_class='g-3 mb-3',
         ),
+        build_settings_toggle_field(form, 'signin_apple_enabled', css_class='col-12'),
+        callback('apple'),
+        Field('signin_apple_client_id'),
         Row(
-            Div(
-                callback('google'),
-                Field('signin_google_client_id'),
-                Field('signin_google_client_secret'),
-                css_class='col-12 col-lg-6',
-            ),
-            Div(
-                callback('apple'),
-                Field('signin_apple_client_id'),
-                Row(
-                    Div(Field('signin_apple_team_id'), css_class='col-6'),
-                    Div(Field('signin_apple_key_id'), css_class='col-6'),
-                    css_class='g-2',
-                ),
-                Field('signin_apple_private_key'),
-                css_class='col-12 col-lg-6',
-            ),
+            Div(Field('signin_apple_team_id'), css_class='col-12 col-lg-6'),
+            Div(Field('signin_apple_key_id'), css_class='col-12 col-lg-6'),
             css_class='g-3 mb-3',
         ),
+        Field('signin_apple_private_key'),
         **{'data-signin-settings': ''},
     )
 

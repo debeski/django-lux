@@ -31,6 +31,14 @@ rebuilds the same `state/` directory. Run them in parallel and the second file's
 `before` hook dies — reported as four cancelled tests, which reads like a product
 bug rather than a harness one. `npm test` inside `tests-e2e/` does this for you.
 
+`settings_alignment.test.mjs` opens every System Settings step in Options and in the
+setup wizard, in English and Arabic at desktop, laptop and phone widths, clicks
+through the choices that show or lock fields, and measures the drawn form with
+`settings_layout_audit.mjs`: uneven gaps, half-empty lines, controls that are not
+level, labels of another size, anything wider than its panel. One test opens every step in
+all 12 themes and adds text contrast (`faint_text.mjs`) and switches drawn as boxes. A failure lists each
+place as `rule: panel / setting (measure)`.
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

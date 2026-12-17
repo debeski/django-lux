@@ -1,19 +1,18 @@
 {
   "schema_version": 2,
-  "version": "1.18.4",
+  "version": "1.18.5b1",
   "display": {
-    "summary": "Security release: install it soon on every deployment that has staff accounts. The generic record editor no longer opens users and profiles; staff could use it to raise their own rights. Changing your own email needs your current password, and the users table no longer resets your own password. Change Password lists the connected Google and Apple accounts and offers to disconnect them; a password reset always does. Sign in with Google and Apple works again: it stopped with a 403 at the last step since 1.18.0. Email 2FA, Forgot password, registration and notification email stay open after a passed test email, the sign-in card holds every option you switch on, and the settings cards of the bright themes are white glass. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "Fixes to System Settings. All 19 steps, in Options and in the setup wizard, have even gaps, level switches and full lines, in the same order; in Email the port no longer drops below its host. In the dark themes the Ribbon and Tables editors can be read, the switch rows lose their band, the status lines of OCR, sign-in and Email are readable, and the close button of a window can be seen. A sender with a name shows its brackets correctly in Arabic. No setting and no saving behaviour changed. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "Security: staff can no longer open users and profiles in the generic record editor, where they could raise their own rights.",
-      "Security: changing your own email needs your current password, and your own password changes only on your profile.",
-      "Change Password lists the connected Google and Apple accounts and offers to disconnect them; a password reset always does.",
-      "Sign in with Google and Apple works again: it stopped with a 403 at the last step.",
-      "Email 2FA, Forgot password, registration and notification email no longer lock again after a passed test email.",
-      "The sign-in card grows with its options and puts them in order; readable in every theme, with your own logo on phones.",
-      "The settings cards of the bright themes are white glass instead of grey.",
+      "All 19 System Settings steps are aligned, in Options and in the setup wizard: even gaps, level switches, full lines.",
+      "Email: host and port share a line, and STARTTLS, SSL and the certificate check are ordinary switches.",
+      "On a phone, the Navbar editor fits its panel.",
+      "Dark themes: the Ribbon and Tables editors and the status lines are readable, switches have no band behind them, and the close button can be seen.",
+      "A sender with a name shows its brackets correctly in Arabic.",
+      "Includes the security fixes of 1.18.4; install it soon on a deployment older than that.",
       "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.4"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.5b1"
   },
   "requires": {
     "updater_schema": ">=1",

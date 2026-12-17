@@ -142,6 +142,9 @@
     --bs-link-hover-color: var(--gothic-violet);
     --bs-body-bg: var(--gothic-black);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--gothic-black) 0%, var(--gothic-shadow) 50%, #0f0518 100%);
@@ -1098,6 +1101,10 @@
 }
 
 /* 18. Modal - Chrome Popup */
+:root.theme-gothic .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-gothic .modal-header {
     background: linear-gradient(90deg, var(--gothic-shadow) 0%, var(--gothic-panel) 100%) !important;
     border-bottom: 1px solid rgba(0, 180, 216, 0.15) !important;

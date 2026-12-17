@@ -140,6 +140,9 @@
     --bs-link-hover-color: var(--retro-copper);
     --bs-body-bg: var(--retro-black);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--retro-black) 0%, var(--retro-shadow) 50%, #1a1412 100%);
@@ -937,6 +940,10 @@
 }
 
 /* 18. Modal */
+:root.theme-retro .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-retro .modal-header {
     background: linear-gradient(90deg, var(--retro-shadow) 0%, var(--retro-panel) 100%) !important;
     border-bottom: 1px solid rgba(212, 165, 116, 0.15) !important;

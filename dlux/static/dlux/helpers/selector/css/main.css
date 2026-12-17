@@ -278,7 +278,7 @@
 .dlux-public-page-theme-picker .dlux-choice-selector__options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 0.9rem;
+  gap: 0.6rem 0.4rem;
 }
 
 .dlux-public-page-theme-picker .dlux-choice-option__surface {

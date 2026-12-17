@@ -1,11 +1,11 @@
 {% load static %}
 {% load dlux_tags %}
-<div data-setup-theme-picker data-theme-input="{{ input_id }}">
+<div class="dlux-settings-block" data-setup-theme-picker data-theme-input="{{ input_id }}">
     {% if label %}
     <label class="form-label d-block">{{ label }}</label>
     {% endif %}
     {% if help_text %}
-    <p class="text-muted small mb-3">{{ help_text }}</p>
+    <p class="text-muted small mb-2">{{ help_text }}</p>
     {% endif %}
     <div class="dlux-choice-selector dlux-choice-selector--swatch dlux-theme-settings-matrix">
     <div class="dlux-choice-selector__options">

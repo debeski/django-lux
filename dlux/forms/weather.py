@@ -88,7 +88,7 @@ def weather_settings_layout(form, strings):
             Field('weather_locations'), Field('weather_default_location'),
             # The locations live in a hidden field, whose errors crispy never
             # shows: without this a rejected list reloaded the modal silently.
-            HTML("{% if form.weather_locations.errors %}<div class='alert alert-danger' data-autoclose='false'>"
+            HTML("{% if form.weather_locations.errors %}<div class='alert alert-danger dlux-settings-block' data-autoclose='false'>"
                  "{{ form.weather_locations.errors|join:' ' }}</div>{% endif %}"),
             HTML(render_to_string('dlux/weather/settings.html', {'DLUX_STRINGS': strings})),
             **{'data-weather-dependent': ''},

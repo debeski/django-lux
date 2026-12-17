@@ -228,7 +228,11 @@ owns a field is wherever the settings layout renders it.
    Inside a panel every switch, number, short list and choice selector of six options or fewer
    is a row, label and description on the start side and control on the end side; the `Row`s
    of a panel show two settings per line on wide screens, and a setting left alone in its line
-   takes the whole line.
+   takes the whole line. Keep the switches of one list in one `Row`, and give an editor or a
+   notice the class `dlux-settings-block`
+   ([How a settings tile looks](ui-integration.md#how-a-settings-tile-looks)).
+   `tests-e2e/settings_alignment.test.mjs` opens every step and fails on uneven gaps, empty
+   columns and controls that are not level.
 5. **`clean_<name>()`** using the preservation helper with the **correct step index**:
    ```python
    def clean_show_audit_fields(self):

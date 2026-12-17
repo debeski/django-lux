@@ -52,7 +52,6 @@ def configure_ocr_fields(form, strings):
         'help_sys_ocr_enabled',
         "Reads the text of registered document files with the stack's ocr service. Saving a change here also starts or stops that service (current password required).",
     )
-    form.fields['ocr_threads'].help_text = strings.get('help_sys_ocr_threads', 'CPU threads used for each file.')
     if not available(config):
         form.fields['ocr_enabled'].disabled = True
         form.fields['ocr_enabled'].help_text = strings.get(
@@ -131,12 +130,12 @@ def _service_status(strings, enabled):
                 engine=health.get('engine', ''), version=health.get('engine_version', ''))
             lines.append(('text-success', text))
         else:
-            lines.append(('text-warning-emphasis', strings.get('ocr_service_unreachable', 'The OCR service does not answer at the configured address.')))
+            lines.append(('dlux-warning-text', strings.get('ocr_service_unreachable', 'The OCR service does not answer at the configured address.')))
     status = service_status()
     if status:
         start = status['operation'] == 'service-start'
         if status['state'] == 'unavailable':
-            lines.append(('text-warning-emphasis', status['message']))
+            lines.append(('dlux-warning-text', status['message']))
         elif status['state'] in ('queued', 'running'):
             lines.append(('text-body-secondary', strings.get('ocr_service_start_requested', 'Starting the ocr service through Composer.') if start
                           else strings.get('ocr_service_stop_requested', 'Stopping the ocr service through Composer.')))
@@ -186,32 +185,29 @@ def ocr_settings_layout(form, strings):
             *([service_url] if remote_only else []),
             Div(
                 Row(
-                    Div(build_settings_toggle_field(form, 'ocr_auto_on_save', css_class='col-12'), css_class='col-lg-6'),
-                    Div(build_settings_toggle_field(form, 'ocr_search', css_class='col-12'), css_class='col-lg-6'),
+                    build_settings_toggle_field(form, 'ocr_auto_on_save', css_class='col-12 col-lg-6'),
+                    build_settings_toggle_field(form, 'ocr_search', css_class='col-12 col-lg-6'),
+                    build_settings_toggle_field(form, 'ocr_background_enabled', css_class='col-12'),
                     css_class='g-3 mb-3',
                 ),
                 Field('ocr_mode'),
                 Field('ocr_automatic_models'),
-                build_settings_toggle_field(form, 'ocr_background_enabled', css_class='col-12'),
                 Row(
                     Div(Field('ocr_background_interval'), css_class='col-12 col-lg-4'),
                     Div(Field('ocr_background_batch_size'), css_class='col-12 col-lg-4'),
                     Div(Field('ocr_background_queue_limit'), css_class='col-12 col-lg-4'),
+                    Div(Field('ocr_timeout'), css_class='col-12 col-lg-4'),
+                    Div(Field('ocr_max_file_mb'), css_class='col-12 col-lg-4'),
+                    Div(Field('ocr_threads'), css_class='col-12 col-lg-4'),
                     css_class='g-3 mb-3',
                 ),
-                Row(
-                    *([] if remote_only else [service_url]),
-                    Div(Field('ocr_timeout'), css_class='col-12 col-md-4'),
-                    Div(Field('ocr_max_file_mb'), css_class='col-12 col-md-4'),
-                    Div(Field('ocr_threads'), css_class='col-12 col-md-4'),
-                    css_class='g-3 mb-3',
-                ),
+                *([] if remote_only else [service_url]),
                 css_class=dependent_class,
                 **{'data-ocr-dependent': ''},
             ),
             Field('ocr_current_password'),
             HTML(
-                "<div class='mt-2'>"
+                "<div class='dlux-settings-block'>"
                 f"<button type='button' class='btn btn-outline-primary rounded-pill px-4' data-dynamic-modal='{panel_url}'"
                 f" data-modal-title=\"{escape(strings.get('dlux_ops_panel_title', 'Operations'))}\">"
                 f"<i class='bi bi-hdd-stack me-1'></i> {escape(strings.get('ocr_manage_service', 'Open the Operations panel'))}</button>"

@@ -463,6 +463,10 @@
     font-size: .75rem;
 }
 
+.dlux-ribbon-builder {
+    --bs-border-color: var(--dlux-setup-item-border);
+}
+
 /* --- The tab-strip builder, in Settings -> Ribbon -------------------------- */
 .dlux-ribbon-builder__bar,
 .dlux-ribbon-builder__add {
@@ -572,6 +576,7 @@
 }
 
 .dlux-ribbon-builder__model-name { display: flex; align-items: baseline; gap: .5rem; }
+.dlux-ribbon-builder__model-name code { color: var(--bs-secondary-color); }
 .dlux-ribbon-builder__model-tools { display: flex; align-items: center; gap: .5rem; }
 
 .dlux-ribbon-builder__group + .dlux-ribbon-builder__group {

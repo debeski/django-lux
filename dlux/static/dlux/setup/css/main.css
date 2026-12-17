@@ -259,14 +259,6 @@
   .dlux-email-toggle-field {
     min-height: auto;
   }
-
-  .dlux-navbar-builder__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .dlux-navbar-builder__header {
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 575.98px) {
@@ -905,6 +897,14 @@
     min-height: 360px;
   }
 
+  .dlux-navbar-builder__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dlux-navbar-builder__header {
+    flex-direction: column;
+  }
+
   .dlux-language-row {
     grid-template-columns: 1fr;
   }
@@ -929,6 +929,11 @@
   font-weight: 500;
   font-size: 1.5rem;
   line-height: 1;
+}
+
+/* A handful of fonts shares the whole line instead of leaving empty columns. */
+.dlux-font-settings-matrix .dlux-choice-selector__options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--dlux-choice-option-width, 150px)), 1fr));
 }
 
 /* Specific Font Mapping Rules for Previews */
@@ -977,12 +982,6 @@
   min-width: 0;
 }
 
-.dlux-log-master {
-  border-color: var(--dlux-setup-item-border) !important;
-  background: var(--dlux-setup-item-bg);
-  box-shadow: var(--dlux-setup-item-shadow);
-}
-
 .dlux-log-groups {
   display: grid;
   gap: 1rem;
@@ -1003,10 +1002,15 @@
 }
 
 .dlux-log-section__toggle {
+  width: auto;
   margin: -0.9rem -0.9rem 0;
   padding: 0.8rem 0.9rem;
   border-bottom: 1px solid var(--dlux-setup-item-border);
   background: var(--dlux-setup-item-hover-bg);
+}
+
+.dlux-log-section__toggle .dlux-settings-toggle-field__control {
+  align-self: center;
 }
 
 .dlux-log-section__content {
@@ -1124,7 +1128,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin: -0.9rem -0.9rem 0;
+  margin: -0.9rem -0.9rem 0.9rem;
   padding: 0.8rem 0.9rem;
   border-bottom: 1px solid var(--dlux-setup-item-border);
   background: var(--dlux-setup-item-hover-bg);
@@ -1387,20 +1391,9 @@
     word-break: break-all;
 }
 
-/* Profile step: its toggles are hand-rolled rather than built by
-   build_settings_toggle_field, and used Bootstrap's `bg-light`, which ignores
-   the theme and made the step look foreign next to the others. */
-.dlux-profile-toggle,
 .dlux-profile-onboarding-group {
   border-color: var(--dlux-setup-item-border) !important;
   background: var(--dlux-setup-item-bg);
-}
-
-.dlux-profile-toggle-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 0.75rem;
-  align-items: start;
 }
 
 .dlux-profile-onboarding-options {
@@ -1497,7 +1490,10 @@
    themes keep; on a white page it is a flat grey, so the bright theme files draw
    the white glass of the Options cards (system/css/options.css) instead. */
 .dlux-settings-section {
-  --dlux-settings-row-gap: 3rem;
+  /* Between two columns, and above and below every setting. The column gap is twice
+     the panel's side padding: a row's negative margins then end at the panel's edge. */
+  --dlux-settings-row-gap: 2.5rem;
+  --dlux-settings-item-gap: 0.65rem;
   margin-bottom: 1rem;
   padding: 0.35rem 1.25rem 0.6rem;
   border-radius: 1rem;
@@ -1517,14 +1513,58 @@
 }
 
 .dlux-settings-section > h6:not(:first-child),
-.dlux-settings-section > div:not(.dlux-settings-section) > h6.fw-bold {
+.dlux-settings-section > div:not(.dlux-settings-section) > h6.fw-bold,
+.dlux-settings-section .dlux-dependent-settings > div > h6.fw-bold {
   margin: 1rem 0 0.2rem !important;
   font-size: 0.9rem;
   color: var(--bs-secondary-color);
 }
 
-.dlux-settings-section > p:first-of-type {
+.dlux-settings-section > p:first-of-type,
+.dlux-settings-section :is(h6, p) + p:not(.mb-0) {
   margin-bottom: 0.35rem !important;
+}
+
+/* Anything that is not a setting row (an editor, a notice, a button with its
+   help) keeps the same distance to its neighbours as the rows do. */
+.dlux-settings-section .dlux-settings-block,
+.dlux-settings-section .dlux-settings-rows > * > .dlux-icon-picker-field {
+  margin-block: var(--dlux-settings-item-gap) !important;
+}
+
+/* File boxes have no `div_id_` wrapper of their own. */
+.dlux-settings-section > :has(> .dlux-file-field),
+.dlux-settings-section .dlux-settings-rows > * > :has(> .dlux-file-field) {
+  padding-block: var(--dlux-settings-item-gap);
+}
+
+.dlux-settings-section .dlux-settings-block:not(.d-none) + .dlux-settings-block {
+  margin-top: calc(var(--dlux-settings-item-gap) * 2) !important;
+}
+
+/* A help line's small indent is for boxed forms; here text starts at the panel's edge. */
+:is(div, section).dlux-settings-section .form-text {
+  margin-top: 0.2rem;
+  padding-inline: 0;
+}
+
+/* `form label` (base/css/main.css) is 1.2rem: larger than the settings' own labels. */
+.dlux-settings-section .form-check-label:not(.small) {
+  font-size: inherit;
+}
+
+/* A switch with its label beside it, above an editor's list. */
+.dlux-settings-section .form-check.form-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0;
+}
+
+.dlux-settings-section .form-check.form-switch > .form-check-input {
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 /* Above `.dlux-form .row` and `.dlux-form .row.mb-3` (forms/css/form_fields.css):
@@ -1538,9 +1578,10 @@
 
 @media (min-width: 992px) {
   /* Two settings share a line at most; three or four were too narrow for a description.
-     A setting alone on its line, because it is last or its neighbour takes a whole
-     line, grows across it, so its control sits at the panel's end. */
-  .dlux-settings-rows > :is(.col-md-3, .col-md-4, .col-md-6, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-6, .col-xl-2, .col-xl-3, .col-xl-4, .col-xl-6):not(.col-lg-12, .col-xl-12) {
+     Uneven spans (8 and 4) become halves too: the columns of every row line up, and no
+     pair is too wide for its line. A setting alone on its line, because it is last or its
+     neighbour takes a whole line, grows across it, so its control sits at the panel's end. */
+  .dlux-settings-rows > :is([class*="col-md-"], [class*="col-lg-"], [class*="col-xl-"]):not(.col-md-12, .col-lg-12, .col-xl-12) {
     flex: 1 0 50%;
     width: auto;
     max-width: 100%;
@@ -1550,32 +1591,74 @@
     flex: 0 0 auto;
     width: 100%;
   }
+
+  /* Side by side, a setting is as tall as its line, so two controls stay level when
+     one description is longer than the other. */
+  .dlux-settings-section .dlux-settings-rows > * > .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field]:only-child {
+    height: 100% !important;
+  }
+
+  .dlux-settings-section .dlux-settings-rows > * > [id^="div_id_"]:only-child {
+    height: 100%;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .dlux-settings-section {
+    --dlux-settings-row-gap: 1.5rem;
+  }
 }
 
 /* Switches: the toggle card becomes a plain row inside a panel. */
-.dlux-settings-section .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field] {
-  align-items: center !important;
+.dlux-settings-section .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field],
+.dlux-settings-section .dlux-email-toggle-field {
+  flex-direction: row;
+  align-items: flex-start !important;
+  gap: 1rem !important;
   height: auto !important;
   margin: 0 !important;
-  padding: 0.65rem 0 !important;
+  padding: var(--dlux-settings-item-gap) 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 
-.dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__control {
+/* The dark themes and mono paint every `.glass-card .bg-light.border` box; a switch in a panel is
+   not one. The doubled class outweighs that rule. */
+.dlux-settings-section.dlux-settings-section div.bg-light.border:is(.dlux-settings-toggle-field, .dlux-email-toggle-field) {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+/* On a phone too, where the boxed toggles shrink their text (helpers/toggle). */
+.dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__label {
+  font-size: 1rem;
+  line-height: inherit;
+}
+
+.dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__help {
+  margin-top: 0.2rem !important;
+  font-size: 0.875rem;
+  line-height: inherit;
+}
+
+.dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__control,
+.dlux-settings-section .dlux-email-toggle-field .dlux-settings-toggle-field__control {
   align-self: center;
+  width: auto;
 }
 
 .dlux-settings-section [id^="div_id_"] {
   margin-bottom: 0 !important;
-  padding-block: 0.65rem;
+  padding-block: var(--dlux-settings-item-gap);
 }
 
 /* Field labels read like the switches beside them, not like the small captions
    `.dlux-form` gives labels elsewhere (forms/css/form_fields.css). */
 .dlux-settings-section [id^="div_id_"] > label.form-label:not(.form-check-label):not(.visually-hidden),
+.dlux-settings-section .dlux-settings-block > label.form-label:not(.form-check-label):not(.visually-hidden),
+.dlux-settings-section .dlux-settings-rows > * > .dlux-icon-picker-field > label.form-label:not(.form-check-label):not(.visually-hidden),
 .dlux-settings-section [id^="div_id_"] > legend {
   margin-bottom: 0.15rem;
   color: inherit;
@@ -1590,9 +1673,16 @@
 .dlux-settings-section [id^="div_id_"]:has(> input[type="number"], > select.form-select:not([multiple], [size])),
 .dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7))) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(66%);
+  grid-template-rows: repeat(3, auto) 1fr;
   column-gap: 1.5rem;
   align-items: center;
+}
+
+/* A label with nothing under it sits level with its control. */
+.dlux-settings-section [id^="div_id_"]:has(> input[type="number"], > select.form-select:not([multiple], [size])):not(:has(> .form-text, > .invalid-feedback)),
+.dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7)), :has(> .form-text, > .invalid-feedback)) {
+  grid-template-rows: 1fr repeat(3, auto);
 }
 
 /* :where() keeps this below the control rules that follow. */
@@ -1620,15 +1710,30 @@
   max-width: 18rem;
 }
 
-.dlux-settings-section [id^="div_id_"] > .form-text {
-  margin-top: 0.2rem;
-  padding-inline: 0;
+/* Two fields side by side are drawn the same way. Next to a text field, a number or
+   a list puts its label above and fills its column (server and port, page and URL),
+   and a text area starts as tall as the box beside it, growing with its text. */
+@media (min-width: 992px) {
+  .dlux-settings-section .dlux-settings-rows:has(> :is([class*="col-md-"], [class*="col-lg-"], [class*="col-xl-"]):not(.col-md-12, .col-lg-12, .col-xl-12, .d-none) > [id^="div_id_"] .form-control:not([type="number"])) > * > [id^="div_id_"]:has(> input[type="number"], > select.form-select:not([multiple], [size])) {
+    display: block;
+  }
+
+  .dlux-settings-section .dlux-settings-rows:has(> :is([class*="col-md-"], [class*="col-lg-"], [class*="col-xl-"]):not(.col-md-12, .col-lg-12, .col-xl-12, .d-none) > [id^="div_id_"] .form-control:not([type="number"])) > * > [id^="div_id_"] > :is(input[type="number"], select.form-select:not([multiple], [size])) {
+    width: 100%;
+    max-width: none;
+    text-align: start;
+  }
+
+  .dlux-settings-section .dlux-settings-rows:has(input.form-control:not([type="number"])) > * > [id^="div_id_"] > textarea.form-control {
+    field-sizing: content;
+    min-height: var(--dlux-form-input-h, 3.05rem);
+  }
 }
 
 /* Choice selectors drop their own box inside a panel; six choices or fewer
    become pills, more keep their tiles. */
 .dlux-settings-section .dlux-choice-selector-field--toggle {
-  padding: 0.65rem 0;
+  padding: var(--dlux-settings-item-gap) 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -1644,8 +1749,12 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.35rem;
-  max-width: 34rem;
   padding-block: 0;
+}
+
+/* Six pills wrap as two even lines, not five and one. */
+.dlux-settings-section [id^="div_id_"] .dlux-choice-selector--toggle .dlux-choice-selector__options:has(> :nth-child(6):last-child) {
+  max-width: 34rem;
 }
 
 .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-option--toggle {
@@ -1743,7 +1852,10 @@
 
   .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-selector__options {
     justify-content: flex-start;
-    max-width: none;
+  }
+
+  .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(7))) > .dlux-choice-selector--toggle .dlux-choice-toggle__caption-label {
+    white-space: normal;
   }
 }
 

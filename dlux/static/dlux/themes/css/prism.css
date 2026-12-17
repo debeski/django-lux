@@ -72,6 +72,9 @@
     --bs-link-hover-color: #ffffff;
     --bs-body-bg: var(--prism-graphite);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(145deg, var(--prism-graphite) 0%, var(--prism-slate) 55%, #1e222a 100%);
@@ -965,6 +968,10 @@
     border: 1px solid var(--prism-line) !important;
     box-shadow: inset 0 1px 0 var(--prism-line-soft) !important;
     text-shadow: none !important;
+}
+
+:root.theme-prism .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
 }
 
 :root.theme-prism .modal-header {

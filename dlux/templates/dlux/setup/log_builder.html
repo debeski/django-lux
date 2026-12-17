@@ -1,5 +1,5 @@
 <div class="dlux-log-builder" data-dlux-log-root data-config='{{ log_config_json }}'>
-  <div class="dlux-settings-toggle-field dlux-log-master d-flex justify-content-between align-items-start gap-3 p-3 border rounded mb-3">
+  <div class="dlux-settings-toggle-field dlux-log-master d-flex justify-content-between align-items-start gap-3 p-3 border rounded mb-3" data-dlux-settings-toggle-field="log_enabled">
     <div class="dlux-settings-toggle-field__content flex-grow-1">
       <div class="dlux-settings-toggle-field__label fw-semibold">{{ DLUX_STRINGS.form_sys_log_enabled|default:"Enable activity logging" }}</div>
     </div>
@@ -8,7 +8,7 @@
     </div>
   </div>
 
-  <div class="dlux-log-groups" data-log-dependent>
+  <div class="dlux-log-groups dlux-settings-block" data-log-dependent>
     {% for section in sections %}
       <div class="dlux-log-section" data-log-section="{{ section.key }}">
         <div class="dlux-log-section__body">
