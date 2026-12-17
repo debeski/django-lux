@@ -8,7 +8,6 @@ from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Field, Div, HTML, Row
 from crispy_forms.bootstrap import FormActions
-from PIL import Image
 from django.core.exceptions import ValidationError
 from django.apps import apps
 from ..system.constants import ADMIN_HOME_URL_PREFERENCE
@@ -20,6 +19,7 @@ from ..utils import (
     is_scope_enabled,
     user_home_override_enabled,
 )
+from ..utils.images import PictureError, redraw_picture
 from ..widgets import DluxMultipleChoiceSelectorWidget
 
 from ._shared import User, _json_dump
@@ -903,6 +903,8 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.fields['email'].label = s.get('form_email', "Email")
         self.fields['phone'].label = s.get('form_phone', "Phone Number")
         self.fields['profile_picture'].label = s.get('form_profile_pic', "Profile Picture")
+        self.fields['profile_picture'].error_messages['invalid_image'] = s.get(
+            'msg_picture_unreadable', "This picture cannot be read. Choose a JPEG, PNG or WebP file.")
         self.fields['profile_picture'].widget = _build_file_widget(
             attrs={'accept': 'image/*'},
             field_label=self.fields['profile_picture'].label,
@@ -963,19 +965,13 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.helper.layout = Layout(*layout_blocks)
 
     def clean_profile_picture(self):
-        profile_picture = self.cleaned_data.get('profile_picture')
-        if profile_picture:
-            try:
-                # Just check if it can be opened by Pillow
-                img = Image.open(profile_picture)
-                # No need to verify() and raise error for size anymore
-                # as the model handles resizing automatically.
-                # However, we must reset the file pointer for further use.
-                if hasattr(profile_picture, 'seek'):
-                    profile_picture.seek(0)
-            except Exception:
-                raise ValidationError("Invalid image file.")
-        return profile_picture
+        picture = self.cleaned_data.get('profile_picture')
+        if 'profile_picture' not in self.changed_data or not picture:
+            return picture
+        try:
+            return redraw_picture(picture, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
+        except PictureError:
+            raise ValidationError(self.fields['profile_picture'].error_messages['invalid_image'])
 
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -986,8 +982,9 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
             profile, created = Profile.all_objects.get_or_create(user=user)
             
             profile.phone = self.cleaned_data.get('phone')
-            if self.cleaned_data.get('profile_picture'):
-                profile.profile_picture = self.cleaned_data.get('profile_picture')
+            if 'profile_picture' in self.changed_data:
+                # False when the photo was cleared.
+                profile.profile_picture = self.cleaned_data.get('profile_picture') or None
             profile.save()
             
         return user

@@ -5,7 +5,6 @@ from django.db import models, transaction
 from django.conf import settings
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
-from django.core.files.base import ContentFile
 from ..system.constants import (
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_CHOICES,
@@ -17,10 +16,8 @@ from ..system.constants import (
     REGISTRATION_STATUS_REJECTED,
 )
 import hashlib
-import io
 import secrets
 from datetime import timedelta
-from PIL import Image
 
 from ..auth.signals import public_user_activated
 from ._shared import logger
@@ -29,6 +26,9 @@ from .scopes import GroupProfile, Scope, ScopeSettings
 
 
 class Profile(ScopedModel):
+    # Longest side of a stored profile picture, in pixels.
+    PICTURE_EDGE = 300
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile', verbose_name="User")
     phone = models.CharField(max_length=15, blank=True, null=True, verbose_name="Phone Number")
     profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
@@ -65,45 +65,30 @@ class Profile(ScopedModel):
         return None
 
     def save(self, *args, **kwargs):
-        """Optimize profile picture: Resize and convert to WebP."""
+        """Encrypt the TOTP secret and redraw a new profile picture."""
         if self.totp_secret:
             from ..utils import encrypt_totp_secret
             self.totp_secret = encrypt_totp_secret(self.totp_secret)
 
-        if self.profile_picture and hasattr(self.profile_picture, 'file'):
-            try:
-                # Normalize extension and check if processing is needed
-                ext = self.profile_picture.name.lower().split('.')[-1]
-                if ext != 'webp':
-                    img = Image.open(self.profile_picture)
-                    
-                    # Convert to RGB (standard for JPEG/WebP)
-                    if img.mode in ('RGBA', 'P'):
-                        img = img.convert('RGB')
-                    
-                    # Resize if larger than 300x300
-                    if img.width > 300 or img.height > 300:
-                        img.thumbnail((300, 300), Image.Resampling.LANCZOS)
-                    
-                    # Prepare WebP buffer
-                    output = io.BytesIO()
-                    img.save(output, format='WEBP', quality=80)
-                    output.seek(0)
-                    
-                    # Construct new filename
-                    original_name = self.profile_picture.name.rsplit('.', 1)[0]
-                    new_filename = f"{original_name}.webp"
-                    
-                    # Replace the file content
-                    # We wrap in ContentFile and assign to the field
-                    # Note: We don't call super() here if we call self.profile_picture.save() with save=True
-                    # But if we use save=False, we still need super().save()
-                    content = ContentFile(output.read())
-                    self.profile_picture.save(new_filename, content, save=False)
-            except Exception:
-                pass
-                
+        update_fields = kwargs.get('update_fields')
+        if update_fields is None or 'profile_picture' in update_fields:
+            self._redraw_profile_picture()
+
         super().save(*args, **kwargs)
+
+    def _redraw_profile_picture(self):
+        """Store a picture small, upright and as WebP; a stored WebP is left alone."""
+        from ..utils.images import PictureError, RedrawnPicture, redraw_picture
+
+        picture = self.profile_picture
+        if not picture or (picture._committed and picture.name.lower().endswith('.webp')):
+            return
+        try:
+            if not isinstance(picture.file, RedrawnPicture):
+                redrawn = redraw_picture(picture.file, self.PICTURE_EDGE)
+                picture.save(redrawn.name, redrawn, save=False)
+        except (PictureError, OSError) as exc:
+            logger.warning("Profile picture %s stays as it is: %s", picture.name, exc)
 
     class Meta:
         verbose_name = "Profile"
