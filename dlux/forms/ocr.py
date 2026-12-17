@@ -130,12 +130,12 @@ def _service_status(strings, enabled):
                 engine=health.get('engine', ''), version=health.get('engine_version', ''))
             lines.append(('text-success', text))
         else:
-            lines.append(('text-warning-emphasis', strings.get('ocr_service_unreachable', 'The OCR service does not answer at the configured address.')))
+            lines.append(('dlux-warning-text', strings.get('ocr_service_unreachable', 'The OCR service does not answer at the configured address.')))
     status = service_status()
     if status:
         start = status['operation'] == 'service-start'
         if status['state'] == 'unavailable':
-            lines.append(('text-warning-emphasis', status['message']))
+            lines.append(('dlux-warning-text', status['message']))
         elif status['state'] in ('queued', 'running'):
             lines.append(('text-body-secondary', strings.get('ocr_service_start_requested', 'Starting the ocr service through Composer.') if start
                           else strings.get('ocr_service_stop_requested', 'Stopping the ocr service through Composer.')))

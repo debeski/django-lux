@@ -25,7 +25,7 @@
 }
 
 .dlux-ops-state--warn {
-    color: var(--bs-warning-text-emphasis, var(--bs-warning));
+    color: var(--dlux-warning-text);
 }
 
 .dlux-ops-logs {

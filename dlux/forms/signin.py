@@ -105,7 +105,7 @@ def signin_settings_layout(form, strings):
         uri = _redirect_uri(form, provider)
         label = escape(strings.get('signin_redirect_uri_help', 'Redirect URI to register with the provider'))
         warnings = ''.join(
-            f"<p class='small text-warning-emphasis mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
+            f"<p class='small dlux-warning-text mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
             for code in (redirect_uri_warnings(uri) if uri.startswith('http') else [])
         )
         return HTML(

@@ -484,7 +484,8 @@ class SystemSettingsForm(
     email_config_default_from_email = forms.CharField(
         required=False,
         max_length=320,
-        widget=forms.TextInput(attrs={'inputmode': 'email'}),
+        # A sender may be "Name <address>": in a right-to-left form its brackets need the text's own direction.
+        widget=forms.TextInput(attrs={'inputmode': 'email', 'dir': 'auto'}),
     )
     email_config_failure_recipients = forms.CharField(
         required=False,

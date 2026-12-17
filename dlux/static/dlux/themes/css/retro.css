@@ -937,6 +937,10 @@
 }
 
 /* 18. Modal */
+:root.theme-retro .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-retro .modal-header {
     background: linear-gradient(90deg, var(--retro-shadow) 0%, var(--retro-panel) 100%) !important;
     border-bottom: 1px solid rgba(212, 165, 116, 0.15) !important;

@@ -1624,6 +1624,13 @@
   box-shadow: none !important;
 }
 
+/* The dark themes and mono paint every `.glass-card .bg-light.border` box; a switch in a panel is
+   not one. The doubled class outweighs that rule. */
+.dlux-settings-section.dlux-settings-section div.bg-light.border:is(.dlux-settings-toggle-field, .dlux-email-toggle-field) {
+  border: 0 !important;
+  background: transparent !important;
+}
+
 /* On a phone too, where the boxed toggles shrink their text (helpers/toggle). */
 .dlux-settings-section .dlux-settings-toggle-field[data-dlux-settings-toggle-field] .dlux-settings-toggle-field__label {
   font-size: 1rem;

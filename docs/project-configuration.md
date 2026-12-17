@@ -62,7 +62,7 @@ colour for each:
 | `--dlux-accent-text` | The accent as text or an icon on a page surface. Defaults to `--primal`. |
 | `--dlux-accent-text_dark` | Its darker shade: headings, hover. Defaults to `--primal_dark`. |
 | `--dlux-danger-text`, `--dlux-success-text` | What `.text-danger` and `.text-success` print. |
-| `--dlux-warning-text` | What `.dlux-warning-text` prints. `.text-warning` is Bootstrap's yellow, for icons only. |
+| `--dlux-warning-text` | What `.dlux-warning-text` prints. `.text-warning` is Bootstrap's yellow, for icons only. Keep Bootstrap's `.text-*-emphasis` for a badge with the matching `.bg-*-subtle`: elsewhere it is dark on dark in the dark themes. |
 | `--dlux-btn-outline-bg` | Fill of the outline buttons. Defaults to a translucent white; a dark theme sets a faint one. |
 | `--dlux-profile-row-bg` | Fill of the profile page's session and sign-in method rows. Same default and rule. |
 

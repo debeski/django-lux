@@ -1098,6 +1098,10 @@
 }
 
 /* 18. Modal - Chrome Popup */
+:root.theme-gothic .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-gothic .modal-header {
     background: linear-gradient(90deg, var(--gothic-shadow) 0%, var(--gothic-panel) 100%) !important;
     border-bottom: 1px solid rgba(0, 180, 216, 0.15) !important;

@@ -1060,6 +1060,10 @@
     text-shadow: none !important;
 }
 
+:root.theme-aether .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-aether .modal-header {
     background:
         linear-gradient(180deg, var(--aether-elevated) 0%, var(--aether-slate) 100%),

@@ -967,6 +967,10 @@
     text-shadow: none !important;
 }
 
+:root.theme-prism .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
 :root.theme-prism .modal-header {
     background: linear-gradient(180deg, var(--prism-elevated) 0%, var(--prism-slate) 100%) !important;
     border-bottom: 1px solid var(--prism-line) !important;

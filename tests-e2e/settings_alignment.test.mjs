@@ -13,6 +13,8 @@ import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, openWizard, chromium, BASE } from './server.mjs';
 import { auditSettings } from './settings_layout_audit.mjs';
+import { faintText } from './faint_text.mjs';
+import { THEMES } from './routes.mjs';
 
 const MODAL = '#universalDynamicModal';
 const FORM = `${MODAL}.show .dlux-system-setup-form`;
@@ -179,6 +181,57 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
       assert.ok(Math.abs(first.width - second.width) < 1.5, `${pair.join(' and ')} are as wide as each other`);
       assert.ok(Math.abs(first.height - second.height) < 1.5, `${pair.join(' and ')} are as tall as each other`);
     }
+  });
+
+  test('in every theme each step is aligned, readable and draws a switch as a plain row', async () => {
+    const { page } = session;
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await useLanguage(page, 'ar');
+    await page.goto(`${BASE}/sys/options/`, { waitUntil: 'load' });
+    const steps = await page.$$eval('.dlux-system-settings-tile[data-dlux-settings-step]',
+      (tiles) => tiles.map((tile) => tile.dataset.dluxSettingsStep));
+    const found = {};
+    for (const step of steps) {
+      await openStep(page, step);
+      for (const theme of THEMES) {
+        await page.evaluate(async (name) => {
+          await window.dluxLoadThemeStylesheet(name);
+          const root = document.documentElement;
+          for (const cls of [...root.classList]) if (cls.startsWith('theme-')) root.classList.remove(cls);
+          root.classList.add(`theme-${name}`);
+        }, theme);
+        await page.waitForTimeout(350); // colour transitions settle
+        const problems = await auditSettings(page, MODAL);
+        for (const [element, faint] of Object.entries(await page.evaluate(faintText, MODAL))) {
+          problems.push(`faint: ${element} "${faint.text}" (${faint.ratio})`);
+        }
+        problems.push(...await page.$$eval(
+          // Logging's section headers are bars on purpose.
+          `${MODAL} .dlux-settings-section :is(.dlux-settings-toggle-field, .dlux-email-toggle-field):not(.dlux-log-section__toggle)`,
+          (rows) => rows.filter((row) => {
+            const style = getComputedStyle(row);
+            return style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
+          }).map((row) => `boxed switch: ${row.textContent.trim().slice(0, 30)}`),
+        ));
+        if (problems.length) found[`${theme} ${step}`] = problems;
+      }
+    }
+    await page.emulateMedia({ reducedMotion: null });
+    assert.deepEqual(found, {});
+  });
+
+  test('a sender with a name keeps its brackets in Arabic', async () => {
+    const { page } = session;
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await useLanguage(page, 'ar');
+    await openStep(page, 'email');
+    const sender = page.locator(`${FORM} [name="email_config_default_from_email"]`);
+    const direction = () => sender.evaluate((field) => getComputedStyle(field).direction);
+    assert.match(await sender.inputValue(), /^\w.* <.+>$/);
+    assert.equal(await direction(), 'ltr');
+    await sender.fill('\u0627\u0644\u0623\u0631\u0634\u064a\u0641 <archive@example.com>');
+    assert.equal(await direction(), 'rtl');
   });
 
   test('a rejected value keeps the form aligned', async () => {

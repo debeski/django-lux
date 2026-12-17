@@ -294,13 +294,13 @@ def build_email_effective_panel(effective, strings, *, panel, relay_checks_certi
     if panel == 'relay':
         if not relay_checks_certificates:
             certificate = (
-                "<span class='text-danger-emphasis' data-email-relay-outdated>"
+                "<span class='text-danger' data-email-relay-outdated>"
                 + build_email_relay_certificate_warning(s)
                 + "</span>"
             )
         elif effective.get('tls_verify', True) is False:
             certificate = (
-                "<span class='text-warning-emphasis'>"
+                "<span class='dlux-warning-text'>"
                 + conditional_escape(s.get('email_effective_tls_verify_off', 'off: any certificate is accepted'))
                 + "</span>"
             )

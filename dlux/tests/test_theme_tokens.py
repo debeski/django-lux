@@ -372,6 +372,25 @@ class AccentTextTokenTests(SimpleTestCase):
                     for token in ('--dlux-danger-text', '--dlux-success-text', '--dlux-warning-text'):
                         self.assertIn(token, tokens)
 
+    def test_dark_themes_lighten_the_close_button(self):
+        for path in _theme_files():
+            if path.stem not in self.LIGHT:
+                with self.subTest(theme=path.stem):
+                    self.assertRegex(
+                        path.read_text(encoding='utf-8'),
+                        rf':root\.theme-{path.stem} \.btn-close \{{[^}}]*filter: invert\(',
+                    )
+
+    def test_emphasis_text_is_only_used_on_its_subtle_badge(self):
+        """Dark themes keep Bootstrap's light palette: its emphasis text is dark on dark anywhere else."""
+        package = Path(__file__).resolve().parents[1]
+        emphasis = re.compile(r'text-(success|warning|danger|info)-emphasis')
+        for path in (*(package / 'templates').rglob('*.html'), *(package / 'forms').rglob('*.py')):
+            for line in path.read_text(encoding='utf-8').splitlines():
+                for status in emphasis.findall(line):
+                    with self.subTest(path=path.name, line=line.strip()[:80]):
+                        self.assertIn(f'bg-{status}-subtle', line)
+
 
 class FormActionThemeTests(SimpleTestCase):
     """The modal footer's ✓/✗ actions and the form cards take every colour from theme tokens."""

@@ -12,7 +12,11 @@ This file owns the release history for `django-lux`.
 - **Order Within A Step**: switches, choices, fields, then editors, also in Languages, Themes & Fonts, Titlebar, Sidebar, Homepage, Login Page, Notifications and OCR. The switches of one list share one row, so none is left alone in the middle. Google and Apple sign-in follow each other instead of leaving half of the panel empty, and the policy texts follow the order of their links. Fields, stored settings and saving are unchanged.
 - **Navbar Editor On A Phone**: it was 201 px wider than its panel, because a later rule undid its one-column layout; a long OCR choice was cut off the same way.
 - **`dlux-settings-block`**: new class for an editor, a notice or a button inside a settings panel; it keeps the distance the rows keep. Profile and Logging use the ordinary switch rows (`.dlux-profile-toggle` and `.dlux-profile-toggle-grid` are gone; no consumer used them).
-- **Settings Alignment Test**: `tests-e2e/settings_alignment.test.mjs` opens every step in both languages at three widths, clicks through the choices that show or lock fields, and measures the drawn form (`settings_layout_audit.mjs`).
+- **Switch Rows In Dark Themes**: gothic, retro, neon, prism, aether and mono painted a band behind every switch of a settings step, because their rule for boxes in a glass card outweighed the panel's plain row. A switch in a settings panel has no box in any theme.
+- **Status Lines In Dark Themes**: the OCR status, the missing Google and Apple settings, the Email certificate row and the Operations panel's warning state used Bootstrap's emphasis colours, which are dark on dark there (about 2:1). They use `.dlux-warning-text` and `.text-danger`, readable in all 12 themes.
+- **Close Button In Dark Themes**: the × of a window was black on dark in gothic, retro, prism and aether.
+- **Sender With A Name In Arabic**: **Default from email** showed `Name <address>` with its brackets in the wrong places in a right-to-left form. The field follows the direction of what is typed (`dir="auto"`).
+- **Settings Alignment Test**: `tests-e2e/settings_alignment.test.mjs` opens every step in both languages at three widths, clicks through the choices that show or lock fields, and measures the drawn form (`settings_layout_audit.mjs`). It also opens every step in all 12 themes and checks layout, switch rows and text contrast (`faint_text.mjs`, shared with `theme_text_contrast`).
 
 ## v1.18.4
 
