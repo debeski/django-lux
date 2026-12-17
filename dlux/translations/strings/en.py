@@ -35,6 +35,9 @@ STRINGS = {
     'username': 'Username',
     'password': 'Password',
     'login_submit': 'Sign In',
+    'login_heading': 'Sign in',
+    'login_continue_to': 'to continue to',
+    'login_no_account': 'New here?',
     'login_logo_alt': 'Login logo',
 
     # Dashboard
@@ -1092,7 +1095,8 @@ STRINGS = {
     'form_sys_email_config_enabled': 'Enable email delivery',
     'help_sys_email_config_enabled': 'Turn on to configure SMTP. Features that send mail stay locked until a test email succeeds.',
     'email_step_intro': 'Every mail setting lives here. Features that depend on email stay locked until a successful test email verifies the configuration.',
-    'email_requires_verification_tooltip': 'Email must be enabled and verified by a successful test email before this feature can be used.',
+    'email_requires_verification_tooltip': 'Email is off. Turn it on under Email Service, then press Send test email.',
+    'email_requires_test_tooltip': 'Email is on, but no test email has succeeded with the current settings. Open Email Service and press Send test email.',
     'email_verified_badge': 'Verified',
     'email_not_verified_badge': 'Not verified yet',
     'form_sys_email_test_recipient': 'Send a test email to',

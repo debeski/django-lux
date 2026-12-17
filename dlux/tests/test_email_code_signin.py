@@ -82,6 +82,12 @@ class EmailCodeTestBase(TestCase):
 
 
 class EmailCodeRoutingTests(EmailCodeTestBase):
+    def test_the_sign_in_card_offers_the_code_as_a_button_and_no_second_sign_up(self):
+        self.configure()
+        page = self.client.get(reverse('login')).content.decode()
+        self.assertRegex(page, r'href="%s" class="[^"]*dlux-social-signin__button--email-code' % re.escape(reverse('email_code_start')))
+        self.assertNotIn('dlux-login-signup', page)
+
     def test_pages_404_while_method_is_link(self):
         self.configure(registration_method='link')
         self.assertEqual(self.client.get(reverse('email_code_start')).status_code, 404)

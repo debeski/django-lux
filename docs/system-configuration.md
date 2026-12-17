@@ -69,6 +69,9 @@ The wizard has nineteen steps, in the order of `SETUP_STEPS`
 12. **Home and Public Pages** — authenticated homepage, per-user override, and
     anonymous public homepage.
 13. **Login Page** — layout, logo treatment, color, and localized hero message: one Markdown field per enabled language, each with its language's direction and placeholder.
+    The card shows, top to bottom, the fields, **Forgot password?**, **Sign In**, the Google, Apple
+    and emailed-code buttons, **Create an account** and the policy links; it takes its height from
+    the ones that are switched on, in every layout.
 14. **Profile Page** — user modules, onboarding, devices, and activity feed.
 15. **Global Search** — titlebar search display and optional record search.
 16. **Notifications** — flash, drawer, badge, bridge, email, and CRUD behavior.
@@ -319,12 +322,15 @@ SMTP exception as it happens. It holds one web thread for at most the SMTP
 timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
-locked until delivery is enabled and verified. A passed **Send test email**
-verifies the connection it ran over; saving any settings step keeps that, and only
-changing a connection field or the password asks for a new test. An imported
-settings file never carries verification. Locked controls retain their saved values. At runtime the same features need working delivery: users are offered email
-2FA on their profile only while Email 2FA is on and email can be sent, and enabling
-it is refused otherwise. Local debug backends are supported too; see
+locked until delivery is enabled and verified: saving the Email step is not enough,
+a test email has to succeed. The tooltip of a locked control says whether email is
+off or only untested. A passed **Send test email** verifies the connection it ran
+over; saving any settings step keeps that, the Email step with the same password
+still in its box included, and only changing a connection field or the password asks
+for a new test. An imported settings file never carries verification. Locked controls
+retain their saved values. At runtime the same features need working delivery: users
+are offered email 2FA on their profile only while Email 2FA is on and email can be
+sent, and enabling it is refused otherwise. Local debug backends are supported too; see
 [Deployment Configuration](deployment-configuration.md) for the runtime settings.
 
 ## Access and security

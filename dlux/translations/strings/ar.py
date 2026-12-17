@@ -35,6 +35,9 @@ STRINGS = {
     'username': 'اسم المستخدم',
     'password': 'كلمة المرور',
     'login_submit': 'دخول',
+    'login_heading': 'تسجيل الدخول',
+    'login_continue_to': 'للمتابعة إلى',
+    'login_no_account': 'ليس لديك حساب؟',
     'login_logo_alt': 'شعار تسجيل الدخول',
 
     # Dashboard
@@ -1089,7 +1092,8 @@ STRINGS = {
     'form_sys_email_config_enabled': 'تفعيل خدمة البريد الإلكتروني',
     'help_sys_email_config_enabled': 'فعّل هذا الخيار لضبط SMTP. تبقى الميزات التي ترسل بريداً معطلة حتى ينجح إرسال بريد تجريبي.',
     'email_step_intro': 'يجمع هذا القسم كل إعدادات البريد. الميزات التي تعتمد على البريد تبقى معطلة حتى يتم التحقق من الإعداد عبر إرسال بريد تجريبي ناجح.',
-    'email_requires_verification_tooltip': 'يجب تفعيل البريد الإلكتروني والتحقق منه عبر بريد تجريبي ناجح لاستخدام هذه الميزة.',
+    'email_requires_verification_tooltip': 'البريد متوقف. فعّله من «خدمة البريد الإلكتروني»، ثم اضغط «إرسال بريد تجريبي».',
+    'email_requires_test_tooltip': 'البريد مفعّل، لكن لم ينجح أي بريد تجريبي بالإعدادات الحالية. افتح «خدمة البريد الإلكتروني» واضغط «إرسال بريد تجريبي».',
     'email_verified_badge': 'تم التحقق',
     'email_not_verified_badge': 'لم يتم التحقق بعد',
     'form_sys_email_test_recipient': 'إرسال بريد تجريبي إلى',

@@ -470,6 +470,10 @@ label above the control. The same panel holds the tile in the first-run setup
 step and in a [group tile](#grouping-several-settings-into-one-tile), where each
 registered form is a panel of its own.
 
+The bright themes (light, blue, gold, green, red and mono) give the panels the
+white glass of the Options cards, each in its own file under `themes/css/`; the
+dark themes tint them with their text colour.
+
 A tile is one panel. A long custom form splits itself into several with
 `settings_section()` from `dlux.forms`; the title is escaped and may be lazy:
 

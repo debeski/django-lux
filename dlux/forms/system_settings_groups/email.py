@@ -7,6 +7,7 @@ from email.utils import getaddresses
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.utils.crypto import constant_time_compare
 
 from ...system.constants import (
     SETUP_STEP_IDENTITY,
@@ -100,6 +101,7 @@ from ...utils import (
     default_notification_config,
     default_titlebar_config,
     default_email_config,
+    decrypt_email_secret,
     encrypt_email_secret,
     apply_system_settings_import,
     get_email_service_status,
@@ -195,10 +197,18 @@ def pack_email_config(values, existing):
             ),
         })
         raw_password = values.get('email_config_password') or ''
+        stored_password = existing.get('encrypted_password', '')
         if raw_password:
-            payload['encrypted_password'] = encrypt_email_secret(raw_password)
+            # Encrypting the same password again gives another ciphertext, which
+            # reads as a changed connection and revokes a passed test. The box
+            # still holds the password when Apply, test and Save follow each other.
+            payload['encrypted_password'] = (
+                stored_password
+                if constant_time_compare(decrypt_email_secret(stored_password), raw_password)
+                else encrypt_email_secret(raw_password)
+            )
         elif existing.get('transport') == probe['transport']:
-            payload['encrypted_password'] = existing.get('encrypted_password', '')
+            payload['encrypted_password'] = stored_password
     config = normalize_email_config(payload)
     config['password_configured'] = bool(config.get('encrypted_password'))
     return config

@@ -1,18 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.18.4b1",
+  "version": "1.18.4b2",
   "display": {
-    "summary": "Security release: install it soon on every deployment that has staff accounts. The generic record editor no longer opens users and profiles; staff could use it to raise their own rights. Changing your own email needs your current password, and the users table no longer resets your own password. Change Password lists the connected Google and Apple accounts and offers to disconnect them; a password reset always does. Sign in with Google and Apple works again: it stopped with a 403 at the last step since 1.18.0. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "Security release: install it soon on every deployment that has staff accounts. The generic record editor no longer opens users and profiles; staff could use it to raise their own rights. Changing your own email needs your current password, and the users table no longer resets your own password. Change Password lists the connected Google and Apple accounts and offers to disconnect them; a password reset always does. Sign in with Google and Apple works again: it stopped with a 403 at the last step since 1.18.0. Email 2FA, Forgot password, registration and notification email stay open after a passed test email, the sign-in card holds every option you switch on, and the settings cards of the bright themes are white glass. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
       "Security: staff can no longer open users and profiles in the generic record editor, where they could raise their own rights.",
-      "Security: changing your own email needs your current password, on the profile and in the users table.",
-      "Security: your own password changes only on your profile; administrators still reset everyone else's.",
+      "Security: changing your own email needs your current password, and your own password changes only on your profile.",
       "Change Password lists the connected Google and Apple accounts and offers to disconnect them; a password reset always does.",
       "Sign in with Google and Apple works again: it stopped with a 403 at the last step.",
-      "Pairs with Composer 1.12.5.",
-      "Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
+      "Email 2FA, Forgot password, registration and notification email no longer lock again after a passed test email.",
+      "The sign-in card grows with its options and puts them in order; readable in every theme, with your own logo on phones.",
+      "The settings cards of the bright themes are white glass instead of grey.",
+      "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.4b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.4b2"
   },
   "requires": {
     "updater_schema": ">=1",
