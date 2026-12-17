@@ -194,14 +194,25 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
     const found = {};
     for (const step of steps) {
       await openStep(page, step);
+      // The editors list only the project's own pages until asked; this project has none.
+      const systemItems = page.locator(`${FORM} .form-check-input[id*="SystemItemsToggle"]:visible`);
+      if (await systemItems.count() && await systemItems.isEnabled()) {
+        await systemItems.click();
+        await page.waitForTimeout(250);
+      }
+      if (['ribbon', 'tables'].includes(step)) {
+        assert.ok(await page.locator(`${FORM} .dlux-ribbon-builder__model:visible`).count(), `${step} lists pages`);
+      }
       for (const theme of THEMES) {
         await page.evaluate(async (name) => {
           await window.dluxLoadThemeStylesheet(name);
           const root = document.documentElement;
           for (const cls of [...root.classList]) if (cls.startsWith('theme-')) root.classList.remove(cls);
           root.classList.add(`theme-${name}`);
+          await new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); });
+          const changing = () => document.getAnimations().filter((move) => move instanceof CSSTransition);
+          while (changing().length) await Promise.allSettled(changing().map((move) => move.finished));
         }, theme);
-        await page.waitForTimeout(350); // colour transitions settle
         const problems = await auditSettings(page, MODAL);
         for (const [element, faint] of Object.entries(await page.evaluate(faintText, MODAL))) {
           problems.push(`faint: ${element} "${faint.text}" (${faint.ratio})`);

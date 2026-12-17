@@ -140,6 +140,9 @@
     --bs-link-hover-color: var(--retro-copper);
     --bs-body-bg: var(--retro-black);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--retro-black) 0%, var(--retro-shadow) 50%, #1a1412 100%);

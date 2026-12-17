@@ -372,6 +372,15 @@ class AccentTextTokenTests(SimpleTestCase):
                     for token in ('--dlux-danger-text', '--dlux-success-text', '--dlux-warning-text'):
                         self.assertIn(token, tokens)
 
+    def test_dark_themes_set_every_bootstrap_surface(self):
+        """They print light text, and Bootstrap's own values for these are light too."""
+        for path in _theme_files():
+            if path.stem not in self.LIGHT:
+                with self.subTest(theme=path.stem):
+                    tokens = _root_tokens(path)
+                    for token in ('--bs-body-bg', '--bs-tertiary-bg', '--bs-secondary-bg', '--bs-code-color'):
+                        self.assertIn(token, tokens)
+
     def test_dark_themes_lighten_the_close_button(self):
         for path in _theme_files():
             if path.stem not in self.LIGHT:

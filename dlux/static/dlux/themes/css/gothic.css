@@ -142,6 +142,9 @@
     --bs-link-hover-color: var(--gothic-violet);
     --bs-body-bg: var(--gothic-black);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--gothic-black) 0%, var(--gothic-shadow) 50%, #0f0518 100%);

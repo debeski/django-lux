@@ -126,6 +126,9 @@
     /* Dark Mode Specific Bootstrap Vars */
     --bs-body-bg: var(--body);
     --bs-body-color: var(--title);
+    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
+    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
+    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
 
     /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, #121212 0%, #1e1e1e 100%);
