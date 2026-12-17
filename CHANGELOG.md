@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.7b1
 
 - **Closed Titlebar Rail Took Clicks**: the rail that holds the grouped titlebar actions was only see-through while closed, so it lay over the page under the titlebar, up to 370 x 99 px on a phone and 622 x 59 px on a desktop, and a click on that empty-looking spot pressed the action below it: search, notifications or, with the **Titlebar Actions** style, **Logout**. It is hidden while closed. Since 1.8.8, on phones in every project and on a desktop where the actions are grouped.
 - **Closed Menus Leave The Tab Order**: the Tab key went through the closed rail, the closed user menu and the closed admin commands on Options, Logout included, with nothing to see.
