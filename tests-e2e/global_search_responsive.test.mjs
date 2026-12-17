@@ -21,6 +21,13 @@ after(async () => {
   if (server) await server.stop();
 });
 
+/** A phone keeps the search icon in the titlebar rail, which is closed at first. */
+async function openRail(page) {
+  assert.equal(await page.locator('[data-global-search-toggle]').isVisible(), false, 'the closed rail hides its actions');
+  await page.locator('[data-dlux-titlebar-rail-toggle]').click();
+  await page.locator('[data-global-search-toggle]').waitFor({ state: 'visible' });
+}
+
 describe('responsive always-visible global search', { concurrency: 1 }, () => {
   test('desktop keeps the configured field in the titlebar', async () => {
     const { ctx, page, errors } = await loggedInPage(browser);
@@ -54,7 +61,7 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
       const toggle = page.locator('[data-global-search-toggle]');
       const box = page.locator('.dlux-global-search__box');
-      assert.equal(await toggle.isVisible(), true);
+      await openRail(page);
       assert.equal(await box.isVisible(), false);
 
       await toggle.click();
@@ -105,8 +112,8 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       );
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(50);
-      assert.equal(await page.locator('[data-global-search-toggle]').isVisible(), true);
+      await page.waitForTimeout(250);
+      await openRail(page);
       assert.equal(await page.locator('.dlux-global-search__box').isVisible(), false);
 
       await page.setViewportSize({ width: 1024, height: 900 });

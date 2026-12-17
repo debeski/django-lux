@@ -25,6 +25,8 @@ TEST_LABELS = [
     'dlux.tests.test_accent_edges',
     'dlux.tests.test_relay',
     'dlux.tests.test_mail_setup',
+    'dlux.tests.test_phone_styles',
+    'dlux.tests.test_profile_photos',
     'dlux.tests.test_mail_offload',
     'dlux.tests.test_relay_tls_verify',
     'dlux.tests.test_public_form_limit',
