@@ -200,6 +200,14 @@ its column-builder control surfaces in `mono.css`, including hover and
 keyboard-focus states. Disclosure controls retain link styling without a rounded
 button border.
 
+On a touch screen (`@media (pointer: coarse)`) `.glass-input`, the small Bootstrap
+fields, filter fields and the titlebar search are at least 16px, because Safari on
+iPhone zooms the page into a smaller field and stays zoomed. A project field with its
+own smaller size needs the same rule.
+
+A full-screen height sets `100vh` and then `100dvh`: on a phone `100vh` reaches under the
+browser's address bar, and `100dvh` is the part that shows.
+
 ## Assisted entry
 
 Two independent aids for repetitive data entry, each a user preference:

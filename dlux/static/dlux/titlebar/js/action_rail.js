@@ -309,6 +309,10 @@
 
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && rail.isOpen()) {
+                // The focus would be lost with the action it was on.
+                if (rail.toggle && element.contains(document.activeElement)) {
+                    rail.toggle.focus();
+                }
                 rail.setOpen(false);
             }
         });

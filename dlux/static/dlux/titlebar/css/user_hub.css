@@ -23,7 +23,9 @@
     opacity: 0;
     transform: translateY(-20px) scale(0.95);
     pointer-events: none;
-    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    /* Opacity alone left its links in the Tab order while nothing showed. */
+    visibility: hidden;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s linear 0.4s;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -33,6 +35,8 @@
     opacity: 1;
     transform: translateY(0) scale(1);
     pointer-events: auto;
+    visibility: visible;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s;
 }
 
 /* RTL Specificity */
@@ -158,6 +162,11 @@
     background: #fff;
     box-shadow: 0 4px 12px rgba(0,0,0,0.05);
     transform: translateY(-1px);
+}
+
+.dlux-user-trigger:focus-visible {
+    outline: 2px solid var(--primal, #0d6efd);
+    outline-offset: 2px;
 }
 
 .dlux-trigger-avatar {

@@ -40,6 +40,15 @@
         });
     }
 
+    // Apply and a test send both change the service status the step shows.
+    function showServiceReason(form, data) {
+        const node = form.querySelector('[data-email-service-reason]');
+        const reason = data && data.service_reason;
+        if (node && reason) {
+            node.textContent = t(`email_status_${reason}`, reason.replace(/_/g, ' '));
+        }
+    }
+
     function initEmailApply(form) {
         const button = form.querySelector('[data-email-apply]');
         const result = form.querySelector('[data-email-apply-result]');
@@ -88,10 +97,7 @@
                 .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
                 .then(({ ok, data }) => {
                     show(Boolean(ok && data && data.ok), (data && data.message) || '');
-                    const reasonNode = form.querySelector('[data-email-service-reason]');
-                    if (reasonNode && data && data.service_reason) {
-                        reasonNode.textContent = t(`email_status_${data.service_reason}`, data.service_reason.replace(/_/g, ' '));
-                    }
+                    showServiceReason(form, data);
                 })
                 .catch(() => {
                     show(false, t('email_apply_failed', 'Could not apply the email settings.'));
@@ -159,6 +165,7 @@
                 .then(({ ok, data }) => {
                     const passed = Boolean(ok && data && data.ok);
                     showResult(passed, (data && data.message) || '');
+                    showServiceReason(form, data);
                     if (passed) {
                         unlockEmailDependentFields(form, button);
                     }

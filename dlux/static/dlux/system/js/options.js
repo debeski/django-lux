@@ -553,6 +553,10 @@
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
+                // The focus would be lost with the command it was on.
+                if (launcher.classList.contains('is-open') && launcher.contains(document.activeElement)) {
+                    toggle.focus();
+                }
                 setOpen(false);
             }
         });
@@ -767,8 +771,14 @@
 
             tab.addEventListener('click', () => activate(index));
             tab.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); activate((index + 1) % cards.length); }
-                else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); activate((index - 1 + cards.length) % cards.length); }
+                const ahead = getComputedStyle(nav).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+                const back = ahead === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+                const step = { [ahead]: 1, ArrowDown: 1, [back]: -1, ArrowUp: -1 }[e.key];
+                if (!step) { return; }
+                e.preventDefault();
+                const next = (index + step + cards.length) % cards.length;
+                activate(next);
+                tabs[next].focus({ preventScroll: true });
             });
             nav.appendChild(tab);
             tabs.push(tab);
@@ -790,6 +800,10 @@
                 tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
                 tabs[i].setAttribute('tabindex', on ? '0' : '-1');
             });
+            // A narrow strip slides sideways; only the strip moves, never the page.
+            const strip = nav.getBoundingClientRect();
+            const tab = tabs[index].getBoundingClientRect();
+            nav.scrollLeft += (tab.left + tab.width / 2) - (strip.left + strip.width / 2);
             try { sessionStorage.setItem('dlux.options.active-tab', String(index)); } catch (_e) { /* ignore */ }
         }
 

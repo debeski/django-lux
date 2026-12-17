@@ -78,6 +78,16 @@
     padding: 0.4rem 0.8rem !important;
 }
 
+/* Safari on iPhone zooms the page into a focused field under 16px, and stays
+   zoomed. Fields that set their own smaller size do the same in their file. */
+@media (pointer: coarse) {
+    .glass-input,
+    .form-control-sm,
+    .form-select-sm {
+        font-size: max(1rem, 16px) !important;
+    }
+}
+
 .glass-input:focus {
     background-color: var(--glass-input-focus-bg) !important;
     border-color: var(--glass-input-border) !important; /* Keep border same as resting state */
@@ -200,10 +210,14 @@ input[dir="rtl"]::placeholder {
     unicode-bidi: plaintext !important;
 }
 
+/* On a phone 100vh is the screen without the browser's address bar, so it reaches
+   below what shows while the bar does. 100dvh is what shows; every full-screen
+   height sets both, the first for browsers that do not know the second. */
 body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    min-height: 100dvh;
     width: 100% !important;
     background-color: var(--body);
 }
@@ -522,7 +536,9 @@ form label {
 
 #mainContent {
     height: calc(100vh - var(--header-height, 60px));
+    height: calc(100dvh - var(--header-height, 60px));
     max-height: calc(100vh - var(--header-height, 60px));
+    max-height: calc(100dvh - var(--header-height, 60px));
     overflow-y: auto;
 }
 

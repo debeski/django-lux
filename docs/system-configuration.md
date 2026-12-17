@@ -272,7 +272,8 @@ and a send web gave up on is never delivered later.
 it; an invalid value is reported with its field label. **Send test email** then
 sends with the applied configuration, which is the only way to validate the
 separate relay. The test address is an argument of the test, not a setting: it is
-never saved. A successful send verifies the exact
+never saved. The **Email service** status line above follows both buttons, so it shows
+at once what a passed or failed test changed. A successful send verifies the exact
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 
@@ -405,7 +406,7 @@ the Titlebar Actions style.
 
 - **`dropdown`** keeps the user shortcuts in the `dlux/users/user_hub.html` dropdown
   card. Only the search, theme, language, notification and Home actions sit on the
-  bar.
+  bar. The card opens from the user hub trigger with a click, `Enter` or `Space`.
 - **`titlebar_actions`** suppresses the dropdown card and renders the available
   shortcuts as `.dlux-titlebar-action` buttons, shaped by the shared
   `titlebar.buttons_shape` setting.
@@ -441,11 +442,16 @@ Action nodes are moved rather than cloned, so any panel nested inside a toggle k
 working. A project adding its own titlebar action gets the same treatment without
 registering anything.
 
+The rail, the user hub card and the admin command rail on Options are
+`visibility: hidden` while closed, so they take neither clicks nor the keyboard focus.
+`Escape` closes the open one and returns the focus to the control that opened it. A
+project menu hidden with `opacity` alone needs the same.
+
 ### Keyboard shortcuts
 
 | Keys | Action |
 | --- | --- |
-| `Ctrl/Cmd+K` | Focuses the global search box. |
+| `Ctrl/Cmd+K` | Focuses the global search box, opening the rail that holds it when the actions are grouped. |
 | `Ctrl/Cmd+J` | Opens Options through the rendered Options link. |
 | `Ctrl/Cmd+H` | Opens Home through the rendered titlebar Home link. |
 | `Ctrl/Cmd+U` | Opens User Management through the rendered Users link. |

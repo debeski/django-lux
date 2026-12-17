@@ -260,6 +260,11 @@
         document.addEventListener('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
                 e.preventDefault();
+                // Grouped titlebar actions hold the search box in a closed rail.
+                const rail = window.__dluxTitlebarRail;
+                if (rail && rail.isGrouped() && root.closest('[data-dlux-titlebar-rail]')) {
+                    rail.open();
+                }
                 openBox();
                 input.focus();
                 input.select();

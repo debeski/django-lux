@@ -1321,6 +1321,22 @@ def _record_email_verification(verified):
     return bool(config['verified'])
 
 
+def _email_test_answer(ok, message, status=200, **extra):
+    """Record a test send's outcome and answer with the service status it left,
+    which the step's status line shows."""
+    _record_email_verification(ok)
+    return JsonResponse(
+        {
+            'ok': ok,
+            'verified': ok,
+            'message': message,
+            'service_reason': get_email_service_status().get('reason', ''),
+            **extra,
+        },
+        status=status,
+    )
+
+
 @require_POST
 def email_send_test_view(request):
     """Send a one-off test email using the saved Dlux email configuration."""
@@ -1355,17 +1371,14 @@ def email_send_test_view(request):
     stored = normalize_email_config(getattr(SystemSettings.load(), 'email_config', {}) or {})
     if stored.get('secret_storage') == 'encrypted_db':
         if email_secret_state(stored.get('encrypted_password')) == EMAIL_SECRET_UNDECRYPTABLE:
-            _record_email_verification(False)
-            return JsonResponse(
-                {
-                    'ok': False,
-                    'message': strings.get(
-                        'email_test_secret_undecryptable',
-                        'The stored SMTP password cannot be decrypted with this deployment\'s SECRET_KEY. '
-                        'It was saved under a different key (a rotated key, or a container started with a '
-                        'different DJANGO_SECRET_KEY). Re-enter the password to store it again.',
-                    ),
-                },
+            return _email_test_answer(
+                False,
+                strings.get(
+                    'email_test_secret_undecryptable',
+                    'The stored SMTP password cannot be decrypted with this deployment\'s SECRET_KEY. '
+                    'It was saved under a different key (a rotated key, or a container started with a '
+                    'different DJANGO_SECRET_KEY). Re-enter the password to store it again.',
+                ),
                 status=409,
             )
 
@@ -1387,27 +1400,15 @@ def email_send_test_view(request):
             "Dlux test email to %s failed at %s/%s (%s): %s",
             recipient, failure['hop'], failure['step'], failure['reason'], exc,
         )
-        _record_email_verification(False)
-        return JsonResponse(
-            {
-                'ok': False,
-                'message': failure['message'],
-                'hop': failure['hop'],
-                'step': failure['step'],
-                'reason': failure['reason'],
-            },
-            status=502,
+        return _email_test_answer(
+            False, failure['message'], status=502,
+            hop=failure['hop'], step=failure['step'], reason=failure['reason'],
         )
 
     if not sent:
-        _record_email_verification(False)
-        return JsonResponse(
-            {'ok': False, 'message': strings.get('email_test_failed', 'Sending failed. Check the SMTP host, credentials, and from address.')},
+        return _email_test_answer(
+            False,
+            strings.get('email_test_failed', 'Sending failed. Check the SMTP host, credentials, and from address.'),
             status=502,
         )
-    _record_email_verification(True)
-    return JsonResponse({
-        'ok': True,
-        'verified': True,
-        'message': strings.get('email_test_sent', 'Test email sent. Check the recipient inbox.'),
-    })
+    return _email_test_answer(True, strings.get('email_test_sent', 'Test email sent. Check the recipient inbox.'))

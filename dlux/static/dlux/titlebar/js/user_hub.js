@@ -9,12 +9,21 @@ document.addEventListener('DOMContentLoaded', function() {
         function setOpen(open) {
             card.classList.toggle('show', open);
             trigger.classList.toggle('active', open);
+            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
             document.dispatchEvent(new CustomEvent('dlux:user-hub-toggled', { detail: { open: open } }));
         }
 
         trigger.addEventListener('click', function(e) {
             e.stopPropagation();
             setOpen(!card.classList.contains('show'));
+        });
+
+        // The trigger is a div, so the keys a button answers are wired here.
+        trigger.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setOpen(!card.classList.contains('show'));
+            }
         });
 
         // Close on outside click
@@ -44,6 +53,10 @@ document.addEventListener('DOMContentLoaded', function() {
         // Close on Escape key
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && card.classList.contains('show')) {
+                // The focus would be lost with the link it was on.
+                if (card.contains(document.activeElement)) {
+                    trigger.focus();
+                }
                 setOpen(false);
             }
         });

@@ -1846,6 +1846,7 @@ STRINGS = {
     'form_user_is_active': 'حساب نشط',
     'form_force_password_change': 'طلب تغيير كلمة المرور عند أول تسجيل دخول',
     'form_profile_pic': 'الصورة الشخصية',
+    'msg_picture_unreadable': 'تعذّرت قراءة هذه الصورة. اختر ملفاً من نوع JPEG أو PNG أو WebP.',
     'form_new_password': 'كلمة المرور الجديدة',
     'form_sys_enforce_strong_passwords': 'فرض كلمات مرور قوية',
     'help_sys_enforce_strong_passwords': 'اشتراط أن تستوفي كلمات المرور الجديدة الحد الأدنى المحدد للطول وتحتوي على أحرف كبيرة وصغيرة ورقم ورمز.',

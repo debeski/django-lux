@@ -1849,6 +1849,7 @@ STRINGS = {
     'form_user_is_active': 'Account Active',
     'form_force_password_change': 'Require password change on first login',
     'form_profile_pic': 'Profile Picture',
+    'msg_picture_unreadable': 'This picture cannot be read. Choose a JPEG, PNG or WebP file.',
     'form_new_password': 'New Password',
     'form_sys_enforce_strong_passwords': 'Enforce strong passwords',
     'help_sys_enforce_strong_passwords': 'Require new passwords to meet the configured minimum length with upper and lower case letters, a digit, and a symbol.',

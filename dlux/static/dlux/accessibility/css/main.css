@@ -65,13 +65,17 @@
 
 :root.accessibility-large-text body {
     min-height: 66.666vh !important;
+    min-height: 66.666dvh !important;
     height: 66.666vh !important;
+    height: 66.666dvh !important;
     overflow: hidden !important;
 }
 
 :root.accessibility-large-text #mainContent {
     height: calc(66.666vh - var(--header-height, 60px)) !important;
+    height: calc(66.666dvh - var(--header-height, 60px)) !important;
     max-height: calc(66.666vh - var(--header-height, 60px)) !important;
+    max-height: calc(66.666dvh - var(--header-height, 60px)) !important;
 }
 
 /* Disable Animations Mode */

@@ -62,7 +62,10 @@ The main system-level models are:
 
 - `Profile`
   Extends the user model with phone, profile picture, preferences, and 2FA state.
-  Profiles are created automatically.
+  Profiles are created automatically. `save()` redraws a new profile picture upright,
+  at most `Profile.PICTURE_EDGE` (300) pixels long and as WebP, keeping transparency and
+  the colour profile. The profile dialog refuses a picture that cannot be read; code that
+  sets the field gets a logged warning and the file as it was.
 
 - `ActivityLog`, `DluxNotification*`, and backup/restore run models
   Persist the audit, user-delivery, report, and recovery control planes.
