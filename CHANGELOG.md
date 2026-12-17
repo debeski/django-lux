@@ -6,8 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.4
 
+- **Stable 1.18.4, A Security Release**: Promote the published and accepted 1.18.4b2, which carries both betas. Staff can no longer raise their own rights through the generic record editor, and changing your own email or password needs your current password (b1); install it soon on every deployment that has staff accounts, then look through the user list for superusers you do not recognise. Sign in with Google and Apple finishes again (b1). Email 2FA, Forgot password, registration and notification email stay open after a passed test email, the sign-in card holds every option, and the settings cards of the bright themes are white glass (b2). A site whose switches had locked again needs one test email and **Save**. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.
 - **OCR Server Tests Wait For Their Slot**: two tests in `test_ocr_http` sent a request before the server had freed the slot of the one before; one of them got a 503 on a slow runner. They call `settle()` first, like the others.
 
 ## v1.18.4b2
