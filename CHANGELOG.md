@@ -19,6 +19,7 @@ This file owns the release history for `django-lux`.
 - **Clear File Removes The Profile Photo**: the button in the profile dialog changed nothing on save. The file itself stays on disk, as replaced files do.
 - **A Missing Photo File No Longer Blocks The Profile**: saving any profile change raised `FileNotFoundError` when the stored photo was not on disk, for example after a restore without media.
 - **Unreadable Photos Are Named**: the profile dialog refuses a picture that cannot be read, or a PNG or WebP above 50 million pixels, in the user's language; the message was English only, and a picture that failed later was stored as it came.
+- **Fields No Longer Zoom An iPhone**: Safari zooms the page into a focused field whose text is under 16 px, and stays zoomed. Almost every form used a smaller size (`.glass-input` 14.4 px, filters 15.36 px, the titlebar search 14.4 px). On a touch screen they are at least 16 px; with a mouse nothing changes. `tests-e2e/phone_fields.test.mjs` measures every field on the pages, settings steps and dialogs.
 
 ## v1.18.6
 

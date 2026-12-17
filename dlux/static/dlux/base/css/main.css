@@ -78,6 +78,16 @@
     padding: 0.4rem 0.8rem !important;
 }
 
+/* Safari on iPhone zooms the page into a focused field under 16px, and stays
+   zoomed. Fields that set their own smaller size do the same in their file. */
+@media (pointer: coarse) {
+    .glass-input,
+    .form-control-sm,
+    .form-select-sm {
+        font-size: max(1rem, 16px) !important;
+    }
+}
+
 .glass-input:focus {
     background-color: var(--glass-input-focus-bg) !important;
     border-color: var(--glass-input-border) !important; /* Keep border same as resting state */
