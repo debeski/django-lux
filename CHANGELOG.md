@@ -6,6 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Closed Titlebar Rail Took Clicks**: the rail that holds the grouped titlebar actions was only see-through while closed, so it lay over the page under the titlebar, up to 370 x 99 px on a phone and 622 x 59 px on a desktop, and a click on that empty-looking spot pressed the action below it: search, notifications or, with the **Titlebar Actions** style, **Logout**. It is hidden while closed. Since 1.8.8, on phones in every project and on a desktop where the actions are grouped.
+- **Closed Menus Leave The Tab Order**: the Tab key went through the closed rail, the closed user menu and the closed admin commands on Options, Logout included, with nothing to see.
+- **User Menu From The Keyboard**: its trigger takes the focus, has a name for screen readers and opens with Enter or Space. Escape gives the focus back to the trigger of the user menu, the titlebar rail and the admin commands. Ctrl/Cmd-K opens the rail when the search box is inside it.
+- **Empty Tables On A Phone**: "No records found" was centred on the whole width of a wide table, so a phone showed part of it or none. It stays in the part that shows, also while the table is scrolled sideways.
+- **Options Tabs On A Phone**: below 640 px the tabs were icons without a name, for screen readers too. They keep their labels in one row that slides, with the open tab in view. The arrow keys walk all the tabs, in the reading direction; they stopped after the first.
+- **Sort Links On Touch Screens**: the whole header cell sorts, instead of the 22 px high text.
+
 ## v1.18.6
 
 - **Stable 1.18.6, Three Fixes**: Promote the published and accepted 1.18.6b1. On a phone, action buttons stay at the end of their row, left in Arabic and right in English: page headers, Reports, Backup, the Email step and the PDF pages. Sign-up, emailed sign-in codes, password reset and setting up email 2FA are offered only when mail can arrive. Sign-in with an emailed code returns to the page the visitor came for. **A site whose mail provider needs no login must send one test email from System Settings > Email after the update**; until then sign-up and password reset are hidden there. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.

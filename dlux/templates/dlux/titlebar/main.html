@@ -152,7 +152,9 @@
                         aria-label="{{ DLUX_STRINGS.titlebar_action_rail|default:'Titlebar actions' }}">
                     <i class="bi bi-chevron-down" aria-hidden="true"></i>
                 </button>
-                <div id="dlux-user-dropdown-trigger" class="dlux-user-trigger no-print">
+                <div id="dlux-user-dropdown-trigger" class="dlux-user-trigger no-print"{% if titlebar.user_hub_style != 'titlebar_actions' %}
+                     role="button" tabindex="0" aria-controls="dlux-user-dropdown-card" aria-expanded="false"
+                     aria-label="{{ DLUX_STRINGS.tut_usermenu_title|default:'User Menu' }}: {{ user.username }}"{% endif %}>
                     {% if user.profile.profile_pic %}
                         <img src="{{ user.profile.profile_pic.url }}" class="dlux-trigger-avatar" alt="{{ user.username }}">
                     {% else %}

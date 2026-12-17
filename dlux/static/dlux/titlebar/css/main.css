@@ -514,7 +514,10 @@
     background: var(--table-row, #fff);
     box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
     opacity: 0;
-    transition: opacity 0.2s ease;
+    /* Closed means gone: with opacity alone the rail lay over the page and took
+       clicks and the keyboard focus, Logout included. */
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .dlux-titlebar-rail.is-grouped {
@@ -523,6 +526,8 @@
 
 .dlux-titlebar-rail.is-grouped.show {
     opacity: 1;
+    visibility: visible;
+    transition: opacity 0.2s ease, visibility 0s;
 }
 
 /* Inside the rail the actions space themselves evenly, so drop the margins they
