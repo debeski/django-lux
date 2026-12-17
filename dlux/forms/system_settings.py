@@ -150,6 +150,7 @@ from ..utils import (
     encrypt_email_secret,
     apply_system_settings_import,
     get_email_service_status,
+    email_flow_ready,
     email_features_unlocked,
     get_system_config,
     has_section_models,
@@ -2341,7 +2342,7 @@ class SystemSettingsForm(
                     continue
                 locked_field.disabled = True
                 locked_field.dlux_lock_reason = lock_reason
-        smtp_label = s.get('form_sys_email_status_ready', 'ready') if email_status.get('available') else s.get('form_sys_email_status_not_ready', 'not ready')
+        smtp_label = s.get('form_sys_email_status_ready', 'ready') if email_flow_ready(email_status) else s.get('form_sys_email_status_not_ready', 'not ready')
         self.fields['public_registration_enabled'].label = s.get('form_sys_public_registration', 'Enable Public Registration')
         self.fields['public_registration_enabled'].help_text = s.get(
             'help_sys_public_registration',

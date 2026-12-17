@@ -6,6 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.6b1
+
+- **Buttons Keep Their Side On A Phone**: action buttons sit at the inline end of their row, and fell to the start once the row wrapped, because `justify-content: space-between` and a column both put a lone item there. They stay at the end (left in Arabic, right in English) in the page header of every page with a ribbon, the Reports builder, **Create Full Backup** and **Upload Backup File**, **Apply email settings**, and the PDF history and editor headers. The page header did it on purpose below 576 px; that rule is gone. `stacked` headers keep their actions at the start, at every width; a `compact` header without filters has them at the end.
+- **Sign-Up Offered While Mail Cannot Be Sent**: a generated stack starts with its internal mail relay filled in but without a provider login. That counted as ready, so a visitor was sent to the page that asks for a code, and no code came. `email_flow_ready()` is the new check behind public sign-up, emailed sign-in codes, password reset and setting up email 2FA: the relay needs a login (`SMTP_RELAY_USER`, `SMTP_RELAY_PASSWORD`) or a passed test email. The Email step and `dlux_doctor` say what is missing. **A site whose provider needs no login must send one test email after the update.** Saving settings, the test email, notification emails and sign-in with an email 2FA that is already on work as before.
+- **Sign-In Page**: the sign-up link and the emailed-code button were shown whenever sign-up was switched on, even with no mail server set. They follow the check above.
+- **Email 2FA Can Be Switched Off Without Mail**: the profile page hid the whole row while mail was not ready, also from a user who had it on.
+- **Emailed-Code Sign-In Returns To The Page**: it always ended on the home page, while a password sign-in went back to the page the visitor came for. The button passes `next` on, and it holds through the code, another address, a new code, the consent step and the second factor; `/accounts/register/?next=` passes it on too. Only an address on the same site is accepted.
+- **Button Side Test**: `tests-e2e/button_sides.test.mjs` opens the pages, all 19 settings steps and the dialogs in both languages, narrows each to a phone and lists the buttons that changed side.
+
 ## v1.18.5
 
 - **Stable 1.18.5, Fixes To System Settings**: Promote the published and accepted 1.18.5b2, which carries both betas. Options greyed out by their switch keep their values when a step is saved, and a sidebar for staff only no longer comes back for everyone (b2); values that an earlier save cleared have to be set once more. All 19 steps are aligned and in the same order, in Options and in the setup wizard, and the Ribbon and Tables editors, the status lines and the close button are readable in the dark themes (b1). Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.

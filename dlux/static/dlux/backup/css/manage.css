@@ -59,6 +59,7 @@
 
 .dlux-backup-create-form > .btn {
     flex: 0 0 auto;
+    margin-inline-start: auto;
 }
 
 .dlux-backup-create-form:disabled {
@@ -138,6 +139,11 @@
     flex: 1 1 14rem;
 }
 
+/* On its own line the button stays at the inline end. */
+.dlux-backup-upload-form__footer .btn {
+    margin-inline-start: auto;
+}
+
 .dlux-backup-upload-form .dlux-file-field {
     min-width: 0;
 }
@@ -177,8 +183,7 @@
 
 
 @media (max-width: 767.98px) {
-    .dlux-backup-create-form > div,
-    .dlux-backup-create-form > button {
+    .dlux-backup-create-form > div {
         flex-basis: 100%;
     }
 

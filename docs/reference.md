@@ -510,8 +510,8 @@ Common keys in `get_system_config()`:
   System Settings UI)
 - `forgot_password_enabled` — Show the login-page **Forgot password?** link and enable
   the self-service email reset flow (`/accounts/password-reset/`). Default off;
-  additionally self-gates on email readiness (`get_email_service_status()`), so the
-  link and reset views stay hidden/404 until Dlux email delivery is configured. The
+  additionally self-gates on email readiness (`email_flow_ready()`), so the
+  link and reset views stay hidden/404 until Dlux email delivery is ready. The
   reset email is queued through `queue_dlux_mail`, and every reset page renders in the
   configured login style/direction/language.
 - `prevent_multiple_active_sessions` — When true, each successful login or completed
@@ -559,7 +559,8 @@ Common keys in `get_system_config()`:
   `dlux.utils.effective_email_settings()` returns the connection a send uses
   (`source` `database`, `relay_env` or `django`; never the password, only
   `password_set`; `internal_relay` when the web service's `EMAIL_*` names the internal
-  relay), and `dlux.utils.describe_mail_failure(exc)` names the failed hop
+  relay), `dlux.utils.email_flow_ready()` whether a page may tell someone to wait for
+  an email (see [Ready to send](system-configuration.md#ready-to-send)), and `dlux.utils.describe_mail_failure(exc)` names the failed hop
   and step of a send. `dlux.utils.queue_dlux_mail(subject, message, recipients,
   from_email=, alert_on_failure=)` sends DjangoLux mail off the request path: queued
   for `dlux_worker`, or sent in-process after commit when no worker runs (see

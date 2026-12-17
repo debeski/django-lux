@@ -510,11 +510,44 @@ def email_features_unlocked():
     return bool(config.get('enabled') and config.get('verified'))
 
 
+def _relay_login_missing(stored, effective):
+    """True when mail goes through the internal relay, the relay has no provider
+    login, and no test email has passed.
+
+    A generated stack starts like this: host and port are filled in, so the
+    connection looks complete, but the provider refuses the mail. Some providers
+    take mail without a login, and only a passed test email tells them apart.
+    """
+    if stored.get('verified'):
+        return False
+    if effective.get('internal_relay'):
+        effective = effective_email_settings({**stored, 'transport': 'relay', 'secret_storage': 'env'})
+    if effective.get('source') != 'relay_env' or not effective.get('visible'):
+        return False
+    return not effective.get('username') or effective.get('password_set') is False
+
+
+def email_flow_ready(status=None):
+    """True when a page may tell someone to wait for an email.
+
+    For sign-up, emailed codes and password reset. Stricter than ``available``,
+    which asks whether a send is worth trying: there the failure shows up, while
+    a visitor would wait for a message that never comes.
+    """
+    if status is None:
+        status = get_email_service_status()
+    return bool(status.get('available') and not status.get('login_missing'))
+
+
 # Email Runtime - Function reports configured email capability without network I/O.
 def get_email_service_status(email_config=None):
     """
     Report whether Dlux-owned email flows are configured without touching
     SMTP networks or returning secrets.
+
+    ``available`` means the connection is complete enough to try a send.
+    ``login_missing`` is set when it goes through an internal relay that has no
+    provider login and no test email has passed; ``email_flow_ready()`` reads both.
 
     ``email_config`` checks a candidate configuration (a form being saved)
     instead of the stored one.
@@ -568,8 +601,17 @@ def get_email_service_status(email_config=None):
                 reason = 'relay_configured' if configured else (
                     'relay_missing_password' if not password_ok else 'relay_missing_upstream_host_port_or_from_email'
                 )
-            return {**base, 'available': configured, 'configured': configured, 'detail': detail, 'reason': reason}
+            login_missing = configured and _relay_login_missing(stored, effective)
+            return {
+                **base,
+                'available': configured,
+                'configured': configured,
+                'login_missing': login_missing,
+                'detail': detail,
+                'reason': 'relay_no_login' if login_missing else reason,
+            }
         configured = bool(host and port and from_email and password_ok)
+        login_missing = configured and _relay_login_missing(stored, effective)
         missing_reason = 'smtp_missing_host_port_or_from_email'
         if secret_storage == 'encrypted_db' and not password_ok:
             missing_reason = 'encrypted_db_missing_password'
@@ -577,8 +619,9 @@ def get_email_service_status(email_config=None):
             **base,
             'available': configured,
             'configured': configured,
+            'login_missing': login_missing,
             'detail': detail,
-            'reason': 'smtp_configured' if configured else missing_reason,
+            'reason': 'relay_no_login' if login_missing else 'smtp_configured' if configured else missing_reason,
         }
 
     configured = bool(from_email)

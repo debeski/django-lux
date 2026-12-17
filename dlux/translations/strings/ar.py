@@ -1140,6 +1140,7 @@ STRINGS = {
     'email_encryption_from_port': 'محدد من المنفذ',
     'email_status_relay_configured': 'جاهز، عبر المرحّل الداخلي',
     'email_status_relay_env_not_visible': 'المرحّل يحمل إعداداته بنفسه؛ أرسل بريداً تجريبياً للتحقق منها',
+    'email_status_relay_no_login': 'لا توجد لدى المرحّل الداخلي بيانات دخول إلى مزود البريد. اضبطها، أو أرسل بريداً تجريبياً إن كان المزود لا يطلبها',
     'email_status_relay_missing_password': 'اسم المستخدم مضبوط بلا كلمة مرور',
     'email_status_relay_missing_upstream_host_port_or_from_email': 'خادم المزود أو المنفذ أو المرسل ناقص',
     'email_status_smtp_configured': 'جاهز',

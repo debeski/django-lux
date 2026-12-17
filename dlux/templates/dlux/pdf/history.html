@@ -6,11 +6,11 @@
         </h1>
         {% if is_modal %}
         {# Back returns to the view this was opened from (an entry, the PDF editor); history_return_url covers a modal opened here. #}
-        <button type="button" class="btn btn-dark dlux-back-link dynamic-back-btn"{% if history_return_url %} data-dlux-back-url="{{ history_return_url }}"{% endif %}>
+        <button type="button" class="btn btn-dark dlux-back-link dynamic-back-btn ms-auto"{% if history_return_url %} data-dlux-back-url="{{ history_return_url }}"{% endif %}>
             <i class="bi bi-arrow-left me-2"></i>{{ DLUX_STRINGS.pdf_back_label|default:"Back" }}
         </button>
         {% elif history_return_url %}
-        <a class="btn btn-dark" href="{{ history_return_url }}">
+        <a class="btn btn-dark ms-auto" href="{{ history_return_url }}">
             <i class="bi bi-arrow-left me-2"></i>{{ DLUX_STRINGS.pdf_back_label|default:"Back" }}
         </a>
         {% else %}

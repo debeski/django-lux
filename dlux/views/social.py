@@ -6,14 +6,13 @@ from django.contrib.auth import login
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from ..auth import social
 from ..auth.registration import public_registration_config
-from .registration import _public_auth_context
+from .registration import _public_auth_context, _safe_next
 
 #: The message each failure shows; anything unlisted shows the generic one.
 ERROR_STRINGS = {
@@ -64,13 +63,6 @@ def _error(request, provider, code, status=400):
     )
     _clear_flow(request)
     return _no_store(render(request, 'registration/social.html', context, status=status))
-
-
-def _safe_next(request, value):
-    host = request.get_host()
-    if value and url_has_allowed_host_and_scheme(value, allowed_hosts={host} if host else set(), require_https=request.is_secure()):
-        return value
-    return ''
 
 
 @require_POST

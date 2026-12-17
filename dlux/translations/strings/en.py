@@ -1143,6 +1143,7 @@ STRINGS = {
     'email_encryption_from_port': 'chosen from the port',
     'email_status_relay_configured': 'ready, through the internal relay',
     'email_status_relay_env_not_visible': 'the relay holds its own settings; send a test email to check them',
+    'email_status_relay_no_login': 'the internal relay has no login for the mail provider. Set it, or send a test email if the provider needs none',
     'email_status_relay_missing_password': 'a username is set but no password',
     'email_status_relay_missing_upstream_host_port_or_from_email': 'provider host, port or sender missing',
     'email_status_smtp_configured': 'ready',

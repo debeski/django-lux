@@ -412,3 +412,71 @@ class RegistrationLinkResendTests(TestCase):
 
     def test_resend_is_post_only(self):
         self.assertEqual(self.client.get(reverse('register_resend')).status_code, 405)
+
+
+class EmailCodeReturnPageTests(EmailCodeTestBase):
+    """The code signs the visitor in on the page they came for."""
+
+    PAGE = '/claim/ABC/?step=2'
+
+    def sign_in(self, email, next_url):
+        self.start(email, next=next_url)
+        return self.verify(self.last_code())
+
+    def test_the_sign_in_page_hands_the_page_to_the_button(self):
+        html = self.client.get(reverse('login'), {'next': self.PAGE}).content.decode()
+        self.assertIn(f'href="{reverse("email_code_start")}?next=/claim/ABC/%3Fstep%3D2"', html)
+        start = self.client.get(reverse('email_code_start'), {'next': self.PAGE}).content.decode()
+        self.assertIn(f'name="next" value="{self.PAGE}"', start)
+        self.assertIn(f'href="{reverse("login")}?next=/claim/ABC/%3Fstep%3D2"', start)
+
+    def test_a_member_lands_on_it(self):
+        self.public_user()
+        self.assertRedirects(self.sign_in('member@example.com', self.PAGE), self.PAGE, fetch_redirect_response=False)
+
+    def test_a_new_account_lands_on_it(self):
+        self.assertRedirects(self.sign_in('new@example.com', self.PAGE), self.PAGE, fetch_redirect_response=False)
+
+    def test_it_survives_the_consent_step(self):
+        self.configure(registration_require_consent=True)
+        self.assertRedirects(self.sign_in('new@example.com', self.PAGE), reverse('email_code_consent'), fetch_redirect_response=False)
+        done = self.client.post(reverse('email_code_consent'), {'consent': 'on'})
+        self.assertRedirects(done, self.PAGE, fetch_redirect_response=False)
+
+    def test_it_survives_two_step_sign_in(self):
+        from dlux.views.twofa import PRE_2FA_NEXT_URL_SESSION_KEY
+
+        user = self.public_user()
+        user.profile.is_email_2fa_enabled = True
+        user.profile.save()
+        response = self.sign_in('member@example.com', self.PAGE)
+        self.assertRedirects(response, reverse('verify_otp_login'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session[PRE_2FA_NEXT_URL_SESSION_KEY], self.PAGE)
+
+    def test_it_survives_another_address_and_a_new_code(self):
+        self.start('member@example.com', next=self.PAGE)
+        link = f'href="{reverse("email_code_start")}?next=/claim/ABC/%3Fstep%3D2"'
+        self.assertIn(link, self.client.get(reverse('email_code_verify')).content.decode())
+        self.assertIn(link, self.resend().content.decode())
+
+    def test_the_sign_up_address_passes_it_on(self):
+        response = self.client.get(reverse('register'), {'next': self.PAGE})
+        self.assertRedirects(response, f'{reverse("email_code_start")}?next=%2Fclaim%2FABC%2F%3Fstep%3D2', fetch_redirect_response=False)
+
+    def test_another_site_is_never_the_return_page(self):
+        self.public_user()
+        for value in ('https://evil.example/', '//evil.example/', '/\\evil.example', 'javascript:alert(1)'):
+            with self.subTest(value=value):
+                cache.clear()
+                self.assertNotIn('name="next"', self.client.get(reverse('email_code_start'), {'next': value}).content.decode())
+                response = self.sign_in('member@example.com', value)
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response['Location'].startswith('/') and 'evil' not in response['Location'], response['Location'])
+                self.client.logout()
+
+    def test_an_earlier_page_is_not_reused(self):
+        self.public_user()
+        self.start('member@example.com', next=self.PAGE)
+        cache.clear()
+        response = self.sign_in('member@example.com', '')
+        self.assertNotIn('/claim/', response['Location'])

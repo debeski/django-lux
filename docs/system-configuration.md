@@ -276,6 +276,19 @@ never saved. A successful send verifies the exact
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 
+### Ready to send
+
+Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone
+to wait for an email, so they are offered only when mail can be expected to arrive
+(`dlux.utils.email_flow_ready()`). The connection must be complete, and the internal
+relay must have a login for the provider: `SMTP_RELAY_USER` and
+`SMTP_RELAY_PASSWORD`. A generated stack starts without one, and the step then says
+so. Some providers take mail without a login; one passed test email proves that and
+opens the same features. Saving settings, the test email and notification emails do
+not wait for this.
+
+### A failed test
+
 A failed test names the hop and the SMTP step that failed, and the likeliest fix:
 
 | Hop | Steps |

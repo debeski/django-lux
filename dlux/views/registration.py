@@ -4,6 +4,8 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import user_passes_test
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
 from ..system.constants import (
@@ -58,6 +60,14 @@ from .twofa import (
 )
 from ..utils import get_system_config, log_user_action
 from ..utils.config import POLICY_KINDS, policy_text
+
+
+def _safe_next(request, value):
+    """``value`` when it is a page of this site, else ''."""
+    host = request.get_host()
+    if value and url_has_allowed_host_and_scheme(value, allowed_hosts={host} if host else set(), require_https=request.is_secure()):
+        return value
+    return ''
 
 
 def _ensure_public_registration():
@@ -131,7 +141,8 @@ def register_view(request):
     _ensure_public_registration()
     reg_config = public_registration_config()
     if reg_config.get('method') == REGISTRATION_METHOD_EMAIL_CODE:
-        return redirect('email_code_start')
+        next_url = _safe_next(request, request.GET.get('next'))
+        return redirect(reverse('email_code_start') + (f"?{urlencode({'next': next_url})}" if next_url else ''))
     context = _public_auth_context(request)
     require_consent = bool(reg_config.get('require_consent'))
     if request.method == 'POST':
@@ -270,6 +281,7 @@ def _email_code_pending(request):
 def email_code_start_view(request):
     reg_config = _ensure_email_code_method()
     context = _public_auth_context(request)
+    next_url = _safe_next(request, (request.POST if request.method == 'POST' else request.GET).get('next'))
     if request.method == 'POST':
         form = EmailCodeStartForm(request.POST)
         if form.is_valid():
@@ -282,12 +294,13 @@ def email_code_start_view(request):
             else:
                 if not (reg_config.get('honeypot_enabled', True) and form.cleaned_data.get('website')):
                     _send_email_code(request, email)
-                request.session[EMAIL_CODE_SESSION_KEY] = {'email': email}
+                request.session[EMAIL_CODE_SESSION_KEY] = {'email': email, 'next': next_url}
                 return redirect('email_code_verify')
     else:
         initial = {'email': (_email_code_pending(request) or {}).get('email', '')}
         form = EmailCodeStartForm(initial=initial)
     context['form'] = form
+    context['email_code_next'] = next_url
     return render(request, 'registration/email_code_start.html', context)
 
 
@@ -296,6 +309,7 @@ def _email_code_verify_context(request, email, form, resend_status=''):
     context.update({
         'form': form,
         'email_code_email': email,
+        'email_code_next': (_email_code_pending(request) or {}).get('next', ''),
         'resend_status': resend_status,
         'resend_wait_seconds': _otp_cooldown_remaining(EmailCodeSubject(email), EMAIL_SIGNIN_INTENT),
     })
@@ -353,7 +367,8 @@ def _email_code_status(request, status, http_status=200):
 
 
 def _email_code_sign_in(request, user):
-    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
+    """Sign ``user`` in and return to the page the sign-in started from."""
+    next_url = (request.session.pop(EMAIL_CODE_SESSION_KEY, None) or {}).get('next', '')
     from ..auth.trust import enforce_single_active_session
 
     trusted_device = None
@@ -361,20 +376,20 @@ def _email_code_sign_in(request, user):
     if profile is not None and profile.is_2fa_enabled:
         trusted_device = get_trusted_device_for_login(request, user)
         if not trusted_device:
-            prepare_login_2fa_challenge(request, user)
+            prepare_login_2fa_challenge(request, user, next_url=next_url)
             return redirect('verify_otp_login')
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     if trusted_device:
         _sync_session_device_metadata(request, trusted_device=trusted_device)
     enforce_single_active_session(request, user)
-    return redirect(_resolve_safe_login_redirect(request))
+    return redirect(next_url or _resolve_safe_login_redirect(request))
 
 
 def _finish_email_code_registration(request, registration):
-    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
     log_user_action(request, 'REGISTER_VERIFY', instance=registration, details={'status': registration.status})
     if registration.user.is_active:
         return _email_code_sign_in(request, registration.user)
+    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
     return _email_code_status(request, 'pending_approval')
 
 
@@ -383,16 +398,16 @@ def _complete_email_code(request, email, reg_config):
     state, user, registration = email_code_account(email)
     if state == EMAIL_CODE_ACCOUNT_NEW:
         if reg_config.get('require_consent'):
-            request.session[EMAIL_CODE_SESSION_KEY] = {'email': email, 'verified_at': time.time()}
+            request.session[EMAIL_CODE_SESSION_KEY] = {**(_email_code_pending(request) or {}), 'email': email, 'verified_at': time.time()}
             return redirect('email_code_consent')
         registration = create_email_code_registration(request, email, registration_consent(False, config=reg_config))
         return _finish_email_code_registration(request, registration)
     if state == EMAIL_CODE_ACCOUNT_ACTIVE:
         return _email_code_sign_in(request, user)
-    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
     if state == EMAIL_CODE_ACCOUNT_PENDING_EMAIL:
         registration.mark_verified(request=request)
         return _finish_email_code_registration(request, registration)
+    request.session.pop(EMAIL_CODE_SESSION_KEY, None)
     if state == EMAIL_CODE_ACCOUNT_PENDING_APPROVAL:
         return _email_code_status(request, 'pending_approval')
     return _email_code_status(request, 'email_code_unavailable', http_status=403)

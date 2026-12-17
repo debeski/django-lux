@@ -367,7 +367,7 @@ class DoctorEmailTests(_IsolatedSettingsTestCase):
 
     RELAY_ENV = {
         'SMTP_RELAY_HOST': 'smtp.provider.example', 'SMTP_RELAY_PORT': '587', 'SMTP_RELAY_USE_TLS': 'True',
-        'SMTP_RELAY_USER': '', 'SMTP_RELAY_PASSWORD_SET': '',
+        'SMTP_RELAY_USER': 'mailer', 'SMTP_RELAY_PASSWORD_SET': 'yes',
     }
 
     def _store(self, **config):

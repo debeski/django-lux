@@ -374,7 +374,7 @@ class LayoutMixin:
                             "<span class='dlux-email-status small text-muted'>"
                             f"<i class='bi bi-info-circle me-1'></i>{s.get('email_service_status_label', 'Email service')}: "
                             f"<span data-email-service-reason>{self._email_status_text(s)}</span></span>"
-                            "<button type='button' class='btn btn-outline-secondary dlux-email-apply-btn' "
+                            "<button type='button' class='btn btn-outline-secondary dlux-email-apply-btn ms-auto' "
                             "data-email-apply "
                             f"data-email-apply-url='{reverse('email_config_apply')}'>"
                             "<span class='spinner-border spinner-border-sm me-2 d-none' role='status' "

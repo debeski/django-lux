@@ -31,7 +31,7 @@
             <i class="bi bi-file-earmark-pdf me-2"></i>
             {{ DLUX_STRINGS.pdf_edit_pdf_label|default:"Edit PDF" }} - {{ document }}
         </h1>
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="d-flex gap-2 flex-wrap justify-content-end ms-auto">
             {% if download_url %}
             <a class="btn btn-outline-primary" href="{{ download_url }}">
                 <i class="bi bi-download me-2"></i>{{ DLUX_STRINGS.pdf_download_pdf_label|default:"Download PDF" }}

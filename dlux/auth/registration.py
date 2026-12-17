@@ -24,7 +24,7 @@ from ..system.constants import (
 )
 from ..models import PublicRegistration
 from ..utils.config import policy_link
-from ..utils import build_config_groups, get_client_ip, get_email_service_status, get_system_config, queue_dlux_mail
+from ..utils import build_config_groups, email_flow_ready, get_client_ip, get_email_service_status, get_system_config, queue_dlux_mail
 
 
 logger = logging.getLogger('dlux')
@@ -97,8 +97,7 @@ def activate_public_registration(registration, request=None):
 
 def public_registration_available():
     config = public_registration_config()
-    email_status = get_email_service_status()
-    return bool(config['enabled'] and email_status.get('available'))
+    return bool(config['enabled'] and email_flow_ready(get_email_service_status()))
 
 
 def _hashed_key(value):
