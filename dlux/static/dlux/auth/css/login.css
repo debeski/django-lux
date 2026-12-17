@@ -30,6 +30,7 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh; /* Full screen height now that titlebar is hidden */
+  min-height: 100dvh;
   padding: 2rem 0 3rem; /* the footer strip is pinned over the bottom edge */
   position: relative;
 }
@@ -1050,6 +1051,7 @@ input.is-invalid:focus {
     align-items: stretch;
     justify-content: stretch;
     min-height: 100vh;
+    min-height: 100dvh;
     padding: 0;
 }
 
@@ -1058,6 +1060,7 @@ input.is-invalid:focus {
     align-items: stretch;
     width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     max-width: none;
     border-radius: 0;
     margin: 0;
@@ -1180,6 +1183,7 @@ input.is-invalid:focus {
     .dlux-login--fullpage .container {
         flex-direction: column;
         min-height: 100vh;
+        min-height: 100dvh;
     }
 
     .dlux-login--fullpage .right,

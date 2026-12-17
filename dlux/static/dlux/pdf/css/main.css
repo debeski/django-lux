@@ -38,6 +38,7 @@
     position: relative;
     min-height: 560px;
     max-height: calc(100vh - 210px);
+    max-height: calc(100dvh - 210px);
     overflow: auto;
     display: flex;
     align-items: flex-start;

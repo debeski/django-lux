@@ -61,6 +61,7 @@
     z-index: 2060;
     width: min(20rem, calc(100vw - 1rem));
     max-height: min(32rem, calc(100vh - 5rem));
+    max-height: min(32rem, calc(100dvh - 5rem));
     overflow-y: auto;
     padding: 1rem;
     border: 1px solid rgba(148, 163, 184, 0.3);

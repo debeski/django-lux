@@ -200,6 +200,9 @@ its column-builder control surfaces in `mono.css`, including hover and
 keyboard-focus states. Disclosure controls retain link styling without a rounded
 button border.
 
+A full-screen height sets `100vh` and then `100dvh`: on a phone `100vh` reaches under the
+browser's address bar, and `100dvh` is the part that shows.
+
 ## Assisted entry
 
 Two independent aids for repetitive data entry, each a user preference:
