@@ -658,3 +658,170 @@ class ScaffoldRelayEnvironmentTests(SimpleTestCase):
 
     def test_the_env_template_offers_use_ssl(self):
         self.assertIn('\nSMTP_RELAY_USE_SSL=\n', self.env)
+
+
+#: A generated stack before anyone typed a provider login.
+FRESH_RELAY_ENV = {
+    **RELAY_ENV, 'SMTP_RELAY_HOST': 'smtp.gmail.com', 'SMTP_RELAY_PORT': '587',
+    'SMTP_RELAY_USER': '', 'SMTP_RELAY_PASSWORD_SET': '',
+}
+
+
+@override_settings(
+    DEBUG=False, EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+    EMAIL_HOST='smtp-relay', EMAIL_PORT=1025, EMAIL_USE_TLS=False, EMAIL_USE_SSL=False,
+    DEFAULT_FROM_EMAIL='webmaster@localhost',
+)
+class RelayWithoutALoginTests(_IsolatedSettingsTestCase):
+    """Nobody is told to wait for an email the provider will refuse."""
+
+    ROUTES = ('direct', 'relay')
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        instance = SystemSettings.load()
+        instance.is_configured = True
+        instance.public_registration_enabled = True
+        instance.registration_method = 'email_code'
+        instance.auth_config = {**(instance.auth_config or {}), 'forgot_password_enabled': True, 'email_2fa': True}
+        instance.save()
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _offers(self):
+        from django.core.cache import cache
+
+        from dlux.auth.password_reset import forgot_password_available
+        from dlux.auth.registration import public_registration_available
+        from dlux.views.twofa import get_2fa_config
+
+        cache.clear()
+        return public_registration_available(), forgot_password_available(), get_2fa_config()['email']
+
+    def _verified(self, transport):
+        config = normalize_email_config({'transport': transport, 'secret_storage': 'env', 'enabled': True})
+        return {**config, 'verified': True, 'verified_fingerprint': email_config_fingerprint(config)}
+
+    def test_a_fresh_stack_offers_nothing_that_waits_for_mail(self):
+        for transport in self.ROUTES:
+            with self.subTest(transport=transport), patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+                _store(transport=transport, secret_storage='env')
+                status = get_email_service_status()
+                self.assertTrue(status['login_missing'])
+                self.assertEqual(status['reason'], 'relay_no_login')
+                self.assertEqual(self._offers(), (False, False, False))
+
+    def test_the_sign_in_page_hides_sign_up_and_the_reset_link(self):
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='relay', secret_storage='env')
+            self._offers()
+            page = Client().get(reverse('login')).content.decode()
+            posted = Client().post(reverse('email_code_start'), {'email': 'new@example.com', 'website': ''})
+        self.assertNotIn(reverse('email_code_start'), page)
+        self.assertNotIn(reverse('password_reset'), page)
+        self.assertEqual(posted.status_code, 200)
+        self.assertContains(posted, get_strings()['msg_registration_not_configured'])
+
+    def test_a_login_is_enough_as_before(self):
+        for transport in self.ROUTES:
+            with self.subTest(transport=transport), patch.dict('os.environ', RELAY_ENV, clear=False):
+                _store(transport=transport, secret_storage='env')
+                self.assertFalse(get_email_service_status()['login_missing'])
+                self.assertEqual(self._offers(), (True, True, True))
+
+    def test_a_user_without_a_password_is_no_login(self):
+        with patch.dict('os.environ', {**RELAY_ENV, 'SMTP_RELAY_PASSWORD_SET': ''}, clear=False):
+            _store(transport='direct', secret_storage='env')
+            self.assertEqual(get_email_service_status()['reason'], 'relay_no_login')
+            self.assertEqual(self._offers(), (False, False, False))
+
+    def test_a_passed_test_email_proves_a_provider_that_needs_no_login(self):
+        for transport in self.ROUTES:
+            with self.subTest(transport=transport), patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+                _store(**self._verified(transport))
+                self.assertFalse(get_email_service_status()['login_missing'])
+                self.assertEqual(self._offers(), (True, True, True))
+
+    def test_the_test_email_can_still_be_sent(self):
+        admin = get_user_model().objects.create_superuser('mail-admin', 'mail-admin@example.com', 'pw-Mail-12345')
+        client = Client()
+        client.force_login(admin)
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False), \
+                patch('dlux.views.options.send_dlux_mail', return_value=1) as send:
+            _store(transport='relay', secret_storage='env', enabled=True)
+            response = client.post(reverse('email_send_test'), {'recipient': 'owner@example.com'})
+            offers = self._offers()
+        self.assertEqual(response.status_code, 200, response.content)
+        send.assert_called_once()
+        self.assertEqual(offers, (True, True, True))
+
+    def test_an_older_compose_that_hides_the_relay_settings_changes_nothing(self):
+        env = _without(*[name for name in os.environ if name.startswith('SMTP_RELAY_')])
+        with patch.dict('os.environ', env, clear=True):
+            for transport in self.ROUTES:
+                with self.subTest(transport=transport):
+                    _store(transport=transport, secret_storage='env')
+                    self.assertEqual(self._offers(), (True, True, True))
+
+    @override_settings(EMAIL_HOST='mail.office.example', EMAIL_PORT=25)
+    def test_a_server_of_its_own_is_not_the_relay(self):
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='direct', secret_storage='env')
+            self.assertEqual(get_email_service_status()['reason'], 'smtp_configured')
+            self.assertEqual(self._offers(), (True, True, True))
+
+    def test_saving_another_step_keeps_sign_up_and_notification_emails(self):
+        """The stricter answer is for visitors: a provider that needs no login and was
+        never tested must not lose its switches, or be refused a save."""
+        from django.test import RequestFactory
+
+        from dlux.system.constants import SETUP_STEP_SECURITY
+
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='relay', secret_storage='env', enabled=True)
+            instance = SystemSettings.load()
+            instance.notification_config = {'enabled': True, 'email': {'enabled': True, 'default': True}}
+            instance.save()
+            form = SystemSettingsForm(
+                data={
+                    'system_names': '{"en": "System", "ar": "System"}', 'home_url': '/dashboard/',
+                    'default_language': 'en', 'default_theme': 'light', 'allowed_themes': ['light'],
+                    'languages': '{}', 'translations_override': '{}', 'sidebar_config': '{"enabled":true,"entries":[]}',
+                    'notifications_enabled': 'on', 'notification_email_enabled': 'on', 'notification_email_default': 'on',
+                },
+                instance=instance,
+                request=RequestFactory().get(f'/sys/modals/dlux/systemsettings/1/?step={SETUP_STEP_SECURITY}'),
+            )
+            self.assertTrue(form.is_valid(), form.errors)
+            saved = form.save(commit=False)
+        self.assertTrue(saved.public_registration_enabled)
+        self.assertEqual(saved.notification_config['email'], {'enabled': True, 'default': True})
+
+    def test_email_2fa_already_on_can_be_switched_off(self):
+        user = get_user_model().objects.create_user('mail-member', 'mail-member@example.com', 'pw-Mail-12345')
+        client = Client()
+        client.force_login(user)
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='relay', secret_storage='env')
+            self._offers()
+            self.assertNotContains(client.get(reverse('user_profile')), 'data-method="email"')
+            user.profile.is_email_2fa_enabled = True
+            user.profile.save(update_fields=['is_email_2fa_enabled'])
+            page = client.get(reverse('user_profile')).content.decode()
+        self.assertRegex(page, r'disable-2fa-btn"\s+data-method="email"')
+
+    def test_the_email_step_says_what_is_missing_in_both_languages(self):
+        english, arabic = (get_strings(language)['email_status_relay_no_login'] for language in ('en', 'ar'))
+        self.assertIn('test email', english)
+        self.assertRegex(arabic, r'[\u0600-\u06ff]')
+
+    def test_the_doctor_warns(self):
+        from dlux import doctor
+
+        with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
+            _store(transport='relay', secret_storage='env', enabled=True)
+            finding = doctor._check_email_config(None)
+        self.assertEqual(finding.status, doctor.WARNING)
+        self.assertIn('SMTP_RELAY_USER', finding.remedy)

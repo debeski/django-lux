@@ -49,7 +49,7 @@ from ..auth.trust import (
     trusted_device_model,
     trusted_device_token_hash,
 )
-from ..utils import get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
+from ..utils import email_flow_ready, get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
 
 User = get_user_model()
 logger = logging.getLogger('dlux')
@@ -578,7 +578,7 @@ def get_2fa_config():
     """The methods offered for setup: email needs the admin switch and working email delivery."""
     config = get_system_config()
     return {
-        'email': bool(config.get('email_2fa', False)) and bool(get_email_service_status().get('available')),
+        'email': bool(config.get('email_2fa', False)) and email_flow_ready(get_email_service_status()),
         'phone': bool(os.getenv('SMS_BACKEND')),
         'totp': bool(pyotp and qrcode),
     }

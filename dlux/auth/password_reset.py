@@ -20,6 +20,7 @@ from django.utils.http import base36_to_int
 
 from ..utils import (
     build_config_groups,
+    email_flow_ready,
     get_email_service_status,
     get_system_config,
     queue_dlux_mail,
@@ -44,7 +45,7 @@ def forgot_password_available():
     """
     if not forgot_password_config()['enabled']:
         return False
-    return bool(get_email_service_status().get('available'))
+    return email_flow_ready(get_email_service_status())
 
 
 def reset_email_system_name():

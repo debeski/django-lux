@@ -40,6 +40,12 @@ system-data switch and create button as a row immediately under
 `{% dlux_ribbon %}`, leaving the ribbon actions for navigation, filters, and
 compact triggers.
 
+The actions sit at the inline end: right in English, left in Arabic. On a phone
+they move below the title and wrap, and every line stays at that end. Keep rows of
+your own the same: `justify-content: space-between` drops a lone button to the
+start once the row wraps, so add Bootstrap's `ms-auto` to the button, or
+`justify-content-end ms-auto` to a group.
+
 ## What is derived, and how
 
 | Rule | Result |

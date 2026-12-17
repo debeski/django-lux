@@ -43,6 +43,10 @@ place as `rule: panel / setting (measure)`.
 option under it at its default), switches each one off and on again with a save each time,
 and compares `storedSettings()`: only the switch itself may change.
 
+`button_sides.test.mjs` opens the pages, every settings step and the dialogs at desktop width,
+narrows them to a phone, in English and Arabic, and lists each group of buttons that was at the
+inline end and fell to the start when its row wrapped (`button_sides.mjs` does the measuring).
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

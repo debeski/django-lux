@@ -175,10 +175,9 @@ class CustomLoginView(LoginView):
             current_lang = self.request.session.get('lang') or config.get('default_language', 'en')
             hero = hero.get(current_lang) or next(iter(hero.values()), '') if hero else ''
         context['login_hero_message'] = hero
-        from ..auth.registration import public_registration_config
-        registration_config = public_registration_config()
-        context['public_registration_enabled'] = registration_config.get('enabled', False)
-        context['public_registration_method'] = registration_config.get('method', 'link')
+        from ..auth.registration import public_registration_available, public_registration_config
+        context['public_registration_enabled'] = public_registration_available()
+        context['public_registration_method'] = public_registration_config().get('method', 'link')
         from ..auth.password_reset import forgot_password_available
         context['forgot_password_enabled'] = forgot_password_available()
         from ..auth.social import available_providers

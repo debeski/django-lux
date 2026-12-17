@@ -377,6 +377,10 @@
         flex-direction: column;
     }
 
+    .dlux-report-builder-actions {
+        align-self: flex-end;
+    }
+
     .dlux-report-selection-summary {
         white-space: normal;
     }

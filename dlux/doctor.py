@@ -967,6 +967,13 @@ def _check_email_config(ctx):
             '(compose.yml passes them to smtp-relay only), so only a test email can check them.',
             'Run ./start.sh check --fix, then ./start.sh.',
         )
+    if status.get('login_missing'):
+        return warn(
+            'Email goes through the internal SMTP relay, which has no login for the mail provider, and no test email '
+            'has passed. Sign-up, emailed codes and password reset stay off.',
+            'Set SMTP_RELAY_USER and SMTP_RELAY_PASSWORD in .secrets/.env and run ./start.sh. If the provider takes '
+            f'mail without a login, send a test email from {EMAIL_STEP}.',
+        )
     if status.get('configured'):
         detail = status.get('detail')
         return ok(f'Email goes {route}' + (f' to {detail}.' if detail else '.'))

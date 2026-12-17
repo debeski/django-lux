@@ -11,6 +11,7 @@
 
 <form method="post" action="{% url 'email_code_start' %}" novalidate class="dlux-public-auth-fields">
     {% csrf_token %}
+    {% if email_code_next %}<input type="hidden" name="next" value="{{ email_code_next }}">{% endif %}
     {% if form.non_field_errors %}
         <div class="invalid-feedback d-block mb-3">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
     {% endif %}
@@ -38,7 +39,7 @@
         <i class="bi bi-send me-2"></i>{{ DLUX_STRINGS.btn_send_code|default:'Send code' }}
     </button>
     <div class="login-register-action mt-3">
-        <a href="{% url 'login' %}" class="login-register-link">
+        <a href="{% url 'login' %}{% if email_code_next %}?next={{ email_code_next|urlencode }}{% endif %}" class="login-register-link">
             <i class="bi bi-arrow-{% if CURRENT_DIR == 'ltr' %}left{% else %}right{% endif %}-short"></i>
             <span>{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</span>
         </a>

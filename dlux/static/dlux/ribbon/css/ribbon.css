@@ -147,7 +147,9 @@
     align-items: center;
     gap: .75rem;
     max-width: 100%;
+    /* Both: the group sits at the inline end, and so does every line it wraps to. */
     justify-self: end;
+    justify-content: flex-end;
 }
 
 .dlux-ribbon-actions .btn {
@@ -161,6 +163,7 @@
 
 .dlux-ribbon-actions-below {
     justify-self: start;
+    justify-content: flex-start;
     margin-block-start: .75rem;
 }
 
@@ -264,10 +267,6 @@
 @media (max-width: 575.98px) {
     .dlux-ribbon-header-row {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .dlux-ribbon-actions {
-        justify-self: start;
     }
 }
 

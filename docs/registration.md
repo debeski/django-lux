@@ -67,6 +67,13 @@ hashed in the cache, keyed by a keyed HMAC of the address, with the System
 Settings `email_code_lifetime_minutes`, `email_code_max_attempts` and
 `email_code_resend_cooldown_seconds`.
 
+The visitor returns to the page they came for. The sign-in page passes its `next`
+to the button, and a link of your own can do the same:
+`/accounts/email-code/?next=/claim/42/` (`/accounts/register/?next=` passes it on).
+It holds through the code, the consent step and the second factor, and only an
+address on this site is accepted. Without it the sign-in ends on the user's home
+page.
+
 Every address gets the same answer: the page, the redirect and the resend wait
 are the same for a new address, an existing account, an address that cannot use
 codes and a throttled one. Sends are limited per address and per IP by the
@@ -137,7 +144,13 @@ receiver rolls the activation back and reaches the caller.
 
 ## Required Email Setup
 
-Public registration requires Dlux email delivery. Setup/System Settings
+Public registration requires Dlux email delivery. Until it is ready the sign-in
+page shows no sign-up link or emailed-code button, and the sign-up form answers
+that email delivery is not configured. An internal relay without a provider login
+is not ready until a test email has passed; see
+[Ready to send](system-configuration.md#ready-to-send).
+
+Setup/System Settings
 step 3 includes an **Email delivery** subsection with two independent choices:
 
 | Choice | Behavior |

@@ -178,7 +178,7 @@
 
                         <div class="list-group list-group-flush bg-transparent">
                             <!-- Email 2FA -->
-                            {% if config_2fa.email %}
+                            {% if config_2fa.email or user.profile.is_email_2fa_enabled %}
                             <div class="list-group-item bg-transparent d-flex flex-row justify-content-between align-items-center px-0 security-method-row">
                                 <div>
                                     <i class="bi bi-envelope mx-2"></i> {{ DLUX_STRINGS.2fa_method_email }}
