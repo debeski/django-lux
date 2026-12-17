@@ -4,8 +4,8 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { startSmtp } from './smtp.mjs';
 
 const PASSWORD = 'smtp-secret';
 const MAIL_SWITCHES = ['email_2fa', 'forgot_password_enabled'];
@@ -13,45 +13,6 @@ const MAIL_SWITCHES = ['email_2fa', 'forgot_password_enabled'];
 let server;
 let browser;
 let smtp;
-const received = [];
-const logins = [];
-
-function startSmtp() {
-  return new Promise((resolve) => {
-    const listener = net.createServer((socket) => {
-      let inData = false;
-      let buffer = '';
-      const say = (line) => socket.write(`${line}\r\n`);
-      socket.on('error', () => {});
-      socket.on('data', (chunk) => {
-        buffer += chunk.toString('utf8');
-        if (inData) {
-          const end = buffer.indexOf('\r\n.\r\n');
-          if (end < 0) return;
-          received.push(buffer.slice(0, end));
-          buffer = buffer.slice(end + 5);
-          inData = false;
-          say('250 queued');
-        }
-        let eol;
-        while (!inData && (eol = buffer.indexOf('\r\n')) >= 0) {
-          const line = buffer.slice(0, eol);
-          buffer = buffer.slice(eol + 2);
-          const verb = line.slice(0, 4).toUpperCase();
-          if (verb === 'EHLO') { say('250-localhost'); say('250 AUTH PLAIN'); }
-          else if (verb === 'AUTH') {
-            logins.push(Buffer.from(line.split(' ')[2] || '', 'base64').toString('utf8').split('\0').pop());
-            say('235 ok');
-          } else if (verb === 'DATA') { inData = true; say('354 go on'); }
-          else if (verb === 'QUIT') { say('221 bye'); socket.end(); }
-          else say('250 ok');
-        }
-      });
-      say('220 localhost test server');
-    });
-    listener.listen(0, '127.0.0.1', () => resolve(listener));
-  });
-}
 
 before(async () => {
   smtp = await startSmtp();
@@ -108,7 +69,7 @@ test('mail switches stay open after Apply, a passed test and Save', async () => 
     const starttls = modal.locator('[name="email_config_use_tls"]');
     if (await starttls.isChecked()) await starttls.click();
     await modal.locator('[name="email_config_host"]').fill('127.0.0.1');
-    await modal.locator('[name="email_config_port"]').fill(String(smtp.address().port));
+    await modal.locator('[name="email_config_port"]').fill(String(smtp.port));
     await modal.locator('[name="email_config_username"]').fill('sender@example.com');
     const password = modal.locator('[name="email_config_password"]');
     assert.equal(await password.getAttribute('autocomplete'), 'new-password');
@@ -129,8 +90,8 @@ test('mail switches stay open after Apply, a passed test and Save', async () => 
     await modal.locator('[data-email-test-recipient]').fill('someone@example.com');
     await modal.locator('[data-email-send-test]').click();
     await modal.locator('[data-email-send-test-result].text-success').waitFor();
-    assert.equal(received.length, 1);
-    assert.equal(logins.at(-1), PASSWORD);
+    assert.equal(smtp.received.length, 1);
+    assert.equal(smtp.logins.at(-1), PASSWORD);
     assert.equal(await password.inputValue(), PASSWORD);
     await save(page);
 

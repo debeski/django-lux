@@ -47,6 +47,10 @@ and compares `storedSettings()`: only the switch itself may change.
 narrows them to a phone, in English and Arabic, and lists each group of buttons that was at the
 inline end and fell to the start when its row wrapped (`button_sides.mjs` does the measuring).
 
+`smtp.mjs` is a local mail server for the tests that send one: it keeps what it receives and
+refuses like a provider that wants a login. `startServer({ relayPort })` makes it the internal
+relay of a site whose relay has no provider login (`email_status_line.test.mjs`).
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

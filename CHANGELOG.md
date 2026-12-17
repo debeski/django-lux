@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Email Status Line Follows The Test Email**: on System Settings > Email the status line kept its old text after a test email, "the internal relay has no login" under a test that had just passed, until the step was opened again. The answer of `email_send_test` carries `service_reason`, as the one of **Apply email settings** does, and the line changes with it, also when a refused test takes "ready" back.
+
 ## v1.18.6
 
 - **Stable 1.18.6, Three Fixes**: Promote the published and accepted 1.18.6b1. On a phone, action buttons stay at the end of their row, left in Arabic and right in English: page headers, Reports, Backup, the Email step and the PDF pages. Sign-up, emailed sign-in codes, password reset and setting up email 2FA are offered only when mail can arrive. Sign-in with an emailed code returns to the page the visitor came for. **A site whose mail provider needs no login must send one test email from System Settings > Email after the update**; until then sign-up and password reset are hidden there. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.
