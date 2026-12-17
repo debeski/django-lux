@@ -47,6 +47,10 @@ and compares `storedSettings()`: only the switch itself may change.
 narrows them to a phone, in English and Arabic, and lists each group of buttons that was at the
 inline end and fell to the start when its row wrapped (`button_sides.mjs` does the measuring).
 
+`closed_menus.test.mjs` clicks and tabs through the pages and fails when a closed menu takes
+either (`unseen_focus.mjs` lists the focus stops nobody can see). `phone_lists.test.mjs` checks
+empty tables, sort links and the Options tabs on a phone.
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

@@ -344,6 +344,15 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #475569)));
 }
 
+/* A finger gets the whole header cell; the resize handle stays above it. */
+@media (pointer: coarse) {
+    .dlux-table-sort-link::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+}
+
 .dlux-table-head-label {
     display: inline-flex;
     align-items: center;
@@ -371,7 +380,16 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     border-bottom: 0;
 }
 
+/* A wide table scrolls sideways under its message: size the message by the part
+   that shows and keep it there, or a phone shows half a sentence. */
+.dlux-table-scroll:has(.dlux-table-empty-row) {
+    container-type: inline-size;
+}
+
 .dlux-table-empty-state {
+    position: sticky;
+    inset-inline-start: 1.25rem;
+    width: calc(100cqi - 2.5rem);
     display: flex;
     flex-direction: column;
     align-items: center;
