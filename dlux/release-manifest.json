@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.18.6b1",
+  "version": "1.18.6",
   "display": {
     "summary": "Three fixes. On a phone, action buttons stay at the end of their row, left in Arabic and right in English, as on a desktop: page headers, Reports, Backup, the Email step and the PDF pages. Sign-up, emailed sign-in codes, password reset and setting up email 2FA are offered only when mail can arrive: an internal mail relay without a provider login counts once a test email has passed. Sign-in with an emailed code returns to the page the visitor came for. A site whose mail provider needs no login must send one test email from System Settings > Email after the update. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
@@ -11,7 +11,7 @@
       "Includes the security fixes of 1.18.4; install it soon on a deployment older than that.",
       "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.6b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.6"
   },
   "requires": {
     "updater_schema": ">=1",
