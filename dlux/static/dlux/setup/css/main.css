@@ -1183,6 +1183,7 @@
        titlebar) can shove it up behind the titlebar. The (sticky) titlebar is a
        normal flex child of <body>; this fills the remaining height. */
     height: calc(100vh - var(--header-height, 60px));
+    height: calc(100dvh - var(--header-height, 60px));
     overflow: hidden;             /* the inner .dlux-setup-scroll does the scrolling */
     display: flex;
     padding: 0 0.6rem;

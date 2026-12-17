@@ -9,6 +9,7 @@
     display: flex; /* Added for layout */
     flex-direction: column; /* Added for layout */
     height: calc(100vh - var(--header-height, 60px));
+    height: calc(100dvh - var(--header-height, 60px));
     border-inline-start: 1px solid #f1f3f5;
     
     /* Variables for stable positioning */
@@ -239,6 +240,7 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
            Avoids the open/close stutter on mobile/split-screen. */
         transition: none;
         height: calc(100vh - var(--header-height, 60px));
+        height: calc(100dvh - var(--header-height, 60px));
         z-index: 1000;
         --sidebar-item-px: 12px;
     }
