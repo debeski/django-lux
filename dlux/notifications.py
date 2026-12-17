@@ -399,7 +399,8 @@ def _base_delivery(event, config):
     else:
         flash = bool(event.flash)
     if event.email is None:
-        email = bool(config.get('email', {}).get('default', False))
+        channel = config.get('email', {})
+        email = bool(channel.get('enabled', False) and channel.get('default', False))
     else:
         email = bool(event.email)
     return {

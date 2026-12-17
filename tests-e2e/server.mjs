@@ -48,6 +48,7 @@ export async function startServer({
   displayNameEmail = false,
   social = false,
   everySignIn = false,
+  everyOption = false,
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
   if (!configured) args.push('--unconfigured');
@@ -57,6 +58,7 @@ export async function startServer({
   if (displayNameEmail) args.push('--display-name-email');
   if (social || everySignIn) args.push('--social');
   if (everySignIn) args.push('--every-sign-in');
+  if (everyOption) args.push('--every-option');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
   execFileSync(PY, args, { cwd: HERE, stdio: 'pipe' });
@@ -111,6 +113,27 @@ export async function loggedInPage(browser) {
   ]);
   if (page.url().includes('/accounts/login/')) throw new Error('login failed');
   return { ctx, page, errors };
+}
+
+/** System Settings as stored, without what changes on every save: { 'group.key': value }. */
+export function storedSettings() {
+  const code = `
+import json, django; django.setup()
+from dlux.models import SystemSettings
+s = SystemSettings.load()
+print('SETTINGS' + json.dumps({f.name: getattr(s, f.attname) for f in s._meta.concrete_fields
+    if f.name not in ('cache_revision', 'updated_at', 'modified_at')}, default=str))`;
+  const out = execFileSync(PY, ['-c', code], {
+    cwd: HERE, encoding: 'utf8', env: { ...process.env, PYTHONPATH: '..:.', DJANGO_SETTINGS_MODULE: 'settings' },
+  });
+  const flat = {};
+  const walk = (value, at) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      Object.entries(value).forEach(([key, inner]) => walk(inner, at ? `${at}.${key}` : key));
+    } else flat[at] = JSON.stringify(value);
+  };
+  walk(JSON.parse(out.split('SETTINGS')[1]), '');
+  return flat;
 }
 
 /** Open the wizard, clearing the setup-language gate that precedes it. */

@@ -6,6 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.5b2
+
+- **Greyed-Out Settings Keep Their Values**: an option greyed out by its switch was cleared when the step was saved, because a browser does not send a disabled control and the server read that as off or empty. Turning a feature off and on again lost what was set up under it: the public page's address, theme, title, description and bars; every notification channel, its position and size; the lockout limits, the minimum password length and the idle timeout; the sign-up method and approval; the sidebar's audience and accent edge; the login page's welcome text; search in records; the logo's treatment. `SettingsBoundField.data` answers with the stored value for each name in `dlux_locked_fields`, so saving a step with its switch off changes the switch alone. Values cleared by an earlier save are not brought back; set them once more.
+- **Sidebar Toolbar**: turning off **Allow user theme override** switched the sidebar toolbar off for good when the theme picker was its only tool. The switch keeps its value; a toolbar without a tool is not drawn.
+- **Sidebar Audience**: **Staff only** became **Everyone** when the sidebar was switched off, so switching it on again showed it to every user. `clean_sidebar_config` keeps `audience`.
+- **Notification Values Without A Control**: each save of the Notifications step put the drawer's `preview_limit` and the `retention` days back to their defaults. The step starts from the stored configuration.
+- **Kept Values Wait For Their Switch**: the header of `public_base.html` links to the public page's own address, and email is a notification's default channel, only while the public page and the email channel are on.
+- **Greyed Options Test**: `tests-e2e/greyed_options_kept.test.mjs` starts with every switch on and no option at its default, switches 17 of them off and on again with real clicks and a save each time, saves all 19 steps as they stand, and compares the stored settings.
+
 ## v1.18.5b1
 
 - **System Settings Steps Aligned**: every step, in Options and in the setup wizard, keeps even gaps, level controls and full lines. In Email, the port dropped below its host and left half of both lines empty: the columns of a panel are always halves now, so host and port, user and password, and sender and recipients share a line, and STARTTLS, SSL and the certificate check are ordinary switches. Settings on one line are equally tall, so their controls stay level when one description is longer; a number or a list beside a text field puts its label above, like the text field.

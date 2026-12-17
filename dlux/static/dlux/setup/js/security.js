@@ -35,9 +35,6 @@
         }
 
         const publicPageEnabled = Boolean(publicPageToggle.checked);
-        if (!publicPageEnabled && splitToggle.checked) {
-            splitToggle.checked = false;
-        }
         const splitEnabled = publicPageEnabled && Boolean(splitToggle.checked);
 
         const pageReason = dependentReason(publicPageToggle);

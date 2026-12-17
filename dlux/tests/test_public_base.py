@@ -86,6 +86,12 @@ class PublicBaseTests(TestCase):
         self.assertIn('class="dlux-public-header"', html)
         self.assertIn('href="/fonts/cairo.css"', html)
 
+    def test_the_header_links_to_the_public_address_only_while_the_page_is_on(self):
+        for enabled, home in ((True, '/welcome/'), (False, '/')):
+            _configure(enabled=enabled, separate_url=True, url='/welcome/')
+            with self.subTest(enabled=enabled):
+                self.assertIn(f'<a class="dlux-public-brand" href="{home}">', self._page())
+
     def test_a_hidden_public_titlebar_hides_the_header(self):
         _configure(show_titlebar=False)
         self.assertNotIn('dlux-public-header', self._page())

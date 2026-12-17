@@ -39,6 +39,10 @@ level, labels of another size, anything wider than its panel. One test opens eve
 all 12 themes and adds text contrast (`faint_text.mjs`) and switches drawn as boxes. A failure lists each
 place as `rule: panel / setting (measure)`.
 
+`greyed_options_kept.test.mjs` starts from `--every-option` (every main switch on and no
+option under it at its default), switches each one off and on again with a save each time,
+and compares `storedSettings()`: only the switch itself may change.
+
 Seven tests driving a real server and a real browser, in `wizard.test.mjs`. The
 setup wizard writes system configuration and stays reachable after first boot,
 so a defect there misconfigures a live deployment rather than a one-off

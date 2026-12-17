@@ -111,6 +111,8 @@ def main():
         member.totp_secret = 'JBSWY3DPEHPK3PXP'
         member.save()
     s.extra_config = extra
+    if '--every-option' in sys.argv:
+        every_option(s)
     s.save()
 
     print(
@@ -119,6 +121,65 @@ def main():
         f'language_override={"--disable-language-override" not in sys.argv}, '
         f'search_mode={"always" if "--always-search" in sys.argv else "icon"})'
     )
+
+
+def every_option(s):
+    """Every main switch on, and nothing under it at its default (greyed_options_kept.test.mjs)."""
+    from dlux.ocr import normalize_ocr_config
+    from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
+    from dlux.utils import encrypt_email_secret
+
+    s.theme_picker_location = 'disabled'
+    s.homepage_config = {**(s.homepage_config or {}), 'public': {
+        'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
+        'meta_description': 'Who we are', 'show_titlebar': True, 'show_sidebar': True,
+    }}
+    s.notification_config = {
+        'enabled': True,
+        'flash': {'enabled': True, 'position': 'bottom_end', 'size': 'compact', 'text_size': 'lg',
+                  'timeout_ms': 9000, 'max_visible': 7},
+        'drawer': {'enabled': True, 'badge_enabled': False, 'preview_limit': 12},
+        'bridge': {'django_messages_enabled': True},
+        'retention': {'default_expiry_days': 90},
+        'automatic': {'scoped_model_crud': True, 'create': False, 'update': 'off', 'delete': False},
+    }
+    s.sidebar_config = {
+        **(s.sidebar_config or {}), 'enabled': True, 'audience': 'staff', 'accent_edge': True,
+        'enable_reorder': False, 'show_sections_manager': False, 'show_icons': False, 'show_notification_badges': False,
+        'allow_user_density': False, 'collapse_mode': 'hidden', 'toggle_icon': 'bi-layout-sidebar',
+    }
+    s.navbar_config = {**(s.navbar_config or {}), 'enabled': True, 'default_mode': 'history', 'allow_user_mode_override': False}
+    s.titlebar_config = {
+        **(s.titlebar_config or {}), 'show_logo': True, 'logo_treatment': 'plate', 'logo_treatment_shape': 'pill',
+        'user_hub_style': 'titlebar_actions', 'actions_layout': 'grouped',
+    }
+    s.search_config = {'enabled': True, 'display_mode': 'always', 'include_data': True}
+    s.login_config = {**(s.login_config or {}), 'style': 'fullpage', 'logo_treatment': 'plate',
+                      'logo_treatment_shape': 'pill', 'hero_message': {'en': 'Hello', 'ar': 'أهلًا'}}
+    s.auth_config = {
+        **(s.auth_config or {}), 'login_lockout_enabled': True, 'login_lockout_threshold': 8,
+        'login_lockout_window_minutes': 25, 'login_lockout_duration_minutes': 35,
+        'enforce_strong_passwords': True, 'strong_password_min_length': 16,
+        'inactivity_timeout_enabled': True, 'inactivity_timeout_minutes': 45,
+    }
+    s.registration_config = {
+        **(s.registration_config or {}), 'public_registration_enabled': True, 'registration_method': 'email_code',
+        'registration_activation_mode': 'verified_pending_approval', 'registration_throttle_enabled': False,
+        'honeypot_enabled': False, 'registration_require_consent': True, 'terms_url': 'https://example.com/terms',
+    }
+    s.client_ip_config = {'mode': 'x_forwarded_for', 'trusted_proxy_hops': 3}
+    email = normalize_email_config({
+        'enabled': True, 'transport': 'relay', 'secret_storage': 'encrypted_db', 'provider_preset': 'custom',
+        'host': 'mail.example.com', 'port': 2525, 'use_tls': True, 'tls_verify': False, 'timeout': 45,
+        'username': 'sender@example.com', 'encrypted_password': encrypt_email_secret('e2e-mail-password'),
+        'default_from_email': 'Office <office@example.com>', 'failure_notification_recipients': 'ops@example.com',
+    })
+    email.update(verified=True, verified_at='2026-08-05T10:00:00+00:00', verified_fingerprint=email_config_fingerprint(email))
+    s.email_config = email
+    s.extra_config['ocr'] = normalize_ocr_config({
+        'enabled': True, 'auto_on_save': False, 'search': False, 'mode': 'ocr', 'threads': 3, 'max_file_mb': 20,
+        'background_enabled': True, 'background_interval': 600, 'background_batch_size': 2,
+    })
 
 
 if __name__ == '__main__':

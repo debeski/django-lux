@@ -2276,7 +2276,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
         )
 
         self.assertIn("target.name !== 'public_root'", script)
-        self.assertIn("splitToggle.checked = false", script)
+        self.assertNotIn("splitToggle.checked = false", script)
         self.assertIn("setNamedFieldDisabled(form, 'public_root_split_enabled'", script)
         self.assertNotIn("#id_public_root, #id_public_root_split_enabled", script)
 

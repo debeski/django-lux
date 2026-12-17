@@ -89,7 +89,6 @@ from .users import (  # noqa: F401
 from .system_settings import (  # noqa: F401
     EMAIL_CONNECTION_FIELDS,
     SystemSettingsForm,
-    _system_settings_sidebar_tools_available,
 )
 
 __all__ = [

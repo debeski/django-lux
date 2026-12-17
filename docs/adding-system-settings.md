@@ -312,17 +312,16 @@ inapplicable fields — they are not on/off dependencies. The cross-step public 
 and public-registration flags are the deliberate exception: their fields are
 injected into other steps, so they stay hidden when inapplicable.
 
-Because a disabled control does not post, each group's save path keeps the stored
-configuration and only flips `enabled` when the master toggle is off. Never rebuild
-a group from flat fields without that guard, or switching the feature off will
-reset it (Trap 9).
+A dimmed setting keeps its stored value, whether the save is accepted or refused. In a
+POST a disabled control and an unchecked box look the same, so `setup/js/dom.js` adds
+`dlux_locked_fields`, the names of the controls that were disabled, and
+`SettingsBoundField` answers with the stored value for each of them. A name in the list
+that was posted anyway counts as posted. A dependent needs nothing of its own for this,
+as long as it is disabled in the page and is a field of the form; read it from
+`cleaned_data` or with `form[name].value()`, not from `form.data`.
 
-A refused save must not blank them either. In a POST a disabled control and an
-unchecked box look the same, so `setup/js/dom.js` adds `dlux_locked_fields`, the names
-of the controls that were disabled, and `SettingsBoundField` shows the stored value for
-each of them. The list only affects what a refused form displays, never what is saved.
-A dependent needs nothing of its own for this, as long as it is disabled in the page
-and is a field of the form; read it with `form[name].value()`, not from `form.data`.
+Since the value stays, the code that uses it must check the master toggle too: a kept
+email default applies only while the email channel is on.
 
 What the admin typed survives a refused save through a copy the page keeps in
 `sessionStorage` (`setup/js/state.js`), because the server never sends a password back.
@@ -488,12 +487,13 @@ for the pattern that catches a whitelist drop.
    breaks migration callables and startup with circular imports. Keep them leaf.
 8. **Choice not validated in the normalizer** — always check membership in a
    `*_VALUES` set and fall back to the default, or garbage persists.
-9. **Converting a step's dependents from hidden to disabled without a save guard**
-   — a disabled control is absent from POST, so a group pack that rebuilds from
-   flat fields reads every dependent as its default and wipes the configuration
-   the admin was only switching off. Guard the pack on the master toggle (see
-   `if sidebar['enabled']` / `notifications_master_off` in `SystemSettingsForm`)
-   and prove it with a test that saves the step with the master off. See Step 7a2.
+9. **Losing a value the page never posted** — a group pack that starts from the
+   defaults drops every key without a control, and one that clears or reads a
+   dependent outside `cleaned_data` wipes what the admin was only switching off.
+   Start the pack from the stored group (see `notification_config` in
+   `SystemSettingsForm`), and add the switch to
+   `tests-e2e/greyed_options_kept.test.mjs`, which switches its masters off and on
+   again and compares the stored settings. See Step 7a2.
 10. **JSON-only key not routed in `apply_system_settings_import`** — `legacy_flat`
    keys route via the generic setter; JSON-only keys need an explicit `elif`
    (mirror the `options_style` branch) or import/bootstrap silently skips them.
