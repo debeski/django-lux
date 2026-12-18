@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.9b4
+
+- **Outline Buttons On Tinted Headers**: in Blue the text of `btn-outline-primary` under the pointer was still just under the readable minimum (4.45 of 4.5) on a page header and in a table, as on **Print Report** in Reports. It is a little darker in the light themes. The contrast test shows every button on a tinted header too.
+- **Logging Step**: a model with an English name ran into its key on an Arabic page ("issued letterdocuments.issuedletter"). The two keep their distance.
+- **Release Notes For The Site's People**: the text on the Updates card names only what changes on the screen. Required and paired versions and developer notes are in this changelog; `test_manifest_schema_v2` refuses them in the manifest's `display`. This release pairs with Composer 1.12.5, needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later, updates inline from any 1.16 release and has no migrations.
+
 ## v1.18.9b3
 
 - **No Answer Is Not "Up To Date"**: an update check that the Composer agent did not finish within 20 seconds ended with "DjangoLux is up to date", read from an older report. The card says that Composer has not finished yet (`last_check_error_code: "no_answer"`, in the reader's language) and takes over the answer when it arrives. A newer release already on offer stays on offer.
