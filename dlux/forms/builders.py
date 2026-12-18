@@ -411,6 +411,9 @@ def build_titlebar_actions_order_builder(order, strings, *, visible=True):
         except (TypeError, ValueError, json.JSONDecodeError):
             order = []
     normalized_order = normalize_titlebar_actions_order(order)
+    drag_label = conditional_escape(strings.get('titlebar_actions_order_drag', 'Drag to reorder'))
+    up_label = conditional_escape(strings.get('titlebar_actions_order_up', 'Move up'))
+    down_label = conditional_escape(strings.get('titlebar_actions_order_down', 'Move down'))
     items_html = []
     for action_key in normalized_order:
         icon, label_key, fallback = _TITLEBAR_ACTION_META.get(action_key, ('bi-app', action_key, action_key.title()))
@@ -420,15 +423,15 @@ def build_titlebar_actions_order_builder(order, strings, *, visible=True):
             "<div class='dlux-titlebar-action-order-item' "
             f"data-titlebar-action-order-item data-action-key='{key}'>"
             "<span class='dlux-titlebar-action-order-handle' data-titlebar-action-order-handle "
-            "draggable='true' role='button' tabindex='-1' aria-label='Reorder'>"
+            f"draggable='true' role='button' tabindex='-1' aria-label='{drag_label}'>"
             "<i class='bi bi-grip-vertical' aria-hidden='true'></i></span>"
             f"<span class='dlux-titlebar-action-order-icon'><i class='bi {conditional_escape(icon)}' aria-hidden='true'></i></span>"
             f"<span class='dlux-titlebar-action-order-label'>{label}</span>"
             "<span class='dlux-titlebar-action-order-controls'>"
-            "<button type='button' class='btn btn-sm btn-light' data-titlebar-action-move='-1' aria-label='Move up'>"
+            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='-1' aria-label='{up_label}'>"
             "<i class='bi bi-arrow-up-short' aria-hidden='true'></i>"
             "</button>"
-            "<button type='button' class='btn btn-sm btn-light' data-titlebar-action-move='1' aria-label='Move down'>"
+            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='1' aria-label='{down_label}'>"
             "<i class='bi bi-arrow-down-short' aria-hidden='true'></i>"
             "</button>"
             "</span>"
@@ -452,7 +455,7 @@ def build_titlebar_actions_order_builder(order, strings, *, visible=True):
         "data-titlebar-actions-order-builder>"
         "<div class='d-flex align-items-start justify-content-between gap-3 mb-2'>"
         f"<div><div class='fw-semibold'>{title}</div><div class='small text-muted'>{help_text}</div></div>"
-        "<button type='button' class='btn btn-sm btn-light flex-shrink-0' "
+        "<button type='button' class='btn btn-sm btn-outline-secondary flex-shrink-0' "
         f"data-titlebar-actions-order-reset title='{reset_label}' aria-label='{reset_label}'>"
         "<i class='bi bi-arrow-counterclockwise' aria-hidden='true'></i>"
         "</button>"

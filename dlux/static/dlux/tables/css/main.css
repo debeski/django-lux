@@ -458,8 +458,8 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
 }
 
 .dlux-staff-tier-badge--delegate {
-    background: rgba(255, 255, 255, 0.82) !important;
-    color: var(--dlux-accent-text_dark, var(--primal_dark, #0f172a)) !important;
+    background: light-dark(rgba(255, 255, 255, 0.82), color-mix(in srgb, var(--title) 16%, transparent)) !important;
+    color: light-dark(var(--dlux-accent-text_dark, var(--primal_dark, #0f172a)), var(--title)) !important;
     border-color: rgba(var(--primal-rgb, 13, 110, 253), 0.22) !important;
 }
 

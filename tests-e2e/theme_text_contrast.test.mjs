@@ -1,5 +1,6 @@
 // Every visible text on the main staff pages and the login page meets WCAG AA
-// (4.5:1, 3:1 for large text) in every theme. A text over a gradient or a
+// (4.5:1, 3:1 for large text) in every theme, and no button or badge stays white
+// in a dark one. A text over a gradient or a
 // translucent surface is judged against its most favourable colour, so a failure
 // here is text that is faint everywhere, not an artefact of the estimate.
 import { test, before, after } from 'node:test';
@@ -7,6 +8,7 @@ import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
 import { THEMES, VIEWPORT } from './routes.mjs';
 import { faintText } from './faint_text.mjs';
+import { whiteBoxes } from './white_boxes.mjs';
 
 const STAFF_PAGES = [
   '/accounts/profile/', '/sys/options/', '/sys/users/', '/sys/logs/',
@@ -22,6 +24,8 @@ after(async () => { await browser?.close(); await server?.stop(); });
 const STATES = [
   'text-danger', 'text-success', 'dlux-warning-text', 'text-muted', 'text-primary', 'text-dark',
   'badge bg-light text-dark', 'badge bg-light text-primary', 'badge bg-warning text-dark', 'badge bg-info text-dark',
+  'badge text-bg-light', 'badge bg-secondary-subtle text-secondary-emphasis',
+  'badge dlux-staff-tier-badge dlux-staff-tier-badge--delegate',
   'badge bg-primary', 'badge text-bg-primary', 'badge bg-success', 'badge bg-secondary', 'badge bg-danger',
   'badge bg-success-subtle text-success-emphasis', 'badge bg-warning-subtle text-warning-emphasis',
   'badge bg-danger-subtle text-danger-emphasis',
@@ -55,6 +59,7 @@ async function assertReadable(page, path, prepare) {
     for (const [element, found] of Object.entries(await page.evaluate(faintText))) {
       failures.push(`${found.ratio} ${theme} ${element} "${found.text}" ${found.color} on ${found.on}`);
     }
+    for (const white of await page.evaluate(whiteBoxes)) failures.push(`${theme} ${white}`);
   }
   assert.deepEqual(failures, [], `${path}\n${failures.join('\n')}`);
 }
