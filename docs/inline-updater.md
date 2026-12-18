@@ -305,11 +305,20 @@ the agent's `--check-interval` applies; the scaffold passes 900 seconds.
 **Check for updates** is a request, not a read. The worker writes
 `state/check-request.json` with the check run's token; the agent re-checks both
 images and packages immediately and acknowledges in `check-request.json.ack`, and
-the next worker tick finishes the run from the fresh report. Composer 1.4.0 or
-later checks on request; an older Composer never acknowledges, so after 20 seconds
-the run falls back to its last report and says so in the run log. A repeat click
+the next worker tick finishes the run from the fresh report. A repeat click
 within 10 seconds of a finished check returns that check's result, and a click
 while a check is running follows that check.
+
+When Composer does not acknowledge within 20 seconds (a slow connection, or an
+agent that is not running), the run ends and its log says so. A newer release in
+the last report stays on offer, but an old report is never shown as "up to date":
+the card says that Composer has not finished yet (`last_check_error_code:
+"no_answer"`) and replaces that line as soon as the answer arrives.
+
+On every tick the worker also reads the report of Composer's own scheduled
+checks, so a release found there reaches the card within a minute, without a
+click. It waits while an update runs, and it leaves alone a report for the other
+release channel and a scheduled check that failed: the last answer stays.
 
 DjangoLux also queues a check run of its own once `DLUX_UPDATE_CHECK_INTERVAL`
 seconds (default one day) have passed since the last check; the

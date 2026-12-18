@@ -83,6 +83,28 @@ def normalize_activity_log_model_key(value):
     normalized = re.sub(r'_+', '_', normalized).strip('_')
     return normalized
 
+# Activity Log - Function maps every name a DjangoLux model is stored under to its translation key.
+@lru_cache(maxsize=1)
+def _framework_model_label_keys():
+    """``{lowercased name: 'model_<name>'}``.
+
+    An entry stores the model's verbose name in the language of whoever made the
+    change, so a reader in another language needs the way back to the key.
+    """
+    from ..translations.aliases import STRING_ALIASES
+    from ..translations.strings import DLUX_STRINGS
+
+    keys = {}
+    for model in apps.get_app_config('dlux').get_models():
+        key = f"model_{model._meta.model_name}"
+        names = [getattr(name, 'default_val', name)
+                 for name in (model._meta.verbose_name, model._meta.verbose_name_plural)]
+        names += [table.get(STRING_ALIASES.get(key, key)) for table in DLUX_STRINGS.values()]
+        for name in filter(None, names):
+            keys.setdefault(name.casefold(), key)
+    return keys
+
+
 # Activity Log - Function resolves activity model labels through DLUX_STRINGS.
 def translate_activity_log_model_name(value, strings=None):
     if not value:
@@ -98,6 +120,9 @@ def translate_activity_log_model_name(value, strings=None):
             if tail:
                 keys_to_try.append(f"model_{tail}")
                 keys_to_try.append(f"model_{tail.replace('_', '')}")
+    stored_as = _framework_model_label_keys().get(str(value).strip().casefold())
+    if stored_as:
+        keys_to_try.append(stored_as)
     for key in keys_to_try:
         if key in s:
             return s[key]

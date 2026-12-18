@@ -158,6 +158,7 @@
         let lastTerminalNotice = '';
         let trackedRunToken = '';
         let rootStatusTimer = null;
+        let shownCheckError = '';
         let checkHandle = null;
         let checkBusy = false;
         let checkToken = '';
@@ -270,10 +271,14 @@
             if (modalRecheckButton) modalRecheckButton.disabled = false;
         }
 
-        // A Composer-floor refusal arrives as a code and its values, so it is
-        // worded in the reader's language; any other check error is shown as is.
+        // A Composer-floor refusal arrives as a code and its values, and an
+        // unanswered check as a code, so both are worded in the reader's
+        // language; any other check error is shown as is.
         function checkErrorText(state) {
             const params = state.last_check_error_params || {};
+            if (state.last_check_error_code === 'no_answer') {
+                return root.dataset.labelCheckNoAnswer || state.last_check_error;
+            }
             const template = root.dataset.labelComposerFloorError || '';
             if (state.last_check_error_code !== 'composer_floor' || !template) return state.last_check_error;
             return ['release', 'requires', 'running'].reduce(
@@ -733,7 +738,12 @@
             // A check that FAILED still needs saying; "up to date" does not,
             // now that the row's tick says it and its tooltip says when.
             if (state.last_check_error && !run?.active) {
-                setRootStatus(checkErrorText(state));
+                shownCheckError = checkErrorText(state);
+                setRootStatus(shownCheckError);
+            } else if (shownCheckError) {
+                // The answer arrived later and replaced the error.
+                if (rootRunStatus?.textContent === shownCheckError) setRootStatus('');
+                shownCheckError = '';
             }
             const imageAvailable = Boolean(state.image_update_available);
             // The deployment's update policy: the rows keep their versions and

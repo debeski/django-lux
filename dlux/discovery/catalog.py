@@ -63,7 +63,9 @@ def build_log_model_catalog(lang_code=None):
         key = meta.label_lower  # "app_label.model"
         if not is_model_loggable(key, meta.app_label):
             continue
-        label = translate_activity_log_model_name(key, strings) or str(meta.verbose_name)
+        label = translate_activity_log_model_name(key, strings)
+        if label == key:
+            label = translate_activity_log_model_name(str(meta.verbose_name), strings)
         item = {'key': key, 'label': str(label), 'actions': _model_log_actions(model)}
         is_project = (meta.app_label != 'dlux') or _is_section_model(model)
         (user_items if is_project else system_items).append(item)

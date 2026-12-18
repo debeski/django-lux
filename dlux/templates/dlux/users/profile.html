@@ -472,7 +472,7 @@
                                             {% if sys_details_html %}
                                                 <div class="mt-1 small">{{ sys_details_html|safe }}</div>
                                             {% else %}
-                                                <small class="text-muted">{{ log.ip_address }}</small>
+                                                <small class="text-muted">{{ log.ip_address|default:"-" }}</small>
                                             {% endif %}
                                         </div>
                                     </div>

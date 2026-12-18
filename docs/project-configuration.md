@@ -90,6 +90,7 @@ The `theme_text_contrast` browser test measures every text on the main staff pag
 and on the sign-in, register and password-reset pages (what is typed there included)
 in every theme, and samples of what pages show only with data:
 status colours, badges, outline buttons, session rows, home page tiles, page numbers.
+It measures every kind of button under the pointer and after a click too.
 
 A page links only the active theme's stylesheet. The server resolves the reader's
 theme (their preference, the scope or system default, or the forced public-page

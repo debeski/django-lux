@@ -103,7 +103,7 @@
 
 .dlux-setup-step-nav__item.is-complete .dlux-setup-step-nav__bullet {
   background: color-mix(in srgb, var(--primal) 18%, var(--dlux-setup-badge-bg));
-  color: var(--dlux-accent-text, var(--primal));
+  color: light-dark(var(--dlux-accent-text_dark, var(--primal_dark)), var(--dlux-accent-text, var(--primal)));
 }
 
 .dlux-setup-step-nav__item.has-validation-error .dlux-setup-step-nav__bullet {

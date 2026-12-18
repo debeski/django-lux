@@ -31,8 +31,8 @@ ACK_FILENAME = f"{REQUEST_FILENAME}.ack"
 INTERVAL_CHOICES_MINUTES = (5, 15, 30, 60, 180, 360, 720, 1440)
 DEFAULT_INTERVAL_MINUTES = 15
 
-# How long a manual check waits for Composer's acknowledgement before it falls
-# back to the last published report (an older Composer never acknowledges).
+# How long a manual check waits for Composer's acknowledgement before it ends
+# with the last published report; a later answer still reaches the card.
 REQUEST_TIMEOUT_SECONDS = 20
 
 

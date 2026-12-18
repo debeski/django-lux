@@ -6,6 +6,17 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **No Answer Is Not "Up To Date"**: an update check that the Composer agent did not finish within 20 seconds ended with "DjangoLux is up to date", read from an older report. The card says that Composer has not finished yet (`last_check_error_code: "no_answer"`, in the reader's language) and takes over the answer when it arrives. A newer release already on offer stays on offer.
+- **The Updates Card Follows The Agent's Own Checks**: a release that the Composer agent found on its schedule (**Check for updates every**) waited for DjangoLux's daily check or a click. `UpdateService.follow_composer_report()` runs on the state tick and puts it on the card within a minute. A scheduled check that failed does not withdraw the last answer.
+- **Activity Log In The Reader's Language**: actions such as `EXPORT`, `DLUX_UPDATE_APPLY` and `2FA_ENABLE`, and names such as "DjangoLux updater" and "Dlux System Backup", showed as written in the activity log, the user details, the profile and the reports. Every action and model name DjangoLux writes has an English and an Arabic label. A model's name is stored in the language of whoever made the change; it reads in the language of the reader.
+- **Logging Step Names**: the 13 security events had English names only ("2Fa Change"), and models without a string showed their key (`dlux.managedasset`). Both are translated; a project model without a string shows its verbose name.
+- **Nested Tabs Choices In Arabic**: the three choices of **Nested tabs** (System Settings > Ribbon) stayed English on the Arabic page.
+- **Outline Buttons Under The Pointer**: the text of `btn-outline-primary` was faint under the pointer and after a click in Blue, Gold, Green and Red (3.42 to 4.38 of 4.5), as on **Next** in the setup wizard. It takes the title colour there, like the other outline buttons. The number of a finished wizard step is darker in the light themes.
+- **Profile**: a system interaction without an address showed "None"; it shows a dash.
+- **Contrast Test**: `faint_text.mjs` dropped the colours of an element on a page with many gradients and reported readable text as faint. It keeps them, and a solid gradient hides what is under it.
+
 ## v1.18.9b2
 
 - **Close And Cancel In Dark Themes**: `btn-secondary` was a near-white gradient in the six dark themes, so Close and Cancel outshone the main button of a dialog. `--dlux-btn-secondary-bg` is a tint of the theme's text colour there, with the theme's text colour on it, lighter under the pointer; the light themes are unchanged, and so is the search button of a filter bar. Project pages that use `btn-secondary` change with it.

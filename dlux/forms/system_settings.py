@@ -1434,6 +1434,11 @@ class SystemSettingsForm(
             ('panel', s.get('ribbon_style_panel', 'Panel')),
             ('flat', s.get('ribbon_style_flat', 'Flat')),
         )
+        self.fields['ribbon_nesting'].choices = (
+            (DEFAULT_RIBBON_NESTING, s.get('choice_chain', 'Inline chain')),
+            ('rail', s.get('choice_rail', 'Nested rail')),
+            ('tiered', s.get('choice_tiered', 'Tier by weight')),
+        )
         self.fields['ribbon_nesting'].label = s.get('form_sys_ribbon_nesting', 'Nested tabs')
         self.fields['ribbon_nesting'].help_text = s.get(
             'help_sys_ribbon_nesting',
