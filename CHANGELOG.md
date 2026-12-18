@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.9b1
 
 - **White Buttons In Dark Themes**: the arrow and reset buttons of **Titlebar action order** (System Settings > Titlebar) stayed white in the six dark themes, because `btn-light` is white in every theme. They are `btn-outline-secondary` now and wear the colours of the theme, at rest and under the pointer; their size and place are unchanged.
 - **White Badges In Dark Themes**: `badge text-bg-light` kept Bootstrap's near-white fill in the six dark themes: the row count in Languages, the default city in Weather, the lists of the Sidebar editor, the kind of an image in the asset manager and the Inspector. `.text-bg-light` and `.bg-secondary-subtle` are a tint of the theme's text colour there, in project pages too; the light themes keep their fill.
