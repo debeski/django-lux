@@ -191,7 +191,7 @@ cache that half-built module on the resolver, and every later system check fails
 with "The included URLconf does not appear to have any patterns in it".
 
 This is easy to hit indirectly: dlux's global gettext patch answers a lazy
-string through `get_strings()`, which reads `get_system_config()`, and Django
+string through `current_strings()`, which reads `get_system_config()`, and Django
 resolves lazy strings inside form-class bodies at import time.
 `_root_urlconf_is_loading()` (`dlux/discovery/routes.py`, importable from
 `dlux.discovery`) is the guard: route discovery, `known_route_names()` and the

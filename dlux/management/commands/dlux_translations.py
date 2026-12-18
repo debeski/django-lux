@@ -43,7 +43,7 @@ SKIP_PARTS = {'migrations', 'tests', '__pycache__', 'node_modules', 'staticfiles
 PY_LOOKUPS = (
     re.compile(rf"""\b(?:lazy_t|t|_t|_s|lazy_translator)\(\s*["']({KEY})["'](?:\s*,\s*["']([^"'\n]*)["'])?"""),
     re.compile(
-        rf"""(?:\b(?:strings|s|S|_s|translations|DLUX_STRINGS)|get_strings\([^()]*\))\.get\(\s*["']({KEY})["'](?:\s*,\s*["']([^"'\n]*)["'])?"""
+        rf"""(?:\b(?:strings|s|S|_s|translations|DLUX_STRINGS)|(?:get|current)_strings\([^()]*\))\.get\(\s*["']({KEY})["'](?:\s*,\s*["']([^"'\n]*)["'])?"""
     ),
     re.compile(rf"""["']label_key["']\s*:\s*["']({KEY})["']()"""),
 )

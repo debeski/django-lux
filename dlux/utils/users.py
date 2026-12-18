@@ -48,7 +48,7 @@ from ..system.constants import (
 )
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
 from ..themes import is_valid_theme, normalize_allowed_themes
-from ..translations import get_current_language_code, get_strings
+from ..translations import current_strings, get_current_language_code
 # try-except for django_filters as it might not be installed (though likely is)
 try:
     import django_filters
@@ -424,7 +424,7 @@ def get_user_management_tier_state(
     The returned payload is intentionally UI-friendly so forms, tables, and templates
     can present the same tier language consistently.
     """
-    s = strings or get_strings()
+    s = strings or current_strings()
     normalized_permissions = _normalize_permission_codename_set(permission_codenames)
     has_scope = scope is not None
     scope_label = getattr(scope, 'name', '') if has_scope else ''

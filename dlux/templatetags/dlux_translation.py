@@ -5,7 +5,7 @@ from django import template
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
-from dlux.translations import get_strings
+from dlux.translations import current_strings
 from dlux.utils import (
     SENSITIVE_ACTIVITY_MASK,
     is_sensitive_activity_field_name,
@@ -27,7 +27,7 @@ def translate_log(value, prefix=''):
         return ""
         
     request = get_current_request()
-    dlux_strings = get_strings()
+    dlux_strings = current_strings()
         
     if prefix == 'model':
         return translate_activity_log_model_name(value, strings=dlux_strings)
@@ -47,7 +47,7 @@ def dlux_column_label(value):
     if not text:
         return value
     key = 'label_' + re.sub(r'\W+', '_', text.strip().lower()).strip('_')
-    return get_strings().get(key) or value
+    return current_strings().get(key) or value
 
 
 @register.simple_tag
@@ -58,7 +58,7 @@ def format_log_details(details):
     if not details or not isinstance(details, dict):
         return ""
 
-    dlux_strings = get_strings()
+    dlux_strings = current_strings()
     html_parts = []
 
     # Check for specific types
@@ -159,7 +159,7 @@ def render_log_details_panel(details):
     if not details or not isinstance(details, dict):
         return ""
 
-    dlux_strings = get_strings()
+    dlux_strings = current_strings()
     items = []
 
     if 'filename' in details:

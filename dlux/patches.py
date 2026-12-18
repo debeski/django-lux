@@ -998,8 +998,8 @@ def _patch_django_gettext():
     
     def _patched_gettext(message):
         try:
-            from dlux.translations import get_strings
-            dlux_strings = get_strings()
+            from dlux.translations import current_strings
+            dlux_strings = current_strings()
             
             if message in dlux_strings:
                 return dlux_strings[message]
@@ -1013,8 +1013,8 @@ def _patch_django_gettext():
         
     def _patched_pgettext(context, message):
         try:
-            from dlux.translations import get_strings
-            dlux_strings = get_strings()
+            from dlux.translations import current_strings
+            dlux_strings = current_strings()
             
             context_key = f"{context}_{message}".lower().replace(' ', '_')
             if context_key in dlux_strings:
@@ -1128,9 +1128,9 @@ def _patch_blank_choice_label():
             return
 
     def resolve():
-        from dlux.translations import get_strings
+        from dlux.translations import current_strings
         try:
-            label = get_strings().get('blank_choice_label')
+            label = current_strings().get('blank_choice_label')
         except Exception:
             label = None
         return str(label or original)

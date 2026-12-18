@@ -18,7 +18,7 @@ from django.utils.safestring import mark_safe
 
 from ..backup import backup_retry_policy
 from ..tables import DluxTable, _lazy_label
-from ..translations import get_strings
+from ..translations import current_strings
 from ..utils.backup_progress import read_restore_progress
 
 
@@ -28,14 +28,14 @@ def backup_choice_label(record, field, strings=None):
     Read from ``sysbackup_<field>_<value>``; the model's choice label is English
     and only stands in for a value the catalogue does not know.
     """
-    strings = get_strings() if strings is None else strings
+    strings = current_strings() if strings is None else strings
     value = getattr(record, field)
     return strings.get(f'sysbackup_{field}_{value}') or getattr(record, f'get_{field}_display')()
 
 
 def _backup_cell_context(table, backup):
     """What every SystemBackupTable cell template reads, computed once per row."""
-    strings = get_strings()
+    strings = current_strings()
     return {
         'backup': backup,
         'status_label': backup_choice_label(backup, 'status', strings),
@@ -57,7 +57,7 @@ def system_backup_row_actions(backup):
     reach the same code. The endpoints keep their own superuser and POST checks:
     a hidden or shown action is never the authorization.
     """
-    s = get_strings()
+    s = current_strings()
     # Local time, as the table's own column shows it: the stored value is UTC.
     label = timezone.localtime(backup.created_at).strftime('%Y-%m-%d %H:%M') if backup.created_at else backup.token
     actions = [{
@@ -246,7 +246,7 @@ class SystemRestoreTable(_FixedPageSizeTable):
         if not hasattr(record, 'live_progress'):
             record.live_progress = read_restore_progress(record)
             record.live_eta = record.eta_seconds(percent=record.live_progress['progress_percent'])
-        strings = get_strings()
+        strings = current_strings()
         return mark_safe(render_to_string(
             f'dlux/backup/cells/_restore_{name}.html',
             {
