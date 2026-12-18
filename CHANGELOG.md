@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.8
+
+- **Stable 1.18.8, Stitched Lines And Shared Lines In System Settings**: Promote the published and accepted 1.18.8b1. A faint stitched line parts the options of each System Settings card, in light and dark themes, in the setup wizard and in project settings tiles. Small choices share a line when both fit in half of it, and in Security and Backups a number sits beside the switch it belongs to. Settings, stored values and saving are unchanged. Includes the fixes of 1.18.7 and the security fixes of 1.18.4: install it soon on a deployment older than that. No migrations. Pairs with Composer 1.12.5.
+
 ## v1.18.8b1
 
 - **Stitched Line Between Settings**: the options inside a System Settings card ran into each other. A faint dashed line, pressed into the card like stitches, parts them in all 19 steps, the setup wizard and project settings tiles, in light and dark themes. It breaks between two columns, and there is none under a title. The colours are `--dlux-settings-stitch-shade` and `--dlux-settings-stitch-light`.
