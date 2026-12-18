@@ -3,6 +3,7 @@ from dlux.tests.harness import setup_test_environment
 setup_test_environment()
 
 from django.test import TestCase, RequestFactory
+from django.test.utils import isolate_apps
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from dlux.models import UserActivityLog, Profile
@@ -209,6 +210,7 @@ class SignalTests(TestCase):
             if hasattr(_thread_locals, 'request'):
                 del _thread_locals.request
 
+    @isolate_apps('dlux')
     def test_log_delete_creates_activity_log(self):
         """Test that post_delete signal creates activity log."""
         from dlux.signals import log_delete
