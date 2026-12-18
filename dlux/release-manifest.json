@@ -1,19 +1,17 @@
 {
   "schema_version": 2,
-  "version": "1.18.7",
+  "version": "1.18.8b1",
   "display": {
-    "summary": "Fixes, most of them for phones. The closed menu under the titlebar no longer takes clicks: it was only see-through, so a click on an empty-looking spot could press Logout, search or notifications. Profile photos are stored upright and without their location, Clear file removes them, and a missing photo file no longer blocks saving the profile. Fields no longer make an iPhone zoom in, empty tables show their whole message, the Options tabs keep their names, a whole column header sorts, and the end of a page no longer sits under the browser's address bar. The user menu opens from the keyboard, and closed menus are skipped by the Tab key. The Email status line follows a test email. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "System Settings is easier to read. A faint stitched line parts the options of each card, in light and dark themes, and small choices share a line instead of each taking a whole one: Titlebar, Ribbon, Sidebar, Tables, Notifications, Email, Themes & Fonts and UI & Layout. In Security and Backups a number sits beside the switch it belongs to. Project settings tiles and the setup wizard look the same way. Settings, stored values and saving are unchanged. Includes the fixes of 1.18.7 and the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "A click beside the titlebar's closed menu can no longer sign anyone out: the menu was invisible but still took clicks.",
-      "Profile photos are stored upright and without their location, and Clear file removes them.",
-      "On an iPhone, typing in a field no longer zooms the page.",
-      "On a phone, empty tables show their whole message, the Options tabs keep their names and a whole column header sorts.",
-      "The user menu opens from the keyboard, and the Tab key skips closed menus.",
-      "System Settings > Email: the status line follows a test email at once.",
+      "A faint stitched line parts the options of each System Settings card.",
+      "Small choices share a line, so the steps are shorter: Titlebar, Ribbon, Sidebar, Tables, Notifications, Email, Themes & Fonts, UI & Layout.",
+      "In Security and Backups, a number sits beside the switch it belongs to.",
+      "Settings, stored values and saving are unchanged.",
       "Includes the security fixes of 1.18.4; install it soon on a deployment older than that.",
       "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.7"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.8b1"
   },
   "requires": {
     "updater_schema": ">=1",
