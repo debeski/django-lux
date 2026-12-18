@@ -37,7 +37,8 @@ through the choices that show or lock fields, and measures the drawn form with
 `settings_layout_audit.mjs`: uneven gaps, half-empty lines, controls that are not
 level, labels of another size, a missing line between two settings, anything wider than its
 panel. Two tests name the small settings that share a line. One test opens every step in
-all 12 themes and adds text contrast (`faint_text.mjs`) and switches drawn as boxes. A failure lists each
+all 12 themes and adds text contrast (`faint_text.mjs`), buttons and badges that
+stay white in a dark theme (`white_boxes.mjs`) and switches drawn as boxes. A failure lists each
 place as `rule: panel / setting (measure)`.
 
 `greyed_options_kept.test.mjs` starts from `--every-option` (every main switch on and no

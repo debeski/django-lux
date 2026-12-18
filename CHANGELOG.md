@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.9b1
+
+- **White Buttons In Dark Themes**: the arrow and reset buttons of **Titlebar action order** (System Settings > Titlebar) stayed white in the six dark themes, because `btn-light` is white in every theme. They are `btn-outline-secondary` now and wear the colours of the theme, at rest and under the pointer; their size and place are unchanged.
+- **White Badges In Dark Themes**: `badge text-bg-light` kept Bootstrap's near-white fill in the six dark themes: the row count in Languages, the default city in Weather, the lists of the Sidebar editor, the kind of an image in the asset manager and the Inspector. `.text-bg-light` and `.bg-secondary-subtle` are a tint of the theme's text colour there, in project pages too; the light themes keep their fill.
+- **Unreadable Badges In The User Details**: in a dark theme the action in Recent Activity was light grey on light grey (contrast 1.01 in Dark), and **Can Assign Staff Roles** was as low as 1.17 (Prism), in the users table too. Both are readable in every theme, and the action is darker in the light ones.
+- **Titlebar Action Order Named In Arabic**: a screen reader read those arrows and the drag handle in English on an Arabic page. Their names are translated: `titlebar_actions_order_up`, `titlebar_actions_order_down` and `titlebar_actions_order_drag`.
+
 ## v1.18.8
 
 - **Stable 1.18.8, Stitched Lines And Shared Lines In System Settings**: Promote the published and accepted 1.18.8b1. A faint stitched line parts the options of each System Settings card, in light and dark themes, in the setup wizard and in project settings tiles. Small choices share a line when both fit in half of it, and in Security and Backups a number sits beside the switch it belongs to. Settings, stored values and saving are unchanged. Includes the fixes of 1.18.7 and the security fixes of 1.18.4: install it soon on a deployment older than that. No migrations. Pairs with Composer 1.12.5.

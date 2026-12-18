@@ -123,6 +123,20 @@ select.glass-input,
     color: var(--on-primal, #fff) !important;
 }
 
+/* Bootstrap's light fills are near white in every theme; on a dark one they are a tint of the text colour. */
+.text-bg-light {
+    background-color: light-dark(rgba(var(--bs-light-rgb), var(--bs-bg-opacity, 1)), color-mix(in srgb, var(--title) 16%, transparent)) !important;
+    color: light-dark(#000, var(--title)) !important;
+}
+
+.bg-secondary-subtle {
+    background-color: light-dark(var(--bs-secondary-bg-subtle), color-mix(in srgb, var(--title) 16%, transparent)) !important;
+}
+
+.bg-secondary-subtle.text-secondary-emphasis {
+    color: light-dark(var(--bs-secondary-text-emphasis), var(--title)) !important;
+}
+
 .form-check-input:checked {
     background-color: var(--primal) !important;
     border-color: var(--primal) !important;

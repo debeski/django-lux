@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { startServer, loggedInPage, openWizard, chromium, BASE } from './server.mjs';
 import { auditSettings } from './settings_layout_audit.mjs';
 import { faintText } from './faint_text.mjs';
+import { whiteBoxes } from './white_boxes.mjs';
 import { THEMES } from './routes.mjs';
 
 const MODAL = '#universalDynamicModal';
@@ -282,6 +283,7 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
         for (const [element, faint] of Object.entries(await page.evaluate(faintText, MODAL))) {
           problems.push(`faint: ${element} "${faint.text}" (${faint.ratio})`);
         }
+        problems.push(...await page.evaluate(whiteBoxes, MODAL));
         problems.push(...await page.$$eval(
           // Logging's section headers are bars on purpose.
           `${MODAL} .dlux-settings-section :is(.dlux-settings-toggle-field, .dlux-email-toggle-field):not(.dlux-log-section__toggle)`,

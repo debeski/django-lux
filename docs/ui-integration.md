@@ -525,6 +525,15 @@ element. It then keeps the same distance to its neighbours as the rows do, and a
 `label.form-label` directly inside it reads like a setting's label. Leave `mt-*`
 and `mb-*` classes off it.
 
+Give a small button in a panel (move, reset, remove) `btn-outline-secondary` or
+`btn-outline-danger`: those wear the colours of the theme. `btn-light` is near white
+in every theme, the dark ones included.
+
+A neutral badge is `badge text-bg-light` or `badge bg-secondary-subtle
+text-secondary-emphasis`, on any page: light in the bright themes, a tint of the text
+colour in the dark ones. Put no fixed light fill such as `#fff` behind a text that
+follows the theme.
+
 ### Grouping several settings into one tile
 
 A project with several small settings surfaces can show them as one tile instead

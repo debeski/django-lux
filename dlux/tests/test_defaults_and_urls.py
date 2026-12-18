@@ -3046,6 +3046,17 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('dlux-staff-tier-badge--delegate', contents)
         self.assertNotIn('badge {{ target_user_management_tier.badge_classes }}', contents)
 
+    def test_light_badges_have_a_fill_for_dark_themes(self):
+        static = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
+        for path, selector in (
+            ('base/css/main.css', '.text-bg-light {'),
+            ('base/css/main.css', '.bg-secondary-subtle {'),
+            ('tables/css/main.css', '.dlux-staff-tier-badge--delegate {'),
+        ):
+            with self.subTest(selector=selector):
+                rule = (static / path).read_text(encoding='utf-8').split(f'\n{selector}', 1)[1].split('}', 1)[0]
+                self.assertRegex(rule, r'background(-color)?: light-dark\(')
+
     def test_main_css_forces_readable_primary_badge_text(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'base' / 'css' / 'main.css'
         contents = stylesheet.read_text(encoding='utf-8')

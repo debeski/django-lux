@@ -366,6 +366,20 @@ class TitlebarActionsOrderBuilderTests(TestCase):
         self.assertIn("data-titlebar-action-move='-1'", html)
         self.assertIn("data-titlebar-action-move='1'", html)
 
+    def test_the_controls_wear_the_theme_and_are_named_in_the_users_language(self):
+        from dlux.forms import build_titlebar_actions_order_builder
+        from dlux.translations import get_strings
+
+        for language in ('en', 'ar'):
+            strings = get_strings(language)
+            html = str(build_titlebar_actions_order_builder([], strings))
+
+            # `btn-light` is white in every theme, the dark ones included.
+            self.assertNotIn('btn-light', html)
+            for key in ('drag', 'up', 'down', 'reset'):
+                self.assertIn(f"aria-label='{strings[f'titlebar_actions_order_{key}']}'", html)
+        self.assertNotIn('Move up', html)
+
     def test_drag_reorder_is_bound_and_writes_through_the_same_path_as_the_buttons(self):
         js = _read(STATIC, 'setup', 'js', 'main.js')
 
