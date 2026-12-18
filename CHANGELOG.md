@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.9b3
 
 - **No Answer Is Not "Up To Date"**: an update check that the Composer agent did not finish within 20 seconds ended with "DjangoLux is up to date", read from an older report. The card says that Composer has not finished yet (`last_check_error_code: "no_answer"`, in the reader's language) and takes over the answer when it arrives. A newer release already on offer stays on offer.
 - **The Updates Card Follows The Agent's Own Checks**: a release that the Composer agent found on its schedule (**Check for updates every**) waited for DjangoLux's daily check or a click. `UpdateService.follow_composer_report()` runs on the state tick and puts it on the card within a minute. A scheduled check that failed does not withdraw the last answer.
