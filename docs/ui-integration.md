@@ -526,8 +526,10 @@ element. It then keeps the same distance to its neighbours as the rows do, and a
 and `mb-*` classes off it.
 
 Give a small button in a panel (move, reset, remove) `btn-outline-secondary` or
-`btn-outline-danger`: those wear the colours of the theme. `btn-light` is near white
-in every theme, the dark ones included.
+`btn-outline-danger`: those wear the colours of the theme. Close and Cancel in a dialog
+are `btn-secondary`: a light pill on a bright theme, a tint of the text colour on a dark
+one, so they stay behind the `btn-primary` beside them. `btn-light` is near white in every
+theme, the dark ones included.
 
 A neutral badge is `badge text-bg-light` or `badge bg-secondary-subtle
 text-secondary-emphasis`, on any page: light in the bright themes, a tint of the text

@@ -64,7 +64,8 @@ colour for each:
 | `--dlux-danger-text`, `--dlux-success-text` | What `.text-danger` and `.text-success` print. |
 | `--dlux-warning-text` | What `.dlux-warning-text` prints. `.text-warning` is Bootstrap's yellow, for icons only. Keep Bootstrap's `.text-*-emphasis` for a badge with the matching `.bg-*-subtle`: elsewhere it is dark on dark in the dark themes. |
 | `--dlux-btn-outline-bg` | Fill of the outline buttons. Defaults to a translucent white; a dark theme sets a faint one. |
-| `--dlux-profile-row-bg` | Fill of the profile page's session and sign-in method rows. Same default and rule. |
+| `--dlux-btn-secondary-bg` | Fill of Close and Cancel (`btn-secondary`), a gradient. Light in a bright theme, a tint of `--title` in a dark one; the text on it follows. |
+| `--dlux-profile-row-bg` | Fill of the profile page's session and sign-in method rows. Defaults to a translucent white; a dark theme sets a faint one. |
 | `--bs-body-bg`, `--bs-tertiary-bg`, `--bs-secondary-bg`, `--bs-code-color` | Bootstrap's surfaces and code text. A dark theme sets all four: Bootstrap's own values are for a light page. |
 
 Each `--on-*` colour meets WCAG AA (4.5:1) against its fill. That is usually dark

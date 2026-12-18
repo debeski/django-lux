@@ -6,7 +6,11 @@
     --dlux-btn-border: rgba(15, 23, 42, 0.14);
     --dlux-btn-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
     --dlux-btn-shadow-hover: 0 12px 26px rgba(15, 23, 42, 0.13);
-    --dlux-btn-secondary-bg: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+    --dlux-btn-secondary-bg: linear-gradient(
+        180deg,
+        light-dark(#f8fafc, color-mix(in srgb, var(--title) 20%, transparent)) 0%,
+        light-dark(#e2e8f0, color-mix(in srgb, var(--title) 13%, transparent)) 100%
+    );
     --dlux-btn-success-bg: linear-gradient(180deg, #bbf7d0 0%, #86efac 100%);
     --dlux-btn-info-bg: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 100%);
     --dlux-btn-warning-bg: linear-gradient(180deg, #fde68a 0%, #facc15 100%);
@@ -67,7 +71,6 @@
     color: currentColor !important;
 }
 
-.btn-secondary,
 .btn-success,
 .btn-info,
 .btn-warning,
@@ -76,8 +79,14 @@
     color: var(--dlux-btn-ink) !important;
 }
 
+/* A light pill on a light theme, a tint of the text colour on a dark one. */
 .btn-secondary {
     background: var(--dlux-btn-secondary-bg) !important;
+    color: light-dark(var(--dlux-btn-ink), var(--title)) !important;
+}
+
+.btn-secondary:hover {
+    background-color: light-dark(transparent, color-mix(in srgb, var(--title) 12%, transparent)) !important;
 }
 
 .btn-success {

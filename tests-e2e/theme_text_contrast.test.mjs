@@ -29,7 +29,7 @@ const STATES = [
   'badge bg-primary', 'badge text-bg-primary', 'badge bg-success', 'badge bg-secondary', 'badge bg-danger',
   'badge bg-success-subtle text-success-emphasis', 'badge bg-warning-subtle text-warning-emphasis',
   'badge bg-danger-subtle text-danger-emphasis',
-  'btn btn-outline-primary', 'btn btn-outline-secondary', 'btn btn-outline-success', 'btn btn-outline-danger',
+  'btn btn-secondary', 'btn btn-outline-primary', 'btn btn-outline-secondary', 'btn btn-outline-success', 'btn btn-outline-danger',
   'btn btn-outline-dark', 'dlux-upd-digest',
   'dlux-notifications__badge dlux-notifications__badge--success',
   'dlux-notifications__badge dlux-notifications__badge--warning',
@@ -114,6 +114,40 @@ test('status text and badges are readable on a card in every theme', async () =>
       }
       document.body.replaceChildren(card);
     }, { states: STATES, tiles: TILES, sheets: SAMPLE_SHEETS }));
+  } finally { await ctx.close(); }
+});
+
+// The buttons that only a dialog shows: Close, Cancel and Back are `btn-secondary`.
+test('the buttons of a dialog wear the colours of every theme', async () => {
+  const { page, ctx } = await loggedInPage(browser);
+  const dialog = '#universalDynamicModal.show';
+  try {
+    await assertReadable(page, '/sys/users/', async () => {
+      await page.locator('table tbody tr').first().locator('td').nth(1).dblclick();
+      await page.locator(`${dialog} .modal-footer .btn-secondary, ${dialog} .btn-secondary`).first().waitFor();
+      // An icon takes the colour of the text beside it.
+      await page.evaluate((shown) => {
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-x-lg';
+        document.querySelector(`${shown} .btn-secondary`).prepend(icon);
+      }, dialog);
+    });
+    const ink = await page.evaluate(async ({ themes, shown }) => {
+      const found = {};
+      const root = document.documentElement;
+      for (const name of themes) {
+        for (const cls of [...root.classList]) if (cls.startsWith('theme-')) root.classList.remove(cls);
+        root.classList.add(`theme-${name}`);
+        await new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); });
+        const changing = () => document.getAnimations().filter((move) => move instanceof CSSTransition);
+        while (changing().length) await Promise.allSettled(changing().map((move) => move.finished));
+        if (getComputedStyle(root).colorScheme !== 'dark') continue;
+        const button = document.querySelector(`${shown} .btn-secondary`);
+        found[name] = getComputedStyle(button).color === getComputedStyle(button.querySelector('.bi')).color;
+      }
+      return found;
+    }, { themes: THEMES, shown: dialog });
+    assert.deepEqual(ink, { dark: true, gothic: true, retro: true, neon: true, prism: true, aether: true });
   } finally { await ctx.close(); }
 });
 

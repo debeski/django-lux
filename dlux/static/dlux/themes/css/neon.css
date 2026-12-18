@@ -1008,8 +1008,15 @@
 :root.theme-neon .btn-warning,
 :root.theme-neon .btn-danger,
 :root.theme-neon .btn-light {
-    color: var(--cyber-black) !important;
     font-weight: 500 !important;
+}
+
+:root.theme-neon .btn-success,
+:root.theme-neon .btn-info,
+:root.theme-neon .btn-warning,
+:root.theme-neon .btn-danger,
+:root.theme-neon .btn-light {
+    color: var(--cyber-black) !important;
 }
 
 :root.theme-neon .btn-dark {
@@ -1049,7 +1056,6 @@
 
 /* Hover States for Neon Buttons */
 :root.theme-neon .btn-secondary:hover { 
-    background-color: #a0a0c0 !important; 
     box-shadow: 0 0 15px rgba(160, 160, 192, 0.3) !important;
 }
 

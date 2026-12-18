@@ -781,14 +781,13 @@
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22) !important;
 }
 
-/* Ensure Soft Buttons (Secondary, Success, Info, Warning, Danger) Retain their identity in Dark Mode */
+/* Ensure Soft Buttons (Success, Info, Warning, Danger) Retain their identity in Dark Mode */
 /* Force Black Text & Icons for these soft colored buttons */
 :root.theme-dark .btn,
 .theme-dark .btn {
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
 }
 
-:root.theme-dark .btn-secondary,
 :root.theme-dark .btn-success,
 :root.theme-dark .btn-info,
 :root.theme-dark .btn-warning,
@@ -816,7 +815,6 @@
     color: #fff !important;
 }
 
-:root.theme-dark .btn-secondary .bi,
 :root.theme-dark .btn-success .bi,
 :root.theme-dark .btn-info .bi,
 :root.theme-dark .btn-warning .bi,
@@ -826,7 +824,6 @@
 }
 
 /* Hover States for Dark Mode Soft Buttons */
-:root.theme-dark .btn-secondary:hover { background-color: #adb5bd !important; }
 :root.theme-dark .btn-success:hover   { background-color: #6ee7b7 !important; }
 :root.theme-dark .btn-info:hover      { background-color: #7dd3fc !important; }
 :root.theme-dark .btn-warning:hover   { background-color: #fcd34d !important; }

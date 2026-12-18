@@ -787,9 +787,16 @@
 :root.theme-aether .btn-warning,
 :root.theme-aether .btn-danger,
 :root.theme-aether .btn-light {
-    color: var(--aether-graphite) !important;
     font-weight: 600 !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+:root.theme-aether .btn-success,
+:root.theme-aether .btn-info,
+:root.theme-aether .btn-warning,
+:root.theme-aether .btn-danger,
+:root.theme-aether .btn-light {
+    color: var(--aether-graphite) !important;
 }
 
 :root.theme-aether .btn-dark {

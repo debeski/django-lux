@@ -108,7 +108,7 @@
                 badges.push(`<span class="badge bg-light text-primary border">${escapeHtml(config.catalog.delegation_badge_label)}</span>`);
             }
             if (state.hasScope && state.scopeLabel) {
-                badges.push(`<span class="badge bg-light text-secondary border">${escapeHtml(state.scopeLabel)}</span>`);
+                badges.push(`<span class="badge text-bg-light border">${escapeHtml(state.scopeLabel)}</span>`);
             }
             badgesEl.innerHTML = badges.join('');
         }

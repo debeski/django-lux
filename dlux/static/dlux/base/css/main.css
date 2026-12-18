@@ -61,7 +61,10 @@
     --dlux-setup-muted: var(--htitle);
 }
 
-:root .btn-secondary .bi,
+:root .btn-secondary .bi {
+    color: light-dark(#000, var(--title)) !important;
+}
+
 :root .btn-success .bi,
 :root .btn-info .bi,
 :root .btn-warning .bi,
