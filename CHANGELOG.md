@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Stitched Line Between Settings**: the options inside a System Settings card ran into each other. A faint dashed line, pressed into the card like stitches, parts them in all 19 steps, the setup wizard and project settings tiles, in light and dark themes. It breaks between two columns, and there is none under a title. The colours are `--dlux-settings-stitch-shade` and `--dlux-settings-stitch-light`.
+- **Small Settings Share A Line**: every choice with pills took a whole line. Two of them share one when both fit in half of it, measured by the browser, so it follows the language: title alignment and size, button shape and height, surface and logo treatment, the user hub and its layout (Titlebar), audience and density (Sidebar), all four Ribbon choices, table density and row actions, table and card edges, flash size and text size, delivery path and provider settings. Forms and Modals stand side by side in UI & Layout. The description of a choice with up to four options runs under its label and pills.
+- **Numbers Beside Their Switch**: in Access & Security the minimum password length, the inactivity timeout and the lockout limits sit next to the switch they belong to, and so do the backup interval and the stall timeout in Backups. Security nudges share a line with the activity feed in Profile. Fields, stored settings and saving are unchanged.
+
 ## v1.18.7
 
 - **Stable 1.18.7, Closed Menus, Profile Photos And Phones**: Promote the published and accepted 1.18.7b1. The closed menu under the titlebar no longer takes clicks: a click on the empty-looking spot beside it could press Logout, search or notifications. Profile photos are stored upright and without their location, and Clear file removes them; a photo stored earlier stays as it is until it is uploaded again. On a phone, fields no longer make an iPhone zoom in, empty tables show their whole message, the Options tabs keep their names, a whole column header sorts and the end of a page no longer sits under the address bar. The user menu opens from the keyboard and the Tab key skips closed menus. The Email status line follows a test email. Includes the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5; no migrations; updates inline from any 1.16 release.

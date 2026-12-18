@@ -35,7 +35,8 @@ bug rather than a harness one. `npm test` inside `tests-e2e/` does this for you.
 setup wizard, in English and Arabic at desktop, laptop and phone widths, clicks
 through the choices that show or lock fields, and measures the drawn form with
 `settings_layout_audit.mjs`: uneven gaps, half-empty lines, controls that are not
-level, labels of another size, anything wider than its panel. One test opens every step in
+level, labels of another size, a missing line between two settings, anything wider than its
+panel. Two tests name the small settings that share a line. One test opens every step in
 all 12 themes and adds text contrast (`faint_text.mjs`) and switches drawn as boxes. A failure lists each
 place as `rule: panel / setting (measure)`.
 

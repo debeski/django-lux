@@ -2877,10 +2877,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("setNamedFieldValue(form, 'titlebar_logo_treatment', titlebar.logo_treatment || 'none');", contents)
         self.assertIn("setNamedFieldValue(form, 'titlebar_logo_treatment_shape', titlebar.logo_treatment_shape || 'soft');", contents)
         self.assertIn("setNamedFieldReadonly(form, 'titlebar_logo_treatment_shape', !showPlateShape);", contents)
-        self.assertIn("form.querySelectorAll('.dlux-login-logo-treatment-primary').forEach((node) => {", contents)
-        self.assertIn("node.classList.toggle('dlux-logo-treatment-primary--wide', !isPlate);", contents)
         self.assertIn("const showPlateShape = showLogo && logoTreatment === 'plate';", contents)
-        self.assertIn("node.classList.toggle('dlux-logo-treatment-primary--wide', showLogo && !showPlateShape);", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_activation_mode', !enabled)", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_throttle_enabled', !enabled)", contents)
         self.assertIn("'prevent_multiple_active_sessions'", contents)
@@ -3236,10 +3233,6 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('position: static;', contents)
         self.assertIn('overflow-wrap: break-word;', contents)
         self.assertIn('word-break: normal;', contents)
-        self.assertIn('.dlux-logo-treatment-primary.dlux-logo-treatment-primary--wide {', contents)
-        self.assertIn('flex: 0 0 100%;', contents)
-        self.assertIn('width: 100%;', contents)
-        self.assertIn('max-width: 100%;', contents)
         self.assertNotIn('overflow-wrap: anywhere;', contents)
         self.assertIn('@media (max-width: 400px)', contents)
         self.assertIn('flex-direction: column;', contents)
@@ -3300,7 +3293,7 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn("form-check-input dlux-settings-toggle-field__input", html)
         self.assertNotIn("dlux-settings-toggle-field__control form-check form-switch", html)
 
-    def test_logo_treatment_cards_start_full_width_without_plate_shape(self):
+    def test_the_logo_shape_waits_for_the_plate_treatment(self):
         form = SystemSettingsForm(
             instance=SystemSettings(is_configured=False),
             mode='setup',
@@ -3308,10 +3301,7 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
 
         html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
 
-        self.assertIn('dlux-logo-treatment-primary', html)
-        self.assertIn('dlux-login-logo-treatment-primary', html)
-        self.assertIn('dlux-titlebar-logo-treatment-primary', html)
-        self.assertIn('dlux-logo-treatment-primary--wide', html)
+        self.assertIn('dlux-login-plate-shape-field d-none', html)
         self.assertIn('data-login-plate-shape', html)
         self.assertIn('dlux-titlebar-logo-plate-dependent d-none', html)
 

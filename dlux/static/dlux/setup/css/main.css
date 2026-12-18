@@ -242,14 +242,6 @@
   gap: 0.25rem;
 }
 
-@media (min-width: 992px) {
-  .dlux-logo-treatment-primary.dlux-logo-treatment-primary--wide {
-    flex: 0 0 100%;
-    width: 100%;
-    max-width: 100%;
-  }
-}
-
 @media (max-width: 991.98px) {
   .dlux-setup-step-nav {
     grid-template-columns: repeat(7, minmax(5.8rem, 1fr));
@@ -1495,6 +1487,14 @@
      the panel's side padding: a row's negative margins then end at the panel's edge. */
   --dlux-settings-row-gap: 2.5rem;
   --dlux-settings-item-gap: 0.65rem;
+  /* The line between two settings: a row of fine stitches pressed into the panel, each
+     faintly shaded along its upper edge and lit along the lower one. `round` fits whole
+     stitches to any width. */
+  --dlux-settings-stitch-shade: light-dark(rgba(15, 23, 42, 0.15), rgba(0, 0, 0, 0.4));
+  --dlux-settings-stitch-light: light-dark(#fff, rgba(255, 255, 255, 0.08));
+  --dlux-settings-stitch:
+    linear-gradient(90deg, transparent 22%, var(--dlux-settings-stitch-shade) 22% 78%, transparent 78%) 0 0 / 0.5625rem 1px round no-repeat,
+    linear-gradient(90deg, transparent 22%, var(--dlux-settings-stitch-light) 22% 78%, transparent 78%) 0 1px / 0.5625rem 1px round no-repeat;
   margin-bottom: 1rem;
   padding: 0.35rem 1.25rem 0.6rem;
   border-radius: 1rem;
@@ -1516,7 +1516,9 @@
 .dlux-settings-section > h6:not(:first-child),
 .dlux-settings-section > div:not(.dlux-settings-section) > h6.fw-bold,
 .dlux-settings-section .dlux-dependent-settings > div > h6.fw-bold {
-  margin: 1rem 0 0.2rem !important;
+  margin: 0 0 0.2rem !important;
+  padding-top: 0.9rem;
+  background: var(--dlux-settings-stitch);
   font-size: 0.9rem;
   color: var(--bs-secondary-color);
 }
@@ -1528,9 +1530,14 @@
 
 /* Anything that is not a setting row (an editor, a notice, a button with its
    help) keeps the same distance to its neighbours as the rows do. */
-.dlux-settings-section .dlux-settings-block,
-.dlux-settings-section .dlux-settings-rows > * > .dlux-icon-picker-field {
+.dlux-settings-section .dlux-settings-block {
   margin-block: var(--dlux-settings-item-gap) !important;
+}
+
+.dlux-settings-section .dlux-settings-block:not(.alert, .border, .dlux-navbar-builder),
+.dlux-settings-section .dlux-settings-rows > * > .dlux-icon-picker-field {
+  margin-block: 0 !important;
+  padding-block: var(--dlux-settings-item-gap);
 }
 
 /* File boxes have no `div_id_` wrapper of their own. */
@@ -1539,8 +1546,38 @@
   padding-block: var(--dlux-settings-item-gap);
 }
 
-.dlux-settings-section .dlux-settings-block:not(.d-none) + .dlux-settings-block {
+.dlux-settings-section .dlux-settings-block:is(.alert, .border):not(.d-none) + .dlux-settings-block:is(.alert, .border) {
   margin-top: calc(var(--dlux-settings-item-gap) * 2) !important;
+}
+
+/* The stitches run along the top of every setting. A notice and a boxed editor have an
+   edge of their own. */
+.dlux-settings-section.dlux-settings-section :is(
+  .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field],
+  .dlux-email-toggle-field,
+  [id^="div_id_"],
+  .dlux-settings-block:not(.alert, .border, .dlux-navbar-builder),
+  .dlux-settings-rows > * > .dlux-icon-picker-field,
+  .dlux-settings-rows > * > :has(> .dlux-file-field)
+),
+.dlux-settings-section.dlux-settings-section > :has(> .dlux-file-field),
+.dlux-settings-section .dlux-email-config-section > p:first-child {
+  background: var(--dlux-settings-stitch) !important;
+}
+
+.dlux-settings-section .dlux-email-config-section > p:first-child {
+  padding-top: var(--dlux-settings-item-gap);
+}
+
+/* None above the first setting of a panel, under its title, text and notice. Which settings
+   share that line depends on their width, so the stitches are cut off instead of left out.
+   The cut opens a stacking context; the index keeps a list that drops out of it on top. */
+.dlux-settings-section > div:nth-child(1 of :not(h6, p, input[type="hidden"], .alert, .d-none)):not(.border),
+.dlux-settings-section > div :is(h6.fw-bold, h6.fw-bold + p) + :is(.dlux-settings-rows, .dlux-settings-toggle-field),
+.dlux-settings-section .dlux-email-config-section > p:first-child + .dlux-settings-rows {
+  position: relative;
+  z-index: 1;
+  clip-path: inset(4px -100vmax -100vmax);
 }
 
 /* A help line's small indent is for boxed forms; here text starts at the panel's edge. */
@@ -1593,6 +1630,14 @@
     width: 100%;
   }
 
+  /* Pills are as wide as their words, in every language: two choices share a line when
+     each fits in half of it, and a wider one takes the whole line. */
+  .dlux-settings-rows > :is([class*="col-md-"], [class*="col-lg-"], [class*="col-xl-"]):not(.col-md-12, .col-lg-12, .col-xl-12):has(> [id^="div_id_"] > .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(7))) {
+    flex: 1 0 auto;
+    width: auto;
+    min-width: 50%;
+  }
+
   /* Side by side, a setting is as tall as its line, so two controls stay level when
      one description is longer than the other. */
   .dlux-settings-section .dlux-settings-rows > * > .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field]:only-child {
@@ -1610,6 +1655,25 @@
   }
 }
 
+/* A step of short panels, each with one choice: two share a line when they fit. */
+@media (min-width: 992px) {
+  .dlux-settings-panels {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+  }
+
+  .dlux-settings-panels > * {
+    flex: 1 0 100%;
+  }
+
+  .dlux-settings-panels > .dlux-settings-section {
+    flex: 1 0 auto;
+    min-width: calc(50% - 0.5rem);
+    max-width: 100%;
+  }
+}
+
 /* Switches: the toggle card becomes a plain row inside a panel. */
 .dlux-settings-section .dlux-settings-toggle-field.d-flex[data-dlux-settings-toggle-field],
 .dlux-settings-section .dlux-email-toggle-field {
@@ -1621,7 +1685,6 @@
   padding: var(--dlux-settings-item-gap) 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: transparent !important;
   box-shadow: none !important;
 }
 
@@ -1629,7 +1692,7 @@
    not one. The doubled class outweighs that rule. */
 .dlux-settings-section.dlux-settings-section div.bg-light.border:is(.dlux-settings-toggle-field, .dlux-email-toggle-field) {
   border: 0 !important;
-  background: transparent !important;
+  background: var(--dlux-settings-stitch) !important;
 }
 
 /* On a phone too, where the boxed toggles shrink their text (helpers/toggle). */
@@ -1711,6 +1774,28 @@
   max-width: 18rem;
 }
 
+/* Up to four pills stay level with their label, and the description runs under both, so it
+   has the whole width of the column. It never makes the column wider: the label and the
+   pills decide whether two choices fit on one line. */
+@media (min-width: 768px) {
+  .dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(5))) {
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    grid-template-rows: repeat(4, auto);
+    align-content: start;
+    column-gap: 1rem;
+  }
+
+  .dlux-settings-section [id^="div_id_"]:not(:has(.dlux-choice-selector__options > :nth-child(5))) > .dlux-choice-selector--toggle {
+    grid-row: 1;
+  }
+
+  .dlux-settings-section [id^="div_id_"]:has(> .dlux-choice-selector--toggle):not(:has(.dlux-choice-selector__options > :nth-child(5))) > :is(.form-text, .invalid-feedback) {
+    grid-column: 1 / -1;
+    width: 0;
+    min-width: 100%;
+  }
+}
+
 /* Two fields side by side are drawn the same way. Next to a text field, a number or
    a list puts its label above and fills its column (server and port, page and URL),
    and a text area starts as tall as the box beside it, growing with its text. */
@@ -1769,7 +1854,7 @@
   gap: 0.4rem;
   min-height: 0;
   height: auto;
-  padding: 0.3rem 0.85rem;
+  padding: 0.3rem 0.75rem;
   border: 1px solid var(--dlux-choice-border);
   border-radius: 999px;
   background: var(--dlux-choice-surface);

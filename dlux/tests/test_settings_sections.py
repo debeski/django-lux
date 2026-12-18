@@ -224,6 +224,21 @@ class StepOrderTests(TestCase):
             ('signin_apple_team_id', 'signin_apple_key_id'),
             ('privacy_policy_url', 'terms_url', 'privacy_notice_text', 'registration_policy_version'),
             ('home_url_discovered', 'home_url'),
+            # Choices side by side; the drawn width decides which of them share a line.
+            ('titlebar_title_align', 'titlebar_title_size', 'titlebar_home_shape', 'titlebar_height',
+             'titlebar_surface', 'titlebar_logo_treatment', 'titlebar_user_hub_style', 'titlebar_actions_layout'),
+            ('sidebar_audience', 'sidebar_density', 'sidebar_collapse_mode'),
+            ('ribbon_style', 'ribbon_layout', 'ribbon_advanced_trigger', 'ribbon_nesting'),
+            ('default_table_density', 'row_actions_style'),
+            # A number beside the switch it belongs to.
+            ('enforce_strong_passwords', 'strong_password_min_length',
+             'inactivity_timeout_enabled', 'inactivity_timeout_minutes',
+             'login_lockout_enabled', 'login_lockout_threshold',
+             'login_lockout_window_minutes', 'login_lockout_duration_minutes'),
+            ('backup_scheduled_enabled', 'backup_schedule_interval_hours',
+             'backup_retention_days', 'backup_max_backups_to_keep'),
+            ('backup_auto_retry_enabled', 'backup_stall_timeout_minutes',
+             'backup_max_attempts', 'backup_retry_delay_minutes'),
         ):
             with self.subTest(names=names):
                 self.assertSameRow(*names)
@@ -356,6 +371,14 @@ class StylesheetTests(SimpleTestCase):
         css = CSS.read_text(encoding='utf-8')
         self.assertIn('flex: 1 0 50%;', css)
         self.assertNotIn('nth-last-child(1 of', css)
+
+    def test_settings_are_parted_by_stitches_in_light_and_dark(self):
+        css = CSS.read_text(encoding='utf-8')
+        for part in ('shade', 'light'):
+            self.assertRegex(css, rf'--dlux-settings-stitch-{part}: light-dark\(')
+        # The rule that strips a switch's box in the dark themes must leave its line.
+        box = css.split('div.bg-light.border:is(.dlux-settings-toggle-field, .dlux-email-toggle-field) {', 1)[1]
+        self.assertIn('background: var(--dlux-settings-stitch) !important;', box.split('}', 1)[0])
 
     def test_a_panel_inside_a_panel_keeps_a_full_title(self):
         css = CSS.read_text(encoding='utf-8')

@@ -111,7 +111,7 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
-  test('profile page toggles pair up like every other switch', async () => {
+  test('profile page settings pair up, the security nudges beside the last switch', async () => {
     const { ctx, page, errors } = await wizard();
     try {
       await stepContaining(page, '[data-profile-page-toggle-grid]');
@@ -123,9 +123,10 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
           tops: cards.map((card) => Math.round(card.getBoundingClientRect().top)),
         };
       });
-      assert.equal(desktop.count, 3);
+      assert.equal(desktop.count, 4);
       assert.equal(desktop.tops[0], desktop.tops[1], 'the first two profile toggles share a line');
-      assert.ok(desktop.tops[2] > desktop.tops[1], 'the third one has the next line to itself');
+      assert.ok(desktop.tops[2] > desktop.tops[1], 'the third one starts the next line');
+      assert.equal(desktop.tops[2], desktop.tops[3], 'the security nudges share it');
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(200);
@@ -138,7 +139,7 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
           fits: cards.every((card) => card.getBoundingClientRect().width <= gridBox.width + 1),
         };
       });
-      assert.equal(new Set(mobile.tops).size, 3, 'the profile toggles should stack on narrow screens');
+      assert.equal(new Set(mobile.tops).size, 4, 'the profile settings should stack on narrow screens');
       assert.equal(mobile.fits, true, 'a profile toggle overflows the mobile grid');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }

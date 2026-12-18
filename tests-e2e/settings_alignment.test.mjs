@@ -183,6 +183,71 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
     }
   });
 
+  // Small settings that share a line at 1280px. Pills are as wide as their words, so a pair
+  // may fit in one language only.
+  const PAIRS = {
+    titlebar: [['titlebar_title_align', 'titlebar_title_size'], ['titlebar_home_shape', 'titlebar_height'],
+      ['titlebar_surface', 'titlebar_logo_treatment']],
+    sidebar: [['sidebar_audience', 'sidebar_density']],
+    ribbon: [['ribbon_style', 'ribbon_layout'], ['ribbon_advanced_trigger', 'ribbon_nesting']],
+    tables: [['default_table_density', 'row_actions_style', 'en']],
+    layout: [['default_form_density', 'default_modal_size']],
+    appearance: [['table_edges', 'card_edges']],
+    notifications: [['notification_flash_size', 'notification_flash_text_size']],
+    email: [['email_config_transport', 'email_config_secret_storage']],
+    security: [['enforce_strong_passwords', 'strong_password_min_length'], ['inactivity_timeout_enabled', 'inactivity_timeout_minutes'],
+      ['login_lockout_enabled', 'login_lockout_threshold'], ['login_lockout_window_minutes', 'login_lockout_duration_minutes']],
+    backups: [['backup_scheduled_enabled', 'backup_schedule_interval_hours'], ['backup_auto_retry_enabled', 'backup_stall_timeout_minutes']],
+  };
+
+  for (const language of ['en', 'ar']) {
+    test(`small settings share a line, ${language}`, async () => {
+      const { page } = session;
+      await page.setViewportSize({ width: 1280, height: 1600 });
+      await useLanguage(page, language);
+      const apart = [];
+      for (const [step, pairs] of Object.entries(PAIRS)) {
+        await openStep(page, step);
+        const cell = (name) => page.locator(`${FORM} .dlux-settings-rows > :has([name="${name}"])`).first().boundingBox();
+        for (const [first, second, only = language] of pairs) {
+          if (only !== language) continue;
+          const [a, b] = await Promise.all([cell(first), cell(second)]);
+          if (Math.abs(a.y - b.y) > 1.5 || Math.abs(a.width - b.width) > 1.5) apart.push(`${first} | ${second}`);
+        }
+      }
+      assert.deepEqual(apart, []);
+    });
+  }
+
+  test('a choice too wide for half a line takes the whole line', async () => {
+    const { page } = session;
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await useLanguage(page, 'en');
+    await openStep(page, 'sidebar');
+    const filled = await page.locator(`${FORM} .dlux-settings-rows > :has([name="sidebar_collapse_mode"])`).first()
+      .evaluate((cell) => cell.parentElement.getBoundingClientRect().width - cell.getBoundingClientRect().width);
+    assert.ok(Math.abs(filled) < 1.5, `${filled}px free`);
+  });
+
+  test('a list that opens from the first line shows above the lines under it', async () => {
+    const { page } = session;
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await useLanguage(page, 'en');
+    await openStep(page, 'titlebar');
+    // The first line is cut along its top, which opens a stacking context.
+    const onTop = await page.locator(`${FORM} .dlux-settings-rows:visible`).first().evaluate((row) => {
+      const list = document.createElement('div');
+      list.style.cssText = 'position:absolute;top:1rem;left:2rem;width:20rem;height:20rem;z-index:1000;background:#fff';
+      row.append(list);
+      const box = list.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + 40, box.bottom - 10);
+      const cut = getComputedStyle(row).clipPath !== 'none';
+      list.remove();
+      return { cut, hit: hit === list };
+    });
+    assert.deepEqual(onTop, { cut: true, hit: true });
+  });
+
   test('in every theme each step is aligned, readable and draws a switch as a plain row', async () => {
     const { page } = session;
     await page.setViewportSize({ width: 1280, height: 1600 });
@@ -222,7 +287,9 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
           `${MODAL} .dlux-settings-section :is(.dlux-settings-toggle-field, .dlux-email-toggle-field):not(.dlux-log-section__toggle)`,
           (rows) => rows.filter((row) => {
             const style = getComputedStyle(row);
-            return style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
+            // The stitched line along its top is the only thing a switch draws.
+            const line = style.backgroundRepeat.includes('round');
+            return (style.backgroundImage !== 'none' && !line) || style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.borderTopWidth !== '0px';
           }).map((row) => `boxed switch: ${row.textContent.trim().slice(0, 30)}`),
         ));
         if (problems.length) found[`${theme} ${step}`] = problems;

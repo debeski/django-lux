@@ -14,6 +14,7 @@
 //   overflow      something wider than its panel
 //   label-size    a label larger or smaller than the settings' own labels
 //   repeated      a heading that only repeats the label under it
+//   stitch        a setting without the stitched line above it, or a line under a title
 //
 // Every number is read from the rendered page: nothing here knows the layout.
 
@@ -55,11 +56,32 @@ export async function auditSettings(page, root) {
       };
     };
 
+    // What an element shows of itself: without the space it keeps around an unboxed body.
+    const body = (el) => {
+      const box = el.getBoundingClientRect();
+      const css = getComputedStyle(el);
+      if (parseFloat(css.borderTopWidth) > 0) return box;
+      return {
+        left: box.left, right: box.right,
+        top: box.top + parseFloat(css.paddingTop), bottom: box.bottom - parseFloat(css.paddingBottom),
+      };
+    };
+    // The stitches are the only background that repeats with `round`. Above the first line
+    // they are cut off by the wrapper that starts there.
+    const stitched = (el, panel) => {
+      if (!getComputedStyle(el).backgroundRepeat.includes('round')) return false;
+      for (let up = el; up && up !== panel; up = up.parentElement) {
+        if (getComputedStyle(up).clipPath !== 'none'
+          && Math.abs(up.getBoundingClientRect().top - el.getBoundingClientRect().top) < 1.5) return false;
+      }
+      return true;
+    };
+
     function describe(el, panel) {
-      if (el.matches('h1,h2,h3,h4,h5,h6,p')) return { el, kind: 'text', name: clean(el).slice(0, 40), ink: el.getBoundingClientRect() };
+      if (el.matches('h1,h2,h3,h4,h5,h6,p')) return { el, kind: 'text', name: clean(el).slice(0, 40), ink: body(el) };
       if (!el.matches(SETTING) || el.matches(EDITOR)) {
         const label = [...el.querySelectorAll(':scope > label.form-label, :scope > * > label.form-label')].find(visible);
-        return { el, kind: 'block', name: (clean(label || el) || el.className).slice(0, 40), ink: el.getBoundingClientRect(), label };
+        return { el, kind: 'block', name: (clean(label || el) || el.className).slice(0, 40), ink: body(el), label };
       }
       const toggle = el.matches('.dlux-settings-toggle-field, .dlux-email-toggle-field');
       const label = el.querySelector('.dlux-settings-toggle-field__label, .dlux-email-toggle-field__label, label.form-label, legend, .dlux-file-field__label');
@@ -123,6 +145,21 @@ export async function auditSettings(page, root) {
           && last[0].cell.parentElement === unit.cell.parentElement && last[0].key === unit.key
           && !last.some((other) => other.cell === unit.cell);
         if (same) last.push(unit); else lines.push([unit]);
+      }
+
+      // Settings that open a group, under its title and lead text, have no line above them.
+      let opening = true;
+      for (const line of lines) {
+        const [first] = line;
+        const heading = /^H\d$/.test(first.el.tagName);
+        for (const unit of line) {
+          if (unit.kind === 'block' && parseFloat(getComputedStyle(unit.el).borderTopWidth) > 0) continue;
+          if (unit.kind === 'text' && !heading && !opening && !stitched(unit.el, panel)) continue; // a note under its setting
+          if (stitched(unit.el, panel) === opening) add('stitch', unit.name, opening ? 'under a title' : 'missing');
+        }
+        if (heading) opening = true;
+        else if (first.kind === 'text') opening = opening || stitched(first.el, panel);
+        else if (!first.el.matches('.alert')) opening = false;
       }
 
       lines.forEach((line, index) => {

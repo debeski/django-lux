@@ -237,6 +237,16 @@ class LayoutMixin:
             classes.append('d-none')
         return ' '.join(classes)
 
+    def _auth_number(self, field_name, group, switch, default):
+        """A sign-in protection number, shown while its own switch is on."""
+        shown = self.initial.get(switch, default)
+        return Div(
+            Field(field_name, css_class='form-control'),
+            css_class=f"col-lg-6 dlux-auth-{group}-fields{'' if shown else ' d-none'}",
+            aria_hidden='false' if shown else 'true',
+            **{f'data_auth_{group}_fields': 'true'},
+        )
+
     def _preview_eye(self, strings, target):
         """A section's own preview: opens a real page rendered with the unsaved form."""
         label = strings.get('preview_section_eye', 'Preview this section')
@@ -399,47 +409,17 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'email_2fa', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'forgot_password_enabled', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'prevent_multiple_active_sessions', css_class='col-lg-6'),
-                            build_settings_toggle_field(self, 'login_lockout_enabled', css_class='col-lg-6'),
-                            build_settings_toggle_field(self, 'enforce_strong_passwords', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'purge_session_on_exit', css_class='col-lg-6'),
+                            # Each number sits beside the switch that unlocks it.
+                            build_settings_toggle_field(self, 'enforce_strong_passwords', css_class='col-lg-6'),
+                            self._auth_number('strong_password_min_length', 'strong', 'enforce_strong_passwords', False),
                             build_settings_toggle_field(self, 'inactivity_timeout_enabled', css_class='col-lg-6'),
+                            self._auth_number('inactivity_timeout_minutes', 'inactivity', 'inactivity_timeout_enabled', False),
+                            build_settings_toggle_field(self, 'login_lockout_enabled', css_class='col-lg-6'),
+                            self._auth_number('login_lockout_threshold', 'lockout', 'login_lockout_enabled', True),
+                            self._auth_number('login_lockout_window_minutes', 'lockout', 'login_lockout_enabled', True),
+                            self._auth_number('login_lockout_duration_minutes', 'lockout', 'login_lockout_enabled', True),
                             css_class='g-3 mb-3',
-                        ),
-                        # Lockout tuning — revealed only while the lockout toggle is on
-                        # (same reveal idiom as the client-ip proxy-hops field).
-                        Row(
-                            Div(Field('login_lockout_threshold', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('login_lockout_window_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('login_lockout_duration_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            css_class=(
-                                "g-3 mb-3 dlux-auth-lockout-fields"
-                                f"{'' if self.initial.get('login_lockout_enabled', True) else ' d-none'}"
-                            ),
-                            data_auth_lockout_fields='true',
-                            aria_hidden='false' if self.initial.get('login_lockout_enabled', True) else 'true',
-                        ),
-                        # Independent conditional controls share one compact row.
-                        Row(
-                            Div(
-                                Field('strong_password_min_length', css_class='form-control'),
-                                css_class=(
-                                    "col-12 col-lg-4 dlux-auth-strong-fields"
-                                    f"{'' if self.initial.get('enforce_strong_passwords', False) else ' d-none'}"
-                                ),
-                                data_auth_strong_fields='true',
-                                aria_hidden='false' if self.initial.get('enforce_strong_passwords', False) else 'true',
-                            ),
-                            Div(
-                                Field('inactivity_timeout_minutes', css_class='form-control'),
-                                css_class=(
-                                    "col-12 col-lg-4 dlux-auth-inactivity-fields"
-                                    f"{'' if self.initial.get('inactivity_timeout_enabled', False) else ' d-none'}"
-                                ),
-                                data_auth_inactivity_fields='true',
-                                aria_hidden='false' if self.initial.get('inactivity_timeout_enabled', False) else 'true',
-                            ),
-                            css_class='g-3 mb-3 dlux-auth-conditional-fields',
-                            data_auth_conditional_fields='true',
                         ),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('email_codes_settings_title', 'Emailed codes')}</h6>"),
                         Row(
@@ -560,7 +540,6 @@ class LayoutMixin:
                                     ],
                                     css_class='g-3',
                                 ),
-                                css_class='mb-3',
                             )
                             for policy_key, title_key, title_default in (
                                 ('privacy_policy_text', 'form_sys_privacy_policy_text', 'Privacy policy text'),
@@ -616,28 +595,21 @@ class LayoutMixin:
                         Row(
                             Div(Field('titlebar_title_align'), css_class='col-lg-6'),
                             Div(Field('titlebar_title_size'), css_class='col-lg-6'),
-                        ),
-                        Row(
                             Div(Field('titlebar_home_shape'), css_class='col-lg-6'),
                             Div(Field('titlebar_height'), css_class='col-lg-6'),
-                        ),
-                        Row(
-                            Div(Field('titlebar_surface'), css_class='col-lg-12'),
-                        ),
-                        Row(
+                            Div(Field('titlebar_surface'), css_class='col-lg-6'),
                             Div(
                                 Field('titlebar_logo_treatment'),
                                 css_class=(
-                                    "col-lg-8 dlux-logo-treatment-primary dlux-titlebar-logo-dependent dlux-dependent-settings dlux-titlebar-logo-treatment-primary"
+                                    "col-lg-6 dlux-titlebar-logo-dependent dlux-dependent-settings"
                                     f"{'' if self.initial.get('titlebar_show_logo', True) else ' is-disabled'}"
-                                    f"{' dlux-logo-treatment-primary--wide' if self.initial.get('titlebar_show_logo', True) and self.initial.get('titlebar_logo_treatment', 'none') != 'plate' else ''}"
                                 ),
                                 aria_disabled='false' if self.initial.get('titlebar_show_logo', True) else 'true',
                             ),
                             Div(
                                 Field('titlebar_logo_treatment_shape'),
                                 css_class=(
-                                    "col-lg-4 dlux-titlebar-logo-plate-dependent"
+                                    "col-lg-6 dlux-titlebar-logo-plate-dependent"
                                     f"{' d-none' if not (self.initial.get('titlebar_show_logo', True) and self.initial.get('titlebar_logo_treatment', 'none') == 'plate') else ''}"
                                 ),
                                 aria_hidden='false' if (
@@ -645,17 +617,11 @@ class LayoutMixin:
                                     and self.initial.get('titlebar_logo_treatment', 'none') == 'plate'
                                 ) else 'true',
                             ),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
-                            Div(Field('titlebar_user_hub_style'), css_class='col-lg-12'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
+                            Div(Field('titlebar_user_hub_style'), css_class='col-lg-6'),
                             Div(
                                 Field('titlebar_actions_layout'),
                                 css_class=(
-                                    "col-lg-12 dlux-titlebar-actions-layout-dependent dlux-dependent-settings"
+                                    "col-lg-6 dlux-titlebar-actions-layout-dependent dlux-dependent-settings"
                                     f"{'' if self.initial.get('titlebar_user_hub_style') == TITLEBAR_USER_HUB_STYLE_ACTIONS else ' is-disabled'}"
                                 ),
                                 aria_disabled=(
@@ -704,10 +670,7 @@ class LayoutMixin:
                             f"</div>"
                         ),
                         Row(
-                            Div(Field('sidebar_audience'), css_class='col-lg-12'),
-                            css_class='g-3 mb-3',
-                        ),
-                        Row(
+                            Div(Field('sidebar_audience'), css_class='col-lg-6'),
                             Div(Field('sidebar_density'), css_class='col-lg-6'),
                             Div(Field('sidebar_collapse_mode'), css_class='col-lg-6'),
                         ),
@@ -756,20 +719,11 @@ class LayoutMixin:
                             data_dlux_ribbon_dependent='ribbon_title',
                         ),
                         Row(
-                            Div(Field('ribbon_style'), css_class='col'),
-                            css_class='mb-3'
-                        ),
-                        Row(
-                            Div(Field('ribbon_layout'), css_class='col'),
-                            css_class='mb-3'
-                        ),
-                        Row(
-                            Div(Field('ribbon_advanced_trigger'), css_class='col'),
-                            css_class='mb-3'
-                        ),
-                        Row(
-                            Div(Field('ribbon_nesting'), css_class='col'),
-                            css_class='mb-3'
+                            Div(Field('ribbon_style'), css_class='col-lg-6'),
+                            Div(Field('ribbon_layout'), css_class='col-lg-6'),
+                            Div(Field('ribbon_advanced_trigger'), css_class='col-lg-6'),
+                            Div(Field('ribbon_nesting'), css_class='col-lg-6'),
+                            css_class='g-3 mb-3',
                         ),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('ribbon_tabs_settings_title', 'Tab Strips')}</h6>"),
                         HTML(self.ribbon_builder_html),
@@ -789,11 +743,8 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Row(
-                            Div(Field('default_table_density'), css_class='col'),
-                            css_class='mb-3'
-                        ),
-                        Row(
-                            Div(Field('row_actions_style'), css_class='col'),
+                            Div(Field('default_table_density'), css_class='col-lg-6'),
+                            Div(Field('row_actions_style'), css_class='col-lg-6'),
                             css_class='mb-3'
                         ),
                         Field('tables_config'),
@@ -817,7 +768,7 @@ class LayoutMixin:
                             Div(Field('options_style'), css_class='col'),
                             css_class='mb-3'
                         ),
-                        css_class=self._step_css_class(SETUP_STEP_LAYOUT),
+                        css_class=f'{self._step_css_class(SETUP_STEP_LAYOUT)} dlux-settings-panels',
                     ),
                     Div(
                         self._step_badge(s, 'homepage', 'Homepage'),
@@ -893,10 +844,7 @@ class LayoutMixin:
                         Row(
                             Div(
                                 Field('login_logo_treatment'),
-                                css_class=(
-                                    "col-lg-6 dlux-logo-treatment-primary dlux-login-logo-treatment-primary"
-                                    f"{' dlux-logo-treatment-primary--wide' if self.initial.get('login_logo_treatment', 'none') != 'plate' else ''}"
-                                ),
+                                css_class='col-lg-6',
                             ),
                             Div(
                                 Field('login_logo_treatment_shape'),
@@ -1035,11 +983,11 @@ class LayoutMixin:
                         self._step_badge(s, 'backups', 'Backups'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_title', 'System Backup Policy')}</h6>"),
                         HTML(f"<div class='alert alert-info'>{s.get('backup_settings_update_notice', 'Inline updates and rollbacks always create and verify a full system backup before maintenance. An update is stopped if that backup fails.')}</div>"),
-                        build_settings_toggle_field(self, 'backup_scheduled_enabled', css_class='col-12'),
                         Row(
-                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('backup_retention_days', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('backup_max_backups_to_keep', css_class='form-control'), css_class='col-12 col-lg-4'),
+                            build_settings_toggle_field(self, 'backup_scheduled_enabled', css_class='col-12 col-lg-6'),
+                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_retention_days', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_max_backups_to_keep', css_class='form-control'), css_class='col-12 col-lg-6'),
                             css_class='g-3',
                         ),
                         Field('backup_auto_export_target', css_class='form-control font-monospace', dir='ltr'),
@@ -1051,11 +999,11 @@ class LayoutMixin:
                             css_class='g-3',
                         ),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_recovery_title', 'Interrupted Backup Recovery')}</h6>"),
-                        build_settings_toggle_field(self, 'backup_auto_retry_enabled', css_class='col-12'),
                         Row(
-                            Div(Field('backup_stall_timeout_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('backup_max_attempts', css_class='form-control'), css_class='col-12 col-lg-4'),
-                            Div(Field('backup_retry_delay_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
+                            build_settings_toggle_field(self, 'backup_auto_retry_enabled', css_class='col-12 col-lg-6'),
+                            Div(Field('backup_stall_timeout_minutes', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_max_attempts', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_retry_delay_minutes', css_class='form-control'), css_class='col-12 col-lg-6'),
                             css_class='g-3',
                         ),
                         Field('backup_config'),
