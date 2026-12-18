@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.18.9b2
 
 - **Close And Cancel In Dark Themes**: `btn-secondary` was a near-white gradient in the six dark themes, so Close and Cancel outshone the main button of a dialog. `--dlux-btn-secondary-bg` is a tint of the theme's text colour there, with the theme's text colour on it, lighter under the pointer; the light themes are unchanged, and so is the search button of a filter bar. Project pages that use `btn-secondary` change with it.
 - **Faint Badges In The User Details And The Permissions Editor**: the account source and the scope of a permission were just under the readable minimum (4.45 of 4.5) in five light themes. They are `badge text-bg-light`.
