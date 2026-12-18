@@ -310,10 +310,16 @@ automatic health-failure path restores the previous release by swapping the
 pointer, it does not restore the database (see `inline-updater.md`). Until that
 path can restore the pre-update backup, do not ship a release that needs it.
 
-### Release notes limits (`display`)
+### Release notes (`display`)
 
 `display` is what administrators read in **Options → Updates** and its
-release-notes dialog, which show at most:
+release-notes dialog. Write it for the people who use the site: only what looks
+or works differently on the screen, named as the page names it. Class names,
+settings keys, required or paired versions, migrations, tests and anything else a
+developer needs go in `CHANGELOG.md`; `test_manifest_schema_v2` refuses the usual
+ones. A release with nothing to see says so in one line.
+
+The card and the dialog show at most:
 
 | field | limit |
 |---|---|

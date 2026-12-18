@@ -255,6 +255,22 @@ class DisplayLimitGateTests(SimpleTestCase):
         )
         self.assertEqual(validate_display_limits(manifest), [])
 
+    def test_the_shipped_notes_talk_about_the_screen(self):
+        """The card is read by the site's people; what a developer needs is in the changelog."""
+        import json
+        import re
+        from pathlib import Path
+        import dlux
+
+        display = json.loads(
+            (Path(dlux.__file__).parent / 'release-manifest.json').read_text(encoding='utf-8')
+        )['display']
+        developer = re.compile(
+            r'`|\w_\w|\b(?:Django|Python|Composer|ScanLink) \d|\b(?:migrations?|inline|schema|pairs? with|API|CSS|CSP|btn-\w+)\b', re.I)
+        found = {text: developer.search(text)[0]
+                 for text in (display['summary'], *display['highlights']) if developer.search(text)}
+        self.assertEqual(found, {})
+
     def test_a_highlight_over_the_limit_is_refused(self):
         from dlux.updater.manifest import HIGHLIGHT_LENGTH
         from dlux.updater.release_check import validate_display_limits
