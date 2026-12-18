@@ -9,7 +9,7 @@ from django.utils.functional import lazy
 from django.utils.safestring import mark_safe
 
 from .system.constants import DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS
-from .translations import get_strings
+from .translations import current_strings
 from .utils import get_user_management_tier_state_for_user, translate_activity_log_model_name
 
 User = get_user_model()
@@ -19,7 +19,7 @@ User = get_user_model()
 # Column labels are evaluated when the class body runs — i.e. at import, before
 # any request or language is known. Resolving them lazily keeps the header in the
 # viewer's language and keeps module import free of translation lookups.
-_lazy_label = lazy(lambda key, default: get_strings().get(key, default), str)
+_lazy_label = lazy(lambda key, default: current_strings().get(key, default), str)
 
 
 def _translated_renderer(field):
@@ -196,7 +196,7 @@ class UserTable(DluxTable):
         }
 
     def render_online_status(self, record):
-        s = getattr(self, 'translations', None) or get_strings()
+        s = getattr(self, 'translations', None) or current_strings()
         is_online = getattr(record, 'is_online', False)
         if is_online:
             return format_html(
@@ -206,7 +206,7 @@ class UserTable(DluxTable):
         return format_html('<span class="dlux-online-dot dlux-online-dot--off" title="{}"></span>', s.get('user_is_offline', 'Offline'))
 
     def render_username(self, value, record):
-        s = get_strings()
+        s = current_strings()
         try:
             public_registration = record.public_registration
         except Exception:
@@ -220,7 +220,7 @@ class UserTable(DluxTable):
         return value
 
     def render_staff_tier(self, record):
-        strings = getattr(self, 'translations', None) or get_strings()
+        strings = getattr(self, 'translations', None) or current_strings()
         tier = get_user_management_tier_state_for_user(record, strings=strings)
         badges = [
             format_html(
@@ -240,7 +240,7 @@ class UserTable(DluxTable):
         return mark_safe(''.join(str(badge) for badge in badges))
 
     def render_twofa_status(self, record):
-        s = getattr(self, 'translations', None) or get_strings()
+        s = getattr(self, 'translations', None) or current_strings()
         profile = getattr(record, 'profile', None)
         if profile is None:
             return format_html('<span class="text-muted small">{}</span>', s.get('twofa_none', 'No'))
@@ -287,7 +287,7 @@ class UserActivityLogTable(DluxTable):
             "data-dlux-context": "true",
             "data-dlux-actions": lambda record: json.dumps([
                 {
-                    "label": get_strings().get("view_details", "View Details"),
+                    "label": current_strings().get("view_details", "View Details"),
                     "icon": "bi bi-eye",
                     "type": "event",
                     "event": "dlux:view-log-details",
@@ -299,7 +299,7 @@ class UserActivityLogTable(DluxTable):
         dlux_actions = False
 
     def render_action(self, value, record):
-        s = get_strings()
+        s = current_strings()
         raw_value = record.action
         if not raw_value:
             return "-"
@@ -308,7 +308,7 @@ class UserActivityLogTable(DluxTable):
     def render_model_name(self, value):
         if not value:
             return "-"
-        return translate_activity_log_model_name(value, strings=get_strings())
+        return translate_activity_log_model_name(value, strings=current_strings())
 
 
 class UserActivityLogTableNoUser(UserActivityLogTable):
@@ -331,7 +331,7 @@ class ScopeTable(DluxTable):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        s = get_strings()
+        s = current_strings()
         self.columns['name'].column.verbose_name = s.get('form_scope_name', 'Scope Name')
         self.columns['description'].column.verbose_name = s.get('form_scope_description', 'Description')
         self.columns['public_registration_default'].column.verbose_name = s.get('public_registration_default_short', 'Registration')
@@ -343,7 +343,7 @@ class ScopeTable(DluxTable):
         if getattr(record, 'is_public_registration_default', False):
             return format_html(
                 '<span class="badge bg-primary"><i class="bi bi-person-plus-fill me-1"></i>{}</span>',
-                get_strings().get('public_registration_default_badge', 'Public default'),
+                current_strings().get('public_registration_default_badge', 'Public default'),
             )
         return format_html('<span class="text-muted small">{}</span>', '-')
 
@@ -366,7 +366,7 @@ class GroupPresetTable(DluxTable):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        s = get_strings()
+        s = current_strings()
         self.columns['name'].column.verbose_name = s.get('form_group_name', 'Group Name')
         self.columns['scope'].column.verbose_name = s.get('form_scope', 'Scope')
         self.columns['public_registration_default'].column.verbose_name = s.get('public_registration_default_short', 'Registration')
@@ -374,14 +374,14 @@ class GroupPresetTable(DluxTable):
         self.columns['permission_count'].column.verbose_name = s.get('group_permission_count', 'Permissions')
 
     def render_scope(self, value):
-        return value or get_strings().get('group_scope_global', 'Global')
+        return value or current_strings().get('group_scope_global', 'Global')
 
     def render_public_registration_default(self, record):
         profile = getattr(record, 'dlux_profile', None)
         if profile and getattr(profile, 'is_public_registration_default', False):
             return format_html(
                 '<span class="badge bg-primary"><i class="bi bi-person-plus-fill me-1"></i>{}</span>',
-                get_strings().get('public_registration_default_badge', 'Public default'),
+                current_strings().get('public_registration_default_badge', 'Public default'),
             )
         return format_html('<span class="text-muted small">{}</span>', '-')
 
@@ -395,7 +395,7 @@ class GroupMembershipTable(DluxTable):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        s = get_strings()
+        s = current_strings()
         self.columns['user'].column.verbose_name = s.get('group_member_user', 'User')
         self.columns['assigned_by'].column.verbose_name = s.get('group_assigned_by', 'Assigned By')
         self.columns['assigned_at'].column.verbose_name = s.get('group_assigned_at', 'Assigned At')
@@ -404,7 +404,7 @@ class GroupMembershipTable(DluxTable):
 def _build_user_row_actions(record):
     from .middleware import get_current_user
 
-    s = get_strings()
+    s = current_strings()
     is_self = record.pk == getattr(get_current_user(), 'pk', None)
     display_name = ''
     if hasattr(record, 'get_full_name'):
@@ -475,7 +475,7 @@ def _build_user_row_actions(record):
 
 
 def _build_group_preset_row_actions(record):
-    s = get_strings()
+    s = current_strings()
     can_manage = bool(getattr(record, 'dlux_can_manage', False))
     profile = getattr(record, 'dlux_profile', None)
     is_default = bool(profile and getattr(profile, 'is_public_registration_default', False))
@@ -529,7 +529,7 @@ def _build_group_preset_row_actions(record):
 
 
 def _build_scope_row_actions(record):
-    s = get_strings()
+    s = current_strings()
     is_default = bool(getattr(record, 'is_public_registration_default', False))
     return [
         {

@@ -1078,6 +1078,14 @@
         checkButton?.addEventListener('click', () => runCheck(checkButton));
         imageCheckButton?.addEventListener('click', () => runCheck(imageCheckButton));
 
+        // The notes may be in another language than the page, so each text
+        // keeps its own direction: otherwise its full stop lands at its start.
+        function isolatedText(text) {
+            const bdi = document.createElement('bdi');
+            bdi.textContent = text;
+            return bdi;
+        }
+
         // Render release notes as short bullet highlights instead of the long
         // prose summary (which made the modal very tall); the summary stands in
         // only for a release without highlights, and only where nothing else
@@ -1097,7 +1105,7 @@
                 const clean = String(text || '').trim();
                 if (!clean) return;
                 const li = document.createElement('li');
-                li.textContent = clean;
+                li.appendChild(isolatedText(clean));
                 list.appendChild(li);
             });
             const generic = document.createElement('li');
@@ -1132,7 +1140,7 @@
                     : notesTitle.dataset.titleBase;
             }
             if (notesSummary) {
-                notesSummary.textContent = String(manifest.summary || '').trim();
+                notesSummary.replaceChildren(isolatedText(String(manifest.summary || '').trim()));
                 notesSummary.hidden = !notesSummary.textContent;
             }
             renderReleaseNotes(notesHighlights, manifest);

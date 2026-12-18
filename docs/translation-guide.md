@@ -25,6 +25,18 @@ A lookup with a default — `DLUX_STRINGS.<key>|default:'…'` in a template,
 absent. A missing key therefore renders English in every language with no error;
 the [audit](#auditing-strings) is what finds it.
 
+In Python, `get_strings()` returns the viewer's table as a dictionary of your own:
+change it freely, nobody else sees it. Code that runs for every row of a list reads
+`current_strings()` instead, the same table without the copy. It is read-only, and
+DjangoLux builds it once per request and language:
+
+```python
+from dlux.translations import current_strings
+
+def render_status(self, value):
+    return current_strings().get(f"invoice_status_{value}", value)
+```
+
 ## Administrator overrides
 
 The translation editor in the **Languages** setup step shows discovered keys by
@@ -76,7 +88,7 @@ with the code that reads it and prints one section per check:
 | Check | Finds |
 | --- | --- |
 | `missing` | A key one language of a `translations.py` defines and another lacks. |
-| `undefined` | A key looked up in code (`t()`, `lazy_t()`, `strings.get()`, `get_strings().get()`, `label_key`) or templates (`DLUX_STRINGS.key`, `{# #}` comments ignored) that no language defines, after following `STRING_ALIASES`. Shows the template `\|default:` text that users see instead. |
+| `undefined` | A key looked up in code (`t()`, `lazy_t()`, `strings.get()`, `get_strings().get()`, `current_strings().get()`, `label_key`) or templates (`DLUX_STRINGS.key`, `{# #}` comments ignored) that no language defines, after following `STRING_ALIASES`. Shows the template `\|default:` text that users see instead. |
 | `models` | `app_<label>`, `model_<model>` and `perm_<codename>` keys the permission manager and model labels read, for every non-English language (English falls back to verbose names). |
 | `duplicates` | A key written twice in one dict literal (Python keeps the second silently), two apps defining one key differently (the app loaded last wins), and keys overriding a DjangoLux string (reported, never failing). |
 | `same` | A non-English value identical to English, i.e. probably never translated. |

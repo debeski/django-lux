@@ -432,6 +432,22 @@ describe('the installed release and the rollback target show their own notes', (
     await closePage();
   });
 
+  test('English notes on an Arabic page keep their full stop at the end', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({ active_manifest: NOTES('1.10.0', ['Rows, not buttons.']) }) });
+    const ends = await page.evaluate(() => {
+      document.documentElement.dir = 'rtl';
+      document.querySelector('[data-dlux-release-notes]').click();
+      return ['[data-dlux-notes-summary]', '[data-dlux-notes-highlights] li'].map((selector) => {
+        const walker = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT);
+        const text = walker.nextNode();
+        const box = (from) => { const range = document.createRange(); range.setStart(text, from); range.setEnd(text, from + 1); return range.getBoundingClientRect(); };
+        return { text: text.data, after: box(text.length - 1).left >= box(0).right };
+      });
+    });
+    assert.deepEqual(ends, [{ text: 'DjangoLux 1.10.0.', after: true }, { text: 'Rows, not buttons.', after: true }]);
+    await closePage();
+  });
+
   test('the rollback review lists what the release it brings back contains', async () => {
     await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
       previous_version: '1.9.5', previous_manifest: NOTES('1.9.5', ['The older release.']),

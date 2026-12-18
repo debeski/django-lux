@@ -11,7 +11,7 @@ from django.utils.html import avoid_wrapping, format_html
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..static_storage import with_revision
-from ..translations import get_strings
+from ..translations import current_strings, get_strings
 from ..navbar import build_navbar_hierarchy_crumbs, build_navbar_route_label_map
 
 register = template.Library()
@@ -105,8 +105,8 @@ def dlux_timesince(context, value, arg=None):
     except Exception:
         return ""
 
-    strings = get_strings()
-    current_lang = strings.get('lang_code_id', 'en')  # Safe fallback if needed by template tag processing, but mainly get_strings() handles the translation mapping natively now.
+    strings = current_strings()
+    current_lang = strings.get('lang_code_id', 'en')  # Safe fallback if needed by template tag processing, but mainly current_strings() handles the translation mapping natively now.
     
     # Normalize buffer (replace non-breaking spaces)
     ts = ts.replace('\xa0', ' ')

@@ -11,6 +11,7 @@ from functools import lru_cache
 import hashlib
 import json
 import logging
+from types import MappingProxyType
 
 from .strings import DLUX_STRINGS
 
@@ -410,22 +411,41 @@ except Exception:
     _STRING_ALIASES = {}
 
 
-def get_strings(lang_code=None, overrides=None):
+def _kept_tables(config):
+    """The string tables already built for this request, by language.
+
+    ``None`` outside a request. They belong to the language config they were
+    built from, so a request that gets a new one (a settings preview swaps it)
+    starts over.
     """
-    Get the translation dict for a given language code.
-    If lang_code is not provided, dynamically resolves it using get_current_language_code().
-    Merges project-level overrides on top of the base strings automatically.
-    """
+    try:
+        from dlux.middleware import get_current_request
+
+        request = get_current_request()
+        if request is None or getattr(request, '_dlux_language_config', None) is not config:
+            return None
+        kept = getattr(request, '_dlux_string_tables', None)
+        if kept is None or kept[0] is not config:
+            kept = request._dlux_string_tables = (config, {})
+        return kept[1]
+    except Exception:
+        return None
+
+
+def _string_table(lang_code=None, overrides=None):
+    """``(table, kept)``: ``kept`` when the request holds on to it for later calls."""
     from django.apps import apps
     apps_ready = apps.ready
 
     default_sys_lang = 'en'
+    tables = None
     if apps_ready:
         try:
             sys_config = _language_config()
             default_sys_lang = sys_config.get('default_language', 'en')
-            if overrides is None:
+            if overrides is None or overrides is sys_config.get('translations'):
                 overrides = sys_config.get('translations', {})
+                tables = _kept_tables(sys_config)
         except Exception:
             overrides = overrides or {}
     else:
@@ -443,7 +463,10 @@ def get_strings(lang_code=None, overrides=None):
         lang = get_current_language_code() if apps_ready else default_sys_lang
     else:
         lang = lang.split('-')[0]
-    
+
+    if tables is not None and lang in tables:
+        return tables[lang], True
+
     # ── 3. Merge Strings ──
     all_strings = _discover_and_merge_translations()
     base = dict(all_strings.get(default_sys_lang, {}))
@@ -469,7 +492,31 @@ def get_strings(lang_code=None, overrides=None):
             if canonical in base:
                 base[alias] = base[canonical]
 
-    return base
+    if tables is not None:
+        tables[lang] = base
+    return base, tables is not None
+
+
+def get_strings(lang_code=None, overrides=None):
+    """
+    Get the translation dict for a given language code.
+    If lang_code is not provided, dynamically resolves it using get_current_language_code().
+    Merges project-level overrides on top of the base strings automatically.
+
+    The caller gets a table of its own. Code that runs for every row of a list
+    reads ``current_strings()`` instead.
+    """
+    table, kept = _string_table(lang_code, overrides)
+    return dict(table) if kept else table
+
+
+def current_strings():
+    """The viewer's string table, read-only and built once per request.
+
+    For code that runs per row or per label, where the copy ``get_strings()``
+    makes each time adds up. Outside a request it is built on every call.
+    """
+    return MappingProxyType(_string_table()[0])
 
 
 # Bumped when the shape of the served strings script changes, so browsers
@@ -562,7 +609,7 @@ class MigrationSafeTranslation(str):
 
     def _resolve(self):
         try:
-            strings = get_strings()
+            strings = current_strings()
             for k in (self.key, *self.fallback_keys):
                 if k in strings:
                     return strings[k]
@@ -627,7 +674,7 @@ def resolve_model_label(model, strings=None, lang=None):
     if model is None:
         return ''
     if strings is None:
-        strings = get_strings(lang) if lang else get_strings()
+        strings = get_strings(lang) if lang else current_strings()
     name = model._meta.model_name
     for key in (f'models_{name}', f'model_{name}'):
         val = strings.get(key)

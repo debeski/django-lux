@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.9b5
+
+- **Faster Pages With Long Lists**: `get_strings()` merged the whole table of 3,057 texts again on every call, 557 times on a Users page of 100 rows. DjangoLux builds it once per request and language. In Arabic that page takes 71 ms instead of 107, the activity log 53 instead of 76 and the backup page 21 instead of 32; in English the first two are 13 to 15% faster. A long list no longer builds more tables than a short one.
+- **`current_strings()`**: the viewer's table, read-only and without a copy, for project code that runs per row (`dlux.translations`). `get_strings()` still returns a dictionary of the caller's own. The `dlux_translations` audit knows both.
+- **English Release Notes On An Arabic Page**: the full stop of each note in the update review and the release notes dialog stood on the wrong side (".white"). Each note keeps its own text direction.
+
 ## v1.18.9b4
 
 - **Outline Buttons On Tinted Headers**: in Blue the text of `btn-outline-primary` under the pointer was still just under the readable minimum (4.45 of 4.5) on a page header and in a table, as on **Print Report** in Reports. It is a little darker in the light themes. The contrast test shows every button on a tinted header too.

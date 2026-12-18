@@ -48,7 +48,7 @@ from ..system.constants import (
 )
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
 from ..themes import is_valid_theme, normalize_allowed_themes
-from ..translations import get_current_language_code, get_strings
+from ..translations import current_strings, get_current_language_code
 # try-except for django_filters as it might not be installed (though likely is)
 try:
     import django_filters
@@ -109,7 +109,7 @@ def _framework_model_label_keys():
 def translate_activity_log_model_name(value, strings=None):
     if not value:
         return ""
-    s = strings or get_strings()
+    s = strings or current_strings()
     normalized = normalize_activity_log_model_key(value)
     keys_to_try = []
     if normalized:
