@@ -470,7 +470,22 @@ takes the whole line. The two columns are always halves, whatever `col-md-*`,
 Text fields, text areas and larger selectors keep their label above the control,
 and so do a number and a short list that share a line with a text field. Put
 all switches of a list in one `Row`: split over several, an odd switch is left
-alone on a line in the middle of the list. The same panel holds the tile in the first-run setup
+alone on a line in the middle of the list.
+
+Two choice selectors share a line when the label and the pills of each fit in
+half of it, which depends on the words and so on the language; a wider one takes
+the whole line. Put choices that follow each other in one `Row`, each in a
+`col-12 col-lg-6` column, and the browser pairs the ones that fit. With up to
+four options the description runs under the label and the pills. A number goes
+in the column after the switch it belongs to.
+
+A faint stitched line parts the settings of a panel, so a form adds no `<hr>` or
+border between them. There is none under a title, and none above a notice
+(`.alert`) or an editor with a border of its own. Its colours are
+`--dlux-settings-stitch-shade` and `--dlux-settings-stitch-light`, each with a
+value for light and for dark themes.
+
+The same panel holds the tile in the first-run setup
 step and in a [group tile](#grouping-several-settings-into-one-tile), where each
 registered form is a panel of its own.
 

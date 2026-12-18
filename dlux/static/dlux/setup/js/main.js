@@ -2627,9 +2627,6 @@
                 form.querySelectorAll('.dlux-titlebar-logo-dependent').forEach((node) => {
                     setDependentFieldEnabled(node, showLogo, logoReason);
                 });
-                form.querySelectorAll('.dlux-titlebar-logo-treatment-primary').forEach((node) => {
-                    node.classList.toggle('dlux-logo-treatment-primary--wide', showLogo && !showPlateShape);
-                });
                 form.querySelectorAll('.dlux-titlebar-logo-plate-dependent').forEach((node) => {
                     node.classList.toggle('d-none', !showPlateShape);
                     node.setAttribute('aria-hidden', showPlateShape ? 'false' : 'true');

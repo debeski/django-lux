@@ -146,10 +146,10 @@
                 return;
             }
 
-            const lockoutRow = form.querySelector('[data-auth-lockout-fields]');
+            const lockoutFields = form.querySelectorAll('[data-auth-lockout-fields]');
             const strongField = form.querySelector('[data-auth-strong-fields]');
             const inactivityField = form.querySelector('[data-auth-inactivity-fields]');
-            if (!lockoutRow && !strongField && !inactivityField) {
+            if (!lockoutFields.length && !strongField && !inactivityField) {
                 return;
             }
 
@@ -159,8 +159,10 @@
                 const lockoutInput = form.querySelector('input[name="login_lockout_enabled"]');
                 const strongInput = form.querySelector('input[name="enforce_strong_passwords"]');
                 const inactivityInput = form.querySelector('input[name="inactivity_timeout_enabled"]');
-                if (lockoutRow && lockoutInput) {
-                    setDependentFieldEnabled(lockoutRow, !!lockoutInput.checked, dependentReason(lockoutInput));
+                if (lockoutInput) {
+                    lockoutFields.forEach((field) => {
+                        setDependentFieldEnabled(field, !!lockoutInput.checked, dependentReason(lockoutInput));
+                    });
                 }
                 if (strongField && strongInput) {
                     setDependentFieldEnabled(strongField, !!strongInput.checked, dependentReason(strongInput));
@@ -209,9 +211,6 @@
                     node.classList.toggle('d-none', !isPlate);
                     node.setAttribute('aria-hidden', isPlate ? 'false' : 'true');
                     setNamedFieldDisabled(form, 'login_logo_treatment_shape', !isPlate);
-                });
-                form.querySelectorAll('.dlux-login-logo-treatment-primary').forEach((node) => {
-                    node.classList.toggle('dlux-logo-treatment-primary--wide', !isPlate);
                 });
             }
 

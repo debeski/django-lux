@@ -247,28 +247,23 @@ describe('wizard security cluster', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
-  test('strong-password and inactivity tuning share one row but remain independent', async () => {
+  test('strong-password and inactivity tuning sit beside their switches and remain independent', async () => {
     const { ctx, page, errors } = await wizard();
     try {
-      await stepContaining(page, '[data-auth-conditional-fields]');
-      const layout = await page.evaluate(() => {
-        const row = document.querySelector('[data-auth-conditional-fields]');
-        const strong = row?.querySelector('[data-auth-strong-fields]');
-        const inactivity = row?.querySelector('[data-auth-inactivity-fields]');
-        if (!row || !strong || !inactivity) return { missing: true };
-        const strongBox = strong.getBoundingClientRect();
-        const inactivityBox = inactivity.getBoundingClientRect();
-        return {
-          sameParent: strong.parentElement === row && inactivity.parentElement === row,
-          sameTop: Math.abs(strongBox.top - inactivityBox.top) <= 2,
-          separated: strongBox.right <= inactivityBox.left || inactivityBox.right <= strongBox.left,
-        };
-      });
-
-      assert.equal(layout.missing, undefined, 'the shared conditional row is incomplete');
-      assert.equal(layout.sameParent, true, 'the controls are still in separate rows');
-      assert.equal(layout.sameTop, true, 'the controls are not aligned on one row');
-      assert.equal(layout.separated, true, 'the conditional fields overlap');
+      await stepContaining(page, '[data-auth-strong-fields]');
+      for (const [group, name] of [
+        ['strong', 'enforce_strong_passwords'], ['inactivity', 'inactivity_timeout_enabled'], ['lockout', 'login_lockout_enabled'],
+      ]) {
+        const layout = await page.evaluate(([group, name]) => {
+          const number = document.querySelector(`[data-auth-${group}-fields]`);
+          const toggle = document.querySelector(`input[name="${name}"]`)?.closest('.dlux-settings-rows > *');
+          if (!number || !toggle) return { missing: true };
+          const a = toggle.getBoundingClientRect();
+          const b = number.getBoundingClientRect();
+          return { sameTop: Math.abs(a.top - b.top) <= 2, separated: a.right <= b.left + 1 || b.right <= a.left + 1 };
+        }, [group, name]);
+        assert.deepEqual(layout, { sameTop: true, separated: true }, `${name} and its number share a line`);
+      }
       assert.equal(await disabled(page, 'strong_password_min_length'), true);
       assert.equal(await disabled(page, 'inactivity_timeout_minutes'), true);
 
