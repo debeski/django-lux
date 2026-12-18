@@ -728,8 +728,15 @@
 :root.theme-retro .btn-warning,
 :root.theme-retro .btn-danger,
 :root.theme-retro .btn-light {
-    color: var(--retro-black) !important;
     font-weight: 600 !important;
+}
+
+:root.theme-retro .btn-success,
+:root.theme-retro .btn-info,
+:root.theme-retro .btn-warning,
+:root.theme-retro .btn-danger,
+:root.theme-retro .btn-light {
+    color: var(--retro-black) !important;
 }
 
 :root.theme-retro .btn-secondary .bi,

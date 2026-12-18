@@ -699,9 +699,16 @@
 :root.theme-prism .btn-warning,
 :root.theme-prism .btn-danger,
 :root.theme-prism .btn-light {
-    color: var(--prism-graphite) !important;
     font-weight: 600 !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+:root.theme-prism .btn-success,
+:root.theme-prism .btn-info,
+:root.theme-prism .btn-warning,
+:root.theme-prism .btn-danger,
+:root.theme-prism .btn-light {
+    color: var(--prism-graphite) !important;
 }
 
 :root.theme-prism .btn-dark {

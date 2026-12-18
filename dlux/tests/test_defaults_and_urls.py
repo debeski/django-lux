@@ -3057,6 +3057,27 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
                 rule = (static / path).read_text(encoding='utf-8').split(f'\n{selector}', 1)[1].split('}', 1)[0]
                 self.assertRegex(rule, r'background(-color)?: light-dark\(')
 
+    def test_secondary_button_follows_dark_themes(self):
+        static = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
+        base = (static / 'base/css/buttons.css').read_text(encoding='utf-8')
+        fill = base.split('--dlux-btn-secondary-bg:', 1)[1].split(';', 1)[0]
+        self.assertEqual(fill.count('light-dark('), 2)
+        self.assertIn(
+            'color: light-dark(var(--dlux-btn-ink), var(--title))',
+            base.split('\n.btn-secondary {', 1)[1].split('}', 1)[0],
+        )
+        for theme in ('dark', 'gothic', 'retro', 'neon', 'prism', 'aether'):
+            with self.subTest(theme=theme):
+                css = (static / f'themes/css/{theme}.css').read_text(encoding='utf-8')
+                rules = re.findall(r'([^{}]+)\{([^{}]*)\}', css)
+                forced = [
+                    body for selector, body in rules
+                    if re.search(r'\.btn-secondary(?::hover)?\s*(?:,|$)', selector.strip())
+                    and 'dlux-filter-submit' not in selector
+                    and re.search(r'(?:^|[;\s])(?:color|background(?:-color)?)\s*:', body)
+                ]
+                self.assertEqual(forced, [], 'the theme leaves ink and fill of .btn-secondary to buttons.css')
+
     def test_main_css_forces_readable_primary_badge_text(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'base' / 'css' / 'main.css'
         contents = stylesheet.read_text(encoding='utf-8')

@@ -828,8 +828,15 @@
 :root.theme-gothic .btn-warning,
 :root.theme-gothic .btn-danger,
 :root.theme-gothic .btn-light {
-    color: var(--gothic-black) !important;
     font-weight: 600 !important;
+}
+
+:root.theme-gothic .btn-success,
+:root.theme-gothic .btn-info,
+:root.theme-gothic .btn-warning,
+:root.theme-gothic .btn-danger,
+:root.theme-gothic .btn-light {
+    color: var(--gothic-black) !important;
 }
 
 :root.theme-gothic .btn-secondary .bi,
