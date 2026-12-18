@@ -23,6 +23,7 @@ export function faintText(within) {
     const y = luminance(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
+  const distinct = (colours) => [...new Map(colours.map((colour) => [colour.map(Math.round).join(), colour])).values()];
   const surfaces = (element) => {
     const chain = [];
     for (let node = element; node; node = node.parentElement) chain.unshift(node);
@@ -34,7 +35,9 @@ export function faintText(within) {
       if (style.backgroundImage.includes('gradient')) {
         const stops = parse(style.backgroundImage).filter((stop) => stop[3] > 0);
         if (stops.length) {
-          current = [...current, ...stops.flatMap((stop) => current.map((under) => over(stop, under)))].slice(0, 60);
+          // A solid gradient hides what is under it; through a see-through one that shows too.
+          const painted = stops.flatMap((stop) => current.map((under) => over(stop, under)));
+          current = distinct(stops.every((stop) => stop[3] === 1) ? painted : [...current, ...painted]);
         }
       }
     }

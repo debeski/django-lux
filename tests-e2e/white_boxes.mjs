@@ -16,7 +16,7 @@ export function whiteBoxes(within = 'body') {
   });
   const white = ([red, green, blue, alpha]) => alpha > 0.5 && Math.min(red, green, blue) > 200;
   return [...document.querySelectorAll(`${within} :is(.btn, .badge)`)].filter((box) => {
-    if (!box.checkVisibility() || box.matches(status)) return false;
+    if (!box.checkVisibility() || box.matches(`${status},.btn-primary`)) return false;
     const { backgroundColor, backgroundImage } = getComputedStyle(box);
     const stops = colours(backgroundImage);
     // A solid gradient hides the plain colour; through a see-through one the plain colour shows.

@@ -1244,7 +1244,9 @@ log_activity("APPROVE", invoice, details={"source": "billing"})
 
 The helper resolves the request actor, scope, IP, user agent, model metadata, and
 active logging policy. It returns `None` when policy disables the event. Use
-`category="user"` for business actions that belong in reports.
+`category="user"` for business actions that belong in reports. Name a new action
+for readers with the string `action_<name>`
+([Activity logging](reference.md#activity-logging-log_config)).
 
 ## Tutorials and client behavior
 

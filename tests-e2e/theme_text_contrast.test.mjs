@@ -39,7 +39,7 @@ const TILES = [
   'forest', 'lime', 'sky', 'teal', 'aqua', 'indigo', 'violet', 'gold', 'bronze', 'blood', 'dark', 'silver',
 ];
 // The sheets the samples need that the profile page does not load itself.
-const SAMPLE_SHEETS = ['base/css/index_cards.css', 'tables/css/main.css', 'tables/css/pagination.css', 'system/css/options.css'];
+const SAMPLE_SHEETS = ['setup/css/main.css', 'base/css/index_cards.css', 'tables/css/main.css', 'tables/css/pagination.css', 'system/css/options.css'];
 
 async function assertReadable(page, path, prepare) {
   await page.goto(BASE + path, { waitUntil: 'networkidle' });
@@ -104,6 +104,8 @@ test('status text and badges are readable on a card in every theme', async () =>
       add(session, 'strong', '', 'device');
       add(session, 'div', 'profile-session-agent', 'agent');
       add(session, 'button', 'btn btn-sm btn-outline-danger rounded-pill', 'sign out');
+      const step = add(card, 'div', 'dlux-setup-step-nav__item is-complete');
+      add(step, 'span', 'dlux-setup-step-nav__bullet', '1');
       for (const tile of tiles) {
         const body = add(add(card, 'div', `card module-card module-${tile}`), 'div', 'card-body');
         add(body, 'span', `text-${tile}`, tile);
@@ -114,6 +116,40 @@ test('status text and badges are readable on a card in every theme', async () =>
       }
       document.body.replaceChildren(card);
     }, { states: STATES, tiles: TILES, sheets: SAMPLE_SHEETS }));
+  } finally { await ctx.close(); }
+});
+
+// A button keeps the hover colours after a click, for as long as it holds the focus.
+test('every button is readable under the pointer and after a click in every theme', async () => {
+  const { page, ctx } = await loggedInPage(browser);
+  try {
+    const devtools = await ctx.newCDPSession(page);
+    await assertReadable(page, '/accounts/profile/', async () => {
+      await page.evaluate(() => {
+        const card = document.createElement('div');
+        card.className = 'glass-card p-3';
+        const kinds = ['primary', 'success', 'danger', 'warning', 'info', 'secondary', 'dark'];
+        for (const state of ['hover', 'focus', 'hover focus']) {
+          for (const kind of [...kinds, 'outline-light', ...kinds.map((name) => `outline-${name}`)]) {
+            const button = document.createElement('button');
+            button.className = `btn btn-${kind}`;
+            button.dataset.state = state;
+            button.textContent = `${kind} ${state}`;
+            card.append(button);
+          }
+        }
+        document.body.replaceChildren(card);
+      });
+      await devtools.send('DOM.enable');
+      await devtools.send('CSS.enable');
+      const { root } = await devtools.send('DOM.getDocument', { depth: 0 });
+      for (const state of ['hover', 'focus', 'hover focus']) {
+        const { nodeIds } = await devtools.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: `[data-state="${state}"]` });
+        for (const nodeId of nodeIds) {
+          await devtools.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: state.split(' ') });
+        }
+      }
+    });
   } finally { await ctx.close(); }
 });
 

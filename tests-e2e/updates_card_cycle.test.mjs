@@ -25,6 +25,7 @@ const BASE = `http://localhost:${PORT}`;
 const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
+     data-label-check-no-answer="Composer has not finished the update check yet."
      data-label-last-check="Last check" data-label-image-local="Local build: not compared with the registry"
      data-label-baked-dlux="baked dlux" data-note-baked-dlux="DjangoLux version baked into this image">
   <div class="dlux-upd-row">
@@ -232,6 +233,33 @@ describe('the DjangoLux row', () => {
     await page.waitForFunction(() => window.__calls['/u/runs/t1/'] >= 2
       && !document.querySelector('[data-dlux-update-check]').classList.contains('dlux-btn--loading'), null, { timeout: 12000 });
     assert.match(await icon(), /bi-check-circle-fill/);
+    await closePage();
+  });
+});
+
+describe('a check Composer does not finish in time', () => {
+  const look = () => page.evaluate(() => ({
+    status: document.querySelector('[data-dlux-update-run-status]').textContent,
+    glyph: document.querySelector('[data-dlux-update-check] i').className,
+    ok: document.querySelector('[data-dlux-update-check]').classList.contains('is-ok'),
+  }));
+
+  test('says so instead of showing the tick, and the late answer replaces it', async () => {
+    const errors = await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
+      last_checked_at: '2026-09-30T10:00:00Z', last_check_error: 'Composer has not finished.', last_check_error_code: 'no_answer',
+    }) });
+    assert.deepEqual(await look(), {
+      status: 'Composer has not finished the update check yet.', glyph: 'bi bi-arrow-clockwise', ok: false,
+    });
+    await page.evaluate(() => {
+      window.__server.state = { ...window.__server.state, last_check_error: '', last_check_error_code: '' };
+      const now = Date.now; // the card looks again at most every half minute
+      Date.now = () => now() + 31000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => document.querySelector('[data-dlux-update-check]').classList.contains('is-ok'), null, { timeout: 5000 });
+    assert.deepEqual(await look(), { status: '', glyph: 'bi bi-check-circle-fill', ok: true });
+    assert.deepEqual(errors, []);
     await closePage();
   });
 });

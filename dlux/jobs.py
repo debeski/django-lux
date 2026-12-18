@@ -208,6 +208,8 @@ def dlux_state_tick():
         service.process_next()
         # A manual check waits for Composer's fresh report; this finishes it.
         service.tick_check_request()
+        # And a report Composer wrote since: its own schedule, or a late answer.
+        service.follow_composer_report()
         # Operations card: hand a queued operation to Composer, or finish one.
         tick_ops_run(service)
         # Composer executes an inline package update; this reads back its ack

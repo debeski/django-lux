@@ -191,15 +191,89 @@ class ManualCheckRequestTests(TestCase):
         run.refresh_from_db()
         self.assertEqual(run.status, DluxUpdateRun.STATUS_CHECKING)
 
-    def test_an_older_composer_that_never_answers_falls_back_to_its_last_report(self):
-        run = self._queue()
+    def _report(self, *, checked_at=None, **fields):
+        report = {"available": True, "version": "1.0.0", "inline_safe": True, "reason": "", "channel": "stable"}
+        report.update(fields, checked_at=(checked_at or timezone.now()).isoformat())
+        availability_path(self.store).write_text(json.dumps(report), encoding="utf-8")
+
+    def _time_out(self, run):
         expired = timezone.now() - timedelta(seconds=check_policy.REQUEST_TIMEOUT_SECONDS + 1)
         DluxUpdateRun.objects.filter(pk=run.pk).update(report={"check_requested_at": expired.isoformat()})
         self.service.tick_check_request()
         run.refresh_from_db()
+        return get_ui_state()
+
+    def test_an_offer_in_the_last_report_stands_when_composer_does_not_answer(self):
+        run = self._queue()
+        ui = self._time_out(run)
         self.assertEqual(run.status, DluxUpdateRun.STATUS_COMPLETED)
-        self.assertIn("did not answer", run.progress_log)
-        self.assertEqual(DluxUpdateState.load().latest_version, "99.0.0")
+        self.assertIn("did not finish the check in time", run.progress_log)
+        self.assertEqual(ui["latest_version"], "99.0.0")
+        self.assertEqual(ui["last_check_error"], "")
+
+    def test_no_answer_is_never_up_to_date(self):
+        self._report(checked_at=timezone.now() - timedelta(minutes=10))
+        run = self._queue()
+        ui = self._time_out(run)
+        self.assertEqual(run.status, DluxUpdateRun.STATUS_COMPLETED)
+        self.assertEqual(run.report, {"update_available": False, "unanswered": True})
+        self.assertNotIn("up to date", run.progress_log)
+        self.assertEqual(ui["last_check_error_code"], "no_answer")
+        self.assertNotIn("up to date", ui["latest_reason"])
+
+    def test_no_answer_keeps_the_offer_already_on_the_card(self):
+        DluxUpdateState.objects.filter(pk=1).update(latest_version="99.0.0", latest_compatible=True)
+        self._report(checked_at=timezone.now() - timedelta(minutes=10), available=False, version="", error="no route")
+        ui = self._time_out(self._queue())
+        self.assertEqual((ui["latest_version"], ui["latest_compatible"]), ("99.0.0", True))
+        self.assertEqual(ui["last_check_error_code"], "no_answer")
+
+    def test_a_report_written_after_the_request_is_the_answer(self):
+        run = self._queue()
+        self._report()
+        ui = self._time_out(run)
+        self.assertEqual(ui["last_check_error"], "")
+        self.assertIn("up to date", ui["latest_reason"])
+
+    def test_a_late_answer_reaches_the_card_by_itself(self):
+        self._report(checked_at=timezone.now() - timedelta(minutes=10))
+        self._time_out(self._queue())
+        self.assertFalse(self.service.follow_composer_report(), "the old report is not an answer")
+        self._report(version="99.0.0")
+        self.assertTrue(self.service.follow_composer_report())
+        ui = get_ui_state()
+        self.assertEqual((ui["latest_version"], ui["latest_compatible"]), ("99.0.0", True))
+        self.assertEqual(ui["last_check_error"], "")
+        self.assertFalse(self.service.follow_composer_report(), "one report is taken over once")
+
+    def test_a_late_failure_is_told(self):
+        self._report(checked_at=timezone.now() - timedelta(minutes=10))
+        self._time_out(self._queue())
+        self._report(available=False, version="", error="PyPI could not be reached")
+        self.assertTrue(self.service.follow_composer_report())
+        self.assertEqual(get_ui_state()["last_check_error"], "PyPI could not be reached")
+
+    def test_the_card_follows_composers_own_schedule(self):
+        checked = timezone.now() - timedelta(minutes=30)
+        state = {"latest_version": "99.0.0", "latest_compatible": True, "last_checked_at": checked}
+        cases = {
+            "newer release": (dict(version="99.1.0"), True, "99.1.0"),
+            "failed check": (dict(available=False, version="", error="offline"), False, "99.0.0"),
+            "report for the other channel": (dict(version="99.1.0b1", channel="beta"), False, "99.0.0"),
+            "older report": (dict(version="99.1.0", checked_at=checked - timedelta(minutes=1)), False, "99.0.0"),
+        }
+        for name, (report, followed, version) in cases.items():
+            with self.subTest(name):
+                DluxUpdateState.objects.filter(pk=1).update(**state, last_check_error="", active_run_token="")
+                self._report(**report)
+                self.assertEqual(self.service.follow_composer_report(), followed)
+                ui = get_ui_state()
+                self.assertEqual((ui["latest_version"], ui["latest_compatible"]), (version, True))
+        for name, change in {"a running update": {"active_run_token": "t"}, "a channel switch": {"last_checked_at": None}}.items():
+            with self.subTest(name):
+                DluxUpdateState.objects.filter(pk=1).update(**{**state, "active_run_token": "", **change})
+                self._report(version="99.1.0")
+                self.assertFalse(self.service.follow_composer_report())
 
     @expect_logs(('dlux', 'WARNING'))
     def test_an_unwritable_request_reads_the_last_report_at_once(self):

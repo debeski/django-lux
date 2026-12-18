@@ -787,6 +787,12 @@ log_activity("EXPORT", pk, model="documents.decree")  # pk + model form
 It resolves model/scope/actor/IP from the current request, defaults to the `user` category,
 and honours `log_config` gating.
 
+Lists, reports and the Logging step name an action by the string `action_<name>` and a model by
+`model_<name>`, both in lower case (`action_approve`, `model_decree`), in the reader's language.
+Add the ones your project introduces to its `translations.py`; a name without a string shows as
+written, and a model in the Logging step by its verbose name. DjangoLux translates every action
+and model name it writes itself.
+
 Retention is enforced by the `dlux_prune_activity_log` management command (deletes
 `user`/`system` rows past their `retention_days`; skips `audit` unless its
 `retention_days > 0`; supports `--dry-run`). The `/sys/logs/` view shows user/system/audit
@@ -956,6 +962,9 @@ The system records several action families out of the box, including:
 - `LOGOUT`
 - `DOWNLOAD`
 - `EXPORT`
+- `RESTORE`
+- `RESET`
+- `APPROVE` and `REJECT`
 
 ## Helpers
 

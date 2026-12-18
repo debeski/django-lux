@@ -893,6 +893,23 @@ def stale_composer_floor_error(text, resident_version=None):
     return bool(resident_version) and composer_floor_met(floor["requires"], resident_version)
 
 
+#: ``last_check_error`` after a check Composer did not finish in time. The card
+#: words it from ``last_check_error_code``.
+CHECK_NO_ANSWER = (
+    "Composer has not finished the update check yet. The result appears here as soon as it reports. "
+    "If it does not, run ./start.sh check on the server."
+)
+
+
+def _moment(text):
+    """An ISO timestamp as an aware datetime, or ``None``."""
+    try:
+        moment = datetime.fromisoformat(str(text or ""))
+    except ValueError:
+        return None
+    return timezone.make_aware(moment) if timezone.is_naive(moment) else moment
+
+
 def _check_error_state(state):
     """The check row's error as the card shows it.
 
@@ -901,6 +918,8 @@ def _check_error_state(state):
     is not shown at all, and the worker re-checks (``queue_daily_check_if_due``).
     """
     error = state.last_check_error or ""
+    if error == CHECK_NO_ANSWER:
+        return {"last_check_error": error, "last_check_error_code": "no_answer", "last_check_error_params": {}}
     floor = composer_floor_error(error)
     if not floor:
         return {"last_check_error": error, "last_check_error_code": "", "last_check_error_params": {}}
@@ -1930,7 +1949,7 @@ class UpdateService:
             check_policy.write_request(self.store, run.token)
         except Exception:
             logger.warning("Could not request a Composer check; reading its last report.", exc_info=True)
-            return self._finish_check_from_report(run)
+            return self._finish_check_from_report(run, answered=False)
         run.report = {"check_requested_at": timezone.now().isoformat()}
         run.append_log(_log_line("dlux_update_log_check_requested", "Asked Composer for a fresh check."))
         run.save(update_fields=["report", "progress_log"])
@@ -1947,42 +1966,82 @@ class UpdateService:
         requested_at = str((run.report or {}).get("check_requested_at") or "")
         if not requested_at:
             return None
-        if not check_policy.acknowledged(self.store, run.token):
-            try:
-                started = datetime.fromisoformat(requested_at)
-            except ValueError:
-                started = None
+        answered = check_policy.acknowledged(self.store, run.token)
+        if not answered:
+            started = _moment(requested_at)
             waited = (timezone.now() - started).total_seconds() if started else None
             if waited is not None and waited < check_policy.REQUEST_TIMEOUT_SECONDS:
                 return None
             run.append_log(_log_line(
                 "dlux_update_log_check_no_answer",
-                "Composer did not answer the check request; showing its last report. "
-                "Composer 1.4.0 or later checks on request.",
+                "Composer did not finish the check in time; showing its last report. "
+                "A later answer appears on the card by itself.",
             ))
             run.save(update_fields=["progress_log"])
         try:
-            self._finish_check_from_report(run)
+            self._finish_check_from_report(run, answered=answered)
         except Exception as exc:
             self._handle_failure(run, exc)
         return run
 
-    def _finish_check_from_report(self, run):
+    def follow_composer_report(self):
+        """Take over a report Composer wrote after the last check.
+
+        Composer checks on the interval the card sets, and it finishes a slow
+        check after the run that asked for it gave up. Runs on the state tick.
+        A channel switch is left to the check it owes, and a scheduled check
+        that failed does not withdraw the last answer: only the check someone
+        is waiting for reports its failure.
+        """
+        from . import package_request
+
+        if not updates_enabled():
+            return False
+        state = _state_model().load()
+        if state.active_run_token or state.last_checked_at is None:
+            return False
+        report = package_request.read_availability(self.store)
+        reported_at = _moment(report.get("checked_at"))
+        if reported_at is None or reported_at <= state.last_checked_at:
+            return False
+        chosen = selected_channel(state)
+        if str(report.get("channel") or chosen) != chosen:
+            return False
+        failed = bool(report.get("error") or report.get("error_code"))
+        if failed and state.last_check_error != CHECK_NO_ANSWER:
+            return False
+        self._apply_report(state, report, min(reported_at, timezone.now()))
+        return True
+
+    def _finish_check_from_report(self, run, *, answered=True):
         """Read what Composer published instead of reaching PyPI.
 
         Composer resolves, downloads and verifies the wheel in
         `composer dlux-update --check`, so the manifest — the only authority on
         `inline_safe` — has already been read from the artifact itself. This is
         the last piece that made DjangoLux talk to the network.
+
+        When Composer did not answer in time (``answered`` is false), a report
+        older than the request says nothing about now: an offer in it stands,
+        but "up to date" does not, and the run ends with ``CHECK_NO_ANSWER``.
         """
         from . import package_request
 
         state = _state_model().load()
-        current = state.active_version or state.baked_version
         report = package_request.read_availability(self.store)
-        state.last_checked_at = timezone.now()
+        if report and not answered:
+            asked_at = _moment((run.report or {}).get("check_requested_at")) or run.created_at
+            reported_at = _moment(report.get("checked_at"))
+            fresh = bool(reported_at and reported_at >= asked_at)
+            if not fresh and not self._report_offers_release(state, report):
+                state.last_checked_at = timezone.now()
+                state.last_check_error = CHECK_NO_ANSWER
+                state.save(update_fields=["last_checked_at", "last_check_error", "updated_at"])
+                self._complete(run, report={"update_available": False, "unanswered": True})
+                return
 
         if not report:
+            state.last_checked_at = timezone.now()
             state.last_check_error = (
                 "Composer has not reported DjangoLux availability yet. Inline updates "
                 "require Composer running as a service in this deployment; run "
@@ -1995,20 +2054,44 @@ class UpdateService:
             self._complete(run, report={"update_available": False, "unknown": True})
             return
 
+        line, outcome = self._apply_report(state, report, timezone.now())
+        if "version" in outcome:
+            run.target_version = outcome["version"]
+        run.append_log(line)
+        run.save(update_fields=["target_version", "progress_log"])
+        self._complete(run, report=outcome)
+
+    def _report_offers_release(self, state, report):
+        """Whether ``report`` names a newer release this deployment would be shown."""
+        if report.get("error") or report.get("error_code"):
+            return False
+        version = str(report.get("version") or "").strip()
+        return bool(
+            version
+            and self._version_is_newer(version, state.active_version or state.baked_version)
+            and version not in (state.skipped_versions or [])
+            and not self._prerelease_off_channel(version, state)
+        )
+
+    def _apply_report(self, state, report, checked_at):
+        """Store Composer's report on the state row: ``(log line, run report)``."""
+        from . import package_request
+
+        state.last_checked_at = checked_at
+        fields = ["last_checked_at", "last_check_error", "latest_compatible", "updated_at"]
         if report.get("error") or report.get("error_code"):
             state.last_check_error = self._check_error_text(report)[:4000]
             state.latest_compatible = False
-            state.save()
-            run.append_log(_log_line(
+            state.save(update_fields=fields)
+            line = _log_line(
                 "dlux_update_log_check_failed",
                 "Composer could not check for updates: {error}",
                 error=state.last_check_error,
-            ))
-            run.save(update_fields=["progress_log"])
-            self._complete(run, report={"update_available": False, "error": state.last_check_error})
-            return
+            )
+            return line, {"update_available": False, "error": state.last_check_error}
 
         state.last_check_error = ""
+        current = state.active_version or state.baked_version
         version = str(report.get("version") or "").strip()
         newer = bool(version) and self._version_is_newer(version, current)
         skipped = version in (state.skipped_versions or [])
@@ -2033,18 +2116,15 @@ class UpdateService:
             )
         else:
             state.latest_reason = ""
-        state.save()
-
-        run.target_version = state.latest_version
-        run.append_log(state.latest_reason or _log_line(
+        state.save(update_fields=[*fields, "latest_version", "latest_manifest", "latest_reason"])
+        line = state.latest_reason or _log_line(
             "dlux_update_log_available", "DjangoLux {version} is available.", version=version,
-        ))
-        run.save(update_fields=["target_version", "progress_log"])
-        self._complete(run, report={
+        )
+        return line, {
             "update_available": state.latest_compatible,
             "version": state.latest_version,
             "inline_safe": inline_safe,
-        })
+        }
 
     @staticmethod
     def _check_error_text(report):

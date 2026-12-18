@@ -1,18 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.18.9b2",
+  "version": "1.18.9b3",
   "display": {
-    "summary": "Dark themes have no white buttons and badges left over. Close and Cancel are a soft tint of the theme's text colour, so they no longer outshine the main button of a dialog. The arrow and reset buttons of Titlebar action order follow the theme too, and so do the small badges in Languages, Weather, the Sidebar editor, the asset manager and the Inspector; project pages that use the same buttons and badges change with them. Badges in the user details that could hardly be read are readable. In Arabic a screen reader reads the order buttons in Arabic. Includes the fixes of 1.18.8 and the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
+    "summary": "The Updates card no longer says \"up to date\" when Composer has not answered yet: it says so and shows the answer as soon as it arrives. A release that Composer finds on its own schedule reaches the card within about a minute. Every action and name that DjangoLux writes to the activity log reads in the reader's language, and so do the security events in the Logging step and the Nested tabs choices. Next in the setup wizard and the other outline buttons stay readable under the pointer in every theme. Includes 1.18.9b1 and b2 (no white buttons and badges left in the dark themes, Close and Cancel included), the fixes of 1.18.8 and the security fixes of 1.18.4: install it soon on a deployment older than that. Pairs with Composer 1.12.5. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.",
     "highlights": [
-      "Close and Cancel follow the dark themes instead of outshining the main button.",
-      "The arrow and reset buttons of Titlebar action order follow them too.",
-      "So do the small badges: Languages, Weather, the Sidebar editor, the asset manager, the Inspector and project pages.",
-      "Badges in the user details and the permissions editor are readable in every theme.",
-      "A screen reader reads the order buttons in Arabic on an Arabic page.",
+      "An update check that Composer has not answered yet no longer ends with \"up to date\".",
+      "A release found on Composer's own schedule reaches the Updates card within about a minute.",
+      "Actions and names in the activity log, the user details and the reports read in the reader's language.",
+      "The security events of the Logging step and the Nested tabs choices are translated.",
+      "Next and the other outline buttons are readable under the pointer in every theme.",
+      "Close, Cancel, the order buttons and the small badges follow the dark themes.",
       "Includes the security fixes of 1.18.4; install it soon on a deployment older than that.",
       "Pairs with Composer 1.12.5. Needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.9b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.9b3"
   },
   "requires": {
     "updater_schema": ">=1",
