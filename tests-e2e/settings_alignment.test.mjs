@@ -314,6 +314,24 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
     assert.equal(await direction(), 'rtl');
   });
 
+  test('an English model name keeps its distance from its key in Arabic', async () => {
+    const { page } = session;
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await useLanguage(page, 'ar');
+    await openStep(page, 'logging');
+    const gaps = await page.$$eval(`${FORM} .dlux-log-model-key`, (keys) => keys.map((key) => {
+      const text = key.closest('label').textContent.trim().replace(/\s+/g, ' ');
+      const range = document.createRange();
+      range.setStart(key.closest('label'), 0);
+      range.setEndBefore(key);
+      const name = [...range.getClientRects()].filter((box) => box.width > 1);
+      const box = key.getClientRects()[0];
+      return { text, gap: Math.min(...name.map((one) => Math.max(one.left - box.right, box.left - one.right))) };
+    }));
+    assert.ok(gaps.some(({ text }) => !/[\u0600-\u06ff]/.test(text)), 'no model with an English name on the page');
+    assert.deepEqual(gaps.filter(({ gap }) => gap < 4), []);
+  });
+
   test('a rejected value keeps the form aligned', async () => {
     const { page } = session;
     await page.setViewportSize({ width: 1280, height: 1600 });

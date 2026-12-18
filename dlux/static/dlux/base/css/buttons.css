@@ -149,7 +149,7 @@
         linear-gradient(180deg, rgba(var(--primal-rgb, 71, 85, 105), 0.16) 0%, rgba(var(--primal-rgb, 71, 85, 105), 0.08) 100%),
         color-mix(in srgb, var(--hbody, #ffffff) 72%, var(--primal, #475569)) !important;
     border-color: rgba(var(--primal-rgb, 71, 85, 105), 0.46) !important;
-    color: light-dark(var(--title, #111827), color-mix(in srgb, var(--dlux-accent-text, var(--primal, #475569)) 88%, var(--title, #111827))) !important;
+    color: light-dark(color-mix(in srgb, var(--title, #111827) 88%, #000), color-mix(in srgb, var(--dlux-accent-text, var(--primal, #475569)) 88%, var(--title, #111827))) !important;
 }
 
 .btn-sm {

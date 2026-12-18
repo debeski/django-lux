@@ -126,19 +126,23 @@ test('every button is readable under the pointer and after a click in every them
     const devtools = await ctx.newCDPSession(page);
     await assertReadable(page, '/accounts/profile/', async () => {
       await page.evaluate(() => {
-        const card = document.createElement('div');
-        card.className = 'glass-card p-3';
         const kinds = ['primary', 'success', 'danger', 'warning', 'info', 'secondary', 'dark'];
-        for (const state of ['hover', 'focus', 'hover focus']) {
-          for (const kind of [...kinds, 'outline-light', ...kinds.map((name) => `outline-${name}`)]) {
-            const button = document.createElement('button');
-            button.className = `btn btn-${kind}`;
-            button.dataset.state = state;
-            button.textContent = `${kind} ${state}`;
-            card.append(button);
+        // On a white card and on the tinted header of a page: a see-through button takes from both.
+        const places = ['glass-card p-3', 'dlux-ribbon-header dlux-ribbon-layout-default dlux-ribbon-skin-accent'];
+        document.body.replaceChildren(...places.map((place) => {
+          const card = document.createElement('div');
+          card.className = place;
+          for (const state of ['hover', 'focus', 'hover focus']) {
+            for (const kind of [...kinds, 'outline-light', ...kinds.map((name) => `outline-${name}`)]) {
+              const button = document.createElement('button');
+              button.className = `btn btn-${kind}`;
+              button.dataset.state = state;
+              button.textContent = `${kind} ${state} ${place.split(' ')[0]}`;
+              card.append(button);
+            }
           }
-        }
-        document.body.replaceChildren(card);
+          return card;
+        }));
       });
       await devtools.send('DOM.enable');
       await devtools.send('CSS.enable');

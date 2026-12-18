@@ -49,7 +49,7 @@
                     <input class="form-check-input dlux-settings-toggle-field__input" type="checkbox" role="switch"
                            id="dlux-log-{{ section.key }}-m-{{ forloop.counter }}" data-log-model-enabled>
                     <label class="form-check-label fw-semibold" for="dlux-log-{{ section.key }}-m-{{ forloop.counter }}">
-                      {{ item.label }}{% if item.label != item.key %}<span class="dlux-log-model-key text-muted small fw-normal">{{ item.key }}</span>{% endif %}
+                      <bdi>{{ item.label }}</bdi>{% if item.label != item.key %}<span class="dlux-log-model-key text-muted small fw-normal">{{ item.key }}</span>{% endif %}
                     </label>
                   </div>
                   {% for act in item.display_actions %}
