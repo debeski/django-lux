@@ -101,6 +101,12 @@ that include it; remove the include. Removed in v2.0.
 
 Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh update self`, and a plain `./start.sh update` now refreshes the deployer before the stack. `self update` stays as a deprecated alias that prints a pointer to `update self`. DjangoLux keeps showing `./start.sh self update` to stacks whose Composer is too old for an operation (`dlux.updater.ops`, `dlux.relay`, `dlux_relay`, `dlux_ops_composer_behind_host`), because those stacks' wrappers and Composer do not know `update self`. Remove the alias, and switch that guidance to `update self`, only once DjangoLux's Composer floor is at least 1.9.1 and wrapper 5 has been out through one stable cycle; target v2.0.
 
+### The `updater` extra
+
+`django-lux[updater]` installs nothing: Composer verifies every release in its own
+image. Generated projects pin `django-lux[ocr,pdf]`. Drop `updater` from a project's
+requirements; the empty extra is removed in **v1.21.0**.
+
 ### Archive form class names
 
 The document-form and form-card classes kept the names they had in `project-archive`. Their

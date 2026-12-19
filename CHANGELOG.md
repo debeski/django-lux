@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **OCR Reads Document Types Added Later**: Saving the OCR options with every model selected stored today's list, so a model registered afterwards was left out of automatic and background OCR. It now stores "all" (`automatic_models: null`). A full list from an older save becomes "all" at the next save of that step.
+- **Fewer Packages To Install**: `babel` is no longer required; DjangoLux never imported it. A project that imports `babel` adds it to its own requirements. The `updater` extra is empty (Composer verifies releases), new projects pin `django-lux[ocr,pdf]`, and the extra is removed in 1.21.0.
+- **Release Check For Dependencies**: `python -m dlux.updater.release_check` refuses an inline release that adds or tightens a requirement, or raises `requires-python`, since the base tag. Removed and loosened ones pass.
+
 ## v1.18.10
 
 - **Stable 1.18.10, Project Models With Their Own `scope` Field**: Promote the published and accepted 1.18.10b1. A signed-in user can save and delete a record whose `scope` is not a `dlux.Scope`, and the activity log records it; before, the page failed with a 500. Notifications, section forms, inline adds, the report backfill, file history and OCR rows no longer take such a field for a DjangoLux scope. Real scopes work as before. Includes the fixes of 1.18.9 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.7. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.

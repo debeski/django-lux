@@ -129,7 +129,7 @@ pip install "django-lux[pdf,ocr]"
 | `pdf` | `pypdf`, for the [PDF toolkit](https://github.com/debeski/django-lux/blob/main/docs/pdf-toolkit.md)'s server-side assembly. |
 | `ocr` | The engine of the optional `ocr` service, pinned exactly. It needs Python 3.14 or earlier, because `onnxruntime` publishes no Python 3.15 wheels; generated project images build on `python:3.14-slim`. See [OCR](https://github.com/debeski/django-lux/blob/main/docs/ocr.md). |
 | `sso` | `django-lux-sso`, the OIDC provider plugin. The client SDK is the separate `django-lux-sso-client` package. See [SSO](https://github.com/debeski/django-lux/blob/main/docs/sso.md). |
-| `updater` | `pypi-attestations`. Generated projects install it with `ocr`; DjangoLux does not import it, because Composer downloads, attests and stages every release. |
+| `updater` | Nothing. Composer downloads, verifies and stages every release, so projects can drop it from their requirements. |
 
 ## Deployment with Composer
 

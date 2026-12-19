@@ -23,12 +23,6 @@ If your change touches optional SSO behavior, install the optional dependency se
 python -m pip install -e ".[sso]"
 ```
 
-Updater/provenance work also needs the updater extra:
-
-```bash
-python -m pip install -e ".[updater]"
-```
-
 PDF toolkit and OCR work need their extras as well:
 
 ```bash

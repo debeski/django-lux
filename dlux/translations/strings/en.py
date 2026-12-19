@@ -3022,7 +3022,7 @@ STRINGS = {
     'form_sys_ocr_background_batch_size': 'Files queued per background scan',
     'form_sys_ocr_background_queue_limit': 'Pause catch-up at this many active files',
     'form_sys_ocr_automatic_models': 'Models included in automatic OCR',
-    'help_sys_ocr_automatic_models': 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available.',
+    'help_sys_ocr_automatic_models': 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available. With every model selected, models added later are included too.',
     'help_sys_ocr_background_enabled': 'Catch up on older files that have no OCR result. Finished and failed files are skipped; manual reads take priority.',
     'ocr_automatic_model_excluded': 'Automatic OCR is disabled for this model.',
     'ocr_background_state_idle': 'Idle',

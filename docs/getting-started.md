@@ -11,7 +11,6 @@ Use this page when adding `django-lux` to a host Django project for the first ti
 - `django-tables2`
 - `django-filter`
 - `pillow`
-- `babel`
 - `psutil`
 - `pyotp`
 - `qrcode`

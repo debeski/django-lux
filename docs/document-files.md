@@ -9,7 +9,7 @@ views, templates or history code. The design decisions are in
 
 Every save of a document file reads and rewrites the PDF with `pypdf`, so the
 project installs the `pdf` extra (`django-lux[pdf]`; generated projects pin
-`django-lux[updater,ocr,pdf]`). While a document file is registered and `pypdf`
+`django-lux[ocr,pdf]`). While a document file is registered and `pypdf`
 is missing, system check `dlux.W103` names the registered fields.
 
 ## 1. One call
