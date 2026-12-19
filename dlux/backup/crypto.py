@@ -38,6 +38,11 @@ ENCRYPTION_MODES = (ENCRYPTION_PASSPHRASE, ENCRYPTION_SERVER_KEY, ENCRYPTION_NON
 SCHEME_NONE = "none"
 
 
+# Which server key locks a backup, as its header names it.
+KEY_SOURCE_SECRET_KEY = "django-secret-key"
+KEY_SOURCE_DLUX_KEY = "dlux-key"
+
+
 BACKUP_KIND = "dlux-system-backup"
 # Increments carry their own kind on purpose: DjangoLux before 1.11.0b4 checks
 # the header kind and refuses anything else, where it would otherwise restore an
@@ -69,7 +74,16 @@ def _derive_backup_key(salt_hex, *, encryption=None, passphrase=None):
     if kdf == "sha256-salt-seed":
         return hashlib.sha256(salt + _django_secret_key_seed().encode("utf-8")).digest()
 
-    if key_source == "passphrase":
+    if key_source == KEY_SOURCE_DLUX_KEY:
+        from ..sealing import deployment_key
+
+        seed = deployment_key()
+        if not seed:
+            raise BackupError(
+                "sysrestore_error_dlux_key_missing",
+                "This backup is locked with DLUX_KEY, and this deployment has none",
+            )
+    elif key_source == "passphrase":
         seed = _clean_passphrase(passphrase)
         if not seed:
             raise BackupError("sysrestore_error_passphrase_required", "Backup passphrase is required")
@@ -131,6 +145,12 @@ def _decrypt_stream(src, dest, salt_hex, *, encryption, passphrase=None, on_chun
             on_chunk(consumed)
 
 
+def server_key_source():
+    from ..sealing import locks_with_deployment_key
+
+    return KEY_SOURCE_DLUX_KEY if locks_with_deployment_key() else KEY_SOURCE_SECRET_KEY
+
+
 def _encryption_block(*, passphrase=None, encrypt=True):
     if not encrypt:
         return {"scheme": SCHEME_NONE, "key_source": "none", "passphrase_required": False}
@@ -140,7 +160,7 @@ def _encryption_block(*, passphrase=None, encrypt=True):
         "kdf": "pbkdf2-sha256",
         "salt": secrets.token_bytes(16).hex(),
         "iterations": _PASSWORD_KDF_ITERATIONS,
-        "key_source": "passphrase" if has_passphrase else "django-secret-key",
+        "key_source": "passphrase" if has_passphrase else server_key_source(),
         "passphrase_required": has_passphrase,
     }
 

@@ -102,10 +102,10 @@ Configuration lives in `SystemSettings.extra_config['weather']`; project-owned
 and normalization live in `dlux/system/weather.py`. Read runtime configuration
 through `dlux.weather.get_weather_config()` (server-side only).
 
-The key is encrypted with a key derived from Django's `SECRET_KEY`, never filled
-back into the form, and excluded from portable settings export/import. Leave its
-field blank to retain it. Enter it again after rotating `SECRET_KEY` or importing
-settings into a new deployment. Imports retain an existing destination key.
+The key is stored encrypted ([The deployment key](deployment-configuration.md#the-deployment-key)),
+never filled back into the form, and excluded from portable settings export/import.
+Leave its field blank to retain it. Enter it again after importing settings into a new
+deployment. Imports retain an existing destination key.
 
 **The calls to OpenWeather are made by the Composer agent.** In a Dlux-generated
 stack neither `web` nor `worker` can reach the internet: only the Composer agent

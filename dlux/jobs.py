@@ -172,7 +172,8 @@ def dlux_state_tick():
         )
         from .updater.service import (
             UpdateService, queue_channel_switch_check, reconcile_channel_policy,
-            reconcile_check_policy, reconcile_state_if_due, record_worker_volume_report,
+            reconcile_check_policy, reconcile_secrets_key, reconcile_state_if_due,
+            record_worker_volume_report,
             tick_ops_run,
         )
 
@@ -199,6 +200,10 @@ def dlux_state_tick():
             pass
         try:
             reconcile_check_policy(service)
+        except (UpdaterError, OSError):
+            pass
+        try:
+            reconcile_secrets_key(service)
         except (UpdaterError, OSError):
             pass
         consume_agent_requests(service)

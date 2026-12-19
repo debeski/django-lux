@@ -5,6 +5,22 @@ from . import __version__
 from .scaffold import ScaffoldError, create_app, create_project
 
 
+def show_deployment_key(project_root, stream=None):
+    """Show the new DLUX_KEY once, at a terminal only: a log or a pipe must not keep it."""
+    out = stream or sys.stdout
+    if not out.isatty():
+        return
+    for line in (project_root / ".secrets" / ".env").read_text(encoding="utf-8").splitlines():
+        if line.startswith("DLUX_KEY="):
+            print(
+                "\nDLUX_KEY, shown once:\n\n"
+                f"    {line.partition('=')[2]}\n\n"
+                "Save it somewhere safe. It opens this project's stored secrets and its server-key "
+                "backups;\nwithout it a backup cannot be restored on another server.",
+                file=out,
+            )
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="dlux",
@@ -69,6 +85,7 @@ def main(argv=None):
                 interactive=False if args.no_input else None,
             )
             print(f"Created project scaffold at {project_root}")
+            show_deployment_key(project_root)
         elif args.command == "startapp":
             app_root = create_app(
                 app_name=args.app_name,

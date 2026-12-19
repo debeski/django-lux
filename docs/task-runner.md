@@ -198,7 +198,7 @@ entry.
 | `id` | 32-hex id (the `django.tasks` result id). |
 | `task_name`, `queue_name` | What to run and where. |
 | `args`, `kwargs` | JSON arguments; empty for a sensitive task. |
-| `sealed_arguments` | Fernet token (key from `SECRET_KEY`) holding a sensitive task's arguments; cleared when the run finishes. |
+| `sealed_arguments` | Fernet token ([deployment key](deployment-configuration.md#the-deployment-key)) holding a sensitive task's arguments; cleared when the run finishes. |
 | `priority`, `run_after` | Claim order and earliest start. |
 | `status` | `READY`, `RUNNING`, `SUCCESSFUL`, `FAILED` (Django's `TaskResultStatus` values). |
 | `last_status` | Outcome of the latest attempt or tick (a schedule row is READY between ticks). |
@@ -285,7 +285,7 @@ newer outcome; its late result is logged and dropped.
 | `Retry` past `max_retries` | `FAILED` | `READY` at the next slot, `last_status = FAILED` |
 | Task raises anything else | `FAILED` with traceback (no automatic retries) | `READY` at the next slot, `last_status = FAILED` |
 | Unknown task name | `FAILED` (`dlux.taskrunner.UnknownTask`) | same, re-armed |
-| Sealed arguments unreadable (changed `SECRET_KEY`) | `FAILED` | n/a |
+| Sealed arguments unreadable (a changed key) | `FAILED` | n/a |
 | Worker dies mid-run, task `requeue_lost` | Back to `READY` (due now), up to `max_recoveries` (3), then `FAILED` | `READY`, due now |
 | Worker dies mid-run, other tasks | `FAILED` (`dlux.taskrunner.WorkerLost`), then the task's `on_lost` is called | `READY`, due now |
 
@@ -337,7 +337,7 @@ running side by side re-sync the rows each time one of them starts.
 - **Arguments at rest.** A database queue would keep backup and restore
   passphrases, and mail with its 2FA codes and reset links, on disk. Tasks declared
   `sensitive=True` (`build_system_backup`, `restore_system_backup`, `send_mail`)
-  store their arguments only as a Fernet token derived from `SECRET_KEY` and clear it when
+  store their arguments only as a Fernet token and clear it when
   the run ends, including on failure. The queue tables are never in a system
   backup.
 - **What a row can run.** A worker resolves a task name only to a registered

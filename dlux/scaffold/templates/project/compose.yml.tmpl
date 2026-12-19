@@ -103,6 +103,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
       DJANGO_SETTINGS_MODULE: "{{ config_package }}.settings"
       SMTP_RELAY_LISTEN_HOST: "0.0.0.0"
       SMTP_RELAY_LISTEN_PORT: "1025"
@@ -232,6 +233,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=5).read()"]
@@ -302,6 +304,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "manage.py", "dlux_worker", "--check"]

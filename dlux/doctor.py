@@ -1198,6 +1198,41 @@ def _check_secret_key(ctx):
     return ok(f'SECRET_KEY is set ({len(key)} characters).')
 
 
+@check('security.dlux_key', 'security', 'DLUX_KEY locks the stored secrets')
+def _check_dlux_key(ctx):
+    from . import sealing
+
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    key = sealing.deployment_key()
+    recorded = sealing.recorded_key()
+    restore = (
+        'Put the DLUX_KEY this deployment had back in .secrets/.env and run ./start.sh. A new key does not open them.'
+    )
+    if not key:
+        if recorded:
+            return fail('The stored secrets are locked with DLUX_KEY, and it is not set.', restore)
+        return warn(
+            'DLUX_KEY is not set, so stored secrets are locked with SECRET_KEY and are lost when it changes.',
+            'Run ./start.sh check --fix at a terminal on the server: it creates one and shows it once.',
+        )
+    if recorded and recorded != sealing.fingerprint(key):
+        return fail('DLUX_KEY is not the key the stored secrets were locked with.', restore)
+    if len(key) < sealing.MIN_LENGTH:
+        return warn(f'DLUX_KEY is only {len(key)} characters; use at least {sealing.MIN_LENGTH} random ones.')
+    if key == str(getattr(settings, 'SECRET_KEY', '') or ''):
+        return warn('DLUX_KEY is the same as SECRET_KEY.', 'Give DLUX_KEY a value of its own in .secrets/.env.')
+    old_names = [name for name in sealing.DEPRECATED_ENV_KEYS if os.getenv(name) or getattr(settings, name, '')]
+    if recorded and old_names:
+        return warn(
+            f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} still set; DLUX_KEY replaces it.',
+            'Remove it once "manage.py dlux_key" lists no secret on an earlier key. Read until DjangoLux 1.21.0.',
+        )
+    if not recorded:
+        return ok('DLUX_KEY is set. Stored secrets keep the earlier key until "manage.py dlux_key relock" runs.')
+    return ok('DLUX_KEY locks the stored secrets.')
+
+
 @check('security.allowed_hosts', 'security', 'ALLOWED_HOSTS is restrictive')
 def _check_allowed_hosts(ctx):
     hosts = list(getattr(settings, 'ALLOWED_HOSTS', []) or [])

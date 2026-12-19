@@ -143,6 +143,6 @@ right first and change the password second.
 | What the user sees | Likely cause |
 | --- | --- |
 | No button | Provider switched off, a field missing, or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
-| "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (a changed `SECRET_KEY`): re-enter it. |
+| "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (its [key](deployment-configuration.md#the-deployment-key) changed): re-enter it. |
 | "This sign-in link is no longer valid." | The callback came from another browser, took over ten minutes, or was replayed. |
 | Provider error page before coming back | The redirect URI registered with the provider does not match the site's address exactly. |

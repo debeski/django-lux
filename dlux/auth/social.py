@@ -31,6 +31,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils.crypto import constant_time_compare
 
+from ..sealing import SIGNIN, Unreadable, seal, unseal
 from ..system.signin import normalize_signin_config
 
 logger = logging.getLogger('dlux')
@@ -103,23 +104,14 @@ class SocialSigninError(Exception):
 
 # --- configuration -----------------------------------------------------------
 
-def _fernet():
-    from cryptography.fernet import Fernet
-
-    digest = hashlib.sha256(('dlux-signin:' + settings.SECRET_KEY).encode()).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
-
 def encrypt_secret(value):
-    return _fernet().encrypt(str(value).encode()).decode() if value else ''
+    return seal(SIGNIN, value) if value else ''
 
 
 def decrypt_secret(value):
-    from cryptography.fernet import InvalidToken
-
     try:
-        return _fernet().decrypt(str(value or '').encode()).decode()
-    except (InvalidToken, ValueError, UnicodeError):
+        return unseal(SIGNIN, value)
+    except Unreadable:
         return ''
 
 

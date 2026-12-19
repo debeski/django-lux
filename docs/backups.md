@@ -39,11 +39,12 @@ Each backup makes three choices on the create form:
 | --- | --- |
 | **Scope** | **Full**: database rows plus every stored file a `FileField` references. **Quick**: data only, no media. |
 | **Include system data** | On by default. Off writes a [portable backup](#portable-backups) of project data only. |
-| **Encryption** | **Server key** (default): a key derived from Django `SECRET_KEY`. **Passphrase**: a one-off passphrase, see [Passphrases](#passphrases). **None**: an unencrypted file. |
+| **Encryption** | **Server key** (default): a key derived from the deployment's `DLUX_KEY`, or from Django `SECRET_KEY` until [`dlux_key relock`](deployment-configuration.md#the-deployment-key) has run. **Passphrase**: a one-off passphrase, see [Passphrases](#passphrases). **None**: an unencrypted file. |
 
 An unencrypted file exposes all data, regular users' password hashes included, to
 whoever holds it. The page warns before you choose **None**. A server-key backup
-opens only where the same `SECRET_KEY` is set.
+opens only where the same key is set; its header says which one it needs
+(`dlux-key` or `django-secret-key`), never the key itself.
 
 ### Portable backups
 
@@ -317,7 +318,8 @@ queue row and clears when the run ends, or of the inline call.
   passphrase cannot be recovered.
 
 The file key is derived with PBKDF2-SHA256 (390,000 iterations, random 16-byte salt)
-from the passphrase, or from Django `SECRET_KEY` for a server-key backup.
+from the passphrase, or from `DLUX_KEY` or Django `SECRET_KEY` for a server-key
+backup, as its header names it.
 
 ## Restore
 

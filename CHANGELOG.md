@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.
+- **`manage.py dlux_key`**: secrets keep the earlier key until an operator runs `dlux_key relock`, because DjangoLux before 1.19 cannot open anything locked with `DLUX_KEY`; `dlux_key revert` brings them back before such a rollback, which is refused until then. `relock` needs an image built with 1.19, since the mail relay runs the image's DjangoLux. `--old-key` opens secrets saved under a key the deployment no longer has.
+- **`dlux.sealing`**: the one module that locks and opens stored secrets. A project that stores its own with DjangoLux's helpers names the column with `register_sealed_field()`. The private helpers `_email_fernet`, `_email_secret_seed`, `_totp_fernet` and `_totp_secret_seed` are gone from `dlux.utils`.
+- **Doctor And Migration**: new check `security.dlux_key`. Migration `0035_deployment_key` adds one column to the updater's state row; additive, safe to roll back.
+
 ## v1.18.10
 
 - **Stable 1.18.10, Project Models With Their Own `scope` Field**: Promote the published and accepted 1.18.10b1. A signed-in user can save and delete a record whose `scope` is not a `dlux.Scope`, and the activity log records it; before, the page failed with a 500. Notifications, section forms, inline adds, the report backfill, file history and OCR rows no longer take such a field for a DjangoLux scope. Real scopes work as before. Includes the fixes of 1.18.9 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.7. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.

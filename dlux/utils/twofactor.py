@@ -2,10 +2,7 @@
 
 Split from the original ``dlux/utils.py`` (kept intact, inert).
 """
-import base64
-import hashlib
 import json
-import os
 import re
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
@@ -15,7 +12,6 @@ from pathlib import Path
 import unicodedata
 from django import forms
 from django.apps import apps
-from django.conf import settings
 from django.contrib.messages import constants as messages
 from django.db import models as dj_models
 from django.db.models import ManyToManyRel, Q
@@ -47,6 +43,7 @@ from ..system.constants import (
     TITLEBAR_SURFACE_VALUES,
 )
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
+from ..sealing import TOTP, seal, unseal
 from ..themes import is_valid_theme, normalize_allowed_themes
 from ..translations import get_current_language_code, get_strings
 # try-except for django_filters as it might not be installed (though likely is)
@@ -59,23 +56,6 @@ TOTP_SECRET_PREFIX = 'fernet$'
 
 _UNSET = object()
 
-# Two-Factor Secrets - Helper derives the encryption seed for TOTP secrets.
-def _totp_secret_seed():
-    configured_key = (
-        os.getenv('DLUX_TOTP_SECRET_KEY')
-        or os.getenv('DLUX_SECRET_KEY')
-        or getattr(settings, 'DLUX_TOTP_SECRET_KEY', '')
-        or getattr(settings, 'SECRET_KEY', '')
-    )
-    return str(configured_key or 'dlux-totp-secret-dev-key')
-
-# Two-Factor Secrets - Helper builds the Fernet instance for TOTP secret encryption.
-def _totp_fernet():
-    from cryptography.fernet import Fernet
-
-    digest = hashlib.sha256(_totp_secret_seed().encode('utf-8')).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
 # Two-Factor Secrets - Function detects encrypted TOTP payload markers.
 def is_encrypted_totp_secret(value):
     return isinstance(value, str) and value.startswith(TOTP_SECRET_PREFIX)
@@ -87,8 +67,7 @@ def encrypt_totp_secret(raw_secret):
         return ''
     if is_encrypted_totp_secret(raw_secret):
         return raw_secret
-    encrypted = _totp_fernet().encrypt(raw_secret.encode('utf-8')).decode('utf-8')
-    return f'{TOTP_SECRET_PREFIX}{encrypted}'
+    return f'{TOTP_SECRET_PREFIX}{seal(TOTP, raw_secret)}'
 
 # Two-Factor Secrets - Function decrypts TOTP secrets and tolerates legacy plaintext.
 def decrypt_totp_secret(stored_secret):
@@ -99,7 +78,7 @@ def decrypt_totp_secret(stored_secret):
         return stored_secret
     encrypted = stored_secret[len(TOTP_SECRET_PREFIX):]
     try:
-        return _totp_fernet().decrypt(encrypted.encode('utf-8')).decode('utf-8')
+        return unseal(TOTP, encrypted)
     except Exception:
         return ''
 

@@ -27,6 +27,7 @@ const UPDATER = `
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
      data-label-check-no-answer="Composer has not finished the update check yet."
      data-label-last-check="Last check" data-label-image-local="Local build: not compared with the registry"
+     data-label-rollback-key-revert="revert the key first" data-label-rollback-schema-warning="code only"
      data-label-baked-dlux="baked dlux" data-note-baked-dlux="DjangoLux version baked into this image">
   <div class="dlux-upd-row">
     <button type="button" class="dlux-upd-ic" title="Check for updates" aria-label="Check for updates" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
@@ -49,7 +50,7 @@ const UPDATER = `
   <h5 data-dlux-update-modal-title></h5>
   <div data-dlux-update-review-panel>
     <span data-dlux-update-target></span><span data-dlux-update-baked hidden></span>
-    <div data-dlux-update-summary></div><div data-dlux-update-compatibility></div><div data-dlux-update-maintenance></div>
+    <div data-dlux-update-summary></div><div data-dlux-update-compatibility></div><div data-dlux-update-schema-note class="d-none"></div><div data-dlux-update-maintenance></div>
     <input type="password" name="current_password">
   </div>
   <div data-dlux-update-progress-panel hidden>
@@ -447,6 +448,24 @@ describe('the installed release and the rollback target show their own notes', (
     assert.deepEqual(ends, [{ text: 'DjangoLux 1.10.0.', after: true }, { text: 'Rows, not buttons.', after: true }]);
     await closePage();
   });
+
+  for (const [needsRevert, note, tone] of [[true, 'revert the key first', 'alert-danger'], [false, 'code only', 'alert-warning']]) {
+    test(`a rollback below 1.19 ${needsRevert ? 'says what to run first' : 'is offered'} when its secrets ${needsRevert ? 'need' : 'do not need'} the earlier key`, async () => {
+      const errors = await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
+        active_version: '1.19.0', previous_version: '1.18.10', last_checked_at: '2026-09-30T10:00:00Z',
+        rollback_blocked_by: '', rollback_schema_warning: true, rollback_needs_key_revert: needsRevert,
+      }) });
+      await page.locator('[data-dlux-update-rollback]').click();
+      const seen = await page.evaluate(() => {
+        const el = document.querySelector('[data-dlux-update-schema-note]');
+        return { text: el.textContent, shown: !el.classList.contains('d-none'), classes: el.className };
+      });
+      assert.deepEqual([seen.text, seen.shown, seen.classes.includes(tone)], [note, true, true]);
+      assert.equal(await page.locator('[data-dlux-update-submit]').isDisabled(), needsRevert);
+      assert.deepEqual(errors, []);
+      await closePage();
+    });
+  }
 
   test('the rollback review lists what the release it brings back contains', async () => {
     await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({

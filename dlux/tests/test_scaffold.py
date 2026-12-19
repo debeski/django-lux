@@ -161,6 +161,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(len(env_keys), len(set(env_keys)))
             expected_env_keys = {
                 "DJANGO_SECRET_KEY",
+                "DLUX_KEY",
                 "WEB_IMAGE",
                 "POSTGRES_USER",
                 "POSTGRES_PASSWORD",

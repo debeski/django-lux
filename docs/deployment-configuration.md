@@ -198,9 +198,10 @@ requires a process restart.
 
 | Setting | Source | Type / default | Purpose |
 |---|---|---|---|
-| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Dedicated encryption seed for stored TOTP secrets. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Dedicated encryption seed for database-stored SMTP passwords. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_SECRET_KEY` | Environment only | secret string | Optional shared fallback encryption seed for TOTP and stored email secrets. Prefer the two dedicated keys when independent rotation is required. |
+| `DLUX_KEY` | Environment, then Django setting | secret string, at least 32 random characters | Locks every secret DjangoLux stores and the server-key backups (see [The deployment key](#the-deployment-key)). New projects get one; `./start.sh check --fix` creates one for an existing stack. |
+| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks stored TOTP secrets until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
+| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks the stored SMTP password until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
+| `DLUX_SECRET_KEY` | Environment only | secret string | Deprecated: use `DLUX_KEY`. Shared fallback of the two names above. |
 | `DLUX_SMTP_RELAY_HOST` | Django setting | string, `smtp-relay` | Internal SMTP relay host used by DjangoLux when relay transport is selected. |
 | `DLUX_SMTP_RELAY_PORT` | Django setting | integer, `1025` | Internal SMTP relay port used by DjangoLux when relay transport is selected. |
 
@@ -303,6 +304,51 @@ DjangoLux update reaches web and the worker but not the relay. The relay's greet
 `cert-check`, the Email step says the certificate is not checked and asks for a
 project image built on 1.16.2 or later, and Composer's `check` warns
 (`relay-version`).
+
+### The deployment key
+
+`DLUX_KEY` locks what DjangoLux stores encrypted: two-factor secrets, the mail
+password, the weather key, the Google and Apple sign-in secrets, the arguments of
+sensitive tasks, and backups made with the server key. `SECRET_KEY` keeps Django's own
+uses (sessions, CSRF, signed links, the rate limiter), so it can be changed without
+losing a stored secret. `web`, `worker` and `smtp-relay` read the key from
+`.secrets/.env` through `compose.yml`.
+
+**Keep a copy of the key outside the server.** Without it the stored secrets and the
+server-key backups cannot be opened, and a new key does not open them.
+
+A new project has its key from the start, but its secrets move to it only when an
+operator says so, because DjangoLux before 1.19 cannot open anything locked with it.
+Until then everything keeps the earlier key (`SECRET_KEY`, or a deprecated name
+above), and a rollback loses nothing:
+
+```bash
+./start.sh run -m web dlux_key          # which key locks what; changes nothing
+./start.sh run -m web dlux_key relock   # lock everything with DLUX_KEY
+./start.sh run -m web dlux_key revert   # back to the earlier key
+```
+
+- `relock` needs a `DLUX_KEY` of at least 32 characters that differs from
+  `DJANGO_SECRET_KEY`, and an application image built with DjangoLux 1.19 or later:
+  the mail relay runs the image's DjangoLux.
+- Both commands change everything or nothing. A secret no key opens is named and left
+  as it is. If it was saved under a key the deployment no longer has, add `--old-key`:
+  the command asks for that key, uses it once and stores it nowhere.
+- Backups are files and are not rewritten. One made before `relock` still needs the
+  `SECRET_KEY` of that time, so take a new backup before changing that key.
+- After `relock`, a rollback to a release before 1.19 is refused until `revert` has
+  run. Backups made in between open only in DjangoLux 1.19 or later.
+- The doctor (`security.dlux_key`) reports a missing, changed or short key.
+
+Project code that stores a secret with `encrypt_email_secret()` or
+`encrypt_totp_secret()` names the column once, in its `AppConfig.ready()`, so that both
+commands move it too:
+
+```python
+from dlux.sealing import register_sealed_field
+
+register_sealed_field("accounts.Mailbox", "password", purpose="email")
+```
 
 ## API Diagnostics
 

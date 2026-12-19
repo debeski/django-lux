@@ -867,6 +867,11 @@ than failing the operation.
 
 ## Recovery and rollback
 
+While the stored secrets are locked with `DLUX_KEY`, a rollback to a release before
+1.19 is refused, on the card and by Composer, because that release could not open them.
+Run `./start.sh run -m web dlux_key revert` first
+([The deployment key](deployment-configuration.md#the-deployment-key)).
+
 Rollback selects the prior code and static release; it does not reverse
 migrations or restore database data. Reconcile falls back to the baked package
 when an active runtime release is missing, corrupt, or not newer than the image's.

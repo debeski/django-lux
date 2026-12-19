@@ -215,6 +215,10 @@ dependency is gone.
   is the basename `release.yml`. `web` and `worker` never fetch a wheel.
 - The active pointer is an atomic JSON file; version strings and release paths
   are normalized and constrained below the persistent runtime root.
+- Stored secrets are locked in one module, `dlux.sealing`, with a separate key per
+  purpose derived from `DLUX_KEY`; a test refuses a second place. Keys are typed or
+  read from the environment, never taken from a command line, printed or logged, and
+  only a one-way fingerprint is stored.
 - The direct web version probe is authenticated with an HMAC derived from the
   deployment `SECRET_KEY`; external requests without the updater probe fail as
   not found.
