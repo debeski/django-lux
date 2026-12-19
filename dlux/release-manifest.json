@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.18.9b5",
+  "version": "1.18.9",
   "display": {
     "summary": "Pages with long lists, such as Users and the Activity log, open faster. Dark themes no longer show white buttons and badges: Close, Cancel, the small badges and the arrows of Titlebar action order follow the theme. Buttons stay readable under the pointer in every theme. The Updates card says when a check has not finished instead of \"up to date\", and shows the result, or a new version, by itself. The activity log, the user details, the profile and the reports name every action in your language, and so do the Logging settings.",
     "highlights": [
@@ -12,7 +12,7 @@
       "Activity log, user details, profile and reports: every action and name reads in your language.",
       "System Settings: the security events in Logging and the Nested tabs choices are translated."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.9b5"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.9"
   },
   "requires": {
     "updater_schema": ">=1",

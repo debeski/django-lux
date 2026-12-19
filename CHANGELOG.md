@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.18.9
+
+- **Stable 1.18.9, Dark Themes, Update Check And Faster Lists**: Promote the published and accepted 1.18.9b5. Dark themes have no white buttons and badges left, Close and Cancel included, in project pages that use `btn-secondary` and `text-bg-light` too, and buttons stay readable under the pointer in every theme. An update check that Composer has not finished no longer says "up to date", and the Updates card follows late answers and Composer's own schedule. Every action and name in the activity log reads in the reader's language. Pages with long lists build the string table once instead of once per label. Includes the fixes of 1.18.8 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.6, which stops update checks from filling the disk of `composer-agent`. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.18.9b5
 
 - **Faster Pages With Long Lists**: `get_strings()` merged the whole table of 3,057 texts again on every call, 557 times on a Users page of 100 rows. DjangoLux builds it once per request and language. In Arabic that page takes 71 ms instead of 107, the activity log 53 instead of 76 and the backup page 21 instead of 32; in English the first two are 13 to 15% faster. A long list no longer builds more tables than a short one.
