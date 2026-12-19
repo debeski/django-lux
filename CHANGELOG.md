@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Image-Only Update Policies**: `DLUX_UPDATE_POLICY` also takes a comma list of the paths it allows (`inline`, `image`, `composer`), so `image` and `image,composer` limit a deployment to the images its developer builds; before, DjangoLux read every list as `none`. When the application and the resident Composer read different values, only what both allow runs (`dlux.updater.policy.intersect()`). The Updates card says which updates are off and where they come from, and `updater.update_policy` in the doctor names a resident Composer older than 1.12.0b2, which reads a list as `none`. Same rules and test cases as `composer/update_policy.py`. No migrations.
+
 ## v1.18.10
 
 - **Stable 1.18.10, Project Models With Their Own `scope` Field**: Promote the published and accepted 1.18.10b1. A signed-in user can save and delete a record whose `scope` is not a `dlux.Scope`, and the activity log records it; before, the page failed with a 500. Notifications, section forms, inline adds, the report backfill, file history and OCR rows no longer take such a field for a DjangoLux scope. Real scopes work as before. Includes the fixes of 1.18.9 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.7. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.

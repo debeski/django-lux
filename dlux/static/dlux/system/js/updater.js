@@ -707,7 +707,15 @@
             const lines = [];
             if (policy.configured_valid === false) lines.push(data.labelPolicyInvalid);
             if (policy.policy === 'inline') lines.push(data.labelPolicyInline);
-            if (policy.policy === 'none') lines.push(data.labelPolicyNone);
+            else if (policy.policy === 'none') lines.push(data.labelPolicyNone);
+            else if (policy.policy && policy.policy !== 'all') {
+                lines.push(data.labelPolicyPartial);
+                if (!policy.allows_inline) {
+                    lines.push(policy.allows_image ? data.labelPolicyWithImage : data.labelPolicyNoInline);
+                }
+                if (!policy.allows_image) lines.push(data.labelPolicyNoImage);
+                if (!policy.allows_composer) lines.push(data.labelPolicyNoComposer);
+            }
             if (policy.mismatch) {
                 lines.push(String(data.labelPolicyMismatch || '')
                     .replace('{web}', policy.configured || '')
