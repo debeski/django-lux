@@ -347,7 +347,7 @@ A restore runs on the task worker when one is running, otherwise inline. It:
    emptied. Implicit many-to-many tables are cleared first, and integrity is
    verified before commit.
 4. Restores the media files, replacing any stored file of the same name.
-5. Clears the cache. This signs every user out and resets login lockouts and
+5. Clears the cache and the stored copies of sessions. This signs every user out and resets login lockouts and
    two-factor state: restored accounts may differ from the ones those sessions
    belonged to.
 

@@ -149,9 +149,10 @@ Celery's arguments (`minute`, `hour`, `day_of_week`, `day_of_month`,
 or 7), evaluates in the project's `TIME_ZONE`, and, like Celery, requires day of
 month **and** day of week to match. `options.priority` (or `priority`),
 `options.queue`, `args` and `kwargs` are honoured. `dlux_settings()` adds
-DjangoLux's five entries (`dlux-state-tick` 5 s,
+DjangoLux's six entries (`dlux-state-tick` 5 s,
 `dlux-reap-stalled-backups` 60 s, `dlux-scheduled-system-backup-check` 900 s,
-`dlux-update-check` 3600 s, `dlux-ocr-background` 60 s at priority -9) next to the project's. A bad entry
+`dlux-update-check` 3600 s, `dlux-ocr-background` 60 s and
+`dlux-clear-expired-sessions` 86400 s, both at priority -9) next to the project's. A bad entry
 fails system check `dlux.E102`.
 
 `task` names either a registered `@task` name or the import path of a

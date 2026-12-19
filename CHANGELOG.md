@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Sign-ins Survive Losing Redis**: `dlux.cache_sessions` also writes each session to `django_session`, and reads that copy when the cache no longer has the session. An emptied or restarted Redis signs nobody out. Class path, cache key and cached value are unchanged, so nobody is signed out by the update or by a rollback to 1.18, and no settings change is needed. A Redis that does not answer still gives the 503 page.
+- **Ended Sessions Stay Ended**: signing out, ending a device, ending the other sessions and a system restore delete the copy too. An update from a release without copies clears them when it finishes. Expired copies go once a day (`dlux.tasks.clear_expired_sessions`). No migrations.
+
 ## v1.18.10
 
 - **Stable 1.18.10, Project Models With Their Own `scope` Field**: Promote the published and accepted 1.18.10b1. A signed-in user can save and delete a record whose `scope` is not a `dlux.Scope`, and the activity log records it; before, the page failed with a 500. Notifications, section forms, inline adds, the report backfill, file history and OCR rows no longer take such a field for a DjangoLux scope. Real scopes work as before. Includes the fixes of 1.18.9 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.7. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.

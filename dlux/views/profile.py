@@ -7,7 +7,6 @@ from django.conf import settings
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
-from django.contrib.sessions.models import Session
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -26,7 +25,12 @@ from ..auth.trust import (
     terminate_other_user_sessions,
     trusted_device_for_session,
 )
-from ..auth.session_history import flag_sessions_revoked, hash_session_key, mark_presence_sessions_ended
+from ..auth.session_history import (
+    flag_sessions_revoked,
+    hash_session_key,
+    indexed_session_rows,
+    mark_presence_sessions_ended,
+)
 from ..reports import (
     exclude_log_noise,
     filter_report_eligible_activity,
@@ -149,7 +153,7 @@ def _profile_sessions_for_user(user, current_session_key=None, current_session_d
     }
     database_expiry = {
         session.session_key: session.expire_date
-        for session in Session.objects.filter(expire_date__gt=now).order_by('-expire_date')
+        for session in indexed_session_rows().order_by('-expire_date')
     }
     candidate_keys = list(database_expiry)
     candidate_keys.extend(key for key in open_presence_keys if key not in database_expiry)

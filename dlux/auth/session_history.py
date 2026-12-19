@@ -85,6 +85,20 @@ def _model(name):
     return apps.get_model('dlux', name)
 
 
+def indexed_session_rows():
+    """Unexpired session rows to look through for a user's sessions.
+
+    None under ``dlux.cache_sessions``: its rows are copies, anonymous visitors'
+    included, and ``UserPresenceSession`` already lists each user's sessions.
+    """
+    from django.contrib.sessions.models import Session
+
+    from ..cache_sessions import engine_in_use
+
+    rows = Session.objects.filter(expire_date__gt=timezone.now())
+    return rows.none() if engine_in_use() else rows
+
+
 def _append_observed(values, value, *, limit=OBSERVED_VALUE_LIMIT):
     observed = list(values or []) if isinstance(values, list) else []
     value = str(value or '').strip()

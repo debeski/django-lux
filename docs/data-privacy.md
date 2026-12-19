@@ -38,6 +38,7 @@ DjangoLux does not do.
 | **Known devices** | `UserKnownDevice` | Per-user device history keyed by a **signed, hashed** first-party device cookie — device label, **IP address list**, **user-agent list**, first/last seen |
 | **Trusted devices (2FA)** | `TrustedDevice` | Hashed device token, session key, device label, **IP address**, **user agent**, expiry (30-day 2FA trust) |
 | **Presence / online status** | `UserPresenceSession` | Per-user last-seen, device label, **IP address list**, **user-agent list** |
+| **Sessions** | Django cache, with a copy in `django_session` | Who is signed in, and the device label data of that session: **IP address**, **user agent**, first/last seen. Visitors who are not signed in get a session only when a page needs one. Deleted at sign-out, and once a day after expiry (`SESSION_COOKIE_AGE`) |
 | **Login lockout** | Django cache (not the DB) | Rolling per-**IP** and per-**username** (normalised) failed-attempt counters and lock keys, a per-account counter for each browser that signed in before (keyed by the hash of its device cookie), and a once-a-day marker for the account's lock notification; all expire on their own |
 | **2FA limits** | Django cache (not the DB) | Per-IP and per-account wrong-code counters and the last accepted TOTP time step per account; expire within minutes |
 | **Public form limits** | Django cache (not the DB) | Per-form POST counters keyed by a `SECRET_KEY`-keyed HMAC of the client address (IPv6: its /64), never the address itself; expire a few seconds after their window ends |
