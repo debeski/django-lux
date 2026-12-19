@@ -13,6 +13,7 @@ its model key or a legacy model name, is skipped, so a second run writes nothing
 from django.apps import apps
 from django.db import models as django_models, transaction
 
+from ..utils.common import has_dlux_scope
 from .eligibility import get_report_eligible_models
 from .queries import _backup_timestamp_field, _iter_queryset_by_pk, report_model_key
 
@@ -72,7 +73,7 @@ def backfill_report_activity(models=None, *, apply=False, batch_size=500):
             results.append({"model": label, "missing": 0, "written": 0, "skipped": "non_integer_pk"})
             continue
         user_field = _user_field(model)
-        has_scope = _has_field(model, "scope")
+        has_scope = has_dlux_scope(model)
         has_number = _has_field(model, "number")
         logged = _created_object_ids(model)
         missing = written = 0

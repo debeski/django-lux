@@ -19,7 +19,7 @@ from .utils import (
     log_audit_event,
     log_user_action,
 )
-from .utils.common import forget_scope_settings
+from .utils.common import forget_scope_settings, get_instance_scope, has_dlux_scope
 from .utils.activity_log import (
     LOG_FORCED_EXCLUDED_MODEL_KEYS,
     LOG_IDENTITY_MODEL_KEY,
@@ -276,7 +276,7 @@ def log_save(sender, instance, created, **kwargs):
 
     # Determine target scope. For an identity entry (User/Profile/satellite) the scope may
     # live on the instance's own `scope` (Profile/satellite) or on the related profile (User).
-    scope = getattr(instance, 'scope', None)
+    scope = get_instance_scope(instance)
     if not scope and is_user_entry:
         profile = getattr(instance, 'profile', None)
         if profile is not None:
@@ -295,7 +295,7 @@ def log_save(sender, instance, created, **kwargs):
         scope=scope,
         category=LOG_IDENTITY_CATEGORY if is_user_entry else None,
     )
-    if hasattr(instance, 'scope') and hasattr(instance, 'created_at'):
+    if has_dlux_scope(sender) and hasattr(instance, 'created_at'):
         try:
             from .notifications import notify_model_event
 
@@ -373,7 +373,7 @@ def log_delete(sender, instance, **kwargs):
     ip = get_client_ip(request)
     user_agent = request.META.get("HTTP_USER_AGENT", "") if request else ""
 
-    scope = getattr(instance, 'scope', None)
+    scope = get_instance_scope(instance)
     activity_log = UserActivityLog.safe_log(
         user=user,
         action=action,
@@ -387,7 +387,7 @@ def log_delete(sender, instance, **kwargs):
         scope=scope,
         category=LOG_IDENTITY_CATEGORY if is_user_entry else None,
     )
-    if hasattr(instance, 'scope') and hasattr(instance, 'created_at'):
+    if has_dlux_scope(sender) and hasattr(instance, 'created_at'):
         try:
             from .notifications import notify_model_event
 

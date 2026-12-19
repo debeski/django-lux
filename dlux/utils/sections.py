@@ -56,7 +56,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
-from .common import get_user_scope, is_scope_enabled
+from .common import get_user_scope, has_dlux_scope, is_scope_enabled
 from .crud import _build_generic_filter_class, _build_generic_table_class
 from .discovery import _import_by_convention, _resolve_model_class, resolve_form_class_for_model
 
@@ -292,12 +292,8 @@ def _get_m2m_through_defaults(model, field_name, request):
     defaults = {}
     if is_scope_enabled():
         scope = get_user_scope(request.user)
-        if scope:
-            try:
-                through._meta.get_field('scope')
-                defaults['scope'] = scope
-            except Exception:
-                pass
+        if scope and has_dlux_scope(through):
+            defaults['scope'] = scope
 
     return defaults or None
 
@@ -341,7 +337,7 @@ def _create_minimal_instance_from_post(model, data, request):
     instance = model(**field_map)
     # created_by auto-populated by ScopedModel.save()
     # Ensure scope is set for scoped models
-    if is_scope_enabled() and hasattr(instance, 'scope'):
+    if is_scope_enabled() and has_dlux_scope(model):
         try:
             user_scope = getattr(getattr(request.user, 'profile', None), 'scope', None)
             if not user_scope and hasattr(request.user, 'scope'):

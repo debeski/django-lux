@@ -118,6 +118,14 @@ Behavior to remember:
 - When `ScopeSettings.auto_create_user_scope` is enabled, new users automatically
   receive their own dedicated scope
 
+A model that does not inherit from `ScopedModel` may use the name `scope` for a field of
+its own, such as a token's `"read"`/`"write"`. Only a relation to `dlux.Scope` is treated
+as the record's scope: anything else is logged with the actor's scope, like a model
+without the field, is never filled in from the user's profile, and does not make the
+model send automatic notifications. The scope filters of sections, reports and the API
+still go by the field's name, so give such a field another name in a model that scoped
+staff list there.
+
 Users that history points at are never hard-deleted. Any reverse relation to the user
 whose `on_delete` is not `CASCADE` (`created_by`, `deleted_by`, activity logs, a
 project's `PROTECT` links) counts as history, and so do Django admin log entries;
