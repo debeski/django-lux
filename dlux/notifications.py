@@ -113,7 +113,9 @@ def _get_user_scope(user):
 def _infer_scope(scope=None, obj=None, user=None):
     if scope is not None:
         return scope
-    obj_scope = getattr(obj, 'scope', None)
+    from .utils.common import get_instance_scope
+
+    obj_scope = get_instance_scope(obj)
     if obj_scope is not None:
         return obj_scope
     return _get_user_scope(user)
@@ -298,18 +300,11 @@ def _scope_allows_recipient(user, scope, obj=None):
         return True
     try:
         from .utils import get_user_scope, is_global_staff, is_scope_enabled
+        from .utils.common import has_dlux_scope
 
         if not is_scope_enabled() or is_global_staff(user):
             return True
-        meta = getattr(obj, '_meta', None)
-        has_scoped_object = False
-        if meta is not None:
-            try:
-                meta.get_field('scope')
-                has_scoped_object = True
-            except Exception:
-                pass
-        if scope is None and not has_scoped_object:
+        if scope is None and not has_dlux_scope(obj):
             return True
         user_scope = get_user_scope(user)
         return getattr(user_scope, 'pk', None) == getattr(scope, 'pk', None)

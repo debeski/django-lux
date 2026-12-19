@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Project Models With Their Own `scope` Field**: saving or deleting a record whose `scope` is not a `dlux.Scope` (a token's `"read"`/`"write"`, a link to a project model) as a signed-in user failed with a 500: `"ActivityLog.scope" must be a "Scope" instance`. Such a record is logged like one without the field. The same check (`has_dlux_scope()`, `get_instance_scope()` and `get_instance_scope_id()` in `dlux.utils.common`) covers the other places that took any `scope` for a DjangoLux one: `notify(obj=...)` lost the stored notification, section forms and inline adds wrote the user's scope over the field, and the report backfill, file history and OCR rows copied the id of an unrelated model. No migrations.
+
 ## v1.18.9
 
 - **Stable 1.18.9, Dark Themes, Update Check And Faster Lists**: Promote the published and accepted 1.18.9b5. Dark themes have no white buttons and badges left, Close and Cancel included, in project pages that use `btn-secondary` and `text-bg-light` too, and buttons stay readable under the pointer in every theme. An update check that Composer has not finished no longer says "up to date", and the Updates card follows late answers and Composer's own schedule. Every action and name in the activity log reads in the reader's language. Pages with long lists build the string table once instead of once per label. Includes the fixes of 1.18.8 and the security fixes of 1.18.4 (GHSA-pgqr-3c66-f3jr): install it soon on a deployment older than that. Pairs with Composer 1.12.6, which stops update checks from filling the disk of `composer-agent`. No migrations; needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.

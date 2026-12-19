@@ -46,6 +46,7 @@ from ..utils import (
     user_matches_permission_token,
     resolve_detail_field_label,
 )
+from ..utils.common import has_dlux_scope
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
 
@@ -1477,7 +1478,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                         # created_by/updated_by auto-populated by ScopedModel.save()
 
                         # Scope forced for non-superusers
-                        if is_scope_enabled() and hasattr(obj, 'scope'):
+                        if is_scope_enabled() and has_dlux_scope(type(obj)):
                             user_scope = getattr(getattr(request.user, 'profile', None), 'scope', None)
                             if user_scope and not request.user.is_superuser:
                                 obj.scope = user_scope

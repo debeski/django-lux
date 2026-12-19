@@ -13,6 +13,7 @@ from io import BytesIO
 
 from django.core.files.base import ContentFile
 
+from ..utils.common import get_instance_scope_id
 from .specs import get_document_file
 
 
@@ -111,16 +112,16 @@ def archive_previous(document, previous_name, *, field_name='pdf_file', user=Non
         content_type=_content_type(document), object_id=document.pk, document_model=document.__class__.__name__,
         field_name=field_name, version_number=next_version_number(document, field_name), action_type=action_type,
         active_name_before=previous_name, active_name_after=active_name_after, page_count=_page_count(data),
-        scope_id=getattr(document, 'scope_id', None),
+        scope_id=get_instance_scope_id(document),
         metadata={'title': str(document)},
     )
     version.archived_file.save(os.path.basename(previous_name), ContentFile(data), save=False)
     if user is not None and getattr(user, 'is_authenticated', False):
         version.created_by = version.updated_by = user
     version.save()
-    if version.scope_id != getattr(document, 'scope_id', None):
+    if version.scope_id != get_instance_scope_id(document):
         # ScopedModel.save() fills an empty scope from the acting user; history follows the document.
-        FileVersion.all_objects.filter(pk=version.pk).update(scope_id=getattr(document, 'scope_id', None))
+        FileVersion.all_objects.filter(pk=version.pk).update(scope_id=get_instance_scope_id(document))
     return version
 
 

@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from ..utils.common import get_instance_scope_id
 from . import RETRY_DELAYS, automatic_model_allowed, config, runnable
 from .client import OCRBusy, OCRRejected, OCRUnavailable, call_service
 
@@ -113,7 +114,7 @@ def schedule(document, field_name='pdf_file', *, source='auto', user=None, force
     ).order_by('-version_number').first()
     keys = {'content_type': content_type, 'object_id': document.pk, 'field_name': field_name, 'file_sha256': digest}
     defaults = {
-        'document_model': document.__class__.__name__, 'scope_id': getattr(document, 'scope_id', None),
+        'document_model': document.__class__.__name__, 'scope_id': get_instance_scope_id(document),
         'file_name': file_field.name, 'file_version': version, 'source': source, 'requested_by': user,
     }
     with transaction.atomic():

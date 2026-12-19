@@ -99,6 +99,28 @@ def is_staff(user):
 def is_superuser(user):
     return user.is_superuser
 
+# Scopes - Function tells a DjangoLux scope from a project field of the same name.
+def has_dlux_scope(model):
+    """Return True when `scope` on this model relates to `dlux.Scope`.
+
+    A project model may own an unrelated `scope` field, such as a token's "read"/"write".
+    """
+    try:
+        field = model._meta.get_field('scope')
+    except (AttributeError, FieldDoesNotExist):
+        return False
+    related = getattr(field, 'related_model', None)
+    return inspect.isclass(related) and issubclass(related, apps.get_model('dlux', 'Scope'))
+
+def get_instance_scope(instance):
+    """Return the instance's `dlux.Scope`, or None when its `scope` is anything else."""
+    scope = getattr(instance, 'scope', None)
+    return scope if isinstance(scope, apps.get_model('dlux', 'Scope')) else None
+
+def get_instance_scope_id(instance):
+    """Return the pk of the instance's `dlux.Scope` without loading it."""
+    return getattr(instance, 'scope_id', None) if has_dlux_scope(type(instance)) else None
+
 # Scopes - Function returns a user scope from profile or direct attribute.
 def get_user_scope(user):
     """Return the user's scope from profile first, then direct attribute."""
@@ -107,6 +129,8 @@ def get_user_scope(user):
     profile = get_user_profile(user)
     if profile and getattr(profile, 'scope', None):
         return profile.scope
+    if isinstance(user, dj_models.Model):
+        return get_instance_scope(user)
     return getattr(user, 'scope', None)
 
 # User Profiles - Function returns a related profile when one exists.
