@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.0b2
 
 - **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.
 - **Optional HTTPS In The Stack's Own Caddy**: `CADDY_HTTPS=on` (public certificates) or `internal` (Caddy's own authority) in `.secrets/.env`, then `./start.sh check --fix`. Off by default, and a stack that leaves it off does not change. With it on, Caddy trusts no forwarded address, so a visitor on a private network cannot choose the one DjangoLux records. Other sites next to the app go in `.proxy/sites/`.
@@ -18,6 +18,7 @@ This file owns the release history for `django-lux`.
 - **Single Downloads No Longer Load Into Memory**: `dlux.fetcher.fetch_file` read a whole file into memory before sending it.
 - **Old Form Class Names Removed**: the `archive-form-*`, `archive-document-form` and `archive-checkbox-field` aliases are gone, as announced in the deprecation countdown. A project that still uses them renames them to `dlux-form-card(s)`, `dlux-document-form` and `dlux-checkbox-field` before it moves to 1.19, or those forms lose their styles.
 - **The Composer Agent Does Not See The Secrets File (security hardening)**: in a generated stack, `.secrets/` is covered by an empty folder in `composer-agent`, the one Composer service with internet access. It never needed the file: `composer-executor` deploys. Existing stacks: Composer 1.13.0 `check --fix`.
+- **Pairs With Composer 1.13.0b2**: it brings an existing stack to schema 6 and sets up HTTPS. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.0b1
 

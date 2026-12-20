@@ -1,19 +1,14 @@
 {
   "schema_version": 2,
-  "version": "1.19.0b1",
+  "version": "1.19.0b2",
   "display": {
-    "summary": "Your profile shows the Google and Apple accounts that can sign in to yours, and you connect or disconnect them there. The backup page can restore a backup made on another server, with that server's key. People stay signed in when the server's fast memory is emptied. You are told when your email or a connected account changes.",
+    "summary": "Large or slow downloads no longer slow the site down for everybody else, once the server's stack files are up to date. An interrupted download of a backup or a report can continue where it stopped. Nothing else changes on the screen.",
     "highlights": [
-      "Profile: a Connected accounts list, with Connect and Disconnect. Both ask for your password.",
-      "People who signed up without a password can end a session or trust a device, after a short confirmation.",
-      "User details list a person's connected accounts; a superuser can disconnect one.",
-      "A notice, and an email, when your email or a connected account changes.",
-      "Backup page: restore a backup made on another server by entering its key.",
-      "Access & Security: Google and Apple values that the server sets are greyed out and say so.",
-      "People stay signed in when the server's fast memory is emptied or restarted.",
-      "Sidebar and Nav Bar builders list real pages only. Show uncertain entries brings out the rest."
+      "Large or slow downloads no longer slow the site down for others.",
+      "An interrupted download of a backup or a report can continue.",
+      "Attached web pages, drawings in SVG and text files are downloaded instead of opening in the browser. Pictures and PDF files still open."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b2"
   },
   "requires": {
     "updater_schema": ">=1",
