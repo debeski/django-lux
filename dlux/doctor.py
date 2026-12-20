@@ -730,21 +730,23 @@ def _check_update_policy(ctx):
     from .updater import policy as update_policy
 
     status = update_policy.status()
-    allowed = {
-        update_policy.ALL: 'every update path is allowed',
-        update_policy.INLINE: 'DjangoLux inline updates only; application image and Composer updates are refused',
-        update_policy.NONE: 'updates are refused; checks and rollbacks still run',
-    }[status['policy']]
-    detail = f'Policy {status["policy"]}: {allowed}.'
+    detail = f'Policy {status["policy"]}: {update_policy.describe(status["policy"])}.'
     if not status['configured_valid']:
         return warn(
             f'{detail} DLUX_UPDATE_POLICY has an unknown value, so it counts as none.',
-            'Set DLUX_UPDATE_POLICY to all, inline or none in .secrets/.env, then redeploy.',
+            'Set DLUX_UPDATE_POLICY in .secrets/.env to all, none, or a comma list of inline, image '
+            'and composer, then redeploy.',
         )
     if status['mismatch']:
+        if status['resident_too_old']:
+            return warn(
+                f'{detail} The application reads {status["configured"]}, but the resident Composer is '
+                f'older than {update_policy.PATH_LIST_COMPOSER} and reads a list as none.',
+                'Update the resident Composer: ./start.sh agent update',
+            )
         return warn(
             f'{detail} The application reads {status["configured"]}, the resident Composer '
-            f'enforces {status["resident"]}; the stricter one applies.',
+            f'enforces {status["resident"]}; only what both allow runs.',
             'Run ./start.sh on the server: Composer recreates composer-agent and '
             'composer-executor with the secrets file\'s value.',
         )

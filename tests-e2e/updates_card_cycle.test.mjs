@@ -28,6 +28,10 @@ const UPDATER = `
      data-label-check-no-answer="Composer has not finished the update check yet."
      data-label-last-check="Last check" data-label-image-local="Local build: not compared with the registry"
      data-label-rollback-key-revert="revert the key first" data-label-rollback-schema-warning="code only"
+     data-label-policy-inline="inline only" data-label-policy-none="all off" data-label-policy-partial="some only."
+     data-label-policy-with-image="dlux with image." data-label-policy-no-inline="dlux from server."
+     data-label-policy-no-image="image from server." data-label-policy-no-composer="composer from server."
+     data-label-policy-mismatch="app {web}, pair {resident}."
      data-label-baked-dlux="baked dlux" data-note-baked-dlux="DjangoLux version baked into this image">
   <div class="dlux-upd-row">
     <button type="button" class="dlux-upd-ic" title="Check for updates" aria-label="Check for updates" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
@@ -44,6 +48,7 @@ const UPDATER = `
   <div class="text-warning" data-dlux-update-degraded role="status" hidden>
     <span class="fw-semibold">DjangoLux is degraded.</span> <span dir="auto" data-dlux-update-degraded-reason></span>
   </div>
+  <div data-dlux-update-policy-note hidden></div>
   <div data-dlux-update-run-status></div>
 </div>
 <div id="dluxUpdateReviewModal">
@@ -261,6 +266,51 @@ describe('a check Composer does not finish in time', () => {
     await page.waitForFunction(() => document.querySelector('[data-dlux-update-check]').classList.contains('is-ok'), null, { timeout: 5000 });
     assert.deepEqual(await look(), { status: '', glyph: 'bi bi-check-circle-fill', ok: true });
     assert.deepEqual(errors, []);
+    await closePage();
+  });
+});
+
+describe('the deployment update policy', () => {
+  const policyState = (paths, over = {}) => {
+    const value = paths.length === 3 ? 'all' : (paths.join(',') || 'none');
+    return UPDATER_STATE({
+      latest_version: '1.10.1', latest_compatible: true, last_checked_at: '2026-09-30T10:00:00Z',
+      image_update_available: true, image_update_target: '0.9.1',
+      update_policy: {
+        policy: value, configured: value, configured_valid: true, resident: value, mismatch: false, resident_unenforced: false,
+        allows_inline: paths.includes('inline'), allows_image: paths.includes('image'), allows_composer: paths.includes('composer'),
+        ...over,
+      },
+    });
+  };
+  const look = () => page.evaluate(() => ({
+    note: document.querySelector('[data-dlux-update-policy-note]').textContent,
+    inline: !document.querySelector('[data-dlux-update-review]').hidden,
+    image: !document.querySelector('[data-dlux-update-image]').hidden,
+  }));
+  const CASES = [
+    [['inline', 'image', 'composer'], '', true, true],
+    [['image', 'composer'], 'some only. dlux with image.', false, true],
+    [['image'], 'some only. dlux with image. composer from server.', false, true],
+    [['composer'], 'some only. dlux from server. image from server.', false, false],
+    [['inline', 'image'], 'some only. composer from server.', true, true],
+    [['inline'], 'inline only', true, false],
+    [[], 'all off', false, false],
+  ];
+  for (const [paths, note, inline, image] of CASES) {
+    test(`${paths.join(',') || 'none'}: offers only what it allows and says where the rest comes from`, async () => {
+      const errors = await open('/updater', UPDATER_SCRIPT, { state: policyState(paths) });
+      assert.deepEqual(await look(), { note, inline, image });
+      assert.deepEqual(errors, []);
+      await closePage();
+    });
+  }
+
+  test('two different values: only what both allow, and both are named', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: policyState(['image'], { configured: 'image,composer', resident: 'inline,image', mismatch: true }) });
+    assert.deepEqual(await look(), {
+      note: 'some only. dlux with image. composer from server. app image,composer, pair inline,image.', inline: false, image: true,
+    });
     await closePage();
   });
 });

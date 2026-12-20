@@ -1,0 +1,30 @@
+{
+  "about": "DLUX_UPDATE_POLICY: the contract composer/update_policy.py and dlux/updater/policy.py both test. 'policy' is the canonical value, 'allows' the paths it allows; 'legacy' is what a reader without path lists (DjangoLux 1.17.0, Composer 1.11.x) reads.",
+  "cases": [
+    {"value": "", "policy": "all", "valid": true, "allows": ["inline", "image", "composer"], "legacy": "all"},
+    {"value": "all", "policy": "all", "valid": true, "allows": ["inline", "image", "composer"], "legacy": "all"},
+    {"value": " ALL ", "policy": "all", "valid": true, "allows": ["inline", "image", "composer"], "legacy": "all"},
+    {"value": "none", "policy": "none", "valid": true, "allows": [], "legacy": "none"},
+    {"value": "inline", "policy": "inline", "valid": true, "allows": ["inline"], "legacy": "inline"},
+    {"value": "image", "policy": "image", "valid": true, "allows": ["image"], "legacy": "none"},
+    {"value": "image,composer", "policy": "image,composer", "valid": true, "allows": ["image", "composer"], "legacy": "none"},
+    {"value": "Composer, Image", "policy": "image,composer", "valid": true, "allows": ["image", "composer"], "legacy": "none"},
+    {"value": "composer", "policy": "composer", "valid": true, "allows": ["composer"], "legacy": "none"},
+    {"value": "inline,image", "policy": "inline,image", "valid": true, "allows": ["inline", "image"], "legacy": "none"},
+    {"value": "image,image", "policy": "image", "valid": true, "allows": ["image"], "legacy": "none"},
+    {"value": "inline,image,composer", "policy": "all", "valid": true, "allows": ["inline", "image", "composer"], "legacy": "none"},
+    {"value": "off", "policy": "none", "valid": false, "allows": [], "legacy": "none"},
+    {"value": "image,", "policy": "none", "valid": false, "allows": [], "legacy": "none"},
+    {"value": "image,all", "policy": "none", "valid": false, "allows": [], "legacy": "none"},
+    {"value": "none,image", "policy": "none", "valid": false, "allows": [], "legacy": "none"},
+    {"value": "image;composer", "policy": "none", "valid": false, "allows": [], "legacy": "none"}
+  ],
+  "intersections": [
+    {"first": "all", "second": "image,composer", "policy": "image,composer"},
+    {"first": "image,composer", "second": "inline", "policy": "none"},
+    {"first": "inline", "second": "all", "policy": "inline"},
+    {"first": "image", "second": "image,composer", "policy": "image"},
+    {"first": "image,composer", "second": "bogus", "policy": "none"},
+    {"first": "", "second": "", "policy": "all"}
+  ]
+}

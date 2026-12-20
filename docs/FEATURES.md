@@ -108,8 +108,9 @@ tags and helpers are in the [Reference](reference.md).
 - **Deployment key:** `DLUX_KEY` locks every stored secret and the server-key backups, so
   `SECRET_KEY` can change without losing them. See
   [Deployment Configuration](deployment-configuration.md#the-deployment-key).
-- **Deployment update policy:** `DLUX_UPDATE_POLICY` allows every update, DjangoLux
-  inline updates only, or none; DjangoLux and the resident Composer both refuse the rest.
+- **Deployment update policy:** `DLUX_UPDATE_POLICY` allows every update, none, or only the
+  named paths (DjangoLux inline, application image, Composer); DjangoLux and the resident
+  Composer both refuse the rest.
   See [Inline Updater](inline-updater.md#which-updates-a-deployment-allows).
 - **Operations panel:** deployment checks and repairs, service restarts and logs as
   audited Composer operations. See [Operations](operations.md).
