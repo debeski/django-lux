@@ -150,6 +150,21 @@ names the executor's mapped host UID and shows a Linux VM recovery command for i
 The network-facing agent needs no access to the secrets file. Update both resident
 services with `./start.sh agent update`.
 
+### Deployments a pipeline writes
+
+Where a pipeline copies the project's stack files to the server on each deploy, a file
+repaired on the server lasts until the next one. Such a deployment ships these with the
+folder it deploys (for example `deploy/`), beside its `compose.yml`:
+
+| File | Content | Effect |
+| --- | --- | --- |
+| `.composer-files` | `repository` | `./start.sh check --fix` and the Operations card repair the server only (data access, file owners, leftover containers) and name each file change to make in the repository. Nothing is written into the secrets file. |
+| `.composer-image` | the pinned Composer release | The server runs this one. The generated `.gitignore` ignores the project root's copy only. |
+
+Neither belongs in the project root. In a developer's checkout, `check --fix` then repairs
+the files, and the developer commits them. Without `.composer-files` the server owns its
+files, as everywhere else. Requires Composer 1.13.0 or later.
+
 ## Private image registry
 
 Requires Composer 1.10.3 or later. A `WEB_IMAGE` in a private registry, such as a private GitLab project or a private
