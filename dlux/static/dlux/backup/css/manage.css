@@ -248,3 +248,26 @@
     direction: ltr;
     text-align: left;
 }
+
+/* The shared form style takes Bootstrap's float off the tick, so a long label
+   dropped under its box. Tick, label and help in two columns instead. */
+#sysrestore-panel .form-check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.55rem;
+    align-items: start;
+    padding-inline-start: 0;
+}
+
+#sysrestore-panel .form-check-label {
+    font-size: 1rem;
+}
+
+#sysrestore-panel .form-check > .form-text {
+    grid-column: 2;
+    margin-top: 0.15rem;
+}
+
+#sysrestore-other-server > summary {
+    cursor: pointer;
+}

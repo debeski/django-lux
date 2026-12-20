@@ -328,6 +328,33 @@ confirmation that this system's data will be replaced. The source is a backup in
 history, or a `.dlb` file in the backup folder: one uploaded through the page (saved
 as `uploaded-<timestamp>-<token>.dlb`) or one copied there by hand, which the page lists.
 
+### A backup from another server
+
+A server-key backup, and the two-factor, mail and sign-in secrets inside any full
+backup, are locked with the [key of the server](deployment-configuration.md#the-deployment-key)
+that made it. To restore one elsewhere, or after that key changed on the same server, open
+**The backup was made on another server, or before its key changed** in the restore panel
+and enter that server's `DLUX_KEY`, or its `DJANGO_SECRET_KEY` when the backup was made
+before its secrets were re-locked. The panel opens there by itself for a file in the
+backup folder that needs it.
+
+- The key is used for that one restore and stored nowhere. It waits for the task worker
+  encrypted, like a passphrase, and is in no log, report or page.
+- The restored secrets are locked with this server's key in the same transaction as the
+  data, so nobody has to enter them again.
+- Each backup's header names its keys by a one-way fingerprint, so a missing or wrong key
+  is reported as that, before anything is read, and a damaged file as damaged. A backup
+  made before DjangoLux 1.19 has no fingerprints: its message covers both.
+- With the key lost, a server-key backup cannot be opened. A passphrase or unencrypted one
+  can, with **Restore without the secrets no key opens** ticked: those secrets are cleared
+  and listed beside the finished restore, and users with an app code sign in without it
+  until they set it up again. Without the tick, such a restore stops and changes nothing.
+- A new increment never continues a chain whose last member was locked with another server
+  key: take a full backup after `dlux_key relock`.
+
+A database moved to another server by hand, without a `.dlb`, keeps the other server's
+locks: run `./start.sh run -m web dlux_key adopt --old-key` there and enter its key.
+
 Uploads are capped by `DLUX_DLB_UPLOAD_MAX_MB` (default 512), and the reverse
 proxy's body limit applies first. See
 [Deployment Configuration](deployment-configuration.md).
@@ -347,7 +374,8 @@ A restore runs on the task worker when one is running, otherwise inline. It:
 3. Replaces the data in one transaction with foreign-key checks deferred. A full
    backup replaces every backed-up model, so a model with no rows in the archive is
    emptied. Implicit many-to-many tables are cleared first, and integrity is
-   verified before commit.
+   verified before commit. The restored secrets are locked with this server's key
+   inside that transaction (see [A backup from another server](#a-backup-from-another-server)).
 4. Restores the media files, replacing any stored file of the same name.
 5. Clears the cache. This signs every user out and resets login lockouts and
    two-factor state: restored accounts may differ from the ones those sessions

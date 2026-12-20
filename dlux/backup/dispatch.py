@@ -272,12 +272,16 @@ def dispatch_system_backup(backup, *, passphrase=None):
         return False
 
 
-def dispatch_system_restore(restore, *, passphrase=None):
+def dispatch_system_restore(restore, *, passphrase=None, old_key="", clear_secrets=False):
     if not system_backup_worker_available():
         return False
     from ..taskrunner import enqueue
     try:
-        enqueue("dlux.tasks.restore_system_backup", args=[restore.pk, _clean_passphrase(passphrase)], sensitive=True)
+        extra = {"old_key": old_key, "clear_secrets": clear_secrets} if old_key or clear_secrets else {}
+        enqueue(
+            "dlux.tasks.restore_system_backup", args=[restore.pk, _clean_passphrase(passphrase)], kwargs=extra,
+            sensitive=True,
+        )
         return True
     except Exception:
         logger.exception("Failed to queue system restore pk=%s", restore.pk)

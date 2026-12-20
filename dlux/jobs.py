@@ -66,10 +66,10 @@ def build_system_backup(backup_pk, passphrase=""):
 
 
 @task(name="dlux.tasks.restore_system_backup", sensitive=True, on_lost=system_restore_lost)
-def restore_system_backup(restore_pk, passphrase=""):
+def restore_system_backup(restore_pk, passphrase="", old_key="", clear_secrets=False):
     from .backup import run_system_restore
 
-    run_system_restore(restore_pk, passphrase=passphrase)
+    run_system_restore(restore_pk, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets)
 
 
 # Mail: queued by dlux.utils.mail.queue_dlux_mail so no request waits on SMTP.

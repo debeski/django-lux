@@ -73,6 +73,7 @@
                                         <button type="button"
                                                 class="btn btn-outline-danger btn-sm rounded-pill sysrestore-open"
                                                 data-backup-file="{{ orphan.name }}"
+                                                {% if orphan.other_key %}data-backup-other-key="true"{% endif %}
                                                 data-backup-label="{{ orphan.name }}">
                                             <i class="bi bi-arrow-counterclockwise me-1"></i>{{ DLUX_STRINGS.sysrestore_action }}
                                         </button>
@@ -162,6 +163,23 @@
                     <label class="form-check-label" for="sysrestore-ignore">{{ DLUX_STRINGS.sysrestore_ignore_mismatch }}</label>
                 </div>
             </div>
+            <details class="col-12" id="sysrestore-other-server">
+                <summary>{{ DLUX_STRINGS.sysrestore_other_server|default:'The backup was made on another server, or before its key changed' }}</summary>
+                <div class="row g-2 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label" for="sysrestore-other-key">{{ DLUX_STRINGS.sysrestore_other_key_label|default:'Key of that server' }}</label>
+                        <input type="password" id="sysrestore-other-key" name="other_server_key" class="form-control glass-input" autocomplete="off" data-dlux-password-rules="off" aria-describedby="sysrestore-other-key-help">
+                        <div class="form-text" id="sysrestore-other-key-help">{{ DLUX_STRINGS.sysrestore_other_key_help|default:'Its DLUX_KEY, or its DJANGO_SECRET_KEY for a backup made before it had one. Used for this restore only and stored nowhere.' }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="clear_secrets" value="yes" id="sysrestore-clear-secrets" aria-describedby="sysrestore-clear-secrets-help">
+                            <label class="form-check-label" for="sysrestore-clear-secrets">{{ DLUX_STRINGS.sysrestore_clear_secrets|default:'Restore without the secrets no key opens' }}</label>
+                            <div class="form-text" id="sysrestore-clear-secrets-help">{{ DLUX_STRINGS.sysrestore_clear_secrets_help|default:'For a lost key. Those mail, weather and sign-in secrets are cleared, and the affected users sign in without their app code until they set it up again.' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </details>
             <div class="col-md-2 d-flex gap-2">
                 <button type="submit" class="btn btn-danger rounded-pill w-100">
                     <i class="bi bi-arrow-counterclockwise me-1"></i>{{ DLUX_STRINGS.sysrestore_action }}

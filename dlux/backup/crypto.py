@@ -63,7 +63,44 @@ def _django_secret_key_seed():
     return str(getattr(settings, "SECRET_KEY", "") or "dlux-backup-secret-dev-key")
 
 
-def _derive_backup_key(salt_hex, *, encryption=None, passphrase=None):
+def header_keys():
+    """This deployment's keys as a header names them: one-way fingerprints, and which one locks secrets now."""
+    from ..sealing import deployment_key, fingerprint, locks_with_deployment_key
+
+    return {
+        "dlux_key": fingerprint(deployment_key()),
+        "secret_key": fingerprint(_django_secret_key_seed()),
+        "locks": "dlux_key" if locks_with_deployment_key() else "secret_key",
+    }
+
+
+def _server_seed(encryption):
+    from ..sealing import deployment_key
+
+    return deployment_key() if encryption.get("key_source") == KEY_SOURCE_DLUX_KEY else _django_secret_key_seed()
+
+
+def _opening_seed(fileobj, salt_hex, encryption, old_key):
+    """This deployment's key, or ``old_key`` when only that opens the first frame."""
+    seeds = [seed for seed in (_server_seed(encryption), str(old_key or "").strip()) if seed]
+    if len(seeds) < 2:
+        return seeds[0] if seeds else ""
+    from cryptography.fernet import InvalidToken
+
+    start = fileobj.tell()
+    header = fileobj.read(8)
+    token = fileobj.read(struct.unpack(">Q", header)[0]) if len(header) == 8 else b""
+    fileobj.seek(start)
+    for seed in seeds:
+        try:
+            _backup_fernet(salt_hex, encryption=encryption, server_key=seed).decrypt(token)
+            return seed
+        except InvalidToken:
+            continue
+    return seeds[0]
+
+
+def _derive_backup_key(salt_hex, *, encryption=None, passphrase=None, server_key=None):
     salt = bytes.fromhex(salt_hex)
     encryption = encryption or {}
     kdf = encryption.get("kdf")
@@ -72,32 +109,28 @@ def _derive_backup_key(salt_hex, *, encryption=None, passphrase=None):
     # Backward-compatible reader for early unreleased DLB1 files. Only Django
     # SECRET_KEY is used for this legacy key source.
     if kdf == "sha256-salt-seed":
-        return hashlib.sha256(salt + _django_secret_key_seed().encode("utf-8")).digest()
+        return hashlib.sha256(salt + (server_key or _django_secret_key_seed()).encode("utf-8")).digest()
 
-    if key_source == KEY_SOURCE_DLUX_KEY:
-        from ..sealing import deployment_key
-
-        seed = deployment_key()
+    if key_source == "passphrase":
+        seed = _clean_passphrase(passphrase)
+        if not seed:
+            raise BackupError("sysrestore_error_passphrase_required", "Backup passphrase is required")
+    else:
+        seed = server_key or _server_seed(encryption)
         if not seed:
             raise BackupError(
                 "sysrestore_error_dlux_key_missing",
                 "This backup is locked with DLUX_KEY, and this deployment has none",
             )
-    elif key_source == "passphrase":
-        seed = _clean_passphrase(passphrase)
-        if not seed:
-            raise BackupError("sysrestore_error_passphrase_required", "Backup passphrase is required")
-    else:
-        seed = _django_secret_key_seed()
 
     iterations = int(encryption.get("iterations") or _PASSWORD_KDF_ITERATIONS)
     return hashlib.pbkdf2_hmac("sha256", seed.encode("utf-8"), salt, iterations, dklen=32)
 
 
-def _backup_fernet(salt_hex, *, encryption=None, passphrase=None):
+def _backup_fernet(salt_hex, *, encryption=None, passphrase=None, server_key=None):
     from cryptography.fernet import Fernet
 
-    digest = _derive_backup_key(salt_hex, encryption=encryption, passphrase=passphrase)
+    digest = _derive_backup_key(salt_hex, encryption=encryption, passphrase=passphrase, server_key=server_key)
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
@@ -116,10 +149,10 @@ def _encrypt_stream(src, dest, salt_hex, *, encryption, passphrase=None, on_chun
             on_chunk(written)
 
 
-def _decrypt_stream(src, dest, salt_hex, *, encryption, passphrase=None, on_chunk=None):
+def _decrypt_stream(src, dest, salt_hex, *, encryption, passphrase=None, server_key=None, on_chunk=None):
     from cryptography.fernet import InvalidToken
 
-    fernet = _backup_fernet(salt_hex, encryption=encryption, passphrase=passphrase)
+    fernet = _backup_fernet(salt_hex, encryption=encryption, passphrase=passphrase, server_key=server_key)
     consumed = 0
     while True:
         header = src.read(8)
@@ -137,7 +170,7 @@ def _decrypt_stream(src, dest, salt_hex, *, encryption, passphrase=None, on_chun
             # InvalidToken carries no message, which left failed restores blank.
             raise BackupError(
                 "sysrestore_error_wrong_key",
-                "Wrong passphrase or server key for this backup, or the file is corrupted",
+                "Wrong passphrase or server key for this backup, or the file is corrupted. If it was made on another server, enter that server's key",
             ) from None
         dest.write(plain)
         consumed += len(header) + length
@@ -272,6 +305,7 @@ class DlbPayloadWriter:
         metadata.setdefault("format", DLB_FORMAT_VERSION)
         metadata.setdefault("kind", BACKUP_KIND)
         metadata["encryption"] = self.encryption
+        metadata["keys"] = header_keys()
         metadata["passphrase_required"] = bool(self.encryption.get("passphrase_required"))
         payload = json.dumps(metadata, ensure_ascii=False).encode("utf-8")
         dest.write(DLB_MAGIC)
@@ -333,13 +367,15 @@ def read_dlb_metadata(fileobj):
     return metadata
 
 
-def decrypt_dlb_to_tempfile(fileobj, *, passphrase=None, on_chunk=None):
+def decrypt_dlb_to_tempfile(fileobj, *, passphrase=None, old_key=None, on_chunk=None):
     """Decrypt an .dlb stream (positioned anywhere) into a temp zip file.
 
     Returns ``(metadata, tempfile)`` with the temp file positioned at 0.
     The caller owns closing the temp file. ``on_chunk`` receives the number of
     encrypted bytes consumed so far, so a caller that knows the container size
     can report progress across what is the longest phase of a large restore.
+    ``old_key`` is the ``DLUX_KEY`` or ``SECRET_KEY`` of the server that wrote a
+    server-key backup, tried after this deployment's own.
     """
     fileobj.seek(0)
     metadata = read_dlb_metadata(fileobj)
@@ -356,12 +392,16 @@ def decrypt_dlb_to_tempfile(fileobj, *, passphrase=None, on_chunk=None):
     salt_hex = str(encryption.get("salt") or "")
     if not salt_hex:
         raise BackupError("sysrestore_error_missing_encryption", "Backup metadata is missing encryption parameters")
+    server_key = None
+    if encryption.get("key_source") != "passphrase":
+        server_key = _opening_seed(fileobj, salt_hex, encryption, old_key)
     tmp = tempfile.TemporaryFile()
     try:
         _decrypt_stream(
             fileobj, tmp, salt_hex,
             encryption=encryption,
             passphrase=passphrase,
+            server_key=server_key,
             on_chunk=on_chunk,
         )
     except Exception:

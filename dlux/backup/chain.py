@@ -31,7 +31,7 @@ from django.utils import timezone
 # and everything in that knot imports this module.
 from .config import _backup_config, get_system_backup_storage_prefix
 from .errors import BackupError
-from .crypto import DlbPayloadWriter, decrypt_dlb_to_tempfile, read_dlb_metadata
+from .crypto import decrypt_dlb_to_tempfile, DlbPayloadWriter, read_dlb_metadata, server_key_source
 
 
 INDEX_MEMBER = "index.json"
@@ -118,6 +118,25 @@ def chain_policy():
     }
 
 
+def _server_key_changed(head):
+    """Was ``head`` locked with another server key than a new backup would be?
+
+    A chain with members under two keys could not be restored on another server,
+    where one key is typed.
+    """
+    from .keys import missing_container_key
+
+    if head.encryption != head.ENCRYPTION_SERVER_KEY:
+        return False
+    try:
+        with default_storage.open(head.file_path, "rb") as fh:
+            metadata = read_dlb_metadata(fh)
+    except (OSError, ValueError):
+        return False
+    source = (metadata.get("encryption") or {}).get("key_source")
+    return source != server_key_source() or bool(missing_container_key(metadata))
+
+
 def _chain_head_reason(head, base, policy, now, digest):
     if base is None:
         return "base_missing"
@@ -129,6 +148,8 @@ def _chain_head_reason(head, base, policy, now, digest):
         return "schema_changed"
     if not head.index_path or not default_storage.exists(head.index_path):
         return "index_missing"
+    if _server_key_changed(head):
+        return "key_changed"
     return ""
 
 

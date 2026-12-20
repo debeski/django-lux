@@ -106,7 +106,7 @@ Generated app scaffold baseline:
 | --- | --- |
 | `python manage.py dlux_backup [--scope data\|full] [--trigger update\|manual\|scheduled] [--requested-by NAME]` | Take a system backup in the foreground (server key, system data included) and print one JSON line: `ok`, `token`, `status`, `trigger`, `scope`, `rows`, `files`, `size`, `path`, `error`. Exits non-zero unless it completed, and never leaves an automatic retry armed. Composer runs it before an operator's `dlux update`/`dlux rollback`. |
 | `python manage.py dlux_prune_assets [--apply] [--namespace NS] [--kind KIND] [--include-shared]` | Report managed assets that nothing references, through any relation; `--apply` deletes them, each row before its file. Limit by namespace (repeatable) or kind; the shared pool is skipped unless asked for. See [Managed Assets](managed-assets.md). |
-| `python manage.py dlux_key [status\|relock\|revert] [--old-key]` | Show which key locks the stored secrets and server-key backups, move them to `DLUX_KEY`, or bring the secrets back to the earlier key before a rollback below 1.19 ([The deployment key](deployment-configuration.md#the-deployment-key)). Prints no key or secret. |
+| `python manage.py dlux_key [status\|relock\|revert\|adopt] [--old-key]` | Show which key locks the stored secrets and server-key backups, move them to `DLUX_KEY`, bring the secrets back to the earlier key before a rollback below 1.19, or take over a database moved from another server ([The deployment key](deployment-configuration.md#the-deployment-key)). Prints no key or secret. |
 | `python manage.py dlux_prune_activity_log --dry-run` | Preview log rows outside configured category retention windows. |
 | `python manage.py dlux_prune_activity_log` | Delete rows outside configured category retention windows. |
 | `python manage.py dlux_backfill_report_activity` | Count, per report model, the records with no `CREATE` activity row (saved before activity logging), which reports therefore never count. `--apply` writes them from each record's creation time, creator, scope and number, marked `details.backfilled`; reruns skip what is already logged. `--model app.Model` (repeatable) limits the run. On a generated stack: `./start.sh run -m web dlux_backfill_report_activity`. |
@@ -256,7 +256,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/sys/backup/<token>/cancel/` | POST-only: cancel a pending or running backup (JSON for XHR, redirect otherwise) |
 | `/sys/backup/<token>/delete/` | POST-only: delete a finished backup and its file; refused while it is active |
 | `/sys/backup/upload/` | Upload an encrypted `.dlb` for restore |
-| `/sys/backup/restore/` | Start a system restore from an uploaded or existing `.dlb` |
+| `/sys/backup/restore/` | Start a system restore from an uploaded or existing `.dlb`. `other_server_key` opens a backup made with another server's key; `clear_secrets` (`yes`) restores without the secrets no key opens. Refused before it is queued when the header names a key that is missing or wrong |
 | `/sys/scopes/manage/` | Scope management |
 | `/sys/scopes/delete/<int:pk>/` | POST-only scope delete; blocked with related-object details when records still reference it |
 | `/sys/groups/manage/` | Permission group / preset management (requires `dlux.manage_groups`) |

@@ -326,6 +326,7 @@ above), and a rollback loses nothing:
 ./start.sh run -m web dlux_key          # which key locks what; changes nothing
 ./start.sh run -m web dlux_key relock   # lock everything with DLUX_KEY
 ./start.sh run -m web dlux_key revert   # back to the earlier key
+./start.sh run -m web dlux_key adopt --old-key   # take over a database moved from another server
 ```
 
 - `relock` needs a `DLUX_KEY` of at least 32 characters that differs from
@@ -335,7 +336,8 @@ above), and a rollback loses nothing:
   as it is. If it was saved under a key the deployment no longer has, add `--old-key`:
   the command asks for that key, uses it once and stores it nowhere.
 - Backups are files and are not rewritten. One made before `relock` still needs the
-  `SECRET_KEY` of that time, so take a new backup before changing that key.
+  `SECRET_KEY` of that time, so take a new backup before changing that key. The restore
+  page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
 - The doctor (`security.dlux_key`) reports a missing, changed or short key.

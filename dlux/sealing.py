@@ -152,8 +152,11 @@ def register_sealed_field(model_label, field, *, purpose=EMAIL, prefix=""):
     _SEALED_FIELDS[(str(model_label), str(field))] = (purpose, str(prefix))
 
 
-def _column_secrets(model, field, purpose, prefix=""):
-    """``(label, purpose, token, write)`` for each locked value in one column."""
+def _column_secrets(model, field, purpose, prefix="", cleared=None):
+    """``(label, purpose, token, write)`` for each locked value in one column.
+
+    ``write(None)`` clears the value, with the ``cleared`` column values.
+    """
     rows = model._base_manager.select_for_update().exclude(**{field: ""}).exclude(**{f"{field}__isnull": True})
     label = f"{model._meta.label}.{field}"
     for pk, value in rows.order_by("pk").values_list("pk", field):
@@ -162,7 +165,8 @@ def _column_secrets(model, field, purpose, prefix=""):
             continue  # stored before it was locked at all
 
         def write(token, pk=pk):
-            model._base_manager.filter(pk=pk).update(**{field: prefix + token})
+            values = {field: prefix + token} if token is not None else {field: "", **(cleared or {})}
+            model._base_manager.filter(pk=pk).update(**values)
 
         yield label, purpose, value[len(prefix):], write
 
@@ -180,29 +184,40 @@ def _settings_secrets(row):
     for purpose, holder, name, label in places:
         token = holder.get(name) if isinstance(holder, dict) else ""
         if token:
-            yield label, purpose, token, lambda value, holder=holder, name=name: holder.__setitem__(name, value)
+            yield label, purpose, token, lambda value, holder=holder, name=name: holder.__setitem__(name, value or "")
 
 
-def _walk(visit):
-    """Call ``visit(label, purpose, token, write)`` for every stored secret, in one transaction."""
+def _walk(visit, models=None):
+    """Call ``visit(label, purpose, token, write)`` for every stored secret, in one transaction.
+
+    ``models`` (lower-case labels) limits it to secrets stored on those models.
+    """
     from django.db import transaction
 
     SystemSettings = apps.get_model("dlux", "SystemSettings")
+    columns = [
+        ("dlux.Profile", "totp_secret", TOTP, "fernet$", {"is_totp_2fa_enabled": False}),
+        ("dlux.DluxTaskRun", "sealed_arguments", TASKS, "", None),
+        *((label, field, purpose, prefix, None) for (label, field), (purpose, prefix) in sorted(_SEALED_FIELDS.items())),
+    ]
+
+    def wanted(label):
+        return models is None or label.lower() in models
+
     with transaction.atomic():
-        row = SystemSettings.objects.select_for_update().filter(pk=1).first()
+        row = None
+        if wanted("dlux.SystemSettings"):
+            row = SystemSettings.objects.select_for_update().filter(pk=1).first()
         if row is not None:
             before = (repr(row.email_config), repr(row.extra_config))
             for item in list(_settings_secrets(row)):
                 visit(*item)
             if before != (repr(row.email_config), repr(row.extra_config)):
                 row.save(update_fields=["email_config", "extra_config"])
-        for item in list(_column_secrets(apps.get_model("dlux", "Profile"), "totp_secret", TOTP, "fernet$")):
-            visit(*item)
-        for item in list(_column_secrets(apps.get_model("dlux", "DluxTaskRun"), "sealed_arguments", TASKS)):
-            visit(*item)
-        for (model_label, field), (purpose, prefix) in sorted(_SEALED_FIELDS.items()):
-            for item in list(_column_secrets(apps.get_model(model_label), field, purpose, prefix)):
-                visit(*item)
+        for label, field, purpose, prefix, cleared in columns:
+            if wanted(label):
+                for item in list(_column_secrets(apps.get_model(label), field, purpose, prefix, cleared)):
+                    visit(*item)
 
 
 def inventory(old_keys=()):
@@ -230,11 +245,12 @@ def _set_recorded_key(value):
     state.objects.filter(pk=1).update(sealing_key=value)
 
 
-def move_secrets(*, to_deployment_key, old_keys=()):
-    """Lock every stored secret with ``DLUX_KEY``, or with the earlier keys again.
+def adopt_secrets(*, old_keys=(), models=None, clear=False):
+    """Lock stored secrets with the key this deployment writes with now, whatever locked them.
 
-    All or nothing: one transaction changes the secrets and the recorded key.
-    A value no key opens stays as it is and is named in the result.
+    For rows that came from elsewhere: a restored backup, or a database moved by
+    hand. A value no key opens is named, and kept, or cleared when ``clear`` is
+    set (a cleared two-factor secret also turns that user's app code off).
     """
     from django.db import transaction
 
@@ -245,14 +261,28 @@ def move_secrets(*, to_deployment_key, old_keys=()):
             text = unseal(purpose, token, old_keys=old_keys)
         except Unreadable:
             unreadable.append(label)
+            if clear:
+                write(None)
             return
         write(seal(purpose, text))
         moved.append(label)
 
     with transaction.atomic():
-        _set_recorded_key(fingerprint(deployment_key()) if to_deployment_key else "")
-        _walk(visit)
+        _walk(visit, models)
     return {"moved": moved, "unreadable": unreadable}
+
+
+def move_secrets(*, to_deployment_key, old_keys=()):
+    """Lock every stored secret with ``DLUX_KEY``, or with the earlier keys again.
+
+    All or nothing: one transaction changes the secrets and the recorded key.
+    A value no key opens stays as it is and is named in the result.
+    """
+    from django.db import transaction
+
+    with transaction.atomic():
+        _set_recorded_key(fingerprint(deployment_key()) if to_deployment_key else "")
+        return adopt_secrets(old_keys=old_keys)
 
 
 def relock_problem(baked):

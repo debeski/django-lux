@@ -218,7 +218,9 @@ dependency is gone.
 - Stored secrets are locked in one module, `dlux.sealing`, with a separate key per
   purpose derived from `DLUX_KEY`; a test refuses a second place. Keys are typed or
   read from the environment, never taken from a command line, printed or logged, and
-  only a one-way fingerprint is stored.
+  only a one-way fingerprint is stored. A restore takes another server's key for one run;
+  it clears secrets it cannot open only when the superuser chose that, because clearing a
+  two-factor secret turns that user's app code off.
 - The direct web version probe is authenticated with an HMAC derived from the
   deployment `SECRET_KEY`; external requests without the updater probe fail as
   not found.

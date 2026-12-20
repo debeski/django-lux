@@ -42,9 +42,10 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "action", nargs="?", choices=("status", "relock", "revert"), default="status",
+            "action", nargs="?", choices=("status", "relock", "revert", "adopt"), default="status",
             help="status (default): list them; relock: lock them with DLUX_KEY; revert: lock them with the earlier keys "
-                 "again, before a rollback to a release older than 1.19",
+                 "again, before a rollback to a release older than 1.19; adopt: after moving a database here from "
+                 "another server, lock its secrets with the key this server uses (with --old-key)",
         )
         parser.add_argument(
             "--old-key", action="store_true",
@@ -63,6 +64,8 @@ class Command(BaseCommand):
         old_keys = self._old_keys(old_key)
         if action == "status":
             return self.status(old_keys)
+        if action == "adopt":
+            return self.adopt(old_keys)
         if action == "relock":
             problem = sealing.relock_problem(get_baked_version())
         else:
@@ -94,6 +97,13 @@ class Command(BaseCommand):
                     "or later, with DLUX_KEY."
                 ))
             self.stdout.write("A rollback is allowed again a few seconds from now, when the worker has noted it.")
+
+    def adopt(self, old_keys):
+        if not old_keys:
+            raise CommandError("adopt needs --old-key, the key of the server the database came from. Nothing was changed.")
+        result = sealing.adopt_secrets(old_keys=old_keys)
+        self.stdout.write(self.style.SUCCESS(f"{len(result['moved'])} stored secret(s) now locked with this server's key."))
+        self._warn_unreadable(result["unreadable"])
 
     def _warn_unreadable(self, labels):
         if labels:
