@@ -128,9 +128,18 @@ See [Verified Inline Updates](inline-updater.md) and
 [Composer Agent Integration](composer-agent.md) for the boot, enrollment, volume,
 and security boundaries.
 
+### HTTPS
+
+The stack serves plain HTTP unless told otherwise. There are two ways to HTTPS:
+
+| | Use when |
+|---|---|
+| A front proxy or TLS terminator ends it ([below](#behind-a-front-proxy--tls-terminator)) | the server sits behind one already |
+| The stack's own Caddy ends it ([HTTPS ended by Caddy](deployment-configuration.md#https-ended-by-caddy)) | visitors reach this server directly |
+
 ### Behind a Front Proxy / TLS Terminator
 
-The scaffold's Caddy (and the nginx fallback) listens on plain HTTP and expects
+By default the scaffold's Caddy (and the nginx fallback) listens on plain HTTP and expects
 a front proxy or TLS terminator (pfSense/HAProxy, another nginx, a cloud load
 balancer) in production. Caddy trusts the upstreams named by `DLUX_FRONT_PROXY`
 (`servers { trusted_proxies static {$DLUX_FRONT_PROXY:private_ranges} }`), and

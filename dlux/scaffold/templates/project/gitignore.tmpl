@@ -27,9 +27,10 @@ autorun.ini
 .secrets/
 .xpose/
 .xclude/
-# Per-host Composer state: the channel a host follows and the digest it pinned.
-.composer-channel
-.composer-image
+# Per-host Composer state: the channel a host follows and the digest it pinned. Only in
+# the project root: a folder a pipeline deploys ships its own.
+/.composer-channel
+/.composer-image
 .agents
 .claude
 .codex

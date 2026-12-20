@@ -427,8 +427,7 @@
 /* 3. Forms & Inputs - Neon Glowing Fields */
 :root.theme-neon .dlux-form,
 :root.theme-neon .dlux-document-form,
-:root.theme-neon .dlux-filter,
-:root.theme-neon .archive-document-form {
+:root.theme-neon .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96));
     --dlux-document-form-border: rgba(0, 255, 255, 0.2);
     --dlux-document-form-border-strong: rgba(0, 255, 255, 0.5);
@@ -464,10 +463,7 @@
 :root.theme-neon .dlux-document-form textarea,
 :root.theme-neon .dlux-filter .form-control,
 :root.theme-neon .dlux-filter .form-select,
-:root.theme-neon .dlux-filter textarea,
-:root.theme-neon .archive-document-form .form-control,
-:root.theme-neon .archive-document-form .form-select,
-:root.theme-neon .archive-document-form textarea {
+:root.theme-neon .dlux-filter textarea {
     background: var(--dlux-document-form-surface) !important;
     border-color: var(--dlux-document-form-border) !important;
     color: var(--title) !important;
@@ -484,10 +480,7 @@
 :root.theme-neon .dlux-document-form textarea:hover,
 :root.theme-neon .dlux-filter .form-control:hover,
 :root.theme-neon .dlux-filter .form-select:hover,
-:root.theme-neon .dlux-filter textarea:hover,
-:root.theme-neon .archive-document-form .form-control:hover,
-:root.theme-neon .archive-document-form .form-select:hover,
-:root.theme-neon .archive-document-form textarea:hover {
+:root.theme-neon .dlux-filter textarea:hover {
     border-color: rgba(0, 255, 255, 0.4) !important;
     box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) !important;
 }
@@ -500,10 +493,7 @@
 :root.theme-neon .dlux-document-form textarea:focus,
 :root.theme-neon .dlux-filter .form-control:focus,
 :root.theme-neon .dlux-filter .form-select:focus,
-:root.theme-neon .dlux-filter textarea:focus,
-:root.theme-neon .archive-document-form .form-control:focus,
-:root.theme-neon .archive-document-form .form-select:focus,
-:root.theme-neon .archive-document-form textarea:focus {
+:root.theme-neon .dlux-filter textarea:focus {
     background: linear-gradient(180deg, rgba(20, 20, 35, 0.98), rgba(12, 12, 20, 0.96)) !important;
     border-color: var(--neon-cyan) !important;
     box-shadow:
@@ -1219,7 +1209,7 @@
 
 :root.theme-neon .bi-three-dots,
 :root.theme-neon .bi-three-dots-vertical,
-:root.theme-neon .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+:root.theme-neon .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--neon-cyan) !important;
     text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
 }

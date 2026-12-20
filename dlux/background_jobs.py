@@ -277,13 +277,6 @@ def _prune(user, kind):
         job.delete()
 
 
-def open_file(job):
-    """The job's file for download, or None when it is gone."""
-    if not job.file_path or not default_storage.exists(job.file_path):
-        return None
-    return default_storage.open(job.file_path, 'rb')
-
-
 def content_type(job):
     entry = KINDS.get(job.kind)
     return (entry[2] if entry else '') or 'application/octet-stream'
@@ -291,6 +284,6 @@ def content_type(job):
 
 __all__ = [
     'KINDS', 'KIND_DATA_RESET', 'KIND_REPORTS_XLSX', 'TASK_NAME', 'content_type', 'job_lost',
-    'open_file', 'payload', 'request_context', 'run_job', 'set_progress', 'start_job',
+    'payload', 'request_context', 'run_job', 'set_progress', 'start_job',
     'start_payload', 'user_may_use', 'worker_available',
 ]

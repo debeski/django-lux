@@ -21,11 +21,12 @@ import os
 from packaging.version import InvalidVersion, Version
 
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from ..files.serving import serve_file
 from ..models import ScanLinkRelease
 from ..system.constants import SETUP_STEP_EXTRAS
 from ..translations import get_strings
@@ -98,8 +99,9 @@ def scanlink_download(request, pk):
     if not stored or not stored.name:
         raise Http404("No installer file is attached to this release.")
 
-    response = FileResponse(
-        stored.open('rb'),
+    response = serve_file(
+        request,
+        stored,
         as_attachment=True,
         filename=os.path.basename(stored.name),
         content_type='application/octet-stream',

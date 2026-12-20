@@ -23,7 +23,8 @@ container inspect, which carries every service's environment, never reaches the
 agent. Both
 Composer services drop all capabilities and run with `no-new-privileges`. The
 executor adds back only `DAC_OVERRIDE`, so it can read the project's `0600`
-`.secrets/.env` to deploy; the project directory is mounted read-only in both.
+`.secrets/.env` to deploy; the project directory is mounted read-only in both, and an
+empty folder covers `.secrets/` in the agent, which never needs it.
 
 Each service's `command` is Composer's nested form: the role, then `run`, then
 the flags (`agent run --trigger-file ...`, `executor run --socket ...`). The flat
@@ -149,6 +150,21 @@ file the host user can read may still be unreadable after UID mapping; the findi
 names the executor's mapped host UID and shows a Linux VM recovery command for it.
 The network-facing agent needs no access to the secrets file. Update both resident
 services with `./start.sh agent update`.
+
+### Deployments a pipeline writes
+
+Where a pipeline copies the project's stack files to the server on each deploy, a file
+repaired on the server lasts until the next one. Such a deployment ships these with the
+folder it deploys (for example `deploy/`), beside its `compose.yml`:
+
+| File | Content | Effect |
+| --- | --- | --- |
+| `.composer-files` | `repository` | `./start.sh check --fix` and the Operations card repair the server only (data access, file owners, leftover containers) and name each file change to make in the repository. Nothing is written into the secrets file. |
+| `.composer-image` | the pinned Composer release | The server runs this one. The generated `.gitignore` ignores the project root's copy only. |
+
+Neither belongs in the project root. In a developer's checkout, `check --fix` then repairs
+the files, and the developer commits them. Without `.composer-files` the server owns its
+files, as everywhere else. Requires Composer 1.13.0 or later.
 
 ## Private image registry
 

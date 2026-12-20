@@ -510,8 +510,7 @@
 /* 3. Forms & Inputs - Chrome Glowing Fields */
 :root.theme-gothic .dlux-form,
 :root.theme-gothic .dlux-document-form,
-:root.theme-gothic .dlux-filter,
-:root.theme-gothic .archive-document-form {
+:root.theme-gothic .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(15, 10, 20, 0.96));
     --dlux-document-form-border: rgba(0, 180, 216, 0.15);
     --dlux-document-form-border-strong: rgba(157, 78, 221, 0.4);

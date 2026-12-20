@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from ..files.serving import serve_stored
 from ..reports import (
     build_model_entries_xlsx,
     build_report_chart_data,
@@ -451,8 +452,9 @@ def reports_backup_download_view(request, token):
         raise Http404
     if not default_storage.exists(backup.file_path):
         raise Http404
-    return FileResponse(
-        default_storage.open(backup.file_path, "rb"),
+    return serve_stored(
+        request,
+        backup.file_path,
         as_attachment=True,
         filename=_backup_filename(backup.window, backup.completed_at),
         content_type="application/zip",

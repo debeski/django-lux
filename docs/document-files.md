@@ -116,6 +116,11 @@ maximum pages and size) still apply to every surface.
 It serves an already-authorised stored file and never checks access; callers
 do. A project's own file view can use it the same way
 ([PDF toolkit](pdf-toolkit.md#editor-adapter)).
+`serve_stored(request, name, *, storage=None, ...)` does the same for a name in a
+storage (the default storage unless given), with the same options.
+
+Behind a proxy that can send files, the bytes come from the proxy and the app's thread
+is free at once ([Downloads sent by the proxy](deployment-configuration.md#downloads-sent-by-the-proxy)).
 
 | Request | Response |
 |---|---|
@@ -126,8 +131,13 @@ do. A project's own file view can use it the same way
 
 Every response carries `Accept-Ranges: bytes`, an `ETag` (built from the storage
 name, size and modification time), `Last-Modified` when the storage reports a
-modification time, and `Cache-Control: private, no-cache`. A missing file is a
+modification time, `nosniff` and `Cache-Control: private, no-cache`. A missing file is a
 `404`.
+
+Only raster images and PDF open in the browser. Any other type could run as a page of
+this site, so it is sent as a download with a sandboxing `Content-Security-Policy`,
+whatever `as_attachment` says. `content_type` decides when it is given, else the file
+name.
 Byte ranges let pdf.js draw the first page before a large scan finishes
 downloading; revalidation means reopening a record does not download an
 unchanged file again.

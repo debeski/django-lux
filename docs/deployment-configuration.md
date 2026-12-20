@@ -471,8 +471,12 @@ documentation, but they are not accepted deployment settings:
 
 ## File permissions
 
-A DjangoLux image can run as a fixed non-root user: uid `10001` with primary
-group `0` (`USER 10001:0` in the Dockerfile). Data a root image wrote is
+The generated image runs as a fixed non-root user: uid `10001` with primary
+group `0` (`USER 10001:0` in the Dockerfile). The development override runs `web`
+and `worker` as root, because `makemigrations` and others write into the mounted
+source tree. A project from an older scaffold moves by adding the two lines below to
+its `Dockerfile` and its image is then deployed as usual: `./start.sh` gives the app
+access to the existing data first. Data a root image wrote is
 `root:root`, with directories at `0755` and files at `0644`. That user can read
 it but cannot create, delete or rename anything in it, so it reaches the data
 through group `0`. Only modes change: owners stay root, and a root image keeps
@@ -492,10 +496,9 @@ The app and composer-agent share the runtime volume. composer-agent runs as uid
 at `0664` there and reach each other's entries through group `0`. The generated
 entrypoint sets `umask 0002`.
 
-**Preparing the image.** A project that sets `USER 10001:0` in its own
-`Dockerfile` creates every mount point the app containers use, group `0` and
-group-writable, before that line. The generated `Dockerfile` carries the same
-`RUN`, which changes nothing for a root image:
+**Preparing the image.** The `Dockerfile` creates every mount point the app
+containers use, group `0` and group-writable, before `USER 10001:0`. An image without
+the `USER` line runs as root, and the `RUN` changes nothing for it:
 
 ```dockerfile
 RUN mkdir -p /app/imports /app/logs /app/media /app/staticfiles /opt/dlux-runtime \
@@ -579,6 +582,52 @@ Before switching, list any folder your site shows to signed-out visitors (produc
 Projects that already deny their own folders in the proxy can keep those rules; they don't conflict.
 
 **Serving headers on existing stacks.** A schema-4 proxy file without the headers above serves an uploaded page or SVG inline, where its script runs as the site. `composer check` reports it as a `stored-files` failure that names each missing header and file, and `./start.sh check --fix` adds them to an unmodified generated proxy file, validates it, archives the original under `.xclude/composer-check/` and recreates the proxy. The same run adds the maintenance page's `Content-Security-Policy`. A proxy file with its own `/media/` rules is reported and left alone: copy the `dlux_media_headers` snippet and its two `import` lines (Caddy), or the two maps and the `add_header` lines (nginx), from a fresh `python -m dlux startproject`, then run `./start.sh restart caddy` (or `nginx`).
+
+## HTTPS ended by Caddy
+
+Off by default. The generated Caddy can end HTTPS itself, for a server visitors reach directly. nginx, the fallback proxy, has no such switch.
+
+1. In `.secrets/.env`, set the switch, the hostname and the app's address:
+
+   ```bash
+   CADDY_HTTPS=on
+   CADDY_SITE_ADDRESS=app.example.com
+   BASE_URL=https://app.example.com
+   ALLOWED_URLS=https://app.example.com
+   ALLOWED_HOSTS=app.example.com,web,caddy,localhost,127.0.0.1
+   ```
+
+2. Run `./start.sh check --fix`. It publishes port 443, which a generated stack leaves alone because another program may hold it, and recreates `caddy`.
+3. Run `./start.sh`, so the app reads its new address.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `CADDY_HTTPS` | `off` | `on`: public certificates, obtained and renewed by Caddy. The hostname must lead to this server, and ports 80 and 443 must be reachable from the internet. `internal`: certificates from Caddy's own authority, for a network without internet; each device has to trust `/data/caddy/pki/authorities/local/root.crt` of the `caddy` container once. With both, `http` is redirected to `https`. |
+| `CADDY_SITE_ADDRESS` | `:80` | With HTTPS, the hostname people open, without a scheme or a port. |
+| `CADDY_ACME_EMAIL` | empty | Address for the certificate authority's notices. |
+| `CADDY_BIND` | empty | The one address of this server Caddy's ports listen on, such as `127.0.0.1` for a front proxy on the same machine. An IPv6 address goes in brackets (`[::1]`). Empty: every address. `./start.sh check --fix` adds it to an older stack. |
+
+Certificates live on the `caddy_data` volume and survive an update. Keep the volume: the authority limits how often the same certificate is issued.
+
+**Who visitors are.** With HTTPS in this Caddy there is no front proxy, so Caddy trusts no `X-Forwarded-For` or `X-Forwarded-Proto` a client sends, private addresses included, and the app records the address that really connected (login lockout, audit log). Only when a CDN stands in front, name its addresses in `DLUX_FRONT_PROXY`. An unset `DLUX_FRONT_PROXY` trusts private addresses only while `CADDY_HTTPS` is `off`.
+
+**Other sites next to the app** go in `.proxy/sites/`, one `*.caddy` file each, with examples in the folder's `README.md`. The app keeps one address, because its sign-in cookie belongs to one hostname: a second name such as `www` redirects to it.
+
+To go back, set `CADDY_HTTPS=off` and `CADDY_SITE_ADDRESS=:80` and run `./start.sh`. The published port 443 can stay; nothing answers on it.
+
+## Downloads sent by the proxy
+
+Documents, file history, backups, report files, finished job files and ScanLink installers have a view each, which checks who asks. The proxy then sends the bytes (stack schema 6), so a large or slow download does not hold one of the app's few threads. The generated server has three workers with two threads each, and six slow downloads sent by the app would stop the site.
+
+1. On every request to the app, the proxy sets `X-Dlux-Send-From: /app/media`, the media folder it has mounted. It overwrites a value sent by a client.
+2. After its access check, `dlux.files.serving` answers with the headers of the file, no body, and `X-Accel-Redirect: /_dlux_send/<file>`.
+3. The proxy sends that file from its own mount with the app's headers, and answers byte ranges. `/_dlux_send/` is not reachable from outside (404).
+
+The app sends the file itself when the header is missing (another proxy, a stack before schema 6, the development server) or names a folder other than `MEDIA_ROOT`. It does the same for a file outside `MEDIA_ROOT`, for a storage with its own way to open files (remote, encrypted), and for a file that other system users may not read, because nginx sends as its own user. So nothing has to be switched on, and no combination of versions gives an empty download.
+
+ZIP files put together during the request (a backup chain, several documents at once) are still sent by the app.
+
+A project's own file view gets the same with `serve_file` or `serve_stored` after its access check ([Serving stored files](document-files.md#serving-stored-files)). Existing stacks get the proxy route with `./start.sh check --fix` (Composer 1.13.0 or later).
 
 ## Cross-site requests (Fetch Metadata)
 

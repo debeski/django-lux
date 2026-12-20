@@ -170,7 +170,7 @@ services:
   #     - frontend
   #     - internal
 
-  # caddy (active): plain HTTP on :80 with auto_https off (see .proxy/Caddyfile),
+  # caddy (active): plain HTTP on :80 unless CADDY_HTTPS is set (see .proxy/Caddyfile),
   # so the app sits behind your own TLS terminator or is used in local dev. The
   # published host port reads CADDY_PORT, then legacy NGINX_PORT, then 80, so a
   # front proxy pointed at the old nginx host port keeps working after the swap.
@@ -181,15 +181,21 @@ services:
     labels:
       org.dlux.restart: "safe"
     ports:
-      - target: 80
-        published: "${CADDY_PORT:-${NGINX_PORT:-80}}"
-        protocol: tcp
+      # CADDY_BIND limits a port to one address of this server (127.0.0.1, or [::1] in brackets).
+      - "${CADDY_BIND:+${CADDY_BIND}:}${CADDY_PORT:-${NGINX_PORT:-80}}:80"
+      # HTTPS ended by Caddy (CADDY_HTTPS in .secrets/.env): ./start.sh check --fix uncomments these.
+      # - "${CADDY_BIND:+${CADDY_BIND}:}443:443"
+      # - "${CADDY_BIND:+${CADDY_BIND}:}443:443/udp"
     environment:
       CADDY_SITE_ADDRESS: "${CADDY_SITE_ADDRESS:-:80}"
       CADDY_MAX_SIZE: "${CADDY_MAX_SIZE:-10MB}"
       DLUX_FRONT_PROXY: "${DLUX_FRONT_PROXY-private_ranges}"
+      CADDY_HTTPS: "${CADDY_HTTPS:-off}"
+      CADDY_ACME_EMAIL: "${CADDY_ACME_EMAIL:-}"
+      DLUX_FRONT_PROXY_HTTPS: "${DLUX_FRONT_PROXY:-}"
     volumes:
       - ./.proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./.proxy/sites:/etc/caddy/sites:ro
       - caddy_data:/data
       - caddy_config:/config
       - static:/app/staticfiles:ro
@@ -488,6 +494,11 @@ services:
       COMPOSER_AGENT_RESTART_SERVICES: "web,worker,smtp-relay,caddy,ocr"
     volumes:
       - "${PWD}:${PWD}:ro"
+      # The agent never needs the secrets file: an empty folder hides it.
+      - type: tmpfs
+        target: "${PWD}/.secrets"
+        tmpfs:
+          size: 65536
       - dlux_runtime:/opt/dlux-runtime:rw
       - composer_agent_state:/var/lib/composer-agent:rw
       - composer_exec_sock:/run/composer-exec:rw

@@ -6,6 +6,20 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.0b2
+
+- **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.
+- **Optional HTTPS In The Stack's Own Caddy**: `CADDY_HTTPS=on` (public certificates) or `internal` (Caddy's own authority) in `.secrets/.env`, then `./start.sh check --fix`. Off by default, and a stack that leaves it off does not change. With it on, Caddy trusts no forwarded address, so a visitor on a private network cannot choose the one DjangoLux records. Other sites next to the app go in `.proxy/sites/`.
+- **`CADDY_BIND`**: limits Caddy's published ports to one address of the server.
+- **New Projects Run Without Root**: the generated `Dockerfile` ends with `USER 10001:0`, so `web`, `worker`, `smtp-relay` and `ocr` run as uid 10001. `compose.dev.yml` keeps root for `web` and `worker`. An existing project chooses when to add the line; Composer grants the app its data before the first start.
+- **Deployments A Pipeline Writes**: the docs describe `.composer-files`, which tells Composer 1.13.0 that the repository owns the stack files. The generated `.gitignore` ignores `.composer-image` and `.composer-channel` in the project root only, so a deploy folder can ship its own.
+- **`serve_stored()`**: `dlux.files.serving.serve_stored(request, name)` is `serve_file` for a storage name. Backups, report files and job files now answer byte ranges, so an interrupted download can continue.
+- **Uploads Never Open As A Page (security hardening)**: `serve_file` sends every type a browser would run (HTML, SVG, XML, scripts, text, anything but raster images and PDF) as a download in a sandbox with `nosniff`, as the proxy's `/media/` routes do.
+- **Single Downloads No Longer Load Into Memory**: `dlux.fetcher.fetch_file` read a whole file into memory before sending it.
+- **Old Form Class Names Removed**: the `archive-form-*`, `archive-document-form` and `archive-checkbox-field` aliases are gone, as announced in the deprecation countdown. A project that still uses them renames them to `dlux-form-card(s)`, `dlux-document-form` and `dlux-checkbox-field` before it moves to 1.19, or those forms lose their styles.
+- **The Composer Agent Does Not See The Secrets File (security hardening)**: in a generated stack, `.secrets/` is covered by an empty folder in `composer-agent`, the one Composer service with internet access. It never needed the file: `composer-executor` deploys. Existing stacks: Composer 1.13.0 `check --fix`.
+- **Pairs With Composer 1.13.0b2**: it brings an existing stack to schema 6 and sets up HTTPS. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.0b1
 
 - **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.

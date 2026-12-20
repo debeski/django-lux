@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import FileResponse, Http404, JsonResponse, StreamingHttpResponse
+from django.http import Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.template import RequestContext
 from django.template.loader import get_template, render_to_string
@@ -42,6 +42,7 @@ from ..backup.errors import BackupError
 from ..backup.keys import describe_secrets, missing_container_key, missing_secrets_key
 from ..backup.restore import check_restore_keys
 from ..utils.backup_progress import format_duration, read_restore_progress
+from ..files.serving import serve_stored
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
@@ -581,8 +582,9 @@ def system_backup_download_view(request, token):
     if not default_storage.exists(backup.file_path):
         raise Http404
     stamp = timezone.localdate(backup.completed_at).isoformat()
-    return FileResponse(
-        default_storage.open(backup.file_path, 'rb'),
+    return serve_stored(
+        request,
+        backup.file_path,
         as_attachment=True,
         filename=f'dlux-system-backup-{stamp}.dlb',
         content_type='application/octet-stream',

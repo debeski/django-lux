@@ -5,9 +5,9 @@ from django.db.models.query import QuerySet
 from django.db.models import FileField
 from django.utils.http import url_has_allowed_host_and_scheme
 from io import BytesIO
-import mimetypes
 import openpyxl
 import zipfile
+from .files.serving import serve_file
 from .notifications import notify
 from .translations import get_strings
 from .utils import log_user_action
@@ -116,7 +116,7 @@ def fetch_file(request, data, file_type=None):
         # Serve Single File
         target = files_to_download[0]
         _log_download_action(request, target['filename'], model_name=model_name)
-        return _serve_file(target['file'], target['filename'])
+        return serve_file(request, target['file'], as_attachment=True, filename=target['filename'])
     else:
         # Serve Zip
         # Name zip based on first record's model and range
@@ -217,25 +217,6 @@ def _get_record_metadata(record):
 def _sanitize_filename(filename):
     """Remove unsafe characters from filename."""
     return filename.replace('/', '_').replace('\\', '_').replace(':', '-').replace(' ', '_')
-
-
-def _serve_file(file_obj, filename):
-    """Helper: Serve a single file with correct content type."""
-    try:
-        content_type, _ = mimetypes.guess_type(file_obj.name)
-    except Exception:
-        content_type = 'application/octet-stream'
-        
-    if not content_type:
-        content_type = 'application/octet-stream'
-        
-    response = HttpResponse(content_type=content_type)
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    
-    with file_obj.open('rb') as f:
-        response.write(f.read())
-        
-    return response
 
 
 def _serve_zip(files_list, zip_filename):

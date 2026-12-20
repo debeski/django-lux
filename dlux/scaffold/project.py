@@ -97,6 +97,7 @@ def create_project(project_name, destination=None, image=None, repo=None, intera
         # `.template` (nginx) inside `.tmpl` (scaffold).
         "project/.proxy/Caddyfile.tmpl": target_root / ".proxy" / "Caddyfile",
         "project/.proxy/default.conf.template.tmpl": target_root / ".proxy" / "default.conf.template",
+        "project/.proxy/sites/README.md.tmpl": target_root / ".proxy" / "sites" / "README.md",
         "project/start.sh.tmpl": target_root / "start.sh",
         "project/start.ps1.tmpl": target_root / "start.ps1",
         "project/README.md.tmpl": target_root / "README.md",
