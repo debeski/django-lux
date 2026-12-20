@@ -5,6 +5,8 @@ import logging
 from django.urls import NoReverseMatch, get_resolver, reverse
 
 from dlux.system.constants import (
+    ROUTE_ACTION_DIALOG,
+    ROUTE_ACTION_FILE,
     ROUTE_ACTION_FORM,
     ROUTE_ACTION_MACHINERY,
     ROUTE_ACTION_PAGE,
@@ -531,21 +533,17 @@ def _destination_kind(entry):
     view = getattr(callback, 'view_class', None)
     view_name = getattr(view, '__name__', '')
     looks_modal = (
-        # A function view that answers `{"html": ...}` is a modal endpoint however
-        # it is named or routed, and only it can say so. Without this, the Group,
-        # Scope and Asset managers were offered as pages and a button pointing at
-        # one navigated to raw JSON.
-        bool(getattr(callback, 'dlux_modal', False))
+        # Discovery reads `dlux_modal` and the view's class; a name is only a hint.
+        action == ROUTE_ACTION_DIALOG
         or 'modal' in route_name
         or '/modal' in path
-        or view_name == 'DynamicModalManagerView'
         or view_name.endswith('ModalView')
     )
     if looks_modal:
         return 'modal'
     if action == ROUTE_ACTION_FORM:
         return 'form'
-    if action == ROUTE_ACTION_PAGE:
+    if action in (ROUTE_ACTION_PAGE, ROUTE_ACTION_FILE):
         return 'page'
     if action == ROUTE_ACTION_MACHINERY and looks_modal:
         return 'modal'
@@ -572,13 +570,9 @@ def _destination_permitted(entry, request):
         return None
     user = getattr(request, 'user', None)
     try:
-        from dlux.discovery.render import _user_has_sidebar_permission
+        from dlux.discovery.render import _user_sees_entry
 
-        return _user_has_sidebar_permission(
-            user,
-            entry.get('permissions'),
-            entry.get('permissions_explicit', False),
-        )
+        return _user_sees_entry(user, entry)
     except Exception:
         return None
 

@@ -62,6 +62,22 @@ if os.environ.get('DLUX_E2E_EMAIL_2FA'):
     twofa.queue_dlux_mail = lambda *args, **kwargs: True
     twofa._generate_email_otp_code = lambda: '123456'
 
+if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
+    # One of each kind the menu builders tell apart; `urlpatterns` gets them below.
+    from django.http import HttpResponse, JsonResponse
+    from django.shortcuts import render
+    from django.urls import path
+    from django.views.decorators.http import require_POST
+
+    sample_routes = [
+        path('samples/page/', lambda request: render(request, 'dlux/users/profile.html'), name='sample_page'),
+        path('samples/unsure/', lambda request: HttpResponse('?'), name='sample_unsure'),
+        path('samples/data/', lambda request: JsonResponse({}), name='sample_data'),
+        path('samples/move/', require_POST(lambda request: HttpResponse('')), name='sample_move'),
+    ]
+else:
+    sample_routes = []
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings
@@ -97,7 +113,7 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), path('', include('dlux.urls'))]
+urlpatterns = [path('e2e-project-scripts/', project_scripts), *sample_routes, path('', include('dlux.urls'))]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

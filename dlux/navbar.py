@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 from django.urls import NoReverseMatch, reverse
 
 from .system.constants import DEFAULT_NAVBAR_MODE, NAVBAR_MODE_VALUES
-from .discovery import SYSTEM_ROUTE_META, discover_routes_for, sanitize_navbar_config
+from .discovery import SYSTEM_ROUTE_META, discover_routes_for, sanitize_navbar_config, unlisted_route_names
 from .system.constants import DISCOVERY_PROFILE_NAVBAR
 from .utils import normalize_navbar_config
 
@@ -87,6 +87,8 @@ def _is_root_like(label='', url_name=''):
 
 
 def _resolved_route_url(url_name, node, catalog_entry):
+    if (catalog_entry or {}).get('unlisted'):
+        return ''
     configured_url = str(node.get('url') or '').strip()
     if configured_url:
         return configured_url
@@ -373,6 +375,9 @@ def build_navbar_hierarchy_crumbs(
         if url_name:
             catalog_lookup[url_name] = entry
             catalog_lookup.setdefault(_route_leaf(url_name), entry)
+    # A saved hierarchy may still name one: it stays a step of the trail, never a link.
+    for url_name in unlisted_route_names(DISCOVERY_PROFILE_NAVBAR):
+        catalog_lookup[url_name] = {'url_name': url_name, 'url': '', 'unlisted': True}
     root = _configured_root_crumb(
         config,
         home_url,

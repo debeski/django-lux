@@ -11,7 +11,7 @@
       "Backup page: restore a backup made on another server by entering its key.",
       "Access & Security: Google and Apple values that the server sets are greyed out and say so.",
       "People stay signed in when the server's fast memory is emptied or restarted.",
-      "OCR with every document type selected also covers types added later."
+      "Sidebar and Nav Bar builders list real pages only. Show uncertain entries brings out the rest."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b1"
   },

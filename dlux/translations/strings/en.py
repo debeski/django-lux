@@ -1298,6 +1298,8 @@ STRINGS = {
     'sidebar_no_selected': 'No entries selected yet.',
     'sidebar_show_system_items': 'Show system items',
     'sidebar_show_form_pages': 'Show form pages',
+    'sidebar_show_unsure': 'Show uncertain entries',
+    'sidebar_show_unsure_help': 'Addresses that may not be full pages. Open one before you add it.',
     'form_sys_sidebar_toggle_icon': 'Sidebar toggle icon',
     'help_sys_sidebar_toggle_icon': 'Choose the icon shown on the titlebar button that opens and closes the sidebar.',
     'icon_picker_reset': 'Reset',

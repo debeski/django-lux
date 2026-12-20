@@ -100,7 +100,7 @@ def _component_index(lang_code):
             'url': entry['url'],
             'mode': 'link',
             'keywords': entry.get('group_label', ''),
-            '_vis': ('permissions', tuple(entry.get('permissions') or ())),
+            '_vis': ('all_permissions' if entry.get('permissions_all') else 'permissions', tuple(entry.get('permissions') or ())),
         })
 
     try:
@@ -309,9 +309,9 @@ def _entry_visible(entry, user):
     if kind == 'staff':
         from .utils.authorization import user_matches_permission_token
         return user_matches_permission_token(user, 'is_staff') or user_matches_permission_token(user, 'is_superuser')
-    if kind == 'permissions':
+    if kind in ('permissions', 'all_permissions'):
         from .discovery import _user_has_sidebar_permission
-        return _user_has_sidebar_permission(user, list(payload))
+        return _user_has_sidebar_permission(user, list(payload), all_needed=kind == 'all_permissions')
     return False
 
 

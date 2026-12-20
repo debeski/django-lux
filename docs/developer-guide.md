@@ -239,12 +239,35 @@ Each route is classified into one `action`:
 
 | Action | Matched by | Example |
 | --- | --- | --- |
-| `page` | anything not matched below | `chapter_list` |
+| `submit` | the view answers no GET, so it cannot be opened | a `@require_POST` view |
+| `dialog` | the view answers with a dynamic modal's content | a `DynamicModalManagerView` |
+| `file` | a page opens, but as a download or a script | an export, `content_type = 'text/javascript'` |
+| `part` | it opens as JSON or as a piece of a page | a status check, a template without `{% extends %}` |
+| `page` | anything not matched here | `chapter_list` |
 | `form` | `add` / `create` route-name token | `chapter_add` |
 | `edit` | `edit` / `update` route-name token | `chapter_edit` |
 | `async` | `ajax` route-name token | `chapter_ajax_search` |
 | `api` | `api` as an exact token, or an API-looking callback | `catalog:api:records` |
 | `machinery` | auth/2FA/setup/modal names, paths and namespaces | `verify_otp_login` |
+
+`submit` and `dialog` come first and are read from the view itself, whatever the route
+is called: a class's `http_method_names` and handlers, `require_POST` and the other
+`require_http_methods` decorators (through `method_decorator` too), and a class that
+extends `DynamicModalManagerView`. No menu offers either one, a saved or imported menu
+drops it, and `dlux_include` does not bring it back. A ribbon button can still open a
+`dialog`; a function view that answers `{"html": …}` says `dlux_modal = True` to be one.
+
+`file` and `part` are told from what the view can answer with. Discovery follows the code
+a GET runs, through the view's own methods and the functions it calls, without calling
+any of it, and reads the templates it names: a page extends another template or holds
+`<html`. One sign of a page is enough for a `page`. These two stay in a menu that already
+has them, and `dlux_include` offers them anyway.
+
+When that leaves a doubt (a bare `HttpResponse`, a template that is not found, drawing
+done by somebody else's code), the entry is a page marked `is_unsure`. The sidebar and
+Nav Bar builders list it behind **Show uncertain entries**, and it is never added to a
+sidebar by itself. Set `dlux_include = True` on the view to settle that it is a page, or
+`dlux_exclude = True` that it is not.
 
 Which profile accepts which action:
 
@@ -280,7 +303,8 @@ though the page is backed by `auth.User`.
 
 #### Overriding discovery per view
 
-Set these on the view callback when the inferred classification is wrong:
+Set these on the view class, or on the callback of a function view, when the inferred
+classification is wrong:
 
 ```python
 class ChapterAddView(CreateView):
@@ -290,15 +314,20 @@ class ChapterAddView(CreateView):
 
 Both accept a profile name, an iterable of names, or `True` for every profile.
 `dlux_exclude` always wins over `dlux_include`. `view.sidebar_exclude = True`
-hides the view from every feature.
+hides the view from every feature. `dlux_modal` (`True` or `False`) says whether the
+view is a dialog, and `sidebar_label`, `sidebar_icon` and `sidebar_group` name its entry.
+An attribute on the callback wins over the class's. An excluded view leaves saved menus
+as well.
 
 ### Sidebar Permission Inference
 
 Sidebar items are only visible to users who have the required view permission. The
 permission for each item is inferred in this order:
 
-1. **Explicit decorator**: `sidebar_permissions` or `permission_required` on the view
-   callback — used as-is.
+1. **The view's own**: `sidebar_permissions` (any one is enough), else the
+   `permission_required` of a `PermissionRequiredMixin` class or of Django's decorator
+   (all are needed, as the view enforces them). It wins over the permission a saved menu
+   keeps.
 2. **System route meta**: items in `SYSTEM_ROUTE_META` (e.g., `manage_users`,
    `options_view`) use their declared `__dlux_*` permission tokens.
 3. **Model-based inference**: for class-based views with a model, the permission is

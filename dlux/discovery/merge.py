@@ -137,12 +137,13 @@ def build_default_sidebar_config(lang_code=None):
     """Build a useful starter sidebar from discovered routes.
 
     Form pages are discoverable and pickable in the builder, but a zero-config
-    sidebar should list places, not actions — so they are never auto-added.
+    sidebar should list places, not actions — so they are never auto-added. Nor is an
+    entry that discovery is not sure is a page.
     """
     catalog = [
         entry
         for entry in discover_sidebar_catalog(lang_code=lang_code)
-        if not entry.get('is_form_page')
+        if not entry.get('is_form_page') and not entry.get('is_unsure')
     ]
     grouped = {}
     for entry in catalog:

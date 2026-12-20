@@ -4,12 +4,12 @@ Covers the shapes that used to be silently dropped: a context-free add page, an
 id-bound edit page, an id-bound detail page, plus the ajax/api endpoints that
 must stay out of every navigation feature.
 """
-from django.http import HttpResponse
+from django.shortcuts import render
 from django.urls import include, path
 
 
 def _view(request, *args, **kwargs):
-    return HttpResponse('ok')
+    return render(request, 'dlux/users/profile.html')
 
 
 # The fixture lives inside the dlux package, so without this it would inherit the

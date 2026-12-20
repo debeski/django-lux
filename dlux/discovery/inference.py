@@ -3,6 +3,7 @@
 from django.apps import apps
 from django.utils.encoding import force_str
 
+from .callbacks import declared_permissions, view_option
 from .meta import SYSTEM_ROUTE_META, _route_leaf
 
 
@@ -61,7 +62,7 @@ def _plain_text(value, fallback=''):
 
 
 def _guess_icon(url_name, model=None, callback=None):
-    explicit = getattr(callback, 'sidebar_icon', None)
+    explicit = view_option(callback, 'sidebar_icon')
     if explicit:
         return _plain_text(explicit)
     if model and getattr(model._meta, 'sidebar_icon', None):
@@ -122,7 +123,7 @@ def _infer_callback_app_label(callback):
 
 
 def _infer_group_key(url_name, model, callback):
-    explicit = getattr(callback, 'sidebar_group', None)
+    explicit = view_option(callback, 'sidebar_group')
     if explicit:
         return explicit
     leaf = _route_leaf(url_name)
@@ -159,7 +160,7 @@ def _group_label(group_key, strings, lang_code=None):
 
 
 def _infer_label(url_name, strings, model=None, callback=None):
-    explicit = getattr(callback, 'sidebar_label', None)
+    explicit = view_option(callback, 'sidebar_label')
     if explicit:
         return _plain_text(explicit)
 
@@ -197,11 +198,7 @@ def _infer_label(url_name, strings, model=None, callback=None):
 
 
 def _infer_permissions(url_name, model, callback):
-    explicit = _normalize_permissions(getattr(callback, 'sidebar_permissions', None))
-    if explicit:
-        return explicit, True
-
-    explicit = _normalize_permissions(getattr(callback, 'permission_required', None))
+    explicit, _all_needed = declared_permissions(callback)
     if explicit:
         return explicit, True
 

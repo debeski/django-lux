@@ -19,6 +19,14 @@ ROUTE_ACTION_EDIT = 'edit'          # mutates an existing record — needs an id
 ROUTE_ACTION_ASYNC = 'async'        # XHR/partial endpoint, never a destination
 ROUTE_ACTION_API = 'api'            # API counterpart of a page view
 ROUTE_ACTION_MACHINERY = 'machinery'  # auth, 2FA, setup, modal and admin plumbing
+# What the view itself says, whatever the route is called (discovery/callbacks.py).
+ROUTE_ACTION_SUBMIT = 'submit'      # answers no GET: it cannot be opened, only submitted to
+ROUTE_ACTION_DIALOG = 'dialog'      # answers with a dynamic modal's content, not a page
+ROUTE_ACTION_FILE = 'file'          # opens as a download or a script
+ROUTE_ACTION_PART = 'part'          # opens as JSON or a piece of a page (discovery/evidence.py)
+
+# Never a menu entry, in a saved menu either: the address shows an error or raw JSON.
+ROUTE_ACTIONS_WITHOUT_A_PAGE = frozenset({ROUTE_ACTION_SUBMIT, ROUTE_ACTION_DIALOG})
 
 ROUTE_FORM_TOKENS = frozenset({'add', 'create'})
 ROUTE_EDIT_TOKENS = frozenset({'edit', 'update'})
@@ -112,7 +120,9 @@ DISCOVERY_PROFILES = {
     # does not — that walk offered sign-up, session and global-search endpoints as
     # if they were pages.
     DISCOVERY_PROFILE_RIBBON_DESTINATION: {
-        'actions': (ROUTE_ACTION_PAGE, ROUTE_ACTION_FORM, ROUTE_ACTION_MACHINERY),
+        'actions': (
+            ROUTE_ACTION_PAGE, ROUTE_ACTION_FORM, ROUTE_ACTION_MACHINERY, ROUTE_ACTION_DIALOG, ROUTE_ACTION_FILE,
+        ),
         'require_url': True,
     },
 }

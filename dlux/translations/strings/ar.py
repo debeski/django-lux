@@ -1295,6 +1295,8 @@ STRINGS = {
     'sidebar_no_selected': 'لم يتم اختيار أي عناصر بعد.',
     'sidebar_show_system_items': 'إظهار عناصر النظام',
     'sidebar_show_form_pages': 'إظهار صفحات الإضافة',
+    'sidebar_show_unsure': 'إظهار العناصر غير المؤكدة',
+    'sidebar_show_unsure_help': 'عناوين قد لا تكون صفحات كاملة. افتح العنوان قبل إضافته.',
     'form_sys_sidebar_toggle_icon': 'أيقونة زر الشريط الجانبي',
     'help_sys_sidebar_toggle_icon': 'اختر الأيقونة التي تظهر على زر فتح وإغلاق الشريط الجانبي في شريط العنوان.',
     'icon_picker_reset': 'إعادة تعيين',

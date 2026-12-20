@@ -3,7 +3,13 @@
 
 from .inference import _normalize_sidebar_labels, _plain_text
 from .meta import HIDDEN_SIDEBAR_GROUP_KEYS, SYSTEM_ROUTE_META, _route_leaf
-from .routes import _is_api_navigation_route, _is_configurable_system_url, known_route_names
+from .routes import _is_api_navigation_route, _is_configurable_system_url, known_route_names, unlisted_route_names
+from ..system.constants import DISCOVERY_PROFILE_NAVBAR, DISCOVERY_PROFILE_SIDEBAR
+
+
+def _listable_route_names(profile):
+    known = known_route_names()
+    return None if known is None else known - unlisted_route_names(profile)
 
 
 def _is_hidden_sidebar_url(url_name, allow_system_items=False):
@@ -115,13 +121,13 @@ def sanitize_sidebar_config(sidebar_config, allow_system_items=False, drop_unkno
     """Clean a stored sidebar tree.
 
     ``drop_unknown_routes`` additionally discards entries whose ``url_name`` is
-    not in the current URLconf — imported configuration otherwise keeps naming
-    routes that were removed, and the builder shows them as chosen even though
-    the rendered sidebar drops them.
+    not in the current URLconf, or is no page (``unlisted_route_names``) —
+    imported configuration otherwise keeps naming them, and the builder shows them
+    as chosen even though the rendered sidebar drops them.
     """
     from ..utils import normalize_sidebar_behavior
 
-    known_routes = known_route_names() if drop_unknown_routes else None
+    known_routes = _listable_route_names(DISCOVERY_PROFILE_SIDEBAR) if drop_unknown_routes else None
 
     if not isinstance(sidebar_config, dict):
         return normalize_sidebar_behavior({
@@ -168,7 +174,7 @@ def sanitize_navbar_config(navbar_config, drop_unknown_routes=False):
     from ..system.defaults import default_navbar_config
     from ..system.normalizers import normalize_navbar_config
 
-    known_routes = known_route_names() if drop_unknown_routes else None
+    known_routes = _listable_route_names(DISCOVERY_PROFILE_NAVBAR) if drop_unknown_routes else None
     sanitized = normalize_navbar_config(navbar_config)
 
     def sanitize_nodes(nodes):

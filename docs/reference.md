@@ -1187,8 +1187,8 @@ See [Task Runner](task-runner.md).
 Sidebar items are only visible to users who have the required view permission. The
 permission for each item is inferred in this order:
 
-1. **Explicit decorator**: `sidebar_permissions` or `permission_required` on the view
-   callback — used as-is.
+1. **The view's own**: `sidebar_permissions` (any one is enough), else the
+   `permission_required` of the view class or of Django's decorator (all are needed).
 2. **System route meta**: items in `SYSTEM_ROUTE_META` use their declared `__dlux_*`
    permission tokens:
    - `manage_users` → `__dlux_user_directory__`
