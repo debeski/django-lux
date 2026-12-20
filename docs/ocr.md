@@ -189,8 +189,10 @@ Settings in `extra_config['ocr']`:
 | `background_queue_limit` | 1–1000 | `10` |
 | `automatic_models` | registered model labels, e.g. `documents.decree` | unset: all registered models |
 
-Saving an explicit `automatic_models` selection fixes that set, so newly
-registered models need selecting too.
+Saving with every model selected stores "all", so a model registered later is
+included. Any other selection is kept as it is, and a newly registered model stays
+out of it until someone selects it. A full list stored by an older save becomes
+"all" the next time the step is saved with every model selected.
 
 ### Commands
 
@@ -230,7 +232,7 @@ copies re-link to adopted file versions.
   `COMPOSER_AGENT_RESTART_SERVICES`. Existing projects add the same service and
   allow-list entry; `check --fix` does not add it automatically.
 - **Image dependencies**: install `django-lux[ocr]` (or
-  `django-lux[updater,ocr]`). The extra installs on Python 3.12 to 3.14. The scaffold includes the extra by default;
+  `django-lux[ocr,pdf]`). The extra installs on Python 3.12 to 3.14. The scaffold includes the extra by default;
   projects without OCR can omit it. Set `INDRA_OCR_MODEL_DIR=/opt/indra/models`
   and run `python -m dlux.ocr.fetch_models --if-installed` during the image
   build. Runtime sets `HF_HUB_OFFLINE=1`; models are never downloaded by `web` or

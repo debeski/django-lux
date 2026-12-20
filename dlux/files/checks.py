@@ -17,7 +17,7 @@ def check_document_files_have_pypdf(app_configs=None, **kwargs):
         Warning(
             f"Document files are registered ({fields}), but pypdf is not installed, so every "
             "upload or replacement of one of their files fails.",
-            hint="Install the pdf extra: django-lux[pdf] (generated projects pin django-lux[updater,ocr,pdf]).",
+            hint="Install the pdf extra: django-lux[pdf] (generated projects pin django-lux[ocr,pdf]).",
             id="dlux.W103",
         )
     ]

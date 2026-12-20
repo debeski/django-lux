@@ -5,8 +5,12 @@ import sys
 import os
 from pathlib import Path
 import subprocess
+import tomllib
 import urllib.request
 
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from .manifest import (
@@ -545,6 +549,68 @@ def validate_beta_first(version, *, tags=None, fetch_published=published_prerele
     return []
 
 
+def _accepts_everything(new, old):
+    """True when ``new`` adds no clause ``old`` lacks, except a lower ``>=`` floor."""
+    clauses = set(old)  # `in` on a SpecifierSet itself matches versions, not clauses
+    floors = [Version(item.version) for item in clauses if item.operator == ">="]
+    return all(
+        item in clauses
+        or (item.operator == ">=" and any(Version(item.version) <= floor for floor in floors))
+        for item in new
+    )
+
+
+def dependency_errors(base, current):
+    """What ``current`` needs that an image built for ``base`` may not have.
+
+    Both are ``[project]`` tables. An inline update installs the wheel without its
+    dependencies and keeps the image's Python, so a removed or loosened requirement
+    is fine and an added or tightened one is not. A new extra is fine too: no
+    existing image asked for it.
+    """
+    errors = []
+    old_python = SpecifierSet(base.get("requires-python", ""))
+    new_python = SpecifierSet(current.get("requires-python", ""))
+    if not _accepts_everything(new_python, old_python):
+        errors.append(f"requires-python changed from {old_python} to {new_python}")
+    old_groups = {"": base.get("dependencies") or [], **(base.get("optional-dependencies") or {})}
+    new_groups = {"": current.get("dependencies") or [], **(current.get("optional-dependencies") or {})}
+    for group, lines in new_groups.items():
+        if group not in old_groups:
+            continue
+        known = [Requirement(line) for line in old_groups[group]]
+        where = f" (extra {group})" if group else ""
+        for line in lines:
+            wanted = Requirement(line)
+            same = [
+                item for item in known
+                if canonicalize_name(item.name) == canonicalize_name(wanted.name)
+                and str(item.marker or "") == str(wanted.marker or "") and item.url == wanted.url
+            ]
+            if not same:
+                errors.append(f"{line}{where} is new")
+            elif not any(
+                wanted.extras <= item.extras and _accepts_everything(wanted.specifier, item.specifier)
+                for item in same
+            ):
+                errors.append(f"{line}{where} is stricter than {same[0]}")
+    return errors
+
+
+def validate_inline_dependencies(base_tag):
+    """Refuse an inline release that needs a package an existing image may not have."""
+    current = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    completed = subprocess.run(
+        ["git", "show", f"{base_tag}:pyproject.toml"], check=True, capture_output=True, text=True,
+    )
+    base = tomllib.loads(completed.stdout)["project"]
+    return [
+        f"{error}: an image built on {base_tag} may not have it, and an inline update installs "
+        "no dependencies. Require an image rebuild, or keep what that release needed."
+        for error in dependency_errors(base, current)
+    ]
+
+
 def validate_inline_migrations(base_tag):
     errors = []
     for path in _changed_migrations(base_tag):
@@ -620,11 +686,14 @@ def main(argv=None):
     if manifest["inline_safe"]:
         base_tag = base_tag or _previous_release_tag(current_tag)
         validate_inline_migrations(base_tag)
+        dependency_problems = validate_inline_dependencies(base_tag)
+    else:
+        dependency_problems = []
 
     # Both floors are derived from published history rather than remembered on
     # release day. `validate_image_baseline` existed but was never called from
     # here, so the convention it replaced was still only a convention.
-    errors = validate_image_baseline(raw) + validate_migration_baseline(raw)
+    errors = dependency_problems + validate_image_baseline(raw) + validate_migration_baseline(raw)
     if base_tag:
         errors += validate_declared_migration_effect(raw, base_tag)
     if errors:

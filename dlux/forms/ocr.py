@@ -34,6 +34,12 @@ MODE_LABELS = {
 }
 
 
+def _ocr_models():
+    from ..files.specs import registered_document_files
+
+    return {spec.model._meta.label_lower: spec.model for spec in registered_document_files() if spec.ocr}
+
+
 def configure_ocr_fields(form, strings):
     config = normalize_ocr_config((form.instance.extra_config or {}).get(CONFIG_KEY))
     active_step = not form.single_step_mode or form.single_step_index == SETUP_STEP_EXTRAS
@@ -58,9 +64,8 @@ def configure_ocr_fields(form, strings):
             'ocr_engine_missing',
             'Unavailable: this project image does not include the OCR engine. Add django-lux[ocr] to the '
             'project requirements and rebuild the image.')
-    from ..files.specs import registered_document_files
     from ..utils.activity_log import translate_activity_log_model_name
-    models = {spec.model._meta.label_lower: spec.model for spec in registered_document_files() if spec.ocr}
+    models = _ocr_models()
     choices = []
     for key, model in sorted(models.items()):
         label = translate_activity_log_model_name(key, strings)
@@ -68,7 +73,7 @@ def configure_ocr_fields(form, strings):
     form.fields['ocr_automatic_models'].choices = choices
     form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else config['automatic_models']
     _bind_choice_selector_widget(form.fields['ocr_automatic_models'], DluxMultipleChoiceSelectorWidget(choices=choices, variant='card', searchable=True))
-    form.fields['ocr_automatic_models'].help_text = strings.get('help_sys_ocr_automatic_models', 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available.')
+    form.fields['ocr_automatic_models'].help_text = strings.get('help_sys_ocr_automatic_models', 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available. With every model selected, models added later are included too.')
     form.fields['ocr_background_enabled'].help_text = strings.get('help_sys_ocr_background_enabled', 'Catch up on older files that have no OCR result. Finished and failed files are skipped; manual reads take priority.')
     form.fields['ocr_current_password'].label = strings.get('form_sys_ocr_current_password', 'Current password')
     form.fields['ocr_current_password'].help_text = strings.get(
@@ -247,6 +252,10 @@ def apply_ocr(form, instance):
                 config[key] = value
         for key in ('auto_on_save', 'search', 'background_enabled'):
             config[key] = bool(form.cleaned_data.get('ocr_' + key))
+        offered = set(_ocr_models())
+        # Every model ticked means all of them, so one registered later is read too.
+        if offered and offered <= set(form.cleaned_data.get('ocr_automatic_models') or ()):
+            config['automatic_models'] = None
     extra[CONFIG_KEY] = normalize_ocr_config(config)
     instance.extra_config = extra
     operation = getattr(form, '_ocr_service_operation', '')

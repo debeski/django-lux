@@ -357,7 +357,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertNotIn("/usr/share/caddy/maintenance", caddy_contents)
             self.assertNotIn("maintenance.html:", compose_contents)
             self.assertNotIn("celery", requirements_contents)
-            self.assertIn(f"django-lux[updater,ocr,pdf]=={__version__}", requirements_contents)
+            self.assertIn(f"django-lux[ocr,pdf]=={__version__}", requirements_contents)
             self.assertIn("django-cors-headers", requirements_contents)
             self.assertIn("django-csp", requirements_contents)
             self.assertIn("django-health-check==3.20.0", requirements_contents)
