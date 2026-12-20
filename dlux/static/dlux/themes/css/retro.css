@@ -444,7 +444,7 @@
 
 :root.theme-retro .bi-three-dots,
 :root.theme-retro .bi-three-dots-vertical,
-:root.theme-retro .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+:root.theme-retro .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--retro-amber) !important;
     text-shadow: 0 0 5px rgba(212, 165, 116, 0.22) !important;
 }
@@ -493,8 +493,7 @@
 /* 3. Forms & Inputs - Warm Glowing Fields */
 :root.theme-retro .dlux-form,
 :root.theme-retro .dlux-document-form,
-:root.theme-retro .dlux-filter,
-:root.theme-retro .archive-document-form {
+:root.theme-retro .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(26, 22, 20, 0.98), rgba(15, 13, 12, 0.96));
     --dlux-document-form-border: rgba(212, 165, 116, 0.15);
     --dlux-document-form-border-strong: rgba(212, 165, 116, 0.35);

@@ -80,8 +80,7 @@ A document form's own fields take the `dlux-document-form` class on the form, wi
 
 Theme stylesheets do not restyle form actions or card buttons. A theme that
 recolours icons globally excludes `.dlux-form-action .bi` and
-`.dlux-form-card-icon .bi`, as it does `.btn-primary .bi`. The `archive-*` names
-of these classes are deprecated aliases ([Deprecation Countdown](deprecation-countdown.md#archive-form-class-names)).
+`.dlux-form-card-icon .bi`, as it does `.btn-primary .bi`.
 
 Place page-specific Bootstrap modals in `dlux/base.html`'s `page_modals` block,
 preserving `{{ block.super }}`. It renders directly under `body`, outside content

@@ -213,8 +213,7 @@
 /* 3. Forms & Inputs - Minimal Fields */
 :root.theme-mono .dlux-form,
 :root.theme-mono .dlux-document-form,
-:root.theme-mono .dlux-filter,
-:root.theme-mono .archive-document-form {
+:root.theme-mono .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96));
     --dlux-document-form-border: var(--mono-200);
     --dlux-document-form-border-strong: var(--mono-400);

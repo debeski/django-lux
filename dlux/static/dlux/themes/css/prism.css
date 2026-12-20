@@ -412,8 +412,7 @@
 /* Forms */
 :root.theme-prism .dlux-form,
 :root.theme-prism .dlux-document-form,
-:root.theme-prism .dlux-filter,
-:root.theme-prism .archive-document-form {
+:root.theme-prism .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(42, 47, 56, 0.98), rgba(34, 38, 47, 0.96));
     --dlux-document-form-border: rgba(255, 255, 255, 0.1);
     --dlux-document-form-border-strong: rgba(255, 255, 255, 0.2);
@@ -807,7 +806,7 @@
 
 :root.theme-prism .bi-three-dots,
 :root.theme-prism .bi-three-dots-vertical,
-:root.theme-prism .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+:root.theme-prism .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: var(--prism-accent) !important;
     text-shadow: none !important;
 }

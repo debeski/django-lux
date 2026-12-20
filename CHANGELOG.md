@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Old Form Class Names Removed**: the `archive-form-*`, `archive-document-form` and `archive-checkbox-field` aliases are gone, as announced in the deprecation countdown. A project that still uses them renames them to `dlux-form-card(s)`, `dlux-document-form` and `dlux-checkbox-field` before it moves to 1.19, or those forms lose their styles.
+
 ## v1.19.0b1
 
 - **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.

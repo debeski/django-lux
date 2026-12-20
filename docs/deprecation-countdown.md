@@ -115,25 +115,6 @@ can go. Removed in **v1.21.0**: run `relock` before that
 image. Generated projects pin `django-lux[ocr,pdf]`. Drop `updater` from a project's
 requirements; the empty extra is removed in **v1.21.0**.
 
-### Archive form class names
-
-The document-form and form-card classes kept the names they had in `project-archive`. Their
-DjangoLux names are canonical; the old names select the same rules until they are removed in
-**v1.19.0**:
-
-| Deprecated | Use |
-| --- | --- |
-| `.archive-form-actions` | `.dlux-form-cards` |
-| `.archive-form-action`, `-icon`, `-copy`, `-title`, `-meta`, `-primary`, `-secondary`, `-neutral` | `.dlux-form-card`, with the same suffixes |
-| `.archive-document-form` | `.dlux-document-form` |
-| `.archive-checkbox-field` | `.dlux-checkbox-field` |
-
-The `--archive-form-*` custom properties are renamed to `--dlux-document-form-*` without an alias;
-no project set them. `project-archive` (`documents/forms.py`, `documents/modals.py`, the
-`document_modal.html`, `incoming_list.html` and `partials/checkbox_field.html` templates, and its
-modal CSS) and `project-decrees` (`documents/forms.py`, `documents/css/overrides.css`) still use the
-old classes and must move to the new names before v1.19.0.
-
 ### Raw `ImageField` for project images
 
 As of v1.8.4 a model image or font belongs in the asset library through
@@ -237,3 +218,19 @@ removed:
 No consumer project imported them. The `DluxUpdateState` columns `active_wheel_url`
 and `active_wheel_sha256` stay, and nothing reads them. See
 [Recovery and rollback](inline-updater.md#recovery-and-rollback).
+
+## Removed in v1.19.0
+
+### Archive form class names
+
+The document-form and form-card classes kept the names they had in `project-archive` as
+aliases. A project that still uses an old name loses its styles; rename it:
+
+| Removed | Use |
+| --- | --- |
+| `.archive-form-actions` | `.dlux-form-cards` |
+| `.archive-form-action`, `-icon`, `-copy`, `-title`, `-meta`, `-primary`, `-secondary`, `-neutral` | `.dlux-form-card`, with the same suffixes |
+| `.archive-document-form` | `.dlux-document-form` |
+| `.archive-checkbox-field` | `.dlux-checkbox-field` |
+
+The custom properties are `--dlux-document-form-*`.

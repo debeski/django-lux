@@ -329,8 +329,7 @@
 /* 3. Forms & Inputs */
 :root.theme-dark .dlux-form,
 :root.theme-dark .dlux-document-form,
-:root.theme-dark .dlux-filter,
-:root.theme-dark .archive-document-form {
+:root.theme-dark .dlux-filter {
     --dlux-document-form-surface: linear-gradient(180deg, rgba(38, 38, 38, 0.98), rgba(24, 24, 24, 0.96));
     --dlux-document-form-border: rgba(255, 255, 255, 0.1);
     --dlux-document-form-border-strong: rgba(var(--primal-rgb), 0.36);
@@ -363,10 +362,7 @@
 :root.theme-dark .dlux-document-form textarea,
 :root.theme-dark .dlux-filter .form-control,
 :root.theme-dark .dlux-filter .form-select,
-:root.theme-dark .dlux-filter textarea,
-:root.theme-dark .archive-document-form .form-control,
-:root.theme-dark .archive-document-form .form-select,
-:root.theme-dark .archive-document-form textarea {
+:root.theme-dark .dlux-filter textarea {
     background: var(--dlux-document-form-surface) !important;
     border-color: var(--dlux-document-form-border) !important;
     color: var(--title) !important;
@@ -381,10 +377,7 @@
 :root.theme-dark .dlux-document-form textarea:hover,
 :root.theme-dark .dlux-filter .form-control:hover,
 :root.theme-dark .dlux-filter .form-select:hover,
-:root.theme-dark .dlux-filter textarea:hover,
-:root.theme-dark .archive-document-form .form-control:hover,
-:root.theme-dark .archive-document-form .form-select:hover,
-:root.theme-dark .archive-document-form textarea:hover {
+:root.theme-dark .dlux-filter textarea:hover {
     border-color: rgba(var(--primal-rgb), 0.24) !important;
 }
 
@@ -396,10 +389,7 @@
 :root.theme-dark .dlux-document-form textarea:focus,
 :root.theme-dark .dlux-filter .form-control:focus,
 :root.theme-dark .dlux-filter .form-select:focus,
-:root.theme-dark .dlux-filter textarea:focus,
-:root.theme-dark .archive-document-form .form-control:focus,
-:root.theme-dark .archive-document-form .form-select:focus,
-:root.theme-dark .archive-document-form textarea:focus {
+:root.theme-dark .dlux-filter textarea:focus {
     background: linear-gradient(180deg, rgba(38, 38, 38, 0.98), rgba(24, 24, 24, 0.96)) !important;
     border-color: var(--dlux-document-form-border-strong) !important;
     box-shadow:
@@ -956,7 +946,7 @@
 
 :root.theme-dark .bi-three-dots,
 :root.theme-dark .bi-three-dots-vertical,
-:root.theme-dark .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.archive-form-action-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+:root.theme-dark .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
     color: #e9ecef !important;
 }
 

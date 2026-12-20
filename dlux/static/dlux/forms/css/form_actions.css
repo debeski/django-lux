@@ -1,5 +1,4 @@
-.dlux-form-cards,
-.archive-form-actions {
+.dlux-form-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     gap: 0.85rem;
@@ -43,8 +42,7 @@
     border-top: 1px solid rgba(var(--primal-rgb, 13, 110, 253), 0.16);
 }
 
-.dlux-form-footer > .dlux-form-cards,
-.dlux-form-footer > .archive-form-actions {
+.dlux-form-footer > .dlux-form-cards {
     flex: 1 1 100%;
 }
 
@@ -104,8 +102,7 @@
         box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
     }
 
-    .dlux-form-footer > .dlux-form-cards,
-.dlux-form-footer > .archive-form-actions {
+    .dlux-form-footer > .dlux-form-cards {
         margin-top: 0;
     }
 
@@ -250,8 +247,7 @@
         linear-gradient(180deg, rgba(255, 251, 235, 0.98), rgba(250, 246, 227, 0.94)) !important;
 }
 
-.dlux-form-card,
-.archive-form-action {
+.dlux-form-card {
     display: flex;
     appearance: none;
     -webkit-appearance: none;
@@ -323,9 +319,7 @@
 }
 
 .dlux-form-card:hover,
-.dlux-form-card:focus-visible,
-.archive-form-action:hover,
-.archive-form-action:focus-visible {
+.dlux-form-card:focus-visible {
     transform: translateY(-1px);
     box-shadow: var(--dlux-btn-shadow-hover, 0 12px 26px rgba(15, 23, 42, 0.13));
     border-color: rgba(var(--primal-rgb, 71, 85, 105), 0.42);
@@ -334,8 +328,7 @@
     text-decoration: none;
 }
 
-.dlux-form-card:focus-visible,
-.archive-form-action:focus-visible {
+.dlux-form-card:focus-visible {
     box-shadow:
         0 0 0 0.18rem rgba(var(--primal-rgb, 71, 85, 105), 0.28),
         var(--dlux-btn-shadow, 0 8px 18px rgba(15, 23, 42, 0.08));
@@ -344,9 +337,7 @@
 .dlux-form-card.is-disabled,
 .dlux-form-card:disabled,
 .dlux-form-action.is-disabled,
-.dlux-form-action:disabled,
-.archive-form-action.is-disabled,
-.archive-form-action:disabled {
+.dlux-form-action:disabled {
     opacity: 0.58;
     box-shadow: none;
     cursor: not-allowed;
@@ -354,15 +345,13 @@
 }
 
 .dlux-form-card-icon,
-.dlux-form-action-icon,
-.archive-form-action-icon {
+.dlux-form-action-icon {
     display: grid;
     place-items: center;
     flex: 0 0 auto;
 }
 
-.dlux-form-card-icon,
-.archive-form-action-icon {
+.dlux-form-card-icon {
     width: 2.7rem;
     height: 2.7rem;
     border-radius: 0.95rem;
@@ -383,8 +372,7 @@
 }
 
 .dlux-form-card-copy,
-.dlux-form-action-copy,
-.archive-form-action-copy {
+.dlux-form-action-copy {
     display: flex;
     min-width: 0;
     flex: 1 1 auto;
@@ -393,8 +381,7 @@
 }
 
 .dlux-form-card-title,
-.dlux-form-action-title,
-.archive-form-action-title {
+.dlux-form-action-title {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -403,8 +390,7 @@
 }
 
 .dlux-form-card-title i,
-.dlux-form-action-title i,
-.archive-form-action-title i {
+.dlux-form-action-title i {
     font-size: 1.1rem;
     line-height: 1;
 }
@@ -416,15 +402,13 @@
 }
 
 .dlux-form-card-meta,
-.dlux-form-action-meta,
-.archive-form-action-meta {
+.dlux-form-action-meta {
     color: color-mix(in srgb, var(--title, #334155) 72%, transparent);
     font-size: 0.84rem;
     line-height: 1.3;
 }
 
-.dlux-form-card-primary .dlux-form-card-icon,
-.archive-form-action-primary .archive-form-action-icon {
+.dlux-form-card-primary .dlux-form-card-icon {
     background: linear-gradient(180deg, var(--primal, #475569) 0%, var(--dlux-btn-primary-end, var(--primal_dark, #334155)) 100%);
     color: var(--on-primal, #fff);
 }
@@ -438,8 +422,7 @@
 }
 
 .dlux-form-card-secondary .dlux-form-card-icon,
-.dlux-form-action-secondary .dlux-form-action-icon,
-.archive-form-action-secondary .archive-form-action-icon {
+.dlux-form-action-secondary .dlux-form-action-icon {
     background: rgba(var(--primal-rgb, 71, 85, 105), 0.14);
     color: color-mix(in srgb, var(--dlux-accent-text, var(--primal, #475569)) 55%, var(--title, #334155));
 }
@@ -450,13 +433,11 @@
 }
 
 @media (max-width: 767.98px) {
-    .dlux-form-cards,
-.archive-form-actions {
+    .dlux-form-cards {
         grid-template-columns: 1fr;
     }
 
-    .dlux-form-card,
-.archive-form-action {
+    .dlux-form-card {
         min-height: 3rem;
         padding: 0.72rem 0.95rem;
     }
