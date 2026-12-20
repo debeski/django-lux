@@ -1922,7 +1922,16 @@ class UpdateService:
         self._mirror_inline_progress(run)
         # The runtime is now durably on the new release — let admins know.
         if run.action == run.ACTION_APPLY and status == run.STATUS_COMPLETED:
+            self._forget_old_session_rows(run.source_version)
             self._notify_admins_app_updated(run)
+
+    def _forget_old_session_rows(self, source_version):
+        from ..cache_sessions import forget_rows_from_before
+
+        try:
+            forget_rows_from_before(source_version)
+        except Exception:
+            logger.warning("Could not clear the session rows of an earlier release.", exc_info=True)
 
     def _notify_admins_app_updated(self, run):
         """Post a notification to admins (superusers) that DjangoLux was updated.
@@ -2847,6 +2856,7 @@ class UpdateService:
             )
         row.append_log(line)
         row.save(update_fields=["status", "is_active", "completed_at", "progress_log"])
+        self._forget_old_session_rows(row.source_version)
 
     def _fail_image_update(self, row, error):
         row.status = row.STATUS_FAILED

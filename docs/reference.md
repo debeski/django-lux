@@ -299,12 +299,12 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 - `/accounts/profile/` offers `sign_out_other_sessions` only on the user's own
   password-change form, and only while `prevent_multiple_active_sessions` is off.
   When ticked, a successful change keeps the current browser, deletes every other
-  database or cache-backed session, marks their presence rows ended and revoked, and
+  session, its database copy included, marks their presence rows ended and revoked, and
   lets Django rotate the kept session key. Trusted devices stay trusted. The backend
   ignores a forged toggle while single-session enforcement is on.
 - Signed-in devices and session revocation resolve through the configured
   `SESSION_ENGINE`: database rows for database sessions, `UserPresenceSession` as
-  the index for cache-backed ones. Missing cache entries are omitted and their stale
+  the index for cache-backed ones, `dlux.cache_sessions` included. Missing cache entries are omitted and their stale
   presence rows closed without being marked revoked.
 - The create-user modal can set `profile.preferences["force_password_change"]`.
   `DluxMiddleware` then sends that user to `/accounts/profile/?force_password_change=1`

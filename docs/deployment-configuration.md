@@ -57,8 +57,23 @@ an append-only file.
   snapshots. It also recovers a Redis that refuses to start on a damaged
   append-only file (`redis-aof-corrupt`). Both need Composer 1.11.0 or later.
 
-Generated stacks keep sessions in the Redis cache, so a Redis that stops answering
-takes sign-in with it. What happens then:
+Generated stacks read sessions from the Redis cache, and `dlux.cache_sessions` writes
+a copy of each one to the database (`django_session`) whenever it is saved. A Redis
+that was emptied, restarted without its data or short of memory signs nobody out: a
+session it no longer has is read from its copy and put back. A signed-in browser's
+session is saved about once a minute, which is one small write.
+
+- Signing out, ending a device and ending the other sessions delete the copy too.
+- A copy is signed with `SECRET_KEY` and expires with its session. The worker deletes
+  expired copies once a day (`dlux-clear-expired-sessions`).
+- Session data that JSON cannot hold (a date, for example) stays in the cache only,
+  with a warning on the `dlux.sessions` logger.
+- An update that starts from a release without the copies clears them when it
+  finishes, so a session that release ended does not come back. Browsers stay
+  signed in.
+
+A Redis that does not answer at all is different, because the login lockout and the
+two-factor codes live there too. What happens then:
 
 - The first cache operation waits at most `DLUX_CACHE_SOCKET_TIMEOUT`. Its failure
   opens a breaker for that cache server in the process, and for the next 10 seconds

@@ -20,6 +20,8 @@ This file owns the release history for `django-lux`.
 - **Dynamic Modal**: a form's answer may carry `redirect_url`, a page of the same site to open after the save.
 - **Doctor And Migration**: new check `security.dlux_key`. Migration `0035_deployment_key` adds one column to the updater's state row, `0036_removed_social_identity` one table; both additive, safe to roll back.
 - **Emailed Two-Factor Codes And The Account's Email**: turning on emailed codes with another address changes the account's email, and asks for the current password, as the profile form does. The account's own address needs none. An account without a password cannot change its address there.
+- **Sign-ins Survive Losing Redis**: `dlux.cache_sessions` also writes each session to `django_session`, and reads that copy when the cache no longer has the session. An emptied or restarted Redis signs nobody out. Class path, cache key and cached value are unchanged, so nobody is signed out by the update or by a rollback to 1.18, and no settings change is needed. A Redis that does not answer still gives the 503 page.
+- **Ended Sessions Stay Ended**: signing out, ending a device, ending the other sessions and a system restore delete the copy too. An update from a release without copies clears them when it finishes. Expired copies go once a day (`dlux.tasks.clear_expired_sessions`). No migrations.
 
 ## v1.18.10
 

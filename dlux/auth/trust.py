@@ -15,6 +15,7 @@ from ..utils import get_system_config
 from .session_history import (
     attach_presence_cookie,
     flag_sessions_revoked,
+    indexed_session_rows,
     link_current_known_device_to_trusted_device,
     mark_presence_sessions_ended,
     remember_request_presence,
@@ -151,11 +152,10 @@ def terminate_other_user_sessions(user, keep_session_key=None, *, reason='signed
     Session concurrency is independent of trusted-device status, so this does not touch
     trusted-device records. Revoking a device's trust remains a separate profile action.
     """
-    now = timezone.now()
     user_id = str(user.pk)
     target_keys = []
     try:
-        for session in Session.objects.filter(expire_date__gt=now):
+        for session in indexed_session_rows():
             if keep_session_key and session.session_key == keep_session_key:
                 continue
             try:

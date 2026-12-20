@@ -616,7 +616,9 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
         # singleton, sidebar caches, and content-type caches.
         from django.contrib.contenttypes.models import ContentType
         from django.core.cache import cache
+        from ..cache_sessions import clear_session_rows
         ContentType.objects.clear_cache()
+        clear_session_rows()
         cache.clear()
         restore.report = report
         restore.status = SystemRestore.STATUS_COMPLETED

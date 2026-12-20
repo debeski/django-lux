@@ -28,6 +28,7 @@ TEST_LABELS = [
     'dlux.tests.test_plain_scope_field',
     'dlux.tests.test_deployment_key',
     'dlux.tests.test_restore_other_key',
+    'dlux.tests.test_database_sessions',
     'dlux.tests.test_mail_setup',
     'dlux.tests.test_phone_styles',
     'dlux.tests.test_profile_photos',

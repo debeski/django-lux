@@ -278,6 +278,15 @@ def ocr_file(context, result_id):
         raise Retry(OCR_RETRY_DELAYS[context.retries]) from exc
 
 
+@task(name="dlux.tasks.clear_expired_sessions")
+def clear_expired_sessions():
+    from importlib import import_module
+
+    from django.conf import settings
+
+    import_module(settings.SESSION_ENGINE).SessionStore.clear_expired()
+
+
 @task(name="dlux.tasks.reap_stalled_system_backups")
 def reap_stalled_system_backups():
     from .backup import reap_stalled_system_backups as reap

@@ -199,6 +199,7 @@ DLUX_BUILTIN_TASK_SCHEDULE = {
     # volume. Short interval because the update panel reflects the transitions
     # it publishes; a cheap no-op when nothing is queued.
     "dlux-state-tick": {"task": "dlux.tasks.dlux_state_tick", "schedule": 5.0},
+    "dlux-clear-expired-sessions": {"task": "dlux.tasks.clear_expired_sessions", "schedule": 86400.0, "options": {"priority": -9}},
     "dlux-ocr-background": {"task": "dlux.tasks.ocr_background", "schedule": 60.0, "options": {"priority": -9}},
 }
 

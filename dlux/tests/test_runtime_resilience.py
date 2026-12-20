@@ -377,7 +377,7 @@ class SignInDuringCacheOutageTests(TestCase):
         self.assertIn("not responding", response.content.decode())
 
 
-class CacheSessionEngineTests(SimpleTestCase):
+class CacheSessionEngineTests(TestCase):
     """N-1: Django's cache engine resets the session on any cache error."""
 
     def _store(self, error):
