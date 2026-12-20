@@ -49,6 +49,7 @@ if os.environ.get('DLUX_E2E_SOCIAL'):
         return True
 
     social.available_providers = lambda: os.environ['DLUX_E2E_SOCIAL'].split(',')
+    social.relay_offers = lambda name: name in social.available_providers()
     social.exchange_code = exchange_code
     social.queue_exchange = queue_exchange
 

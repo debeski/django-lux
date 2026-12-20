@@ -424,6 +424,9 @@ public users:
   email. Two-factor accounts still pass their second factor.
 - New accounts enforce the registration switch, throttle, activation mode and
   consent, and get no usable password.
+- Client secrets may come from the server's environment (`DLUX_SIGNIN_*`). They reach
+  `web` and `worker` only, win over the stored ones, and are never stored, shown,
+  logged or exported. A bad value switches that sign-in off instead of falling back.
 
 ## Optional SSO Extensions
 

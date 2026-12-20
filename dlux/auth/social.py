@@ -32,7 +32,9 @@ from django.core.cache import cache
 from django.utils.crypto import constant_time_compare
 
 from ..sealing import SIGNIN, Unreadable, seal, unseal
-from ..system.signin import normalize_signin_config
+from ..system.signin import (
+    ENVIRONMENT, ID_PATTERNS, SECRET_KEYS, SECRET_VALUES, environment_names, environment_secret, with_environment,
+)
 
 logger = logging.getLogger('dlux')
 
@@ -116,9 +118,31 @@ def decrypt_secret(value):
 
 
 def signin_config():
+    """The stored configuration with the server's environment over it: what every sign-in uses."""
     from ..utils.config import get_system_config
 
-    return normalize_signin_config((get_system_config().get('extra_config') or {}).get('signin'))
+    return with_environment((get_system_config().get('extra_config') or {}).get('signin'))
+
+
+def provider_secret(name, config):
+    """The provider's secret in clear, or ``''`` when there is none or it cannot be read."""
+    if config.get('secret_from_environment'):
+        return environment_secret(name)
+    return decrypt_secret(config.get(SECRET_KEYS[name]))
+
+
+def environment_problems(name):
+    """``[(variable, code)]`` for the environment's unusable values: ``invalid``, ``file`` or ``key``."""
+    names = environment_names(name)
+    effective = with_environment({})[name]
+    problems = [(names[field], 'invalid') for field in ID_PATTERNS[name] if field in names and not effective[field]]
+    if name == 'apple' and SECRET_VALUES[name] in names:
+        pem = environment_secret(name)
+        try:
+            load_apple_key(pem)
+        except ValueError:
+            problems.append((ENVIRONMENT[name][SECRET_VALUES[name]], 'key' if pem else 'file'))
+    return problems
 
 
 def provider_configured(name, config=None):
@@ -126,9 +150,9 @@ def provider_configured(name, config=None):
     cfg = (config or signin_config()).get(name) or {}
     if not cfg.get('enabled') or not cfg.get('client_id'):
         return False
-    if name == 'google':
-        return bool(cfg.get('encrypted_client_secret'))
-    return bool(cfg.get('team_id') and cfg.get('key_id') and cfg.get('encrypted_private_key'))
+    if name == 'apple' and not (cfg.get('team_id') and cfg.get('key_id')):
+        return False
+    return bool(cfg.get(SECRET_KEYS[name]) or (cfg.get('secret_from_environment') and environment_secret(name)))
 
 
 def relay_offers(name):
@@ -350,12 +374,12 @@ def _relay_fetch(operation, params, secret=None):
 
 def client_secret(name, config, now=None):
     if name == 'google':
-        secret = decrypt_secret(config.get('encrypted_client_secret'))
+        secret = provider_secret(name, config)
         if not secret:
             raise SocialSigninError('config', 'the Google client secret cannot be read')
         return secret
     return apple_client_secret(
-        decrypt_secret(config.get('encrypted_private_key')),
+        provider_secret(name, config),
         team_id=config.get('team_id', ''),
         key_id=config.get('key_id', ''),
         client_id=config.get('client_id', ''),

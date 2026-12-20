@@ -209,6 +209,10 @@ Changing an encryption seed makes values encrypted with the previous seed
 unreadable. Treat these keys as durable secrets and rotate them only with an
 explicit data migration or credential re-entry plan.
 
+The six `DLUX_SIGNIN_*` variables hold the Google and Apple sign-in values. They win over
+System Settings; see
+[From the server's environment](social-signin.md#from-the-servers-environment).
+
 The `DLUX_SMTP_RELAY_*` settings identify the application's internal relay.
 Generated Compose deployments configure that relay's provider in `.secrets/.env`:
 

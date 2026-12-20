@@ -185,6 +185,12 @@ class ScaffoldTests(unittest.TestCase):
                 "SMTP_RELAY_PASSWORD",
                 "SMTP_RELAY_TLS_VERIFY",
                 "SMTP_RELAY_CA_FILE",
+                "DLUX_SIGNIN_GOOGLE_CLIENT_ID",
+                "DLUX_SIGNIN_GOOGLE_CLIENT_SECRET",
+                "DLUX_SIGNIN_APPLE_CLIENT_ID",
+                "DLUX_SIGNIN_APPLE_TEAM_ID",
+                "DLUX_SIGNIN_APPLE_KEY_ID",
+                "DLUX_SIGNIN_APPLE_KEY_FILE",
             }
             self.assertEqual(set(env_keys), expected_env_keys)
             self.assertIn("autorun.ini", gitignore_contents)

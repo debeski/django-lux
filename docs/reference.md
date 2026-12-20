@@ -467,7 +467,9 @@ never embedded in JSON.
 }
 ```
 
-The `encrypted_*` values are never exported, and an import keeps the stored ones.
+The `encrypted_*` values are never exported, and an import keeps the stored ones. The
+`DLUX_SIGNIN_*` variables win over these values and are never stored here; see
+[From the server's environment](social-signin.md#from-the-servers-environment).
 
 `homepage_config` is the home and public-page group:
 

@@ -1233,6 +1233,37 @@ def _check_dlux_key(ctx):
     return ok('DLUX_KEY locks the stored secrets.')
 
 
+@check('security.social_signin', 'security', 'Google and Apple sign-in have what they need')
+def _check_social_signin(ctx):
+    from .auth import social
+
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    config = social.signin_config()
+    names = [name for name in social.PROVIDERS if config[name]['enabled']]
+    if not names:
+        return skip('Skipped: neither is switched on.')
+    texts = {
+        'invalid': '{} is not valid',
+        'file': 'the file named by {} is missing or cannot be read',
+        'key': 'the file named by {} is not a .p8 key file from Apple',
+    }
+    problems = []
+    for name in names:
+        found = [texts[code].format(variable) for variable, code in social.environment_problems(name)]
+        if not found and not social.provider_configured(name, config):
+            found = ['a value is missing']
+        if not found and not social.provider_secret(name, config[name]):
+            found = ['its stored secret cannot be opened']
+        problems += [f'{name.capitalize()}: {text}' for text in found]
+    if problems:
+        return warn(
+            f'{"; ".join(problems)}. That sign-in does not work.',
+            'Correct it in .secrets/.env and run ./start.sh, or in System Settings, Access & Security.',
+        )
+    return ok(f'{", ".join(name.capitalize() for name in names)}: every value is there.')
+
+
 @check('security.allowed_hosts', 'security', 'ALLOWED_HOSTS is restrictive')
 def _check_allowed_hosts(ctx):
     hosts = list(getattr(settings, 'ALLOWED_HOSTS', []) or [])

@@ -530,5 +530,5 @@ class ScaffoldCertificateTests(SimpleTestCase):
 
     def test_env_and_readme_name_the_settings(self):
         self.assertIn('\nSMTP_RELAY_TLS_VERIFY=True\n', self.env)
-        self.assertTrue(self.env.rstrip('\n').endswith('SMTP_RELAY_CA_FILE='))
+        self.assertIn('\nSMTP_RELAY_CA_FILE=\n', self.env)
         self.assertIn('SMTP_RELAY_CA_FILE=/etc/dlux/smtp-relay-ca.pem', self.readme)

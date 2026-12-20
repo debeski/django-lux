@@ -39,6 +39,47 @@ from the request, so people must reach the site on the registered address.
 | Google | Client ID, client secret | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application) |
 | Apple | Services ID, Team ID, Key ID, private key (`.p8`) | Apple Developer → Identifiers (a Services ID with Sign in with Apple and the return URL above) and Keys (a Sign in with Apple key) |
 
+### From the server's environment
+
+The same values can come from `.secrets/.env` instead, so that no secret is typed on a
+page or kept in the database:
+
+| Variable | Value |
+| --- | --- |
+| `DLUX_SIGNIN_GOOGLE_CLIENT_ID` | Google client ID |
+| `DLUX_SIGNIN_GOOGLE_CLIENT_SECRET` | Google client secret |
+| `DLUX_SIGNIN_APPLE_CLIENT_ID` | Apple Services ID |
+| `DLUX_SIGNIN_APPLE_TEAM_ID` | Apple Team ID |
+| `DLUX_SIGNIN_APPLE_KEY_ID` | Apple Key ID |
+| `DLUX_SIGNIN_APPLE_KEY_FILE` | Path of the `.p8` key file inside `web` and `worker` |
+
+- A value set here wins over System Settings, one by one. Its field is then read-only and
+  names the variable; what was stored before stays stored, unused, and applies again when
+  the variable is removed. An empty variable counts as unset.
+- The switches stay in System Settings: the environment never shows a button by itself.
+- None of it is written to the database, so no export or backup contains it. A backup
+  restored on another server needs the variables there.
+- A value that is not valid, or a key file that cannot be read, keeps that sign-in off. It
+  never falls back to the stored value. The settings section and the doctor
+  (`security.social_signin`) name the variable.
+
+Apple's key is a file. Save it as `.secrets/signin-apple.p8`, uncomment its line under
+`volumes:` in both `web` and `worker` in `compose.yml`, and point the variable at it:
+
+```yaml
+    volumes:
+      - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
+```
+
+```text
+DLUX_SIGNIN_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8
+```
+
+Then run `./start.sh`. The app's user must be able to read the file: an app that does not
+run as root needs `chgrp 0` and `chmod 640` on it. Save the file before starting, because
+Docker makes a folder in the place of a missing one. On an existing stack,
+`./start.sh check --fix` (Composer 1.13.0 or later) adds the missing lines to `compose.yml`.
+
 DjangoLux makes Apple's client secret itself: a JWT signed with the `.p8` key
 (ES256), valid for five minutes, made fresh for each exchange.
 
@@ -142,7 +183,7 @@ right first and change the password second.
 
 | What the user sees | Likely cause |
 | --- | --- |
-| No button | Provider switched off, a field missing, or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
+| No button | Provider switched off, a field missing, a variable on the server that is not valid (`python manage.py dlux_doctor --group security`), or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
 | "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (its [key](deployment-configuration.md#the-deployment-key) changed): re-enter it. |
 | "This sign-in link is no longer valid." | The callback came from another browser, took over ten minutes, or was replayed. |
 | Provider error page before coming back | The redirect URI registered with the provider does not match the site's address exactly. |
