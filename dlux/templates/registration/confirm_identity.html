@@ -1,0 +1,50 @@
+{% extends 'registration/public_auth_base.html' %}
+{% block title %}{{ DLUX_STRINGS.identity_confirm_title }}{% endblock %}
+{% block public_auth_page_class %}dlux-public-auth-page--register{% endblock %}
+
+{% block public_auth_panel %}
+<div class="dlux-public-auth-header">
+    <div class="dlux-public-auth-icon"><i class="bi bi-person-lock"></i></div>
+    <h1>{{ DLUX_STRINGS.identity_confirm_title }}</h1>
+    <p class="text-muted small mb-0">{{ DLUX_STRINGS.identity_confirm_no_password }}</p>
+</div>
+
+{% if can_email_code %}
+<form method="post" novalidate class="dlux-public-auth-fields">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label for="dlux-identity-code">{{ DLUX_STRINGS.form_email_code|default:'Code' }}</label>
+        <input type="text" class="login-input{% if code_error %} is-invalid{% endif %}" id="dlux-identity-code" name="code"
+               autocomplete="one-time-code" inputmode="numeric" maxlength="6" dir="ltr">
+        {% if code_error %}<div class="invalid-feedback d-block">{{ code_error }}</div>{% endif %}
+        {% if code_status %}<p class="small text-muted mt-2 mb-0" role="status">{{ code_status }}</p>{% endif %}
+    </div>
+    <button type="submit" class="w-100 btn btn-lg" id="submit" data-dlux-loading>{{ DLUX_STRINGS.btn_continue|default:'Continue' }}</button>
+    <button type="submit" name="send" value="1" formnovalidate class="w-100 btn btn-outline-secondary mt-2">
+        <i class="bi bi-envelope me-2"></i>{{ DLUX_STRINGS.identity_email_code }} <bdi dir="ltr">{{ confirm_email }}</bdi>
+    </button>
+</form>
+{% endif %}
+
+{% if confirm_providers %}
+<form method="post" class="dlux-public-auth-fields">
+    {% csrf_token %}
+    <div class="dlux-social-signin">
+        {% if can_email_code %}<div class="dlux-social-signin__divider"><span>{{ DLUX_STRINGS.social_or|default:'or' }}</span></div>{% endif %}
+        {% for name in confirm_providers %}
+        <button type="submit" formaction="{% url 'confirm_with_provider' name %}" class="w-100 btn btn-lg dlux-social-signin__button dlux-social-signin__button--{{ name }}">
+            <i class="bi bi-{{ name }}" aria-hidden="true"></i>
+            <span>{% if name == 'google' %}{{ DLUX_STRINGS.social_continue_google|default:'Continue with Google' }}{% else %}{{ DLUX_STRINGS.social_continue_apple|default:'Continue with Apple' }}{% endif %}</span>
+        </button>
+        {% endfor %}
+    </div>
+</form>
+{% endif %}
+
+{% if not can_email_code and not confirm_providers %}
+<p class="small text-center">{{ DLUX_STRINGS.identity_confirm_unavailable }}</p>
+{% endif %}
+<div class="login-register-action mt-3">
+    <a href="{% url 'user_profile' %}" class="login-register-link">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
+</div>
+{% endblock %}

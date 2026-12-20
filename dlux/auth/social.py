@@ -198,7 +198,11 @@ def redirect_uri(request, name):
     return f'{scheme.lower()}://{host.lower()}{slash}{path}'
 
 
-def begin(request, name, next_url=''):
+#: What a flow is for. The last two act on the account that is signed in.
+SIGN_IN, CONNECT, CONFIRM = 'signin', 'connect', 'confirm'
+
+
+def begin(request, name, next_url='', purpose=SIGN_IN):
     """Record a new flow in the session and return the provider's authorization URL."""
     provider = PROVIDERS[name]
     config = signin_config()[name]
@@ -211,6 +215,8 @@ def begin(request, name, next_url=''):
         'client_id': config['client_id'],
         'next': next_url,
         'started_at': time.time(),
+        'purpose': purpose,
+        'user': None if purpose == SIGN_IN else request.user.pk,
     }
     request.session[FLOW_SESSION_KEY] = flow
     params = {
@@ -261,6 +267,16 @@ def hold_apple_post(state, code, user_json, error):
     }, FLOW_SECONDS)
 
 
+def flow_purpose(flow):
+    return flow.get('purpose') or SIGN_IN if isinstance(flow, dict) else SIGN_IN
+
+
+def flow_is_for(request, flow):
+    """A flow that acts on an account goes on only for the user who started it."""
+    return flow_purpose(flow) == SIGN_IN or (
+        request.user.is_authenticated and flow.get('user') == request.user.pk)
+
+
 def claim_apple_post(state):
     key = _apple_post_key(state)
     held = cache.get(key)
@@ -284,6 +300,8 @@ def accept_callback(request, name, *, state, code, error='', user_json=''):
     """
     flow = request.session.get(FLOW_SESSION_KEY)
     if not isinstance(flow, dict) or flow.get('provider') != name or not flow.get('state'):
+        raise SocialSigninError('state')
+    if not flow_is_for(request, flow):
         raise SocialSigninError('state')
     if not state or not constant_time_compare(str(state), flow['state']):
         raise SocialSigninError('state')
@@ -588,11 +606,14 @@ class Outcome:
 def _existing_user_for(provider, claims):
     """The account an identity already belongs to, by subject first, then by verified email."""
     from django.contrib.auth import get_user_model
-    from ..models import SocialIdentity
+    from ..models import RemovedSocialIdentity, SocialIdentity
 
     identity = SocialIdentity.objects.filter(provider=provider, subject=claims['sub']).select_related('user').first()
     if identity:
         return identity.user, identity
+    # Before anything else: neither the email nor a new sign-up brings it back.
+    if RemovedSocialIdentity.objects.filter(provider=provider, subject=claims['sub']).exists():
+        raise SocialSigninError('removed')
     email = claims.get('email')
     if not email:
         raise SocialSigninError('no_email')
@@ -608,23 +629,89 @@ def _existing_user_for(provider, claims):
     return (users[0], None) if users else (None, None)
 
 
-def removable_links(user):
-    """The account's links that somebody else could have added.
-
-    A link is made when the provider's address matches the account's, so it can be one
-    that an intruder made. An Apple account behind a relay address is left out: it is
-    linked only when it creates the account, and no address could match it again.
-    """
+def connected_accounts(user):
+    """The Google and Apple accounts that sign in to ``user``, newest first."""
     from ..models import SocialIdentity
 
-    return SocialIdentity.objects.filter(user=user, private_email=False)
+    return SocialIdentity.objects.filter(user=user)
+
+
+def is_own_address(user, email):
+    own = str(user.email or '').strip().lower()
+    return bool(own) and str(email or '').strip().lower() == own
+
+
+def disconnect(links, *, always_remember=True):
+    """Remove ``links`` and return them. A remembered one signs in again only after it is connected on the profile.
+
+    ``always_remember=False`` leaves out a link whose email is the account's own:
+    after a new password its owner signs in with it as before, and somebody else's
+    address, or an Apple one that no address could match, stays out.
+    """
+    from django.db import transaction
+
+    from ..models import RemovedSocialIdentity
+
+    links = list(links)
+    with transaction.atomic():
+        for link in links:
+            if always_remember or not is_own_address(link.user, link.email):
+                RemovedSocialIdentity.objects.update_or_create(
+                    provider=link.provider, subject=link.subject, defaults={'user': link.user})
+            link.delete()
+    return links
 
 
 def unlink_on_password_change(user):
-    """Remove ``removable_links``; returns how many went. The next sign-in with the
-    account's own address links an ordinary account again."""
-    removed, _ = removable_links(user).delete()
-    return removed
+    """Disconnect every account after a new password; returns how many."""
+    return len(disconnect(connected_accounts(user), always_remember=False))
+
+
+def connect(user, provider, claims):
+    """Connect a verified provider account to ``user``. Returns ``''`` or an error code."""
+    from django.db import IntegrityError, transaction
+
+    from ..models import RemovedSocialIdentity, SocialIdentity
+
+    existing = SocialIdentity.objects.filter(provider=provider, subject=claims['sub']).first()
+    if existing:
+        return '' if existing.user_id == user.pk else 'taken'
+    if connected_accounts(user).filter(provider=provider).exists():
+        return 'already'
+    try:
+        with transaction.atomic():
+            SocialIdentity.objects.create(
+                user=user, provider=provider, subject=claims['sub'],
+                email=claims['email'] if claims.get('email_verified') else '',
+                private_email=bool(claims.get('private_email')),
+            )
+            RemovedSocialIdentity.objects.filter(provider=provider, subject=claims['sub']).delete()
+    except IntegrityError:
+        return 'taken'
+    return ''
+
+
+def belongs_to(user, provider, claims):
+    """Is this verified provider account one that signs in to ``user``?"""
+    return connected_accounts(user).filter(provider=provider, subject=claims['sub']).exists()
+
+
+def has_another_way_in(user, without=None):
+    """Could ``user`` sign in without the link ``without``: with a password, another account or an emailed code?"""
+    from ..system.constants import REGISTRATION_METHOD_EMAIL_CODE
+    from .registration import (
+        EMAIL_CODE_ACCOUNT_ACTIVE, email_code_account, public_registration_available, public_registration_config,
+    )
+
+    if user.has_usable_password():
+        return True
+    others = connected_accounts(user).exclude(pk=getattr(without, 'pk', None)).values_list('provider', flat=True)
+    if set(others) & set(available_providers()):
+        return True
+    if public_registration_config().get('method') != REGISTRATION_METHOD_EMAIL_CODE or not public_registration_available():
+        return False
+    state, found, _registration = email_code_account(user.email)
+    return state == EMAIL_CODE_ACCOUNT_ACTIVE and found.pk == user.pk
 
 
 def _pending_approval(user):
@@ -662,6 +749,10 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
                 user=user, provider=provider, subject=claims['sub'],
                 email=claims.get('email', ''), private_email=bool(claims.get('private_email')),
             )
+            from ..utils import log_audit_event
+
+            log_audit_event(request, 'connected_account_change', 'ACCOUNT_CONNECT', instance=user,
+                            model_name='connected account')
         else:
             SocialIdentity.objects.filter(pk=identity.pk).update(last_used_at=timezone.now())
         return Outcome('signin', user=user)

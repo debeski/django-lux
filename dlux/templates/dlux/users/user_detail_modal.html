@@ -92,6 +92,27 @@
         </div>
     </div>
 
+    {% if connected_accounts %}
+        <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2">
+            <i class="bi bi-link-45deg me-1"></i> {{ DLUX_STRINGS.connected_accounts_title }}
+        </h6>
+        <ul class="list-unstyled mb-4">
+            {% for link in connected_accounts %}
+            <li class="d-flex flex-wrap align-items-center gap-2 mb-2" data-dlux-account-row>
+                <i class="bi bi-{{ link.provider }}" aria-hidden="true"></i>
+                <span class="fw-semibold">{{ link.name }}</span>
+                {% if link.email %}<bdi dir="ltr" class="text-break">{{ link.email }}</bdi>{% endif %}
+                {% if link.private_email %}<span class="badge bg-light text-dark border">{{ DLUX_STRINGS.connected_private_email }}</span>
+                {% elif link.other_email %}<span class="dlux-warning-text small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ DLUX_STRINGS.provider_other_email }}</span>{% endif %}
+                <small class="text-muted">{{ DLUX_STRINGS.connected_since }} {{ link.created_at|date:"Y-m-d" }}{% if link.last_used_at %} · {{ DLUX_STRINGS.connected_last_used }} {{ link.last_used_at|date:"Y-m-d H:i" }}{% endif %}</small>
+                {% if can_remove_accounts %}
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill ms-auto" data-dlux-remove-account="{% url 'remove_user_account' target_user.pk link.pk %}" data-confirm-msg="{{ DLUX_STRINGS.remove_account_confirm }}">{{ DLUX_STRINGS.account_disconnect }}</button>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
     {% if can_view_activity_logs %}
         <!-- Activity Timeline -->
         <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2">

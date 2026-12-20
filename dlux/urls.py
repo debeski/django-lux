@@ -53,6 +53,13 @@ urlpatterns = [
     path('accounts/welcome/', views.initial_user_setup, name='initial_user_setup'),
     path('accounts/profile/sessions/<str:session_key>/revoke/', views.revoke_profile_session, name='revoke_profile_session'),
     path('accounts/profile/device/trust/', views.trust_current_device, name='trust_current_device'),
+    # Google and Apple accounts on the profile (docs/social-signin.md, Connected accounts)
+    path('accounts/profile/connect/<str:provider>/', views.connect_account_view, name='connect_account'),
+    path('accounts/profile/connect/<str:provider>/open/', views.open_account_provider_view, name='open_account_provider'),
+    path('accounts/profile/disconnect/<int:pk>/', views.disconnect_account_view, name='disconnect_account'),
+    path('accounts/confirm/', views.confirm_identity_view, name='confirm_identity'),
+    path('accounts/confirm/code/', views.send_identity_code_view, name='send_identity_code'),
+    path('accounts/confirm/<str:provider>/', views.confirm_with_provider_view, name='confirm_with_provider'),
     path('accounts/profile/edit/<str:pk>/modal/', views.DynamicModalManagerView.as_view(
         model=views.User,
         form_class=views.UserProfileEditForm,
@@ -98,6 +105,7 @@ urlpatterns = [
     ), name='modal_user_permissions'),
     # User Detail Modal
     path('sys/users/<int:pk>/modal/', views.UserDetailModalView.as_view(), name='user_detail_modal'),
+    path('sys/users/<int:user_pk>/accounts/<int:pk>/remove/', views.remove_user_account_view, name='remove_user_account'),
     path('sys/users/<int:pk>/report/', views.user_report_modal_view, name='user_report_modal'),
     path('sys/users/<int:pk>/report.xlsx', views.user_report_xlsx_view, name='user_report_xlsx'),
     # User Reset Password

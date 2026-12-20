@@ -146,6 +146,7 @@ minutes.
 | The account | Result |
 | --- | --- |
 | Already linked (same provider and `sub`) | Signs in, whatever the email is now. |
+| [Disconnected](#connected-accounts) before | Refused until it is connected again on a profile. |
 | Not linked, verified email matches one ordinary account | Linked to it, then signs in. The account keeps its password. |
 | Email matches a staff or superuser account | Refused: those accounts sign in with their password. Nothing is linked. |
 | Email matches more than one account | Refused. |
@@ -168,16 +169,49 @@ sign in.
 Linked accounts are `SocialIdentity` rows (provider, `sub`, the email at linking,
 whether it was an Apple relay address, last use).
 
-A user who changes their password on the profile chooses whether to disconnect these
-accounts (`disconnect_providers`). The choice appears only while one is connected,
-lists each with its email, and starts ticked when an email is not the account's own,
+## Connected accounts
+
+The profile lists the Google and Apple accounts that sign in to the account, each with
+its email, since when, and when it was last used. Anybody can connect their own there,
+staff and superusers included, once Google or Apple sign-in is switched on. A provider that
+was switched off later still shows and can be disconnected. The user's details in the user
+manager show the same list, and a superuser can disconnect one there with their own
+password.
+
+| Action | What it asks for |
+| --- | --- |
+| Connect | The current password, a fresh two-factor code when two-factor is on (a trusted device does not skip it), then the provider's own sign-in. |
+| Disconnect | The same password and code. When the account would have no way in left, a new password too. |
+
+Another way in is a password, another connected account whose provider is available, or the
+[emailed-code sign-in](registration.md) while it is open to that account. One account of
+each provider can be connected, and an account that belongs to somebody else is refused.
+
+**A disconnected account stays disconnected.** It is remembered (`RemovedSocialIdentity`),
+so neither its email nor a new sign-up lets it in, until somebody connects it on a profile.
+
+**A new password ends them all.** A user who changes their password on the profile chooses
+(`disconnect_providers`); the choice starts ticked when an email is not the account's own,
 because that one may belong to somebody else. A password set any other way (by an
 administrator, through the emailed reset or with `manage.py changepassword`) always
-removes the links, so a link that somebody else made does not outlive it. The next
-sign-in with the same email links an ordinary account again. An Apple account behind a
-relay address is never offered or removed: its link exists only on the account it
-created, and no address could match it again. After a break-in, put the account's email
-right first and change the password second.
+disconnects. An account with the user's own email signs in again as before; any other one,
+an Apple private address included, has to be connected again.
+
+**Becoming staff ends them too**, because they were connected while the account had no
+power. Staff connect their own again on the profile. An account without a password cannot
+become staff until one is set.
+
+**Accounts without a password** cannot type one, so they confirm on their own page
+(`/accounts/confirm/`) with an emailed code or a fresh sign-in at a connected provider. That
+lasts ten minutes and covers their own profile: connecting, disconnecting, ending a
+session, trusting a device, turning two-factor off and new backup codes. It never replaces
+the password that administration asks for.
+
+Connecting, disconnecting and a changed email are written to the activity log and told to
+the owner in-app, and by email when the site can send mail. A changed email is told to the
+old address as well.
+
+After a break-in, put the account's email right first and change the password second.
 
 ## Troubleshooting
 
@@ -185,5 +219,6 @@ right first and change the password second.
 | --- | --- |
 | No button | Provider switched off, a field missing, a variable on the server that is not valid (`python manage.py dlux_doctor --group security`), or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
 | "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (its [key](deployment-configuration.md#the-deployment-key) changed): re-enter it. |
+| "This account was disconnected here." | It was disconnected, or a new password ended it. Sign in another way and connect it on the profile. |
 | "This sign-in link is no longer valid." | The callback came from another browser, took over ten minutes, or was replayed. |
 | Provider error page before coming back | The redirect URI registered with the provider does not match the site's address exactly. |

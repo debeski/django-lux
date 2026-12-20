@@ -352,7 +352,19 @@ fallbacks when runtime configuration cannot be resolved.
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
 - **A new password can end provider sign-in.** The profile form asks; every other way
-  of setting a password does it. See [Linking rules](social-signin.md#linking-rules).
+  of setting a password does it. See
+  [Connected accounts](social-signin.md#connected-accounts).
+- **Connected accounts need more than an open session.** Connecting and disconnecting
+  Google or Apple ask for the current password and, when two-factor is on, a fresh code,
+  in a trusted browser too. The provider flow is tied to the user who started it. A
+  disconnected account is remembered and refused, whatever its email, and links end when
+  an ordinary user becomes staff. The owner is told of each change, and of a new email at
+  the old address as well.
+- **Accounts without a password confirm another way.** `/accounts/confirm/` takes an
+  emailed code or a sign-in at a provider already connected to the account, and lasts ten
+  minutes in that session. Only a person's own sign-in settings accept it
+  (`require_current_password(allow_confirmed=True)`); administration always asks for a
+  password.
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is

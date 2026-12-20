@@ -63,6 +63,8 @@ TWOFA_USER_VERIFY_WINDOW = int(getattr(settings, 'DLUX_2FA_USER_VERIFY_WINDOW', 
 LOGIN_2FA_CHALLENGE_MAX_FAILURES = int(getattr(settings, 'DLUX_2FA_CHALLENGE_MAX_FAILURES', 5))
 # The public passwordless sign-in / sign-up (views/registration.py).
 EMAIL_SIGNIN_INTENT = 'email_signin'
+# Confirming who is at a signed-in browser: no other flow accepts or spends this code.
+IDENTITY_INTENT = 'confirm_identity'
 ENABLE_INTENTS = frozenset({'enable', 'enable_email', 'enable_phone', 'enable_totp'})
 PRE_2FA_USER_ID_SESSION_KEY = 'pre_2fa_user_id'
 PRE_2FA_METHOD_SESSION_KEY = 'pre_2fa_method'
@@ -573,6 +575,40 @@ def verify_otp_logic(user, code, intent='login'):
     return False, '2fa_invalid_code'
 
 
+def send_identity_code(request):
+    """Email the signed-in user a code that confirms who they are. ``(sent, seconds until the next one)``."""
+    from ..auth.identity_check import can_email_code
+
+    sent = can_email_code(request.user) and send_otp(request, request.user, intent=IDENTITY_INTENT)
+    return bool(sent), _otp_cooldown_remaining(request.user, IDENTITY_INTENT)
+
+
+def check_identity_code(request, raw_code, *, second_factor):
+    """Is ``raw_code`` right? ``second_factor`` takes app and backup codes too; otherwise only an emailed one.
+
+    Wrong codes count against the address and the account, like at sign-in.
+    """
+    user, code = request.user, str(raw_code or '').strip()
+    if not code or _twofa_ip_limited('verify', request, IDENTITY_INTENT) or _twofa_user_limited(user):
+        return False
+    profile = user.profile
+    valid = False
+    if second_factor and profile.is_totp_2fa_enabled and pyotp:
+        totp_secret = get_profile_totp_secret(profile)
+        valid = bool(totp_secret) and _verify_totp_code(user, pyotp.TOTP(totp_secret), code)
+    if not valid and (not second_factor or profile.is_email_2fa_enabled):
+        valid = verify_otp_logic(user, code, intent=IDENTITY_INTENT)[0]
+    if not valid and second_factor:
+        valid = _consume_backup_code(profile, code)
+    if valid:
+        cache.delete(_twofa_user_key(user))
+        return True
+    _record_twofa_failure(request, user, IDENTITY_INTENT)
+    log_audit_event(request, '2fa_failed', '2FA_FAILED', model_name='2fa',
+                    details={'user_id': user.pk, 'intent': IDENTITY_INTENT})
+    return False
+
+
 # 2FA Config — The 2FA methods a user may set up: switched on and deliverable
 def get_2fa_config():
     """The methods offered for setup: email needs the admin switch and working email delivery."""
@@ -887,7 +923,7 @@ def disable_2fa(request):
     Disables a specific 2FA method.
     """
     s = get_strings()
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     method = request.POST.get('method')
@@ -991,7 +1027,7 @@ def resend_otp(request, intent='login'):
 @require_POST
 def generate_backup_codes(request):
     """Generates 8 new backup codes for the user."""
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     raw_codes = _generate_backup_code_values()

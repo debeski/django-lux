@@ -7,9 +7,13 @@
 <div class="dlux-public-auth-status dlux-social-status">
     {% if status == 'error' %}
         <div class="dlux-public-auth-status__icon dlux-public-auth-status__icon--danger"><i class="bi bi-shield-x"></i></div>
-        <h1>{{ DLUX_STRINGS.social_error_title|default:'Sign-in did not complete' }}</h1>
+        <h1>{% if on_account %}{{ DLUX_STRINGS.social_error_title_account|default:'Nothing was changed' }}{% else %}{{ DLUX_STRINGS.social_error_title|default:'Sign-in did not complete' }}{% endif %}</h1>
         <p>{{ error_message }}</p>
+        {% if on_account %}
+        <a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
+        {% else %}
         <a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'login' %}">{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</a>
+        {% endif %}
     {% elif status == 'redirect' %}
         <div class="dlux-public-auth-status__icon"><i class="bi bi-{{ provider }}"></i></div>
         <h1>{% if provider == 'apple' %}{{ DLUX_STRINGS.social_continue_apple|default:'Continue with Apple' }}{% else %}{{ DLUX_STRINGS.social_continue_google|default:'Continue with Google' }}{% endif %}</h1>
@@ -35,8 +39,8 @@
         {% include 'dlux/auth/privacy_notice.html' %}
     {% else %}
         <div class="dlux-public-auth-status__icon"><i class="bi bi-{{ provider }}"></i></div>
-        <h1>{{ DLUX_STRINGS.social_signing_in|default:'Signing you in' }}</h1>
-        <p data-dlux-social-wait>{{ DLUX_STRINGS.social_signing_in_body|default:'Checking your account. This takes a few seconds.' }}</p>
+        <h1>{% if on_account %}{{ DLUX_STRINGS.social_checking|default:'Checking your account' }}{% else %}{{ DLUX_STRINGS.social_signing_in|default:'Signing you in' }}{% endif %}</h1>
+        <p data-dlux-social-wait>{% if on_account %}{{ DLUX_STRINGS.social_checking_body|default:'This takes a few seconds.' }}{% else %}{{ DLUX_STRINGS.social_signing_in_body|default:'Checking your account. This takes a few seconds.' }}{% endif %}</p>
         <form method="post" action="{% url 'social_finish' provider %}"
               data-dlux-social-finish data-dlux-social-status-url="{% url 'social_status' provider %}" data-dlux-social-ready="{% if status == 'ready' %}true{% else %}false{% endif %}">
             {% csrf_token %}

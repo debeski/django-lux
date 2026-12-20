@@ -465,6 +465,14 @@ function showConfirmation(message, onConfirm) {
     // Accepts the legacy (message, onConfirm) signature and the config object.
     const config = (typeof message === 'object' && message !== null) ? message : { message: message, onConfirm: onConfirm };
     if (typeof window.dluxConfirmPassword !== 'function') { return; }
+    // An account without a password confirms itself on a page of its own first,
+    // and then has nothing to type here for a while.
+    const account = document.querySelector('[data-dlux-identity]')?.dataset || {};
+    if (config.requirePassword && account.dluxIdentity === 'needed') {
+        window.location.assign(account.dluxConfirmUrl);
+        return;
+    }
+    if (account.dluxIdentity === 'confirmed') { config.requirePassword = false; }
     return window.dluxConfirmPassword({
         title: config.title,
         description: config.description != null ? config.description : config.message,

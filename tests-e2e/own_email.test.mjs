@@ -95,7 +95,7 @@ test('the user menu resets other passwords, not your own', async () => {
     await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
     const menus = await page.evaluate(() => Object.fromEntries(
       [...document.querySelectorAll('tr[data-dlux-actions]')].map((row) => [
-        row.innerText.includes('member') ? 'other' : 'self',
+        row.innerText.includes('visual') ? 'self' : 'other',
         JSON.parse(row.dataset.dluxActions).map((action) => action.event || ''),
       ]),
     ));

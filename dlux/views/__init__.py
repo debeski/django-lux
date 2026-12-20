@@ -161,6 +161,15 @@ from .registration import (
 )
 
 # Google and Apple sign-in
+from .connections import (
+    confirm_identity_view,
+    confirm_with_provider_view,
+    connect_account_view,
+    disconnect_account_view,
+    open_account_provider_view,
+    remove_user_account_view,
+    send_identity_code_view,
+)
 from .social import (
     social_callback_view,
     social_continue_view,

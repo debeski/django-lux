@@ -227,6 +227,13 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/social/<provider>/continue/` | "Signing you in" page that waits for the worker |
 | `/accounts/social/<provider>/status/` | JSON `{"state": "pending" \| "ready" \| "error"}` for that page; never the identity |
 | `/accounts/social/<provider>/finish/` | POST: find, link or create the account and sign in, asking for consent first when required |
+| `/accounts/profile/connect/<provider>/` | Dialog: connect a Google or Apple account to the signed-in one, after the password and a two-factor code. See [Connected accounts](social-signin.md#connected-accounts) |
+| `/accounts/profile/connect/<provider>/open/` | Opens the provider once, for the flow that dialog started |
+| `/accounts/profile/disconnect/<id>/` | Dialog: disconnect one, with a new password first when it is the only way in |
+| `/accounts/confirm/` | For an account without a password: confirm with an emailed code or a connected provider; lasts ten minutes |
+| `/accounts/confirm/<provider>/` | POST: the provider part of that page |
+| `/accounts/confirm/code/` | POST: email the two-factor code the two dialogs ask for |
+| `/sys/users/<id>/accounts/<id>/remove/` | POST, superuser with their own password: disconnect a user's account |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -975,7 +982,7 @@ The system records several action families out of the box, including:
 
 | Helper | Purpose |
 | --- | --- |
-| `require_current_password(request)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. |
+| `require_current_password(request, allow_confirmed=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
 | `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it; use it for any other check of the request's own password. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |

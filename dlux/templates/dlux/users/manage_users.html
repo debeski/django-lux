@@ -155,5 +155,6 @@
 
 {% block scripts %}
     <script src="{% dlux_static 'dlux/users/js/manage_users.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
     <script src="{% dlux_static 'dlux/users/js/manage_groups.js' %}" nonce="{{ request.csp_nonce }}"></script>
 {% endblock %}

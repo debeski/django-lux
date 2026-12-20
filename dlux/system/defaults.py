@@ -382,6 +382,8 @@ def default_log_config():
                 '2fa_failed': True,
                 'session_revoke': True,
                 'trusted_device_change': True,
+                'connected_account_change': True,
+                'email_change': True,
                 'permission_denied': True,
                 'dlux_update_check': True,
                 'dlux_update_apply': True,

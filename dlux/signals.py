@@ -424,6 +424,48 @@ def create_user_profile(sender, instance, created, **kwargs):
             profile.scope = scope
             profile.save(update_fields=['scope'])
 
+_WATCHED_ACCOUNT_FIELDS = ('email', 'is_staff', 'is_superuser')
+
+
+@receiver(pre_save, sender=settings.AUTH_USER_MODEL)
+def keep_account_before_save(sender, instance, raw=False, update_fields=None, **kwargs):
+    """The stored email and role, for ``act_on_account_change`` to compare with."""
+    instance._dlux_account_before = None
+    if raw or not instance.pk:
+        return
+    if update_fields is not None and not set(_WATCHED_ACCOUNT_FIELDS) & set(update_fields):
+        return
+    instance._dlux_account_before = (
+        sender._default_manager.filter(pk=instance.pk).values(*_WATCHED_ACCOUNT_FIELDS).first())
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def act_on_account_change(sender, instance, created, raw=False, **kwargs):
+    """Tell the owner about a new email, at the old address too, and end an ordinary user's links on promotion.
+
+    Somebody could have connected an account of theirs while the user had no power;
+    staff connect their own again from the profile.
+    """
+    before, instance._dlux_account_before = getattr(instance, '_dlux_account_before', None), None
+    if created or raw or not before:
+        return
+    from .auth.account_notices import tell_account
+    from .auth.social import connected_accounts, disconnect
+    from .middleware import get_current_request
+    from .utils import log_audit_event
+
+    old, new = (str(value or '').strip() for value in (before['email'], instance.email))
+    if old.lower() != new.lower():
+        log_audit_event(get_current_request(), 'email_change', 'EMAIL_CHANGE', instance=instance)
+        tell_account(instance, 'email_changed', addresses=[old, new], old=old or '-', new=new or '-')
+    if (instance.is_staff or instance.is_superuser) and not (before['is_staff'] or before['is_superuser']):
+        removed = disconnect(connected_accounts(instance), always_remember=False)
+        if removed:
+            log_audit_event(get_current_request(), 'connected_account_change', 'ACCOUNT_DISCONNECT',
+                            instance=instance, model_name='connected account')
+            tell_account(instance, 'promoted')
+
+
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def unlink_providers_on_password_change(sender, instance, created, raw=False, update_fields=None, **kwargs):
     """A new password, however it was set, also ends Google and Apple sign-in to the account.

@@ -480,3 +480,33 @@ class SocialIdentity(models.Model):
 
     def __str__(self):
         return f"{self.provider}:{self.email or self.subject}"
+
+
+class RemovedSocialIdentity(models.Model):
+    """A Google or Apple account that was disconnected: it signs in again only once its owner connects it.
+
+    A table of its own rather than a mark on ``SocialIdentity``, which a release
+    without this one would sign in with after a rollback.
+    """
+
+    dlux_auto_create_user_profile = False
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='removed_social_identities',
+        verbose_name="User",
+    )
+    provider = models.CharField(max_length=16, choices=SocialIdentity.PROVIDER_CHOICES, verbose_name="Provider")
+    subject = models.CharField(max_length=255, verbose_name="Subject")
+    removed_at = models.DateTimeField(auto_now=True, verbose_name="Removed At")
+
+    class Meta:
+        verbose_name = "Disconnected Account"
+        verbose_name_plural = "Disconnected Accounts"
+        constraints = [
+            models.UniqueConstraint(fields=['provider', 'subject'], name='dlux_removed_identity_provider_subject'),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}:{self.subject}"

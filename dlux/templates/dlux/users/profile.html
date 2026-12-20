@@ -16,7 +16,7 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-12">
-        <div class="glass-profile">
+        <div class="glass-profile" data-dlux-identity="{{ identity_state }}" data-dlux-confirm-url="{% url 'confirm_identity' %}">
             <h1 class="page-title text-center display-6">
                 <i class="bi bi-person-circle me-2"></i> {{ DLUX_STRINGS.profile }}
             </h1>
@@ -270,6 +270,22 @@
                             {% endif %}
                         </div>
                     </div>
+
+                    {% if connected_accounts.links or connected_accounts.can_connect %}
+                    <!-- Connected accounts -->
+                    <div class="glass-card mb-4 p-3">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="bg-dark rounded-circle p-2 me-3">
+                                <i class="bi bi-link-45deg text-light"></i>
+                            </div>
+                            <div>
+                                <h5 class="mb-0">{{ DLUX_STRINGS.connected_accounts_title }}</h5>
+                                <p class="small mb-0 text-muted">{{ DLUX_STRINGS.connected_accounts_desc }}</p>
+                            </div>
+                        </div>
+                        {% include "dlux/users/_connected_accounts.html" with links=connected_accounts.links can_connect=connected_accounts.can_connect %}
+                    </div>
+                    {% endif %}
 
                     {% if profile_show_devices %}
                     <!-- Signed-in Devices -->
@@ -563,6 +579,7 @@
                     </p>
                     {% if user.has_usable_password %}
                     <div class="d-none mb-3" id="email2faPasswordRow">
+                        <input type="text" class="visually-hidden" value="{{ user.get_username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
                         <label for="email2faPasswordInput" class="form-label">{{ DLUX_STRINGS.current_password }}</label>
                         <input type="password"
                                class="form-control form-control-lg"
@@ -662,4 +679,5 @@
 
 {% block scripts %}
     <script src="{% dlux_static 'dlux/users/js/profile_2fa.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
 {% endblock %}

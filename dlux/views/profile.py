@@ -44,6 +44,8 @@ from ..utils import (
     resolve_user_theme_preference,
 )
 from ..translations import get_strings
+from ..auth.identity_check import confirmation_state
+from .connections import connected_accounts_context
 from .twofa import get_2fa_config
 
 logger = logging.getLogger('dlux')
@@ -427,6 +429,8 @@ def user_profile(request):
             dict(request.session.items()),
             request.session.get_expiry_date(),
         ),
+        'connected_accounts': connected_accounts_context(user),
+        'identity_state': confirmation_state(request),
     }
 
     return render(request, 'dlux/users/profile.html', context)
@@ -435,7 +439,7 @@ def user_profile(request):
 @login_required
 @require_POST
 def revoke_profile_session(request, session_key):
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -517,7 +521,7 @@ def revoke_profile_session(request, session_key):
 @login_required
 @require_POST
 def trust_current_device(request):
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'

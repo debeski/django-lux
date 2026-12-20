@@ -10,8 +10,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from ..auth import social
+from ..auth import identity_check, social
+from ..auth.account_notices import tell_account
 from ..auth.registration import public_registration_config
+from ..notifications import notify
+from ..translations import get_strings
+from ..utils import log_audit_event
 from .registration import _public_auth_context, _safe_next
 
 #: The message each failure shows; anything unlisted shows the generic one.
@@ -29,6 +33,10 @@ ERROR_STRINGS = {
     'unverified': ('social_error_unverified', 'Your account there has no verified email address.'),
     'no_account': ('social_error_no_account', 'There is no account for this email address.'),
     'staff': ('social_error_staff', 'This account signs in with its password.'),
+    'removed': ('social_error_removed', 'This account was disconnected here.'),
+    'taken': ('social_error_taken', 'This account is connected to somebody else here.'),
+    'already': ('social_error_already', 'An account of this kind is already connected.'),
+    'other_account': ('social_error_other_account', 'That is not an account connected to yours.'),
     'inactive': ('social_error_inactive', 'This account cannot sign in. Contact the administrator.'),
     'ambiguous': ('social_error_inactive', 'This account cannot sign in. Contact the administrator.'),
 }
@@ -60,6 +68,8 @@ def _error(request, provider, code, status=400):
         status='error',
         provider=provider,
         error_message=context['DLUX_STRINGS'].get(key, default),
+        on_account=request.user.is_authenticated
+        and social.flow_purpose(request.session.get(social.FLOW_SESSION_KEY)) != social.SIGN_IN,
     )
     _clear_flow(request)
     return _no_store(render(request, 'registration/social.html', context, status=status))
@@ -135,7 +145,7 @@ def _flow(request, provider):
         return None
     if time.time() - float(flow.get('exchanged_at') or 0) > social.EXCHANGE_SECONDS:
         return None
-    return flow
+    return flow if social.flow_is_for(request, flow) else None
 
 
 def _flow_state(flow):
@@ -161,7 +171,7 @@ def social_continue_view(request, provider):
     if state == 'error':
         return _error(request, provider, code)
     context = _public_auth_context(request)
-    context.update(status=state, provider=provider)
+    context.update(status=state, provider=provider, on_account=social.flow_purpose(flow) != social.SIGN_IN)
     return _no_store(render(request, 'registration/social.html', context))
 
 
@@ -201,6 +211,30 @@ def _sign_in(request, user, next_url):
     return redirect(next_url or _resolve_safe_login_redirect(request))
 
 
+def provider_label(name):
+    return dict(google='Google', apple='Apple')[name]
+
+
+def _finish_account_flow(request, provider, flow, claims):
+    """The end of a provider flow that acts on the signed-in account."""
+    strings, user = get_strings(), request.user
+    if social.flow_purpose(flow) == social.CONFIRM:
+        if not social.belongs_to(user, provider, claims):
+            return _error(request, provider, 'other_account', status=403)
+        _clear_flow(request)
+        identity_check.mark_confirmed(request)
+        message, action = strings.get('identity_confirmed'), 'identity_confirmed'
+    else:
+        if code := social.connect(user, provider, claims):
+            return _error(request, provider, code, status=403)
+        _clear_flow(request)
+        log_audit_event(request, 'connected_account_change', 'ACCOUNT_CONNECT', instance=user, model_name='connected account')
+        message, action = strings.get('connected_done').format(provider=provider_label(provider)), 'account_connected'
+        tell_account(user, 'connected', provider=provider_label(provider), email=claims.get('email') or '-')
+    notify.success(message, request=request, action=action, category='security', persist=False)
+    return redirect('user_profile')
+
+
 @require_POST
 @never_cache
 def social_finish_view(request, provider):
@@ -217,6 +251,9 @@ def social_finish_view(request, provider):
             return _error(request, provider, str(result.get('code') or ''))
         flow['claims'] = result['claims']
         request.session[social.FLOW_SESSION_KEY] = flow
+
+    if social.flow_purpose(flow) != social.SIGN_IN:
+        return _finish_account_flow(request, provider, flow, flow['claims'])
 
     outcome = social.resolve(
         request, provider, flow['claims'],
