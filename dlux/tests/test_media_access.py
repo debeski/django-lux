@@ -11,6 +11,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 
 from dlux.files.media import APP_ONLY_MEDIA, PUBLIC_MEDIA, backup_folder_is_public, media_decision, media_name
+from dlux.files.serving import PROXY_PREFIX, PROXY_SENDS_FROM
 from dlux.files.registry import register_document_file, unregister_document_file
 from dlux.models import ReportBackup, Scope, ScopeSettings, SystemBackup, SystemSettings
 from dlux.system.normalizers import normalize_backup_config
@@ -384,7 +385,18 @@ class ProxyTemplateTests(SimpleTestCase):
         self.assertEqual(sorted(public), sorted(PUBLIC_MEDIA))
         self.assertIn('auth_request /_dlux_media_access;', text)
         self.assertIn('proxy_set_header X-Forwarded-Uri $request_uri;', text)
-        self.assertNotIn('alias /app/media/', text)
+        # The one alias onto the media folder is the route only nginx itself can enter.
+        self.assertEqual(text.count('alias /app/media/'), 1)
+        self.assertRegex(text, r'location /_dlux_send/ \{\n        internal;\n        alias /app/media/;\n')
+
+    def test_both_proxies_say_that_they_can_send_files(self):
+        caddy = (PROXY_TEMPLATES / 'Caddyfile.tmpl').read_text(encoding='utf-8')
+        nginx = (PROXY_TEMPLATES / 'default.conf.template.tmpl').read_text(encoding='utf-8')
+        self.assertEqual(f'HTTP_{"X-Dlux-Send-From".upper().replace("-", "_")}', PROXY_SENDS_FROM)
+        self.assertIn('header_up X-Dlux-Send-From /app/media\n', caddy)
+        self.assertIn('proxy_set_header X-Dlux-Send-From /app/media;\n', nginx)
+        self.assertIn(f'@dlux_send header X-Accel-Redirect {PROXY_PREFIX}*\n', caddy)
+        self.assertIn(f'location {PROXY_PREFIX} {{', nginx)
 
     def test_backups_stay_blocked_at_the_proxy(self):
         self.assertIn('dlux_backups/', APP_ONLY_MEDIA)

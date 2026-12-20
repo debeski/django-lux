@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.
+- **`serve_stored()`**: `dlux.files.serving.serve_stored(request, name)` is `serve_file` for a storage name. Backups, report files and job files now answer byte ranges, so an interrupted download can continue.
+- **Uploads Never Open As A Page (security hardening)**: `serve_file` sends every type a browser would run (HTML, SVG, XML, scripts, text, anything but raster images and PDF) as a download in a sandbox with `nosniff`, as the proxy's `/media/` routes do.
+- **Single Downloads No Longer Load Into Memory**: `dlux.fetcher.fetch_file` read a whole file into memory before sending it.
+
 ## v1.19.0b1
 
 - **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.

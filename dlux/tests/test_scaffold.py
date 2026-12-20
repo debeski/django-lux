@@ -1052,8 +1052,8 @@ class StackContractTests(unittest.TestCase):
         # files are private; the proxy asks /sys/files/media-access/ first.
         # 5: DjangoLux's tasks run in a `worker` service (dlux_worker), which
         # takes over the init containers and runtime writes; celery is optional
-        # and project-only.
-        self.assertEqual(self.contract["schema_version"], 5)
+        # and project-only. 6: the proxy sends the files the app has approved.
+        self.assertEqual(self.contract["schema_version"], 6)
 
     def test_read_stamp_spellings(self):
         read = self.stack_contract.read_stamp

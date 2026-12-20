@@ -580,6 +580,20 @@ Projects that already deny their own folders in the proxy can keep those rules; 
 
 **Serving headers on existing stacks.** A schema-4 proxy file without the headers above serves an uploaded page or SVG inline, where its script runs as the site. `composer check` reports it as a `stored-files` failure that names each missing header and file, and `./start.sh check --fix` adds them to an unmodified generated proxy file, validates it, archives the original under `.xclude/composer-check/` and recreates the proxy. The same run adds the maintenance page's `Content-Security-Policy`. A proxy file with its own `/media/` rules is reported and left alone: copy the `dlux_media_headers` snippet and its two `import` lines (Caddy), or the two maps and the `add_header` lines (nginx), from a fresh `python -m dlux startproject`, then run `./start.sh restart caddy` (or `nginx`).
 
+## Downloads sent by the proxy
+
+Documents, file history, backups, report files, finished job files and ScanLink installers have a view each, which checks who asks. The proxy then sends the bytes (stack schema 6), so a large or slow download does not hold one of the app's few threads. The generated server has three workers with two threads each, and six slow downloads sent by the app would stop the site.
+
+1. On every request to the app, the proxy sets `X-Dlux-Send-From: /app/media`, the media folder it has mounted. It overwrites a value sent by a client.
+2. After its access check, `dlux.files.serving` answers with the headers of the file, no body, and `X-Accel-Redirect: /_dlux_send/<file>`.
+3. The proxy sends that file from its own mount with the app's headers, and answers byte ranges. `/_dlux_send/` is not reachable from outside (404).
+
+The app sends the file itself when the header is missing (another proxy, a stack before schema 6, the development server) or names a folder other than `MEDIA_ROOT`. It does the same for a file outside `MEDIA_ROOT`, for a storage with its own way to open files (remote, encrypted), and for a file that other system users may not read, because nginx sends as its own user. So nothing has to be switched on, and no combination of versions gives an empty download.
+
+ZIP files put together during the request (a backup chain, several documents at once) are still sent by the app.
+
+A project's own file view gets the same with `serve_file` or `serve_stored` after its access check ([Serving stored files](document-files.md#serving-stored-files)). Existing stacks get the proxy route with `./start.sh check --fix` (Composer 1.13.0 or later).
+
 ## Cross-site requests (Fetch Metadata)
 
 The generated proxy refuses, with a 403 before the request reaches the app, what another site's page makes a visitor's browser send in the background: images, scripts, `fetch()` calls, form posts and `<object>`/`<embed>` loads. It reads the browser's `Sec-Fetch-*` headers and applies the [resource isolation policy](https://web.dev/articles/fetch-metadata). CSRF tokens, `SameSite=Lax` cookies, `X-Frame-Options`/`frame-ancestors`, `nosniff` and the absence of CORS headers already stop forged changes, framing and cross-origin reads. This policy is the layer that keeps those requests away from the app at all, which also closes cross-site timing and error probes (XS-Leaks).

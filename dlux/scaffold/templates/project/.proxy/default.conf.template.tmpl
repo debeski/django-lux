@@ -183,9 +183,29 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        # The folder nginx can send stored files from (see /_dlux_send/). Always set
+        # here, so a client cannot supply its own.
+        proxy_set_header X-Dlux-Send-From /app/media;
         proxy_connect_timeout 60s;
         proxy_send_timeout 60s;
         proxy_read_timeout 60s;
+    }
+
+    # Stored files the app has approved (documents, backups, finished reports), sent
+    # by nginx so a slow download does not hold one of the app's few threads: the app
+    # answers with an empty response whose X-Accel-Redirect names the file. nginx keeps
+    # the app's type, file name and caching headers itself; the rest are repeated here.
+    # Composer's stored-files check looks for this location by name: keep it.
+    location /_dlux_send/ {
+        internal;
+        alias /app/media/;
+        add_header X-Content-Type-Options $upstream_http_x_content_type_options;
+        add_header Content-Security-Policy $upstream_http_content_security_policy;
+        add_header X-Frame-Options $upstream_http_x_frame_options;
+        add_header Referrer-Policy $upstream_http_referrer_policy;
+        add_header Cross-Origin-Opener-Policy $upstream_http_cross_origin_opener_policy;
+        add_header Strict-Transport-Security $upstream_http_strict_transport_security;
+        add_header X-Content-SHA256 $upstream_http_x_content_sha256;
     }
 
     # Hybrid health endpoint:

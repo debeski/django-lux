@@ -200,7 +200,27 @@
 
 		# Primary application. Caddy re-resolves `web` per dial.
 		# (nginx: location / { proxy_pass http://$web_upstream; ... })
-		reverse_proxy web:8000
+		#
+		# Stored files the app has approved (documents, backups, finished reports)
+		# are sent by Caddy, so a slow download does not hold one of the app's few
+		# threads. X-Dlux-Send-From tells the app which folder Caddy can send from,
+		# and overwrites any value a client sends; the app then answers with an
+		# empty response that names the file. Its own headers are kept. Composer's
+		# stored-files check looks for this header by name: keep it.
+		# (nginx: proxy_set_header X-Dlux-Send-From; location /_dlux_send/)
+		reverse_proxy web:8000 {
+			header_up X-Dlux-Send-From /app/media
+			@dlux_send header X-Accel-Redirect /_dlux_send/*
+			handle_response @dlux_send {
+				root * /app/media
+				rewrite * {rp.header.X-Accel-Redirect}
+				uri strip_prefix /_dlux_send
+				copy_response_headers {
+					exclude X-Accel-Redirect Content-Length
+				}
+				file_server
+			}
+		}
 	}
 
 	# Maintenance / upstream-down page.
