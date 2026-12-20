@@ -488,6 +488,11 @@ services:
       COMPOSER_AGENT_RESTART_SERVICES: "web,worker,smtp-relay,caddy,ocr"
     volumes:
       - "${PWD}:${PWD}:ro"
+      # The agent never needs the secrets file: an empty folder hides it.
+      - type: tmpfs
+        target: "${PWD}/.secrets"
+        tmpfs:
+          size: 65536
       - dlux_runtime:/opt/dlux-runtime:rw
       - composer_agent_state:/var/lib/composer-agent:rw
       - composer_exec_sock:/run/composer-exec:rw

@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **The Composer Agent Does Not See The Secrets File (security hardening)**: in a generated stack, `.secrets/` is covered by an empty folder in `composer-agent`, the one Composer service with internet access. It never needed the file: `composer-executor` deploys. Existing stacks: Composer 1.13.0 `check --fix`.
+
 ## v1.19.0b1
 
 - **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.

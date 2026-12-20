@@ -23,7 +23,8 @@ container inspect, which carries every service's environment, never reaches the
 agent. Both
 Composer services drop all capabilities and run with `no-new-privileges`. The
 executor adds back only `DAC_OVERRIDE`, so it can read the project's `0600`
-`.secrets/.env` to deploy; the project directory is mounted read-only in both.
+`.secrets/.env` to deploy; the project directory is mounted read-only in both, and an
+empty folder covers `.secrets/` in the agent, which never needs it.
 
 Each service's `command` is Composer's nested form: the role, then `run`, then
 the flags (`agent run --trigger-file ...`, `executor run --socket ...`). The flat
