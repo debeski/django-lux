@@ -1,0 +1,26 @@
+# Other sites next to the app
+
+Caddy loads every `*.caddy` file in this folder. Each one is a site of its own; the app keeps its
+one address (`CADDY_SITE_ADDRESS`), because its sign-in cookie belongs to one hostname.
+
+A second name for the app redirects to it, `www.caddy`:
+
+```caddyfile
+www.example.com {
+	redir https://example.com{uri} permanent
+}
+```
+
+A small static site, `profile.caddy`, with its files mounted in the `caddy` service
+(`- ./profile:/srv/profile:ro` under `volumes:`):
+
+```caddyfile
+profile.example.com {
+	root * /srv/profile
+	header X-Content-Type-Options "nosniff"
+	file_server
+}
+```
+
+With `CADDY_HTTPS=off`, write the address as `http://profile.example.com`. After a change, run
+`./start.sh restart caddy`; `./start.sh check` says whether Caddy accepts the files.

@@ -15,30 +15,57 @@
 # health-check GET /_edge-alive or /health; /health proxies to Django normally
 # but answers proxy-local 200 while the dlux maintenance marker exists.
 #
-# To let Caddy terminate TLS itself instead: set CADDY_SITE_ADDRESS to your
-# hostname(s), remove the `auto_https off` global below, and publish :443 on the
-# caddy service (the host then needs outbound internet for ACME).
+# HTTPS ended by Caddy itself is a switch, off by default: CADDY_HTTPS in
+# .secrets/.env (see the dlux_https_* snippets), then ./start.sh check --fix.
 #
 # Unlike nginx, Caddy re-resolves the `web` upstream per dial, so it reconnects
 # to a recreated container's new IP on its own — no `resolver` directive needed.
 # ---------------------------------------------------------------------------
-{
-	# TLS handled elsewhere by default; never attempt ACME here.
+# HTTPS, chosen by CADDY_HTTPS in .secrets/.env. Composer's https check looks for
+# these snippets by name: keep dlux_https_off, dlux_https_on and dlux_https_internal.
+#
+# off (the default): plain HTTP, no certificates, no ACME. A front proxy / TLS
+# terminator (pfSense/HAProxy, another nginx, a cloud LB, ...) is trusted, so its
+# X-Forwarded-For / X-Forwarded-Proto are forwarded (client IP appended) instead
+# of replaced with the peer address.
+# DLUX_FRONT_PROXY in .secrets/.env names the trusted proxies: unset trusts every
+# private address, a space-separated list of addresses or networks (no quotes)
+# trusts only those, and an empty value trusts none (users reach Caddy directly).
+# A client Caddy does not trust cannot spoof either header. The front proxy must
+# append the real client IP itself (HAProxy `option forwardfor`, nginx
+# `$proxy_add_x_forwarded_for`); dlux's default `trusted_proxy_hops = 1` then
+# resolves the real client IP for per-IP login lockout and audit logging.
+(dlux_https_off) {
 	auto_https off
-	# Trust a front proxy / TLS terminator (pfSense/HAProxy, another nginx, a
-	# cloud LB, ...) so its X-Forwarded-For / X-Forwarded-Proto are forwarded
-	# (client IP appended) instead of replaced with the peer address.
-	# DLUX_FRONT_PROXY in .secrets/.env names the trusted proxies: unset trusts
-	# every private address, a space-separated list of addresses or networks (no
-	# quotes) trusts only those, and an empty value trusts none (users reach Caddy
-	# directly). A client Caddy does not trust cannot spoof either header. The
-	# front proxy must append the real client IP itself (HAProxy
-	# `option forwardfor`, nginx `$proxy_add_x_forwarded_for`); dlux's default
-	# `trusted_proxy_hops = 1` then resolves the real client IP for per-IP login
-	# lockout and audit logging.
 	servers {
 		trusted_proxies static {$DLUX_FRONT_PROXY:private_ranges}
 	}
+}
+
+# on: a public certificate for every hostname in CADDY_SITE_ADDRESS, obtained and
+# renewed by Caddy (the hostname must lead here, and ports 80 and 443 must be
+# reachable from the internet); http is redirected to https. Visitors reach Caddy
+# directly, so no forwarded header is trusted, private addresses included, unless
+# DLUX_FRONT_PROXY names a proxy (a CDN).
+(dlux_https_on) {
+	email "{$CADDY_ACME_EMAIL}"
+	servers {
+		trusted_proxies static {$DLUX_FRONT_PROXY_HTTPS}
+	}
+}
+
+# internal: like on, with certificates from Caddy's own authority, for a network
+# without internet. Each device has to trust its root certificate once
+# (/data/caddy/pki/authorities/local/root.crt in the caddy container).
+(dlux_https_internal) {
+	local_certs
+	servers {
+		trusted_proxies static {$DLUX_FRONT_PROXY_HTTPS}
+	}
+}
+
+{
+	import dlux_https_{$CADDY_HTTPS:off}
 }
 
 # How every stored file under /media/ is served, public or private: the
@@ -237,3 +264,6 @@
 		}
 	}
 }
+
+# Other sites next to the app, one file each (.proxy/sites/README.md).
+import sites/*.caddy

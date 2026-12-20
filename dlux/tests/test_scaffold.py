@@ -176,6 +176,9 @@ class ScaffoldTests(unittest.TestCase):
                 "CADDY_PORT",
                 "CADDY_SITE_ADDRESS",
                 "CADDY_MAX_SIZE",
+                "CADDY_BIND",
+                "CADDY_HTTPS",
+                "CADDY_ACME_EMAIL",
                 "DEFAULT_FROM_EMAIL",
                 "SMTP_RELAY_HOST",
                 "SMTP_RELAY_PORT",
@@ -215,7 +218,9 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn("./.proxy/Caddyfile:/etc/caddy/Caddyfile:ro", compose_contents)
             self.assertIn('CADDY_SITE_ADDRESS: "${CADDY_SITE_ADDRESS:-:80}"', compose_contents)
             self.assertIn('CADDY_MAX_SIZE: "${CADDY_MAX_SIZE:-10MB}"', compose_contents)
-            self.assertIn('published: "${CADDY_PORT:-${NGINX_PORT:-80}}"', compose_contents)
+            self.assertIn('      - "${CADDY_BIND:+${CADDY_BIND}:}${CADDY_PORT:-${NGINX_PORT:-80}}:80"\n', compose_contents)
+            # 443 is published only once HTTPS is switched on: another program may hold it.
+            self.assertIn('      # - "${CADDY_BIND:+${CADDY_BIND}:}443:443"\n', compose_contents)
             self.assertIn("# nginx (fallback", compose_contents)
             self.assertIn("./.proxy/default.conf.template:/etc/nginx/templates/default.conf.template:ro", compose_contents)
             self.assertIn("image: ${WEB_IMAGE:-demo_project:latest}", compose_contents)
@@ -1462,6 +1467,118 @@ class FetchMetadataPolicyTests(unittest.TestCase):
         self.assertEqual(status("GET", image, "/media/private/doc.pdf"), 403)
         self.assertNotEqual(status("GET", image, "/media/public/logo.png"), 403)
         self.assertNotEqual(status("GET", image, "/static/app.css"), 403)
+
+
+class CaddyHttpsTests(unittest.TestCase):
+    """HTTPS ended by the stack's own Caddy: off by default, switched by CADDY_HTTPS."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.holder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.holder.cleanup)
+        target = Path(cls.holder.name) / "demo"
+        cls.root = Path(create_project("demo", str(target), image="demo:latest", repo="acme/demo", interactive=False) or target)
+        cls.proxy = (cls.root / ".proxy").resolve()
+
+    _require_image = FetchMetadataPolicyTests._require_image
+
+    def _adapted(self, **environment):
+        self._require_image("caddy:latest")
+        variables = [part for name, value in environment.items() for part in ("-e", f"{name}={value}")]
+        result = subprocess.run(
+            ["docker", "run", "--rm", "--pull", "never", "--network", "none", *variables,
+             "-v", f"{self.proxy / 'Caddyfile'}:/etc/caddy/Caddyfile:ro", "-v", f"{self.proxy / 'sites'}:/etc/caddy/sites:ro",
+             "caddy:latest", "caddy", "adapt", "--validate", "--adapter", "caddyfile", "--config", "/etc/caddy/Caddyfile"],
+            capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[-1500:])
+        apps = json.loads(result.stdout)["apps"]
+        server = next(iter(apps["http"]["servers"].values()))
+        issuers = [issuer["module"] for policy in (apps.get("tls") or {}).get("automation", {}).get("policies", [])
+                   for issuer in policy.get("issuers", [])]
+        return server["listen"], server.get("automatic_https"), server["trusted_proxies"].get("ranges", []), issuers
+
+    def test_off_is_plain_http_behind_a_front_proxy(self):
+        for environment in ({}, {"CADDY_HTTPS": "off"}):
+            listen, automatic, trusted, issuers = self._adapted(**environment)
+            self.assertEqual((listen, automatic, issuers), ([":80"], {"disable": True}, []))
+            self.assertIn("10.0.0.0/8", trusted)
+
+    def test_on_trusts_nobody_unless_told(self):
+        name = {"CADDY_SITE_ADDRESS": "app.example.com"}
+        self.assertEqual(self._adapted(CADDY_HTTPS="on", **name), ([":443"], None, [], ["acme"]))
+        self.assertEqual(self._adapted(CADDY_HTTPS="internal", **name), ([":443"], None, [], ["internal"]))
+        # What the compose file passes for an unset DLUX_FRONT_PROXY does not count here.
+        self.assertEqual(self._adapted(CADDY_HTTPS="on", DLUX_FRONT_PROXY="private_ranges", **name)[2], [])
+        self.assertEqual(self._adapted(CADDY_HTTPS="on", DLUX_FRONT_PROXY_HTTPS="192.0.2.0/24", **name)[2], ["192.0.2.0/24"])
+
+    def test_the_compose_file_passes_the_switch(self):
+        caddy = (self.root / "compose.yml").read_text(encoding="utf-8").partition("\n  caddy:\n")[2].partition("\n  web:\n")[0]
+        for line in ('CADDY_HTTPS: "${CADDY_HTTPS:-off}"', 'CADDY_ACME_EMAIL: "${CADDY_ACME_EMAIL:-}"',
+                     'DLUX_FRONT_PROXY_HTTPS: "${DLUX_FRONT_PROXY:-}"', "- ./.proxy/sites:/etc/caddy/sites:ro"):
+            self.assertIn(line, caddy)
+
+    def test_a_visitor_over_https_cannot_choose_their_address(self):
+        """Caddy with its own certificates in front of an echo of what the app would get."""
+        import http.client
+        import socket
+        import ssl
+        import time
+
+        self._require_image("caddy:latest")
+        suffix = os.getpid()
+        network, app, edge = (f"dlux-https-test-{part}-{suffix}" for part in ("net", "web", "caddy"))
+        echo = Path(self.holder.name).resolve() / "echo"
+        echo.write_text(':8000 {\n\trespond "for={header.X-Forwarded-For} proto={header.X-Forwarded-Proto}"\n}\n', encoding="utf-8")
+        (self.proxy / "sites" / "www.caddy").write_text(
+            "www.app.test {\n\tredir https://app.test{uri} permanent\n}\n", encoding="utf-8")
+        self.addCleanup((self.proxy / "sites" / "www.caddy").unlink)
+        run = lambda *arguments: subprocess.run(["docker", *arguments], capture_output=True, text=True, timeout=120)
+        self.assertEqual(run("network", "create", network).returncode, 0)
+        self.addCleanup(run, "network", "rm", network)
+        self.addCleanup(run, "rm", "-f", app, edge)
+        started = run("run", "-d", "--pull", "never", "--name", app, "--network", network, "--network-alias", "web",
+                      "-v", f"{echo}:/etc/caddy/Caddyfile:ro", "caddy:latest")
+        self.assertEqual(started.returncode, 0, started.stderr)
+        started = run("run", "-d", "--pull", "never", "--name", edge, "--network", network, "-p", "127.0.0.1::80", "-p",
+                      "127.0.0.1::443", "-e", "CADDY_HTTPS=internal", "-e", "CADDY_SITE_ADDRESS=app.test",
+                      "-e", "DLUX_FRONT_PROXY=private_ranges", "-v", f"{self.proxy / 'Caddyfile'}:/etc/caddy/Caddyfile:ro",
+                      "-v", f"{self.proxy / 'sites'}:/etc/caddy/sites:ro", "caddy:latest")
+        self.assertEqual(started.returncode, 0, started.stderr)
+        port = {number: run("port", edge, f"{number}/tcp").stdout.split()[0].rsplit(":", 1)[1] for number in (80, 443)}
+
+        context = ssl.create_default_context()
+        context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+
+        def ask(host, number, **headers):
+            """Through a TLS connection that names ``host``, as a browser's does."""
+            connection = http.client.HTTPConnection("127.0.0.1", int(port[number]), timeout=10)
+            if number == 443:
+                raw = socket.create_connection(("127.0.0.1", int(port[number])), timeout=10)
+                connection.sock = context.wrap_socket(raw, server_hostname=host)
+            connection.request("GET", "/x", headers={"Host": host, **headers})
+            response = connection.getresponse()
+            try:
+                return response.status, response.getheader("Location"), response.read().decode()
+            finally:
+                response.close()
+                connection.close()
+
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                if ask("app.test", 443)[0] == 200:
+                    break
+            except (OSError, ssl.SSLError):
+                pass
+            self.assertLess(time.monotonic(), deadline, "Caddy did not start: " + run("logs", edge).stderr[-800:])
+            time.sleep(0.2)
+        status, _location, body = ask("app.test", 443, **{"X-Forwarded-For": "203.0.113.9", "X-Forwarded-Proto": "http"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("203.0.113.9", body)
+        self.assertTrue(body.endswith("proto=https"), body)
+        self.assertEqual(ask("app.test", 80)[:2], (308, "https://app.test/x"))
+        self.assertEqual(ask("www.app.test", 443)[:2], (301, "https://app.test/x"))
 
 
 class CliVersionTests(unittest.TestCase):
