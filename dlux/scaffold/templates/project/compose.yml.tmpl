@@ -103,6 +103,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
       DJANGO_SETTINGS_MODULE: "{{ config_package }}.settings"
       SMTP_RELAY_LISTEN_HOST: "0.0.0.0"
       SMTP_RELAY_LISTEN_PORT: "1025"
@@ -227,11 +228,21 @@ services:
       - ./logs/:/app/logs:rw
       - ./imports/:/app/imports:ro
       - dlux_runtime:/opt/dlux-runtime:ro
+      # Sign in with Apple: save its key as .secrets/signin-apple.p8 and uncomment this line
+      # in web and worker. See DLUX_SIGNIN_APPLE_KEY_FILE in .secrets/.env.
+      # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       <<: *de
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
+      DLUX_SIGNIN_GOOGLE_CLIENT_ID: ${DLUX_SIGNIN_GOOGLE_CLIENT_ID:-}
+      DLUX_SIGNIN_GOOGLE_CLIENT_SECRET: ${DLUX_SIGNIN_GOOGLE_CLIENT_SECRET:-}
+      DLUX_SIGNIN_APPLE_CLIENT_ID: ${DLUX_SIGNIN_APPLE_CLIENT_ID:-}
+      DLUX_SIGNIN_APPLE_TEAM_ID: ${DLUX_SIGNIN_APPLE_TEAM_ID:-}
+      DLUX_SIGNIN_APPLE_KEY_ID: ${DLUX_SIGNIN_APPLE_KEY_ID:-}
+      DLUX_SIGNIN_APPLE_KEY_FILE: ${DLUX_SIGNIN_APPLE_KEY_FILE:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=5).read()"]
@@ -292,6 +303,9 @@ services:
       - ./media/:/app/media:rw
       - ./logs/:/app/logs:rw
       - dlux_runtime:/opt/dlux-runtime:rw
+      # Sign in with Apple: save its key as .secrets/signin-apple.p8 and uncomment this line
+      # in web and worker. See DLUX_SIGNIN_APPLE_KEY_FILE in .secrets/.env.
+      # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       <<: *de
       # This is the service that applies migrations. pre_start remains the fast
@@ -302,6 +316,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
+      DLUX_KEY: ${DLUX_KEY:-}
+      DLUX_SIGNIN_GOOGLE_CLIENT_ID: ${DLUX_SIGNIN_GOOGLE_CLIENT_ID:-}
+      DLUX_SIGNIN_GOOGLE_CLIENT_SECRET: ${DLUX_SIGNIN_GOOGLE_CLIENT_SECRET:-}
+      DLUX_SIGNIN_APPLE_CLIENT_ID: ${DLUX_SIGNIN_APPLE_CLIENT_ID:-}
+      DLUX_SIGNIN_APPLE_TEAM_ID: ${DLUX_SIGNIN_APPLE_TEAM_ID:-}
+      DLUX_SIGNIN_APPLE_KEY_ID: ${DLUX_SIGNIN_APPLE_KEY_ID:-}
+      DLUX_SIGNIN_APPLE_KEY_FILE: ${DLUX_SIGNIN_APPLE_KEY_FILE:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "manage.py", "dlux_worker", "--check"]

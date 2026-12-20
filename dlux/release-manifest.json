@@ -1,14 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.18.10",
+  "version": "1.19.0b1",
   "display": {
-    "summary": "Saving or deleting some project records no longer ends in an error page, and the action is in the activity log again. Notifications about such records arrive, and a form keeps the value that was entered. Nothing else changes on the screen.",
+    "summary": "Your profile shows the Google and Apple accounts that can sign in to yours, and you connect or disconnect them there. The backup page can restore a backup made on another server, with that server's key. People stay signed in when the server's fast memory is emptied. You are told when your email or a connected account changes.",
     "highlights": [
-      "Saving or deleting some project records no longer ends in an error page.",
-      "Those actions appear in the activity log.",
-      "Notifications about such records arrive, and forms keep the value that was entered."
+      "Profile: a Connected accounts list, with Connect and Disconnect. Both ask for your password.",
+      "People who signed up without a password can end a session or trust a device, after a short confirmation.",
+      "User details list a person's connected accounts; a superuser can disconnect one.",
+      "A notice, and an email, when your email or a connected account changes.",
+      "Backup page: restore a backup made on another server by entering its key.",
+      "Access & Security: Google and Apple values that the server sets are greyed out and say so.",
+      "People stay signed in when the server's fast memory is emptied or restarted.",
+      "Sidebar and Nav Bar builders list real pages only. Show uncertain entries brings out the rest."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.18.10"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b1"
   },
   "requires": {
     "updater_schema": ">=1",

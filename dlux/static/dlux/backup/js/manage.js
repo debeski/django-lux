@@ -378,6 +378,16 @@
     const tokenInput = document.getElementById('sysrestore-token');
     const fileInput = document.getElementById('sysrestore-file');
     const labelSpan = document.getElementById('sysrestore-label');
+    const otherServer = document.getElementById('sysrestore-other-server');
+    const otherKey = document.getElementById('sysrestore-other-key');
+    const clearSecrets = document.getElementById('sysrestore-clear-secrets');
+
+    // A key or a choice made for one backup must not be sent with another.
+    function resetOtherServer(open) {
+        if (otherKey) otherKey.value = '';
+        if (clearSecrets) clearSecrets.checked = false;
+        if (otherServer) otherServer.open = Boolean(open);
+    }
 
     const resumePanel = document.getElementById('sysbackup-resume-panel');
     const resumeForm = document.getElementById('sysbackup-resume-form');
@@ -401,11 +411,12 @@
         resumePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function openRestore(token, file, label) {
+    function openRestore(token, file, label, needsOtherKey) {
         if (!panel || !tokenInput || !fileInput || !labelSpan) return;
         tokenInput.value = token || '';
         fileInput.value = file || '';
         labelSpan.textContent = label || '';
+        resetOtherServer(needsOtherKey);
         panel.classList.remove('d-none');
         panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -415,7 +426,10 @@
         root.querySelectorAll('.sysrestore-open:not([data-dlux-backup-bound])').forEach(function (btn) {
             btn.dataset.dluxBackupBound = 'true';
             btn.addEventListener('click', function () {
-                openRestore(btn.dataset.backupToken, btn.dataset.backupFile, btn.dataset.backupLabel);
+                openRestore(
+                    btn.dataset.backupToken, btn.dataset.backupFile, btn.dataset.backupLabel,
+                    btn.dataset.backupOtherKey === 'true',
+                );
             });
         });
     }
@@ -598,6 +612,9 @@
 
     const cancelBtn = document.getElementById('sysrestore-cancel');
     if (cancelBtn && panel) {
-        cancelBtn.addEventListener('click', function () { panel.classList.add('d-none'); });
+        cancelBtn.addEventListener('click', function () {
+            resetOtherServer(false);
+            panel.classList.add('d-none');
+        });
     }
 })();

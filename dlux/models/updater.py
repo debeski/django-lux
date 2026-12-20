@@ -59,6 +59,12 @@ class DluxUpdateState(models.Model):
     worker_volume_problem = models.TextField(
         blank=True, default="", db_default="", verbose_name="Update Worker Volume Problem",
     )
+    # Fingerprint of the DLUX_KEY the stored secrets were re-locked with; empty while
+    # the earlier keys lock them (dlux.sealing). Deployment state, like this whole row:
+    # never in a backup or an export.
+    sealing_key = models.CharField(
+        max_length=64, blank=True, default="", db_default="", verbose_name="Stored Secrets Key",
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Updated At")
 
     class Meta:

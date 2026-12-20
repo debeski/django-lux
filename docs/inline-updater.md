@@ -50,19 +50,26 @@ fallback.
 `DLUX_UPDATE_POLICY` in `.secrets/.env` names the update paths a deployment
 allows. An operator who ships images from their own pipeline sets `inline` and
 keeps DjangoLux runtime updates on the card while every image and Composer update
-comes from the server.
+comes from the server. One whose deployments take only the images their developer
+builds, with the DjangoLux inside them, sets `image` or `image,composer`.
 
-| Path | `all` (default) | `inline` | `none` |
-| --- | --- | --- | --- |
-| DjangoLux inline update | allowed | allowed | refused |
-| Application image update (card or control link) | allowed | refused | refused |
-| Composer update (`agent-update`) | allowed | refused | refused |
-| Control-link recovery deploy (a full `composer update`) | allowed | refused | refused |
-| Update checks, `agent-check`, the deployment check, inline rollback | allowed | allowed | allowed |
-| The operator's own `./start.sh update` and `./start.sh agent update` | allowed | allowed | allowed |
+The value is `all`, `none`, or a comma list of the paths it allows: `inline`
+(DjangoLux inline updates), `image` (application image updates) and `composer`
+(resident Composer updates).
 
-An empty value means `all`. Any other value counts as `none` and the doctor warns,
-so a typo never allows more than was meant. `DLUX_INLINE_UPDATES_ENABLED` stays a
+| Path | `all` (default) | `image,composer` | `image` | `inline` | `none` |
+| --- | --- | --- | --- | --- | --- |
+| DjangoLux inline update | allowed | refused | refused | allowed | refused |
+| Application image update (card or control link) | allowed | allowed | allowed | refused | refused |
+| Composer update (`agent-update`) | allowed | allowed | refused | refused | refused |
+| Control-link recovery deploy (a full `composer update`) | allowed | allowed | allowed | refused | refused |
+| Update checks, `agent-check`, the deployment check, inline rollback | allowed | allowed | allowed | allowed | allowed |
+| The operator's own `./start.sh update` and `./start.sh agent update` | allowed | allowed | allowed | allowed | allowed |
+
+An empty value means `all`. A list's order, case and spaces do not matter, and
+naming all three paths is `all`. Any other value, an empty item or a keyword inside
+a list counts as `none` and the doctor warns, so a typo never allows more than was
+meant. `DLUX_INLINE_UPDATES_ENABLED` stays a
 separate switch: it says whether this deployment has the inline updater at all,
 and the policy narrows what it may do. Generated stacks set the switch on in
 `compose.yml`, so the policy is the setting an operator changes.
@@ -85,8 +92,8 @@ mapping to an existing stack.
 The pair reads the policy when it is created, so after an edit to
 `.secrets/.env` it enforces the old value until it is recreated.
 The agent reports the policy it enforces in `agent/agent-status.json`, and
-DjangoLux applies the **stricter** of that value and its own, because that is what
-Composer refuses anyway. The Updates card and `dlux_doctor`
+DjangoLux allows **only what both values allow**, because Composer refuses the rest
+anyway. The Updates card and `dlux_doctor`
 (`updater.update_policy`) then warn with both values; run `./start.sh` on the
 server, and Composer recreates the pair with the secrets file's value.
 
@@ -94,12 +101,15 @@ A resident Composer older than 1.11.0 reports no policy. While the application
 restricts updates, the card and the doctor warn that the pair does not enforce
 it: only DjangoLux refuses, which does not hold against a compromised `web`.
 
+A list other than `inline` alone needs a resident Composer of 1.12.0 or later. An
+older pair reads the list as `none` and refuses every update, so the card warns
+about the difference and the doctor names the fix: `./start.sh agent update`.
+
 ### What the Updates card shows
 
-The rows keep their versions and update targets. Under `inline` the application
-image and Composer rows lose their update buttons; under `none` the DjangoLux
-row loses its review button too. Checks and rollback stay. A note under the rows
-names the policy, and any mismatch.
+The rows keep their versions and update targets. A row whose path the policy refuses
+loses its update button. Checks and rollback stay. A note under the rows says what
+the policy turns off and where those updates come from, and names any mismatch.
 
 ## Deployment architecture
 
@@ -867,6 +877,11 @@ than failing the operation.
 
 ## Recovery and rollback
 
+While the stored secrets are locked with `DLUX_KEY`, a rollback to a release before
+1.19 is refused, on the card and by Composer, because that release could not open them.
+Run `./start.sh run -m web dlux_key revert` first
+([The deployment key](deployment-configuration.md#the-deployment-key)).
+
 Rollback selects the prior code and static release; it does not reverse
 migrations or restore database data. Reconcile falls back to the baked package
 when an active runtime release is missing, corrupt, or not newer than the image's.
@@ -970,7 +985,7 @@ is the canonical list of `DLUX_*` settings. The ones this page relies on:
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `DLUX_INLINE_UPDATES_ENABLED` | `False` | Enables update checks and operator-approved apply and rollback. Generated `compose.yml` sets `True`; `compose.dev.yml` sets it back to `False` on `web` and `worker`, because development runs a bind-mounted checkout rather than an installed release. |
-| `DLUX_UPDATE_POLICY` | `all` | Which update paths the deployment allows: `all`, `inline` or `none` (see [Which updates a deployment allows](#which-updates-a-deployment-allows)). |
+| `DLUX_UPDATE_POLICY` | `all` | Which update paths the deployment allows: `all`, `none`, or a comma list of `inline`, `image` and `composer` (see [Which updates a deployment allows](#which-updates-a-deployment-allows)). |
 | `DLUX_UPDATE_CHECK_INTERVAL` | `86400` (minimum `300`) | Seconds between the check runs DjangoLux queues itself. |
 | `DLUX_UPDATE_RUNTIME_ROOT` | `/opt/dlux-runtime` | Where `dlux_runtime` is mounted. |
 | `DLUX_BOOT_GATE` | `on` | Entrypoint migration gate: `off`, `apply` or `on` (see [Boot and ownership](#boot-and-ownership)). |

@@ -2,8 +2,6 @@
 
 Split from the original ``dlux/utils.py`` (kept intact, inert).
 """
-import base64
-import hashlib
 import json
 import logging
 import os
@@ -30,6 +28,7 @@ from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.module_loading import import_string
+from ..sealing import EMAIL, seal, unseal
 from ..system.constants import (
     DEFAULT_HOME_URL,
     DEFAULT_NAVBAR_MODE,
@@ -259,29 +258,12 @@ def resolve_smtp_timeouts(email_config):
     client = configured or DLUX_SMTP_DIRECT_TIMEOUT
     return client, client
 
-# Email Secrets - Helper derives the encryption seed for stored email passwords.
-def _email_secret_seed():
-    configured_key = (
-        os.getenv('DLUX_EMAIL_SECRET_KEY')
-        or os.getenv('DLUX_SECRET_KEY')
-        or getattr(settings, 'DLUX_EMAIL_SECRET_KEY', '')
-        or getattr(settings, 'SECRET_KEY', '')
-    )
-    return str(configured_key or 'dlux-email-secret-dev-key')
-
-# Email Secrets - Helper builds the Fernet instance for email password encryption.
-def _email_fernet():
-    from cryptography.fernet import Fernet
-
-    digest = hashlib.sha256(_email_secret_seed().encode('utf-8')).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
 # Email Secrets - Function encrypts SMTP passwords for DB storage.
 def encrypt_email_secret(raw_secret):
     raw_secret = str(raw_secret or '')
     if not raw_secret:
         return ''
-    return _email_fernet().encrypt(raw_secret.encode('utf-8')).decode('utf-8')
+    return seal(EMAIL, raw_secret)
 
 # Email Secrets - Sentinel for a stored secret that cannot be decrypted here.
 EMAIL_SECRET_ABSENT = 'absent'
@@ -297,15 +279,15 @@ def decrypt_email_secret(encrypted_secret, *, strict=False):
     than crash. Pass ``strict=True`` to tell the two failure modes apart: an empty
     return is ambiguous between "no password stored" and "stored but encrypted
     under a different key", and those need very different operator action. The
-    second happens whenever the process decrypting has a different SECRET_KEY from
-    the one that encrypted — a rotated key, or a sidecar container (the SMTP relay)
-    started with a different DJANGO_SECRET_KEY.
+    second happens whenever the process decrypting has other keys (``DLUX_KEY``,
+    ``SECRET_KEY``) than the one that encrypted — a changed key, or a sidecar
+    container (the SMTP relay) started without it.
     """
     encrypted_secret = str(encrypted_secret or '').strip()
     if not encrypted_secret:
         return ''
     try:
-        return _email_fernet().decrypt(encrypted_secret.encode('utf-8')).decode('utf-8')
+        return unseal(EMAIL, encrypted_secret)
     except Exception:
         if strict:
             raise

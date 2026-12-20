@@ -196,16 +196,15 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
         Ticked beforehand when a connected address is not the account's own, because
         that one may belong to somebody else.
         """
-        from ..auth.social import removable_links
+        from ..auth.social import connected_accounts, is_own_address
 
-        own = str(self.user.email or '').strip().lower()
         self.connected_providers = [
             {
                 'name': link.get_provider_display(),
                 'email': link.email,
-                'other_email': str(link.email or '').strip().lower() != own,
+                'other_email': not is_own_address(self.user, link.email),
             }
-            for link in removable_links(self.user)
+            for link in connected_accounts(self.user)
         ]
         if not self.connected_providers:
             self.fields.pop('disconnect_providers')

@@ -804,6 +804,15 @@ class CustomUserPermissionsForm(UserChangeForm):
             ),
         )
 
+    def clean(self):
+        cleaned_data = super().clean()
+        user = self.instance
+        # Becoming staff ends Google and Apple sign-in to the account, so it needs another way in.
+        if cleaned_data.get('is_staff') and 'is_staff' in self.changed_data and not user.has_usable_password():
+            self.add_error(None, ValidationError(
+                get_strings().get('err_staff_needs_password'), code='staff_needs_password'))
+        return cleaned_data
+
     def save(self, commit=True):
         user = super().save(commit=False)
         if commit:

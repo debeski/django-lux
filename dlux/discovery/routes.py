@@ -17,10 +17,15 @@ from ..system.constants import (
     DISCOVERY_PROFILES,
     ROUTE_ACTION_API,
     ROUTE_ACTION_ASYNC,
+    ROUTE_ACTION_DIALOG,
     ROUTE_ACTION_EDIT,
+    ROUTE_ACTION_FILE,
     ROUTE_ACTION_FORM,
     ROUTE_ACTION_MACHINERY,
     ROUTE_ACTION_PAGE,
+    ROUTE_ACTION_PART,
+    ROUTE_ACTION_SUBMIT,
+    ROUTE_ACTIONS_WITHOUT_A_PAGE,
     ROUTE_ASYNC_TOKENS,
     ROUTE_EDIT_TOKENS,
     ROUTE_FORM_TOKENS,
@@ -31,6 +36,8 @@ from ..system.constants import (
 )
 
 from .cache import SIDEBAR_CACHE_TIMEOUT, _route_catalog_cache_key
+from .callbacks import accepts_visit, declared_permissions, is_dialog, view_option
+from .evidence import FILE, PART, what_opens
 from .inference import _group_label, _guess_group_icon, _guess_icon, _infer_group_key, _infer_label, _infer_model, _infer_permissions
 from .meta import CONFIGURABLE_SYSTEM_ROUTE_NAMES, HIDDEN_SIDEBAR_GROUP_KEYS, _route_leaf, _route_name_tokens
 
@@ -117,6 +124,11 @@ def _classify_route(url_name, url, path_template, callback):
     leaf_tokens = set(_route_name_tokens(leaf))
     paths = [value for value in (url, path_template) if value]
 
+    # What the view is comes before what its name suggests.
+    if not accepts_visit(callback):
+        return ROUTE_ACTION_SUBMIT
+    if is_dialog(callback):
+        return ROUTE_ACTION_DIALOG
     if namespace in ROUTE_MACHINERY_NAMESPACES:
         return ROUTE_ACTION_MACHINERY
     # API counterparts of page views otherwise surface as duplicate,
@@ -133,6 +145,10 @@ def _classify_route(url_name, url, path_template, callback):
         return ROUTE_ACTION_MACHINERY
     if leaf_tokens & ROUTE_ASYNC_TOKENS:
         return ROUTE_ACTION_ASYNC
+    if not _is_configurable_system_url(url_name):
+        opens, _sure = what_opens(callback)
+        if opens in (FILE, PART):
+            return ROUTE_ACTION_FILE if opens == FILE else ROUTE_ACTION_PART
     if leaf_tokens & ROUTE_EDIT_TOKENS:
         return ROUTE_ACTION_EDIT
     if leaf_tokens & ROUTE_FORM_TOKENS:
@@ -144,9 +160,7 @@ def _is_candidate(url_name, url, callback, profile=DISCOVERY_PROFILE_SIDEBAR):
     """Whether one route passes a feature profile. Classification plus filter, for
     callers that hold a route rather than a catalog entry."""
     action = _classify_route(url_name, url, '', callback)
-    excluded_from = _callback_profile_opt(callback, 'dlux_exclude')
-    if getattr(callback, 'sidebar_exclude', False):
-        excluded_from = excluded_from | frozenset(DISCOVERY_PROFILES)
+    excluded_from = _excluded_profiles(callback)
     return _profile_allows({
         'url': url,
         'action': action,
@@ -155,13 +169,21 @@ def _is_candidate(url_name, url, callback, profile=DISCOVERY_PROFILE_SIDEBAR):
     }, profile)
 
 
+def _excluded_profiles(callback):
+    """The profiles a view opts out of; ``sidebar_exclude`` is every one."""
+    excluded = _callback_profile_opt(callback, 'dlux_exclude')
+    if view_option(callback, 'sidebar_exclude', False):
+        excluded = excluded | frozenset(DISCOVERY_PROFILES)
+    return excluded
+
+
 def _callback_profile_opt(callback, attribute):
     """Read a per-view opt-in/opt-out declaration as a set of profile names.
 
     ``dlux_exclude = True`` (or ``dlux_include = True``) applies to every
     profile; a string or iterable names specific ones.
     """
-    value = getattr(callback, attribute, None)
+    value = view_option(callback, attribute)
     if value is None or value is False:
         return frozenset()
     if value is True:
@@ -179,6 +201,9 @@ def _profile_allows(entry, profile):
     if profile in entry.get('excluded_from', ()):
         return False
     if rules['require_url'] and not entry.get('url'):
+        return False
+    # `dlux_include` overrides what a name suggests, not what the view can do.
+    if entry.get('action') in ROUTE_ACTIONS_WITHOUT_A_PAGE and entry['action'] not in rules['actions']:
         return False
     if profile in entry.get('included_in', ()):
         return True
@@ -210,9 +235,8 @@ def _discover_routes_uncached(lang_code=None, config=None):
         group_label = _group_label(group_key, strings, lang_code=lang_code)
         permissions, permissions_explicit = _infer_permissions(url_name, model, callback)
         action = _classify_route(url_name, url, path_template, callback)
-        excluded_from = _callback_profile_opt(callback, 'dlux_exclude')
-        if getattr(callback, 'sidebar_exclude', False):
-            excluded_from = excluded_from | frozenset(DISCOVERY_PROFILES)
+        excluded_from = _excluded_profiles(callback)
+        included_in = _callback_profile_opt(callback, 'dlux_include')
         entry = {
             'kind': 'item',
             'id': url_name,
@@ -222,16 +246,21 @@ def _discover_routes_uncached(lang_code=None, config=None):
             'icon': _guess_icon(url_name, model=model, callback=callback),
             'permissions': permissions,
             'permissions_explicit': permissions_explicit,
+            'permissions_all': permissions_explicit and declared_permissions(callback)[1],
             'group_key': group_key,
             'group_label': group_label,
             'group_icon': _guess_group_icon(group_key),
             'is_system': _is_configurable_system_url(url_name),
             'action': action,
             'is_form_page': action == ROUTE_ACTION_FORM,
+            'is_unsure': (
+                action in (ROUTE_ACTION_PAGE, ROUTE_ACTION_FORM, ROUTE_ACTION_EDIT)
+                and not _is_configurable_system_url(url_name) and not included_in and not what_opens(callback)[1]
+            ),
             'requires_args': not url,
             'path_template': path_template,
             'excluded_from': sorted(excluded_from),
-            'included_in': sorted(_callback_profile_opt(callback, 'dlux_include')),
+            'included_in': sorted(included_in),
         }
         if model is not None:
             entry['notification_model_key'] = model._meta.label_lower
@@ -295,6 +324,17 @@ def discover_sidebar_catalog(lang_code=None, include_system_items=False):
         lang_code=lang_code,
         include_system_items=include_system_items,
     )
+
+
+def unlisted_route_names(profile=DISCOVERY_PROFILE_SIDEBAR):
+    """Routes a saved menu must not show: no page to open, or opted out by their view.
+
+    A menu saved before the view said so, or imported, still names them.
+    """
+    return {
+        entry['url_name'] for entry in discover_routes()
+        if entry['action'] in ROUTE_ACTIONS_WITHOUT_A_PAGE or profile in entry['excluded_from']
+    }
 
 
 def known_route_names():

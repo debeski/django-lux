@@ -66,10 +66,10 @@ def build_system_backup(backup_pk, passphrase=""):
 
 
 @task(name="dlux.tasks.restore_system_backup", sensitive=True, on_lost=system_restore_lost)
-def restore_system_backup(restore_pk, passphrase=""):
+def restore_system_backup(restore_pk, passphrase="", old_key="", clear_secrets=False):
     from .backup import run_system_restore
 
-    run_system_restore(restore_pk, passphrase=passphrase)
+    run_system_restore(restore_pk, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets)
 
 
 # Mail: queued by dlux.utils.mail.queue_dlux_mail so no request waits on SMTP.
@@ -172,7 +172,8 @@ def dlux_state_tick():
         )
         from .updater.service import (
             UpdateService, queue_channel_switch_check, reconcile_channel_policy,
-            reconcile_check_policy, reconcile_state_if_due, record_worker_volume_report,
+            reconcile_check_policy, reconcile_secrets_key, reconcile_state_if_due,
+            record_worker_volume_report,
             tick_ops_run,
         )
 
@@ -199,6 +200,10 @@ def dlux_state_tick():
             pass
         try:
             reconcile_check_policy(service)
+        except (UpdaterError, OSError):
+            pass
+        try:
+            reconcile_secrets_key(service)
         except (UpdaterError, OSError):
             pass
         consume_agent_requests(service)
@@ -271,6 +276,15 @@ def ocr_file(context, result_id):
             give_up(result_id, f"{exc} (gave up after {context.retries} retries)")
             return
         raise Retry(OCR_RETRY_DELAYS[context.retries]) from exc
+
+
+@task(name="dlux.tasks.clear_expired_sessions")
+def clear_expired_sessions():
+    from importlib import import_module
+
+    from django.conf import settings
+
+    import_module(settings.SESSION_ENGINE).SessionStore.clear_expired()
 
 
 @task(name="dlux.tasks.reap_stalled_system_backups")

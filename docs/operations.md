@@ -170,7 +170,7 @@ the `.dlb` format and how restore works are in [Backups](backups.md). In short:
 - A **full** `.dlb` backup holds restorable data and media; a **quick** one omits
   media. Turning **Include system data** off writes a *portable* backup of project
   data that keeps the target system's settings and logs when restored.
-- Encryption is the server's `SECRET_KEY` (default), a one-off passphrase that is
+- Encryption is the server's key (default), a one-off passphrase that is
   stored nowhere, or **None**. Passphrase-protected backups are never retried
   unattended, because DjangoLux does not keep the passphrase.
 - After a full backup, *Type → Incremental* stores only what changed. A full backup

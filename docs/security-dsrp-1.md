@@ -215,6 +215,12 @@ dependency is gone.
   is the basename `release.yml`. `web` and `worker` never fetch a wheel.
 - The active pointer is an atomic JSON file; version strings and release paths
   are normalized and constrained below the persistent runtime root.
+- Stored secrets are locked in one module, `dlux.sealing`, with a separate key per
+  purpose derived from `DLUX_KEY`; a test refuses a second place. Keys are typed or
+  read from the environment, never taken from a command line, printed or logged, and
+  only a one-way fingerprint is stored. A restore takes another server's key for one run;
+  it clears secrets it cannot open only when the superuser chose that, because clearing a
+  two-factor secret turns that user's app code off.
 - The direct web version probe is authenticated with an HMAC derived from the
   deployment `SECRET_KEY`; external requests without the updater probe fail as
   not found.
@@ -334,7 +340,8 @@ fallbacks when runtime configuration cannot be resolved.
   receives password resets and is what a Google or Apple sign-in is matched on, so an
   open session alone must not change it. The profile form and the user manager ask for
   the current password when people change the email on their own account
-  (`OwnEmailNeedsPasswordMixin`); a wrong one is refused and writes a
+  (`OwnEmailNeedsPasswordMixin`), and turning on emailed two-factor codes asks for it
+  when the address is another one; a wrong one is refused and writes a
   `PERMISSION_DENIED` audit row. An account without a password cannot change its own
   email; an administrator can. The user manager's password reset, which never asks for
   the current password, refuses the signed-in user's own account: that one changes on
@@ -345,7 +352,19 @@ fallbacks when runtime configuration cannot be resolved.
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
 - **A new password can end provider sign-in.** The profile form asks; every other way
-  of setting a password does it. See [Linking rules](social-signin.md#linking-rules).
+  of setting a password does it. See
+  [Connected accounts](social-signin.md#connected-accounts).
+- **Connected accounts need more than an open session.** Connecting and disconnecting
+  Google or Apple ask for the current password and, when two-factor is on, a fresh code,
+  in a trusted browser too. The provider flow is tied to the user who started it. A
+  disconnected account is remembered and refused, whatever its email, and links end when
+  an ordinary user becomes staff. The owner is told of each change, and of a new email at
+  the old address as well.
+- **Accounts without a password confirm another way.** `/accounts/confirm/` takes an
+  emailed code or a sign-in at a provider already connected to the account, and lasts ten
+  minutes in that session. Only a person's own sign-in settings accept it
+  (`require_current_password(allow_confirmed=True)`); administration always asks for a
+  password.
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is
@@ -418,6 +437,9 @@ public users:
   email. Two-factor accounts still pass their second factor.
 - New accounts enforce the registration switch, throttle, activation mode and
   consent, and get no usable password.
+- Client secrets may come from the server's environment (`DLUX_SIGNIN_*`). They reach
+  `web` and `worker` only, win over the stored ones, and are never stored, shown,
+  logged or exported. A bad value switches that sign-in off instead of falling back.
 
 ## Optional SSO Extensions
 

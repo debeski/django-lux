@@ -1375,9 +1375,9 @@ def email_send_test_view(request):
                 False,
                 strings.get(
                     'email_test_secret_undecryptable',
-                    'The stored SMTP password cannot be decrypted with this deployment\'s SECRET_KEY. '
-                    'It was saved under a different key (a rotated key, or a container started with a '
-                    'different DJANGO_SECRET_KEY). Re-enter the password to store it again.',
+                    'The stored SMTP password cannot be decrypted with this deployment\'s keys. '
+                    'It was saved under a different key (DLUX_KEY or DJANGO_SECRET_KEY changed, or a '
+                    'container started without it). Re-enter the password to store it again.',
                 ),
                 status=409,
             )

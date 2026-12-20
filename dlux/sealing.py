@@ -1,0 +1,326 @@
+"""The one place that locks and opens the secrets DjangoLux stores.
+
+``DLUX_KEY`` locks them: two-factor secrets, the mail password, the weather and
+sign-in credentials, a sensitive task's arguments and server-key backups.
+``SECRET_KEY`` keeps Django's own uses (sessions, CSRF, the rate limiter, the
+updater probe), so it can be changed without losing a stored secret.
+
+Reading tries ``DLUX_KEY`` and then the keys earlier releases used. Writing keeps
+the earlier key until ``manage.py dlux_key relock`` has run, because a release
+before :data:`FIRST_RELEASE` cannot open anything locked with ``DLUX_KEY``: until
+then a rollback to one loses nothing. The command records the key's fingerprint
+on ``DluxUpdateState.sealing_key``, which is never part of a backup or an export.
+
+A project that stores a secret with one of these helpers names the column, so the
+command re-locks it too::
+
+    from dlux.sealing import register_sealed_field
+
+    register_sealed_field("accounts.Mailbox", "password", purpose="email")
+"""
+
+import base64
+import hashlib
+import hmac
+import os
+
+from django.apps import apps
+from django.conf import settings
+
+ENV_KEY = "DLUX_KEY"
+#: The first DjangoLux that opens what ``DLUX_KEY`` locks.
+FIRST_RELEASE = "1.19.0b1"
+MIN_LENGTH = 32
+
+TOTP = "totp"
+EMAIL = "email"
+WEATHER = "weather"
+SIGNIN = "signin"
+TASKS = "tasks"
+PURPOSES = (TOTP, EMAIL, WEATHER, SIGNIN, TASKS)
+
+#: Names read before ``DLUX_KEY`` existed, for two-factor secrets and the mail password.
+DEPRECATED_ENV_KEYS = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
+
+_SEALED_FIELDS = {}
+
+
+class Unreadable(ValueError):
+    """No key this deployment has opens the value."""
+
+
+def deployment_key():
+    return str(os.getenv(ENV_KEY) or getattr(settings, ENV_KEY, "") or "").strip()
+
+
+def fingerprint(key):
+    """A one-way mark that tells two keys apart without giving either away."""
+    return hmac.new(str(key).encode(), b"dlux:key-fingerprint", hashlib.sha256).hexdigest()[:32] if key else ""
+
+
+def _secret_key():
+    return str(getattr(settings, "SECRET_KEY", "") or "")
+
+
+def _earlier_seeds(purpose, secret_key=None):
+    """The seeds earlier releases derived this purpose's key from; the first one wrote."""
+    secret = _secret_key() if secret_key is None else str(secret_key)
+    if purpose == WEATHER:
+        return ["dlux-weather:" + secret]
+    if purpose == SIGNIN:
+        return ["dlux-signin:" + secret]
+    if purpose == TASKS:
+        return ["dlux-taskrunner:" + secret]
+    name = {TOTP: "DLUX_TOTP_SECRET_KEY", EMAIL: "DLUX_EMAIL_SECRET_KEY"}[purpose]
+    if secret_key is not None:
+        return [secret]
+    seeds = [os.getenv(name), os.getenv("DLUX_SECRET_KEY"), getattr(settings, name, ""), secret]
+    return [str(seed) for seed in seeds if seed] or [f"dlux-{purpose}-secret-dev-key"]
+
+
+def _fernet(digest):
+    from cryptography.fernet import Fernet
+
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def _new_lock(purpose, key):
+    return _fernet(hmac.new(key.encode(), f"dlux:{purpose}".encode(), hashlib.sha256).digest())
+
+
+def _earlier_locks(purpose, secret_key=None):
+    return [_fernet(hashlib.sha256(seed.encode()).digest()) for seed in _earlier_seeds(purpose, secret_key)]
+
+
+def recorded_key():
+    """The fingerprint ``relock`` recorded, or ``""`` while the earlier keys still lock."""
+    state = apps.get_model("dlux", "DluxUpdateState")
+    return state.objects.filter(pk=1).values_list("sealing_key", flat=True).first() or ""
+
+
+def locks_with_deployment_key():
+    return bool(deployment_key()) and bool(recorded_key())
+
+
+def seal(purpose, text):
+    key = deployment_key()
+    lock = _new_lock(purpose, key) if key and recorded_key() else _earlier_locks(purpose)[0]
+    return lock.encrypt(str(text).encode("utf-8")).decode("ascii")
+
+
+def unseal(purpose, token, *, old_keys=()):
+    """The text inside ``token``. ``old_keys`` are keys typed for this call: each is
+    tried as another deployment's ``DLUX_KEY`` and as its ``SECRET_KEY``."""
+    from cryptography.fernet import InvalidToken
+
+    key = deployment_key()
+    locks = ([_new_lock(purpose, key)] if key else []) + _earlier_locks(purpose)
+    for old in old_keys:
+        locks += [_new_lock(purpose, old), *_earlier_locks(purpose, old)]
+    raw = str(token or "").encode("utf-8")
+    for lock in locks:
+        try:
+            return lock.decrypt(raw).decode("utf-8")
+        except (InvalidToken, ValueError, UnicodeError):
+            continue
+    raise Unreadable(f"No key of this deployment opens this stored secret ({purpose}).")
+
+
+def opens_with_deployment_key(purpose, token):
+    from cryptography.fernet import InvalidToken
+
+    key = deployment_key()
+    if not key:
+        return False
+    try:
+        _new_lock(purpose, key).decrypt(str(token or "").encode("utf-8"))
+    except (InvalidToken, ValueError, UnicodeError):
+        return False
+    return True
+
+
+# --- every stored secret ------------------------------------------------------
+
+def register_sealed_field(model_label, field, *, purpose=EMAIL, prefix=""):
+    """Name a project column that holds a value DjangoLux's helpers locked.
+
+    ``purpose`` is the helper's: ``"email"`` for ``encrypt_email_secret()``,
+    ``"totp"`` for ``encrypt_totp_secret()`` (with its ``prefix="fernet$"``).
+    """
+    if purpose not in PURPOSES:
+        raise ValueError(f"Unknown purpose {purpose!r}; one of {', '.join(PURPOSES)}.")
+    _SEALED_FIELDS[(str(model_label), str(field))] = (purpose, str(prefix))
+
+
+def _column_secrets(model, field, purpose, prefix="", cleared=None):
+    """``(label, purpose, token, write)`` for each locked value in one column.
+
+    ``write(None)`` clears the value, with the ``cleared`` column values.
+    """
+    rows = model._base_manager.select_for_update().exclude(**{field: ""}).exclude(**{f"{field}__isnull": True})
+    label = f"{model._meta.label}.{field}"
+    for pk, value in rows.order_by("pk").values_list("pk", field):
+        value = str(value)
+        if prefix and not value.startswith(prefix):
+            continue  # stored before it was locked at all
+
+        def write(token, pk=pk):
+            values = {field: prefix + token} if token is not None else {field: "", **(cleared or {})}
+            model._base_manager.filter(pk=pk).update(**values)
+
+        yield label, purpose, value[len(prefix):], write
+
+
+def _settings_secrets(row):
+    """The locked values inside the System Settings row; ``write`` changes ``row`` in memory."""
+    places = [(EMAIL, row.email_config, "encrypted_password", "mail password")]
+    extra = row.extra_config if isinstance(row.extra_config, dict) else {}
+    signin = extra.get("signin") if isinstance(extra.get("signin"), dict) else {}
+    places += [
+        (WEATHER, extra.get("weather"), "encrypted_api_key", "weather key"),
+        (SIGNIN, signin.get("google"), "encrypted_client_secret", "Google sign-in secret"),
+        (SIGNIN, signin.get("apple"), "encrypted_private_key", "Apple sign-in key"),
+    ]
+    for purpose, holder, name, label in places:
+        token = holder.get(name) if isinstance(holder, dict) else ""
+        if token:
+            yield label, purpose, token, lambda value, holder=holder, name=name: holder.__setitem__(name, value or "")
+
+
+def _walk(visit, models=None):
+    """Call ``visit(label, purpose, token, write)`` for every stored secret, in one transaction.
+
+    ``models`` (lower-case labels) limits it to secrets stored on those models.
+    """
+    from django.db import transaction
+
+    SystemSettings = apps.get_model("dlux", "SystemSettings")
+    columns = [
+        ("dlux.Profile", "totp_secret", TOTP, "fernet$", {"is_totp_2fa_enabled": False}),
+        ("dlux.DluxTaskRun", "sealed_arguments", TASKS, "", None),
+        *((label, field, purpose, prefix, None) for (label, field), (purpose, prefix) in sorted(_SEALED_FIELDS.items())),
+    ]
+
+    def wanted(label):
+        return models is None or label.lower() in models
+
+    with transaction.atomic():
+        row = None
+        if wanted("dlux.SystemSettings"):
+            row = SystemSettings.objects.select_for_update().filter(pk=1).first()
+        if row is not None:
+            before = (repr(row.email_config), repr(row.extra_config))
+            for item in list(_settings_secrets(row)):
+                visit(*item)
+            if before != (repr(row.email_config), repr(row.extra_config)):
+                row.save(update_fields=["email_config", "extra_config"])
+        for label, field, purpose, prefix, cleared in columns:
+            if wanted(label):
+                for item in list(_column_secrets(apps.get_model(label), field, purpose, prefix, cleared)):
+                    visit(*item)
+
+
+def inventory(old_keys=()):
+    """``{"deployment_key", "earlier", "unreadable"}``: labels of the stored secrets, by what opens them."""
+    found = {"deployment_key": [], "earlier": [], "unreadable": []}
+
+    def visit(label, purpose, token, write):
+        if opens_with_deployment_key(purpose, token):
+            found["deployment_key"].append(label)
+            return
+        try:
+            unseal(purpose, token, old_keys=old_keys)
+        except Unreadable:
+            found["unreadable"].append(label)
+        else:
+            found["earlier"].append(label)
+
+    _walk(visit)
+    return found
+
+
+def _set_recorded_key(value):
+    state = apps.get_model("dlux", "DluxUpdateState")
+    state.load()
+    state.objects.filter(pk=1).update(sealing_key=value)
+
+
+def adopt_secrets(*, old_keys=(), models=None, clear=False):
+    """Lock stored secrets with the key this deployment writes with now, whatever locked them.
+
+    For rows that came from elsewhere: a restored backup, or a database moved by
+    hand. A value no key opens is named, and kept, or cleared when ``clear`` is
+    set (a cleared two-factor secret also turns that user's app code off).
+    """
+    from django.db import transaction
+
+    moved, unreadable = [], []
+
+    def visit(label, purpose, token, write):
+        try:
+            text = unseal(purpose, token, old_keys=old_keys)
+        except Unreadable:
+            unreadable.append(label)
+            if clear:
+                write(None)
+            return
+        write(seal(purpose, text))
+        moved.append(label)
+
+    with transaction.atomic():
+        _walk(visit, models)
+    return {"moved": moved, "unreadable": unreadable}
+
+
+def move_secrets(*, to_deployment_key, old_keys=()):
+    """Lock every stored secret with ``DLUX_KEY``, or with the earlier keys again.
+
+    All or nothing: one transaction changes the secrets and the recorded key.
+    A value no key opens stays as it is and is named in the result.
+    """
+    from django.db import transaction
+
+    with transaction.atomic():
+        _set_recorded_key(fingerprint(deployment_key()) if to_deployment_key else "")
+        return adopt_secrets(old_keys=old_keys)
+
+
+def relock_problem(baked):
+    """Why the secrets cannot be locked with ``DLUX_KEY`` now, or ``""``.
+
+    ``baked`` is the DjangoLux in the application image."""
+    key = deployment_key()
+    if not key:
+        return "DLUX_KEY is not set. Run ./start.sh check --fix at a terminal on the server; it creates one."
+    if len(key) < MIN_LENGTH:
+        return f"DLUX_KEY has {len(key)} characters; use at least {MIN_LENGTH} random ones."
+    if key == _secret_key():
+        return "DLUX_KEY is the same as DJANGO_SECRET_KEY. Give it a value of its own."
+    if before_first_release(baked):
+        return (
+            f"The application image has DjangoLux {baked}. The mail relay runs the image's DjangoLux, and one "
+            f"before {FIRST_RELEASE} cannot open what DLUX_KEY locks. Deploy an image with DjangoLux 1.19 first."
+        )
+    return ""
+
+
+def before_first_release(version):
+    """Is ``version`` a release that cannot open what ``DLUX_KEY`` locks? Unknown is no."""
+    from packaging.version import InvalidVersion, Version
+
+    try:
+        return Version(str(version or "")) < Version(FIRST_RELEASE)
+    except InvalidVersion:
+        return False
+
+
+def rollback_blocked(target):
+    """Would a rollback to ``target`` leave stored secrets it cannot open?"""
+    return bool(recorded_key()) and before_first_release(target)
+
+
+ROLLBACK_REFUSAL = (
+    "The stored secrets are locked with DLUX_KEY, which that release cannot open: two-factor "
+    "sign-in and mail would stop. Run './start.sh run -m web dlux_key revert' on the server first, "
+    "then roll back."
+)

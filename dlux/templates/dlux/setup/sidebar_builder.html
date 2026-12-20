@@ -49,6 +49,12 @@
                                     {{ DLUX_STRINGS.sidebar_show_form_pages|default:"Show form pages" }}
                                 </label>
                             </div>
+                            <div class="form-check form-switch small mb-0">
+                                <input class="form-check-input" type="checkbox" id="sidebarUnsureToggle-{{ mode }}" data-builder-unsure-toggle>
+                                <label class="form-check-label fw-semibold" for="sidebarUnsureToggle-{{ mode }}" data-dlux-tooltip="{{ DLUX_STRINGS.sidebar_show_unsure_help }}">
+                                    {{ DLUX_STRINGS.sidebar_show_unsure|default:"Show uncertain entries" }}
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>

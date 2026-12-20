@@ -1,0 +1,51 @@
+{% if confirm_needed %}
+<div class="text-center py-3">
+    <i class="bi bi-person-lock fs-1 d-block mb-3" aria-hidden="true"></i>
+    <p class="mb-3">{{ DLUX_STRINGS.identity_confirm_no_password }}</p>
+    <a class="btn btn-primary rounded-pill px-4" href="{% url 'confirm_identity' %}">{{ DLUX_STRINGS.identity_confirm_open }}</a>
+</div>
+{% else %}
+<form method="post" action="{{ action }}" novalidate data-dlux-connected-account-form>
+    {% csrf_token %}
+    <div class="d-flex align-items-start gap-3 mb-3">
+        <i class="bi bi-{{ provider }} fs-3" aria-hidden="true"></i>
+        <div>
+            {% if connecting %}
+                <p class="mb-0">{{ explanation }}</p>
+            {% else %}
+                <p class="mb-1">{{ explanation }}</p>
+                {% if link.email %}<p class="mb-0 fw-semibold text-break"><bdi dir="ltr">{{ link.email }}</bdi></p>{% endif %}
+            {% endif %}
+        </div>
+    </div>
+    {% if needs_password %}
+    <div class="alert alert-warning small" role="alert" data-autoclose="false">{{ DLUX_STRINGS.disconnect_needs_password }}</div>
+    {% endif %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger small" role="alert" data-autoclose="false">{{ error }}</div>{% endfor %}
+    <input type="text" class="visually-hidden" name="account" value="{{ request.user.get_username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    {% for field in form %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% if field.name == 'code' and form.can_email_code %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-dlux-send-identity-code="{% url 'send_identity_code' %}">
+                <i class="bi bi-envelope me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.connected_code_send }}
+            </button>
+            <span class="small" role="status" data-dlux-identity-code-status></span>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    <div class="dlux-form-actions d-flex flex-wrap justify-content-end gap-2 mt-4">
+        <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">{{ DLUX_STRINGS.cancel }}</button>
+        {% if connecting %}
+        <button type="submit" class="btn btn-primary rounded-pill">{{ DLUX_STRINGS.btn_continue }}</button>
+        {% else %}
+        <button type="submit" class="btn btn-danger rounded-pill">{{ DLUX_STRINGS.account_disconnect }}</button>
+        {% endif %}
+    </div>
+</form>
+{% endif %}

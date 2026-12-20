@@ -243,7 +243,8 @@ class ProviderLinkTests(AccountCase):
         self.assertContains(page, 'Disconnect Google and Apple')
         self.assertContains(page, 'Ada@Example.com')
         self.assertContains(page, 'someone@example.net')
-        self.assertContains(page, 'Not the email of this account', count=1)
+        # Once in the password dialog, once in the list of connected accounts.
+        self.assertContains(page, 'Not the email of this account', count=2)
         self.assertRegex(page.content.decode(), r'name=.disconnect_providers.[^>]*checked')
 
     def test_an_address_is_shown_as_text(self):
@@ -254,10 +255,10 @@ class ProviderLinkTests(AccountCase):
         self.assertContains(
             self.client.get(reverse('user_profile')), '{{ form.user.password }}&lt;b&gt;@example.net')
 
-    def test_an_apple_relay_account_is_not_offered(self):
+    def test_an_apple_relay_account_is_offered_like_any_other(self):
         user = self.user()
         self.link(user, private_email=True)
-        self.assertNotIn('disconnect_providers', CustomPasswordChangeForm(user).fields)
+        self.assertTrue(CustomPasswordChangeForm(user).fields['disconnect_providers'].initial)
 
     def test_an_administrators_reset_and_the_command_remove_them(self):
         admin = self.user('boss', 'change_user', is_staff=True)
@@ -296,14 +297,14 @@ class ProviderLinkTests(AccountCase):
         user.save(update_fields=['first_name'])
         self.assertEqual(self.links(user), 1)
 
-    def test_only_that_accounts_links_go_and_an_apple_relay_link_stays(self):
+    def test_only_that_accounts_links_go(self):
         user, other = self.user(), self.user('eve')
         self.link(user)
         self.link(user, 's2', private_email=True)
         self.link(other, 's3')
         user.set_password(NEW)
         user.save()
-        self.assertEqual(list(SocialIdentity.objects.filter(user=user).values_list('subject', flat=True)), ['s2'])
+        self.assertEqual(self.links(user), 0)
         self.assertEqual(self.links(other), 1)
 
     def test_a_strangers_link_ends_and_the_owners_comes_back(self):
@@ -315,7 +316,7 @@ class ProviderLinkTests(AccountCase):
         request.session = {}
         stranger = social.resolve(request, 'google', {
             'sub': 'stranger', 'email': 'someone@example.net', 'email_verified': True})
-        self.assertEqual((stranger.kind, stranger.code), ('error', 'no_account'))
+        self.assertEqual((stranger.kind, stranger.code), ('error', 'removed'))
         owner = social.resolve(request, 'google', {
             'sub': 'mine', 'email': 'ada@example.com', 'email_verified': True})
         self.assertEqual((owner.kind, owner.user), ('signin', user))

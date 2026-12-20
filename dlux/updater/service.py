@@ -20,6 +20,7 @@ from django.utils import timezone
 from . import RunActiveError, UpdaterError, get_baked_version
 from . import channel, check_policy, shared_files
 from . import policy as update_policy
+from .. import sealing
 from .manifest import package_release_notes
 from .runtime import RuntimeStore
 
@@ -74,7 +75,8 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "rolled_back"})
 # once a minute, and counts as gone after ten.
 WORKER_REPORT_MIN_INTERVAL = 60
 WORKER_REPORT_STALE_AFTER = 600
-_SECRET_KEY_PATTERN = r"[A-Za-z0-9_.-]*(?:password|secret|token|authorization)[A-Za-z0-9_.-]*"
+SECRETS_KEY_FILENAME = "secrets-key.json"
+_SECRET_KEY_PATTERN = r"[A-Za-z0-9_.-]*(?:password|secret|token|authorization|dlux_key)[A-Za-z0-9_.-]*"
 _SECRET_VALUE_PATTERN = r'''(?:(?:bearer|basic)\s+\S+|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s,;]+)'''
 SECRET_RE = re.compile(
     rf'''(?ix)(["']?{_SECRET_KEY_PATTERN}["']?\s*[:=]\s*){_SECRET_VALUE_PATTERN}'''
@@ -538,6 +540,24 @@ def reconcile_check_policy(service):
     return chosen
 
 
+def reconcile_secrets_key(service):
+    """Worker side: keep ``state/secrets-key.json`` equal to the recorded key.
+
+    Composer reads it before a rollback and before it offers to create a ``DLUX_KEY``.
+    """
+    recorded = sealing.recorded_key()
+    wanted = {
+        "schema_version": 1,
+        "locked_with_dlux_key": bool(recorded),
+        "fingerprint": recorded,
+        "first_release": sealing.FIRST_RELEASE,
+    }
+    path = service.store.state_dir / SECRETS_KEY_FILENAME
+    if channel._read_json(path) != wanted:
+        channel._atomic_json(path, wanted)
+    return wanted
+
+
 def worker_volume_report(state=None):
     """What the runtime-volume writer last reported, or None if it never has.
 
@@ -840,13 +860,17 @@ def rollback_schema_refusal(blocker):
 def _rollback_schema_state(state):
     """What the card's rollback review says about the database schema."""
     if not state.previous_version:
-        return {"rollback_blocked_by": "", "rollback_schema_warning": False}
+        return {"rollback_blocked_by": "", "rollback_schema_warning": False, "rollback_needs_key_revert": False}
     try:
         blocker = rollback_schema_blocker(state.active_version or state.baked_version, state.previous_version)
     except Exception:
         logger.debug("The rollback schema rule could not be evaluated.", exc_info=True)
         blocker = ""
-    return {"rollback_blocked_by": blocker, "rollback_schema_warning": not blocker}
+    return {
+        "rollback_blocked_by": blocker,
+        "rollback_schema_warning": not blocker,
+        "rollback_needs_key_revert": sealing.rollback_blocked(state.previous_version),
+    }
 
 
 _COMPOSER_FLOOR_ERROR = re.compile(
@@ -1153,6 +1177,8 @@ def queue_run(action, username="", backup_mode=None):
             blocker = rollback_schema_blocker(source, target)
             if blocker:
                 raise UpdaterError(rollback_schema_refusal(blocker))
+            if sealing.rollback_blocked(target):
+                raise UpdaterError(sealing.ROLLBACK_REFUSAL)
         else:
             source = state.active_version or state.baked_version
             target = ""
@@ -1896,7 +1922,16 @@ class UpdateService:
         self._mirror_inline_progress(run)
         # The runtime is now durably on the new release — let admins know.
         if run.action == run.ACTION_APPLY and status == run.STATUS_COMPLETED:
+            self._forget_old_session_rows(run.source_version)
             self._notify_admins_app_updated(run)
+
+    def _forget_old_session_rows(self, source_version):
+        from ..cache_sessions import forget_rows_from_before
+
+        try:
+            forget_rows_from_before(source_version)
+        except Exception:
+            logger.warning("Could not clear the session rows of an earlier release.", exc_info=True)
 
     def _notify_admins_app_updated(self, run):
         """Post a notification to admins (superusers) that DjangoLux was updated.
@@ -2821,6 +2856,7 @@ class UpdateService:
             )
         row.append_log(line)
         row.save(update_fields=["status", "is_active", "completed_at", "progress_log"])
+        self._forget_old_session_rows(row.source_version)
 
     def _fail_image_update(self, row, error):
         row.status = row.STATUS_FAILED

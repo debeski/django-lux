@@ -333,6 +333,7 @@
             selectedId: '',
             search: '',
             showSystemItems: false,
+            showUnsure: false,
         };
 
         const refs = {
@@ -342,6 +343,7 @@
             routeSearch: builder.querySelector('[data-navbar-route-search]'),
             inspectorShell: builder.querySelector('[data-navbar-inspector-shell]'),
             systemToggle: builder.querySelector('[data-navbar-system-toggle]'),
+            unsureToggle: builder.querySelector('[data-navbar-unsure-toggle]'),
         };
 
         function findNode(nodes, id, parent, index) {
@@ -491,7 +493,8 @@
             refs.routeList.innerHTML = '';
             const groups = {};
             catalog
-                .filter((entry) => (state.showSystemItems || !entry.is_system) && routeMatches(entry))
+                .filter((entry) => (state.showSystemItems || !entry.is_system)
+                    && (state.showUnsure || !entry.is_unsure) && routeMatches(entry))
                 .forEach((entry) => {
                 const key = entry.group_label || entry.group_key || t('navbar_routes', '');
                 groups[key] = groups[key] || [];
@@ -742,6 +745,12 @@
                 renderRoutes();
             });
         }
+        if (refs.unsureToggle) {
+            refs.unsureToggle.addEventListener('change', () => {
+                state.showUnsure = Boolean(refs.unsureToggle.checked);
+                renderRoutes();
+            });
+        }
         hiddenInput.addEventListener('change', () => {
             state.config = readNavbarBuilderConfig(parseJson(hiddenInput.value || '{}', {}));
             state.selectedId = '';
@@ -785,6 +794,7 @@
             dragging: null,
             showSystemItems: false,
             showFormPages: false,
+            showUnsure: false,
         };
 
         const refs = {
@@ -793,6 +803,7 @@
             search: builder.querySelector('[data-builder-search]'),
             systemToggle: builder.querySelector('[data-builder-system-toggle]'),
             formToggle: builder.querySelector('[data-builder-form-toggle]'),
+            unsureToggle: builder.querySelector('[data-builder-unsure-toggle]'),
             inspectorShell: builder.querySelector('[data-builder-inspector-shell]'),
             iconValue: builder.querySelector('[data-builder-icon-value]'),
             iconPicker: builder.querySelector('[data-dlux-icon-picker][data-icon-field="sidebar_builder_entry_icon"]'),
@@ -1308,6 +1319,20 @@
                         (state.selected.kind === 'group' && state.selected.id === 'dlux') ||
                         (selectedAvailableItem && selectedAvailableItem.is_system)
                     ) {
+                        state.selected = null;
+                    }
+                }
+                renderAvailable();
+                renderInspector();
+            });
+        }
+
+        if (refs.unsureToggle) {
+            refs.unsureToggle.addEventListener('change', () => {
+                state.showUnsure = Boolean(refs.unsureToggle.checked);
+                if (!state.showUnsure && state.selected && state.selected.pane === 'available') {
+                    const selectedAvailableItem = state.catalog.find(item => item.id === state.selected.id);
+                    if (selectedAvailableItem && selectedAvailableItem.is_unsure) {
                         state.selected = null;
                     }
                 }

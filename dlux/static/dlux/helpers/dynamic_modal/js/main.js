@@ -624,6 +624,13 @@
         .then(data => {
             if (submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
             if (data.success) {
+                // A save that goes on elsewhere on this site.
+                const next = typeof data.redirect_url === 'string' ? new URL(data.redirect_url, window.location.href) : null;
+                if (next && next.origin === window.location.origin) {
+                    clearModalState();
+                    window.location.assign(next.href);
+                    return;
+                }
                 if (Array.isArray(data.assets) && data.assets.length) {
                     document.dispatchEvent(new CustomEvent('dlux:managed-assets-uploaded', {
                         detail: { assets: data.assets },

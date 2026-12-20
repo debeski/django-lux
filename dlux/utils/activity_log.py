@@ -210,6 +210,9 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
     'dlux.profile',
     'dlux.section',
     'dlux.trusteddevice',
+    # Connecting and disconnecting write their own audit rows.
+    'dlux.socialidentity',
+    'dlux.removedsocialidentity',
     'dlux.userknowndevice',
     'dlux.userpresencesession',
     'dlux.dluxnotification',
@@ -408,7 +411,8 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         object_id=resolved_object_id,
         number=number or (getattr(instance, 'number', '') if instance else None),
         details=details,
-        ip_address=get_client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        # No request: a management command or a shell changed the account.
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=request.META.get("HTTP_USER_AGENT", "") if request else "",
         category=category,
     )

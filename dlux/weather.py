@@ -10,7 +10,6 @@ itself. The task worker is part of every Dlux stack, so web does not make the
 calls itself, except under DEBUG where a development server can reach the
 internet.
 """
-import base64
 import hashlib
 import json
 import logging
@@ -24,6 +23,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 from django.conf import settings
 from django.core.cache import cache
 
+from .sealing import WEATHER, Unreadable, seal, unseal
 from .system.weather import normalize_locations, normalize_weather_config
 
 logger = logging.getLogger(__name__)
@@ -57,21 +57,14 @@ def get_weather_config():
     return normalize_weather_config((get_system_config().get('extra_config') or {}).get('weather'))
 
 
-def _fernet():
-    from cryptography.fernet import Fernet
-    digest = hashlib.sha256(('dlux-weather:' + settings.SECRET_KEY).encode()).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
-
 def encrypt_api_key(value):
-    return _fernet().encrypt(value.encode()).decode()
+    return seal(WEATHER, value)
 
 
 def decrypt_api_key(value):
-    from cryptography.fernet import InvalidToken
     try:
-        return _fernet().decrypt(str(value or '').encode()).decode()
-    except (InvalidToken, ValueError, UnicodeError):
+        return unseal(WEATHER, value)
+    except Unreadable:
         return ''
 
 

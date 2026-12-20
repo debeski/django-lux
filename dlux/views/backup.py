@@ -38,6 +38,9 @@ from ..backup import (
 )
 from ..backup._shared import BackupStorageFull, store_artifact
 from ..backup.chain import eligible_chain_heads
+from ..backup.errors import BackupError
+from ..backup.keys import describe_secrets, missing_container_key, missing_secrets_key
+from ..backup.restore import check_restore_keys
 from ..utils.backup_progress import format_duration, read_restore_progress
 from ..guards import require_current_password
 from ..notifications import notify
@@ -272,6 +275,16 @@ def _posted_passphrase(request):
     return str(request.POST.get('backup_passphrase') or '').strip()
 
 
+def _needs_other_key(path):
+    """Does this file's header say it was made with another server's key?"""
+    try:
+        with default_storage.open(path, 'rb') as stream:
+            metadata = read_dlb_metadata(stream)
+    except (OSError, ValueError):
+        return False
+    return bool(missing_container_key(metadata) or missing_secrets_key(metadata))
+
+
 def _orphan_dlb_files():
     """.dlb files present under the backup prefix but unknown to SystemBackup rows
     (manually copied or uploaded files a restore can still consume)."""
@@ -302,7 +315,7 @@ def _orphan_dlb_files():
             size = default_storage.size(path)
         except Exception:
             size = 0
-        orphans.append({'name': name, 'path': path, 'size': size})
+        orphans.append({'name': name, 'path': path, 'size': size, 'other_key': _needs_other_key(path)})
     return orphans
 
 
@@ -756,6 +769,14 @@ def system_restore_start_view(request):
     if not source_path:
         notify.error(s.get('sysrestore_source_missing'), request=request, action='restore_source_missing', category='backup')
         return redirect('system_backup_page')
+    old_key = str(request.POST.get('other_server_key') or '').strip()
+    clear_secrets = str(request.POST.get('clear_secrets') or '') == 'yes'
+    try:
+        with default_storage.open(source_path, 'rb') as stream:
+            check_restore_keys(read_dlb_metadata(stream), old_key=old_key, clear_secrets=clear_secrets)
+    except BackupError as exc:
+        notify.error(exc.translated(), request=request, action='restore_key_required', category='backup')
+        return redirect('system_backup_page')
     SystemRestore = _system_restore_model()
     restore = SystemRestore.objects.create(
         requested_by_username=request.user.get_username(),
@@ -763,8 +784,8 @@ def system_restore_start_view(request):
         ignore_version_mismatch=str(request.POST.get('ignore_version_mismatch') or '') == 'yes',
     )
     passphrase = _posted_passphrase(request)
-    if not dispatch_system_restore(restore, passphrase=passphrase):
-        run_system_restore(restore.pk, passphrase=passphrase)
+    if not dispatch_system_restore(restore, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets):
+        run_system_restore(restore.pk, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets)
         restore.refresh_from_db()
     return redirect(f"{reverse('system_backup_page')}?restore={restore.token}")
 
@@ -799,6 +820,8 @@ def _attach_restore_progress(restores):
     for restore in restores:
         restore.live_progress = read_restore_progress(restore)
         restore.live_eta = restore.eta_seconds(percent=restore.live_progress['progress_percent'])
+        cleared = ((restore.report or {}).get('secrets') or {}).get('cleared') or {}
+        restore.cleared_secrets = describe_secrets(cleared) if cleared else ''
     return restores
 
 

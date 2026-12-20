@@ -56,6 +56,7 @@ from .routes import (  # noqa: F401
     discover_routes_for,
     discover_sidebar_catalog,
     known_route_names,
+    unlisted_route_names,
 )
 from .sanitize import (  # noqa: F401
     _clone_sidebar_entry,
@@ -79,6 +80,7 @@ from .render import (  # noqa: F401
     _resolve_group_url,
     _resolve_sidebar_item,
     _user_has_sidebar_permission,
+    _user_sees_entry,
     annotate_sidebar_notification_counts,
     build_sidebar_navigation,
 )

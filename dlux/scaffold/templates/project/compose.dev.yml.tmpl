@@ -29,6 +29,7 @@ services:
       - ./logs/:/app/logs:rw
       - ./imports/:/app/imports:ro
       - dlux_runtime:/opt/dlux-runtime:ro
+      # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       BASE_URL: "http://localhost:90"
       DEBUG_STATUS: "True"
@@ -50,6 +51,7 @@ services:
       - ./media/:/app/media/:rw
       - ./logs/:/app/logs:rw
       - dlux_runtime:/opt/dlux-runtime:rw
+      # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       # worker runs the update tasks, so it needs the same switch as web —
       # the shared anchor in compose.yml sets it for both.

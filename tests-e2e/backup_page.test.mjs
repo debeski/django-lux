@@ -16,6 +16,7 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { CREDENTIALS } from './routes.mjs';
 
 let server;
 let browser;
@@ -41,6 +42,89 @@ async function backupPage(dir = 'ltr') {
 }
 
 describe('backup page layout', { concurrency: 1 }, () => {
+  test('a backup from another server asks for that key, and a key typed for one is not kept for the next', async () => {
+    const { ctx, page } = await backupPage();
+    const useLanguage = (language) => page.evaluate(async (value) => (await fetch('/sys/api/preferences/update/', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+      body: JSON.stringify({ language: value, theme: 'light' }),
+    })).status, language);
+    try {
+      const form = page.locator('#sysbackup-create-form');
+      const csrf = await form.locator('[name=csrfmiddlewaretoken]').inputValue();
+      const made = await (await page.request.post(`${BASE}${await form.getAttribute('data-create-url')}`, { form: {
+        csrfmiddlewaretoken: csrf, backup_kind: 'full', backup_encryption: 'none', backup_scope: 'data',
+      } })).json();
+      assert.equal(made.status, 'completed', JSON.stringify(made));
+      await page.reload({ waitUntil: 'networkidle' });
+      const token = await page.locator('[data-system-backup-row]').first().getAttribute('data-backup-token');
+      const download = await page.request.get(`${BASE}/sys/backup/${token}/download/`);
+      assert.equal(download.status(), 200);
+      const file = Buffer.from(await download.body());
+      // The header is cleartext: name another server's keys in it, as its own backup would.
+      const length = file.readUInt32BE(4);
+      const header = JSON.parse(file.subarray(8, 8 + length).toString());
+      header.keys = { dlux_key: 'd'.repeat(32), secret_key: 's'.repeat(32), locks: 'dlux_key' };
+      const json = Buffer.from(JSON.stringify(header));
+      const size = Buffer.alloc(4);
+      size.writeUInt32BE(json.length);
+      const foreign = Buffer.concat([file.subarray(0, 4), size, json, file.subarray(8 + length)]);
+      for (const [name, buffer] of [['ours.dlb', file], ['theirs.dlb', foreign]]) {
+        await page.setInputFiles('.dlux-backup-upload-form input[type=file]', { name, mimeType: 'application/octet-stream', buffer });
+        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('.dlux-backup-upload-form [type=submit]').click()]);
+      }
+      const theirs = page.locator('.sysrestore-open[data-backup-other-key="true"]');
+      const ours = page.locator('.sysrestore-open:not([data-backup-other-key])');
+      assert.equal(await theirs.count(), 1, 'only the file with other keys is marked');
+      const look = () => page.evaluate(() => ({
+        open: document.getElementById('sysrestore-other-server').open,
+        key: document.getElementById('sysrestore-other-key').value,
+        clear: document.getElementById('sysrestore-clear-secrets').checked,
+      }));
+      await theirs.click();
+      assert.deepEqual(await look(), { open: true, key: '', clear: false });
+      await page.fill('#sysrestore-other-key', 'typed-for-theirs');
+      await page.check('#sysrestore-clear-secrets');
+      await ours.first().click();
+      assert.deepEqual(await look(), { open: false, key: '', clear: false });
+
+      await theirs.click();
+      await page.fill('#sysrestore-password', CREDENTIALS.password);
+      await page.check('#sysrestore-confirm');
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('#sysrestore-panel [type=submit]').click()]);
+      assert.match(await page.locator('body').innerText(), /locked with another DLUX_KEY/);
+      assert.equal(await page.locator('[data-system-restore-row]').count(), 0, 'nothing was started');
+
+      for (const [language, width] of [['en', 1400], ['ar', 390]]) {
+        assert.equal(await useLanguage(language), 200);
+        await page.setViewportSize({ width, height: 1300 });
+        await page.goto(`${BASE}/sys/backup/`, { waitUntil: 'networkidle' });
+        await theirs.click();
+        await page.waitForTimeout(500); // the smooth scroll to the panel
+        const seen = await page.evaluate(() => {
+          const root = document.documentElement;
+          // Each tick of the panel stands beside the first line of its label, never over or above it.
+          const beside = ['sysrestore-confirm', 'sysrestore-ignore', 'sysrestore-clear-secrets'].every((id) => {
+            const box = document.getElementById(id).getBoundingClientRect();
+            const text = document.createRange();
+            text.selectNodeContents(document.querySelector(`label[for=${id}]`));
+            const line = text.getClientRects()[0];
+            const apart = root.dir === 'rtl' ? line.right <= box.left + 1 : line.left >= box.right - 1;
+            return apart && line.top < box.bottom && line.bottom > box.top;
+          });
+          return { dir: root.dir, beside, wide: root.scrollWidth > root.clientWidth };
+        });
+        assert.deepEqual(seen, { dir: language === 'ar' ? 'rtl' : 'ltr', beside: true, wide: false }, language);
+        if (process.env.DLUX_E2E_SHOTS) {
+          await page.locator('#sysrestore-panel').screenshot({ path: `${process.env.DLUX_E2E_SHOTS}/restore-other-key-${language}-${width}.png` });
+        }
+      }
+    } finally {
+      await useLanguage('en').catch(() => {});
+      await ctx.close();
+    }
+  });
+
   test('manual parent selection refreshes and continues the chosen chain', async () => {
     const { ctx, page } = await backupPage();
     try {

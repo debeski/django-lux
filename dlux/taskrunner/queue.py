@@ -10,21 +10,19 @@ run was recovered elsewhere) can never overwrite the newer outcome.
     RUNNING, worker heartbeat stale --recover--> READY (schedule rows, requeue_lost tasks) or FAILED
 """
 
-import base64
-import hashlib
 import json
 import logging
 import traceback
 import uuid
 from datetime import timedelta
 
-from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, connections, router, transaction
 from django.db.models import F, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from ..sealing import TASKS, seal, unseal
 from .config import runner_config
 
 logger = logging.getLogger("dlux")
@@ -45,26 +43,17 @@ def _models():
     return apps.get_model("dlux", "DluxTaskRun"), apps.get_model("dlux", "DluxTaskWorker")
 
 
-def _fernet():
-    from cryptography.fernet import Fernet
-
-    digest = hashlib.sha256(("dlux-taskrunner:" + settings.SECRET_KEY).encode()).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
-
 def seal_arguments(args, kwargs):
     payload = json.dumps({"args": list(args), "kwargs": dict(kwargs)}, cls=DjangoJSONEncoder)
-    return _fernet().encrypt(payload.encode()).decode()
+    return seal(TASKS, payload)
 
 
 def unseal_arguments(token):
-    """``(args, kwargs)``; ``ValueError`` when the token cannot be read (SECRET_KEY changed)."""
-    from cryptography.fernet import InvalidToken
-
+    """``(args, kwargs)``; ``ValueError`` when no key here opens the token (a key changed)."""
     try:
-        data = json.loads(_fernet().decrypt(str(token).encode()).decode())
-    except (InvalidToken, ValueError, UnicodeError) as exc:
-        raise ValueError("The task's sealed arguments cannot be decrypted with this SECRET_KEY.") from exc
+        data = json.loads(unseal(TASKS, token))
+    except ValueError as exc:
+        raise ValueError("The task's sealed arguments cannot be decrypted with this deployment's keys.") from exc
     return list(data.get("args") or []), dict(data.get("kwargs") or {})
 
 

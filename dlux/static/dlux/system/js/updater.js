@@ -707,7 +707,15 @@
             const lines = [];
             if (policy.configured_valid === false) lines.push(data.labelPolicyInvalid);
             if (policy.policy === 'inline') lines.push(data.labelPolicyInline);
-            if (policy.policy === 'none') lines.push(data.labelPolicyNone);
+            else if (policy.policy === 'none') lines.push(data.labelPolicyNone);
+            else if (policy.policy && policy.policy !== 'all') {
+                lines.push(data.labelPolicyPartial);
+                if (!policy.allows_inline) {
+                    lines.push(policy.allows_image ? data.labelPolicyWithImage : data.labelPolicyNoInline);
+                }
+                if (!policy.allows_image) lines.push(data.labelPolicyNoImage);
+                if (!policy.allows_composer) lines.push(data.labelPolicyNoComposer);
+            }
             if (policy.mismatch) {
                 lines.push(String(data.labelPolicyMismatch || '')
                     .replace('{web}', policy.configured || '')
@@ -1225,17 +1233,21 @@
             // A rollback runs older code on the newer schema: say so, and refuse
             // it when a release in between forbids that (the server refuses too).
             const blockedBy = isRollback ? String(state.rollback_blocked_by || '') : '';
+            const needsKeyRevert = Boolean(isRollback && state.rollback_needs_key_revert);
+            const refused = Boolean(blockedBy) || needsKeyRevert;
             if (schemaNote) {
                 let note = '';
-                if (blockedBy) {
+                if (needsKeyRevert) {
+                    note = root.dataset.labelRollbackKeyRevert || '';
+                } else if (blockedBy) {
                     note = (root.dataset.labelRollbackSchemaBlocked || '').split('{version}').join(blockedBy);
                 } else if (isRollback && state.rollback_schema_warning) {
                     note = root.dataset.labelRollbackSchemaWarning || '';
                 }
                 schemaNote.textContent = note;
                 schemaNote.classList.toggle('d-none', !note);
-                schemaNote.classList.toggle('alert-danger', Boolean(blockedBy));
-                schemaNote.classList.toggle('alert-warning', !blockedBy);
+                schemaNote.classList.toggle('alert-danger', refused);
+                schemaNote.classList.toggle('alert-warning', !refused);
             }
             // Re-apply guard: warn (and require an explicit acknowledgment) when
             // re-installing a wheel version that already failed a previous apply.
@@ -1279,7 +1291,7 @@
             submit.hidden = false;
             // When a prior failure requires acknowledgment, the confirm button
             // stays disabled until the operator ticks the "retry anyway" box.
-            submit.disabled = requireAck || Boolean(blockedBy);
+            submit.disabled = requireAck || refused;
             password.disabled = false;
             setModalLocked(false);
             reloadOnClose = false;

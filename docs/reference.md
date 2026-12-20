@@ -106,6 +106,7 @@ Generated app scaffold baseline:
 | --- | --- |
 | `python manage.py dlux_backup [--scope data\|full] [--trigger update\|manual\|scheduled] [--requested-by NAME]` | Take a system backup in the foreground (server key, system data included) and print one JSON line: `ok`, `token`, `status`, `trigger`, `scope`, `rows`, `files`, `size`, `path`, `error`. Exits non-zero unless it completed, and never leaves an automatic retry armed. Composer runs it before an operator's `dlux update`/`dlux rollback`. |
 | `python manage.py dlux_prune_assets [--apply] [--namespace NS] [--kind KIND] [--include-shared]` | Report managed assets that nothing references, through any relation; `--apply` deletes them, each row before its file. Limit by namespace (repeatable) or kind; the shared pool is skipped unless asked for. See [Managed Assets](managed-assets.md). |
+| `python manage.py dlux_key [status\|relock\|revert\|adopt] [--old-key]` | Show which key locks the stored secrets and server-key backups, move them to `DLUX_KEY`, bring the secrets back to the earlier key before a rollback below 1.19, or take over a database moved from another server ([The deployment key](deployment-configuration.md#the-deployment-key)). Prints no key or secret. |
 | `python manage.py dlux_prune_activity_log --dry-run` | Preview log rows outside configured category retention windows. |
 | `python manage.py dlux_prune_activity_log` | Delete rows outside configured category retention windows. |
 | `python manage.py dlux_backfill_report_activity` | Count, per report model, the records with no `CREATE` activity row (saved before activity logging), which reports therefore never count. `--apply` writes them from each record's creation time, creator, scope and number, marked `details.backfilled`; reruns skip what is already logged. `--model app.Model` (repeatable) limits the run. On a generated stack: `./start.sh run -m web dlux_backfill_report_activity`. |
@@ -226,6 +227,13 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/social/<provider>/continue/` | "Signing you in" page that waits for the worker |
 | `/accounts/social/<provider>/status/` | JSON `{"state": "pending" \| "ready" \| "error"}` for that page; never the identity |
 | `/accounts/social/<provider>/finish/` | POST: find, link or create the account and sign in, asking for consent first when required |
+| `/accounts/profile/connect/<provider>/` | Dialog: connect a Google or Apple account to the signed-in one, after the password and a two-factor code. See [Connected accounts](social-signin.md#connected-accounts) |
+| `/accounts/profile/connect/<provider>/open/` | Opens the provider once, for the flow that dialog started |
+| `/accounts/profile/disconnect/<id>/` | Dialog: disconnect one, with a new password first when it is the only way in |
+| `/accounts/confirm/` | For an account without a password: confirm with an emailed code or a connected provider; lasts ten minutes |
+| `/accounts/confirm/<provider>/` | POST: the provider part of that page |
+| `/accounts/confirm/code/` | POST: email the two-factor code the two dialogs ask for |
+| `/sys/users/<id>/accounts/<id>/remove/` | POST, superuser with their own password: disconnect a user's account |
 | `/accounts/profile/` | User profile |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
@@ -255,7 +263,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/sys/backup/<token>/cancel/` | POST-only: cancel a pending or running backup (JSON for XHR, redirect otherwise) |
 | `/sys/backup/<token>/delete/` | POST-only: delete a finished backup and its file; refused while it is active |
 | `/sys/backup/upload/` | Upload an encrypted `.dlb` for restore |
-| `/sys/backup/restore/` | Start a system restore from an uploaded or existing `.dlb` |
+| `/sys/backup/restore/` | Start a system restore from an uploaded or existing `.dlb`. `other_server_key` opens a backup made with another server's key; `clear_secrets` (`yes`) restores without the secrets no key opens. Refused before it is queued when the header names a key that is missing or wrong |
 | `/sys/scopes/manage/` | Scope management |
 | `/sys/scopes/delete/<int:pk>/` | POST-only scope delete; blocked with related-object details when records still reference it |
 | `/sys/groups/manage/` | Permission group / preset management (requires `dlux.manage_groups`) |
@@ -291,12 +299,12 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 - `/accounts/profile/` offers `sign_out_other_sessions` only on the user's own
   password-change form, and only while `prevent_multiple_active_sessions` is off.
   When ticked, a successful change keeps the current browser, deletes every other
-  database or cache-backed session, marks their presence rows ended and revoked, and
+  session, its database copy included, marks their presence rows ended and revoked, and
   lets Django rotate the kept session key. Trusted devices stay trusted. The backend
   ignores a forged toggle while single-session enforcement is on.
 - Signed-in devices and session revocation resolve through the configured
   `SESSION_ENGINE`: database rows for database sessions, `UserPresenceSession` as
-  the index for cache-backed ones. Missing cache entries are omitted and their stale
+  the index for cache-backed ones, `dlux.cache_sessions` included. Missing cache entries are omitted and their stale
   presence rows closed without being marked revoked.
 - The create-user modal can set `profile.preferences["force_password_change"]`.
   `DluxMiddleware` then sends that user to `/accounts/profile/?force_password_change=1`
@@ -466,7 +474,9 @@ never embedded in JSON.
 }
 ```
 
-The `encrypted_*` values are never exported, and an import keeps the stored ones.
+The `encrypted_*` values are never exported, and an import keeps the stored ones. The
+`DLUX_SIGNIN_*` variables win over these values and are never stored here; see
+[From the server's environment](social-signin.md#from-the-servers-environment).
 
 `homepage_config` is the home and public-page group:
 
@@ -972,7 +982,7 @@ The system records several action families out of the box, including:
 
 | Helper | Purpose |
 | --- | --- |
-| `require_current_password(request)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. |
+| `require_current_password(request, allow_confirmed=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
 | `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it; use it for any other check of the request's own password. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
@@ -1177,8 +1187,8 @@ See [Task Runner](task-runner.md).
 Sidebar items are only visible to users who have the required view permission. The
 permission for each item is inferred in this order:
 
-1. **Explicit decorator**: `sidebar_permissions` or `permission_required` on the view
-   callback — used as-is.
+1. **The view's own**: `sidebar_permissions` (any one is enough), else the
+   `permission_required` of the view class or of Django's decorator (all are needed).
 2. **System route meta**: items in `SYSTEM_ROUTE_META` use their declared `__dlux_*`
    permission tokens:
    - `manage_users` → `__dlux_user_directory__`

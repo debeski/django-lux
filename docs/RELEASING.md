@@ -210,8 +210,11 @@ Every core wheel includes `dlux/release-manifest.json`. Before tagging, update
 its version, summary, release URL, updater schema, and migration policy. Set
 `inline_safe` to `true` only when all of these hold:
 
-- the dependency metadata is unchanged from the activation/current release;
-- supported Python versions are unchanged;
+- no requirement is added or tightened since the last stable release, in
+  `dependencies` or in an existing extra, and `requires-python` is not raised: an
+  inline update installs the wheel without its dependencies. Removing or loosening a
+  requirement is fine, and so is a new extra. `release_check` compares
+  `pyproject.toml` with the base tag's and refuses the rest;
 - Dlux migration changes use only `CreateModel`, `AddIndex`, or `AddField`
   operations that are insertable by the *previous* release's code — i.e. the new
   column is `null=True` **or** carries a `db_default` (a plain Python `default` is
@@ -223,11 +226,11 @@ its version, summary, release URL, updater schema, and migration policy. Set
 `v1.2.7` is the current repaired updater bootstrap baseline and is installed
 through a normal image rebuild. It supersedes v1.2.4-v1.2.6 because the health
 orchestration that races service startup runs from the baked updater and cannot
-repair itself from a candidate wheel. The unchanged-dependency rule governs
+repair itself from a candidate wheel. The dependency rule governs
 subsequent releases that can actually be selected by the repaired inline updater.
 
-`python -m dlux.updater.release_check --base-tag vX.Y.Z` runs the same manifest
-and changed-migration gate locally. The tag workflow determines the prior `v*`
+`python -m dlux.updater.release_check --base-tag vX.Y.Z` runs the same manifest,
+dependency and changed-migration gate locally. The tag workflow determines the prior `v*`
 tag automatically. Use `inline_safe: false` and `migration_policy:
 image_rebuild` for destructive/renaming/data migrations. Dependency changes or
 unsupported updater/Python baselines also require `inline_safe: false` even when

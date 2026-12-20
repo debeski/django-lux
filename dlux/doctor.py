@@ -730,21 +730,23 @@ def _check_update_policy(ctx):
     from .updater import policy as update_policy
 
     status = update_policy.status()
-    allowed = {
-        update_policy.ALL: 'every update path is allowed',
-        update_policy.INLINE: 'DjangoLux inline updates only; application image and Composer updates are refused',
-        update_policy.NONE: 'updates are refused; checks and rollbacks still run',
-    }[status['policy']]
-    detail = f'Policy {status["policy"]}: {allowed}.'
+    detail = f'Policy {status["policy"]}: {update_policy.describe(status["policy"])}.'
     if not status['configured_valid']:
         return warn(
             f'{detail} DLUX_UPDATE_POLICY has an unknown value, so it counts as none.',
-            'Set DLUX_UPDATE_POLICY to all, inline or none in .secrets/.env, then redeploy.',
+            'Set DLUX_UPDATE_POLICY in .secrets/.env to all, none, or a comma list of inline, image '
+            'and composer, then redeploy.',
         )
     if status['mismatch']:
+        if status['resident_too_old']:
+            return warn(
+                f'{detail} The application reads {status["configured"]}, but the resident Composer is '
+                f'older than {update_policy.PATH_LIST_COMPOSER} and reads a list as none.',
+                'Update the resident Composer: ./start.sh agent update',
+            )
         return warn(
             f'{detail} The application reads {status["configured"]}, the resident Composer '
-            f'enforces {status["resident"]}; the stricter one applies.',
+            f'enforces {status["resident"]}; only what both allow runs.',
             'Run ./start.sh on the server: Composer recreates composer-agent and '
             'composer-executor with the secrets file\'s value.',
         )
@@ -1196,6 +1198,72 @@ def _check_secret_key(ctx):
     if len(key) < 32:
         return warn(f'SECRET_KEY is only {len(key)} characters; 50+ is recommended.')
     return ok(f'SECRET_KEY is set ({len(key)} characters).')
+
+
+@check('security.dlux_key', 'security', 'DLUX_KEY locks the stored secrets')
+def _check_dlux_key(ctx):
+    from . import sealing
+
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    key = sealing.deployment_key()
+    recorded = sealing.recorded_key()
+    restore = (
+        'Put the DLUX_KEY this deployment had back in .secrets/.env and run ./start.sh. A new key does not open them.'
+    )
+    if not key:
+        if recorded:
+            return fail('The stored secrets are locked with DLUX_KEY, and it is not set.', restore)
+        return warn(
+            'DLUX_KEY is not set, so stored secrets are locked with SECRET_KEY and are lost when it changes.',
+            'Run ./start.sh check --fix at a terminal on the server: it creates one and shows it once.',
+        )
+    if recorded and recorded != sealing.fingerprint(key):
+        return fail('DLUX_KEY is not the key the stored secrets were locked with.', restore)
+    if len(key) < sealing.MIN_LENGTH:
+        return warn(f'DLUX_KEY is only {len(key)} characters; use at least {sealing.MIN_LENGTH} random ones.')
+    if key == str(getattr(settings, 'SECRET_KEY', '') or ''):
+        return warn('DLUX_KEY is the same as SECRET_KEY.', 'Give DLUX_KEY a value of its own in .secrets/.env.')
+    old_names = [name for name in sealing.DEPRECATED_ENV_KEYS if os.getenv(name) or getattr(settings, name, '')]
+    if recorded and old_names:
+        return warn(
+            f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} still set; DLUX_KEY replaces it.',
+            'Remove it once "manage.py dlux_key" lists no secret on an earlier key. Read until DjangoLux 1.21.0.',
+        )
+    if not recorded:
+        return ok('DLUX_KEY is set. Stored secrets keep the earlier key until "manage.py dlux_key relock" runs.')
+    return ok('DLUX_KEY locks the stored secrets.')
+
+
+@check('security.social_signin', 'security', 'Google and Apple sign-in have what they need')
+def _check_social_signin(ctx):
+    from .auth import social
+
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    config = social.signin_config()
+    names = [name for name in social.PROVIDERS if config[name]['enabled']]
+    if not names:
+        return skip('Skipped: neither is switched on.')
+    texts = {
+        'invalid': '{} is not valid',
+        'file': 'the file named by {} is missing or cannot be read',
+        'key': 'the file named by {} is not a .p8 key file from Apple',
+    }
+    problems = []
+    for name in names:
+        found = [texts[code].format(variable) for variable, code in social.environment_problems(name)]
+        if not found and not social.provider_configured(name, config):
+            found = ['a value is missing']
+        if not found and not social.provider_secret(name, config[name]):
+            found = ['its stored secret cannot be opened']
+        problems += [f'{name.capitalize()}: {text}' for text in found]
+    if problems:
+        return warn(
+            f'{"; ".join(problems)}. That sign-in does not work.',
+            'Correct it in .secrets/.env and run ./start.sh, or in System Settings, Access & Security.',
+        )
+    return ok(f'{", ".join(name.capitalize() for name in names)}: every value is there.')
 
 
 @check('security.allowed_hosts', 'security', 'ALLOWED_HOSTS is restrictive')

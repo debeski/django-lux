@@ -48,6 +48,7 @@ from ..utils import (
 from ..reports.users import build_user_report, build_user_report_xlsx
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
+from .connections import connected_accounts_context
 
 
 logger = logging.getLogger('dlux')
@@ -541,6 +542,8 @@ class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context['can_view_user_report'] = user_can_view_user_report(self.request.user, user)
         context['recent_logs'] = recent_logs
         context['target_user_management_tier'] = get_user_management_tier_state_for_user(user)
+        context['connected_accounts'] = connected_accounts_context(user)['links']
+        context['can_remove_accounts'] = self.request.user.is_superuser and user.pk != self.request.user.pk
         return context
 
     def render_to_response(self, context, **response_kwargs):

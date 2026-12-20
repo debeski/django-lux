@@ -504,8 +504,9 @@ destinations. Two things do come out of the hidden group: the configurable syste
 pages, and every dynamic-modal manager whoever registered it. Everything dlux owns
 is labelled `System · …` in the picker so it reads apart from a project's own pages.
 
-A function view that answers `{"html": ...}` is a modal endpoint no matter how it
-is named or routed, and only it can say so — declare `dlux_modal = True` on it.
+A class that extends `DynamicModalManagerView` is known as a modal endpoint whatever it
+is called. A function view that answers `{"html": ...}` is one too, and only it can say
+so — declare `dlux_modal = True` on it.
 Without that it is catalogued as a page, and a button pointing at it navigates to
 raw JSON instead of opening a modal.
 

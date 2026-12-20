@@ -27,6 +27,11 @@ const UPDATER = `
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
      data-label-check-no-answer="Composer has not finished the update check yet."
      data-label-last-check="Last check" data-label-image-local="Local build: not compared with the registry"
+     data-label-rollback-key-revert="revert the key first" data-label-rollback-schema-warning="code only"
+     data-label-policy-inline="inline only" data-label-policy-none="all off" data-label-policy-partial="some only."
+     data-label-policy-with-image="dlux with image." data-label-policy-no-inline="dlux from server."
+     data-label-policy-no-image="image from server." data-label-policy-no-composer="composer from server."
+     data-label-policy-mismatch="app {web}, pair {resident}."
      data-label-baked-dlux="baked dlux" data-note-baked-dlux="DjangoLux version baked into this image">
   <div class="dlux-upd-row">
     <button type="button" class="dlux-upd-ic" title="Check for updates" aria-label="Check for updates" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
@@ -43,13 +48,14 @@ const UPDATER = `
   <div class="text-warning" data-dlux-update-degraded role="status" hidden>
     <span class="fw-semibold">DjangoLux is degraded.</span> <span dir="auto" data-dlux-update-degraded-reason></span>
   </div>
+  <div data-dlux-update-policy-note hidden></div>
   <div data-dlux-update-run-status></div>
 </div>
 <div id="dluxUpdateReviewModal">
   <h5 data-dlux-update-modal-title></h5>
   <div data-dlux-update-review-panel>
     <span data-dlux-update-target></span><span data-dlux-update-baked hidden></span>
-    <div data-dlux-update-summary></div><div data-dlux-update-compatibility></div><div data-dlux-update-maintenance></div>
+    <div data-dlux-update-summary></div><div data-dlux-update-compatibility></div><div data-dlux-update-schema-note class="d-none"></div><div data-dlux-update-maintenance></div>
     <input type="password" name="current_password">
   </div>
   <div data-dlux-update-progress-panel hidden>
@@ -264,6 +270,51 @@ describe('a check Composer does not finish in time', () => {
   });
 });
 
+describe('the deployment update policy', () => {
+  const policyState = (paths, over = {}) => {
+    const value = paths.length === 3 ? 'all' : (paths.join(',') || 'none');
+    return UPDATER_STATE({
+      latest_version: '1.10.1', latest_compatible: true, last_checked_at: '2026-09-30T10:00:00Z',
+      image_update_available: true, image_update_target: '0.9.1',
+      update_policy: {
+        policy: value, configured: value, configured_valid: true, resident: value, mismatch: false, resident_unenforced: false,
+        allows_inline: paths.includes('inline'), allows_image: paths.includes('image'), allows_composer: paths.includes('composer'),
+        ...over,
+      },
+    });
+  };
+  const look = () => page.evaluate(() => ({
+    note: document.querySelector('[data-dlux-update-policy-note]').textContent,
+    inline: !document.querySelector('[data-dlux-update-review]').hidden,
+    image: !document.querySelector('[data-dlux-update-image]').hidden,
+  }));
+  const CASES = [
+    [['inline', 'image', 'composer'], '', true, true],
+    [['image', 'composer'], 'some only. dlux with image.', false, true],
+    [['image'], 'some only. dlux with image. composer from server.', false, true],
+    [['composer'], 'some only. dlux from server. image from server.', false, false],
+    [['inline', 'image'], 'some only. composer from server.', true, true],
+    [['inline'], 'inline only', true, false],
+    [[], 'all off', false, false],
+  ];
+  for (const [paths, note, inline, image] of CASES) {
+    test(`${paths.join(',') || 'none'}: offers only what it allows and says where the rest comes from`, async () => {
+      const errors = await open('/updater', UPDATER_SCRIPT, { state: policyState(paths) });
+      assert.deepEqual(await look(), { note, inline, image });
+      assert.deepEqual(errors, []);
+      await closePage();
+    });
+  }
+
+  test('two different values: only what both allow, and both are named', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: policyState(['image'], { configured: 'image,composer', resident: 'inline,image', mismatch: true }) });
+    assert.deepEqual(await look(), {
+      note: 'some only. dlux with image. composer from server. app image,composer, pair inline,image.', inline: false, image: true,
+    });
+    await closePage();
+  });
+});
+
 describe('a degraded runtime', () => {
   const REASON = 'Image below the release floor: DjangoLux 1.17.99 needs a project image with DjangoLux 1.17.99 or later.';
   const look = () => page.evaluate(() => ({
@@ -447,6 +498,24 @@ describe('the installed release and the rollback target show their own notes', (
     assert.deepEqual(ends, [{ text: 'DjangoLux 1.10.0.', after: true }, { text: 'Rows, not buttons.', after: true }]);
     await closePage();
   });
+
+  for (const [needsRevert, note, tone] of [[true, 'revert the key first', 'alert-danger'], [false, 'code only', 'alert-warning']]) {
+    test(`a rollback below 1.19 ${needsRevert ? 'says what to run first' : 'is offered'} when its secrets ${needsRevert ? 'need' : 'do not need'} the earlier key`, async () => {
+      const errors = await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
+        active_version: '1.19.0', previous_version: '1.18.10', last_checked_at: '2026-09-30T10:00:00Z',
+        rollback_blocked_by: '', rollback_schema_warning: true, rollback_needs_key_revert: needsRevert,
+      }) });
+      await page.locator('[data-dlux-update-rollback]').click();
+      const seen = await page.evaluate(() => {
+        const el = document.querySelector('[data-dlux-update-schema-note]');
+        return { text: el.textContent, shown: !el.classList.contains('d-none'), classes: el.className };
+      });
+      assert.deepEqual([seen.text, seen.shown, seen.classes.includes(tone)], [note, true, true]);
+      assert.equal(await page.locator('[data-dlux-update-submit]').isDisabled(), needsRevert);
+      assert.deepEqual(errors, []);
+      await closePage();
+    });
+  }
 
   test('the rollback review lists what the release it brings back contains', async () => {
     await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({

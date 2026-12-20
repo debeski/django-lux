@@ -57,8 +57,23 @@ an append-only file.
   snapshots. It also recovers a Redis that refuses to start on a damaged
   append-only file (`redis-aof-corrupt`). Both need Composer 1.11.0 or later.
 
-Generated stacks keep sessions in the Redis cache, so a Redis that stops answering
-takes sign-in with it. What happens then:
+Generated stacks read sessions from the Redis cache, and `dlux.cache_sessions` writes
+a copy of each one to the database (`django_session`) whenever it is saved. A Redis
+that was emptied, restarted without its data or short of memory signs nobody out: a
+session it no longer has is read from its copy and put back. A signed-in browser's
+session is saved about once a minute, which is one small write.
+
+- Signing out, ending a device and ending the other sessions delete the copy too.
+- A copy is signed with `SECRET_KEY` and expires with its session. The worker deletes
+  expired copies once a day (`dlux-clear-expired-sessions`).
+- Session data that JSON cannot hold (a date, for example) stays in the cache only,
+  with a warning on the `dlux.sessions` logger.
+- An update that starts from a release without the copies clears them when it
+  finishes, so a session that release ended does not come back. Browsers stay
+  signed in.
+
+A Redis that does not answer at all is different, because the login lockout and the
+two-factor codes live there too. What happens then:
 
 - The first cache operation waits at most `DLUX_CACHE_SOCKET_TIMEOUT`. Its failure
   opens a breaker for that cache server in the process, and for the next 10 seconds
@@ -198,15 +213,20 @@ requires a process restart.
 
 | Setting | Source | Type / default | Purpose |
 |---|---|---|---|
-| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Dedicated encryption seed for stored TOTP secrets. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Dedicated encryption seed for database-stored SMTP passwords. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_SECRET_KEY` | Environment only | secret string | Optional shared fallback encryption seed for TOTP and stored email secrets. Prefer the two dedicated keys when independent rotation is required. |
+| `DLUX_KEY` | Environment, then Django setting | secret string, at least 32 random characters | Locks every secret DjangoLux stores and the server-key backups (see [The deployment key](#the-deployment-key)). New projects get one; `./start.sh check --fix` creates one for an existing stack. |
+| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks stored TOTP secrets until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
+| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks the stored SMTP password until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
+| `DLUX_SECRET_KEY` | Environment only | secret string | Deprecated: use `DLUX_KEY`. Shared fallback of the two names above. |
 | `DLUX_SMTP_RELAY_HOST` | Django setting | string, `smtp-relay` | Internal SMTP relay host used by DjangoLux when relay transport is selected. |
 | `DLUX_SMTP_RELAY_PORT` | Django setting | integer, `1025` | Internal SMTP relay port used by DjangoLux when relay transport is selected. |
 
 Changing an encryption seed makes values encrypted with the previous seed
 unreadable. Treat these keys as durable secrets and rotate them only with an
 explicit data migration or credential re-entry plan.
+
+The six `DLUX_SIGNIN_*` variables hold the Google and Apple sign-in values. They win over
+System Settings; see
+[From the server's environment](social-signin.md#from-the-servers-environment).
 
 The `DLUX_SMTP_RELAY_*` settings identify the application's internal relay.
 Generated Compose deployments configure that relay's provider in `.secrets/.env`:
@@ -304,6 +324,53 @@ DjangoLux update reaches web and the worker but not the relay. The relay's greet
 project image built on 1.16.2 or later, and Composer's `check` warns
 (`relay-version`).
 
+### The deployment key
+
+`DLUX_KEY` locks what DjangoLux stores encrypted: two-factor secrets, the mail
+password, the weather key, the Google and Apple sign-in secrets, the arguments of
+sensitive tasks, and backups made with the server key. `SECRET_KEY` keeps Django's own
+uses (sessions, CSRF, signed links, the rate limiter), so it can be changed without
+losing a stored secret. `web`, `worker` and `smtp-relay` read the key from
+`.secrets/.env` through `compose.yml`.
+
+**Keep a copy of the key outside the server.** Without it the stored secrets and the
+server-key backups cannot be opened, and a new key does not open them.
+
+A new project has its key from the start, but its secrets move to it only when an
+operator says so, because DjangoLux before 1.19 cannot open anything locked with it.
+Until then everything keeps the earlier key (`SECRET_KEY`, or a deprecated name
+above), and a rollback loses nothing:
+
+```bash
+./start.sh run -m web dlux_key          # which key locks what; changes nothing
+./start.sh run -m web dlux_key relock   # lock everything with DLUX_KEY
+./start.sh run -m web dlux_key revert   # back to the earlier key
+./start.sh run -m web dlux_key adopt --old-key   # take over a database moved from another server
+```
+
+- `relock` needs a `DLUX_KEY` of at least 32 characters that differs from
+  `DJANGO_SECRET_KEY`, and an application image built with DjangoLux 1.19 or later:
+  the mail relay runs the image's DjangoLux.
+- Both commands change everything or nothing. A secret no key opens is named and left
+  as it is. If it was saved under a key the deployment no longer has, add `--old-key`:
+  the command asks for that key, uses it once and stores it nowhere.
+- Backups are files and are not rewritten. One made before `relock` still needs the
+  `SECRET_KEY` of that time, so take a new backup before changing that key. The restore
+  page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
+- After `relock`, a rollback to a release before 1.19 is refused until `revert` has
+  run. Backups made in between open only in DjangoLux 1.19 or later.
+- The doctor (`security.dlux_key`) reports a missing, changed or short key.
+
+Project code that stores a secret with `encrypt_email_secret()` or
+`encrypt_totp_secret()` names the column once, in its `AppConfig.ready()`, so that both
+commands move it too:
+
+```python
+from dlux.sealing import register_sealed_field
+
+register_sealed_field("accounts.Mailbox", "password", purpose="email")
+```
+
 ## API Diagnostics
 
 | Setting | Source | Type / default | Purpose |
@@ -334,7 +401,7 @@ service, which in a generated stack has no route to public hosts.
 | `DLUX_APP_VERSION` | Django setting | version string, discovered | Deployed host application's version, distinct from the DjangoLux package version. Falls back to `VERSION`, then the project release manifest. |
 | `DLUX_INLINE_UPDATES_ENABLED` | Django setting or environment through `dlux_settings()` | boolean, `False` | Enables verified inline DjangoLux update checks and operator-approved apply/rollback. Generated Compose projects set it to `True` in `compose.yml`; `compose.dev.yml` overrides it back to `False` on `web` and `celery`, because development runs a bind-mounted source checkout rather than an installed release. |
 | `DLUX_UPDATE_EXECUTOR` | — | **Removed in 1.10.0; ignored** | Composer performs every approved inline DjangoLux update: DjangoLux writes a `package-update-request.json` intent that Composer's executor stages, activates and health-gates from outside the container, so it can roll back a release that failed to start. **This requires Composer running as a service in the deployment** (latest stable image), not only as the deployer; `composer check --fix` installs it. The `inline` value that restored the in-container executor was removed together with that executor. |
-| `DLUX_UPDATE_POLICY` | `.secrets/.env`, passed by `compose.yml` to `web`, `worker`, `composer-agent` and `composer-executor`; read through `dlux_settings()` | `all`, `inline` or `none`; default `all`, unknown counts as `none` | Which update paths the deployment allows. Both DjangoLux and Composer 1.11.0+ refuse the others ([Which updates a deployment allows](inline-updater.md#which-updates-a-deployment-allows)). |
+| `DLUX_UPDATE_POLICY` | `.secrets/.env`, passed by `compose.yml` to `web`, `worker`, `composer-agent` and `composer-executor`; read through `dlux_settings()` | `all`, `none`, or a comma list of `inline`, `image` and `composer`; default `all`, unknown counts as `none` | Which update paths the deployment allows. Both DjangoLux and Composer 1.11.0+ refuse the others ([Which updates a deployment allows](inline-updater.md#which-updates-a-deployment-allows)). |
 | `DLUX_UPDATE_CHECK_INTERVAL` | Django setting or environment through `dlux_settings()` | integer seconds, `86400`, minimum `300` | Minimum time between persisted update checks. |
 | `DLUX_UPDATE_RUNTIME_ROOT` | Django setting or environment | filesystem path, `/opt/dlux-runtime` | Durable runtime release, state, maintenance, and progress root. |
 | `DLUX_UPDATE_WEB_URL` | Django setting, then environment | URL, `http://web:8000` on a generated stack (`DLUX_STACK_SCHEMA` set), otherwise unset | Where the worker asks `web` which DjangoLux it runs before it reports an inline update complete. The probe is signed with `SECRET_KEY` and bypasses any HTTP proxy. Unset outside a generated stack, so the run log notes that web was not checked. See [What finishes a handed-off run](inline-updater.md#what-finishes-a-handed-off-run). |

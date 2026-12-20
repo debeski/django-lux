@@ -11,7 +11,6 @@ Use this page when adding `django-lux` to a host Django project for the first ti
 - `django-tables2`
 - `django-filter`
 - `pillow`
-- `babel`
 - `psutil`
 - `pyotp`
 - `qrcode`
@@ -59,8 +58,9 @@ optional tag of up to 128 characters; digest references (`@sha256:`) are refused
 Every refusal happens before anything is written.
 
 `startproject` writes `.secrets/.env` readable by its owner only (mode `0600`),
-with a random `DJANGO_SECRET_KEY` and a random `POSTGRES_PASSWORD` (URL-safe
-characters only). Change `POSTGRES_PASSWORD` only before the first start: the
+with a random `DJANGO_SECRET_KEY`, a random `DLUX_KEY` and a random
+`POSTGRES_PASSWORD` (URL-safe characters only). At a terminal it shows `DLUX_KEY` once:
+save it, because [backups open on another server only with it](deployment-configuration.md#the-deployment-key). Change `POSTGRES_PASSWORD` only before the first start: the
 database keeps the value it was created with. `ADMIN_PASS` is the `admin`
 superuser's password and starts empty: `./start.sh` asks for it at a terminal on
 the first start, and `./start.sh check --fix` asks while it is empty. Without

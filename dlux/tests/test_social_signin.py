@@ -1,6 +1,8 @@
 """Google and Apple sign-in: id_token checks, the relay exchange, linking rules, views, settings."""
 import base64
 import json
+import os
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -891,6 +893,104 @@ class SettingsTests(TestCase):
         config = normalize_signin_config(SystemSettings.load().extra_config['signin'])
         self.assertEqual(config['google']['client_id'], 'other.apps.googleusercontent.com')
         self.assertEqual(social.decrypt_secret(config['google']['encrypted_client_secret']), 'GOCSPX-test-secret')
+
+    def environment(self, **values):
+        patcher = patch.dict(os.environ, {f'DLUX_SIGNIN_{name}': value for name, value in values.items()})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def key_file(self, text=APPLE_PEM):
+        path = os.path.join(tempfile.mkdtemp(), 'signin-apple.p8')
+        with open(path, 'w', encoding='ascii') as handle:
+            handle.write(text)
+        return path
+
+    def test_the_environment_wins_value_by_value_and_is_never_stored(self):
+        self.save(self.full())
+        self.environment(GOOGLE_CLIENT_ID='env.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET='GOCSPX-env-secret')
+        config = social.signin_config()
+        self.assertEqual(config['google']['client_id'], 'env.apps.googleusercontent.com')
+        self.assertEqual(social.client_secret('google', config['google']), 'GOCSPX-env-secret')
+        self.assertEqual(config['apple']['client_id'], APPLE_CLIENT)
+        form = self.form({})
+        for name, variable in (('signin_google_client_id', 'DLUX_SIGNIN_GOOGLE_CLIENT_ID'),
+                               ('signin_google_client_secret', 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET')):
+            self.assertTrue(form.fields[name].disabled, name)
+            self.assertIn(variable, form.fields[name].help_text)
+        self.assertFalse(form.fields['signin_google_enabled'].disabled)
+        self.assertFalse(form.fields['signin_apple_client_id'].disabled)
+        html = form.as_p()
+        self.assertIn('env.apps.googleusercontent.com', html)
+        self.assertNotIn('GOCSPX', html)
+        # A crafted post cannot change what the server sets, and saving the step keeps the stored values.
+        config = self.save(self.full(signin_google_client_id='posted.apps.googleusercontent.com',
+                                     signin_google_client_secret='GOCSPX-posted'))
+        self.assertEqual(config['google']['client_id'], GOOGLE_CLIENT)
+        self.assertEqual(social.decrypt_secret(config['google']['encrypted_client_secret']), 'GOCSPX-test-secret')
+        for text in (json.dumps(export_system_settings_payload()), json.dumps(SystemSettings.load().extra_config)):
+            self.assertNotIn('env.apps', text)
+            self.assertNotIn('env-secret', text)
+
+    def test_the_environment_alone_is_enough_to_switch_both_on(self):
+        self.environment(GOOGLE_CLIENT_ID=GOOGLE_CLIENT, GOOGLE_CLIENT_SECRET='GOCSPX-env-secret',
+                         APPLE_CLIENT_ID=APPLE_CLIENT, APPLE_TEAM_ID='TEAM123456', APPLE_KEY_ID='KEY1234567',
+                         APPLE_KEY_FILE=self.key_file())
+        self.assertEqual(social.available_providers(), [])
+        stored = self.save({'signin_google_enabled': 'on', 'signin_apple_enabled': 'on'})
+        self.assertEqual(stored['google'], {'enabled': True, 'client_id': '', 'encrypted_client_secret': ''})
+        self.assertFalse(stored['apple']['client_id'] or stored['apple']['encrypted_private_key'])
+        self.assertEqual(social.available_providers(), ['google', 'apple'])
+        self.assertTrue(social.client_secret('apple', social.signin_config()['apple']))
+
+    def test_a_bad_value_on_the_server_never_falls_back_and_does_not_block_the_step(self):
+        self.save(self.full())
+        cases = {
+            'GOOGLE_CLIENT_ID': ('has space', 'google', 'invalid'),
+            'APPLE_TEAM_ID': ('zz-not-a-team', 'apple', 'invalid'),
+            'APPLE_KEY_FILE': ('/nowhere/signin-apple.p8', 'apple', 'file'),
+        }
+        for name, (value, provider, code) in cases.items():
+            with self.subTest(name=name), patch.dict(os.environ, {f'DLUX_SIGNIN_{name}': value}):
+                self.assertEqual(social.environment_problems(provider), [(f'DLUX_SIGNIN_{name}', code)])
+                self.assertNotIn(provider, social.available_providers())
+                html = self.render_with(RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY)))
+                self.assertIn(f"data-signin-problem='{provider}'", html)
+                self.assertNotIn(value, html)
+                self.save(self.full(signin_google_client_secret='', signin_apple_private_key=''))
+        self.assertEqual(social.available_providers(), ['google', 'apple'])
+        with patch.dict(os.environ, {'DLUX_SIGNIN_APPLE_KEY_FILE': self.key_file('not a key')}):
+            self.assertEqual(social.environment_problems('apple'), [('DLUX_SIGNIN_APPLE_KEY_FILE', 'key')])
+            with self.assertRaises(social.SocialSigninError):
+                social.client_secret('apple', social.signin_config()['apple'])
+
+    def test_what_the_doctor_says(self):
+        from types import SimpleNamespace
+
+        from dlux.doctor import _check_social_signin as check
+
+        ctx = SimpleNamespace(db_available=True)
+        self.assertEqual(check(ctx).status, 'skipped')
+        self.save(self.full())
+        self.assertEqual(check(ctx).status, 'ok')
+        self.environment(APPLE_KEY_FILE='/nowhere/signin-apple.p8')
+        result = check(ctx)
+        self.assertEqual(result.status, 'warning')
+        self.assertIn('Apple: the file named by DLUX_SIGNIN_APPLE_KEY_FILE', result.detail)
+        self.assertNotIn('Google', result.detail)
+        self.assertEqual(check(SimpleNamespace(db_available=False)).status, 'skipped')
+
+    def test_only_web_and_the_worker_get_the_values(self):
+        from pathlib import Path
+
+        import dlux
+        from dlux.system.signin import ENVIRONMENT
+
+        template = (Path(dlux.__file__).parent / 'scaffold/templates/project/compose.yml.tmpl').read_text(encoding='utf-8')
+        services = re.split(r'(?m)^  (?=[a-z-]+:$)', template)
+        for variables in ENVIRONMENT.values():
+            for variable in variables.values():
+                carriers = [part.split(':')[0] for part in services if f'{variable}: ${{{variable}:-}}' in part]
+                self.assertEqual(carriers, ['web', 'worker'], variable)
 
     def render_with(self, request):
         from crispy_forms.utils import render_crispy_form

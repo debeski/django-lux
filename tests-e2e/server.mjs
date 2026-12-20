@@ -50,6 +50,7 @@ export async function startServer({
   everySignIn = false,
   everyOption = false,
   relayPort = 0,
+  environment = {},
 } = {}) {
   const args = [path.join(HERE, 'seed.py')];
   if (!configured) args.push('--unconfigured');
@@ -84,6 +85,7 @@ export async function startServer({
         SMTP_RELAY_HOST: 'smtp.provider.example', SMTP_RELAY_PORT: '587',
         SMTP_RELAY_USER: '', SMTP_RELAY_PASSWORD_SET: '',
       } : {}),
+      ...environment,
     },
     stdio: 'ignore',
   });

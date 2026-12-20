@@ -78,6 +78,11 @@ anything else gets a `rejected` result. Handled requests move to `processed/`.
 Package updates never travel through this bridge: an inline package run is always
 local.
 
+Beside the bridge, the worker writes `state/secrets-key.json`: whether the stored
+secrets are locked with `DLUX_KEY`, the key's one-way fingerprint and the first release
+that opens them. Composer reads it before a rollback and before it offers to create a
+key.
+
 ### Pairing with a control panel
 
 Pair from the superuser **Control Panel** page (`/sys/control-panel/`, linked from

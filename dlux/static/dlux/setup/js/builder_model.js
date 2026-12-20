@@ -170,6 +170,7 @@
                 group_icon: entry.group_icon || 'bi-folder2-open',
                 is_system: Boolean(entry.is_system),
                 is_form_page: Boolean(entry.is_form_page),
+                is_unsure: Boolean(entry.is_unsure),
             }));
     }
 
@@ -227,10 +228,12 @@
         const selectedIds = collectSelectedItemIds(state.config.entries);
         // Form pages are discovered like any other route, but a sidebar lists
         // places rather than actions — they stay out of the list until asked for.
+        // So does an entry discovery could not tell is a page.
         return state.catalog.filter(item => (
             !selectedIds.has(item.id)
             && (state.showSystemItems || !item.is_system)
             && (state.showFormPages || !item.is_form_page)
+            && (state.showUnsure || !item.is_unsure)
         ));
     }
 

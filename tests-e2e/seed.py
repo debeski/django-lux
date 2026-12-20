@@ -100,6 +100,12 @@ def main():
         SocialIdentity.objects.create(
             user=User.objects.get(username=USERNAME), provider='google',
             subject='stranger', email='stranger@example.net')
+        # Signed up with Google, so no password. urls.py answers with the email as subject.
+        signed_up = User.objects.create_user(username='nopass', email='nopass@example.com')
+        signed_up.profile.is_configured = True
+        signed_up.profile.save(update_fields=['is_configured'])
+        SocialIdentity.objects.create(
+            user=signed_up, provider='google', subject='nopass@example.com', email='nopass@example.com')
     if '--every-sign-in' in sys.argv:
         # With --social: every part the sign-in card can show.
         s.auth_config = {**(s.auth_config or {}), 'forgot_password_enabled': True}

@@ -21,8 +21,8 @@ from dlux.updater.runtime import RuntimeStore
 from dlux.updater.service import UpdateService, get_ops_state, queue_ops_run, queue_run
 
 
-def write_resident(root, value=None):
-    status = {"composer_version": "1.11.0"}
+def write_resident(root, value=None, version="1.12.7"):
+    status = {"composer_version": version}
     if value is not None:
         status["update_policy"] = value
     path = Path(root) / "state" / "agent" / "agent-status.json"
@@ -45,7 +45,47 @@ def write_availability(root):
     return store
 
 
+CASES = json.loads(
+    (Path(__file__).resolve().parent / "fixtures" / "update_policy_cases.json").read_text(encoding="utf-8")
+)
+
+
 class PolicyValueTests(SimpleTestCase):
+    def test_every_case_of_the_contract_with_composer(self):
+        for case in CASES["cases"]:
+            with self.subTest(value=case["value"]):
+                self.assertEqual(policy.normalize(case["value"]), (case["policy"], case["valid"]))
+                self.assertEqual(policy.parse(case["value"])[0], frozenset(case["allows"]))
+                self.assertEqual(
+                    policy.needs_path_lists(case["value"]),
+                    case["valid"] and case["legacy"] != case["policy"],
+                )
+
+    def test_web_and_the_resident_pair_allow_only_what_both_allow(self):
+        for case in CASES["intersections"]:
+            for web, resident in ((case["first"], case["second"]), (case["second"], case["first"])):
+                with self.subTest(web=web, resident=resident), \
+                        tempfile.TemporaryDirectory() as root, override_settings(
+                            DLUX_UPDATE_RUNTIME_ROOT=root, DLUX_UPDATE_POLICY=web,
+                        ):
+                    write_resident(root, resident)
+                    self.assertEqual(policy.effective_policy(), case["policy"])
+                    for path in policy.PATHS:
+                        self.assertEqual(policy.allows(path), path in policy.parse(case["policy"])[0], path)
+
+    def test_a_composer_too_old_for_lists_is_named(self):
+        for version, value, too_old in (
+            ("1.11.0", "image", True), ("1.12.0b1", "image,composer", True),
+            ("1.12.0b1", "inline,image,composer", True), ("1.11.0", "inline", False),
+            ("1.12.0b2", "image", False), ("1.12.7", "image", False), ("", "image", False),
+        ):
+            with self.subTest(version=version, value=value), \
+                    tempfile.TemporaryDirectory() as root, override_settings(
+                        DLUX_UPDATE_RUNTIME_ROOT=root, DLUX_UPDATE_POLICY=value,
+                    ):
+                write_resident(root, "none", version=version)
+                self.assertEqual(policy.status()["resident_too_old"], too_old)
+
     def test_empty_means_all_and_unknown_means_none(self):
         self.assertEqual(policy.normalize(""), (policy.ALL, True))
         self.assertEqual(policy.normalize(None), (policy.ALL, True))
@@ -123,6 +163,22 @@ class QueueRefusalTests(TestCase):
         with self.settings("inline"):
             run = queue_run(DluxUpdateRun.ACTION_APPLY, "root")
         self.assertEqual(run.target_version, "1.17.1")
+
+    def test_image_only_allows_the_image_and_refuses_the_rest(self):
+        with self.settings("image"):
+            with self.assertRaisesRegex(UpdaterError, "update policy"):
+                queue_run(DluxUpdateRun.ACTION_APPLY, "root")
+            with self.assertRaisesRegex(UpdaterError, "update policy"):
+                queue_ops_run("agent-update", username="root")
+            self.assertIsNotNone(queue_image_update("root"))
+
+    def test_image_and_composer_refuses_only_the_inline_update(self):
+        with self.settings("image,composer"):
+            operations = {item["name"]: item for item in get_ops_state()["operations"]}
+            self.assertNotIn("update policy", operations["agent-update"]["unavailable_reason"] or "")
+            with self.assertRaisesRegex(UpdaterError, "update policy"):
+                queue_run(DluxUpdateRun.ACTION_APPLY, "root")
+            self.assertIsNotNone(queue_image_update("root"))
 
     def test_none_refuses_the_inline_update_but_not_check_or_rollback(self):
         with self.settings("none"):
@@ -237,6 +293,21 @@ class DoctorTests(SimpleTestCase):
         self.assertIn("enforces none", finding.detail)
         self.assertIn("./start.sh", finding.remedy)
         self.assertNotIn("docker compose", finding.remedy)
+
+    def test_an_image_only_policy_says_what_it_allows(self):
+        finding = self.finding("Composer, Image", "image,composer")
+        self.assertEqual(finding.status, doctor.OK)
+        self.assertIn("Policy image,composer: application image updates and Composer updates only", finding.detail)
+
+    def test_a_composer_too_old_for_lists_names_its_update(self):
+        with tempfile.TemporaryDirectory() as root, override_settings(
+            DLUX_UPDATE_RUNTIME_ROOT=root, DLUX_UPDATE_POLICY="image",
+        ):
+            write_resident(root, "none", version="1.11.2")
+            finding = doctor._check_update_policy(None)
+        self.assertEqual(finding.status, doctor.WARNING)
+        self.assertIn("older than 1.12.0b2", finding.detail)
+        self.assertIn("./start.sh agent update", finding.remedy)
 
     def test_an_unenforced_restriction_warns(self):
         self.assertEqual(self.finding("none", None).status, doctor.WARNING)

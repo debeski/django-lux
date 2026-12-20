@@ -3,6 +3,7 @@
 import io
 import json
 import zipfile
+from collections import Counter
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
@@ -16,6 +17,13 @@ from ._shared import _dlux_version, _log_system_action, get_current_migration_st
 from .config import _is_user_model, get_system_backup_models
 from .chain import resolve_chain_paths, verify_chain_members
 from .crypto import decrypt_dlb_to_tempfile, read_dlb_metadata
+from .keys import (
+    container_key,
+    describe_secrets,
+    is_the_key,
+    missing_container_key,
+    missing_secrets_key,
+)
 from .errors import BackupError
 from .reporters import _format_count, format_size
 
@@ -232,7 +240,71 @@ def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferre
                     _delete_rows(cursor, model, models_to_restore, pks)
 
 
-def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), partial=False, increments=()):
+def check_restore_keys(metadata, *, old_key="", clear_secrets=False):
+    """Refuse a restore that lacks the other server's key, before anything is read or replaced.
+
+    Only a header that names its keys can be judged; an older backup is left to
+    the decryption and to the check inside the restore's transaction.
+    """
+    container, secrets = missing_container_key(metadata), missing_secrets_key(metadata)
+    if old_key:
+        if (container or secrets) and is_the_key(metadata, old_key) is False:
+            raise BackupError(
+                "sysrestore_error_not_that_key",
+                "The key you entered is not the {name} of the server that made this backup",
+                name=container or secrets,
+            )
+        return
+    if container:
+        raise BackupError(
+            "sysrestore_error_other_key",
+            "This backup was made with another {name}. Enter the key of the server that made it",
+            name=container,
+        )
+    if secrets and not clear_secrets:
+        raise BackupError(
+            "sysrestore_error_secrets_key",
+            "The two-factor, mail and sign-in secrets in this backup are locked with another {name}. Enter the key "
+            "of the server that made it, or choose to restore without those secrets",
+            name=secrets,
+        )
+
+
+def _decrypt_member(stream, metadata, *, passphrase, old_key, on_chunk):
+    """``decrypt_dlb_to_tempfile``, telling a damaged file from another key where the header can."""
+    try:
+        return decrypt_dlb_to_tempfile(stream, passphrase=passphrase, old_key=old_key, on_chunk=on_chunk)
+    except BackupError as exc:
+        if exc.key != "sysrestore_error_wrong_key" or not container_key(metadata) or not metadata.get("keys"):
+            raise
+        if missing_container_key(metadata) and not is_the_key(metadata, old_key):
+            raise
+        raise BackupError(
+            "sysrestore_error_damaged",
+            "This backup file is damaged: the key is right, but the contents do not match it",
+        ) from None
+
+
+def _adopt_restored_secrets(models, *, old_key, clear_secrets):
+    """Lock the restored secrets with this deployment's key, inside the restore's transaction."""
+    from ..sealing import adopt_secrets
+
+    result = adopt_secrets(
+        old_keys=(old_key,) if old_key else (),
+        models={model._meta.label_lower for model in models},
+        clear=clear_secrets,
+    )
+    if result["unreadable"] and not clear_secrets:
+        raise BackupError(
+            "sysrestore_error_secrets_locked",
+            "Nothing was restored: no key here opens {secrets}. Enter the key of the server that made the backup, "
+            "or choose to restore without those secrets",
+            secrets=describe_secrets(result["unreadable"]),
+        )
+    return {"moved": len(result["moved"]), "cleared": dict(Counter(result["unreadable"]))}
+
+
+def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), partial=False, increments=(), after_load=None):
     """Replace every restorable model's rows with the backup contents.
 
     Runs inside one transaction with FK checks deferred/disabled, so neither
@@ -244,7 +316,8 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
 
     ``increments`` are the open archives of a chain's later members, applied in
     order after the base inside the same transaction, so a chain restore
-    commits as a whole or not at all.
+    commits as a whole or not at all. ``after_load`` runs inside it too, once
+    every row is in place.
     """
     from ..signals import suspend_dlux_signals
     from ..utils.backup_progress import NullRestoreReporter
@@ -323,6 +396,8 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     obj.save_deferred_fields()
                 if partial:
                     _reconcile_kept_references(models_to_restore)
+                if after_load is not None:
+                    after_load()
                 table_names = [model._meta.db_table for model in models_to_restore]
                 connection.check_constraints(table_names=table_names)
     # Outside the transaction: bring PK sequences in line with the restored ids.
@@ -411,8 +486,14 @@ def fail_lost_system_restore(restore_pk):
     return True
 
 
-def run_system_restore(restore_pk, passphrase=None):
-    """Task-or-inline runner that fully replaces system data from an .dlb file."""
+def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets=False):
+    """Task-or-inline runner that fully replaces system data from an .dlb file.
+
+    ``old_key`` is the key of the server that made the backup, used for this run
+    only. ``clear_secrets`` restores without the secrets no key opens; without
+    it such a backup is refused and nothing changes.
+    """
+    old_key = str(old_key or "").strip()
     SystemRestore = apps.get_model("dlux", "SystemRestore")
     restore = SystemRestore.objects.filter(pk=restore_pk).first()
     if restore is None or restore.status != SystemRestore.STATUS_PENDING:
@@ -434,6 +515,7 @@ def run_system_restore(restore_pk, passphrase=None):
         )
         with default_storage.open(restore.backup_file_path, "rb") as fh:
             target_meta = read_dlb_metadata(fh)
+        check_restore_keys(target_meta, old_key=old_key, clear_secrets=clear_secrets)
         member_paths = resolve_chain_paths(restore.backup_file_path, target_meta)
         sizes = []
         for path in member_paths:
@@ -460,8 +542,8 @@ def run_system_restore(restore_pk, passphrase=None):
         try:
             for path, size in zip(member_paths, sizes):
                 with default_storage.open(path, "rb") as fh:
-                    metadata, zip_tmp = decrypt_dlb_to_tempfile(
-                        fh, passphrase=passphrase, on_chunk=_on_decrypt,
+                    metadata, zip_tmp = _decrypt_member(
+                        fh, read_dlb_metadata(fh), passphrase=passphrase, old_key=old_key, on_chunk=_on_decrypt,
                     )
                 temps.append(zip_tmp)
                 headers.append(metadata)
@@ -495,10 +577,16 @@ def run_system_restore(restore_pk, passphrase=None):
             # From here until the restore ends, its transaction holds locks most
             # pages wait on: those requests get a 503 instead of hanging.
             reporter.close_site()
+            def adopt():
+                report["secrets"] = _adopt_restored_secrets(
+                    models_to_restore, old_key=old_key, clear_secrets=clear_secrets,
+                )
+
             counts = _wipe_and_load(
                 archives[0], models_to_restore, reporter,
                 partial=not base_manifest.get("system_data_included", True),
                 increments=archives[1:],
+                after_load=adopt,
             )
             files_restored, files_failed = 0, 0
             width = 22 / len(archives)
@@ -528,7 +616,9 @@ def run_system_restore(restore_pk, passphrase=None):
         # singleton, sidebar caches, and content-type caches.
         from django.contrib.contenttypes.models import ContentType
         from django.core.cache import cache
+        from ..cache_sessions import clear_session_rows
         ContentType.objects.clear_cache()
+        clear_session_rows()
         cache.clear()
         restore.report = report
         restore.status = SystemRestore.STATUS_COMPLETED
@@ -541,6 +631,8 @@ def run_system_restore(restore_pk, passphrase=None):
             "files": report.get("restored_files"),
             "backup_created_at": target_meta.get("created_at"),
             "chain_members": report.get("chain_members", 1),
+            "other_server_key": bool(old_key),
+            "secrets_cleared": sum((report.get("secrets") or {}).get("cleared", {}).values()),
         })
         finish_restore_progress(restore, success=True)
     except Exception as exc:

@@ -15,6 +15,7 @@
 // Key derivation, from the cleartext "encryption" block:
 //
 //	key_source == "passphrase"      -> seed = the user-supplied passphrase
+//	key_source == "dlux-key"        -> seed = the project DLUX_KEY
 //	key_source == "django-secret-key" (default) -> seed = the project SECRET_KEY
 //	then digest = PBKDF2-HMAC-SHA256(seed, salt, iterations, 32 bytes)
 //

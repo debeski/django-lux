@@ -31,7 +31,8 @@ tags and helpers are in the [Reference](reference.md).
   approval, by password and link or by a passwordless emailed code, with consent
   recorded on every path. See [Registration](registration.md).
 - **Sign in with Google and Apple** for public users, linked by verified email, with
-  the code exchange through the Composer relay. See
+  the code exchange through the Composer relay. Its secrets can come from the server's
+  environment. People connect and disconnect theirs on the profile. See
   [Sign in with Google and Apple](social-signin.md).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
@@ -104,8 +105,12 @@ tags and helpers are in the [Reference](reference.md).
   checks, backup before update, health-gated activation and rollback, run by
   Composer. See [Inline Updater](inline-updater.md) and
   [Composer Agent](composer-agent.md).
-- **Deployment update policy:** `DLUX_UPDATE_POLICY` allows every update, DjangoLux
-  inline updates only, or none; DjangoLux and the resident Composer both refuse the rest.
+- **Deployment key:** `DLUX_KEY` locks every stored secret and the server-key backups, so
+  `SECRET_KEY` can change without losing them. See
+  [Deployment Configuration](deployment-configuration.md#the-deployment-key).
+- **Deployment update policy:** `DLUX_UPDATE_POLICY` allows every update, none, or only the
+  named paths (DjangoLux inline, application image, Composer); DjangoLux and the resident
+  Composer both refuse the rest.
   See [Inline Updater](inline-updater.md#which-updates-a-deployment-allows).
 - **Operations panel:** deployment checks and repairs, service restarts and logs as
   audited Composer operations. See [Operations](operations.md).

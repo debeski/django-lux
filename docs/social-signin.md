@@ -39,6 +39,47 @@ from the request, so people must reach the site on the registered address.
 | Google | Client ID, client secret | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application) |
 | Apple | Services ID, Team ID, Key ID, private key (`.p8`) | Apple Developer → Identifiers (a Services ID with Sign in with Apple and the return URL above) and Keys (a Sign in with Apple key) |
 
+### From the server's environment
+
+The same values can come from `.secrets/.env` instead, so that no secret is typed on a
+page or kept in the database:
+
+| Variable | Value |
+| --- | --- |
+| `DLUX_SIGNIN_GOOGLE_CLIENT_ID` | Google client ID |
+| `DLUX_SIGNIN_GOOGLE_CLIENT_SECRET` | Google client secret |
+| `DLUX_SIGNIN_APPLE_CLIENT_ID` | Apple Services ID |
+| `DLUX_SIGNIN_APPLE_TEAM_ID` | Apple Team ID |
+| `DLUX_SIGNIN_APPLE_KEY_ID` | Apple Key ID |
+| `DLUX_SIGNIN_APPLE_KEY_FILE` | Path of the `.p8` key file inside `web` and `worker` |
+
+- A value set here wins over System Settings, one by one. Its field is then read-only and
+  names the variable; what was stored before stays stored, unused, and applies again when
+  the variable is removed. An empty variable counts as unset.
+- The switches stay in System Settings: the environment never shows a button by itself.
+- None of it is written to the database, so no export or backup contains it. A backup
+  restored on another server needs the variables there.
+- A value that is not valid, or a key file that cannot be read, keeps that sign-in off. It
+  never falls back to the stored value. The settings section and the doctor
+  (`security.social_signin`) name the variable.
+
+Apple's key is a file. Save it as `.secrets/signin-apple.p8`, uncomment its line under
+`volumes:` in both `web` and `worker` in `compose.yml`, and point the variable at it:
+
+```yaml
+    volumes:
+      - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
+```
+
+```text
+DLUX_SIGNIN_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8
+```
+
+Then run `./start.sh`. The app's user must be able to read the file: an app that does not
+run as root needs `chgrp 0` and `chmod 640` on it. Save the file before starting, because
+Docker makes a folder in the place of a missing one. On an existing stack,
+`./start.sh check --fix` (Composer 1.13.0 or later) adds the missing lines to `compose.yml`.
+
 DjangoLux makes Apple's client secret itself: a JWT signed with the `.p8` key
 (ES256), valid for five minutes, made fresh for each exchange.
 
@@ -105,6 +146,7 @@ minutes.
 | The account | Result |
 | --- | --- |
 | Already linked (same provider and `sub`) | Signs in, whatever the email is now. |
+| [Disconnected](#connected-accounts) before | Refused until it is connected again on a profile. |
 | Not linked, verified email matches one ordinary account | Linked to it, then signs in. The account keeps its password. |
 | Email matches a staff or superuser account | Refused: those accounts sign in with their password. Nothing is linked. |
 | Email matches more than one account | Refused. |
@@ -127,22 +169,56 @@ sign in.
 Linked accounts are `SocialIdentity` rows (provider, `sub`, the email at linking,
 whether it was an Apple relay address, last use).
 
-A user who changes their password on the profile chooses whether to disconnect these
-accounts (`disconnect_providers`). The choice appears only while one is connected,
-lists each with its email, and starts ticked when an email is not the account's own,
+## Connected accounts
+
+The profile lists the Google and Apple accounts that sign in to the account, each with
+its email, since when, and when it was last used. Anybody can connect their own there,
+staff and superusers included, once Google or Apple sign-in is switched on. A provider that
+was switched off later still shows and can be disconnected. The user's details in the user
+manager show the same list, and a superuser can disconnect one there with their own
+password.
+
+| Action | What it asks for |
+| --- | --- |
+| Connect | The current password, a fresh two-factor code when two-factor is on (a trusted device does not skip it), then the provider's own sign-in. |
+| Disconnect | The same password and code. When the account would have no way in left, a new password too. |
+
+Another way in is a password, another connected account whose provider is available, or the
+[emailed-code sign-in](registration.md) while it is open to that account. One account of
+each provider can be connected, and an account that belongs to somebody else is refused.
+
+**A disconnected account stays disconnected.** It is remembered (`RemovedSocialIdentity`),
+so neither its email nor a new sign-up lets it in, until somebody connects it on a profile.
+
+**A new password ends them all.** A user who changes their password on the profile chooses
+(`disconnect_providers`); the choice starts ticked when an email is not the account's own,
 because that one may belong to somebody else. A password set any other way (by an
 administrator, through the emailed reset or with `manage.py changepassword`) always
-removes the links, so a link that somebody else made does not outlive it. The next
-sign-in with the same email links an ordinary account again. An Apple account behind a
-relay address is never offered or removed: its link exists only on the account it
-created, and no address could match it again. After a break-in, put the account's email
-right first and change the password second.
+disconnects. An account with the user's own email signs in again as before; any other one,
+an Apple private address included, has to be connected again.
+
+**Becoming staff ends them too**, because they were connected while the account had no
+power. Staff connect their own again on the profile. An account without a password cannot
+become staff until one is set.
+
+**Accounts without a password** cannot type one, so they confirm on their own page
+(`/accounts/confirm/`) with an emailed code or a fresh sign-in at a connected provider. That
+lasts ten minutes and covers their own profile: connecting, disconnecting, ending a
+session, trusting a device, turning two-factor off and new backup codes. It never replaces
+the password that administration asks for.
+
+Connecting, disconnecting and a changed email are written to the activity log and told to
+the owner in-app, and by email when the site can send mail. A changed email is told to the
+old address as well.
+
+After a break-in, put the account's email right first and change the password second.
 
 ## Troubleshooting
 
 | What the user sees | Likely cause |
 | --- | --- |
-| No button | Provider switched off, a field missing, or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
-| "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (a changed `SECRET_KEY`): re-enter it. |
+| No button | Provider switched off, a field missing, a variable on the server that is not valid (`python manage.py dlux_doctor --group security`), or the agent does not offer the operations: `python manage.py dlux_relay signin.google.token`. |
+| "This sign-in option is not available right now." | The relay or the worker did not answer, or the stored secret cannot be read (its [key](deployment-configuration.md#the-deployment-key) changed): re-enter it. |
+| "This account was disconnected here." | It was disconnected, or a new password ended it. Sign in another way and connect it on the profile. |
 | "This sign-in link is no longer valid." | The callback came from another browser, took over ten minutes, or was replayed. |
 | Provider error page before coming back | The redirect URI registered with the provider does not match the site's address exactly. |

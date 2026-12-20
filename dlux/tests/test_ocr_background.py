@@ -130,6 +130,23 @@ class BackgroundOCRTests(OCRTestCase):
         self.due()
         self.assertEqual(self.tick()['queued'], 0)
 
+    def test_every_model_selected_is_stored_as_all(self):
+        from dlux.forms.ocr import apply_ocr
+        from dlux.forms.system_settings import SystemSettingsForm
+
+        # A full list, as an older save stored it.
+        configure(automatic_models=[Paper._meta.label_lower])
+        record = SystemSettings.load()
+        form = SystemSettingsForm(instance=record)
+        offered = [key for key, _ in form.fields['ocr_automatic_models'].choices]
+        form.cleaned_data = {'ocr_enabled': True, 'ocr_automatic_models': offered}
+        apply_ocr(form, record)
+        self.assertIsNone(record.extra_config['ocr']['automatic_models'])
+
+        # A model registered after the save is read too.
+        later = type('Later', (), {'_meta': type('Meta', (), {'label_lower': 'app.later'})})
+        self.assertTrue(ocr.automatic_model_allowed(later, ocr.normalize_ocr_config(record.extra_config['ocr'])))
+
     def test_settings_defaults_selection_and_saved_controls(self):
         from dlux.forms.ocr import apply_ocr
         from dlux.forms.system_settings import SystemSettingsForm

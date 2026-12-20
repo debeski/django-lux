@@ -60,7 +60,7 @@ class GeneratedProjectFileTests(unittest.TestCase):
         extras = re.match(r"django-lux\[([^\]]+)\]==", line).group(1).split(",")
         self.assertIn("pdf", extras)
         self.assertIn("ocr", extras)
-        self.assertIn("updater", extras)
+        self.assertNotIn("updater", extras)
 
     def test_gunicorn_control_socket_is_disabled_and_gunicorn_pinned(self):
         # R2-107: gunicorn 27 opens a control socket under $HOME (/ as uid 10001).

@@ -8,11 +8,11 @@ from ..resilient_cache import safe_get, safe_set
 from .cache import SIDEBAR_CACHE_TIMEOUT, _sidebar_render_cache_key
 from .inference import _humanize, _normalize_permissions, _pick_sidebar_label
 from .merge import merge_sidebar_entries
-from .routes import _is_api_navigation_route, discover_sidebar_catalog
+from .routes import _is_api_navigation_route, discover_sidebar_catalog, unlisted_route_names
 from .sanitize import sanitize_sidebar_config
 
 
-def _user_has_sidebar_permission(user, permissions, permissions_explicitly_set=False):
+def _user_has_sidebar_permission(user, permissions, permissions_explicitly_set=False, all_needed=False):
     from ..utils import user_has_any_permission_tokens
 
     # Superusers can see all sidebar items
@@ -24,7 +24,15 @@ def _user_has_sidebar_permission(user, permissions, permissions_explicitly_set=F
         return False
     
     # Check permissions strictly - user must have the permission
-    return user_has_any_permission_tokens(user, _normalize_permissions(permissions), default_visible_to_all=False)
+    permissions = _normalize_permissions(permissions)
+    if all_needed:
+        return all(user_has_any_permission_tokens(user, [permission]) for permission in permissions)
+    return user_has_any_permission_tokens(user, permissions, default_visible_to_all=False)
+
+
+def _user_sees_entry(user, entry):
+    return _user_has_sidebar_permission(
+        user, entry.get('permissions'), entry.get('permissions_explicit', False), entry.get('permissions_all', False))
 
 
 def _is_active_path(request_path, url):
@@ -131,6 +139,11 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
 
     open_accordions = set(open_accordions or [])
 
+    def resolve(entry, catalog):
+        if (entry.get('url_name') or entry.get('id')) in unlisted:
+            return None
+        return _resolve_sidebar_item(entry, catalog, lang_code)
+
     def render_sidebar_entries(raw_entries, catalog):
         if not isinstance(raw_entries, list):
             return []
@@ -144,8 +157,8 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
             if kind == 'group':
                 items = []
                 for raw_item in entry.get('items', []):
-                    resolved_item = _resolve_sidebar_item(raw_item, catalog, lang_code)
-                    if resolved_item and _user_has_sidebar_permission(user, resolved_item.get('permissions'), resolved_item.get('permissions_explicit', False)):
+                    resolved_item = resolve(raw_item, catalog)
+                    if resolved_item and _user_sees_entry(user, resolved_item):
                         items.append(resolved_item)
                 if items:
                     group_id = entry.get('id') or f"group-{len(render_entries) + 1}"
@@ -166,8 +179,8 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
                     })
                 continue
 
-            resolved = _resolve_sidebar_item(entry, catalog, lang_code)
-            if resolved and _user_has_sidebar_permission(user, resolved.get('permissions'), resolved.get('permissions_explicit', False)):
+            resolved = resolve(entry, catalog)
+            if resolved and _user_sees_entry(user, resolved):
                 render_entries.append(resolved)
         return render_entries
 
@@ -175,6 +188,7 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
     cached_navigation = safe_get(render_cache_key, cache=cache)
     if cached_navigation is None:
         catalog = {entry['id']: entry for entry in discover_sidebar_catalog(lang_code=lang_code, include_system_items=True)}
+        unlisted = unlisted_route_names()
         render_entries = render_sidebar_entries(sidebar.get('entries', []) if isinstance(sidebar, dict) else [], catalog)
         fallback_used = False
         if override_sidebar and override_sidebar.get('entries') and not render_entries and base_sidebar.get('entries'):
@@ -224,10 +238,14 @@ def _resolve_sidebar_item(entry, catalog, lang_code=None):
         merged = dict(discovered)
         # Preserve permissions_explicit from catalog (don't let sidebar override it)
         catalog_permissions_explicit = discovered.get('permissions_explicit', False)
+        # What the view enforces beats the copy a saved menu keeps, which may be a guess.
+        kept = {'label', 'group_label', 'permissions_explicit', 'permissions_all'}
+        if catalog_permissions_explicit:
+            kept |= {'permissions', 'permission'}
         merged.update({
             k: v
             for k, v in item.items()
-            if k not in {'label', 'group_label', 'permissions_explicit'}
+            if k not in kept
             and v not in [None, '', [], {}]
         })
         merged['permissions_explicit'] = catalog_permissions_explicit

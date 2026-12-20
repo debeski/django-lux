@@ -4,7 +4,7 @@ from django.apps import apps
 from django.urls import NoReverseMatch, reverse
 from ..system.constants import DISCOVERY_PROFILE_LANDING
 
-from .render import _user_has_sidebar_permission
+from .render import _user_sees_entry
 from .routes import discover_routes_for
 
 
@@ -96,7 +96,7 @@ def build_user_home_url_options(user, lang_code=None):
         url_name = entry.get('url_name')
         if not url_name:
             continue
-        if not _user_has_sidebar_permission(user, entry.get('permissions'), entry.get('permissions_explicit', False)):
+        if not _user_sees_entry(user, entry):
             continue
         try:
             resolved = reverse(url_name)

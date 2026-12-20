@@ -161,6 +161,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(len(env_keys), len(set(env_keys)))
             expected_env_keys = {
                 "DJANGO_SECRET_KEY",
+                "DLUX_KEY",
                 "WEB_IMAGE",
                 "POSTGRES_USER",
                 "POSTGRES_PASSWORD",
@@ -184,6 +185,12 @@ class ScaffoldTests(unittest.TestCase):
                 "SMTP_RELAY_PASSWORD",
                 "SMTP_RELAY_TLS_VERIFY",
                 "SMTP_RELAY_CA_FILE",
+                "DLUX_SIGNIN_GOOGLE_CLIENT_ID",
+                "DLUX_SIGNIN_GOOGLE_CLIENT_SECRET",
+                "DLUX_SIGNIN_APPLE_CLIENT_ID",
+                "DLUX_SIGNIN_APPLE_TEAM_ID",
+                "DLUX_SIGNIN_APPLE_KEY_ID",
+                "DLUX_SIGNIN_APPLE_KEY_FILE",
             }
             self.assertEqual(set(env_keys), expected_env_keys)
             self.assertIn("autorun.ini", gitignore_contents)
@@ -350,7 +357,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertNotIn("/usr/share/caddy/maintenance", caddy_contents)
             self.assertNotIn("maintenance.html:", compose_contents)
             self.assertNotIn("celery", requirements_contents)
-            self.assertIn(f"django-lux[updater,ocr,pdf]=={__version__}", requirements_contents)
+            self.assertIn(f"django-lux[ocr,pdf]=={__version__}", requirements_contents)
             self.assertIn("django-cors-headers", requirements_contents)
             self.assertIn("django-csp", requirements_contents)
             self.assertIn("django-health-check==3.20.0", requirements_contents)

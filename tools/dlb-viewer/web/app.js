@@ -282,6 +282,7 @@ function renderUnlockMeta() {
   const enc = META.encryption || {};
   const passphrase = enc.key_source === "passphrase";
   const plain = enc.scheme === "none";
+  const serverKey = enc.key_source === "dlux-key" ? "DLUX_KEY" : "SECRET_KEY";
   const dl = $("#unlock-meta");
   dl.innerHTML = "";
   const add = (k, v) => { dl.append(el("dt", { text: k }), el("dd", {}, v)); };
@@ -296,13 +297,13 @@ function renderUnlockMeta() {
   if (META.system_data_included === false) add("Contents", el("span", { class: "badge", text: "portable (project data only)" }));
   add("Protection", el("span", {
     class: "badge " + (passphrase || plain ? "warn" : ""),
-    text: plain ? "not encrypted" : passphrase ? "passphrase" : "project SECRET_KEY",
+    text: plain ? "not encrypted" : passphrase ? "passphrase" : `project ${serverKey}`,
   }));
 
-  $("#password-label").textContent = passphrase ? "Backup passphrase" : "Project SECRET_KEY";
+  $("#password-label").textContent = passphrase ? "Backup passphrase" : `Project ${serverKey}`;
   $("#password-hint").textContent = passphrase
     ? "This backup was protected with a one-off passphrase chosen when it was exported."
-    : "This backup is tied to the originating project's Django SECRET_KEY. Paste that key here.";
+    : `This backup is tied to the originating project's ${serverKey}. Paste that key here.`;
   $("#unlock-error").hidden = true;
   $("#password-input").value = "";
   setTimeout(() => $("#password-input").focus(), 0);

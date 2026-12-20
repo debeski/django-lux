@@ -64,6 +64,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const emailConfirmBtn = document.getElementById('email2faConfirmBtn');
+    document.getElementById('email2faAddressInput')?.addEventListener('input', syncEmail2FAPassword);
     if (emailConfirmBtn) {
         emailConfirmBtn.addEventListener('click', submitEmail2FAAddress);
     }
@@ -116,6 +117,16 @@ document.addEventListener('DOMContentLoaded', function() {
         window.bootstrap.Modal.getOrCreateInstance(resetPasswordModal).show();
     }
 });
+
+// Another address becomes the account's email, so it needs the current password.
+function syncEmail2FAPassword() {
+    const row = document.getElementById('email2faPasswordRow');
+    if (!row || !pendingEmailSetup) return false;
+    const typed = document.getElementById('email2faAddressInput').value.trim().toLowerCase();
+    const needed = typed !== (pendingEmailSetup.btn.dataset.email || '').trim().toLowerCase();
+    row.classList.toggle('d-none', !needed);
+    return needed;
+}
 
 function initiate2FASetup(btn) {
     const method = btn.dataset.method;
@@ -178,6 +189,7 @@ function initiate2FASetup(btn) {
         if (emailInput) {
             emailInput.value = btn.dataset.email || '';
         }
+        syncEmail2FAPassword();
         if (setupForm) setupForm.classList.add('d-none');
         if (qrContainer) qrContainer.classList.add('d-none');
         if (confirmSection) confirmSection.classList.remove('d-none');
@@ -226,6 +238,9 @@ function resetOTPSetupModal(form) {
 
     const emailInput = document.getElementById('email2faAddressInput');
     if (emailInput) emailInput.value = '';
+
+    const passwordInput = document.getElementById('email2faPasswordInput');
+    if (passwordInput) passwordInput.value = '';
 
     const emailConfirm = document.getElementById('email2faConfirm');
     if (emailConfirm) emailConfirm.classList.add('d-none');
@@ -286,6 +301,9 @@ function submitEmail2FAAddress() {
     const body = new URLSearchParams();
     body.set('method', 'email');
     body.set('email', email);
+    if (syncEmail2FAPassword()) {
+        body.set('current_password', document.getElementById('email2faPasswordInput').value);
+    }
 
     fetch(state.url, {
         method: 'POST',
@@ -447,6 +465,14 @@ function showConfirmation(message, onConfirm) {
     // Accepts the legacy (message, onConfirm) signature and the config object.
     const config = (typeof message === 'object' && message !== null) ? message : { message: message, onConfirm: onConfirm };
     if (typeof window.dluxConfirmPassword !== 'function') { return; }
+    // An account without a password confirms itself on a page of its own first,
+    // and then has nothing to type here for a while.
+    const account = document.querySelector('[data-dlux-identity]')?.dataset || {};
+    if (config.requirePassword && account.dluxIdentity === 'needed') {
+        window.location.assign(account.dluxConfirmUrl);
+        return;
+    }
+    if (account.dluxIdentity === 'confirmed') { config.requirePassword = false; }
     return window.dluxConfirmPassword({
         title: config.title,
         description: config.description != null ? config.description : config.message,

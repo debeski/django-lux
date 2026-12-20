@@ -76,6 +76,7 @@ reads that and labels the prompt accordingly:
 | ---------------------- | ---------------------------------------------------------- |
 | `passphrase`           | The one-off **passphrase** chosen when the backup was made |
 | `django-secret-key`    | The originating project's Django **`SECRET_KEY`**          |
+| `dlux-key`             | The originating project's **`DLUX_KEY`**                   |
 | `none`                 | Nothing — an unencrypted backup opens straight away        |
 
 A *portable* backup (made with "Include system data" off) carries project data

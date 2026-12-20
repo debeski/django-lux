@@ -3,7 +3,12 @@
 Stored in ``SystemSettings.extra_config['signin']`` and edited in the Access &
 Security step. Secrets are kept encrypted (``dlux.auth.social``) and never leave
 through an export: ``portable_signin_config`` drops them.
+
+The server's environment wins over what is stored, value by value (``ENVIRONMENT``).
+It is read where sign-in runs (``with_environment``) and never written to the
+settings, so no export, backup or settings page carries it.
 """
+import os
 import re
 
 PROVIDERS = ('google', 'apple')
@@ -12,6 +17,27 @@ SECRET_KEYS = {'google': 'encrypted_client_secret', 'apple': 'encrypted_private_
 CLIENT_ID_RE = re.compile(r'^[A-Za-z0-9._-]{1,200}$')
 APPLE_TEAM_ID_RE = re.compile(r'^[A-Z0-9]{10}$')
 APPLE_KEY_ID_RE = re.compile(r'^[A-Z0-9]{10}$')
+
+ID_PATTERNS = {
+    'google': {'client_id': CLIENT_ID_RE},
+    'apple': {'client_id': CLIENT_ID_RE, 'team_id': APPLE_TEAM_ID_RE, 'key_id': APPLE_KEY_ID_RE},
+}
+
+# The Apple key is multi-line, so its variable names a file instead of holding it.
+ENVIRONMENT = {
+    'google': {
+        'client_id': 'DLUX_SIGNIN_GOOGLE_CLIENT_ID',
+        'client_secret': 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET',
+    },
+    'apple': {
+        'client_id': 'DLUX_SIGNIN_APPLE_CLIENT_ID',
+        'team_id': 'DLUX_SIGNIN_APPLE_TEAM_ID',
+        'key_id': 'DLUX_SIGNIN_APPLE_KEY_ID',
+        'private_key': 'DLUX_SIGNIN_APPLE_KEY_FILE',
+    },
+}
+SECRET_VALUES = {'google': 'client_secret', 'apple': 'private_key'}
+MAX_SECRET_CHARS = 4096
 
 
 def default_signin_config():
@@ -47,6 +73,45 @@ def normalize_signin_config(value):
         key = SECRET_KEYS[provider]
         if isinstance(source.get(key), str):
             result[provider][key] = source[key][:8192]
+    return result
+
+
+def _environment_value(provider, name):
+    return str(os.getenv(ENVIRONMENT[provider][name]) or '').strip()
+
+
+def environment_names(provider):
+    """``{value: variable}`` for the values of ``provider`` the server's environment sets."""
+    return {name: variable for name, variable in ENVIRONMENT[provider].items() if _environment_value(provider, name)}
+
+
+def environment_secret(provider):
+    """The provider's secret from the environment; ``''`` when unset, or its file cannot be read."""
+    value = _environment_value(provider, SECRET_VALUES[provider])
+    if provider != 'apple' or not value:
+        return value[:MAX_SECRET_CHARS]
+    try:
+        with open(value, encoding='ascii') as handle:
+            return handle.read(MAX_SECRET_CHARS).strip()
+    except (OSError, ValueError):
+        return ''
+
+
+def with_environment(config):
+    """
+    ``config`` as sign-in uses it: a value the environment sets replaces the stored
+    one, also when it is not valid, so a typing mistake never falls back to an older
+    value. ``secret_from_environment`` marks a secret to read with ``environment_secret``.
+    """
+    result = normalize_signin_config(config)
+    for provider in PROVIDERS:
+        names = environment_names(provider)
+        for name, pattern in ID_PATTERNS[provider].items():
+            if name in names:
+                result[provider][name] = _text(_environment_value(provider, name), pattern)
+        if SECRET_VALUES[provider] in names:
+            result[provider][SECRET_KEYS[provider]] = ''
+            result[provider]['secret_from_environment'] = True
     return result
 
 

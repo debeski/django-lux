@@ -57,8 +57,6 @@ package and should retain their upstream license notices.
   https://github.com/lincolnloop/python-qrcode/blob/main/LICENSE
 - Pillow - HPND (Pillow License)
   https://github.com/python-pillow/Pillow/blob/main/LICENSE
-- Babel - BSD-3-Clause License
-  https://github.com/python-babel/babel/blob/master/LICENSE
 - cryptography - Apache-2.0 OR BSD-3-Clause
   https://github.com/pyca/cryptography/blob/main/LICENSE
 - openpyxl - MIT License

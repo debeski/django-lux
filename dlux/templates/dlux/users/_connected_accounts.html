@@ -1,0 +1,39 @@
+{# Google and Apple accounts on the profile: what signs in to the account, and what can be connected. #}
+<div class="profile-session-list" data-dlux-connected-accounts>
+    {% for link in links %}
+    <div class="profile-session-row">
+        <div class="profile-session-icon"><i class="bi bi-{{ link.provider }}" aria-hidden="true"></i></div>
+        <div class="profile-session-main">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <strong>{{ link.name }}</strong>
+                {% if link.email %}<bdi dir="ltr" class="text-break">{{ link.email }}</bdi>{% endif %}
+                {% if link.private_email %}<span class="badge bg-light text-dark border">{{ DLUX_STRINGS.connected_private_email }}</span>
+                {% elif link.other_email %}<span class="dlux-warning-text small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ DLUX_STRINGS.provider_other_email }}</span>{% endif %}
+            </div>
+            <div class="profile-session-meta">
+                <span><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.connected_since }} {{ link.created_at|date:"Y-m-d" }}</span>
+                {% if link.last_used_at %}<span><i class="bi bi-clock me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.connected_last_used }} {{ link.last_used_at|date:"Y-m-d H:i" }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="profile-session-action">
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" data-dynamic-modal="{% url 'disconnect_account' link.pk %}" data-modal-title="{{ DLUX_STRINGS.account_disconnect }}">
+                <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.account_disconnect }}
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+    {% for item in can_connect %}
+    <div class="profile-session-row">
+        <div class="profile-session-icon"><i class="bi bi-{{ item.provider }}" aria-hidden="true"></i></div>
+        <div class="profile-session-main">
+            <strong>{{ item.name }}</strong>
+            <div class="profile-session-meta">{{ DLUX_STRINGS.connected_none }}</div>
+        </div>
+        <div class="profile-session-action">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-dynamic-modal="{% url 'connect_account' item.provider %}" data-modal-title="{{ DLUX_STRINGS.account_connect }}">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.account_connect }}
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+</div>

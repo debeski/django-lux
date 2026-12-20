@@ -1,6 +1,7 @@
 from django.contrib.auth import update_session_auth_hash
 from django.http import JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from .notifications import notify
 from .translations import get_strings
@@ -32,9 +33,14 @@ def keep_session_after_rehash(request, user, previous_hash):
         update_session_auth_hash(request, user)
 
 
-def require_current_password(request, redirect_name='user_profile', field_name='current_password'):
+def require_current_password(request, redirect_name='user_profile', field_name='current_password',
+                             allow_confirmed=False):
     """
     Enforce current-password confirmation for a POST action.
+
+    ``allow_confirmed`` lets an account that has no password through once it has
+    confirmed itself another way (``dlux.auth.identity_check``). It is for a
+    person's own sign-in settings, never for administration.
 
     Usage:
         if failure_response := require_current_password(request):
@@ -43,6 +49,18 @@ def require_current_password(request, redirect_name='user_profile', field_name='
     current_password = str(request.POST.get(field_name) or '')
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
     s = get_strings()
+
+    if allow_confirmed and not request.user.has_usable_password():
+        from .auth.identity_check import recently_confirmed
+
+        if recently_confirmed(request):
+            return None
+        message = s.get('identity_confirm_needed', 'Confirm that it is you first.')
+        if is_ajax:
+            return JsonResponse({
+                'status': 'error', 'message': message, 'confirm_url': reverse('confirm_identity'),
+            }, status=400)
+        return redirect('confirm_identity')
 
     if not current_password:
         message = s.get('current_password_required', 'Please enter your current password.')

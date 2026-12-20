@@ -7,7 +7,6 @@ from django.conf import settings
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
-from django.contrib.sessions.models import Session
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -26,7 +25,12 @@ from ..auth.trust import (
     terminate_other_user_sessions,
     trusted_device_for_session,
 )
-from ..auth.session_history import flag_sessions_revoked, hash_session_key, mark_presence_sessions_ended
+from ..auth.session_history import (
+    flag_sessions_revoked,
+    hash_session_key,
+    indexed_session_rows,
+    mark_presence_sessions_ended,
+)
 from ..reports import (
     exclude_log_noise,
     filter_report_eligible_activity,
@@ -44,6 +48,8 @@ from ..utils import (
     resolve_user_theme_preference,
 )
 from ..translations import get_strings
+from ..auth.identity_check import confirmation_state
+from .connections import connected_accounts_context
 from .twofa import get_2fa_config
 
 logger = logging.getLogger('dlux')
@@ -149,7 +155,7 @@ def _profile_sessions_for_user(user, current_session_key=None, current_session_d
     }
     database_expiry = {
         session.session_key: session.expire_date
-        for session in Session.objects.filter(expire_date__gt=now).order_by('-expire_date')
+        for session in indexed_session_rows().order_by('-expire_date')
     }
     candidate_keys = list(database_expiry)
     candidate_keys.extend(key for key in open_presence_keys if key not in database_expiry)
@@ -427,6 +433,8 @@ def user_profile(request):
             dict(request.session.items()),
             request.session.get_expiry_date(),
         ),
+        'connected_accounts': connected_accounts_context(user),
+        'identity_state': confirmation_state(request),
     }
 
     return render(request, 'dlux/users/profile.html', context)
@@ -435,7 +443,7 @@ def user_profile(request):
 @login_required
 @require_POST
 def revoke_profile_session(request, session_key):
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -517,7 +525,7 @@ def revoke_profile_session(request, session_key):
 @login_required
 @require_POST
 def trust_current_device(request):
-    if failure_response := require_current_password(request):
+    if failure_response := require_current_password(request, allow_confirmed=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
