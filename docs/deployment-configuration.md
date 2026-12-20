@@ -471,8 +471,12 @@ documentation, but they are not accepted deployment settings:
 
 ## File permissions
 
-A DjangoLux image can run as a fixed non-root user: uid `10001` with primary
-group `0` (`USER 10001:0` in the Dockerfile). Data a root image wrote is
+The generated image runs as a fixed non-root user: uid `10001` with primary
+group `0` (`USER 10001:0` in the Dockerfile). The development override runs `web`
+and `worker` as root, because `makemigrations` and others write into the mounted
+source tree. A project from an older scaffold moves by adding the two lines below to
+its `Dockerfile` and its image is then deployed as usual: `./start.sh` gives the app
+access to the existing data first. Data a root image wrote is
 `root:root`, with directories at `0755` and files at `0644`. That user can read
 it but cannot create, delete or rename anything in it, so it reaches the data
 through group `0`. Only modes change: owners stay root, and a root image keeps
@@ -492,10 +496,9 @@ The app and composer-agent share the runtime volume. composer-agent runs as uid
 at `0664` there and reach each other's entries through group `0`. The generated
 entrypoint sets `umask 0002`.
 
-**Preparing the image.** A project that sets `USER 10001:0` in its own
-`Dockerfile` creates every mount point the app containers use, group `0` and
-group-writable, before that line. The generated `Dockerfile` carries the same
-`RUN`, which changes nothing for a root image:
+**Preparing the image.** The `Dockerfile` creates every mount point the app
+containers use, group `0` and group-writable, before `USER 10001:0`. An image without
+the `USER` line runs as root, and the `RUN` changes nothing for it:
 
 ```dockerfile
 RUN mkdir -p /app/imports /app/logs /app/media /app/staticfiles /opt/dlux-runtime \

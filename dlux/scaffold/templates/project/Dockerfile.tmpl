@@ -65,5 +65,11 @@ RUN mkdir -p /app/imports /app/logs /app/media /app/staticfiles /opt/dlux-runtim
 # Make entrypoint script executable
 RUN chmod +x /app/entrypoint.sh
 
+# Run as DjangoLux's fixed non-root user: uid 10001, primary group 0. It reaches the
+# data on the mounts through group 0; Composer grants that access before every start
+# (`./start.sh check` reports it as app-permissions). A derived image that installs
+# packages switches to `USER root` first and back afterwards.
+USER 10001:0
+
 # Entrypoint script handles migrations/waiting
 ENTRYPOINT ["/app/entrypoint.sh"]

@@ -22,6 +22,8 @@ services:
   web:
     build: .
     image: !reset null
+    # Root in development only: commands such as makemigrations write into the mounted source tree.
+    user: "0:0"
     volumes: !override
       - ./:/app:rw
       - static:/app/staticfiles:rw
@@ -45,6 +47,7 @@ services:
   worker:
     build: .
     image: !reset null
+    user: "0:0"
     volumes: !override
       - ./:/app:rw
       - static:/app/staticfiles:rw

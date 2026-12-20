@@ -200,6 +200,13 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn("compose.yml", dockerignore_contents)
             self.assertIn("compose.dev.yml", dockerignore_contents)
             self.assertIn("FROM python:3.14-slim", dockerfile_contents)
+            # Everything that needs root comes before the app's own user, which is the last word.
+            self.assertEqual(re.findall(r"(?m)^USER (.+)$", dockerfile_contents), ["10001:0"])
+            self.assertNotRegex(dockerfile_contents.partition("USER 10001:0")[2], r"(?m)^(RUN|COPY|ADD) ")
+            for service in ("web", "worker"):
+                block = compose_dev_contents.partition(f"\n  {service}:\n")[2]
+                self.assertIn('    user: "0:0"\n', re.split(r"\n  [a-z-]+:\n", block)[0])
+            self.assertNotIn("user:", compose_contents)
             self.assertIn('LABEL org.demo_project.dlux_baked_version=', dockerfile_contents)
             self.assertIn('ARG DLUX_PROJECT_RELEASE_MANIFEST=""', dockerfile_contents)
             self.assertIn('LABEL org.dlux.project.release-manifest=', dockerfile_contents)
