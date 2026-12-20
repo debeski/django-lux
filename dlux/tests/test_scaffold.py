@@ -884,6 +884,14 @@ class ComposeNetworkTopologyTests(unittest.TestCase):
         self.assertEqual(mounts, socket["access"])
         self.assertNotIn("composer-agent", mounts)  # no raw socket on the agent
 
+    def test_the_agent_does_not_see_the_secrets_folder(self):
+        agent = self.compose.partition("\n  composer-agent:\n")[2].partition("# DjangoLux Composer agent end")[0]
+        executor = self.compose.partition("\n  composer-executor:\n")[2].partition("\n  composer-agent:\n")[0]
+        self.assertIn('- type: tmpfs\n        target: "${PWD}/.secrets"\n', agent)
+        self.assertLess(agent.index('"${PWD}:${PWD}:ro"'), agent.index('"${PWD}/.secrets"'))
+        # composer-executor deploys, and reads the file.
+        self.assertNotIn("tmpfs", executor)
+
     def test_runtime_volume_read_write_split_matches_the_contract(self):
         """dlux_runtime is read/write only for the updater and agent; every other
         mount is read-only, so a compromised web/proxy cannot rewrite the active

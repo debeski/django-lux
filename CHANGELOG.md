@@ -17,6 +17,7 @@ This file owns the release history for `django-lux`.
 - **Uploads Never Open As A Page (security hardening)**: `serve_file` sends every type a browser would run (HTML, SVG, XML, scripts, text, anything but raster images and PDF) as a download in a sandbox with `nosniff`, as the proxy's `/media/` routes do.
 - **Single Downloads No Longer Load Into Memory**: `dlux.fetcher.fetch_file` read a whole file into memory before sending it.
 - **Old Form Class Names Removed**: the `archive-form-*`, `archive-document-form` and `archive-checkbox-field` aliases are gone, as announced in the deprecation countdown. A project that still uses them renames them to `dlux-form-card(s)`, `dlux-document-form` and `dlux-checkbox-field` before it moves to 1.19, or those forms lose their styles.
+- **The Composer Agent Does Not See The Secrets File (security hardening)**: in a generated stack, `.secrets/` is covered by an empty folder in `composer-agent`, the one Composer service with internet access. It never needed the file: `composer-executor` deploys. Existing stacks: Composer 1.13.0 `check --fix`.
 
 ## v1.19.0b1
 
