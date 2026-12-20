@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.0b1
 
 - **One Deployment Key, `DLUX_KEY`**: locks every secret DjangoLux stores (two-factor, mail password, weather, Google and Apple sign-in, sensitive task arguments) and the server-key backups, so `DJANGO_SECRET_KEY` can change without losing them. New projects get a key, shown once at a terminal; `compose.yml` passes it to `web`, `worker` and `smtp-relay`. `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are deprecated and read until 1.21.0.
 - **`manage.py dlux_key`**: secrets keep the earlier key until an operator runs `dlux_key relock`, because DjangoLux before 1.19 cannot open anything locked with `DLUX_KEY`; `dlux_key revert` brings them back before such a rollback, which is refused until then. `relock` needs an image built with 1.19, since the mail relay runs the image's DjangoLux. `--old-key` opens secrets saved under a key the deployment no longer has.
@@ -26,6 +26,7 @@ This file owns the release history for `django-lux`.
 - **OCR Reads Document Types Added Later**: Saving the OCR options with every model selected stored today's list, so a model registered afterwards was left out of automatic and background OCR. It now stores "all" (`automatic_models: null`). A full list from an older save becomes "all" at the next save of that step.
 - **Fewer Packages To Install**: `babel` is no longer required; DjangoLux never imported it. A project that imports `babel` adds it to its own requirements. The `updater` extra is empty (Composer verifies releases), new projects pin `django-lux[ocr,pdf]`, and the extra is removed in 1.21.0.
 - **Release Check For Dependencies**: `python -m dlux.updater.release_check` refuses an inline release that adds or tightens a requirement, or raises `requires-python`, since the base tag. Removed and loosened ones pass.
+- **Pairs With Composer 1.13.0b1**: it adds `DLUX_KEY` and the sign-in variables to an existing stack. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.18.10
 

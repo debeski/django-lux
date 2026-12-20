@@ -108,6 +108,7 @@ Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh 
 `manage.py dlux_key relock` has run, and are read after it; the doctor then says they
 can go. Removed in **v1.21.0**: run `relock` before that
 ([The deployment key](deployment-configuration.md#the-deployment-key)).
+
 ### The `updater` extra
 
 `django-lux[updater]` installs nothing: Composer verifies every release in its own
