@@ -340,7 +340,8 @@ fallbacks when runtime configuration cannot be resolved.
   receives password resets and is what a Google or Apple sign-in is matched on, so an
   open session alone must not change it. The profile form and the user manager ask for
   the current password when people change the email on their own account
-  (`OwnEmailNeedsPasswordMixin`); a wrong one is refused and writes a
+  (`OwnEmailNeedsPasswordMixin`), and turning on emailed two-factor codes asks for it
+  when the address is another one; a wrong one is refused and writes a
   `PERMISSION_DENIED` audit row. An account without a password cannot change its own
   email; an administrator can. The user manager's password reset, which never asks for
   the current password, refuses the signed-in user's own account: that one changes on

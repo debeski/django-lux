@@ -15,6 +15,7 @@ This file owns the release history for `django-lux`.
 - **Ticks In The Restore Panel**: a long label dropped under its box and touched it, most of all in Arabic on a phone. Tick and label stand side by side.
 - **Google And Apple Secrets From The Server**: six `DLUX_SIGNIN_*` variables carry the sign-in values of both providers; Apple's key is a file. A value set there wins over System Settings, its field is read-only and names the variable, and it is never stored, exported or backed up. A value that is not valid keeps that sign-in off instead of falling back to the stored one. The generated `compose.yml` passes the variables to `web` and `worker` only. New doctor check `security.social_signin`.
 - **Doctor And Migration**: new check `security.dlux_key`. Migration `0035_deployment_key` adds one column to the updater's state row; additive, safe to roll back.
+- **Emailed Two-Factor Codes And The Account's Email**: turning on emailed codes with another address changes the account's email, and asks for the current password, as the profile form does. The account's own address needs none. An account without a password cannot change its address there.
 
 ## v1.18.10
 

@@ -53,6 +53,15 @@ if os.environ.get('DLUX_E2E_SOCIAL'):
     social.exchange_code = exchange_code
     social.queue_exchange = queue_exchange
 
+if os.environ.get('DLUX_E2E_EMAIL_2FA'):
+    # Emailed two-factor codes without a mail server: the code is always 123456.
+    from dlux.views import profile, twofa
+
+    for module in (profile, twofa):
+        module.get_2fa_config = lambda: {'email': True, 'phone': False, 'totp': True}
+    twofa.queue_dlux_mail = lambda *args, **kwargs: True
+    twofa._generate_email_otp_code = lambda: '123456'
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings

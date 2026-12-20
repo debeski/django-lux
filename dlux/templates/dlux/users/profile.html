@@ -556,11 +556,21 @@
                     <input type="email"
                            class="form-control form-control-lg"
                            id="email2faAddressInput"
-                           autocomplete="email"
+                           autocomplete="email"{% if not user.has_usable_password %} readonly{% endif %}
                            placeholder="name@example.com">
                     <p class="small text-muted mt-2 mb-3">
-                        {{ DLUX_STRINGS.2fa_confirm_email_help }}
+                        {% if user.has_usable_password %}{{ DLUX_STRINGS.2fa_confirm_email_help }}{% else %}{{ DLUX_STRINGS.help_email_no_password }}{% endif %}
                     </p>
+                    {% if user.has_usable_password %}
+                    <div class="d-none mb-3" id="email2faPasswordRow">
+                        <label for="email2faPasswordInput" class="form-label">{{ DLUX_STRINGS.current_password }}</label>
+                        <input type="password"
+                               class="form-control form-control-lg"
+                               id="email2faPasswordInput"
+                               autocomplete="current-password">
+                        <p class="small text-muted mt-2 mb-0">{{ DLUX_STRINGS.help_email_current_password }}</p>
+                    </div>
+                    {% endif %}
                     <button type="button" class="btn btn-primary w-100" id="email2faConfirmBtn">
                         <span class="btn-label">{{ DLUX_STRINGS.2fa_confirm_email_send }}</span>
                     </button>

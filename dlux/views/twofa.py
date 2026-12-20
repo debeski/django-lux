@@ -863,6 +863,15 @@ def enable_2fa(request):
             validate_email(recipient_email)
         except ValidationError:
             return JsonResponse({'status': 'error', 'message': s.get('2fa_invalid_email')}, status=400)
+        own_email = str(request.user.email or '').strip()
+        if recipient_email.lower() == own_email.lower():
+            recipient_email = own_email
+        # Another address becomes the account's email once its code is entered, and
+        # that needs the current password, as on the profile form.
+        elif not request.user.has_usable_password():
+            return JsonResponse({'status': 'error', 'message': s.get('help_email_no_password')}, status=403)
+        elif failure_response := require_current_password(request):
+            return failure_response
 
     if send_otp(request, request.user, intent=f'enable_{method}', recipient_email=recipient_email):
         return JsonResponse({'status': 'success'})

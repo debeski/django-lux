@@ -3283,7 +3283,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa._generate_email_otp_code', return_value='123456'):
             response = self.client.post(
                 reverse('enable_2fa'),
-                {'method': 'email', 'email': 'corrected@example.com'},
+                {'method': 'email', 'email': 'corrected@example.com', 'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3310,6 +3310,39 @@ class TwoFactorSecurityViewTests(TestCase):
         self.assertTrue(self.user.profile.is_email_2fa_enabled)
         self.assertIsNotNone(self.user.profile.email_verified_at)
 
+    def test_enable_email_2fa_with_another_address_needs_the_current_password(self):
+        self._offer_email_2fa()
+        self.user.profile.is_email_2fa_enabled = False
+        self.user.profile.save(update_fields=['is_email_2fa_enabled'])
+
+        def ask(**data):
+            cache.clear()
+            with patch('dlux.views.twofa.queue_dlux_mail', return_value=True) as mail:
+                response = self.client.post(
+                    reverse('enable_2fa'), {'method': 'email', **data}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            return response, mail
+
+        other = 'other@example.net'
+        for data in ({'email': other}, {'email': other, 'current_password': 'wrong'}):
+            response, mail = ask(**data)
+            self.assertEqual(response.status_code, 400, data)
+            mail.assert_not_called()
+            self.assertIsNone(cache.get(f'otp_{self.user.pk}_enable_email'))
+        # The account's own address, however it is typed, changes nothing and needs none.
+        for data in ({}, {'email': 'TwoFA@Example.com'}):
+            response, mail = ask(**data)
+            self.assertEqual(response.status_code, 200, data)
+            self.assertEqual(mail.call_args.args[2], ['twofa@example.com'])
+        self.assertEqual(ask(email=other, current_password='twofapass123')[0].status_code, 200)
+
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        response, mail = ask(email=other, current_password='')
+        self.assertEqual(response.status_code, 403)
+        mail.assert_not_called()
+        self.assertEqual(ask(email='twofa@example.com')[0].status_code, 200)
+
     def test_enable_email_2fa_rejects_invalid_confirmed_email_before_send(self):
         self._offer_email_2fa()
         self.user.profile.is_email_2fa_enabled = False
@@ -3334,12 +3367,12 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa._generate_email_otp_code', return_value='123456'):
             first = self.client.post(
                 reverse('enable_2fa'),
-                {'method': 'email', 'email': 'wrong@example.com'},
+                {'method': 'email', 'email': 'wrong@example.com', 'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
             second = self.client.post(
                 reverse('enable_2fa'),
-                {'method': 'email', 'email': 'corrected@example.com'},
+                {'method': 'email', 'email': 'corrected@example.com', 'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
