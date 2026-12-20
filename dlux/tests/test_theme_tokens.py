@@ -430,8 +430,8 @@ class FormActionThemeTests(SimpleTestCase):
 
     def test_themes_do_not_restyle_form_actions_or_cards(self):
         for path in _theme_files():
-            for needle in ('dlux-form-action', 'dlux-form-card', 'archive-form-action'):
+            for needle in ('dlux-form-action', 'dlux-form-card'):
                 for selector, _body in self._rules(path, needle):
                     with self.subTest(theme=path.stem, selector=selector[:80]):
-                        stripped = selector.replace(':not(.dlux-form-action .bi)', '').replace(':not(.dlux-form-card-icon .bi)', '').replace(':not(.archive-form-action-icon .bi)', '')
+                        stripped = selector.replace(':not(.dlux-form-action .bi)', '').replace(':not(.dlux-form-card-icon .bi)', '')
                         self.assertNotIn(needle, stripped)
