@@ -1,14 +1,16 @@
 """Google and Apple sign-in controls (Access & Security step) and their save policy.
 
 Stored in ``extra_config['signin']`` (``dlux.system.signin``). A secret is never
-rendered back: a blank field keeps the stored one, as the weather key does, and
-a stored secret can be removed. What is stored here wins; a value the server's
+rendered back: a blank field keeps the stored one, as the weather key does. A
+stored secret is removed in place, by its field's trash button
+(``signin_secret_remove_view``), not by saving the step. What is stored here wins; a value the server's
 environment also sets is used while the field here is empty, and each such field
 says so. The environment's values are never shown or stored.
 """
 from crispy_forms.layout import Div, Field, HTML, Row
 from django import forms
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils.html import escape
 
 from ..system.constants import SETUP_STEP_SECURITY
@@ -35,9 +37,6 @@ FIELDS = {
     'signin_apple_private_key': forms.CharField(
         required=False, max_length=4096, widget=forms.Textarea(attrs={**_TEXT_ATTRS, 'rows': 3}),
     ),
-    # Shown only while a secret is stored: removing it lets the server's value apply.
-    'signin_google_client_secret_clear': forms.BooleanField(required=False),
-    'signin_apple_private_key_clear': forms.BooleanField(required=False),
 }
 SECRET_FIELDS = {'google': 'signin_google_client_secret', 'apple': 'signin_apple_private_key'}
 
@@ -67,6 +66,26 @@ def _server_used(config):
     }
 
 
+def field_help(name, config, strings):
+    """A field's help: its own text, and whether the server's .env also sets it and which one sign-in uses."""
+    help_key = 'help_sys_' + name
+    text = strings.get(help_key, '')
+    provider = name.split('_')[1]
+    if name == SECRET_FIELDS.get(provider) and config[provider][SECRET_KEYS[provider]]:
+        text = strings.get('signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')
+    variable = _server_set().get(name)
+    if not variable:
+        return text
+    if name in _server_used(config):
+        return strings.get(
+            'signin_env_in_use', "Empty here, so the server's {name} in .env is used. A value entered here replaces it.",
+        ).format(name=variable)
+    note = strings.get(
+        'signin_env_standby', "The server's .env also sets {name}; it is used only while this field is empty.",
+    ).format(name=variable)
+    return f'{text} {note}'.strip()
+
+
 def _active_step(form):
     return not form.single_step_mode or form.single_step_index == SETUP_STEP_SECURITY
 
@@ -80,9 +99,8 @@ def configure_signin_fields(form, strings):
     active = _active_step(form)
     for name in FIELDS:
         field = form.fields[name]
-        label_key, help_key = 'form_sys_' + name, 'help_sys_' + name
+        label_key = 'form_sys_' + name
         field.label = strings.get(label_key, name)
-        field.help_text = strings.get(help_key, '')
         field.disabled = not active
     from ..auth.social import relay_offers
 
@@ -97,22 +115,8 @@ def configure_signin_fields(form, strings):
         for name in PROVIDER_FIELDS[provider]:
             form.fields[name].disabled = True
         form.fields[f'signin_{provider}_enabled'].dlux_lock_reason = unavailable
-    if config['google']['encrypted_client_secret']:
-        form.fields['signin_google_client_secret'].help_text = strings.get(
-            'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')
-    if config['apple']['encrypted_private_key']:
-        form.fields['signin_apple_private_key'].help_text = strings.get(
-            'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')
-    for name in SECRET_FIELDS.values():
-        form.fields[f'{name}_clear'].label = strings.get('signin_secret_clear', 'Remove the saved secret')
-    # The server's .env also holds a value: say so, and which one sign-in uses.
-    used = _server_used(config)
-    in_use = strings.get('signin_env_in_use', "Empty here, so the server's {name} in .env is used. A value entered here replaces it.")
-    standby = strings.get('signin_env_standby', "The server's .env also sets {name}; it is used only while this field is empty.")
-    for name, variable in _server_set().items():
-        note = (in_use if name in used else standby).format(name=variable)
-        base = form.fields[name].help_text
-        form.fields[name].help_text = f'{base} {note}'.strip() if base and name not in used else note
+    for name in FIELDS:
+        form.fields[name].help_text = field_help(name, config, strings)
 
 
 def _redirect_uri(form, provider):
@@ -152,11 +156,27 @@ def signin_settings_layout(form, strings):
     def field(name, css_class=''):
         # The shared greyed look, for a relay that is missing.
         greyed = 'dlux-dependent-settings is-disabled' if form.fields[name].disabled else ''
-        parts = [Field(name)]
-        provider = name.split('_')[1]
-        if name == SECRET_FIELDS.get(provider) and stored[provider][SECRET_KEYS[provider]]:
-            parts.append(Field(f'{name}_clear'))
-        return Div(*parts, css_class=f'{css_class} {greyed}'.strip())
+        return Div(Field(name), css_class=f'{css_class} {greyed}'.strip())
+
+    remove_label = escape(strings.get('signin_secret_remove', 'Remove the saved secret'))
+    confirm_label = escape(strings.get('signin_secret_remove_confirm', 'Click again to remove the saved secret'))
+    failed_label = escape(strings.get('signin_secret_remove_failed', 'The secret could not be removed. Reload the page and try again.'))
+
+    def secret(provider, css_class=''):
+        # A trash icon inside the field's end, only while a secret is stored: the
+        # first click arms it, the second removes the secret at once. The script
+        # moves the icon into the field.
+        name = SECRET_FIELDS[provider]
+        if not stored[provider][SECRET_KEYS[provider]] or form.fields[name].disabled:
+            return field(name, css_class)
+        url = escape(reverse('signin_secret_remove', args=[provider]))
+        button = HTML(
+            f"<button type='button' class='dlux-secret-remove' data-signin-secret-remove='{url}' "
+            f"data-dlux-tooltip='{remove_label}' aria-label='{remove_label}' "
+            f"data-remove-label='{remove_label}' data-confirm-label='{confirm_label}' data-failed-label='{failed_label}'>"
+            f"<i class='bi bi-trash3' aria-hidden='true'></i></button>"
+        )
+        return Div(Field(name), button, css_class=css_class)
 
     def callback(provider):
         uri = _redirect_uri(form, provider)
@@ -186,7 +206,7 @@ def signin_settings_layout(form, strings):
         callback('google'),
         Row(
             field('signin_google_client_id', 'col-12 col-lg-6'),
-            field('signin_google_client_secret', 'col-12 col-lg-6'),
+            secret('google', 'col-12 col-lg-6'),
             css_class='g-3 mb-3',
         ),
         build_settings_toggle_field(form, 'signin_apple_enabled', css_class='col-12'),
@@ -198,7 +218,7 @@ def signin_settings_layout(form, strings):
             field('signin_apple_key_id', 'col-12 col-lg-6'),
             css_class='g-3 mb-3',
         ),
-        field('signin_apple_private_key'),
+        secret('apple'),
         **{'data-signin-settings': ''},
     )
 
@@ -240,7 +260,7 @@ def clean_signin(form, cleaned):
         if not cleaned.get(f'signin_{provider}_enabled'):
             continue
         needed = [f'signin_{provider}_{key}' for key in ID_PATTERNS[provider]]
-        if not stored_secret or cleaned.get(f'{secret}_clear'):
+        if not stored_secret:
             needed.append(secret)
         for name in needed:
             if not cleaned.get(name) and name not in from_server:
@@ -266,7 +286,5 @@ def apply_signin(form, instance):
         secret = SECRET_FIELDS[provider]
         if data.get(secret):
             config[provider][SECRET_KEYS[provider]] = encrypt_secret(data[secret])
-        elif data.get(f'{secret}_clear'):
-            config[provider][SECRET_KEYS[provider]] = ''
     extra['signin'] = normalize_signin_config(config)
     instance.extra_config = extra

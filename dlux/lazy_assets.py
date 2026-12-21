@@ -40,6 +40,7 @@ ASSET_BUNDLES = {
             'dlux/setup/css/main.css',
             'dlux/helpers/icon_picker/css/main.css',
             'dlux/helpers/inspector/css/main.css',
+            'dlux/auth/css/signin_settings.css',
         ),
         'js': (
             'dlux/helpers/icon_picker/js/main.js',

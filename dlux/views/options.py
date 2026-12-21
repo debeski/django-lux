@@ -1295,6 +1295,50 @@ def email_config_apply_view(request):
     })
 
 
+@login_required
+@require_POST
+def signin_secret_remove_view(request, provider):
+    """Remove the stored Google secret or Apple key at once: the second click of its field's trash button.
+
+    The same people as the settings step (superusers). Nothing else in the step
+    changes, and the secret's value is never sent back.
+    """
+    from dlux.auth.social import provider_configured
+    from dlux.forms.signin import SECRET_FIELDS, field_help
+    from dlux.system.signin import PROVIDERS, SECRET_KEYS, normalize_signin_config, with_environment
+    from dlux.utils.activity_log import log_user_action
+    from dlux.utils.common import SENSITIVE_ACTIVITY_MASK
+
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    if provider not in PROVIDERS:
+        raise Http404
+
+    SystemSettings = apps.get_model('dlux', 'SystemSettings')
+    instance = SystemSettings.load()
+    extra = dict(instance.extra_config or {})
+    config = normalize_signin_config(extra.get('signin'))
+    name = SECRET_FIELDS[provider]
+    if config[provider][SECRET_KEYS[provider]]:
+        config[provider][SECRET_KEYS[provider]] = ''
+        extra['signin'] = normalize_signin_config(config)
+        instance.extra_config = extra
+        # Logged once below, by the field's name only.
+        instance.skip_signal_logging = True
+        instance.save(update_fields=['extra_config'])
+        log_user_action(request, 'UPDATE', instance=instance,
+                        details={name: {'old': SENSITIVE_ACTIVITY_MASK, 'new': ''}})
+
+    strings = get_strings(get_current_language_code(request))
+    hidden = config[provider]['enabled'] and not provider_configured(provider, with_environment(config))
+    return JsonResponse({
+        'ok': True,
+        'message': strings.get('signin_secret_removed_hidden', 'The saved secret is removed. The sign-in button stays hidden until a new secret is entered.')
+        if hidden else strings.get('signin_secret_removed', 'The saved secret is removed.'),
+        'help': field_help(name, config, strings),
+    })
+
+
 def _record_email_verification(verified):
     """Persist the outcome of a test send onto email_config.
 
