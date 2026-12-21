@@ -53,7 +53,8 @@ async function inspect(page) {
 function assertStrings(state, lang) {
   assert.equal(state.lang, lang);
   assert.equal(SCRIPT.exec(new URL(state.script || 'http://x/').pathname)?.[1], lang);
-  assert.ok(state.keys > 1000, `the whole table is loaded (${state.keys} keys)`);
+  // Every project text and the DjangoLux texts its scripts read (client_keys.py), not the 3,000-text table.
+  assert.ok(state.keys > 300 && state.keys < 1000, `the scripts' texts are loaded (${state.keys} keys)`);
   assert.equal(state.legend, EXPECTED[lang]);
   assert.equal(state.legacyKeys, state.keys, 'the old #dlux-strings-data readers still get the table');
 }
