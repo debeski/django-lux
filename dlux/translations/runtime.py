@@ -521,7 +521,8 @@ def current_strings():
 
 # Bumped when the shape of the served strings script changes, so browsers
 # holding an older script under the same table fingerprint fetch the new one.
-CLIENT_STRINGS_FORMAT = 1
+# 2: only the DjangoLux texts scripts read (``client_strings``).
+CLIENT_STRINGS_FORMAT = 2
 
 
 @lru_cache(maxsize=1)
@@ -542,6 +543,66 @@ def config_translation_overrides(config):
     return localization.get('translations', config.get('translations', None))
 
 
+@lru_cache(maxsize=1)
+def _dlux_owned_keys():
+    """DjangoLux's own text names: its bundled tables and the retired names it keeps."""
+    owned = set(_STRING_ALIASES)
+    for table in DLUX_STRINGS.values():
+        if isinstance(table, dict):
+            owned.update(table)
+    return frozenset(owned)
+
+
+@lru_cache(maxsize=1)
+def _app_keys():
+    """Every name an installed app's own table defines, DjangoLux's included when an app redefines one."""
+    keys = set()
+    for layer in _discover_translation_source_layers():
+        if layer.get('type') == 'app':
+            keys |= _translation_layer_keys(layer.get('translations'))
+    return frozenset(keys)
+
+
+def _client_selection():
+    """``(names, prefixes)`` of DjangoLux texts the browser gets: its scripts', and a project's ``DLUX_CLIENT_STRINGS``.
+
+    ``DLUX_CLIENT_STRINGS`` lists further DjangoLux texts a project's own scripts
+    read; a name ending in ``*`` is a prefix.
+    """
+    from django.conf import settings
+
+    from .client_keys import BUILT_PREFIXES, SCRIPT_KEYS
+
+    named = getattr(settings, 'DLUX_CLIENT_STRINGS', ()) or ()
+    if isinstance(named, str):
+        named = (named,)
+    extra = [str(name).strip() for name in named if str(name).strip()]
+    names = SCRIPT_KEYS | {name for name in extra if not name.endswith('*')}
+    prefixes = tuple(sorted({*BUILT_PREFIXES, *(name[:-1] for name in extra if name.endswith('*') and name[:-1])}))
+    return names, prefixes
+
+
+def _override_keys(overrides, lang):
+    table = overrides.get(lang) if isinstance(overrides, dict) else None
+    return {str(key) for key in table} if isinstance(table, dict) else set()
+
+
+def client_strings(strings, lang, overrides=None):
+    """The part of ``strings`` (the ``lang`` table) the browser gets.
+
+    Every project text, and every DjangoLux text a project redefines or System
+    Settings overrides in ``lang``; of DjangoLux's other texts only the ones its
+    scripts read (``client_keys``) and the ones ``DLUX_CLIENT_STRINGS`` names.
+    """
+    owned, apps = _dlux_owned_keys(), _app_keys()
+    overridden = _override_keys(overrides, (lang or '').split('-')[0])
+    names, prefixes = _client_selection()
+    return {
+        key: value for key, value in strings.items()
+        if key not in owned or key in apps or key in overridden or key in names or key.startswith(prefixes)
+    }
+
+
 def client_strings_version(lang, overrides=None):
     """Version of the table ``get_strings(lang, overrides)`` returns.
 
@@ -559,8 +620,11 @@ def client_strings_version(lang, overrides=None):
     lang_overrides = overrides.get(lang, {}) if isinstance(overrides, dict) else {}
     digest = hashlib.sha256()
     digest.update(_catalog_fingerprint().encode('ascii'))
+    names, prefixes = _client_selection()
     digest.update(json.dumps(
-        [CLIENT_STRINGS_FORMAT, lang, default_lang, lang_overrides],
+        # Which texts are sent changes the file as much as their words do: without
+        # this a browser would keep an older, shorter file for a year.
+        [CLIENT_STRINGS_FORMAT, lang, default_lang, lang_overrides, sorted(names), prefixes],
         sort_keys=True, ensure_ascii=False, default=str,
     ).encode('utf-8'))
     return digest.hexdigest()[:16]

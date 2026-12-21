@@ -400,7 +400,7 @@ App-owned preference namespaces are described in
 
 | Route | Method | Purpose |
 | --- | --- | --- |
-| `/sys/api/strings/<lang>.<version>.js` | `GET` | The merged strings table for `<lang>` as a script that sets `window.DLUX_STRINGS`; cached for good under its version. See [Translations](translation-guide.md#strings-in-the-browser). |
+| `/sys/api/strings/<lang>.<version>.js` | `GET` | The strings for `<lang>` as a script that sets `window.DLUX_STRINGS`: project texts, overrides, and the DjangoLux texts its scripts read; cached for good under its version. See [Translations](translation-guide.md#strings-in-the-browser). |
 
 #### Weather
 

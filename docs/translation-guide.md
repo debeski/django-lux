@@ -51,7 +51,7 @@ direction, while prose needs a deliberate translation.
 
 ## Strings in the browser
 
-Every `dlux/base.html` page loads its language's merged table as a script,
+Every `dlux/base.html` page loads its language's strings as a script,
 `/sys/api/strings/<lang>.<version>.js`, placed just before `base_head.js` and
 carrying the page's CSP nonce. The script sets `window.DLUX_STRINGS` before any
 other script runs, so scripts read it synchronously, directly or through
@@ -60,9 +60,24 @@ other script runs, so scripts read it synchronously, directly or through
 [compatibility shim](deprecation-countdown.md#embedded-strings-block) for scripts
 that still parse it.
 
-The version is a digest of the bundled and app catalogs, the default language and
-that language's administrator overrides, so the URL changes whenever the table
-does. The response is sent with `Cache-Control: public, max-age=31536000,
+The script carries every text a project's own apps define, and every DjangoLux
+text that a project app redefines or System Settings overrides in that language.
+Of DjangoLux's other texts it carries only the ones DjangoLux's own scripts read,
+listed in `dlux/translations/client_keys.py`; `scripts/client_strings.py`
+regenerates that list from the shipped scripts, and `test_client_strings` fails
+when it is out of date. A text a script reads that is not in the script gives
+that script's fallback.
+
+A project whose own scripts read further DjangoLux texts names them in the
+`DLUX_CLIENT_STRINGS` setting; a name ending in `*` is a prefix:
+
+```python
+DLUX_CLIENT_STRINGS = ["sysbackup_title", "weather_*"]
+```
+
+The version is a digest of the bundled and app catalogs, the default language,
+that language's administrator overrides and the list of texts sent, so the URL
+changes whenever the script does. The response is sent with `Cache-Control: public, max-age=31536000,
 immutable`: a browser fetches each table once and reuses it on every later page.
 A request for an outdated version gets the current table with `no-cache`.
 The route is open to anyone, the sign-in page included, sets no cookies and

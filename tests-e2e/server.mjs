@@ -9,7 +9,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium as playwrightChromium } from 'playwright';
 import { VIEWPORT, CREDENTIALS } from './routes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -155,4 +155,56 @@ export async function openWizard(page) {
   await page.waitForSelector('.dlux-system-setup-form', { timeout: 10000 });
 }
 
-export { chromium };
+// Every page watches DjangoLux's texts: a script that asks for one the strings
+// file no longer carries logs a console error, and the tests that keep the console
+// clean name it. The file holds only the texts DjangoLux's scripts read
+// (dlux/translations/client_keys.py), so a missing one means the list is stale.
+const OWN_TEXTS = JSON.parse(execFileSync(PY, ['-c', [
+  'import json, sys', "sys.path.insert(0, '..')",
+  'from dlux.translations.strings import DLUX_STRINGS as S',
+  'from dlux.translations.aliases import STRING_ALIASES as A',
+  'print(json.dumps(sorted(set(A).union(*(set(t) for t in S.values() if isinstance(t, dict))))))',
+].join('\n')], { cwd: HERE, encoding: 'utf8' }));
+
+function watchTexts({ names }) {
+  const own = new Set(names);
+  const told = new Set();
+  const wrap = (table) => {
+    if (!table || typeof table !== 'object' || table.__dluxWatched) return table;
+    return new Proxy(table, {
+      get(target, key, receiver) {
+        if (key === '__dluxWatched') return true;
+        if (typeof key === 'string' && own.has(key) && !(key in target) && !told.has(key)) {
+          told.add(key);
+          console.error(`DjangoLux text not sent to the browser: ${key}`);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  };
+  let current;
+  Object.defineProperty(window, 'DLUX_STRINGS', {
+    configurable: true, get() { return current; }, set(value) { current = wrap(value); },
+  });
+}
+
+async function watched(context) {
+  await context.addInitScript(watchTexts, { names: OWN_TEXTS });
+  return context;
+}
+
+export const chromium = {
+  ...playwrightChromium,
+  async launch(options) {
+    const browser = await playwrightChromium.launch(options);
+    const newContext = browser.newContext.bind(browser);
+    const newPage = browser.newPage.bind(browser);
+    browser.newContext = async (...args) => watched(await newContext(...args));
+    browser.newPage = async (...args) => {
+      const page = await newPage(...args);
+      await watched(page.context());
+      return page;
+    };
+    return browser;
+  },
+};

@@ -42,6 +42,7 @@ TEST_LABELS = [
     'dlux.tests.test_access',
     'dlux.tests.test_activitylog',
     'dlux.tests.test_activity_labels',
+    'dlux.tests.test_client_strings',
     'dlux.tests.test_admin_actions',
     'dlux.tests.test_agent_bridge',
     'dlux.tests.test_api',
