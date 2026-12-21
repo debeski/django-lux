@@ -573,3 +573,128 @@ class LogModelCatalogTests(TestCase):
         self.assertTrue(is_model_logging_enabled('system', LOG_IDENTITY_MODEL_KEY, 'update', cfg))
         cfg['system']['models'][LOG_IDENTITY_MODEL_KEY] = {'enabled': False}
         self.assertFalse(is_model_logging_enabled('system', LOG_IDENTITY_MODEL_KEY, 'update', cfg))
+
+
+class SettingsSecretsInLogTests(TestCase):
+    """A System Settings save logs its JSON settings whole: the secrets kept in
+    them are masked, the rest stays readable."""
+
+    def setUp(self):
+        from dlux.middleware import _thread_locals
+        cache.clear()
+        self.admin = User.objects.create_superuser('settingsadmin', 'admin@example.com', 'x')
+        _thread_locals.user = self.admin
+        _thread_locals.request = None
+
+    def tearDown(self):
+        from dlux.middleware import _thread_locals
+        _thread_locals.user = None
+        _thread_locals.request = None
+
+    def save(self, **changes):
+        from dlux.models import SystemSettings
+        settings = SystemSettings.load()
+        for name, change in changes.items():
+            value = dict(getattr(settings, name) or {})
+            value.update(change)
+            setattr(settings, name, value)
+        settings.save()
+        return UserActivityLog.objects.filter(model_key='dlux.systemsettings').order_by('-pk').first()
+
+    def test_secrets_inside_settings_are_masked_and_the_rest_reads(self):
+        import json
+        from dlux.auth.social import encrypt_secret
+        from dlux.utils import SENSITIVE_ACTIVITY_MASK
+        from dlux.utils.mail import encrypt_email_secret
+        from dlux.weather import encrypt_api_key
+
+        sealed = [encrypt_secret('google-secret'), encrypt_secret('apple-key'),
+                  encrypt_email_secret('mail-password'), encrypt_api_key('weather-key')]
+        entry = self.save(
+            extra_config={
+                'signin': {
+                    'google': {'enabled': True, 'client_id': 'web.example', 'encrypted_client_secret': sealed[0]},
+                    'apple': {'enabled': False, 'encrypted_private_key': sealed[1]},
+                },
+                'weather': {'encrypted_api_key': sealed[3], 'units': 'metric'},
+            },
+            email_config={'encrypted_password': sealed[2], 'secret_storage': 'encrypted_db'},
+        )
+        text = json.dumps(entry.details)
+        for value in sealed:
+            self.assertNotIn(value, text)
+        self.assertNotIn('gAAAAA', text)
+        self.assertIn(SENSITIVE_ACTIVITY_MASK, entry.details['extra_config']['new'])
+        for readable in ('web.example', 'metric', 'encrypted_db', "'enabled': True"):
+            self.assertIn(readable, text)
+
+        # A removed secret still reads as removed.
+        from dlux.models import SystemSettings
+        extra = SystemSettings.load().extra_config
+        extra['signin']['google']['encrypted_client_secret'] = ''
+        entry = self.save(extra_config=extra)
+        self.assertIn("'encrypted_client_secret': ''", entry.details['extra_config']['new'])
+        self.assertIn(f"'encrypted_client_secret': '{SENSITIVE_ACTIVITY_MASK}'", entry.details['extra_config']['old'])
+        self.assertNotIn('gAAAAA', json.dumps(entry.details))
+
+    def test_a_switch_under_a_secret_sounding_name_stays_readable(self):
+        from dlux.utils import mask_sensitive_activity_value
+        masked = mask_sensitive_activity_value({
+            'forgot_password_enabled': True, 'strong_password_min_length': 12,
+            'smtp_password': 'plain', 'items': [{'api_key': 'k'}], 'note': 'x',
+        })
+        self.assertEqual(masked['forgot_password_enabled'], True)
+        self.assertEqual(masked['strong_password_min_length'], 12)
+        self.assertEqual(masked['smtp_password'], '********')
+        self.assertEqual(masked['items'], [{'api_key': '********'}])
+        self.assertEqual(masked['note'], 'x')
+
+    def test_an_entry_logged_before_the_mask_shows_no_secret(self):
+        from dlux.auth.social import encrypt_secret
+        from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
+        sealed = encrypt_secret('older-secret')
+        details = {'extra_config': {
+            'old': str({'signin': {'google': {'encrypted_client_secret': sealed}}}),
+            'new': str({'signin': {'google': {'encrypted_client_secret': ''}}}),
+        }}
+        for html in (format_log_details(details), render_log_details_panel(details)):
+            self.assertNotIn(sealed, str(html))
+            self.assertNotIn('gAAAAA', str(html))
+
+    def test_migrate_masks_the_secrets_older_entries_hold(self):
+        import json
+        from io import StringIO
+        from django.core.management import call_command
+        from dlux.auth.social import encrypt_secret
+        from dlux.models import ActivityLog
+
+        sealed = encrypt_secret('older-secret')
+        old = {'extra_config': {
+            'old': str({'signin': {'google': {'client_id': 'web.example', 'encrypted_client_secret': ''}}}),
+            'new': str({'signin': {'google': {'client_id': 'web.example', 'encrypted_client_secret': sealed}}}),
+        }}
+        settings_entry = ActivityLog.objects.create(
+            action='UPDATE', model_key='dlux.systemsettings', category='system', details=old)
+        other_entry = ActivityLog.objects.create(
+            action='UPDATE', model_key='shop.order', category='user', details={'note': {'old': '', 'new': sealed}})
+        audit_entry = ActivityLog.objects.create(
+            action='LOGIN', model_key='dlux.systemsettings', category='audit', details={'note': sealed})
+
+        out = StringIO()
+        call_command('migrate', verbosity=1, interactive=False, stdout=out)
+        self.assertIn('Masked the secrets in 1 older System Settings log entries.', out.getvalue())
+        settings_entry.refresh_from_db()
+        text = json.dumps(settings_entry.details)
+        self.assertNotIn(sealed, text)
+        self.assertIn('web.example', text)
+        self.assertIn("'encrypted_client_secret': '********'", settings_entry.details['extra_config']['new'])
+        self.assertIn("'encrypted_client_secret': ''", settings_entry.details['extra_config']['old'])
+        # Only System Settings entries, never an audit one.
+        other_entry.refresh_from_db()
+        audit_entry.refresh_from_db()
+        self.assertIn(sealed, json.dumps(other_entry.details))
+        self.assertIn(sealed, json.dumps(audit_entry.details))
+
+        # Once clean, a second run changes nothing.
+        from dlux.utils.activity_log import scrub_logged_settings_secrets
+        self.assertEqual(scrub_logged_settings_secrets(), 0)

@@ -15,6 +15,7 @@ from .middleware import get_current_user, get_current_request
 from .utils import (
     SENSITIVE_ACTIVITY_MASK,
     get_client_ip,
+    activity_log_value_text,
     is_sensitive_activity_field_name,
     log_audit_event,
     log_user_action,
@@ -194,11 +195,11 @@ def log_save(sender, instance, created, **kwargs):
                     continue
 
                 if new_val != old_val:
-                    # Format values for display
-                    if hasattr(new_val, '__str__'): new_val = str(new_val)
-                    if hasattr(old_val, '__str__'): old_val = str(old_val)
-                    
-                    details[field_name] = {'old': old_val, 'new': new_val}
+                    # As text, with any secret inside a JSON setting masked.
+                    details[field_name] = {
+                        'old': activity_log_value_text(old_val),
+                        'new': activity_log_value_text(new_val),
+                    }
             except Exception:
                 pass
 
@@ -243,7 +244,7 @@ def log_save(sender, instance, created, **kwargs):
                 if is_sensitive_activity_field_name(field.name):
                     details[field.name] = {'old': None, 'new': SENSITIVE_ACTIVITY_MASK}
                 else:
-                    details[field.name] = {'old': None, 'new': str(val)}
+                    details[field.name] = {'old': None, 'new': activity_log_value_text(val)}
 
     # Grouping: fold this identity change into a recent unified entry within a rolling
     # window (deterministic — no calendar-second boundary bug).
