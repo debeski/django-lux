@@ -766,7 +766,7 @@ def dlux_context(request):
     context['titlebar'] = final_config.get('appearance', {}).get('titlebar', final_config.get('titlebar', {}))
     context['search'] = final_config.get('search_config') or final_config.get('search') or {}
     try:
-        from .notifications import get_flash_notifications, get_notification_context
+        from .notifications import get_notification_context, get_request_flash_notifications
 
         notification_context = get_notification_context(request)
         context['dlux_notification_config'] = notification_context.get('config', final_config.get('notifications', {}))
@@ -778,7 +778,7 @@ def dlux_context(request):
             context['sidebar_entries'],
             notification_context.get('section_counts', {}),
         )
-        context['dlux_flash_notifications'] = get_flash_notifications(request)
+        context['dlux_flash_notifications'] = get_request_flash_notifications(request)
     except Exception:
         context['dlux_notification_config'] = final_config.get('notifications', {})
         context['dlux_notifications'] = []

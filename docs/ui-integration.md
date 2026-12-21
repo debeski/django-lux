@@ -1363,6 +1363,12 @@ below `--header-height`; public auth pages pass `dlux_flash_mode='page'` to use
 `pointer-events: none`, while visible alerts remain closeable, and
 `.dlux-alert--closing` disables pointer events before the removal transition.
 
+The context processor takes the queued notices out of the session once per request
+(`get_request_flash_notifications()`) and hands every render of that request the
+same list, so a page that renders parts of itself with the request, as the Options
+cards do, still shows them. `get_flash_notifications()` drains the queue on every
+call.
+
 Profile password-change validation is modal-scoped: invalid submissions render
 field errors inside `#resetPasswordModal`, reopen that modal on the response, and
 do not enqueue the generic form-error flash.
