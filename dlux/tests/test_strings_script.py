@@ -20,7 +20,7 @@ from django.urls import reverse
 from dlux.middleware import _thread_locals
 from dlux.models import Profile, Scope, ScopeSettings, SystemSettings
 from dlux.translations import get_strings
-from dlux.translations.runtime import client_strings_version
+from dlux.translations.runtime import client_strings, client_strings_version
 from dlux.utils import get_scope_settings, is_scope_enabled
 
 SCRIPT_URL = re.compile(r'<script src="(/sys/api/strings/(\w+)\.([0-9a-f]{16})\.js)" nonce="([^"]*)"></script>')
@@ -91,7 +91,7 @@ class StringsScriptEndpointTests(TestCase):
         self.assertNotIn('Cookie', response.get('Vary', ''))
         self.assertFalse(response.cookies)
         table, text = _table(response)
-        self.assertEqual(table, get_strings('ar', overrides={}))
+        self.assertEqual(table, client_strings(get_strings('ar', overrides={}), 'ar', {}))
         # UTF-8 text, not \\uXXXX escapes.
         self.assertIn(get_strings('ar')['login'], text)
         self.assertNotIn('\\u06', text)
@@ -100,7 +100,7 @@ class StringsScriptEndpointTests(TestCase):
         response = self.client.get(self._url('en', version='0' * 16))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Cache-Control'], 'no-cache')
-        self.assertEqual(_table(response)[0], get_strings('en', overrides={}))
+        self.assertEqual(_table(response)[0], client_strings(get_strings('en', overrides={}), 'en', {}))
 
     def test_unknown_language_is_not_found(self):
         self.assertEqual(self.client.get(self._url('xx')).status_code, 404)

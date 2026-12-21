@@ -38,6 +38,9 @@ def settings_field_steps(form):
         'titlebar_config': SETUP_STEP_TITLEBAR,
         'terms_text': SETUP_STEP_SECURITY,
         'privacy_policy_text': SETUP_STEP_SECURITY,
+        # Rendered only while a sign-in secret is stored.
+        'signin_google_client_secret_clear': SETUP_STEP_SECURITY,
+        'signin_apple_private_key_clear': SETUP_STEP_SECURITY,
     }
     owners = {}
     step = 0

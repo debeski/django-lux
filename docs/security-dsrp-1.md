@@ -86,6 +86,12 @@ authorization decision.
   (`can_modify_target_user()`), and generic reads of user rows — autofill details,
   last entry, data search — stay within the user directory's tiers
   (`restrict_user_rows()`).
+- Rows that belong to one user: the project's row filters
+  (`dlux.access.register_modal_queryset_filter()`) apply to the dynamic modal, the
+  stored-file routes, autofill details, last entry and data search alike, and a
+  filter that raises shows no row. A model with `dlux_log_values = False` keeps its
+  field values and record text out of the activity log
+  ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - Built-in system sidebar entries use internal permission tokens:
   `__dlux_user_directory__`, `__dlux_activity_log__`, `__dlux_sections_view__`,
   `__dlux_sections_manage__`, and `__dlux_authenticated__`.
@@ -284,6 +290,26 @@ fallbacks when runtime configuration cannot be resolved.
   sender in each window.
   `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` and `DLUX_LOGIN_LOCKOUT_SECONDS` are legacy
   fallbacks used only when resolved System Settings cannot be read.
+- **Browser check (captcha).** `captcha_enabled` (System Settings → Access &
+  Security, default off) puts a self-hosted proof-of-work check on sign-up, sending
+  the link again, asking for an emailed code or a new one, password reset, and
+  sign-in once two wrong passwords came from the same address or for the same
+  username within 15 minutes (`dlux/auth/captcha.py`). The page carries a signed
+  challenge: a random salt and the SHA-256 of the salt followed by a secret number
+  below 250,000. `auth/js/captcha.js` tries numbers in short slices, with its own
+  SHA-256 because browsers offer theirs only on HTTPS pages, and writes the answer
+  into the form; a submit before that waits for it. This takes a fraction of a
+  second on a computer and about a second on a cheap phone. No outside script, no
+  puzzle and no internet access are involved, and the script runs under the strict
+  CSP. The server checks the signature, the form the challenge was made for, its
+  age (15 minutes), the hash, and that it was never used: each challenge is
+  recorded in the cache, and a cache that does not answer raises, so no answer
+  passes without the record. A refused check is answered with HTTP 400 and the form
+  again with a fresh challenge. On the sign-in form it comes before the attempt is
+  reserved, so it never counts toward the lockout. Refusals write one
+  `CAPTCHA_FAILED` audit row per address every ten minutes. The check slows bots
+  but proves nobody is a person, so the limits, the trap field and the lockout stay
+  on beside it. While it is on, these forms need JavaScript.
 - **Public form limits.** Anonymous public forms (reviews, complaints, contact
   forms) limit their POSTs with `dlux.utils.ratelimit`, per client address and in
   total for each form, over fixed windows:
@@ -437,9 +463,11 @@ public users:
   email. Two-factor accounts still pass their second factor.
 - New accounts enforce the registration switch, throttle, activation mode and
   consent, and get no usable password.
-- Client secrets may come from the server's environment (`DLUX_SIGNIN_*`). They reach
-  `web` and `worker` only, win over the stored ones, and are never stored, shown,
-  logged or exported. A bad value switches that sign-in off instead of falling back.
+- Client secrets may come from the server's environment (`DLUX_GOOGLE_*`, `DLUX_APPLE_*`). They reach
+  `web` and `worker` only, are used only where System Settings stores no valid value,
+  and are never stored, shown, logged or exported. A bad value in use switches that
+  sign-in off. A staff account with the Access & Security step can therefore replace
+  a server-set value by typing one; the page names the variable it replaces.
 
 ## Optional SSO Extensions
 

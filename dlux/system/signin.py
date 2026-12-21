@@ -4,7 +4,8 @@ Stored in ``SystemSettings.extra_config['signin']`` and edited in the Access &
 Security step. Secrets are kept encrypted (``dlux.auth.social``) and never leave
 through an export: ``portable_signin_config`` drops them.
 
-The server's environment wins over what is stored, value by value (``ENVIRONMENT``).
+What System Settings stores wins, value by value. The server's environment
+(``ENVIRONMENT``) fills a value only while the stored one is empty or not valid.
 It is read where sign-in runs (``with_environment``) and never written to the
 settings, so no export, backup or settings page carries it.
 """
@@ -26,14 +27,14 @@ ID_PATTERNS = {
 # The Apple key is multi-line, so its variable names a file instead of holding it.
 ENVIRONMENT = {
     'google': {
-        'client_id': 'DLUX_SIGNIN_GOOGLE_CLIENT_ID',
-        'client_secret': 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET',
+        'client_id': 'DLUX_GOOGLE_ID',
+        'client_secret': 'DLUX_GOOGLE_SECRET',
     },
     'apple': {
-        'client_id': 'DLUX_SIGNIN_APPLE_CLIENT_ID',
-        'team_id': 'DLUX_SIGNIN_APPLE_TEAM_ID',
-        'key_id': 'DLUX_SIGNIN_APPLE_KEY_ID',
-        'private_key': 'DLUX_SIGNIN_APPLE_KEY_FILE',
+        'client_id': 'DLUX_APPLE_ID',
+        'team_id': 'DLUX_APPLE_TEAM',
+        'key_id': 'DLUX_APPLE_KEY_ID',
+        'private_key': 'DLUX_APPLE_KEY_FILE',
     },
 }
 SECRET_VALUES = {'google': 'client_secret', 'apple': 'private_key'}
@@ -97,20 +98,31 @@ def environment_secret(provider):
         return ''
 
 
+def environment_fallbacks(provider, config):
+    """``{value: variable}`` for the values the environment supplies because ``config`` has none."""
+    stored = normalize_signin_config(config)[provider]
+    found = {}
+    for name, variable in environment_names(provider).items():
+        key = SECRET_KEYS[provider] if name == SECRET_VALUES[provider] else name
+        if not stored.get(key):
+            found[name] = variable
+    return found
+
+
 def with_environment(config):
     """
-    ``config`` as sign-in uses it: a value the environment sets replaces the stored
-    one, also when it is not valid, so a typing mistake never falls back to an older
-    value. ``secret_from_environment`` marks a secret to read with ``environment_secret``.
+    ``config`` as sign-in uses it: a stored value wins, and a value the environment
+    sets fills in only where the stored one is empty or not valid (an environment
+    value that is not valid leaves it empty). ``secret_from_environment`` marks a
+    secret to read with ``environment_secret``.
     """
     result = normalize_signin_config(config)
     for provider in PROVIDERS:
-        names = environment_names(provider)
+        names = environment_fallbacks(provider, config)
         for name, pattern in ID_PATTERNS[provider].items():
             if name in names:
                 result[provider][name] = _text(_environment_value(provider, name), pattern)
         if SECRET_VALUES[provider] in names:
-            result[provider][SECRET_KEYS[provider]] = ''
             result[provider]['secret_from_environment'] = True
     return result
 

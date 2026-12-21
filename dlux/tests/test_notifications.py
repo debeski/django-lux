@@ -29,6 +29,7 @@ from dlux.notifications import (
     dismiss_notification,
     get_flash_notifications,
     get_notification_context,
+    get_request_flash_notifications,
     mark_notification_read,
     notify,
     notify_model_event,
@@ -97,6 +98,47 @@ class NotificationPipelineTests(TestCase):
         self.assertEqual(len(first), 1)
         self.assertEqual(first[0]['level'], 'warning')
         self.assertEqual(second, [])
+
+    def test_every_render_of_one_request_sees_its_notices(self):
+        request = self._request()
+        notify.success('Saved once.', request=request, persist=False)
+
+        first = get_request_flash_notifications(request)
+        second = get_request_flash_notifications(request)
+
+        self.assertEqual([item['message'] for item in first], ['Saved once.'])
+        self.assertEqual(second, first)
+        self.assertNotIn(FLASH_SESSION_KEY, request.session)
+        self.assertEqual(get_request_flash_notifications(self._request()), [])
+
+    def test_options_page_shows_queued_notices(self):
+        import copy
+        import os
+
+        from django.conf import settings
+
+        from dlux import options
+
+        templates = copy.deepcopy(settings.TEMPLATES)
+        templates[0]['DIRS'] = list(templates[0].get('DIRS', [])) + [
+            os.path.join(os.path.dirname(__file__), 'templates')
+        ]
+        options.clear_registry()
+        self.addCleanup(options.clear_registry)
+        options.register_card(id='notify.card', title='Card', template_name='options_test_card.html')
+        admin = User.objects.create_superuser(username='notify-admin', password='testpass123')
+        client = Client()
+        client.force_login(admin)
+        session = client.session
+        session[FLASH_SESSION_KEY] = [{'message': 'Options notice shown.', 'level': 'success', 'tags': 'success'}]
+        session.save()
+
+        with override_settings(TEMPLATES=templates):
+            response = client.get(reverse('options_view'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Options notice shown.')
+        self.assertNotIn(FLASH_SESSION_KEY, client.session)
 
     def test_keyed_notifications_render_in_request_language(self):
         request = self._request()
@@ -514,6 +556,21 @@ class NotificationSettingsFormTests(TestCase):
 
         self.assertFalse(config['automatic']['include_actor'])
 
+    def test_flash_style_defaults_to_panel_and_rejects_unknown_values(self):
+        from dlux.system.normalizers import normalize_notification_config
+        self.assertEqual(normalize_notification_config({})['flash']['style'], 'panel')
+        self.assertEqual(normalize_notification_config({'flash': {'style': 'accent'}})['flash']['style'], 'accent')
+        self.assertEqual(normalize_notification_config({'flash': {'style': 'neon'}})['flash']['style'], 'panel')
+
+    def test_the_stripe_belongs_to_the_accent_style_only(self):
+        from pathlib import Path
+        import dlux
+        css = (Path(dlux.__file__).parent / 'static/dlux/notifications/css/alerts.css').read_text(encoding='utf-8')
+        base = css[css.index('.dlux-global-alert,\n.dlux-page-alert {'):]
+        base = base[:base.index('}')]
+        self.assertNotIn('border-inline-start', base, 'Panel, the default, has no coloured edge')
+        self.assertIn('[data-dlux-flash-style="accent"] .dlux-global-alert', css)
+
     def test_flash_controls_have_localized_help_text(self):
         from dlux.translations import get_strings
 
@@ -521,6 +578,7 @@ class NotificationSettingsFormTests(TestCase):
             'notification_flash_position': 'help_sys_notification_flash_position',
             'notification_flash_size': 'help_sys_notification_flash_size',
             'notification_flash_text_size': 'help_sys_notification_flash_text_size',
+            'notification_flash_style': 'help_sys_notification_flash_style',
             'notification_flash_timeout_ms': 'help_sys_notification_flash_timeout',
             'notification_flash_max_visible': 'help_sys_notification_flash_max_visible',
         }

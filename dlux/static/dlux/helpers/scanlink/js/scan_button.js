@@ -31,6 +31,7 @@
         workerCrashed: ["scanWorkerCrashed", "scan_worker_crashed_message", "ScanLink's scanning process stopped unexpectedly. Try again; if it happens again, restart ScanLink."],
         lost: ["scanLost", "scan_lost_message", "ScanLink restarted or the scan was lost. Scan again."],
         invalidResult: ["scanInvalidResult", "scan_invalid_result_message", "ScanLink did not return a PDF. Scan again; if it happens again, restart ScanLink."],
+        unverified: ["scanUnverified", "scan_unverified_message", "The program answering for ScanLink on this computer could not prove it is the ScanLink this site was linked with. If ScanLink was reinstalled, link it again under Options \u2192 ScanLink; otherwise tell your administrator."],
         originNotAllowed: ["scanOriginNotAllowed", "scan_origin_not_allowed_message", "ScanLink on this computer has not allowed this site. Scan again and choose Allow in the ScanLink window."],
         linking: ["scanLinking", "scan_linking_message", "Choose Allow in the ScanLink window on this computer to let this site scan."],
         linkDeclined: ["scanLinkDeclined", "scan_link_declined_message", "ScanLink was not allowed to scan for this site. Wait a few minutes, scan again and choose Allow."],
@@ -90,6 +91,8 @@
                 return messages.invalidResult;
             case "origin_not_allowed":
                 return messages.originNotAllowed;
+            case "helper_unverified":
+                return messages.unverified;
             case "link_declined":
                 return messages.linkDeclined;
             case "link_timeout":
@@ -145,13 +148,28 @@
     // A healthy, linked ScanLink, or a rejection. An unlinked site asks ScanLink
     // to link it, which opens ScanLink's approval window; a linked site whose
     // administrator changed the list updates it without asking again.
-    async function linkedHealth(scanLink, messages, onProgress) {
+    //
+    // A ScanLink that cannot prove it is the one this browser linked is refused;
+    // linking again is a deliberate step on the Options card (`relink`), never a
+    // side effect of a scan. A linked ScanLink 1.0 that has not given this browser
+    // its token asks the operator once, and a refusal leaves today's checks.
+    async function linkedHealth(scanLink, messages, onProgress, relink = false) {
         let health = await scanLink.checkHealth(true);
         const sites = adminSites();
-        if (!health && scanLink.connectionError && scanLink.connectionError.code === "origin_not_allowed") {
+        const refusal = !health && scanLink.connectionError ? scanLink.connectionError.code : "";
+        if (refusal === "origin_not_allowed" || (relink && refusal === "helper_unverified")) {
             onProgress(messages.linking, { status: "linking" });
             await scanLink.link(sites);
             health = await scanLink.checkHealth(true);
+        } else if (health && health.tokenMissing) {
+            onProgress(messages.linking, { status: "linking" });
+            try {
+                await scanLink.link(sites);
+                health = await scanLink.checkHealth(true);
+            } catch (error) {
+                // Still linked: this browser keeps today's checks.
+            }
+            onProgress(messages.preparing, { status: "queued" });
         } else if (health && health.link && health.link.linked && !sameSites(health.link.sites, sites)) {
             // A list that gains a site opens ScanLink's window again.
             onProgress(messages.linking, { status: "linking" });
@@ -223,13 +241,21 @@
     async function link(options) {
         const messages = (options && options.messages) || messagesFor(null);
         try {
-            return await linkedHealth(client(), messages, (options && options.onProgress) || function () {});
+            return await linkedHealth(client(), messages, (options && options.onProgress) || function () {}, true);
         } catch (error) {
             throw new window.ScanLinkError(errorMessage(messages, error), (error && error.code) || "scan_failed");
         }
     }
 
-    window.DluxScan = { scan: scan, link: link, messagesFor: messagesFor, errorMessage: errorMessage, waitMs: SCAN_WAIT_MS };
+    // What the Options card shows: ScanLink's health as this browser checks it,
+    // or the reason it has none, without linking anything.
+    async function status() {
+        const scanLink = client();
+        const health = await scanLink.checkHealth(true);
+        return { health: health, error: health ? null : scanLink.connectionError };
+    }
+
+    window.DluxScan = { scan: scan, link: link, status: status, messagesFor: messagesFor, errorMessage: errorMessage, waitMs: SCAN_WAIT_MS };
 
     // File card Scan buttons (`.scan-btn[data-target]`), including ones inside
     // modals loaded after the page: the scanned PDF becomes the input's file.

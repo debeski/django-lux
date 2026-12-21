@@ -1332,7 +1332,7 @@ class RibbonSettingsOptionMetaTests(TestCase):
     SELECTOR_FIELDS = (
         'ribbon_layout', 'ribbon_style', 'ribbon_advanced_trigger',
         'notification_flash_position', 'notification_flash_size',
-        'notification_flash_text_size', 'notification_auto_update',
+        'notification_flash_text_size', 'notification_flash_style', 'notification_auto_update',
     )
 
     def test_every_choice_has_matching_option_meta(self):
@@ -1389,7 +1389,7 @@ class NotificationStepOrderTests(TestCase):
                    'notification_auto_crud_enabled', 'notification_auto_create',
                    'notification_auto_delete', 'notification_email_enabled',
                    'notification_email_default']
-        selectors = ['notification_flash_position', 'notification_flash_size',
+        selectors = ['notification_flash_position', 'notification_flash_style', 'notification_flash_size',
                      'notification_flash_text_size', 'notification_auto_update']
         fields = ['notification_flash_timeout_ms', 'notification_flash_max_visible']
 

@@ -381,6 +381,7 @@ def normalize_auth_config(value):
         'enforce_strong_passwords': _to_bool(cfg.get('enforce_strong_passwords', False), False),
         'strong_password_min_length': _to_int(cfg.get('strong_password_min_length', 12), 12, min_value=8, max_value=64),
         'purge_session_on_exit': _to_bool(cfg.get('purge_session_on_exit', False), False),
+        'captcha_enabled': _to_bool(cfg.get('captcha_enabled', False), False),
         'inactivity_timeout_enabled': _to_bool(cfg.get('inactivity_timeout_enabled', False), False),
         'inactivity_timeout_minutes': _to_int(cfg.get('inactivity_timeout_minutes', 10), 10, min_value=1, max_value=1440),
         'email_code_lifetime_minutes': _to_int(cfg.get('email_code_lifetime_minutes', 5), 5, min_value=1, max_value=60),
@@ -1225,6 +1226,7 @@ def normalize_notification_config(value=None):
     position = str(flash.get('position') or defaults['flash']['position']).strip()
     size = str(flash.get('size') or defaults['flash']['size']).strip()
     text_size = str(flash.get('text_size') or defaults['flash']['text_size']).strip()
+    style = str(flash.get('style') or defaults['flash']['style']).strip()
 
     drawer = config.get('drawer') if isinstance(config.get('drawer'), dict) else {}
     bridge = config.get('bridge') if isinstance(config.get('bridge'), dict) else {}
@@ -1246,6 +1248,7 @@ def normalize_notification_config(value=None):
             'position': position if position in NOTIFICATION_FLASH_POSITIONS else defaults['flash']['position'],
             'size': size if size in NOTIFICATION_FLASH_SIZES else defaults['flash']['size'],
             'text_size': text_size if text_size in NOTIFICATION_FLASH_TEXT_SIZES else defaults['flash']['text_size'],
+            'style': style if style in RIBBON_STYLE_VALUES else defaults['flash']['style'],
             'timeout_ms': _to_int(flash.get('timeout_ms'), defaults['flash']['timeout_ms'], min_value=0, max_value=60000),
             'max_visible': _to_int(flash.get('max_visible'), defaults['flash']['max_visible'], min_value=1, max_value=10),
         },

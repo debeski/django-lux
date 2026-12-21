@@ -1,14 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.19.0b2",
+  "version": "1.19.0b3",
   "display": {
-    "summary": "Large or slow downloads no longer slow the site down for everybody else, once the server's stack files are up to date. An interrupted download of a backup or a report can continue where it stopped. Nothing else changes on the screen.",
+    "summary": "Public forms can ask the browser for a short check before they send, once you switch it on. The Updates card shows release notes for Composer, ScanLink and skipped releases. Notices lose their coloured edge unless you choose Accent. For Google and Apple sign-in, what you type in Access & Security is what is used.",
     "highlights": [
-      "Large or slow downloads no longer slow the site down for others.",
-      "An interrupted download of a backup or a report can continue.",
-      "Attached web pages, drawings in SVG and text files are downloaded instead of opening in the browser. Pictures and PDF files still open."
+      "Access & Security: Browser check on public forms, off until you switch it on.",
+      "Updates card: notes for the running and the offered Composer, and for skipped releases with the day they were skipped.",
+      "ScanLink card: the notes typed with the newest installer, and Not verified when another program answers for ScanLink.",
+      "Notifications: Flash style. Panel, the new default, has no coloured edge; Accent keeps it.",
+      "Google and Apple sign-in: a value typed here wins; a value from the server is used while the field is empty, and the field says so.",
+      "The first visit to a page loads less.",
+      "Options page: the notice about what you just did shows there too.",
+      "Search: finds only the records you are allowed to open."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b3"
   },
   "requires": {
     "updater_schema": ">=1",

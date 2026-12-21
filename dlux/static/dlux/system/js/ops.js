@@ -41,6 +41,7 @@
         const statusEl = root.querySelector('[data-dlux-ops-status]');
         const versionEl = root.querySelector('[data-dlux-ops-composer-version]');
         const targetEl = root.querySelector('[data-dlux-ops-composer-target]');
+        const notesButton = root.querySelector('[data-dlux-ops-notes]');
         const noticeEl = root.querySelector('[data-dlux-ops-composer-notice]');
         const checkButton = root.querySelector('[data-dlux-ops-check="agent-check"]');
         const updateButton = root.querySelector('[data-dlux-ops-open="agent-update"]');
@@ -121,6 +122,30 @@
             noticeEl.hidden = !noticeEl.textContent;
         }
 
+        function notesReader() {
+            return window.DluxReleaseNotes || null;
+        }
+
+        function openComposerNotes(notes, version) {
+            if (!notesReader() || !notes) return;
+            notesReader().open({
+                title: labels.labelNotesTitle || 'Composer release notes',
+                version: notes.version || version,
+                summary: notes.summary,
+                highlights: notes.highlights,
+                releaseUrl: notes.release_url,
+            });
+        }
+
+        notesButton?.addEventListener('click', () => {
+            const resident = state.resident || {};
+            openComposerNotes(resident.notes, resident.version);
+        });
+        targetEl?.addEventListener('click', () => {
+            const resident = state.resident || {};
+            openComposerNotes(resident.published_notes, resident.published_version);
+        });
+
         function renderRow() {
             const resident = state.resident || {};
             const version = resident.version || state.composer_version || '';
@@ -129,7 +154,17 @@
             if (targetEl) {
                 targetEl.hidden = !available;
                 targetEl.textContent = available ? `v${String(resident.published_version || '').replace(/^v/, '')}` : '';
+                const offered = available && notesReader() && notesReader().hasNotes(resident.published_notes);
+                targetEl.disabled = !offered;
+                if (offered) {
+                    targetEl.title = targetEl.dataset.labelNotes || '';
+                    targetEl.setAttribute('aria-label', `${targetEl.dataset.labelNotes || ''} v${String(resident.published_version || '').replace(/^v/, '')}`);
+                } else {
+                    targetEl.removeAttribute('title');
+                    targetEl.removeAttribute('aria-label');
+                }
             }
+            if (notesButton) { notesButton.hidden = !(notesReader() && notesReader().hasNotes(resident.notes)); }
             // The target version stays visible; only the button goes when refused.
             if (updateButton) { updateButton.hidden = !(available && canManage) || updateRefused(); }
             withCheckTime(checkButton, resident.checked_at);

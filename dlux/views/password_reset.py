@@ -12,6 +12,7 @@ from django.contrib.auth.views import (
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse_lazy
 
+from ..auth import captcha
 from ..auth.password_reset import (
     DluxPasswordResetForm,
     forgot_password_available,
@@ -50,6 +51,19 @@ class DluxPasswordResetView(_ForgotPasswordMixin, PasswordResetView):
         # Surface the display name to the email template context.
         self.extra_email_context = {'system_name': reset_email_system_name()}
         return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['captcha'] = captcha.form_captcha(
+            captcha.PURPOSE_PASSWORD_RESET, refused=getattr(self, '_captcha_refused', False),
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        if not captcha.check(request, captcha.PURPOSE_PASSWORD_RESET):
+            self._captcha_refused = True
+            return self.render_to_response(self.get_context_data(form=self.get_form()), status=400)
+        return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
         from ..utils import get_client_ip

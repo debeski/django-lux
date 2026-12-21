@@ -786,6 +786,11 @@ sits in an inactive pane, so the deep link activates that pane before scrolling.
 A `hashchange` handler re-runs the same logic, because selecting a second Options
 result while already on the page changes only the hash and never reloads.
 
+Data results come only from models the reader has `view` permission on, and only
+rows the generic record reader would show them: the user directory's tiers, the
+scope and the project's row filters
+([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
+
 Two optional settings tune the data provider:
 
 - `DLUX_SEARCH_DATA_MODELS` — an allowlist of `app_label.model` strings; when
@@ -1197,7 +1202,11 @@ System Settings store `notification_config` with:
   `get_notification_context()` short-circuit, suppressing flash notices, the titlebar
   drawer/badge, emails, automatic CRUD notifications, and `notify(...)` — the same
   enable/disable pattern as the sidebar and nav bar.
-- `flash`: `enabled`, `position`, `size`, `text_size`, `timeout_ms`, `max_visible`
+- `flash`: `enabled`, `position`, `size`, `text_size`, `style`, `timeout_ms`, `max_visible`.
+  `style` is the ribbon's three looks: `panel` (default, a raised notice),
+  `accent` (adds a coloured edge in the notice's tone) or `flat` (no shadow, a thin
+  border). `messages.html` sets it on the container as `data-dlux-flash-style`; a
+  project template without it shows Panel.
 - `drawer`: `enabled`, `badge_enabled`, `preview_limit`
 - `bridge.django_messages_enabled`: optional compatibility bridge for host-project Django messages
 - `email.enabled/default`: `enabled` is the master gate for notification email and
@@ -1358,6 +1367,12 @@ below `--header-height`; public auth pages pass `dlux_flash_mode='page'` to use
 `.dlux-page-alert-container` near the viewport top. Both containers are
 `pointer-events: none`, while visible alerts remain closeable, and
 `.dlux-alert--closing` disables pointer events before the removal transition.
+
+The context processor takes the queued notices out of the session once per request
+(`get_request_flash_notifications()`) and hands every render of that request the
+same list, so a page that renders parts of itself with the request, as the Options
+cards do, still shows them. `get_flash_notifications()` drains the queue on every
+call.
 
 Profile password-change validation is modal-scoped: invalid submissions render
 field errors inside `#resetPasswordModal`, reopen that modal on the response, and

@@ -223,8 +223,12 @@ Django email behavior to change.
   `registration_throttle_enabled` is enabled.
 - The form includes a hidden `website` honeypot field; a filled honeypot silently
   returns the generic sent response. The trap is gated by `registration_config.honeypot_enabled`
-  (default on), toggleable from *System Settings → Security* — disable it (e.g.
-  before adding CAPTCHA) and the bounce is skipped.
+  (default on), toggleable from *System Settings → Security* — disable it and the
+  bounce is skipped.
+- With `captcha_enabled` on, every sign-up form, both resend forms and the emailed
+  code form carry the browser check described in
+  [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). A filled trap field
+  still gets the generic sent response without the check.
 - Publicly registered users are not automatically assigned a generated scope by
   Dlux scope auto-creation.
 - Login accepts username or email only when public registration is enabled.

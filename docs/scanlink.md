@@ -56,7 +56,8 @@ For every scan, `ScanLink.startScan()`:
    timeout. Only a JSON answer with `"status": "ok"` counts as ScanLink. When
    ScanLink answers only on HTTP :5000, the client logs a console warning: plain
    HTTP on localhost has no per-user identity, so on a shared computer another
-   user's program could answer on that port.
+   user's program could answer on that port. Each check sends a random
+   challenge (`?nonce=`); see [ScanLink's proof](#scanlinks-proof).
 2. Sends the scan POST once, to the transport that just answered. If HTTPS stops
    answering (for example after a ScanLink restart whose certificate setup
    failed), the next scan uses HTTP :5000.
@@ -74,6 +75,31 @@ read 10 seconds, the result 60 seconds, the scan POST 15 seconds (then
 retried; when ScanLink has not answered for 30 seconds the scan ends with
 `helper_stalled`. The result must start with `%PDF-`; anything else ends the scan
 with `invalid_result` and never reaches the file field.
+
+### ScanLink's proof
+
+ScanLink 1.0 proves itself to a linked site. When this browser links the site
+(`POST /link` with `"token": true`), ScanLink opens its approval window, also for
+a site already linked, and the answer carries the site's token, which the browser
+keeps in its own storage (`dlux.scanlink.token`). `/health` then answers each
+challenge with an HMAC-SHA256 of the page's origin and the challenge under that
+token, and the client checks it with its own SHA-256, so it works on plain HTTP:
+
+- A browser that holds the token accepts only a correct proof. Any other answer,
+  also one without a proof as ScanLink 0.8 gives, ends with `helper_unverified`,
+  and the client tries the other transport first. A scan never links again by
+  itself: the Options ScanLink card shows **Not verified** with **Link ScanLink
+  again**, which opens ScanLink's own window, so the operator can tell whether the
+  real ScanLink asked.
+- A browser without a token keeps the earlier checks. When a linked ScanLink 1.0
+  could give one, the next scan or the card asks for it once; a refused window
+  leaves the earlier checks.
+- An approved link from ScanLink 0.8 carries no token, and the browser forgets
+  the one it had.
+
+The token is never in `/health`. On a shared computer another user's program
+can still answer when this browser has no token yet, or ask for the link itself
+when the operator approves an unexpected window.
 
 File fields and the PDF editor share the translated messages in
 `dlux/helpers/scanlink/scan_messages.html`. The file widget passes the active
@@ -181,9 +207,11 @@ RC < stable for the same numeric release, and a newer release's beta outranks an
 older stable.
 
 The update manifest (`scanlink/update.json`) advertises the highest active
-version per architecture, with its SHA-256. An uploaded row is active by
-default, so a beta reaches every operator unless **Advertise this release** is
-cleared. Signed-in users download installers through `scanlink/download/<pk>/`;
+version per architecture, with its SHA-256, and the **Notes** typed with the
+newest version (the first architecture that has any). The ScanLink card shows a
+notes button beside **Latest published** when there are notes. An uploaded row is
+active by default, so a beta reaches every operator unless **Advertise this
+release** is cleared. Signed-in users download installers through `scanlink/download/<pk>/`;
 the stored bytes sit under the protected asset prefix, which the proxy denies.
 
 ## Server preparation

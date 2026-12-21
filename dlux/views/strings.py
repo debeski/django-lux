@@ -1,15 +1,17 @@
 """The client strings table as a cacheable script.
 
 ``base.html`` names ``/sys/api/strings/<lang>.<version>.js`` instead of embedding
-the whole table in every page. The version is a digest of everything the table
-is built from, so the URL changes whenever the table does and the response can
-be cached for good.
+the table in every page. It carries every project text and of DjangoLux's own
+only the ones its scripts read (``client_strings``). The version is a digest of
+everything the file is built from, so the URL changes whenever the file does and
+the response can be cached for good.
 """
 
 from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_http_methods
 
 from ..translations.runtime import (
+    client_strings,
     client_strings_script,
     client_strings_version,
     config_translation_overrides,
@@ -36,7 +38,7 @@ def strings_script(request, lang, version):
         raise Http404
     overrides = config_translation_overrides(config)
     response = HttpResponse(
-        client_strings_script(get_strings(lang, overrides=overrides)),
+        client_strings_script(client_strings(get_strings(lang, overrides=overrides), lang, overrides)),
         content_type='text/javascript; charset=utf-8',
     )
     # A stale version still gets the current table, but only for this load:

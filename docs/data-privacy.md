@@ -55,6 +55,10 @@ itself configurable in step 4, **Access & Security**, of
 - **Activity logs** have configurable retention/pruning per category
   (System Settings → logging); **audit** rows are kept by default (retention `0` =
   keep forever) and are never auto-pruned unless you set a retention window.
+  An update entry keeps the old and new value of each changed field, masked for
+  secret-looking names; a model with `dlux_log_values = False` keeps only the
+  changed field names and the record's number
+  ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - **Trusted devices** expire after 30 days; users can revoke device trust and
   individual sessions from their Profile → Signed-in Devices card.
 - **Login-lockout** counters live only in the cache and expire automatically.

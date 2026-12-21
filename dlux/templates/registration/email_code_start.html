@@ -35,6 +35,7 @@
         {{ form.website }}
     </div>
 
+    {% include 'registration/_captcha.html' %}
     <button type="submit" class="w-100 btn btn-lg mt-3" id="submit" data-dlux-loading>
         <i class="bi bi-send me-2"></i>{{ DLUX_STRINGS.btn_send_code|default:'Send code' }}
     </button>

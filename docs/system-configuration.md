@@ -373,7 +373,8 @@ All modes retain a guarded fallback rather than returning an empty address. See
 [Getting Started](getting-started.md#behind-a-front-proxy--tls-terminator) for the
 required front-proxy headers.
 
-The same category controls login lockout, strong-password policy, browser-close and
+The same category controls login lockout, the browser check on public forms
+(`captcha_enabled`), strong-password policy, browser-close and
 inactivity sign-out, public registration, email/TOTP 2FA, trusted devices, and
 privacy-consent presentation. Its **Emailed codes** section sets how long an emailed
 code works, how many wrong tries end it, and how long before another can be sent
@@ -383,8 +384,9 @@ with Google and Apple** section switches each provider on and holds its client I
 secret (Google) or Services ID, Team ID, Key ID and `.p8` key (Apple), stored in
 `extra_config['signin']` with the secrets encrypted and never shown again, and shows
 the full redirect URI to copy into each provider, with a warning when the open
-address is not https or not a public domain. A value the server's environment sets is
-read-only here; see [Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
+address is not https or not a public domain. What is stored here wins; a value the server's
+environment also sets is used while its field here is empty, and the field says so; see
+[Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
 current-password checks protect destructive profile and administrator actions.
 
 ## Titlebar

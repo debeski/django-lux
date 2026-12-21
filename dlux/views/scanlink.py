@@ -52,7 +52,7 @@ def _parse_version_key(value):
 def scanlink_update_manifest(request):
     """Latest active installer per architecture."""
     if not scanlink_enabled():
-        return JsonResponse({'latest_version': None, 'downloads': {}, 'sha256': {}})
+        return JsonResponse({'latest_version': None, 'downloads': {}, 'sha256': {}, 'notes': ''})
 
     active = list(
         ScanLinkRelease.objects.filter(is_active=True).select_related('asset')
@@ -74,10 +74,17 @@ def scanlink_update_manifest(request):
             latest_key = best_key
             latest_version = best.version
 
+    # The notes typed when the newest version was uploaded, first non-empty per architecture.
+    notes = next(
+        (r.notes.strip() for r in sorted(active, key=lambda r: r.arch)
+         if r.version == latest_version and (r.notes or '').strip()),
+        '',
+    )
     return JsonResponse({
         'latest_version': latest_version,
         'downloads': downloads,
         'sha256': sha256,
+        'notes': notes,
     })
 
 

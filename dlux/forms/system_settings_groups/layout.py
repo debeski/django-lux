@@ -421,6 +421,10 @@ class LayoutMixin:
                             self._auth_number('login_lockout_duration_minutes', 'lockout', 'login_lockout_enabled', True),
                             css_class='g-3 mb-3',
                         ),
+                        Row(
+                            build_settings_toggle_field(self, 'captcha_enabled', css_class='col-12'),
+                            css_class='g-3 mb-3',
+                        ),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('email_codes_settings_title', 'Emailed codes')}</h6>"),
                         Row(
                             Div(Field('email_code_lifetime_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
@@ -952,6 +956,10 @@ class LayoutMixin:
                         # rather than being squeezed into a third of one.
                         Row(
                             Div(Field('notification_flash_position'), css_class='col-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
+                            Div(Field('notification_flash_style'), css_class='col-12'),
                             css_class='g-3 mb-3',
                         ),
                         Row(

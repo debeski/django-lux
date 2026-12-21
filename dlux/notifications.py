@@ -566,6 +566,32 @@ def get_flash_notifications(request):
     return localized
 
 
+REQUEST_FLASH_ATTR = '_dlux_flash_notifications'
+
+
+def get_request_flash_notifications(request):
+    """Drain flash notices once per request and give every render of it the same list.
+
+    A page that renders parts of itself with the request (Options cards) runs the
+    context processors more than once; the first render must not swallow the
+    notices the page itself shows.
+    """
+    drained = get_flash_notifications(request)
+    if request is None:
+        return drained
+    kept = getattr(request, REQUEST_FLASH_ATTR, None)
+    if kept is None:
+        kept = []
+    kept = kept + drained
+    max_visible = _get_config().get('flash', {}).get('max_visible', 3)
+    kept = kept[:max_visible]
+    try:
+        setattr(request, REQUEST_FLASH_ATTR, kept)
+    except AttributeError:
+        pass
+    return kept
+
+
 def _create_notification(event, scope, obj_meta, delivery, config):
     DluxNotification = apps.get_model('dlux', 'DluxNotification')
     expires_at = delivery.get('expires_at') or _expiry_from_config(config)

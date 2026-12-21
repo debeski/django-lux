@@ -1,8 +1,10 @@
 """Google and Apple sign-in controls (Access & Security step) and their save policy.
 
 Stored in ``extra_config['signin']`` (``dlux.system.signin``). A secret is never
-rendered back: a blank field keeps the stored one, as the weather key does. A
-value the server's environment sets is read-only here and never stored.
+rendered back: a blank field keeps the stored one, as the weather key does, and
+a stored secret can be removed. What is stored here wins; a value the server's
+environment also sets is used while the field here is empty, and each such field
+says so. The environment's values are never shown or stored.
 """
 from crispy_forms.layout import Div, Field, HTML, Row
 from django import forms
@@ -10,7 +12,9 @@ from django.core.exceptions import ValidationError
 from django.utils.html import escape
 
 from ..system.constants import SETUP_STEP_SECURITY
-from ..system.signin import ID_PATTERNS, PROVIDERS, environment_names, normalize_signin_config, with_environment
+from ..system.signin import (
+    ID_PATTERNS, PROVIDERS, SECRET_KEYS, environment_fallbacks, environment_names, normalize_signin_config,
+)
 from .builders import build_settings_toggle_field
 
 _TEXT_ATTRS = {
@@ -31,7 +35,11 @@ FIELDS = {
     'signin_apple_private_key': forms.CharField(
         required=False, max_length=4096, widget=forms.Textarea(attrs={**_TEXT_ATTRS, 'rows': 3}),
     ),
+    # Shown only while a secret is stored: removing it lets the server's value apply.
+    'signin_google_client_secret_clear': forms.BooleanField(required=False),
+    'signin_apple_private_key_clear': forms.BooleanField(required=False),
 }
+SECRET_FIELDS = {'google': 'signin_google_client_secret', 'apple': 'signin_apple_private_key'}
 
 PROVIDER_FIELDS = {
     provider: tuple(name for name in FIELDS if name.startswith(f'signin_{provider}_'))
@@ -43,11 +51,19 @@ def _stored(form):
     return normalize_signin_config((form.instance.extra_config or {}).get('signin'))
 
 
-def _managed():
-    """``{field name: variable}`` for the values the server's environment sets."""
+def _server_set():
+    """``{field name: variable}`` for the values the server's environment also sets."""
     return {
         f'signin_{provider}_{name}': variable
         for provider in PROVIDERS for name, variable in environment_names(provider).items()
+    }
+
+
+def _server_used(config):
+    """``{field name: variable}`` for the server's values in use, because nothing is stored for them."""
+    return {
+        f'signin_{provider}_{name}': variable
+        for provider in PROVIDERS for name, variable in environment_fallbacks(provider, config).items()
     }
 
 
@@ -57,11 +73,10 @@ def _active_step(form):
 
 def configure_signin_fields(form, strings):
     config = _stored(form)
-    effective = with_environment(config)
     for provider in PROVIDERS:
         form.initial[f'signin_{provider}_enabled'] = config[provider]['enabled']
         for name in ID_PATTERNS[provider]:
-            form.initial[f'signin_{provider}_{name}'] = effective[provider][name]
+            form.initial[f'signin_{provider}_{name}'] = config[provider][name]
     active = _active_step(form)
     for name in FIELDS:
         field = form.fields[name]
@@ -88,10 +103,16 @@ def configure_signin_fields(form, strings):
     if config['apple']['encrypted_private_key']:
         form.fields['signin_apple_private_key'].help_text = strings.get(
             'signin_secret_saved', 'Saved. Leave blank to keep it, or enter a replacement.')
-    managed = strings.get('signin_env_managed', 'Set on the server with {name}. Change it there.')
-    for name, variable in _managed().items():
-        form.fields[name].disabled = True
-        form.fields[name].help_text = managed.format(name=variable)
+    for name in SECRET_FIELDS.values():
+        form.fields[f'{name}_clear'].label = strings.get('signin_secret_clear', 'Remove the saved secret')
+    # The server's .env also holds a value: say so, and which one sign-in uses.
+    used = _server_used(config)
+    in_use = strings.get('signin_env_in_use', "Empty here, so the server's {name} in .env is used. A value entered here replaces it.")
+    standby = strings.get('signin_env_standby', "The server's .env also sets {name}; it is used only while this field is empty.")
+    for name, variable in _server_set().items():
+        note = (in_use if name in used else standby).format(name=variable)
+        base = form.fields[name].help_text
+        form.fields[name].help_text = f'{base} {note}'.strip() if base and name not in used else note
 
 
 def _redirect_uri(form, provider):
@@ -126,10 +147,16 @@ def signin_settings_layout(form, strings):
             for variable, code in environment_problems(provider)
         ))
 
+    stored = _stored(form)
+
     def field(name, css_class=''):
-        # The shared greyed look, for a value the server sets or a relay that is missing.
+        # The shared greyed look, for a relay that is missing.
         greyed = 'dlux-dependent-settings is-disabled' if form.fields[name].disabled else ''
-        return Div(Field(name), css_class=f'{css_class} {greyed}'.strip())
+        parts = [Field(name)]
+        provider = name.split('_')[1]
+        if name == SECRET_FIELDS.get(provider) and stored[provider][SECRET_KEYS[provider]]:
+            parts.append(Field(f'{name}_clear'))
+        return Div(*parts, css_class=f'{css_class} {greyed}'.strip())
 
     def callback(provider):
         uri = _redirect_uri(form, provider)
@@ -184,7 +211,7 @@ def clean_signin(form, cleaned):
 
     strings = get_strings()
     stored = _stored(form)
-    managed = _managed()
+    from_server = _server_set()
     required = strings.get('signin_field_required', 'Required to switch this sign-in on.')
     invalid = strings.get('signin_field_invalid', 'This value is not valid.')
 
@@ -213,10 +240,10 @@ def clean_signin(form, cleaned):
         if not cleaned.get(f'signin_{provider}_enabled'):
             continue
         needed = [f'signin_{provider}_{key}' for key in ID_PATTERNS[provider]]
-        if not stored_secret:
+        if not stored_secret or cleaned.get(f'{secret}_clear'):
             needed.append(secret)
         for name in needed:
-            if not cleaned.get(name) and name not in managed:
+            if not cleaned.get(name) and name not in from_server:
                 form.add_error(name, ValidationError(required))
 
 
@@ -225,19 +252,21 @@ def apply_signin(form, instance):
         return
     from ..auth.social import encrypt_secret
 
-    # The environment's values are shown in the fields; they are never stored.
-    managed = _managed()
-    data = {name: value for name, value in form.cleaned_data.items() if name not in managed}
+    data = form.cleaned_data
     extra = dict(instance.extra_config or {})
     config = normalize_signin_config(extra.get('signin'))
     for provider in PROVIDERS:
         config[provider]['enabled'] = bool(data.get(f'signin_{provider}_enabled'))
-        # A switched-off provider's fields may not post; keep what is stored.
+        # A switched-off provider's fields may not post; keep what is stored. A
+        # posted empty field clears the value, so the server's value applies again.
         for key in ID_PATTERNS[provider]:
-            config[provider][key] = data.get(f'signin_{provider}_{key}') or config[provider][key]
-    if data.get('signin_google_client_secret'):
-        config['google']['encrypted_client_secret'] = encrypt_secret(data['signin_google_client_secret'])
-    if data.get('signin_apple_private_key'):
-        config['apple']['encrypted_private_key'] = encrypt_secret(data['signin_apple_private_key'])
+            name = f'signin_{provider}_{key}'
+            if form.add_prefix(name) in form.data and not form.fields[name].disabled:
+                config[provider][key] = data.get(name) or ''
+        secret = SECRET_FIELDS[provider]
+        if data.get(secret):
+            config[provider][SECRET_KEYS[provider]] = encrypt_secret(data[secret])
+        elif data.get(f'{secret}_clear'):
+            config[provider][SECRET_KEYS[provider]] = ''
     extra['signin'] = normalize_signin_config(config)
     instance.extra_config = extra

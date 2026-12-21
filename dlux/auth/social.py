@@ -33,7 +33,7 @@ from django.utils.crypto import constant_time_compare
 
 from ..sealing import SIGNIN, Unreadable, seal, unseal
 from ..system.signin import (
-    ENVIRONMENT, ID_PATTERNS, SECRET_KEYS, SECRET_VALUES, environment_names, environment_secret, with_environment,
+    ENVIRONMENT, ID_PATTERNS, SECRET_KEYS, SECRET_VALUES, environment_fallbacks, environment_secret, with_environment,
 )
 
 logger = logging.getLogger('dlux')
@@ -131,10 +131,16 @@ def provider_secret(name, config):
     return decrypt_secret(config.get(SECRET_KEYS[name]))
 
 
-def environment_problems(name):
-    """``[(variable, code)]`` for the environment's unusable values: ``invalid``, ``file`` or ``key``."""
-    names = environment_names(name)
-    effective = with_environment({})[name]
+def environment_problems(name, config=None):
+    """``[(variable, code)]`` for the unusable environment values sign-in would use: ``invalid``, ``file`` or ``key``.
+
+    A value System Settings stores wins, so the environment's value for it is not judged.
+    """
+    if config is None:
+        from ..utils.config import get_system_config
+        config = (get_system_config().get('extra_config') or {}).get('signin')
+    names = environment_fallbacks(name, config)
+    effective = with_environment(config)[name]
     problems = [(names[field], 'invalid') for field in ID_PATTERNS[name] if field in names and not effective[field]]
     if name == 'apple' and SECRET_VALUES[name] in names:
         pem = environment_secret(name)

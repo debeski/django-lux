@@ -203,8 +203,8 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
         # A browser posts nothing for the unchecked master, only the locked names.
         saved = self._save(SETUP_STEP_NOTIFICATIONS, {}, instance, locked=(
             'notification_flash_enabled', 'notification_flash_position', 'notification_flash_size',
-            'notification_flash_text_size', 'notification_flash_timeout_ms', 'notification_flash_max_visible',
-            'notification_drawer_enabled', 'notification_badge_enabled', 'notification_bridge_enabled',
+            'notification_flash_text_size', 'notification_flash_style', 'notification_flash_timeout_ms',
+            'notification_flash_max_visible', 'notification_drawer_enabled', 'notification_badge_enabled', 'notification_bridge_enabled',
             'notification_auto_crud_enabled', 'notification_auto_create', 'notification_auto_update',
             'notification_auto_delete',
         ))

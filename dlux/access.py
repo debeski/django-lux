@@ -58,10 +58,9 @@ def get_modal_queryset_filters():
 def apply_modal_queryset_filters(queryset, user):
     """Run every registered filter over `queryset`, in registration order.
 
-    A filter that raises is skipped rather than allowed to take down the modal —
-    but it is skipped *closed*: the queryset it was given is kept, which is the
-    narrower of the two possible answers, so a broken filter cannot widen what
-    the reader sees.
+    A filter that raises fails closed: no row is visible, because the filter is
+    the only thing that knows whose a row is. The error is logged and the page
+    stays up.
     """
     import logging
 
@@ -72,11 +71,10 @@ def apply_modal_queryset_filters(queryset, user):
             narrowed = filter_fn(queryset, user)
         except Exception:
             logger.exception(
-                'dlux.access: modal queryset filter %r raised; keeping the '
-                'un-narrowed queryset for this filter.',
+                'dlux.access: modal queryset filter %r raised; showing no rows.',
                 getattr(filter_fn, '__name__', filter_fn),
             )
-            continue
+            return queryset.none()
         if narrowed is not None:
             queryset = narrowed
     return queryset

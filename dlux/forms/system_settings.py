@@ -544,6 +544,8 @@ class SystemSettingsForm(
     signin_apple_team_id = SIGNIN_FIELDS['signin_apple_team_id']
     signin_apple_key_id = SIGNIN_FIELDS['signin_apple_key_id']
     signin_apple_private_key = SIGNIN_FIELDS['signin_apple_private_key']
+    signin_google_client_secret_clear = SIGNIN_FIELDS['signin_google_client_secret_clear']
+    signin_apple_private_key_clear = SIGNIN_FIELDS['signin_apple_private_key_clear']
     # OCR: stored in `extra_config['ocr']` (dlux.ocr); OCR_* env strings are only fallbacks.
     ocr_enabled = forms.BooleanField(required=False)
     ocr_auto_on_save = forms.BooleanField(required=False)
@@ -750,6 +752,15 @@ class SystemSettingsForm(
         ),
         initial='balanced',
     )
+    notification_flash_style = forms.ChoiceField(
+        required=False,
+        choices=(
+            ('accent', 'Accent'),
+            ('panel', 'Panel'),
+            ('flat', 'Flat'),
+        ),
+        initial='panel',
+    )
     notification_flash_text_size = forms.ChoiceField(
         required=False,
         choices=(
@@ -876,6 +887,10 @@ class SystemSettingsForm(
     )
     strong_password_min_length = forms.IntegerField(required=False, min_value=8, max_value=64, initial=12)
     purge_session_on_exit = forms.BooleanField(
+        required=False,
+        initial=False,
+    )
+    captcha_enabled = forms.BooleanField(
         required=False,
         initial=False,
     )
@@ -1845,6 +1860,11 @@ class SystemSettingsForm(
             'help_sys_notification_flash_size',
             "Controls each flash notice's width and padding: Compact, Balanced, or Prominent.",
         )
+        self.fields['notification_flash_style'].label = s.get('form_sys_notification_flash_style', 'Flash style')
+        self.fields['notification_flash_style'].help_text = s.get(
+            'help_sys_notification_flash_style',
+            'How a flash notice looks: with a coloured edge (Accent), as a raised panel (Panel), or plain (Flat).',
+        )
         self.fields['notification_flash_text_size'].label = s.get('form_sys_notification_flash_text_size', 'Flash text size')
         self.fields['notification_flash_text_size'].help_text = s.get(
             'help_sys_notification_flash_text_size',
@@ -1927,6 +1947,11 @@ class SystemSettingsForm(
             ('compact', s.get('notification_size_compact', 'Compact')),
             ('balanced', s.get('notification_size_balanced', 'Balanced')),
             ('prominent', s.get('notification_size_prominent', 'Prominent')),
+        )
+        self.fields['notification_flash_style'].choices = (
+            ('accent', s.get('ribbon_style_accent', 'Accent')),
+            ('panel', s.get('ribbon_style_panel', 'Panel')),
+            ('flat', s.get('ribbon_style_flat', 'Flat')),
         )
         self.fields['notification_flash_text_size'].choices = (
             ('sm', s.get('titlebar_size_sm', 'Small')),
@@ -2100,6 +2125,13 @@ class SystemSettingsForm(
         self.fields['purge_session_on_exit'].help_text = s.get(
             'help_sys_purge_session_on_exit',
             'Keep the session only until the browser is fully closed. Closing one tab does not end the browser-wide session.',
+        )
+        self.fields['captcha_enabled'].label = s.get('form_sys_captcha_enabled', 'Browser check on public forms')
+        self.fields['captcha_enabled'].help_text = s.get(
+            'help_sys_captcha_enabled',
+            'Before sign-up, emailed codes, a password reset, and sign-in after failed passwords, the browser '
+            'works on a short calculation. It slows automated attacks; it does not prove a person is there. '
+            'These forms need JavaScript while it is on.',
         )
         self.fields['inactivity_timeout_enabled'].label = s.get('form_sys_inactivity_timeout', 'Sign out after inactivity')
         self.fields['inactivity_timeout_enabled'].help_text = s.get(
@@ -2417,7 +2449,7 @@ class SystemSettingsForm(
         self.fields['honeypot_enabled'].label = s.get('form_sys_honeypot_enabled', 'Enable registration honeypot')
         self.fields['honeypot_enabled'].help_text = s.get(
             'help_sys_honeypot_enabled',
-            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. Low-friction anti-bot before CAPTCHA.',
+            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. It works beside the browser check.',
         )
         self.fields['privacy_policy_url'].label = s.get('form_sys_privacy_policy_url', 'Privacy policy URL')
         self.fields['privacy_policy_url'].help_text = s.get(
@@ -2900,6 +2932,26 @@ class SystemSettingsForm(
                     'prominent': {
                         'icon': 'bi-arrows-angle-expand',
                         'description': s.get('notification_size_prominent_desc', 'A larger flash that is hard to miss.'),
+                    },
+                },
+            ),
+        )
+        _bind_choice_selector_widget(
+            self.fields['notification_flash_style'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    'accent': {
+                        'icon': 'bi-bookmark-fill',
+                        'description': s.get('notification_style_accent_desc', 'A coloured edge down the side of the notice.'),
+                    },
+                    'panel': {
+                        'icon': 'bi-square-half',
+                        'description': s.get('notification_style_panel_desc', 'A rounded, raised notice.'),
+                    },
+                    'flat': {
+                        'icon': 'bi-dash-lg',
+                        'description': s.get('notification_style_flat_desc', 'A plain notice with a thin border.'),
                     },
                 },
             ),
@@ -3497,6 +3549,7 @@ class SystemSettingsForm(
         self.initial['notification_flash_position'] = flash_config.get('position', 'top_center')
         self.initial['notification_flash_size'] = flash_config.get('size', 'balanced')
         self.initial['notification_flash_text_size'] = flash_config.get('text_size', 'md')
+        self.initial['notification_flash_style'] = flash_config.get('style', 'panel')
         self.initial['notification_flash_timeout_ms'] = flash_config.get('timeout_ms', 3200)
         self.initial['notification_flash_max_visible'] = flash_config.get('max_visible', 3)
         self.initial['notification_drawer_enabled'] = bool(drawer_config.get('enabled', True))
@@ -4323,6 +4376,7 @@ class SystemSettingsForm(
             cleaned['notification_flash_position'] = flash_config.get('position', 'top_center')
             cleaned['notification_flash_size'] = flash_config.get('size', 'balanced')
             cleaned['notification_flash_text_size'] = flash_config.get('text_size', 'md')
+            cleaned['notification_flash_style'] = flash_config.get('style', 'panel')
             cleaned['notification_flash_timeout_ms'] = flash_config.get('timeout_ms', 3200)
             cleaned['notification_flash_max_visible'] = flash_config.get('max_visible', 3)
             cleaned['notification_drawer_enabled'] = bool(drawer_config.get('enabled', True))
@@ -4648,6 +4702,7 @@ class SystemSettingsForm(
             'notification_flash_position',
             'notification_flash_size',
             'notification_flash_text_size',
+            'notification_flash_style',
             'notification_flash_timeout_ms',
             'notification_flash_max_visible',
             'notification_drawer_enabled',
@@ -4685,6 +4740,7 @@ class SystemSettingsForm(
                     'position': cleaned.get('notification_flash_position') or 'top_center',
                     'size': cleaned.get('notification_flash_size') or 'balanced',
                     'text_size': cleaned.get('notification_flash_text_size') or 'md',
+                    'style': cleaned.get('notification_flash_style') or 'panel',
                     'timeout_ms': cleaned.get('notification_flash_timeout_ms') if cleaned.get('notification_flash_timeout_ms') is not None else 3200,
                     'max_visible': cleaned.get('notification_flash_max_visible') if cleaned.get('notification_flash_max_visible') is not None else 3,
                 },
@@ -4879,6 +4935,7 @@ class SystemSettingsForm(
             'enforce_strong_passwords': bool(auth_config.get('enforce_strong_passwords', False)),
             'strong_password_min_length': auth_config.get('strong_password_min_length', 12),
             'purge_session_on_exit': bool(auth_config.get('purge_session_on_exit', False)),
+            'captcha_enabled': bool(auth_config.get('captcha_enabled', False)),
             'inactivity_timeout_enabled': bool(auth_config.get('inactivity_timeout_enabled', False)),
             'inactivity_timeout_minutes': auth_config.get('inactivity_timeout_minutes', 10),
             'email_code_lifetime_minutes': auth_config.get('email_code_lifetime_minutes', 5),

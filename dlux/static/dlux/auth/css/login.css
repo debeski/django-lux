@@ -1372,3 +1372,22 @@ input.is-invalid:focus {
     border-color: rgba(var(--primal-rgb, 35, 99, 195), 0.45) !important;
     color: var(--input-text);
 }
+
+/* Browser check (registration/_captcha.html): one quiet line above the submit button. */
+.dlux-captcha {
+  margin-block: 0.75rem 0.25rem;
+}
+
+.dlux-captcha__line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dlux-captcha[data-state="done"] .dlux-captcha__line .bi {
+  color: var(--bs-success);
+}
+
+.dlux-captcha[data-state="failed"] .dlux-captcha__line {
+  color: var(--bs-danger) !important;
+}

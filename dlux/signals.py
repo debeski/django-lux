@@ -25,6 +25,7 @@ from .utils.activity_log import (
     LOG_IDENTITY_MODEL_KEY,
     get_active_log_config,
     is_model_logging_enabled,
+    logs_field_values,
     resolve_log_category,
 )
 
@@ -117,6 +118,18 @@ def capture_original_state(sender, instance, **kwargs):
         except sender.DoesNotExist:
             pass
 
+def _logged_reference(instance):
+    """The text a log entry names the record by: its own text, or only its number
+    for a model whose values stay out of the log (`dlux_log_values = False`)."""
+    if not logs_field_values(type(instance)):
+        return f'#{instance.pk}' if instance.pk is not None else ''
+    try:
+        return str(instance)
+    except TypeError:
+        # Fallback if __str__ returns non-string (e.g. int)
+        return str(instance.pk)
+
+
 @receiver(post_save)
 def log_save(sender, instance, created, **kwargs):
     """Log create and update actions for all models."""
@@ -188,6 +201,9 @@ def log_save(sender, instance, created, **kwargs):
                     details[field_name] = {'old': old_val, 'new': new_val}
             except Exception:
                 pass
+
+        if details and not logs_field_values(sender):
+            details = {name: {'old': SENSITIVE_ACTIVITY_MASK, 'new': SENSITIVE_ACTIVITY_MASK} for name in details}
 
         # No-op update: we compared against the captured original and nothing the
         # diff tracks actually changed. Don't create a log entry — this is what
@@ -264,11 +280,7 @@ def log_save(sender, instance, created, **kwargs):
             return
 
     # Use string representation of the object for 'number' or reference
-    try:
-        obj_str = str(instance)
-    except TypeError:
-        # Fallback if __str__ returns non-string (e.g. int)
-        obj_str = str(instance.pk)
+    obj_str = _logged_reference(instance)
 
     request = get_current_request()
     ip = get_client_ip(request)
@@ -364,10 +376,7 @@ def log_delete(sender, instance, **kwargs):
         if not is_model_logging_enabled(category, model_key, action, log_config):
             return
 
-    try:
-        obj_str = str(instance)
-    except TypeError:
-        obj_str = str(instance.pk)
+    obj_str = _logged_reference(instance)
 
     request = get_current_request()
     ip = get_client_ip(request)

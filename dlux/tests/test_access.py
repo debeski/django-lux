@@ -58,7 +58,7 @@ class ModalQuerysetFilterTests(TestCase):
 
     def test_a_filter_that_raises_is_skipped_closed(self):
         """It must not take the modal down, and it must not widen what is shown:
-        the queryset it was handed is kept, which is the narrower answer.
+        no row is visible, since only the filter knows whose a row is.
         """
         def narrow(queryset, user):
             return queryset.none()

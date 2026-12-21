@@ -592,6 +592,39 @@ class RowStateTests(TestCase):
         self.assertEqual(resident["published_version"], "1.6.0")
         self.assertTrue(resident["checked_at"])
 
+    def test_composer_notes_reach_the_row_bounded_and_with_their_own_link(self):
+        long = "x" * 2000
+        self._completed("agent-check", {"resident": {
+            "version": "1.5.2", "published_version": "1.6.0", "channel": "stable",
+            "checked": True, "update_available": True,
+            "notes": {"version": "1.5.2", "summary": "Running",
+                      "release_url": "https://github.com/debeski/composer/releases/tag/v1.5.2"},
+            "published_notes": {"version": "1.6.0", "summary": long, "highlights": ["New"] * 12,
+                                "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.6.0"},
+        }})
+        resident = self._state()["resident"]
+        self.assertEqual(resident["notes"]["summary"], "Running")
+        self.assertEqual(resident["notes"]["release_url"], "https://github.com/debeski/composer/releases/tag/v1.5.2")
+        offered = resident["published_notes"]
+        self.assertEqual(len(offered["summary"]), 1000)
+        self.assertEqual(len(offered["highlights"]), 8)
+        self.assertEqual(offered["release_url"], "", "a link to another product's page is dropped")
+
+    def test_running_notes_go_once_the_pair_runs_another_version(self):
+        self._completed("agent-check", {"resident": {
+            "version": "1.5.2", "checked": True, "notes": {"summary": "Old"},
+        }})
+        with mock.patch("dlux.updater.ops.resident_composer_version", return_value="1.6.0"):
+            state = self._state()
+        self.assertEqual(state["resident"]["notes"], {})
+
+    def test_no_offered_update_means_no_offered_notes(self):
+        self._completed("agent-check", {"resident": {
+            "version": "1.5.2", "published_version": "1.5.2", "checked": True, "update_available": False,
+            "published_notes": {"summary": "Should not show"},
+        }})
+        self.assertEqual(self._state()["resident"]["published_notes"], {})
+
     def test_a_composer_check_does_not_blank_the_deployment_row(self):
         self._completed("check", {"findings": [{"level": "ok", "name": "docker", "message": "up"}]},
                         minutes_ago=5)

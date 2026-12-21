@@ -21,6 +21,10 @@
             <div class="p-3 border rounded text-center" data-scanlink-metric>
                 <div class="small text-muted">{{ DLUX_STRINGS.scanlink_latest_version_label|default:'Latest published' }}</div>
                 <strong data-scanlink-latest-version>{{ DLUX_STRINGS.scanlink_none|default:'\u2014' }}</strong>
+                <button type="button" class="dlux-upd-ic dlux-upd-ic--rollback ms-1 align-baseline" data-scanlink-notes hidden
+                        data-label-title="{{ DLUX_STRINGS.scanlink_notes_title|default:'ScanLink release notes' }}"
+                        title="{{ DLUX_STRINGS.scanlink_notes_title|default:'ScanLink release notes' }}"
+                        aria-label="{{ DLUX_STRINGS.scanlink_notes_title|default:'ScanLink release notes' }}"><i class="bi bi-list-check"></i></button>
             </div>
         </div>
     </div>

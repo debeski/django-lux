@@ -29,6 +29,7 @@ uses `setdefault`, so explicitly declared Django settings win.
 | `ADMIN_PASS` | Environment, read by `migrator` | string, empty | Password of the `admin` superuser `migrator` creates when no user of that name exists. Empty or `admin` creates no superuser: `migrator` warns, and the stack starts without one until `ADMIN_PASS` is set and the stack restarted, or `python manage.py createsuperuser` is run. An existing `admin` account is never changed. |
 | `ADMIN_EMAIL` | Environment, read by `migrator` | string, empty | That superuser's email address. Empty leaves the account without one, so no password-reset link goes anywhere until an address is set. |
 | `DLUX_MIGRATOR_LOCK_TIMEOUT` | Environment, read by `migrator` | seconds, `900` | How long a `migrator` waits for another one on the same PostgreSQL database. Each run holds a session advisory lock from its first migration to its last setup step, so a second run (two workers' `pre_start` at once) waits, then finds nothing left to do, instead of failing on a table the first created. |
+| `DLUX_CLIENT_STRINGS` | Django setting | `list` or `tuple` of text names, empty | Further DjangoLux texts the browser's strings script carries, for a project's own scripts; a name ending in `*` is a prefix. See [Translations](translation-guide.md#strings-in-the-browser). |
 | `DLUX_CUSTOM_FONTS` | Django setting | `list` or `tuple`, empty | Registers project-owned WOFF2 families. See [Project Configuration](project-configuration.md#themes-and-fonts). |
 | `DLUX_CUSTOM_THEMES` | Django setting | `list` or `tuple`, empty | Registers project-owned scoped theme CSS. See [Project Configuration](project-configuration.md#themes-and-fonts). |
 | `DLUX_MIDDLEWARE` | Django setting | dotted path, `dlux.middleware.DluxMiddleware` | Selects the middleware inserted by `dlux_settings()`. A compatible replacement must preserve the setup guard and session/security behavior the project needs. |
@@ -224,8 +225,9 @@ Changing an encryption seed makes values encrypted with the previous seed
 unreadable. Treat these keys as durable secrets and rotate them only with an
 explicit data migration or credential re-entry plan.
 
-The six `DLUX_SIGNIN_*` variables hold the Google and Apple sign-in values. They win over
-System Settings; see
+`DLUX_GOOGLE_ID`, `DLUX_GOOGLE_SECRET`, `DLUX_APPLE_ID`, `DLUX_APPLE_TEAM`,
+`DLUX_APPLE_KEY_ID` and `DLUX_APPLE_KEY_FILE` hold the Google and Apple sign-in values. A
+value stored in System Settings wins over them; see
 [From the server's environment](social-signin.md#from-the-servers-environment).
 
 The `DLUX_SMTP_RELAY_*` settings identify the application's internal relay.

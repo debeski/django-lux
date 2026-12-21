@@ -128,6 +128,13 @@ def translate_activity_log_model_name(value, strings=None):
             return s[key]
     return value
 
+def logs_field_values(model):
+    """False for a model that declares `dlux_log_values = False`: its rows belong to
+    one person, so the log keeps the event and the changed field names but never
+    their values or the record's text."""
+    return getattr(model, 'dlux_log_values', True) is not False
+
+
 # Activity Log - Function identifies fields that must be masked in audit records.
 def is_sensitive_activity_field_name(field_name):
     """Return True when an activity-log field should be masked before display/storage."""
@@ -159,7 +166,7 @@ _LOG_CATEGORY_VALUES = {LOG_CATEGORY_USER, LOG_CATEGORY_SYSTEM, LOG_CATEGORY_AUD
 
 # Action strings that are always security/audit events, regardless of model.
 AUDIT_ACTIONS = {
-    'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'LOCKOUT',
+    'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'LOCKOUT', 'CAPTCHA_FAILED',
     '2FA_ENABLE', '2FA_DISABLE', '2FA_FAILED',
     'PASSWORD_CHANGE', 'PASSWORD_RESET', 'SESSION_REVOKE',
     'TRUSTED_DEVICE', 'TRUSTED_DEVICE_REVOKE', 'PERMISSION_DENIED',
@@ -409,7 +416,7 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         model_name=resolved_name,
         model_key=resolved_key,
         object_id=resolved_object_id,
-        number=number or (getattr(instance, 'number', '') if instance else None),
+        number=number or (getattr(instance, 'number', '') if instance is not None and logs_field_values(type(instance)) else None),
         details=details,
         # No request: a management command or a shell changed the account.
         ip_address=get_client_ip(request) if request else None,

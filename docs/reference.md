@@ -374,6 +374,9 @@ Autofill security contract:
 - `auth.User` and `dlux.Profile` rows are limited to the caller's manageable users
   (the user directory's tiers) and the caller's own row (`restrict_user_rows()`);
   global data search applies the same limit
+- every read then passes the scope filter and the project's row filters
+  (`dlux.access.register_modal_queryset_filter()`), as the dynamic modal does, and
+  global data search reads through the same set
 
 #### Preferences
 
@@ -400,7 +403,7 @@ App-owned preference namespaces are described in
 
 | Route | Method | Purpose |
 | --- | --- | --- |
-| `/sys/api/strings/<lang>.<version>.js` | `GET` | The merged strings table for `<lang>` as a script that sets `window.DLUX_STRINGS`; cached for good under its version. See [Translations](translation-guide.md#strings-in-the-browser). |
+| `/sys/api/strings/<lang>.<version>.js` | `GET` | The strings for `<lang>` as a script that sets `window.DLUX_STRINGS`: project texts, overrides, and the DjangoLux texts its scripts read; cached for good under its version. See [Translations](translation-guide.md#strings-in-the-browser). |
 
 #### Weather
 
@@ -475,7 +478,8 @@ never embedded in JSON.
 ```
 
 The `encrypted_*` values are never exported, and an import keeps the stored ones. The
-`DLUX_SIGNIN_*` variables win over these values and are never stored here; see
+`DLUX_GOOGLE_*` and `DLUX_APPLE_*` variables fill these values where none is stored, and are
+never stored here; see
 [From the server's environment](social-signin.md#from-the-servers-environment).
 
 `homepage_config` is the home and public-page group:
@@ -538,6 +542,9 @@ Common keys in `get_system_config()`:
   armed (1–1440, default 15). The `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` /
   `DLUX_LOGIN_LOCKOUT_SECONDS` Django settings act only as a fallback when system
   config cannot be resolved.
+- `captcha_enabled` — Self-hosted browser check on sign-up, link and code resends,
+  emailed codes, password reset, and sign-in after two failed passwords (default
+  off). See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - `email_code_lifetime_minutes` — How long an emailed sign-in or verification code
   works (1–60, default 5). The code mail states it.
 - `email_code_max_attempts` — Wrong entries that end a code (1–10, default 3).
@@ -748,7 +755,7 @@ alias). Every row carries a `category`:
 
 - `user` — project work and dev-invoked logs (auto-discovered project/auxiliary models).
 - `system` — dlux-internal events (`app_label == 'dlux'`, backups, etc.).
-- `audit` — security events (login success/failure, logout, lockout, 2FA
+- `audit` — security events (login success/failure, logout, lockout, refused browser check, 2FA
   enable/disable/failure, password change, session & trusted-device revoke, permission
   denied). Audit rows are **append-only** (cannot be edited/deleted in-app) and are never
   auto-pruned by default.
@@ -1075,6 +1082,17 @@ def complaint(request):
 | `fetch_file()` | Download one file, many files, or ZIP bundles from model instances |
 | `fetch_excel()` | Export queryset data to Excel with hidden system/file columns |
 | `dlux.utils.spreadsheets.append_text_safe_row()` | Append an openpyxl row whose strings stay text cells, never formulas |
+
+### Row Filters
+
+| API | Purpose |
+| --- | --- |
+| `dlux.access.register_modal_queryset_filter(fn)` | `fn(queryset, user)` returns the rows `user` may read, or `None` to leave them. Applies to the dynamic modal, stored-file routes, autofill details, last entry and data search. Duplicates ignored; a filter that raises shows no row. |
+| `dlux.access.unregister_modal_queryset_filter(fn)` | Remove a filter (tests). |
+| `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
+| `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
+
+See [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 
 ### Permission Visibility
 

@@ -24,7 +24,7 @@ tags and helpers are in the [Reference](reference.md).
 
 ## Security and accounts
 
-- **Sign-in:** password policy, lockout, email and TOTP two-factor authentication,
+- **Sign-in:** password policy, lockout, a self-hosted browser check (captcha), email and TOTP two-factor authentication,
   trusted devices, session controls and password reset. See
   [DSRP-1](security-dsrp-1.md).
 - **Optional public registration** with mandatory email verification and optional
@@ -47,7 +47,9 @@ tags and helpers are in the [Reference](reference.md).
 ## Operations
 
 - **Users and access:** staff tiers, groups and presets, scopes, grouped
-  permissions and permission visibility filters. See [Operations](operations.md).
+  permissions, permission visibility filters, and row filters for rows that belong
+  to one user. See [Operations](operations.md) and the
+  [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 - **Audit and reports:** an activity log of CRUD, sign-in and download events, and
   searchable printable/XLSX reports. See [Operations](operations.md).
 - **Backups:** full, data-only, portable and incremental backups, encrypted with the

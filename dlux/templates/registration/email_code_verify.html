@@ -45,6 +45,7 @@
     {% if resend_wait_seconds %}
         <p class="small text-muted mb-2" role="status">{{ DLUX_STRINGS.email_code_resend_wait_prefix|default:'You can ask for a new code in' }} <bdi>{{ resend_wait_seconds }}</bdi> {{ DLUX_STRINGS.seconds_unit|default:'seconds' }}.</p>
     {% endif %}
+    {% include 'registration/_captcha.html' %}
     <button type="submit" class="w-100 btn btn-outline-secondary"{% if resend_wait_seconds %} disabled{% endif %}>
         <i class="bi bi-arrow-repeat me-2"></i>{{ DLUX_STRINGS.btn_resend_code|default:'Send a new code' }}
     </button>
