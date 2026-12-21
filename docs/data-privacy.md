@@ -60,8 +60,9 @@ itself configurable in step 4, **Access & Security**, of
   `extra_config`, `email_config` and the rest) is logged whole, with the secrets
   inside it masked: text under an `encrypted_*`, private-key, API-key or
   secret-looking key, and any sealed (Fernet) value wherever it appears. A removed
-  secret logs as empty, and the log pages mask sealed values in any entry they
-  show. A model with `dlux_log_values = False` keeps only the
+  secret logs as empty. Every `migrate` also masks the sealed values in System
+  Settings entries already stored (audit entries are never changed), and the log
+  pages mask them in any entry they show. A model with `dlux_log_values = False` keeps only the
   changed field names and the record's number
   ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - **Trusted devices** expire after 30 days; users can revoke device trust and

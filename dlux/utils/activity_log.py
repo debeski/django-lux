@@ -197,6 +197,26 @@ def mask_sensitive_activity_value(value):
     return value
 
 
+# Activity Log - Function masks the sealed values older System Settings entries hold.
+def scrub_logged_settings_secrets(using='default'):
+    """Mask the sealed values that System Settings entries logged before the
+    mask existed; returns how many entries changed. Runs after every `migrate`:
+    once they are clean, the query finds nothing and reads no entry. Audit
+    entries are never touched (none logs settings)."""
+    ActivityLog = apps.get_model('dlux', 'ActivityLog')
+    rows = (ActivityLog.objects.using(using)
+            .filter(model_key='dlux.systemsettings', details__icontains='gAAAAA')
+            .exclude(category=LOG_CATEGORY_AUDIT)
+            .values_list('pk', 'details'))
+    changed = 0
+    for pk, details in rows.iterator():
+        masked = mask_sensitive_activity_value(details)
+        if masked != details:
+            ActivityLog.objects.using(using).filter(pk=pk).update(details=masked)
+            changed += 1
+    return changed
+
+
 # Activity Log - Function turns a field value into the text a change entry stores.
 def activity_log_value_text(value):
     return mask_sensitive_activity_value(str(mask_sensitive_activity_value(value)))

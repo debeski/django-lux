@@ -660,3 +660,41 @@ class SettingsSecretsInLogTests(TestCase):
         for html in (format_log_details(details), render_log_details_panel(details)):
             self.assertNotIn(sealed, str(html))
             self.assertNotIn('gAAAAA', str(html))
+
+    def test_migrate_masks_the_secrets_older_entries_hold(self):
+        import json
+        from io import StringIO
+        from django.core.management import call_command
+        from dlux.auth.social import encrypt_secret
+        from dlux.models import ActivityLog
+
+        sealed = encrypt_secret('older-secret')
+        old = {'extra_config': {
+            'old': str({'signin': {'google': {'client_id': 'web.example', 'encrypted_client_secret': ''}}}),
+            'new': str({'signin': {'google': {'client_id': 'web.example', 'encrypted_client_secret': sealed}}}),
+        }}
+        settings_entry = ActivityLog.objects.create(
+            action='UPDATE', model_key='dlux.systemsettings', category='system', details=old)
+        other_entry = ActivityLog.objects.create(
+            action='UPDATE', model_key='shop.order', category='user', details={'note': {'old': '', 'new': sealed}})
+        audit_entry = ActivityLog.objects.create(
+            action='LOGIN', model_key='dlux.systemsettings', category='audit', details={'note': sealed})
+
+        out = StringIO()
+        call_command('migrate', verbosity=1, interactive=False, stdout=out)
+        self.assertIn('Masked the secrets in 1 older System Settings log entries.', out.getvalue())
+        settings_entry.refresh_from_db()
+        text = json.dumps(settings_entry.details)
+        self.assertNotIn(sealed, text)
+        self.assertIn('web.example', text)
+        self.assertIn("'encrypted_client_secret': '********'", settings_entry.details['extra_config']['new'])
+        self.assertIn("'encrypted_client_secret': ''", settings_entry.details['extra_config']['old'])
+        # Only System Settings entries, never an audit one.
+        other_entry.refresh_from_db()
+        audit_entry.refresh_from_db()
+        self.assertIn(sealed, json.dumps(other_entry.details))
+        self.assertIn(sealed, json.dumps(audit_entry.details))
+
+        # Once clean, a second run changes nothing.
+        from dlux.utils.activity_log import scrub_logged_settings_secrets
+        self.assertEqual(scrub_logged_settings_secrets(), 0)
