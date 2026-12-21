@@ -381,6 +381,7 @@ def normalize_auth_config(value):
         'enforce_strong_passwords': _to_bool(cfg.get('enforce_strong_passwords', False), False),
         'strong_password_min_length': _to_int(cfg.get('strong_password_min_length', 12), 12, min_value=8, max_value=64),
         'purge_session_on_exit': _to_bool(cfg.get('purge_session_on_exit', False), False),
+        'captcha_enabled': _to_bool(cfg.get('captcha_enabled', False), False),
         'inactivity_timeout_enabled': _to_bool(cfg.get('inactivity_timeout_enabled', False), False),
         'inactivity_timeout_minutes': _to_int(cfg.get('inactivity_timeout_minutes', 10), 10, min_value=1, max_value=1440),
         'email_code_lifetime_minutes': _to_int(cfg.get('email_code_lifetime_minutes', 5), 5, min_value=1, max_value=60),

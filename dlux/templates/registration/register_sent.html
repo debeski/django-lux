@@ -20,6 +20,7 @@
         <label for="id_resend_email" class="small">{{ DLUX_STRINGS.register_resend_desc|default:'No email? Send the link again.' }}</label>
         <input type="email" class="login-input" id="id_resend_email" name="email" autocomplete="email" dir="ltr" required value="{{ resend_email }}">
         <div class="d-none" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+        {% include 'registration/_captcha.html' %}
         <button type="submit" class="w-100 btn btn-outline-secondary mt-2"{% if resend_wait_seconds %} disabled{% endif %}>
             <i class="bi bi-arrow-repeat me-2"></i>{{ DLUX_STRINGS.btn_resend_link|default:'Send the link again' }}
         </button>

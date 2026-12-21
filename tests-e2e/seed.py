@@ -116,6 +116,8 @@ def main():
         member.is_email_2fa_enabled = member.is_totp_2fa_enabled = True
         member.totp_secret = 'JBSWY3DPEHPK3PXP'
         member.save()
+    if '--captcha' in sys.argv:
+        s.auth_config = {**(s.auth_config or {}), 'captcha_enabled': True}
     s.extra_config = extra
     if '--every-option' in sys.argv:
         every_option(s)

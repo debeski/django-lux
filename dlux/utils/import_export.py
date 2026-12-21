@@ -132,6 +132,7 @@ def export_system_settings_payload(instance=None):
             'enforce_strong_passwords',
             'strong_password_min_length',
             'purge_session_on_exit',
+            'captcha_enabled',
             'inactivity_timeout_enabled',
             'inactivity_timeout_minutes',
             'email_code_lifetime_minutes',
@@ -503,6 +504,7 @@ def apply_system_settings_import(
             'login_lockout_enabled',
             'enforce_strong_passwords',
             'purge_session_on_exit',
+            'captcha_enabled',
             'inactivity_timeout_enabled',
         ):
             # Flat auth toggles route into the consolidated auth_config JSON field.

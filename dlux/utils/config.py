@@ -424,6 +424,7 @@ def build_config_groups(config, current_language=None):
             'enforce_strong_passwords': bool(config.get('enforce_strong_passwords', False)),
             'strong_password_min_length': int(config.get('strong_password_min_length', 12) or 12),
             'purge_session_on_exit': bool(config.get('purge_session_on_exit', False)),
+            'captcha_enabled': bool(config.get('captcha_enabled', False)),
             'inactivity_timeout_enabled': bool(config.get('inactivity_timeout_enabled', False)),
             'inactivity_timeout_minutes': int(config.get('inactivity_timeout_minutes', 10) or 10),
             'email_code_lifetime_minutes': int(config.get('email_code_lifetime_minutes', 5) or 5),
@@ -1241,6 +1242,7 @@ def _build_system_config():
                 'enforce_strong_passwords',
                 'strong_password_min_length',
                 'purge_session_on_exit',
+                'captcha_enabled',
                 'inactivity_timeout_enabled',
                 'inactivity_timeout_minutes',
         'email_code_lifetime_minutes',
@@ -1593,6 +1595,7 @@ def _build_system_config():
         'enforce_strong_passwords',
         'strong_password_min_length',
         'purge_session_on_exit',
+        'captcha_enabled',
         'inactivity_timeout_enabled',
         'inactivity_timeout_minutes',
     ):

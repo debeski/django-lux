@@ -53,6 +53,7 @@ def default_auth_config():
         # When on, the session cookie is a browser-session cookie with no persistent
         # Max-Age. Browser tabs share the cookie and cannot expire it independently.
         'purge_session_on_exit': False,
+        'captcha_enabled': False,
         # Idle sign-out: when enabled, an authenticated session is terminated after
         # inactivity_timeout_minutes of no activity (a client countdown warns first).
         'inactivity_timeout_enabled': False,
@@ -377,6 +378,7 @@ def default_log_config():
                 'login_failed': True,
                 'logout': True,
                 'lockout': True,
+                'captcha_failed': True,
                 'password_change': True,
                 '2fa_change': True,
                 '2fa_failed': True,
