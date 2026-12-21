@@ -179,6 +179,9 @@ class SecurityCleanMixin:
     def clean_purge_session_on_exit(self):
         return self._auth_toggle_clean('purge_session_on_exit', False)
 
+    def clean_captcha_enabled(self):
+        return self._auth_toggle_clean('captcha_enabled', False)
+
     def clean_inactivity_timeout_enabled(self):
         return self._auth_toggle_clean('inactivity_timeout_enabled', False)
 

@@ -538,6 +538,9 @@ Common keys in `get_system_config()`:
   armed (1–1440, default 15). The `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` /
   `DLUX_LOGIN_LOCKOUT_SECONDS` Django settings act only as a fallback when system
   config cannot be resolved.
+- `captcha_enabled` — Self-hosted browser check on sign-up, link and code resends,
+  emailed codes, password reset, and sign-in after two failed passwords (default
+  off). See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - `email_code_lifetime_minutes` — How long an emailed sign-in or verification code
   works (1–60, default 5). The code mail states it.
 - `email_code_max_attempts` — Wrong entries that end a code (1–10, default 3).
@@ -748,7 +751,7 @@ alias). Every row carries a `category`:
 
 - `user` — project work and dev-invoked logs (auto-discovered project/auxiliary models).
 - `system` — dlux-internal events (`app_label == 'dlux'`, backups, etc.).
-- `audit` — security events (login success/failure, logout, lockout, 2FA
+- `audit` — security events (login success/failure, logout, lockout, refused browser check, 2FA
   enable/disable/failure, password change, session & trusted-device revoke, permission
   denied). Audit rows are **append-only** (cannot be edited/deleted in-app) and are never
   auto-pruned by default.

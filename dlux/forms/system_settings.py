@@ -879,6 +879,10 @@ class SystemSettingsForm(
         required=False,
         initial=False,
     )
+    captcha_enabled = forms.BooleanField(
+        required=False,
+        initial=False,
+    )
     inactivity_timeout_enabled = forms.BooleanField(
         required=False,
         initial=False,
@@ -2101,6 +2105,13 @@ class SystemSettingsForm(
             'help_sys_purge_session_on_exit',
             'Keep the session only until the browser is fully closed. Closing one tab does not end the browser-wide session.',
         )
+        self.fields['captcha_enabled'].label = s.get('form_sys_captcha_enabled', 'Browser check on public forms')
+        self.fields['captcha_enabled'].help_text = s.get(
+            'help_sys_captcha_enabled',
+            'Before sign-up, emailed codes, a password reset, and sign-in after failed passwords, the browser '
+            'works on a short calculation. It slows automated attacks; it does not prove a person is there. '
+            'These forms need JavaScript while it is on.',
+        )
         self.fields['inactivity_timeout_enabled'].label = s.get('form_sys_inactivity_timeout', 'Sign out after inactivity')
         self.fields['inactivity_timeout_enabled'].help_text = s.get(
             'help_sys_inactivity_timeout',
@@ -2417,7 +2428,7 @@ class SystemSettingsForm(
         self.fields['honeypot_enabled'].label = s.get('form_sys_honeypot_enabled', 'Enable registration honeypot')
         self.fields['honeypot_enabled'].help_text = s.get(
             'help_sys_honeypot_enabled',
-            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. Low-friction anti-bot before CAPTCHA.',
+            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. It works beside the browser check.',
         )
         self.fields['privacy_policy_url'].label = s.get('form_sys_privacy_policy_url', 'Privacy policy URL')
         self.fields['privacy_policy_url'].help_text = s.get(
@@ -4879,6 +4890,7 @@ class SystemSettingsForm(
             'enforce_strong_passwords': bool(auth_config.get('enforce_strong_passwords', False)),
             'strong_password_min_length': auth_config.get('strong_password_min_length', 12),
             'purge_session_on_exit': bool(auth_config.get('purge_session_on_exit', False)),
+            'captcha_enabled': bool(auth_config.get('captcha_enabled', False)),
             'inactivity_timeout_enabled': bool(auth_config.get('inactivity_timeout_enabled', False)),
             'inactivity_timeout_minutes': auth_config.get('inactivity_timeout_minutes', 10),
             'email_code_lifetime_minutes': auth_config.get('email_code_lifetime_minutes', 5),

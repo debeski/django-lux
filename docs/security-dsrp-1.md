@@ -284,6 +284,26 @@ fallbacks when runtime configuration cannot be resolved.
   sender in each window.
   `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` and `DLUX_LOGIN_LOCKOUT_SECONDS` are legacy
   fallbacks used only when resolved System Settings cannot be read.
+- **Browser check (captcha).** `captcha_enabled` (System Settings → Access &
+  Security, default off) puts a self-hosted proof-of-work check on sign-up, sending
+  the link again, asking for an emailed code or a new one, password reset, and
+  sign-in once two wrong passwords came from the same address or for the same
+  username within 15 minutes (`dlux/auth/captcha.py`). The page carries a signed
+  challenge: a random salt and the SHA-256 of the salt followed by a secret number
+  below 250,000. `auth/js/captcha.js` tries numbers in short slices, with its own
+  SHA-256 because browsers offer theirs only on HTTPS pages, and writes the answer
+  into the form; a submit before that waits for it. This takes a fraction of a
+  second on a computer and about a second on a cheap phone. No outside script, no
+  puzzle and no internet access are involved, and the script runs under the strict
+  CSP. The server checks the signature, the form the challenge was made for, its
+  age (15 minutes), the hash, and that it was never used: each challenge is
+  recorded in the cache, and a cache that does not answer raises, so no answer
+  passes without the record. A refused check is answered with HTTP 400 and the form
+  again with a fresh challenge. On the sign-in form it comes before the attempt is
+  reserved, so it never counts toward the lockout. Refusals write one
+  `CAPTCHA_FAILED` audit row per address every ten minutes. The check slows bots
+  but proves nobody is a person, so the limits, the trap field and the lockout stay
+  on beside it. While it is on, these forms need JavaScript.
 - **Public form limits.** Anonymous public forms (reviews, complaints, contact
   forms) limit their POSTs with `dlux.utils.ratelimit`, per client address and in
   total for each form, over fixed windows:

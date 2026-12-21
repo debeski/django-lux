@@ -1,0 +1,18 @@
+{% load dlux_tags %}{% if captcha %}
+<div class="dlux-captcha small{% if captcha.refused %} is-refused{% endif %}" data-dlux-captcha
+     data-salt="{{ captcha.salt }}" data-challenge="{{ captcha.challenge }}" data-max="{{ captcha.max_number }}"
+     data-text-working="{{ DLUX_STRINGS.captcha_working|default:'Checking this browser…' }}"
+     data-text-waiting="{{ DLUX_STRINGS.captcha_waiting|default:'Finishing the browser check, then sending…' }}"
+     data-text-done="{{ DLUX_STRINGS.captcha_done|default:'Browser checked.' }}"
+     data-text-failed="{{ DLUX_STRINGS.captcha_failed|default:'The browser check did not finish. Reload the page and try again.' }}">
+    <input type="hidden" name="{{ captcha.token_field }}" value="{{ captcha.token }}">
+    <input type="hidden" name="{{ captcha.answer_field }}" value="" data-dlux-captcha-answer>
+    {% if captcha.refused %}<p class="dlux-captcha__refused text-danger mb-1" role="alert">{{ DLUX_STRINGS.captcha_refused|default:'This browser could not be checked. Wait until the check below has finished, then send the form again.' }}</p>{% endif %}
+    <p class="dlux-captcha__line text-muted mb-0">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <span data-dlux-captcha-status role="status" aria-live="polite">{{ DLUX_STRINGS.captcha_working|default:'Checking this browser…' }}</span>
+    </p>
+    <noscript><p class="text-danger mb-0">{{ DLUX_STRINGS.captcha_needs_js|default:'This form needs JavaScript to check the browser.' }}</p></noscript>
+</div>
+<script src="{% dlux_static 'dlux/auth/js/captcha.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% endif %}

@@ -21,6 +21,7 @@ from ..forms.registration import (
     RegistrationResendForm,
 )
 from ..models import PublicRegistration
+from ..auth import captcha
 from ..notifications import notify
 from ..auth.registration import (
     EMAIL_CODE_ACCOUNT_ACTIVE,
@@ -145,11 +146,14 @@ def register_view(request):
         return redirect(reverse('email_code_start') + (f"?{urlencode({'next': next_url})}" if next_url else ''))
     context = _public_auth_context(request)
     require_consent = bool(reg_config.get('require_consent'))
+    captcha_refused = False
     if request.method == 'POST':
         if reg_config.get('honeypot_enabled', True) and request.POST.get('website'):
             return redirect('register_sent')
         form = PublicRegistrationForm(request.POST, require_consent=require_consent)
-        if form.is_valid():
+        if not captcha.check(request, captcha.PURPOSE_REGISTER):
+            captcha_refused = True
+        elif form.is_valid():
             try:
                 consent = registration_consent(form.cleaned_data.get('consent'), config=reg_config)
             except RegistrationConsentRequired:
@@ -164,7 +168,8 @@ def register_view(request):
     context['registration_require_consent'] = require_consent
     context['privacy_policy_url'] = reg_config.get('privacy_policy_link', '')
     context['terms_url'] = reg_config.get('terms_link', '')
-    return render(request, 'registration/register.html', context)
+    context['captcha'] = captcha.form_captcha(captcha.PURPOSE_REGISTER, refused=captcha_refused)
+    return render(request, 'registration/register.html', context, status=400 if captcha_refused else 200)
 
 
 def _start_link_registration(request, form, consent, context):
@@ -195,6 +200,7 @@ def _register_sent_context(request, email='', resend_status=''):
         'resend_email': email,
         'resend_status': resend_status,
         'resend_wait_seconds': link_resend_remaining(email) if email else 0,
+        'captcha': captcha.form_captcha(captcha.PURPOSE_REGISTER_RESEND, refused=resend_status == 'captcha'),
     })
     return context
 
@@ -220,6 +226,8 @@ def register_resend_view(request):
     request.session[REGISTER_EMAIL_SESSION_KEY] = email
     if reg_config.get('honeypot_enabled', True) and form.cleaned_data.get('website'):
         return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'sent'))
+    if not captcha.check(request, captcha.PURPOSE_REGISTER_RESEND):
+        return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'captcha'), status=400)
     if not claim_link_resend(email):
         return render(request, 'registration/register_sent.html', _register_sent_context(request, email, 'wait'))
     if public_registration_available() and registration_throttle_allows(request, email):
@@ -282,9 +290,13 @@ def email_code_start_view(request):
     reg_config = _ensure_email_code_method()
     context = _public_auth_context(request)
     next_url = _safe_next(request, (request.POST if request.method == 'POST' else request.GET).get('next'))
+    captcha_refused = False
     if request.method == 'POST':
         form = EmailCodeStartForm(request.POST)
-        if form.is_valid():
+        if form.is_valid() and not (reg_config.get('honeypot_enabled', True) and form.cleaned_data.get('website')) \
+                and not captcha.check(request, captcha.PURPOSE_EMAIL_CODE):
+            captcha_refused = True
+        elif form.is_valid():
             email = form.cleaned_data['email']
             if not public_registration_available():
                 form.add_error(None, context['DLUX_STRINGS'].get(
@@ -301,7 +313,8 @@ def email_code_start_view(request):
         form = EmailCodeStartForm(initial=initial)
     context['form'] = form
     context['email_code_next'] = next_url
-    return render(request, 'registration/email_code_start.html', context)
+    context['captcha'] = captcha.form_captcha(captcha.PURPOSE_EMAIL_CODE, refused=captcha_refused)
+    return render(request, 'registration/email_code_start.html', context, status=400 if captcha_refused else 200)
 
 
 def _email_code_verify_context(request, email, form, resend_status=''):
@@ -312,6 +325,7 @@ def _email_code_verify_context(request, email, form, resend_status=''):
         'email_code_next': (_email_code_pending(request) or {}).get('next', ''),
         'resend_status': resend_status,
         'resend_wait_seconds': _otp_cooldown_remaining(EmailCodeSubject(email), EMAIL_SIGNIN_INTENT),
+        'captcha': captcha.form_captcha(captcha.PURPOSE_EMAIL_CODE_RESEND, refused=resend_status == 'captcha'),
     })
     return context
 
@@ -348,6 +362,13 @@ def email_code_resend_view(request):
     if pending is None or pending.get('verified_at'):
         return redirect('email_code_start')
     email = pending['email']
+    if not captcha.check(request, captcha.PURPOSE_EMAIL_CODE_RESEND):
+        return render(
+            request,
+            'registration/email_code_verify.html',
+            _email_code_verify_context(request, email, EmailCodeVerifyForm(), 'captcha'),
+            status=400,
+        )
     if _otp_cooldown_remaining(EmailCodeSubject(email), EMAIL_SIGNIN_INTENT):
         status = 'wait'
     else:

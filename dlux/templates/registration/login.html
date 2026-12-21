@@ -77,6 +77,7 @@
                     {% endif %}
                 </div>
 
+                {% include 'registration/_captcha.html' %}
                 <button type="submit" class="w-100 btn btn-lg" id="submit" data-dlux-loading{% if lockout_remaining %} disabled aria-disabled="true"{% endif %}>{{ DLUX_STRINGS.login_submit }}</button>
                 {% if lockout_remaining %}
                 <div class="dlux-login-lockout shake-trigger"

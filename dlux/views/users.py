@@ -67,6 +67,12 @@ class CustomLoginView(LoginView):
         username = request.POST.get('username', '')
         remaining = login_lockout_remaining(request, username)
         if remaining <= 0:
+            # The browser check comes before the reservation: a refused check is
+            # not a password attempt and does not count toward the lock.
+            from ..auth import captcha
+            if captcha.login_needs_captcha(request, username) and not captcha.verify(request, captcha.PURPOSE_LOGIN):
+                self._captcha_refused = True
+                return self.render_to_response(self.get_context_data(form=self.get_form()), status=400)
             # Reserve the attempt atomically before the password is checked, so a
             # parallel burst cannot get past the threshold.
             remaining = reserve_login_attempt(request, username)
@@ -97,8 +103,11 @@ class CustomLoginView(LoginView):
 
     def form_invalid(self, form):
         """Count the failed password attempt toward the lockout threshold."""
+        from ..auth import captcha
         from ..auth.login_throttle import register_failed_login
-        register_failed_login(self.request, self.request.POST.get('username', ''))
+        username = self.request.POST.get('username', '')
+        register_failed_login(self.request, username)
+        captcha.note_failed_login(self.request, username)
         return super().form_invalid(form)
 
     def form_valid(self, form):
@@ -191,6 +200,11 @@ class CustomLoginView(LoginView):
         context['session_cookie_problem'] = session_cookie_problem(
             self.request, context['DLUX_STRINGS'],
         )
+        from ..auth import captcha
+        refused = getattr(self, '_captcha_refused', False)
+        username = self.request.POST.get('username', '') if self.request.method == 'POST' else ''
+        if refused or (not context.get('lockout_remaining') and captcha.login_needs_captcha(self.request, username)):
+            context['captcha'] = captcha.form_captcha(captcha.PURPOSE_LOGIN, refused=refused)
 
         return context
 

@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Browser Check On Public Forms (captcha)**: `captcha_enabled` in System Settings → Access & Security, off by default. Sign-up, sending the link again, asking for an emailed code or a new one, password reset, and sign-in after two wrong passwords make the browser find the number behind a signed SHA-256 challenge first (`dlux/auth/captcha.py`, `auth/js/captcha.js`, `registration/_captcha.html`). Self-hosted, no puzzle and no internet access; about a second on a cheap phone, with its own SHA-256 so it works on plain HTTP. Each challenge is good for one form, one use and 15 minutes, and a cache that does not answer never lets one through. A refused check gets HTTP 400 and the form again, does not count toward the sign-in lockout, and writes at most one `CAPTCHA_FAILED` audit row per address every ten minutes (new audit event `captcha_failed`). The trap field, the limits and the lockout stay as they are. No migration.
+
 ## v1.19.0b2
 
 - **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.
