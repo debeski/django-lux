@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Secrets Inside Settings Masked In The Activity Log**: a System Settings save logs each changed JSON setting whole, and the sealed Google secret, Apple key, mail password and weather key inside them were copied into the entry as their encrypted text. `mask_sensitive_activity_value()` / `activity_log_value_text()` (`dlux/utils/activity_log.py`) now mask, inside any logged JSON value, text under an `encrypted_*`, private-key, API-key or secret-named key (`is_sensitive_activity_value_key()`), and any sealed (Fernet) value anywhere; switches and numbers under such names stay readable and a removed secret still logs as empty. The `post_save` change log and the identity creation entry use it, and the log pages (`format_log_details`, `render_log_details_panel`) mask sealed values in entries already stored. No migration.
+
 ## v1.19.0b3
 
 - **Browser Check On Public Forms (captcha)**: `captcha_enabled` in System Settings → Access & Security, off by default. Sign-up, sending the link again, asking for an emailed code or a new one, password reset, and sign-in after two wrong passwords make the browser find the number behind a signed SHA-256 challenge first (`dlux/auth/captcha.py`, `auth/js/captcha.js`, `registration/_captcha.html`). Self-hosted, no puzzle and no internet access; about a second on a cheap phone, with its own SHA-256 so it works on plain HTTP. Each challenge is good for one form, one use and 15 minutes, and a cache that does not answer never lets one through. A refused check gets HTTP 400 and the form again, does not count toward the sign-in lockout, and writes at most one `CAPTCHA_FAILED` audit row per address every ten minutes (new audit event `captcha_failed`). The trap field, the limits and the lockout stay as they are. No migration.

@@ -234,7 +234,9 @@ from .users import (
 )
 from .activity_log import (
     _SENSITIVE_ACTIVITY_FIELD_NAMES,
+    activity_log_value_text,
     is_sensitive_activity_field_name,
+    mask_sensitive_activity_value,
     log_audit_event,
     log_user_action,
     normalize_activity_log_model_key,
@@ -284,6 +286,7 @@ __all__ = [
     "LOGIN_STYLE_VALUES",
     "LazyModelClasses",
     "SENSITIVE_ACTIVITY_MASK",
+    "activity_log_value_text",
     "SYSTEM_SETTINGS_EXPORT_FIELDS",
     "SYSTEM_SETTINGS_EXPORT_FORMAT",
     "SYSTEM_SETTINGS_EXPORT_VERSION",
@@ -397,6 +400,7 @@ __all__ = [
     "is_soft_deleted_user",
     "is_scope_enabled",
     "is_sensitive_activity_field_name",
+    "mask_sensitive_activity_value",
     "is_staff",
     "is_superuser",
     "load_system_settings_config_json",

@@ -56,6 +56,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
+from .common import SENSITIVE_ACTIVITY_MASK
 from .config import get_client_ip
 
 _SENSITIVE_ACTIVITY_FIELD_NAMES = {
@@ -158,6 +159,47 @@ def is_sensitive_activity_field_name(field_name):
     if normalized.endswith("secret") or normalized.endswith("secretkey"):
         return True
     return False
+
+# A Fernet token, the form every sealed value takes: it starts with the version byte.
+_SEALED_VALUE = re.compile(r"gAAAAA[0-9A-Za-z_\-]{40,}={0,2}")
+
+
+# Activity Log - Function identifies keys inside a stored structure whose text is a secret.
+def is_sensitive_activity_value_key(key):
+    """True for a key inside a JSON setting that holds a secret: a sealed value
+    (`encrypted_*`), a private or API key, or any name the field rule masks."""
+    normalized = re.sub(r"[^a-z0-9]+", "", str(key or "").lower())
+    if normalized.startswith("encrypted") or normalized.endswith(("privatekey", "apikey")):
+        return True
+    return is_sensitive_activity_field_name(key)
+
+
+# Activity Log - Function masks every secret inside a value before it is logged or shown.
+def mask_sensitive_activity_value(value):
+    """A copy of ``value`` with its secrets masked.
+
+    A JSON setting is logged whole, so the secrets kept inside it are masked by
+    key (text only: a switch or a number under such a key stays readable), and
+    any sealed value is masked wherever it appears. An empty value stays empty,
+    so a removed secret still reads as removed.
+    """
+    if isinstance(value, dict):
+        return {
+            key: (SENSITIVE_ACTIVITY_MASK
+                  if isinstance(item, str) and item and is_sensitive_activity_value_key(key)
+                  else mask_sensitive_activity_value(item))
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [mask_sensitive_activity_value(item) for item in value]
+    if isinstance(value, str):
+        return _SEALED_VALUE.sub(SENSITIVE_ACTIVITY_MASK, value)
+    return value
+
+
+# Activity Log - Function turns a field value into the text a change entry stores.
+def activity_log_value_text(value):
+    return mask_sensitive_activity_value(str(mask_sensitive_activity_value(value)))
 
 LOG_CATEGORY_USER = 'user'
 LOG_CATEGORY_SYSTEM = 'system'

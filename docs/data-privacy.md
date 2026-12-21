@@ -56,7 +56,12 @@ itself configurable in step 4, **Access & Security**, of
   (System Settings → logging); **audit** rows are kept by default (retention `0` =
   keep forever) and are never auto-pruned unless you set a retention window.
   An update entry keeps the old and new value of each changed field, masked for
-  secret-looking names; a model with `dlux_log_values = False` keeps only the
+  secret-looking names. A setting stored as one JSON value (System Settings'
+  `extra_config`, `email_config` and the rest) is logged whole, with the secrets
+  inside it masked: text under an `encrypted_*`, private-key, API-key or
+  secret-looking key, and any sealed (Fernet) value wherever it appears. A removed
+  secret logs as empty, and the log pages mask sealed values in any entry they
+  show. A model with `dlux_log_values = False` keeps only the
   changed field names and the record's number
   ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - **Trusted devices** expire after 30 days; users can revoke device trust and
