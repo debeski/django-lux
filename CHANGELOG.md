@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Google And Apple: System Settings Wins Over The Server's Values**: since 1.19.0b1 a `DLUX_SIGNIN_*` variable replaced the value stored in System Settings and locked its field. Now what System Settings stores wins, value by value, and a variable is used only while its field is empty or not valid. The fields stay editable; a field the server also sets names its variable and says which one is in use. A saved secret has **Remove the saved secret**, which hands it back to the server. A bad variable that is not in use no longer switches the sign-in off. No migration.
+
 ## v1.19.0b2
 
 - **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.

@@ -1,6 +1,7 @@
-// Google and Apple values set on the server: their fields in System Settings are
-// read-only and name the variable, a value that does not work is said under the
-// switch, and the step still saves.
+// Google and Apple values set on the server: what System Settings stores wins,
+// each field the server also sets names the variable and says which value is in
+// use, a server value in use that does not work is said under the switch, and
+// the step still saves.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,22 +56,22 @@ async function openSecurity({ language = 'en', width = 1280 } = {}) {
 }
 
 for (const [language, width] of [['en', 1280], ['ar', 1280], ['en', 390], ['ar', 390]]) {
-  test(`the server's fields are read-only and named (${language}, ${width}px)`, async () => {
+  test(`stored values win and the server's are named (${language}, ${width}px)`, async () => {
     const { ctx, page, section, errors } = await openSecurity({ language, width });
     try {
+      // The seeded client ID is stored, so it wins; the field never shows the server's.
       const id = page.locator('[name="signin_google_client_id"]');
-      assert.equal(await id.inputValue(), 'server.apps.googleusercontent.com');
-      for (const name of ['signin_google_client_id', 'signin_google_client_secret', 'signin_apple_private_key']) {
-        assert.equal(await page.locator(`[name="${name}"]`).isDisabled(), true, name);
-      }
-      const greyed = (name) => page.locator(`.is-disabled:has([name="${name}"])`).count();
-      assert.equal(await greyed('signin_google_client_id'), 1);
-      assert.equal(await greyed('signin_apple_client_id'), 0);
-      for (const name of ['signin_google_enabled', 'signin_apple_enabled', 'signin_apple_client_id']) {
+      assert.equal(await id.inputValue(), 'e2e.apps.googleusercontent.com');
+      for (const name of ['signin_google_enabled', 'signin_google_client_id', 'signin_google_client_secret',
+        'signin_apple_enabled', 'signin_apple_client_id', 'signin_apple_private_key']) {
         assert.equal(await page.locator(`[name="${name}"]`).isEnabled(), true, name);
       }
+      assert.equal(await page.locator('.is-disabled:has([name="signin_google_client_id"])').count(), 0);
       const text = await section.innerText();
-      assert.ok(text.includes('DLUX_SIGNIN_GOOGLE_CLIENT_ID'));
+      for (const variable of ['DLUX_SIGNIN_GOOGLE_CLIENT_ID', 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET', 'DLUX_SIGNIN_APPLE_KEY_FILE']) {
+        assert.ok(text.includes(variable), variable);
+      }
+      assert.ok(!text.includes('server.apps'));
       assert.ok(!(await page.content()).includes('GOCSPX'));
       const problem = section.locator('[data-signin-problem="apple"]');
       assert.ok((await problem.innerText()).includes('DLUX_SIGNIN_APPLE_KEY_FILE'));

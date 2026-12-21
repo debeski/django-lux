@@ -41,7 +41,7 @@ from the request, so people must reach the site on the registered address.
 
 ### From the server's environment
 
-The same values can come from `.secrets/.env` instead, so that no secret is typed on a
+The same values can come from `.secrets/.env`, so that no secret has to be typed on a
 page or kept in the database:
 
 | Variable | Value |
@@ -53,15 +53,17 @@ page or kept in the database:
 | `DLUX_SIGNIN_APPLE_KEY_ID` | Apple Key ID |
 | `DLUX_SIGNIN_APPLE_KEY_FILE` | Path of the `.p8` key file inside `web` and `worker` |
 
-- A value set here wins over System Settings, one by one. Its field is then read-only and
-  names the variable; what was stored before stays stored, unused, and applies again when
-  the variable is removed. An empty variable counts as unset.
+- What System Settings stores wins, value by value. A variable is used only while its
+  field there is empty or not valid. A field the variable also covers names it: "Empty
+  here, so the server's ... in .env is used", or that the variable is used only while
+  the field is empty. Emptying a field hands that value back to the server, and a saved
+  secret has **Remove the saved secret** for the same. An empty variable counts as unset.
 - The switches stay in System Settings: the environment never shows a button by itself.
 - None of it is written to the database, so no export or backup contains it. A backup
   restored on another server needs the variables there.
-- A value that is not valid, or a key file that cannot be read, keeps that sign-in off. It
-  never falls back to the stored value. The settings section and the doctor
-  (`security.social_signin`) name the variable.
+- A variable in use whose value is not valid, or a key file that cannot be read, keeps
+  that sign-in off. The settings section and the doctor (`security.social_signin`) name
+  the variable; a value stored in System Settings makes it unused.
 
 Apple's key is a file. Save it as `.secrets/signin-apple.p8`, uncomment its line under
 `volumes:` in both `web` and `worker` in `compose.yml`, and point the variable at it:
