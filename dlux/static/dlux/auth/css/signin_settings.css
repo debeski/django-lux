@@ -1,0 +1,76 @@
+/* The trash icon inside a saved secret's field (Access & Security, Google and
+ * Apple). The wrapper is only the positioning context, so the field keeps its
+ * own width, shape and rounding; `inset-inline-end` puts the icon on the right
+ * side in both LTR and RTL.
+ */
+.dlux-secret-remove-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
+.dlux-secret-remove-wrap:has(> .dlux-secret-remove) > input,
+.dlux-secret-remove-wrap:has(> .dlux-secret-remove) > textarea {
+    padding-inline-end: 2.5rem;
+}
+
+/* The show-password eye sits just before the icon while a new secret is typed. */
+.dlux-secret-remove-wrap:has(> .dlux-secret-remove) > .dlux-reveal > input {
+    padding-inline-end: 4.5rem;
+}
+
+.dlux-secret-remove-wrap:has(> .dlux-secret-remove) .dlux-reveal__toggle {
+    inset-inline-end: 2.35rem;
+}
+
+/* The wrapper sits between the field and its server error. */
+.dlux-secret-remove-wrap:has(.is-invalid) ~ .invalid-feedback {
+    display: block;
+}
+
+.dlux-secret-remove {
+    position: absolute;
+    inset-inline-end: 0.55rem;
+    top: var(--dlux-secret-remove-center, 50%);
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--bs-danger, #dc3545);
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.12s ease-in-out, transform 0.12s ease-in-out;
+}
+
+/* A key box is several lines tall: the icon stays in its first line. */
+.dlux-secret-remove-wrap--top > .dlux-secret-remove {
+    top: 0.5rem;
+    transform: none;
+}
+
+.dlux-secret-remove:hover,
+.dlux-secret-remove:focus-visible,
+.dlux-secret-remove.is-armed {
+    background: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.12);
+}
+
+.dlux-secret-remove.is-armed > i {
+    font-size: 1.15rem;
+    -webkit-text-stroke: 0.6px currentColor;
+}
+
+.dlux-secret-remove:focus-visible {
+    outline: 2px solid var(--bs-danger, #dc3545);
+    outline-offset: 1px;
+}
+
+.dlux-secret-remove:disabled {
+    opacity: 0.5;
+    cursor: progress;
+}

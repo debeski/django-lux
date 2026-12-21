@@ -1039,7 +1039,7 @@ class SettingsTests(TestCase):
         client.force_login(user or self.admin)
         return client.post(reverse('signin_secret_remove', args=[provider]))
 
-    def test_a_trash_button_ends_each_saved_secret_field(self):
+    def test_a_trash_icon_follows_each_saved_secret_field(self):
         step = '/?step=' + str(SETUP_STEP_SECURITY)
         html = self.render_with(RequestFactory().get(step))
         self.assertNotIn('data-signin-secret-remove', html)
@@ -1049,8 +1049,11 @@ class SettingsTests(TestCase):
             url = reverse('signin_secret_remove', args=[provider])
             self.assertEqual(html.count(f"data-signin-secret-remove='{url}'"), 1, provider)
             field = html[html.index(f'id="id_{name}"'):]
-            self.assertLess(field.index('data-signin-secret-remove'), field.index('</div>'), 'at the end of its own field')
-            self.assertEqual(html.count(f'id="div_id_{name}"'), 1, 'the wrapper the settings styles know')
+            # Rendered right after its own field, for the script to move inside it.
+            self.assertNotIn('id="div_id_', field[:field.index('data-signin-secret-remove')])
+            self.assertEqual(html.count(f'id="div_id_{name}"'), 1, 'a plain field, as the settings styles know it')
+        self.assertEqual(html.count("class='dlux-secret-remove'"), 2)
+        self.assertNotIn('btn-outline-danger', html)
         self.assertEqual(html.count("data-dlux-tooltip='Remove the saved secret'"), 2)
         self.assertNotIn('secret_clear', html)
         self.assertNotIn('private_key_clear', html)

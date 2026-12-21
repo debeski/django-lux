@@ -1,4 +1,4 @@
-// Google and Apple: a saved secret is removed by the trash button at the end of
+// Google and Apple: a saved secret is removed by the trash icon inside the end of
 // its field. The first click turns it into a red check and says to click again;
 // the second removes the secret at once. Waiting, Escape or a click elsewhere
 // puts the trash can back, and nothing is removed.
@@ -52,30 +52,56 @@ async function openSecurity({ language = 'en', width = 1280 } = {}) {
 }
 
 const look = (button) => button.evaluate((node) => ({
-  danger: node.classList.contains('btn-danger'),
+  armed: node.classList.contains('is-armed'),
   icon: node.querySelector('i').className,
   label: node.getAttribute('aria-label'),
 }));
 
 for (const [language, width] of [['en', 1280], ['ar', 390]]) {
-  test(`the trash button ends each saved secret field and arms before it removes (${language}, ${width}px)`, async () => {
+  test(`the trash icon sits inside each saved secret field and arms before it removes (${language}, ${width}px)`, async () => {
     const { ctx, page, errors } = await openSecurity({ language, width });
     try {
       for (const selector of [GOOGLE, APPLE]) {
         const button = page.locator(selector);
         await button.scrollIntoViewIfNeeded();
-        const [own, group] = await button.evaluate((node) => [
-          node.getBoundingClientRect().toJSON(), node.closest('.input-group').getBoundingClientRect().toJSON(),
-        ]);
-        // At the inline end: the right in English, the left in Arabic.
-        if (language === 'ar') assert.ok(Math.abs(own.left - group.left) <= 1, `${selector} at the left in Arabic`);
-        else assert.ok(Math.abs(own.right - group.right) <= 1, `${selector} at the right`);
+        const { own, box, round, plain } = await button.evaluate((node) => {
+          const field = node.parentElement.querySelector('input:not([type="hidden"]), textarea');
+          const other = document.querySelector('[name="signin_google_client_id"]');
+          return {
+            own: node.getBoundingClientRect().toJSON(),
+            box: field.getBoundingClientRect().toJSON(),
+            round: getComputedStyle(field).borderStartEndRadius,
+            plain: getComputedStyle(other).borderStartEndRadius,
+          };
+        });
+        // Inside the field, at its inline end: the right in English, the left in Arabic.
+        const gap = language === 'ar' ? own.left - box.left : box.right - own.right;
+        assert.ok(gap > 2 && gap < 16, `${selector} inside the field's end (${gap}px)`);
+        assert.ok(own.top >= box.top && own.bottom <= box.bottom, `${selector} within the field's height`);
+        if (selector === GOOGLE) {
+          const offset = Math.abs((own.top + own.height / 2) - (box.top + box.height / 2));
+          assert.ok(offset <= 1.5, `centred on the field (${offset}px off)`);
+        }
+        assert.equal(round, plain, `${selector}: the field keeps its rounding`);
       }
+
+      // Typing a new secret brings the show-password eye: it sits just before the icon.
+      const secretBox = page.locator('[name="signin_google_client_secret"]');
+      await secretBox.fill('typed-but-not-saved');
+      await page.waitForSelector('.dlux-reveal--active .dlux-reveal__toggle');
+      const [eye, trash] = await Promise.all([
+        page.locator('.dlux-reveal--active .dlux-reveal__toggle').boundingBox(),
+        page.locator(GOOGLE).boundingBox(),
+      ]);
+      if (language === 'ar') assert.ok(eye.x >= trash.x + trash.width, 'the eye before the icon');
+      else assert.ok(eye.x + eye.width <= trash.x, 'the eye before the icon');
+      await page.screenshot({ path: `${SHOTS}signin-secret-typing-${language}-${width}.png` });
+      await secretBox.fill('');
 
       const button = page.locator(GOOGLE);
       await button.scrollIntoViewIfNeeded();
       const resting = await look(button);
-      assert.equal(resting.danger, false);
+      assert.equal(resting.armed, false);
       assert.match(resting.icon, /bi-trash3/);
       await button.hover();
       await page.waitForSelector('.dlux-tooltip.show');
@@ -85,7 +111,7 @@ for (const [language, width] of [['en', 1280], ['ar', 390]]) {
       await button.click();
       await page.waitForTimeout(150);
       const ready = await look(button);
-      assert.equal(ready.danger, true);
+      assert.equal(ready.armed, true);
       assert.match(ready.icon, /bi-check-lg/);
       assert.notEqual(ready.label, resting.label);
       assert.equal(await page.locator('.dlux-tooltip.show').innerText(), ready.label);

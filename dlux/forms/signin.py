@@ -7,7 +7,6 @@ stored secret is removed in place, by its field's trash button
 environment also sets is used while the field here is empty, and each such field
 says so. The environment's values are never shown or stored.
 """
-from crispy_forms.bootstrap import FieldWithButtons
 from crispy_forms.layout import Div, Field, HTML, Row
 from django import forms
 from django.core.exceptions import ValidationError
@@ -164,20 +163,20 @@ def signin_settings_layout(form, strings):
     failed_label = escape(strings.get('signin_secret_remove_failed', 'The secret could not be removed. Reload the page and try again.'))
 
     def secret(provider, css_class=''):
-        # A trash button at the field's end, only while a secret is stored: the
-        # first click arms it, the second removes the secret at once.
+        # A trash icon inside the field's end, only while a secret is stored: the
+        # first click arms it, the second removes the secret at once. The script
+        # moves the icon into the field.
         name = SECRET_FIELDS[provider]
         if not stored[provider][SECRET_KEYS[provider]] or form.fields[name].disabled:
             return field(name, css_class)
         url = escape(reverse('signin_secret_remove', args=[provider]))
         button = HTML(
-            f"<button type='button' class='btn btn-outline-danger' data-signin-secret-remove='{url}' "
+            f"<button type='button' class='dlux-secret-remove' data-signin-secret-remove='{url}' "
             f"data-dlux-tooltip='{remove_label}' aria-label='{remove_label}' "
             f"data-remove-label='{remove_label}' data-confirm-label='{confirm_label}' data-failed-label='{failed_label}'>"
-            f"<i class='bi bi-trash3 text-danger' aria-hidden='true'></i></button>"
+            f"<i class='bi bi-trash3' aria-hidden='true'></i></button>"
         )
-        # The plain field's wrapper id, which the settings styles key the label on.
-        return Div(FieldWithButtons(name, button, css_id=f'div_id_{name}'), css_class=css_class)
+        return Div(Field(name), button, css_class=css_class)
 
     def callback(provider):
         uri = _redirect_uri(form, provider)

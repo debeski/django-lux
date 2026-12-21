@@ -1,5 +1,5 @@
 // Access & Security, Google and Apple: copy buttons for the redirect URIs, and
-// the trash button that removes a saved secret (first click arms, second removes).
+// the trash icon inside a saved secret's field (first click arms, second removes).
 (function () {
     'use strict';
 
@@ -36,12 +36,37 @@
 
     function setLook(button, confirm) {
         const label = confirm ? button.dataset.confirmLabel : button.dataset.removeLabel;
-        button.classList.toggle('btn-danger', confirm);
-        button.classList.toggle('btn-outline-danger', !confirm);
+        button.classList.toggle('is-armed', confirm);
         button.setAttribute('data-dlux-tooltip', label);
         button.setAttribute('aria-label', label);
         const icon = button.querySelector('i');
-        if (icon) icon.className = confirm ? 'bi bi-check-lg' : 'bi bi-trash3 text-danger';
+        if (icon) icon.className = confirm ? 'bi bi-check-lg' : 'bi bi-trash3';
+    }
+
+    // The server renders the icon after its field; it moves inside the field's
+    // end, in a wrapper that is the positioning context and nothing else, so the
+    // field keeps its own shape and rounding.
+    function place(button) {
+        if (button.dataset.placed === 'true') return;
+        const host = button.previousElementSibling;
+        const input = host && host.querySelector('input:not([type="hidden"]), textarea');
+        if (!input) return;
+        button.dataset.placed = 'true';
+        const target = input.closest('.dlux-reveal') || input;
+        const wrap = document.createElement('span');
+        wrap.className = 'dlux-secret-remove-wrap';
+        if (input.tagName === 'TEXTAREA') wrap.classList.add('dlux-secret-remove-wrap--top');
+        target.parentNode.insertBefore(wrap, target);
+        wrap.appendChild(target);
+        wrap.appendChild(button);
+        // The input's margins are inside the wrapper: centre on the input itself.
+        const centre = () => {
+            const box = wrap.getBoundingClientRect();
+            const field = input.getBoundingClientRect();
+            if (field.height) wrap.style.setProperty('--dlux-secret-remove-center', `${field.top - box.top + field.height / 2}px`);
+        };
+        centre();
+        if (typeof ResizeObserver === 'function') new ResizeObserver(centre).observe(wrap);
     }
 
     function disarm() {
@@ -81,8 +106,8 @@
         const csrf = form && form.querySelector('[name="csrfmiddlewaretoken"]');
         const meta = document.querySelector('meta[name="csrf-token"]');
         const token = (csrf && csrf.value) || (meta && meta.getAttribute('content')) || '';
-        const group = button.closest('.input-group');
-        const input = group && group.querySelector('input, textarea');
+        const wrap = button.closest('.dlux-secret-remove-wrap');
+        const input = wrap && wrap.querySelector('input, textarea');
         button.disabled = true;
         fetch(button.dataset.signinSecretRemove, {
             method: 'POST',
@@ -135,4 +160,8 @@
     document.addEventListener('focusout', (event) => {
         if (armed && event.target === armed && event.isTrusted) disarm();
     });
+
+    const SELECTOR = '[data-signin-secret-remove]';
+    document.querySelectorAll(SELECTOR).forEach(place);
+    if (window.DluxDom) window.DluxDom.onAdded(SELECTOR, place);
 }());
