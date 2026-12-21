@@ -9,7 +9,8 @@
       "ScanLink card: the notes typed with the newest installer, and Not verified when another program answers for ScanLink.",
       "Notifications: Flash style. Panel, the new default, has no coloured edge; Accent keeps it.",
       "Google and Apple sign-in: a value typed here wins; a value from the server is used while the field is empty, and the field says so.",
-      "The first visit to a page loads less."
+      "The first visit to a page loads less.",
+      "Options page: the notice about what you just did shows there too."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b3"
   },
