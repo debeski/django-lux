@@ -78,6 +78,7 @@ urlpatterns = [
     path('sys/settings/import/revert/', views.settings_import_revert_view, name='system_settings_import_revert'),
     path('sys/settings/email/health/', views.email_health_check_view, name='email_health_check'),
     path('sys/settings/email/apply/', views.email_config_apply_view, name='email_config_apply'),
+    path('sys/settings/signin/<str:provider>/remove-secret/', views.signin_secret_remove_view, name='signin_secret_remove'),
     path('sys/settings/preview/draft/', views.system_settings_preview_draft_view, name='system_settings_preview_draft'),
     path('sys/settings/preview/modal-content/', views.system_settings_preview_sample_modal_view, name='system_settings_preview_sample_modal'),
     path('sys/settings/preview/sample/<str:kind>/', views.system_settings_preview_sample_view, name='system_settings_preview_sample'),

@@ -56,8 +56,14 @@ page or kept in the database:
 - What System Settings stores wins, value by value. A variable is used only while its
   field there is empty or not valid. A field the variable also covers names it: "Empty
   here, so the server's ... in .env is used", or that the variable is used only while
-  the field is empty. Emptying a field hands that value back to the server, and a saved
-  secret has **Remove the saved secret** for the same. An empty variable counts as unset.
+  the field is empty. Emptying a field hands that value back to the server. A saved
+  secret does the same through the trash icon inside the end of its field: the first
+  click turns it into a red check that asks for a second click, and the second removes
+  the secret at once, without saving the step. Waiting four seconds, Escape or a click
+  elsewhere puts the trash can back. Only superusers can remove a secret (a POST to
+  `signin_secret_remove`), the activity log records it without the value, and a
+  sign-in left without a secret hides its button until one is entered. An empty
+  variable counts as unset.
 - The switches stay in System Settings: the environment never shows a button by itself.
 - None of it is written to the database, so no export or backup contains it. A backup
   restored on another server needs the variables there.

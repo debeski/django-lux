@@ -9,6 +9,7 @@ from .options import (
     task_worker_health_view,
     debug_notifications_view,
     email_config_apply_view,
+    signin_secret_remove_view,
     email_health_check_view,
     email_send_test_view,
     export_system_settings_view,
