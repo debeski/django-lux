@@ -152,11 +152,13 @@ def signin_settings_layout(form, strings):
     def field(name, css_class=''):
         # The shared greyed look, for a relay that is missing.
         greyed = 'dlux-dependent-settings is-disabled' if form.fields[name].disabled else ''
-        parts = [Field(name)]
-        provider = name.split('_')[1]
-        if name == SECRET_FIELDS.get(provider) and stored[provider][SECRET_KEYS[provider]]:
-            parts.append(Field(f'{name}_clear'))
-        return Div(*parts, css_class=f'{css_class} {greyed}'.strip())
+        return Div(Field(name), css_class=f'{css_class} {greyed}'.strip())
+
+    def clear_secret(provider):
+        # A settings row of its own, and only while there is a secret to remove.
+        if not stored[provider][SECRET_KEYS[provider]]:
+            return HTML('')
+        return build_settings_toggle_field(form, f'{SECRET_FIELDS[provider]}_clear', css_class='col-12', fill_height=False)
 
     def callback(provider):
         uri = _redirect_uri(form, provider)
@@ -189,6 +191,7 @@ def signin_settings_layout(form, strings):
             field('signin_google_client_secret', 'col-12 col-lg-6'),
             css_class='g-3 mb-3',
         ),
+        clear_secret('google'),
         build_settings_toggle_field(form, 'signin_apple_enabled', css_class='col-12'),
         problems('apple'),
         callback('apple'),
@@ -199,6 +202,7 @@ def signin_settings_layout(form, strings):
             css_class='g-3 mb-3',
         ),
         field('signin_apple_private_key'),
+        clear_secret('apple'),
         **{'data-signin-settings': ''},
     )
 

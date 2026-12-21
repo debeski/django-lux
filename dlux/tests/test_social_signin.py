@@ -1029,6 +1029,17 @@ class SettingsTests(TestCase):
         form = SystemSettingsForm(instance=SystemSettings.load(), request=request)
         return render_crispy_form(form)
 
+    def test_removing_a_stored_secret_is_a_settings_row_shown_only_while_one_is_stored(self):
+        step = '/?step=' + str(SETUP_STEP_SECURITY)
+        html = self.render_with(RequestFactory().get(step))
+        self.assertNotIn('signin_google_client_secret_clear', html)
+        self.assertNotIn('signin_apple_private_key_clear', html)
+        self.save(self.full())
+        html = self.render_with(RequestFactory().get(step))
+        for name in ('signin_google_client_secret_clear', 'signin_apple_private_key_clear'):
+            self.assertEqual(html.count(f"data-dlux-settings-toggle-field='{name}'"), 1, name)
+            self.assertNotIn(f'id="div_id_{name}"', html, 'not a bare checkbox under the secret field')
+
     @override_settings(ALLOWED_HOSTS=['*'])
     def test_the_full_redirect_uris_are_shown_from_the_open_address(self):
         request = RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY), secure=True, HTTP_HOST='App.Example.com')

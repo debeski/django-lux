@@ -116,6 +116,14 @@ def main():
         member.is_email_2fa_enabled = member.is_totp_2fa_enabled = True
         member.totp_secret = 'JBSWY3DPEHPK3PXP'
         member.save()
+    if '--stored-secrets' in sys.argv:
+        # A Google secret and an Apple key on record, so the step shows the rows that remove them.
+        from dlux.auth.social import encrypt_secret
+        from dlux.system.signin import normalize_signin_config
+        signin = normalize_signin_config(extra.get('signin'))
+        signin['google']['encrypted_client_secret'] = encrypt_secret('GOCSPX-e2e-secret')
+        signin['apple']['encrypted_private_key'] = encrypt_secret('e2e-apple-key')
+        extra['signin'] = signin
     if '--captcha' in sys.argv:
         s.auth_config = {**(s.auth_config or {}), 'captcha_enabled': True}
     s.extra_config = extra

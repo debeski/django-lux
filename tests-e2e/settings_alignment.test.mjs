@@ -68,7 +68,7 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
   before(async () => {
     server = await startServer({
       configured: true, projectSettings: true, weather: true, ocrEnabled: true, ocrModels: true,
-      everySignIn: true, displayNameEmail: true,
+      everySignIn: true, displayNameEmail: true, storedSecrets: true,
     });
     session = await loggedInPage(browser);
     session.page.setDefaultTimeout(10000);

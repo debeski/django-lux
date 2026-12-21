@@ -57,7 +57,7 @@ page or kept in the database:
   field there is empty or not valid. A field the variable also covers names it: "Empty
   here, so the server's ... in .env is used", or that the variable is used only while
   the field is empty. Emptying a field hands that value back to the server, and a saved
-  secret has **Remove the saved secret** for the same. An empty variable counts as unset.
+  secret has a **Remove the saved secret** switch, shown below it while one is saved, for the same. An empty variable counts as unset.
 - The switches stay in System Settings: the environment never shows a button by itself.
 - None of it is written to the database, so no export or backup contains it. A backup
   restored on another server needs the variables there.
