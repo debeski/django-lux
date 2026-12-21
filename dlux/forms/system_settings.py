@@ -544,8 +544,6 @@ class SystemSettingsForm(
     signin_apple_team_id = SIGNIN_FIELDS['signin_apple_team_id']
     signin_apple_key_id = SIGNIN_FIELDS['signin_apple_key_id']
     signin_apple_private_key = SIGNIN_FIELDS['signin_apple_private_key']
-    signin_google_client_secret_clear = SIGNIN_FIELDS['signin_google_client_secret_clear']
-    signin_apple_private_key_clear = SIGNIN_FIELDS['signin_apple_private_key_clear']
     # OCR: stored in `extra_config['ocr']` (dlux.ocr); OCR_* env strings are only fallbacks.
     ocr_enabled = forms.BooleanField(required=False)
     ocr_auto_on_save = forms.BooleanField(required=False)

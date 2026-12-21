@@ -117,7 +117,7 @@ def main():
         member.totp_secret = 'JBSWY3DPEHPK3PXP'
         member.save()
     if '--stored-secrets' in sys.argv:
-        # A Google secret and an Apple key on record, so the step shows the rows that remove them.
+        # A Google secret and an Apple key on record, so the step shows the buttons that remove them.
         from dlux.auth.social import encrypt_secret
         from dlux.system.signin import normalize_signin_config
         signin = normalize_signin_config(extra.get('signin'))

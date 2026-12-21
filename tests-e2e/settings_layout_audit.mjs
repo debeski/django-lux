@@ -85,10 +85,13 @@ export async function auditSettings(page, root) {
       }
       const toggle = el.matches('.dlux-settings-toggle-field, .dlux-email-toggle-field');
       const label = el.querySelector('.dlux-settings-toggle-field__label, .dlux-email-toggle-field__label, label.form-label, legend, .dlux-file-field__label');
-      const control = toggle
+      let control = toggle
         ? el.querySelector('input[type="checkbox"]')
         : [...el.children].find((child) => visible(child) && child !== label
           && !child.matches('label, legend, .form-text, .invalid-feedback, p, small, .alert'));
+      // A field with a button at its end wraps box, button and help in one div: measure the box.
+      const group = !toggle && control && !control.matches('.input-group') && control.querySelector(':scope > .input-group');
+      if (group) control = group;
       const parts = toggle
         ? [...el.querySelectorAll('.dlux-settings-toggle-field__content, .dlux-email-toggle-field__row, .dlux-email-toggle-field__help'), control]
         : [...el.children];

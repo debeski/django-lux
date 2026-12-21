@@ -927,9 +927,12 @@ class SettingsTests(TestCase):
     def test_the_server_value_fills_an_empty_field_and_clearing_hands_back_to_it(self):
         self.save(self.full())
         self.environment(GOOGLE_ID='env.apps.googleusercontent.com', GOOGLE_SECRET='GOCSPX-env-secret')
-        self.assertIn('signin_google_client_secret_clear', self.render_with(RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY))))
+        self.assertIn('data-signin-secret-remove=', self.render_with(RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY))))
+        answer = self.remove('google').json()
+        self.assertIn('DLUX_GOOGLE_SECRET in .env is used', answer['help'])
+        self.assertEqual(answer['message'], 'The saved secret is removed.')
         stored = self.save(self.full(signin_google_client_id='', signin_google_client_secret='',
-                                     signin_google_client_secret_clear='on', signin_apple_private_key=''))
+                                     signin_apple_private_key=''))
         self.assertEqual(stored['google']['client_id'], '')
         self.assertEqual(stored['google']['encrypted_client_secret'], '')
         self.assertTrue(stored['apple']['encrypted_private_key'], 'the other provider keeps its secret')
@@ -942,8 +945,10 @@ class SettingsTests(TestCase):
 
     def test_clearing_a_secret_with_nothing_on_the_server_asks_for_one(self):
         self.save(self.full())
-        form = self.form(self.full(signin_google_client_secret='', signin_google_client_secret_clear='on',
-                                   signin_apple_private_key=''))
+        answer = self.remove('google').json()
+        self.assertIn('stays hidden until a new secret is entered', answer['message'])
+        self.assertNotIn('google', social.available_providers())
+        form = self.form(self.full(signin_google_client_secret='', signin_apple_private_key=''))
         self.assertFalse(form.is_valid())
         self.assertIn('signin_google_client_secret', form.errors)
 
@@ -984,8 +989,8 @@ class SettingsTests(TestCase):
                 self.assertIn(provider, social.available_providers())
         with patch.dict(os.environ, {'DLUX_APPLE_KEY_FILE': self.key_file('not a key')}):
             self.save(self.full())
-            config = self.save(self.full(signin_apple_private_key='', signin_apple_private_key_clear='on',
-                                         signin_google_client_secret=''))
+            self.remove('apple')
+            config = self.save(self.full(signin_apple_private_key='', signin_google_client_secret=''))
             self.assertEqual(config['apple']['encrypted_private_key'], '')
             self.assertEqual(social.environment_problems('apple'), [('DLUX_APPLE_KEY_FILE', 'key')])
             with self.assertRaises(social.SocialSigninError):
@@ -1002,7 +1007,7 @@ class SettingsTests(TestCase):
         self.assertEqual(check(ctx).status, 'ok')
         self.environment(APPLE_KEY_FILE='/nowhere/signin-apple.p8')
         self.assertEqual(check(ctx).status, 'ok', 'the stored key wins, so the server file is not used')
-        self.save(self.full(signin_apple_private_key='', signin_apple_private_key_clear='on', signin_google_client_secret=''))
+        self.remove('apple')
         result = check(ctx)
         self.assertEqual(result.status, 'warning')
         self.assertIn('Apple: the file named by DLUX_APPLE_KEY_FILE', result.detail)
@@ -1029,16 +1034,73 @@ class SettingsTests(TestCase):
         form = SystemSettingsForm(instance=SystemSettings.load(), request=request)
         return render_crispy_form(form)
 
-    def test_removing_a_stored_secret_is_a_settings_row_shown_only_while_one_is_stored(self):
+    def remove(self, provider, user=None):
+        client = Client()
+        client.force_login(user or self.admin)
+        return client.post(reverse('signin_secret_remove', args=[provider]))
+
+    def test_a_trash_button_ends_each_saved_secret_field(self):
         step = '/?step=' + str(SETUP_STEP_SECURITY)
         html = self.render_with(RequestFactory().get(step))
-        self.assertNotIn('signin_google_client_secret_clear', html)
-        self.assertNotIn('signin_apple_private_key_clear', html)
+        self.assertNotIn('data-signin-secret-remove', html)
         self.save(self.full())
         html = self.render_with(RequestFactory().get(step))
-        for name in ('signin_google_client_secret_clear', 'signin_apple_private_key_clear'):
-            self.assertEqual(html.count(f"data-dlux-settings-toggle-field='{name}'"), 1, name)
-            self.assertNotIn(f'id="div_id_{name}"', html, 'not a bare checkbox under the secret field')
+        for provider, name in (('google', 'signin_google_client_secret'), ('apple', 'signin_apple_private_key')):
+            url = reverse('signin_secret_remove', args=[provider])
+            self.assertEqual(html.count(f"data-signin-secret-remove='{url}'"), 1, provider)
+            field = html[html.index(f'id="id_{name}"'):]
+            self.assertLess(field.index('data-signin-secret-remove'), field.index('</div>'), 'at the end of its own field')
+            self.assertEqual(html.count(f'id="div_id_{name}"'), 1, 'the wrapper the settings styles know')
+        self.assertEqual(html.count("data-dlux-tooltip='Remove the saved secret'"), 2)
+        self.assertNotIn('secret_clear', html)
+        self.assertNotIn('private_key_clear', html)
+        # A field the page greys out (no relay for it) shows no button.
+        self.publish_relay(['signin.google.token', 'signin.google.keys'])
+        html = self.render_with(RequestFactory().get(step))
+        self.assertEqual(html.count('data-signin-secret-remove'), 1)
+
+    def test_removing_a_secret_takes_one_post_and_touches_nothing_else(self):
+        before = self.save(self.full())
+        response = self.remove('google')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(before['google']['encrypted_client_secret'], response.content.decode())
+        self.assertNotIn('GOCSPX', response.content.decode())
+        after = normalize_signin_config(SystemSettings.load().extra_config['signin'])
+        self.assertEqual(after['google']['encrypted_client_secret'], '')
+        self.assertEqual({**after['google'], 'encrypted_client_secret': 'x'},
+                         {**before['google'], 'encrypted_client_secret': 'x'})
+        self.assertEqual(after['apple'], before['apple'])
+        self.assertEqual(SystemSettings.load().extra_config['app'], {'crm': {'keep': 7}})
+        self.assertEqual(self.remove('google').status_code, 200, 'nothing left to remove is not an error')
+
+    def test_the_removal_is_logged_without_the_secret(self):
+        from dlux.models import ActivityLog
+
+        before = self.save(self.full())
+        ActivityLog.objects.all().delete()
+        self.remove('apple')
+        self.assertEqual([entry.action for entry in ActivityLog.objects.exclude(action='LOGIN')], ['UPDATE'])
+        entries = list(ActivityLog.objects.filter(action='UPDATE'))
+        self.assertEqual(entries[0].user, self.admin)
+        self.assertEqual(entries[0].details, {'signin_apple_private_key': {'old': '********', 'new': ''}})
+        self.assertNotIn(before['apple']['encrypted_private_key'], json.dumps(entries[0].details))
+
+    def test_only_a_superuser_can_remove_and_only_by_post(self):
+        self.save(self.full())
+        url = reverse('signin_secret_remove', args=['google'])
+        staff = User.objects.create_user(username='signin-staff', password='test-password', is_staff=True)
+        self.assertEqual(self.remove('google', user=staff).status_code, 403)
+        self.assertEqual(Client().post(url).status_code, 302)
+        client = Client()
+        client.force_login(self.admin)
+        self.assertEqual(client.get(url).status_code, 405)
+        self.assertEqual(client.post(reverse('signin_secret_remove', args=['github'])).status_code, 404)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.admin)
+        with self.modify_settings(MIDDLEWARE={'append': 'django.middleware.csrf.CsrfViewMiddleware'}):
+            self.assertEqual(strict.post(url).status_code, 403)
+        stored = normalize_signin_config(SystemSettings.load().extra_config['signin'])
+        self.assertTrue(stored['google']['encrypted_client_secret'], 'still stored after every refused request')
 
     @override_settings(ALLOWED_HOSTS=['*'])
     def test_the_full_redirect_uris_are_shown_from_the_open_address(self):
