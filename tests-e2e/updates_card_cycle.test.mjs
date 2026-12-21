@@ -107,7 +107,7 @@ const page_html = (body, scripts) => `<!doctype html><html><head><meta charset="
 <body>${body}${scripts.map((s) => `<script src="${s}"></script>`).join('')}</body></html>`;
 
 const PAGES = {
-  '/updater': page_html(UPDATER, ['/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/updater.js']),
+  '/updater': page_html(UPDATER, ['/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/release_notes.js', '/dlux/system/js/updater.js']),
   '/ops': page_html(OPS, ['/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/ops.js']),
 };
 

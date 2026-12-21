@@ -181,9 +181,11 @@ RC < stable for the same numeric release, and a newer release's beta outranks an
 older stable.
 
 The update manifest (`scanlink/update.json`) advertises the highest active
-version per architecture, with its SHA-256. An uploaded row is active by
-default, so a beta reaches every operator unless **Advertise this release** is
-cleared. Signed-in users download installers through `scanlink/download/<pk>/`;
+version per architecture, with its SHA-256, and the **Notes** typed with the
+newest version (the first architecture that has any). The ScanLink card shows a
+notes button beside **Latest published** when there are notes. An uploaded row is
+active by default, so a beta reaches every operator unless **Advertise this
+release** is cleared. Signed-in users download installers through `scanlink/download/<pk>/`;
 the stored bytes sit under the protected asset prefix, which the proxy denies.
 
 ## Server preparation

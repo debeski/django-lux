@@ -29,7 +29,17 @@
             status: root.querySelector('[data-scanlink-status]'),
             actions: root.querySelector('[data-scanlink-actions]'),
             notice: root.querySelector('[data-scanlink-notice]'),
+            notes: root.querySelector('[data-scanlink-notes]'),
         };
+        let shownNotes = { version: '', text: '' };
+        els.notes?.addEventListener('click', () => {
+            if (!window.DluxReleaseNotes || !shownNotes.text) return;
+            window.DluxReleaseNotes.open({
+                title: els.notes.dataset.labelTitle || 'ScanLink release notes',
+                version: shownNotes.version,
+                summary: shownNotes.text,
+            });
+        });
 
         function t(key, fallback) {
             const strings = window.DLUX_STRINGS || {};
@@ -167,6 +177,9 @@
             }
             const latest = manifest && manifest.latest_version;
             if (els.latest) els.latest.textContent = latest || t('scanlink_none', '—');
+            // The notes typed when that installer was uploaded.
+            shownNotes = { version: latest || '', text: String((manifest && manifest.notes) || '').trim() };
+            if (els.notes) els.notes.hidden = !(latest && shownNotes.text && window.DluxReleaseNotes);
             if (health && health.linkRequired) {
                 renderLinkRequired(manifest);
                 return;

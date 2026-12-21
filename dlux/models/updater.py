@@ -37,6 +37,10 @@ class DluxUpdateState(models.Model):
     # until the admin un-skips it. A list of canonical version strings. Nullable so
     # the AddField stays inline-safe (readers coalesce None -> []).
     skipped_versions = models.JSONField(default=list, blank=True, null=True, verbose_name="Skipped Versions")
+    # What the card keeps about each skipped version, keyed by it: when it was
+    # skipped and the notes it was offered with. ``skipped_versions`` stays the
+    # list older releases read; an entry here without it there is ignored.
+    skipped_releases = models.JSONField(default=dict, blank=True, null=True, verbose_name="Skipped Releases")
     # Which releases this deployment is willing to install. Stable is the
     # default and excludes every prerelease; beta is an explicit, persistent
     # opt-in. Recorded here because the toggle is an administrator action with

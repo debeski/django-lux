@@ -65,12 +65,6 @@
         // What the installed release said about itself. Its own control, because
         // the review modal is about the release you have NOT installed yet.
         const notesButton = root.querySelector('[data-dlux-release-notes]');
-        const notesElement = document.getElementById('dluxReleaseNotesModal');
-        const notesModal = notesElement && window.bootstrap ? new window.bootstrap.Modal(notesElement) : null;
-        const notesTitle = notesElement?.querySelector('[data-dlux-notes-title]');
-        const notesSummary = notesElement?.querySelector('[data-dlux-notes-summary]');
-        const notesHighlights = notesElement?.querySelector('[data-dlux-notes-highlights]');
-        const notesLink = notesElement?.querySelector('[data-dlux-notes-link]');
         // Remember each icon's own wording before a time is appended to it, or
         // every render would append another one.
         [checkButton, reviewButton, imageOkEl, imageButton, imageCheckButton].forEach((element) => {
@@ -674,8 +668,13 @@
             list.forEach((version) => {
                 const chip = document.createElement('span');
                 chip.className = 'dlux-upd-skip-chip';
-                const label = document.createElement('span');
+                // The version opens what is kept about it: when it was skipped and its notes.
+                const label = document.createElement('button');
+                label.type = 'button';
+                label.className = 'dlux-upd-skip-version';
                 label.textContent = 'v' + String(version).replace(/^v/, '');
+                label.title = root.dataset.labelNotesSkipped || 'Skipped release';
+                label.addEventListener('click', () => openSkippedNotes(version));
                 chip.appendChild(label);
                 if (canManage) {
                     const btn = document.createElement('button');
@@ -1137,30 +1136,31 @@
 
         function openNotes() {
             const manifest = installedNotes();
-            if (!manifest || !notesModal) return;
-            if (notesTitle) {
-                if (notesTitle.dataset.titleBase === undefined) {
-                    notesTitle.dataset.titleBase = notesTitle.textContent.trim();
-                }
-                const version = manifest.version || state.active_version || '';
-                notesTitle.textContent = version
-                    ? `${notesTitle.dataset.titleBase} — v${String(version).replace(/^v/, '')}`
-                    : notesTitle.dataset.titleBase;
-            }
-            if (notesSummary) {
-                notesSummary.replaceChildren(isolatedText(String(manifest.summary || '').trim()));
-                notesSummary.hidden = !notesSummary.textContent;
-            }
-            renderReleaseNotes(notesHighlights, manifest);
-            if (notesLink) {
-                // Only an https link, and only to somewhere: a manifest is
-                // published data, and this one lands in an anchor.
-                const url = String(manifest.release_url || '').trim();
-                const safe = /^https:\/\//i.test(url);
-                notesLink.hidden = !safe;
-                if (safe) notesLink.href = url;
-            }
-            notesModal.show();
+            if (!manifest || !window.DluxReleaseNotes) return;
+            window.DluxReleaseNotes.open({
+                title: root.dataset.labelNotesInstalled || 'Release notes for the installed version',
+                version: manifest.version || state.active_version || '',
+                summary: manifest.summary,
+                highlights: manifest.highlights,
+                releaseUrl: manifest.release_url,
+                generic: true,
+            });
+        }
+
+        function openSkippedNotes(version) {
+            if (!window.DluxReleaseNotes) return;
+            const entry = (state?.skipped_releases || {})[version] || {};
+            const notes = entry.notes || {};
+            const when = entry.skipped_at ? new Date(entry.skipped_at) : null;
+            const date = when && !Number.isNaN(when.getTime()) ? when.toLocaleDateString(document.documentElement.lang || undefined) : '';
+            window.DluxReleaseNotes.open({
+                title: root.dataset.labelNotesSkipped || 'Skipped release',
+                version,
+                meta: date ? String(root.dataset.labelSkippedOn || 'Skipped on {date}').split('{date}').join(date) : '',
+                summary: notes.summary,
+                highlights: notes.highlights,
+                releaseUrl: notes.release_url,
+            });
         }
 
         notesButton?.addEventListener('click', openNotes);

@@ -366,6 +366,30 @@ A report without notes clears the previous offer's, and the dialog then shows th
 generic line alone. Nothing here reaches the network; the notes come off the
 runtime volume like the rest of the report.
 
+### Notes on the other rows, and skipped releases
+
+The Updates card opens every product's notes in one window (`release_notes.js`,
+`#dluxReleaseNotesModal`), each text kept in its own direction:
+
+- **DjangoLux**: the notes button opens the installed release's own notes,
+  read from its package (`active_manifest`).
+- **Composer**: Composer's `agent-check` reports the running release's notes and,
+  when an update is offered, that release's notes from the
+  `org.dlux.composer.release-manifest` label of its image (Composer 1.13.0 or
+  later reports them). The row's notes button opens the running release's notes
+  while the pair still runs the version the check saw; the offered version opens
+  its own. Both are bounded like DjangoLux notes, and `release_url` survives only
+  as that Composer release's GitHub page.
+- **ScanLink**: the card's notes button opens the notes typed when the newest
+  installer was uploaded (see [ScanLink](scanlink.md#publishing-installers)).
+
+Skipping a version also records, in `DluxUpdateState.skipped_releases`, when it
+was skipped and the notes it was offered with (none when it was skipped by number
+before being offered). Each skipped chip opens them; un-skipping forgets them.
+`skipped_versions` stays the plain list the check reads, so a rollback to a
+release without the record keeps every skip, and a skip made there shows here
+with no date and no notes.
+
 ## Update handoff
 
 After superuser approval, DjangoLux writes an update request on `dlux_runtime`.
@@ -958,7 +982,7 @@ boundary.
 | `/sys/api/dlux-update/state/` | `GET` | Superuser or global staff. Read-only updater state, the latest run and the active image update; release notes as described below the table. |
 | `/sys/api/dlux-update/runs/<token>/` | `GET` | Superuser. One run's durable status and bounded progress log. |
 | `/sys/api/dlux-update/check/` | `POST` | Superuser, CSRF-protected, audited. Queues a check run; Composer re-checks PyPI. A repeat within 10 seconds returns the last result; 409 when inline updates are disabled. |
-| `/sys/api/dlux-update/skip/` | `POST` | Superuser, CSRF-protected, audited. `version`, plus `unskip` to reverse it: the check never offers a skipped version. Works even when inline apply is disabled. |
+| `/sys/api/dlux-update/skip/` | `POST` | Superuser, CSRF-protected, audited. `version`, plus `unskip` to reverse it: the check never offers a skipped version. Records when it was skipped and the notes it was offered with (`skipped_releases` in the state). Works even when inline apply is disabled. |
 | `/sys/api/dlux-update/channel/` | `POST` | Superuser, CSRF-protected, audited. `channel` (`stable` or `beta`), or the Options checkbox field `beta`. Installs nothing. |
 | `/sys/api/dlux-update/interval/` | `POST` | Superuser, CSRF-protected, audited. `minutes`: 5, 15, 30, 60, 180, 360, 720 or 1440; published to Composer by the worker. |
 | `/sys/api/dlux-update/apply/` | `POST` | Superuser and `current_password`, CSRF-protected, audited. `backup_mode`: `data` (default), `full` or `skip`. |

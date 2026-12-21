@@ -558,6 +558,11 @@ button.dlux-upd-ic--rollback:hover { opacity: 1; background: color-mix(in srgb, 
     opacity: 0.7;
 }
 .dlux-upd-skip-chip button:hover { opacity: 1; background: color-mix(in srgb, var(--title) 10%, transparent); }
+.dlux-upd-skip-chip .dlux-upd-skip-version { opacity: 1; font-variant-numeric: inherit; padding-inline: 0.1rem; }
+/* The offered Composer version opens that release's notes, when it brought any. */
+button.dlux-upd-target { font-family: inherit; line-height: inherit; cursor: pointer; }
+button.dlux-upd-target:disabled { cursor: default; opacity: 1; }
+button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d97706 22%, transparent); }
 /* Everything a row reports about itself gathers at the row's end: the digest,
    what an update would move to, the date of the last backup. Left inline after
    the name they drifted to a different place in every row. */

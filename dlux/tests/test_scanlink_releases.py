@@ -140,6 +140,15 @@ class UploadTests(ScanLinkTestCase):
 
 
 class ManifestTests(ScanLinkTestCase):
+    def test_the_manifest_carries_the_notes_typed_with_the_newest_version(self):
+        self._publish(version='0.7.1', notes='Older')
+        self._publish(version='0.7.2', arch='x86', content=b'MZ x86', notes='')
+        self._publish(version='0.7.2', arch='x64', content=b'MZ x64', notes='Scans faster')
+        self.client.force_login(self.plain)
+        body = self.client.get(reverse('scanlink_update_manifest')).json()
+        self.assertEqual(body['latest_version'], '0.7.2')
+        self.assertEqual(body['notes'], 'Scans faster')
+
     def test_the_manifest_advertises_the_active_release(self):
         self._publish(version='0.7.2')
         self.client.force_login(self.plain)

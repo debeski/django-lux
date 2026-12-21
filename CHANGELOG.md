@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Release Notes For Composer, ScanLink And Skipped Releases**: the Updates card opens every product's notes in one window (`system/js/release_notes.js`). The Composer row has a notes button for the running release, and an offered Composer version opens its own notes (Composer 1.13.0 or later reports them from the image's release manifest label). The ScanLink card shows the notes typed with the newest installer (`notes` in `scanlink/update.json`). A skipped DjangoLux release keeps when it was skipped and the notes it was offered with, and its chip opens them (`DluxUpdateState.skipped_releases`, `skipped_releases` in the updater state). Migration `0037_update_skipped_releases` adds one nullable column; safe to install from the card and to roll back.
+
 ## v1.19.0b2
 
 - **The Proxy Sends Downloads, Stack Schema 6**: documents, their history, system and report backups, finished job files and ScanLink installers were sent by the app, so each download held one of its few threads: six slow ones stopped a generated stack behind Caddy. The generated Caddyfile and nginx template now say on each request that they can send from the media folder (`X-Dlux-Send-From`), and `dlux.files.serving` answers with `X-Accel-Redirect`. Access checks, file names and caching do not change. Behind any other proxy, and for a remote or encrypted storage, the app sends the file as before. Existing stacks: Composer 1.13.0 `check --fix`.

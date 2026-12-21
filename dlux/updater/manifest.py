@@ -159,10 +159,14 @@ HIGHLIGHTS_LIMIT = 8
 HIGHLIGHT_LENGTH = 160
 
 
-def release_url_is_valid(url, version):
+#: Products whose notes the Updates card shows, by GitHub repository.
+RELEASE_REPOSITORIES = {"djangolux": "django-lux", "composer": "composer"}
+
+
+def release_url_is_valid(url, version, product="djangolux"):
     """True only for this release's own GitHub release page."""
     try:
-        expected_path = f"/debeski/django-lux/releases/tag/v{Version(str(version))}"
+        expected_path = f"/debeski/{RELEASE_REPOSITORIES[product]}/releases/tag/v{Version(str(version))}"
     except InvalidVersion:
         return False
     parsed = urlparse(str(url or ""))
@@ -191,7 +195,7 @@ def bounded_highlights(highlights):
     return cleaned
 
 
-def release_notes(display, version):
+def release_notes(display, version, product="djangolux"):
     """A manifest's ``display`` block, bounded for the Updates card, or ``{}``.
 
     For notes that arrive as published data rather than from a wheel this
@@ -205,7 +209,7 @@ def release_notes(display, version):
     highlights = bounded_highlights(highlights) if isinstance(highlights, list) else []
     url = display.get("release_url")
     url = url.strip() if isinstance(url, str) else ""
-    if not release_url_is_valid(url, version):
+    if not release_url_is_valid(url, version, product):
         url = ""
     if not (summary or highlights or url):
         return {}
