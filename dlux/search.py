@@ -10,8 +10,8 @@ dropdown (see ``dlux/static/dlux/search/js/main.js`` / ``global_search_view``).
 Everything is translated through ``DLUX_STRINGS`` and cached per language +
 route/config version (mirroring the sidebar catalog). Results are filtered per
 user: pages by their inferred permissions, settings by superuser, data by each
-model's ``view`` permission (scoped models are additionally row-filtered for free
-because ``ScopedManager`` scopes to the current thread-local user).
+model's ``view`` permission and then to the rows the generic record reader would
+show (``_visible_queryset``: user rows, scope and the project's row filters).
 """
 import logging
 import re
@@ -459,8 +459,8 @@ def search_data(user, query, lang_code=None, limit=DATA_TOTAL_LIMIT):
         if not condition:
             continue
         try:
-            from .utils.users import restrict_user_rows
-            queryset = restrict_user_rows(user, model, model._default_manager.filter(condition))
+            from .api.introspection import _visible_queryset
+            queryset = _visible_queryset(user, model, model._default_manager.filter(condition))
             rows = list(queryset[:min(DATA_LIMIT_PER_MODEL, remaining)])
         except Exception:
             continue

@@ -86,6 +86,12 @@ authorization decision.
   (`can_modify_target_user()`), and generic reads of user rows — autofill details,
   last entry, data search — stay within the user directory's tiers
   (`restrict_user_rows()`).
+- Rows that belong to one user: the project's row filters
+  (`dlux.access.register_modal_queryset_filter()`) apply to the dynamic modal, the
+  stored-file routes, autofill details, last entry and data search alike, and a
+  filter that raises shows no row. A model with `dlux_log_values = False` keeps its
+  field values and record text out of the activity log
+  ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - Built-in system sidebar entries use internal permission tokens:
   `__dlux_user_directory__`, `__dlux_activity_log__`, `__dlux_sections_view__`,
   `__dlux_sections_manage__`, and `__dlux_authenticated__`.

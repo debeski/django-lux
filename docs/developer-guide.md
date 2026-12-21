@@ -763,6 +763,41 @@ original grants unchanged, and `has_perm()` is never affected. Filters that rais
 logged and hide nothing; registering the same callable twice is a no-op.
 `hidden_permission_ids()` returns what is hidden right now.
 
+### Rows that belong to one user
+
+Scope decides which rows a scope's members share. When a row belongs to one
+person (a note, a mailbox, a calendar), register a row filter in
+`AppConfig.ready()`. It receives every queryset DjangoLux reads rows from on a
+user's behalf and returns the rows that user may read:
+
+```python
+from dlux.access import register_modal_queryset_filter
+
+def own_rows(queryset, user):
+    if getattr(queryset.model, 'owned_by_user', False):
+        return queryset.filter(owner=user)
+    return queryset
+
+register_modal_queryset_filter(own_rows)
+```
+
+The filter applies to the dynamic modal (view, edit, delete), the stored-file
+routes, the autofill details and last-entry APIs, and data search. Superusers are
+not exempt: the filter decides. A filter that raises is logged and shows no row.
+Project views that read rows themselves call
+`dlux.access.apply_modal_queryset_filters(queryset, request.user)`.
+
+The activity log copies a changed row's old and new values. Keep them out for such
+models:
+
+```python
+class Note(models.Model):
+    dlux_log_values = False
+```
+
+The log then keeps the event, the user and the names of the changed fields, with
+masked values, and names the record by its number only.
+
 ## Translation and Scope Behavior
 
 Two behaviours are first-class features, not side effects:

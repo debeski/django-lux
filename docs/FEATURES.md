@@ -47,7 +47,9 @@ tags and helpers are in the [Reference](reference.md).
 ## Operations
 
 - **Users and access:** staff tiers, groups and presets, scopes, grouped
-  permissions and permission visibility filters. See [Operations](operations.md).
+  permissions, permission visibility filters, and row filters for rows that belong
+  to one user. See [Operations](operations.md) and the
+  [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 - **Audit and reports:** an activity log of CRUD, sign-in and download events, and
   searchable printable/XLSX reports. See [Operations](operations.md).
 - **Backups:** full, data-only, portable and incremental backups, encrypted with the

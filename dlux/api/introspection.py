@@ -48,9 +48,16 @@ def _scope_filter_queryset(user, queryset):
         return queryset.none()
     return queryset.filter(scope=user_scope)
 
-def _visible_queryset(user, model):
-    queryset = restrict_user_rows(user, model, model._default_manager.all())
-    return _scope_filter_queryset(user, queryset)
+def _visible_queryset(user, model, queryset=None):
+    """The rows of `model` the user may read: user rows, scope, then the
+    project's row filters (`dlux.access.register_modal_queryset_filter`)."""
+    from ..access import apply_modal_queryset_filters
+
+    if queryset is None:
+        queryset = model._default_manager.all()
+    queryset = restrict_user_rows(user, model, queryset)
+    queryset = _scope_filter_queryset(user, queryset)
+    return apply_modal_queryset_filters(queryset, user)
 
 def _is_sensitive_api_field(field_name):
     lowered = (field_name or "").lower()

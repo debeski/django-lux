@@ -374,6 +374,9 @@ Autofill security contract:
 - `auth.User` and `dlux.Profile` rows are limited to the caller's manageable users
   (the user directory's tiers) and the caller's own row (`restrict_user_rows()`);
   global data search applies the same limit
+- every read then passes the scope filter and the project's row filters
+  (`dlux.access.register_modal_queryset_filter()`), as the dynamic modal does, and
+  global data search reads through the same set
 
 #### Preferences
 
@@ -1079,6 +1082,17 @@ def complaint(request):
 | `fetch_file()` | Download one file, many files, or ZIP bundles from model instances |
 | `fetch_excel()` | Export queryset data to Excel with hidden system/file columns |
 | `dlux.utils.spreadsheets.append_text_safe_row()` | Append an openpyxl row whose strings stay text cells, never formulas |
+
+### Row Filters
+
+| API | Purpose |
+| --- | --- |
+| `dlux.access.register_modal_queryset_filter(fn)` | `fn(queryset, user)` returns the rows `user` may read, or `None` to leave them. Applies to the dynamic modal, stored-file routes, autofill details, last entry and data search. Duplicates ignored; a filter that raises shows no row. |
+| `dlux.access.unregister_modal_queryset_filter(fn)` | Remove a filter (tests). |
+| `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
+| `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
+
+See [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 
 ### Permission Visibility
 

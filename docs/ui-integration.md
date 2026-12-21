@@ -786,6 +786,11 @@ sits in an inactive pane, so the deep link activates that pane before scrolling.
 A `hashchange` handler re-runs the same logic, because selecting a second Options
 result while already on the page changes only the hash and never reloads.
 
+Data results come only from models the reader has `view` permission on, and only
+rows the generic record reader would show them: the user directory's tiers, the
+scope and the project's row filters
+([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
+
 Two optional settings tune the data provider:
 
 - `DLUX_SEARCH_DATA_MODELS` — an allowlist of `app_label.model` strings; when
