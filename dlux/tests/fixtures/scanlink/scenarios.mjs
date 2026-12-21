@@ -13,7 +13,7 @@ let passed = 0;
 function runtime(file, fetch, secure = true, extra = {}) {
     const { window: windowExtra, ...globals } = extra;
     const window = { isSecureContext: secure, location: { protocol: 'https:' }, setTimeout, DLUX_STRINGS: {}, ...windowExtra };
-    const context = vm.createContext({ window, fetch, AbortController, setTimeout, clearTimeout, URLSearchParams, Blob, console: { warn() {}, log() {}, error() {} }, MutationObserver: class { observe() {} }, ...globals });
+    const context = vm.createContext({ window, fetch, AbortController, crypto: globalThis.crypto, TextEncoder, setTimeout, clearTimeout, URLSearchParams, Blob, console: { warn() {}, log() {}, error() {} }, MutationObserver: class { observe() {} }, ...globals });
     vm.runInContext(fs.readFileSync(file, 'utf8'), context);
     return context;
 }
@@ -165,7 +165,7 @@ for (const file of [clientPath, standalone].filter(Boolean)) {
     assert.match(client.baseUrl, /^https:/);
     await assert.rejects(client.startScan(), (error) => error.code === 'origin_not_allowed');
     assert.equal((await client.link(['https://crm.example'])).prompted, true);
-    assert.deepEqual(linkBodies, [['https://localhost:5443/link', { sites: ['https://crm.example'] }]]);
+    assert.deepEqual(linkBodies, [['https://localhost:5443/link', { sites: ['https://crm.example'], token: true }]]);
     linkAnswer = { ok: false, status: 403, json: async () => ({ error: { code: 'link_declined', message: 'declined' } }) };
     await assert.rejects(client.link([]), (error) => error.code === 'link_declined');
     passed++;
@@ -260,7 +260,7 @@ function linkingPage(adminSites, state) {
             state.linked = ['https://archive.example', ...JSON.parse(options.body).sites];
             return response({ linked: true, prompted: !state.wasLinked, sites: state.linked });
         }
-        if (url.endsWith('/health')) {
+        if (url.split('?')[0].endsWith('/health')) {
             if (!state.linked) return { ok: false, status: 403, json: async () => ({ error: { code: 'origin_not_allowed', message: 'not linked' } }) };
             return response({ status: 'ok', twain_available: true, busy: false, link: { linked: true, sites: state.linked } });
         }
@@ -279,7 +279,7 @@ function linkingPage(adminSites, state) {
     const scan = linkingPage(['https://crm.example'], state);
     const progress = [];
     assert.equal(await scan.scan({ messages: scan.messagesFor(null), onProgress: (text) => progress.push(text) }), 'pdf');
-    assert.deepEqual(state.linkBodies, [{ sites: ['https://crm.example'] }]);
+    assert.deepEqual(state.linkBodies, [{ sites: ['https://crm.example'], token: true }]);
     assert.ok(progress.includes('اختر السماح في نافذة ScanLink'));
     assert.deepEqual(state.calls.filter((call) => call.startsWith('POST')), ['POST /link', 'POST /scan']);
     passed++;
@@ -293,7 +293,7 @@ function linkingPage(adminSites, state) {
     const changedState = { calls: [], linkBodies: [], linked: ['https://archive.example', 'https://crm.example'], wasLinked: true };
     const resync = linkingPage(['https://sales.example'], changedState);
     assert.equal(await resync.scan({ messages: resync.messagesFor(null) }), 'pdf');
-    assert.deepEqual(changedState.linkBodies, [{ sites: ['https://sales.example'] }]);
+    assert.deepEqual(changedState.linkBodies, [{ sites: ['https://sales.example'], token: true }]);
     passed++;
 
     // A declined link ends the scan with the translated reason and starts nothing.
