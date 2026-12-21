@@ -74,6 +74,18 @@
         }
 
         async function checkLocalHealth() {
+            // The shared client checks ScanLink's proof when this browser holds a token.
+            if (window.DluxScan && typeof window.DluxScan.status === 'function') {
+                try {
+                    const { health, error } = await window.DluxScan.status();
+                    if (health) return health;
+                    if (error && error.code === 'origin_not_allowed') return { linkRequired: true };
+                    if (error && error.code === 'helper_unverified') return { unverified: true };
+                    return null;
+                } catch (error) {
+                    return null;
+                }
+            }
             // Loopback HTTP is eligible even when the page uses HTTPS.
             for (const origin of origins) {
                 const controller = new AbortController();
@@ -139,6 +151,30 @@
             return button;
         }
 
+        function renderUnverified(manifest) {
+            if (els.conn) {
+                els.conn.textContent = t('scanlink_unverified_badge', 'Not verified');
+                els.conn.className = 'badge text-bg-danger';
+            }
+            if (els.local) els.local.textContent = t('scanlink_unknown', 'Unknown');
+            if (!window.DluxScan) return;
+            const messages = window.DluxScan.messagesFor(null);
+            if (els.status) els.status.textContent = messages.unverified;
+            // Linking again opens ScanLink's own approval window: only the real
+            // ScanLink shows one, so the operator can tell.
+            const button = addActionButton(t('scanlink_relink_button', 'Link ScanLink again'), async () => {
+                button.disabled = true;
+                if (els.status) els.status.textContent = messages.linking;
+                try {
+                    await window.DluxScan.link({ messages: messages });
+                    render(await checkLocalHealth(), manifest);
+                } catch (error) {
+                    if (els.status) els.status.textContent = error.message;
+                    button.disabled = false;
+                }
+            });
+        }
+
         function renderLinkRequired(manifest) {
             if (els.conn) {
                 els.conn.textContent = t('scanlink_not_linked', 'Not allowed here');
@@ -182,6 +218,10 @@
             if (els.notes) els.notes.hidden = !(latest && shownNotes.text && window.DluxReleaseNotes);
             if (health && health.linkRequired) {
                 renderLinkRequired(manifest);
+                return;
+            }
+            if (health && health.unverified) {
+                renderUnverified(manifest);
                 return;
             }
 
