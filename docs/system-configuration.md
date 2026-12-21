@@ -384,8 +384,9 @@ with Google and Apple** section switches each provider on and holds its client I
 secret (Google) or Services ID, Team ID, Key ID and `.p8` key (Apple), stored in
 `extra_config['signin']` with the secrets encrypted and never shown again, and shows
 the full redirect URI to copy into each provider, with a warning when the open
-address is not https or not a public domain. A value the server's environment sets is
-read-only here; see [Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
+address is not https or not a public domain. What is stored here wins; a value the server's
+environment also sets is used while its field here is empty, and the field says so; see
+[Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
 current-password checks protect destructive profile and administrator actions.
 
 ## Titlebar

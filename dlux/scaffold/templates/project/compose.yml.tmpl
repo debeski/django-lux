@@ -235,7 +235,7 @@ services:
       - ./imports/:/app/imports:ro
       - dlux_runtime:/opt/dlux-runtime:ro
       # Sign in with Apple: save its key as .secrets/signin-apple.p8 and uncomment this line
-      # in web and worker. See DLUX_SIGNIN_APPLE_KEY_FILE in .secrets/.env.
+      # in web and worker. See DLUX_APPLE_KEY_FILE in .secrets/.env.
       # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       <<: *de
@@ -243,12 +243,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
       DLUX_KEY: ${DLUX_KEY:-}
-      DLUX_SIGNIN_GOOGLE_CLIENT_ID: ${DLUX_SIGNIN_GOOGLE_CLIENT_ID:-}
-      DLUX_SIGNIN_GOOGLE_CLIENT_SECRET: ${DLUX_SIGNIN_GOOGLE_CLIENT_SECRET:-}
-      DLUX_SIGNIN_APPLE_CLIENT_ID: ${DLUX_SIGNIN_APPLE_CLIENT_ID:-}
-      DLUX_SIGNIN_APPLE_TEAM_ID: ${DLUX_SIGNIN_APPLE_TEAM_ID:-}
-      DLUX_SIGNIN_APPLE_KEY_ID: ${DLUX_SIGNIN_APPLE_KEY_ID:-}
-      DLUX_SIGNIN_APPLE_KEY_FILE: ${DLUX_SIGNIN_APPLE_KEY_FILE:-}
+      DLUX_GOOGLE_ID: ${DLUX_GOOGLE_ID:-}
+      DLUX_GOOGLE_SECRET: ${DLUX_GOOGLE_SECRET:-}
+      DLUX_APPLE_ID: ${DLUX_APPLE_ID:-}
+      DLUX_APPLE_TEAM: ${DLUX_APPLE_TEAM:-}
+      DLUX_APPLE_KEY_ID: ${DLUX_APPLE_KEY_ID:-}
+      DLUX_APPLE_KEY_FILE: ${DLUX_APPLE_KEY_FILE:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=5).read()"]
@@ -310,7 +310,7 @@ services:
       - ./logs/:/app/logs:rw
       - dlux_runtime:/opt/dlux-runtime:rw
       # Sign in with Apple: save its key as .secrets/signin-apple.p8 and uncomment this line
-      # in web and worker. See DLUX_SIGNIN_APPLE_KEY_FILE in .secrets/.env.
+      # in web and worker. See DLUX_APPLE_KEY_FILE in .secrets/.env.
       # - ./.secrets/signin-apple.p8:/etc/dlux/signin-apple.p8:ro
     environment:
       <<: *de
@@ -323,12 +323,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin_pass}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local_secret}
       DLUX_KEY: ${DLUX_KEY:-}
-      DLUX_SIGNIN_GOOGLE_CLIENT_ID: ${DLUX_SIGNIN_GOOGLE_CLIENT_ID:-}
-      DLUX_SIGNIN_GOOGLE_CLIENT_SECRET: ${DLUX_SIGNIN_GOOGLE_CLIENT_SECRET:-}
-      DLUX_SIGNIN_APPLE_CLIENT_ID: ${DLUX_SIGNIN_APPLE_CLIENT_ID:-}
-      DLUX_SIGNIN_APPLE_TEAM_ID: ${DLUX_SIGNIN_APPLE_TEAM_ID:-}
-      DLUX_SIGNIN_APPLE_KEY_ID: ${DLUX_SIGNIN_APPLE_KEY_ID:-}
-      DLUX_SIGNIN_APPLE_KEY_FILE: ${DLUX_SIGNIN_APPLE_KEY_FILE:-}
+      DLUX_GOOGLE_ID: ${DLUX_GOOGLE_ID:-}
+      DLUX_GOOGLE_SECRET: ${DLUX_GOOGLE_SECRET:-}
+      DLUX_APPLE_ID: ${DLUX_APPLE_ID:-}
+      DLUX_APPLE_TEAM: ${DLUX_APPLE_TEAM:-}
+      DLUX_APPLE_KEY_ID: ${DLUX_APPLE_KEY_ID:-}
+      DLUX_APPLE_KEY_FILE: ${DLUX_APPLE_KEY_FILE:-}
       ADMIN_PASS: ${ADMIN_PASS:-}
     healthcheck:
       test: ["CMD", "python", "manage.py", "dlux_worker", "--check"]
