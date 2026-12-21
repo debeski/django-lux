@@ -959,6 +959,10 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Row(
+                            Div(Field('notification_flash_style'), css_class='col-12'),
+                            css_class='g-3 mb-3',
+                        ),
+                        Row(
                             Div(Field('notification_flash_size'), css_class='col-12 col-lg-6'),
                             Div(Field('notification_flash_text_size'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',

@@ -169,6 +169,8 @@ def default_notification_config():
             'position': 'top_center',
             'size': 'balanced',
             'text_size': 'md',
+            # Accent, Panel or Flat, the ribbon's three looks; Panel has no coloured edge.
+            'style': 'panel',
             'timeout_ms': 3200,
             'max_visible': 3,
         },

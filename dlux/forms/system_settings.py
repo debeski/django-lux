@@ -750,6 +750,15 @@ class SystemSettingsForm(
         ),
         initial='balanced',
     )
+    notification_flash_style = forms.ChoiceField(
+        required=False,
+        choices=(
+            ('accent', 'Accent'),
+            ('panel', 'Panel'),
+            ('flat', 'Flat'),
+        ),
+        initial='panel',
+    )
     notification_flash_text_size = forms.ChoiceField(
         required=False,
         choices=(
@@ -1849,6 +1858,11 @@ class SystemSettingsForm(
             'help_sys_notification_flash_size',
             "Controls each flash notice's width and padding: Compact, Balanced, or Prominent.",
         )
+        self.fields['notification_flash_style'].label = s.get('form_sys_notification_flash_style', 'Flash style')
+        self.fields['notification_flash_style'].help_text = s.get(
+            'help_sys_notification_flash_style',
+            'How a flash notice looks: with a coloured edge (Accent), as a raised panel (Panel), or plain (Flat).',
+        )
         self.fields['notification_flash_text_size'].label = s.get('form_sys_notification_flash_text_size', 'Flash text size')
         self.fields['notification_flash_text_size'].help_text = s.get(
             'help_sys_notification_flash_text_size',
@@ -1931,6 +1945,11 @@ class SystemSettingsForm(
             ('compact', s.get('notification_size_compact', 'Compact')),
             ('balanced', s.get('notification_size_balanced', 'Balanced')),
             ('prominent', s.get('notification_size_prominent', 'Prominent')),
+        )
+        self.fields['notification_flash_style'].choices = (
+            ('accent', s.get('ribbon_style_accent', 'Accent')),
+            ('panel', s.get('ribbon_style_panel', 'Panel')),
+            ('flat', s.get('ribbon_style_flat', 'Flat')),
         )
         self.fields['notification_flash_text_size'].choices = (
             ('sm', s.get('titlebar_size_sm', 'Small')),
@@ -2915,6 +2934,26 @@ class SystemSettingsForm(
                 },
             ),
         )
+        _bind_choice_selector_widget(
+            self.fields['notification_flash_style'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    'accent': {
+                        'icon': 'bi-bookmark-fill',
+                        'description': s.get('notification_style_accent_desc', 'A coloured edge down the side of the notice.'),
+                    },
+                    'panel': {
+                        'icon': 'bi-square-half',
+                        'description': s.get('notification_style_panel_desc', 'A rounded, raised notice.'),
+                    },
+                    'flat': {
+                        'icon': 'bi-dash-lg',
+                        'description': s.get('notification_style_flat_desc', 'A plain notice with a thin border.'),
+                    },
+                },
+            ),
+        )
         # Sizes use a letter rather than an icon, matching `titlebar_title_size`.
         _bind_choice_selector_widget(
             self.fields['notification_flash_text_size'],
@@ -3508,6 +3547,7 @@ class SystemSettingsForm(
         self.initial['notification_flash_position'] = flash_config.get('position', 'top_center')
         self.initial['notification_flash_size'] = flash_config.get('size', 'balanced')
         self.initial['notification_flash_text_size'] = flash_config.get('text_size', 'md')
+        self.initial['notification_flash_style'] = flash_config.get('style', 'panel')
         self.initial['notification_flash_timeout_ms'] = flash_config.get('timeout_ms', 3200)
         self.initial['notification_flash_max_visible'] = flash_config.get('max_visible', 3)
         self.initial['notification_drawer_enabled'] = bool(drawer_config.get('enabled', True))
@@ -4334,6 +4374,7 @@ class SystemSettingsForm(
             cleaned['notification_flash_position'] = flash_config.get('position', 'top_center')
             cleaned['notification_flash_size'] = flash_config.get('size', 'balanced')
             cleaned['notification_flash_text_size'] = flash_config.get('text_size', 'md')
+            cleaned['notification_flash_style'] = flash_config.get('style', 'panel')
             cleaned['notification_flash_timeout_ms'] = flash_config.get('timeout_ms', 3200)
             cleaned['notification_flash_max_visible'] = flash_config.get('max_visible', 3)
             cleaned['notification_drawer_enabled'] = bool(drawer_config.get('enabled', True))
@@ -4659,6 +4700,7 @@ class SystemSettingsForm(
             'notification_flash_position',
             'notification_flash_size',
             'notification_flash_text_size',
+            'notification_flash_style',
             'notification_flash_timeout_ms',
             'notification_flash_max_visible',
             'notification_drawer_enabled',
@@ -4696,6 +4738,7 @@ class SystemSettingsForm(
                     'position': cleaned.get('notification_flash_position') or 'top_center',
                     'size': cleaned.get('notification_flash_size') or 'balanced',
                     'text_size': cleaned.get('notification_flash_text_size') or 'md',
+                    'style': cleaned.get('notification_flash_style') or 'panel',
                     'timeout_ms': cleaned.get('notification_flash_timeout_ms') if cleaned.get('notification_flash_timeout_ms') is not None else 3200,
                     'max_visible': cleaned.get('notification_flash_max_visible') if cleaned.get('notification_flash_max_visible') is not None else 3,
                 },

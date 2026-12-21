@@ -1197,7 +1197,11 @@ System Settings store `notification_config` with:
   `get_notification_context()` short-circuit, suppressing flash notices, the titlebar
   drawer/badge, emails, automatic CRUD notifications, and `notify(...)` — the same
   enable/disable pattern as the sidebar and nav bar.
-- `flash`: `enabled`, `position`, `size`, `text_size`, `timeout_ms`, `max_visible`
+- `flash`: `enabled`, `position`, `size`, `text_size`, `style`, `timeout_ms`, `max_visible`.
+  `style` is the ribbon's three looks: `panel` (default, a raised notice),
+  `accent` (adds a coloured edge in the notice's tone) or `flat` (no shadow, a thin
+  border). `messages.html` sets it on the container as `data-dlux-flash-style`; a
+  project template without it shows Panel.
 - `drawer`: `enabled`, `badge_enabled`, `preview_limit`
 - `bridge.django_messages_enabled`: optional compatibility bridge for host-project Django messages
 - `email.enabled/default`: `enabled` is the master gate for notification email and

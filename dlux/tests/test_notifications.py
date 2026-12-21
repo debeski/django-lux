@@ -514,6 +514,21 @@ class NotificationSettingsFormTests(TestCase):
 
         self.assertFalse(config['automatic']['include_actor'])
 
+    def test_flash_style_defaults_to_panel_and_rejects_unknown_values(self):
+        from dlux.system.normalizers import normalize_notification_config
+        self.assertEqual(normalize_notification_config({})['flash']['style'], 'panel')
+        self.assertEqual(normalize_notification_config({'flash': {'style': 'accent'}})['flash']['style'], 'accent')
+        self.assertEqual(normalize_notification_config({'flash': {'style': 'neon'}})['flash']['style'], 'panel')
+
+    def test_the_stripe_belongs_to_the_accent_style_only(self):
+        from pathlib import Path
+        import dlux
+        css = (Path(dlux.__file__).parent / 'static/dlux/notifications/css/alerts.css').read_text(encoding='utf-8')
+        base = css[css.index('.dlux-global-alert,\n.dlux-page-alert {'):]
+        base = base[:base.index('}')]
+        self.assertNotIn('border-inline-start', base, 'Panel, the default, has no coloured edge')
+        self.assertIn('[data-dlux-flash-style="accent"] .dlux-global-alert', css)
+
     def test_flash_controls_have_localized_help_text(self):
         from dlux.translations import get_strings
 
@@ -521,6 +536,7 @@ class NotificationSettingsFormTests(TestCase):
             'notification_flash_position': 'help_sys_notification_flash_position',
             'notification_flash_size': 'help_sys_notification_flash_size',
             'notification_flash_text_size': 'help_sys_notification_flash_text_size',
+            'notification_flash_style': 'help_sys_notification_flash_style',
             'notification_flash_timeout_ms': 'help_sys_notification_flash_timeout',
             'notification_flash_max_visible': 'help_sys_notification_flash_max_visible',
         }
