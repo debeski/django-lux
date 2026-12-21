@@ -83,12 +83,12 @@ The generated `.secrets/.env` includes only these bootstrap values:
 - `SMTP_RELAY_PASSWORD`
 - `SMTP_RELAY_TLS_VERIFY`
 - `SMTP_RELAY_CA_FILE`
-- `DLUX_SIGNIN_GOOGLE_CLIENT_ID`
-- `DLUX_SIGNIN_GOOGLE_CLIENT_SECRET`
-- `DLUX_SIGNIN_APPLE_CLIENT_ID`
-- `DLUX_SIGNIN_APPLE_TEAM_ID`
-- `DLUX_SIGNIN_APPLE_KEY_ID`
-- `DLUX_SIGNIN_APPLE_KEY_FILE`
+- `DLUX_GOOGLE_ID`
+- `DLUX_GOOGLE_SECRET`
+- `DLUX_APPLE_ID`
+- `DLUX_APPLE_TEAM`
+- `DLUX_APPLE_KEY_ID`
+- `DLUX_APPLE_KEY_FILE`
 
 The URL and host values define the generated project's public origin, additional
 trusted origins, and accepted hostnames. `TIME_ZONE` takes an IANA name (e.g.
@@ -109,11 +109,12 @@ in `compose.yml` and set `SMTP_RELAY_CA_FILE=/etc/dlux/smtp-relay-ca.pem`.
 `SMTP_RELAY_TLS_VERIFY=False` accepts any certificate; use it only when you accept
 an unverified provider.
 
-The `DLUX_SIGNIN_*` values are for Google and Apple sign-in. Leave them empty to enter the
-values in System Settings; a value here wins, and its field there is read-only. For Apple's
+The `DLUX_GOOGLE_*` and `DLUX_APPLE_*` values are for Google and Apple sign-in. You can enter
+the same values in System Settings instead; a value entered there wins, and a value here is
+used while its field there is empty. For Apple's
 key, save the `.p8` file as `.secrets/signin-apple.p8`, uncomment its line under `volumes:`
 in both `web` and `worker` in `compose.yml` (and in `compose.dev.yml`), and set
-`DLUX_SIGNIN_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8`.
+`DLUX_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8`.
 
 Keep `.secrets/.env` out of version control and replace all default passwords before deployment.
 

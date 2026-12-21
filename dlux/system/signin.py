@@ -27,14 +27,14 @@ ID_PATTERNS = {
 # The Apple key is multi-line, so its variable names a file instead of holding it.
 ENVIRONMENT = {
     'google': {
-        'client_id': 'DLUX_SIGNIN_GOOGLE_CLIENT_ID',
-        'client_secret': 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET',
+        'client_id': 'DLUX_GOOGLE_ID',
+        'client_secret': 'DLUX_GOOGLE_SECRET',
     },
     'apple': {
-        'client_id': 'DLUX_SIGNIN_APPLE_CLIENT_ID',
-        'team_id': 'DLUX_SIGNIN_APPLE_TEAM_ID',
-        'key_id': 'DLUX_SIGNIN_APPLE_KEY_ID',
-        'private_key': 'DLUX_SIGNIN_APPLE_KEY_FILE',
+        'client_id': 'DLUX_APPLE_ID',
+        'team_id': 'DLUX_APPLE_TEAM',
+        'key_id': 'DLUX_APPLE_KEY_ID',
+        'private_key': 'DLUX_APPLE_KEY_FILE',
     },
 }
 SECRET_VALUES = {'google': 'client_secret', 'apple': 'private_key'}

@@ -17,9 +17,9 @@ before(async () => {
   server = await startServer({
     everySignIn: true,
     environment: {
-      DLUX_SIGNIN_GOOGLE_CLIENT_ID: 'server.apps.googleusercontent.com',
-      DLUX_SIGNIN_GOOGLE_CLIENT_SECRET: 'GOCSPX-on-the-server',
-      DLUX_SIGNIN_APPLE_KEY_FILE: '/nowhere/signin-apple.p8',
+      DLUX_GOOGLE_ID: 'server.apps.googleusercontent.com',
+      DLUX_GOOGLE_SECRET: 'GOCSPX-on-the-server',
+      DLUX_APPLE_KEY_FILE: '/nowhere/signin-apple.p8',
     },
   });
   browser = await chromium.launch();
@@ -68,13 +68,13 @@ for (const [language, width] of [['en', 1280], ['ar', 1280], ['en', 390], ['ar',
       }
       assert.equal(await page.locator('.is-disabled:has([name="signin_google_client_id"])').count(), 0);
       const text = await section.innerText();
-      for (const variable of ['DLUX_SIGNIN_GOOGLE_CLIENT_ID', 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET', 'DLUX_SIGNIN_APPLE_KEY_FILE']) {
+      for (const variable of ['DLUX_GOOGLE_ID', 'DLUX_GOOGLE_SECRET', 'DLUX_APPLE_KEY_FILE']) {
         assert.ok(text.includes(variable), variable);
       }
       assert.ok(!text.includes('server.apps'));
       assert.ok(!(await page.content()).includes('GOCSPX'));
       const problem = section.locator('[data-signin-problem="apple"]');
-      assert.ok((await problem.innerText()).includes('DLUX_SIGNIN_APPLE_KEY_FILE'));
+      assert.ok((await problem.innerText()).includes('DLUX_APPLE_KEY_FILE'));
       assert.equal(await section.locator('[data-signin-problem="google"]').count(), 0);
       const wide = await section.evaluate((node) => node.scrollWidth - node.clientWidth);
       assert.ok(wide <= 1, `${wide}px wider than its panel`);

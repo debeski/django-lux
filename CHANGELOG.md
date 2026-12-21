@@ -9,6 +9,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Google And Apple: System Settings Wins Over The Server's Values**: since 1.19.0b1 a `DLUX_SIGNIN_*` variable replaced the value stored in System Settings and locked its field. Now what System Settings stores wins, value by value, and a variable is used only while its field is empty or not valid. The fields stay editable; a field the server also sets names its variable and says which one is in use. A saved secret has **Remove the saved secret**, which hands it back to the server. A bad variable that is not in use no longer switches the sign-in off. No migration.
+- **Shorter Sign-in Variable Names**: `DLUX_GOOGLE_ID`, `DLUX_GOOGLE_SECRET`, `DLUX_APPLE_ID`, `DLUX_APPLE_TEAM`, `DLUX_APPLE_KEY_ID` and `DLUX_APPLE_KEY_FILE` replace the `DLUX_SIGNIN_*` names of 1.19.0b1 and b2, in the scaffold, the stack contract and the docs. DjangoLux reads only the new names; Composer 1.13.0's `check --fix` renames the old ones in `compose.yml`, and `check` names any the secrets file still sets.
 
 ## v1.19.0b2
 

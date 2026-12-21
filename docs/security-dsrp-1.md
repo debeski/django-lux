@@ -437,7 +437,7 @@ public users:
   email. Two-factor accounts still pass their second factor.
 - New accounts enforce the registration switch, throttle, activation mode and
   consent, and get no usable password.
-- Client secrets may come from the server's environment (`DLUX_SIGNIN_*`). They reach
+- Client secrets may come from the server's environment (`DLUX_GOOGLE_*`, `DLUX_APPLE_*`). They reach
   `web` and `worker` only, are used only where System Settings stores no valid value,
   and are never stored, shown, logged or exported. A bad value in use switches that
   sign-in off. A staff account with the Access & Security step can therefore replace

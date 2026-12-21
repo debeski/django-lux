@@ -46,12 +46,12 @@ page or kept in the database:
 
 | Variable | Value |
 | --- | --- |
-| `DLUX_SIGNIN_GOOGLE_CLIENT_ID` | Google client ID |
-| `DLUX_SIGNIN_GOOGLE_CLIENT_SECRET` | Google client secret |
-| `DLUX_SIGNIN_APPLE_CLIENT_ID` | Apple Services ID |
-| `DLUX_SIGNIN_APPLE_TEAM_ID` | Apple Team ID |
-| `DLUX_SIGNIN_APPLE_KEY_ID` | Apple Key ID |
-| `DLUX_SIGNIN_APPLE_KEY_FILE` | Path of the `.p8` key file inside `web` and `worker` |
+| `DLUX_GOOGLE_ID` | Google client ID |
+| `DLUX_GOOGLE_SECRET` | Google client secret |
+| `DLUX_APPLE_ID` | Apple Services ID |
+| `DLUX_APPLE_TEAM` | Apple Team ID |
+| `DLUX_APPLE_KEY_ID` | Apple Key ID |
+| `DLUX_APPLE_KEY_FILE` | Path of the `.p8` key file inside `web` and `worker` |
 
 - What System Settings stores wins, value by value. A variable is used only while its
   field there is empty or not valid. A field the variable also covers names it: "Empty
@@ -74,7 +74,7 @@ Apple's key is a file. Save it as `.secrets/signin-apple.p8`, uncomment its line
 ```
 
 ```text
-DLUX_SIGNIN_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8
+DLUX_APPLE_KEY_FILE=/etc/dlux/signin-apple.p8
 ```
 
 Then run `./start.sh`. The app's user must be able to read the file: an app that does not

@@ -895,7 +895,7 @@ class SettingsTests(TestCase):
         self.assertEqual(social.decrypt_secret(config['google']['encrypted_client_secret']), 'GOCSPX-test-secret')
 
     def environment(self, **values):
-        patcher = patch.dict(os.environ, {f'DLUX_SIGNIN_{name}': value for name, value in values.items()})
+        patcher = patch.dict(os.environ, {f'DLUX_{name}': value for name, value in values.items()})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -907,13 +907,13 @@ class SettingsTests(TestCase):
 
     def test_what_is_stored_wins_and_the_page_names_the_server_value(self):
         self.save(self.full())
-        self.environment(GOOGLE_CLIENT_ID='env.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET='GOCSPX-env-secret')
+        self.environment(GOOGLE_ID='env.apps.googleusercontent.com', GOOGLE_SECRET='GOCSPX-env-secret')
         config = social.signin_config()
         self.assertEqual(config['google']['client_id'], GOOGLE_CLIENT)
         self.assertEqual(social.client_secret('google', config['google']), 'GOCSPX-test-secret')
         form = self.form({})
-        for name, variable in (('signin_google_client_id', 'DLUX_SIGNIN_GOOGLE_CLIENT_ID'),
-                               ('signin_google_client_secret', 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET')):
+        for name, variable in (('signin_google_client_id', 'DLUX_GOOGLE_ID'),
+                               ('signin_google_client_secret', 'DLUX_GOOGLE_SECRET')):
             self.assertFalse(form.fields[name].disabled, name)
             self.assertIn(variable, form.fields[name].help_text)
             self.assertIn('only while this field is empty', form.fields[name].help_text)
@@ -926,7 +926,7 @@ class SettingsTests(TestCase):
 
     def test_the_server_value_fills_an_empty_field_and_clearing_hands_back_to_it(self):
         self.save(self.full())
-        self.environment(GOOGLE_CLIENT_ID='env.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET='GOCSPX-env-secret')
+        self.environment(GOOGLE_ID='env.apps.googleusercontent.com', GOOGLE_SECRET='GOCSPX-env-secret')
         self.assertIn('signin_google_client_secret_clear', self.render_with(RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY))))
         stored = self.save(self.full(signin_google_client_id='', signin_google_client_secret='',
                                      signin_google_client_secret_clear='on', signin_apple_private_key=''))
@@ -948,8 +948,8 @@ class SettingsTests(TestCase):
         self.assertIn('signin_google_client_secret', form.errors)
 
     def test_the_environment_alone_is_enough_to_switch_both_on(self):
-        self.environment(GOOGLE_CLIENT_ID=GOOGLE_CLIENT, GOOGLE_CLIENT_SECRET='GOCSPX-env-secret',
-                         APPLE_CLIENT_ID=APPLE_CLIENT, APPLE_TEAM_ID='TEAM123456', APPLE_KEY_ID='KEY1234567',
+        self.environment(GOOGLE_ID=GOOGLE_CLIENT, GOOGLE_SECRET='GOCSPX-env-secret',
+                         APPLE_ID=APPLE_CLIENT, APPLE_TEAM='TEAM123456', APPLE_KEY_ID='KEY1234567',
                          APPLE_KEY_FILE=self.key_file())
         self.assertEqual(social.available_providers(), [])
         stored = self.save({'signin_google_enabled': 'on', 'signin_apple_enabled': 'on'})
@@ -960,20 +960,20 @@ class SettingsTests(TestCase):
 
     def test_a_bad_server_value_in_use_is_named_and_a_stored_value_wins_over_it(self):
         cases = {
-            'GOOGLE_CLIENT_ID': ('has space', 'google', 'invalid'),
-            'APPLE_TEAM_ID': ('zz-not-a-team', 'apple', 'invalid'),
+            'GOOGLE_ID': ('has space', 'google', 'invalid'),
+            'APPLE_TEAM': ('zz-not-a-team', 'apple', 'invalid'),
             'APPLE_KEY_FILE': ('/nowhere/signin-apple.p8', 'apple', 'file'),
         }
-        good = {'DLUX_SIGNIN_GOOGLE_CLIENT_ID': GOOGLE_CLIENT, 'DLUX_SIGNIN_GOOGLE_CLIENT_SECRET': 'GOCSPX-env-secret',
-                'DLUX_SIGNIN_APPLE_CLIENT_ID': APPLE_CLIENT, 'DLUX_SIGNIN_APPLE_TEAM_ID': 'TEAM123456',
-                'DLUX_SIGNIN_APPLE_KEY_ID': 'KEY1234567', 'DLUX_SIGNIN_APPLE_KEY_FILE': self.key_file()}
+        good = {'DLUX_GOOGLE_ID': GOOGLE_CLIENT, 'DLUX_GOOGLE_SECRET': 'GOCSPX-env-secret',
+                'DLUX_APPLE_ID': APPLE_CLIENT, 'DLUX_APPLE_TEAM': 'TEAM123456',
+                'DLUX_APPLE_KEY_ID': 'KEY1234567', 'DLUX_APPLE_KEY_FILE': self.key_file()}
         for name, (value, provider, code) in cases.items():
-            with self.subTest(name=name), patch.dict(os.environ, {**good, f'DLUX_SIGNIN_{name}': value}):
+            with self.subTest(name=name), patch.dict(os.environ, {**good, f'DLUX_{name}': value}):
                 # Nothing stored: the server's values are used, so a bad one is named and that sign-in stays off.
                 SystemSettings.objects.filter(pk=SystemSettings.load().pk).update(extra_config={})
                 cache.clear()
                 self.save({'signin_google_enabled': 'on', 'signin_apple_enabled': 'on'})
-                self.assertEqual(social.environment_problems(provider), [(f'DLUX_SIGNIN_{name}', code)])
+                self.assertEqual(social.environment_problems(provider), [(f'DLUX_{name}', code)])
                 self.assertNotIn(provider, social.available_providers())
                 html = self.render_with(RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY)))
                 self.assertIn(f"data-signin-problem='{provider}'", html)
@@ -982,12 +982,12 @@ class SettingsTests(TestCase):
                 self.save(self.full())
                 self.assertEqual(social.environment_problems(provider), [])
                 self.assertIn(provider, social.available_providers())
-        with patch.dict(os.environ, {'DLUX_SIGNIN_APPLE_KEY_FILE': self.key_file('not a key')}):
+        with patch.dict(os.environ, {'DLUX_APPLE_KEY_FILE': self.key_file('not a key')}):
             self.save(self.full())
             config = self.save(self.full(signin_apple_private_key='', signin_apple_private_key_clear='on',
                                          signin_google_client_secret=''))
             self.assertEqual(config['apple']['encrypted_private_key'], '')
-            self.assertEqual(social.environment_problems('apple'), [('DLUX_SIGNIN_APPLE_KEY_FILE', 'key')])
+            self.assertEqual(social.environment_problems('apple'), [('DLUX_APPLE_KEY_FILE', 'key')])
             with self.assertRaises(social.SocialSigninError):
                 social.client_secret('apple', social.signin_config()['apple'])
 
@@ -1005,7 +1005,7 @@ class SettingsTests(TestCase):
         self.save(self.full(signin_apple_private_key='', signin_apple_private_key_clear='on', signin_google_client_secret=''))
         result = check(ctx)
         self.assertEqual(result.status, 'warning')
-        self.assertIn('Apple: the file named by DLUX_SIGNIN_APPLE_KEY_FILE', result.detail)
+        self.assertIn('Apple: the file named by DLUX_APPLE_KEY_FILE', result.detail)
         self.assertNotIn('Google', result.detail)
         self.assertEqual(check(SimpleNamespace(db_available=False)).status, 'skipped')
 
