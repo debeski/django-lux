@@ -17,8 +17,8 @@ import { chromium } from 'playwright';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT = fs.readFileSync(path.join(HERE, '..', 'dlux', 'static', 'dlux', 'helpers', 'scanlink', 'js', 'main.js'), 'utf8');
-const PAGE_PORT = 8744;
-const HELPER_PORT = 8745;
+const PAGE_PORT = 8764;
+const HELPER_PORT = 8765;
 const PAGE = `http://localhost:${PAGE_PORT}`;
 const TOKEN = 'a1'.repeat(32);
 
