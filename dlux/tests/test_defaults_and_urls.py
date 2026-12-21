@@ -3879,7 +3879,8 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         # and privacy text one textarea each per language (four here), the
         # sign-up method selector two radios, and Google and Apple sign-in eight
         # persisted fields. The sidebar audience selector adds two radios.
-        self.assertLess(len(re.findall(r'\sname=', html)), 341)
+        # The flash style selector adds three radios.
+        self.assertLess(len(re.findall(r'\sname=', html)), 344)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'

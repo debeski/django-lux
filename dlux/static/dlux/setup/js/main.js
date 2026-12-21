@@ -2182,6 +2182,7 @@
             'notification_flash_position',
             'notification_flash_size',
             'notification_flash_text_size',
+            'notification_flash_style',
             'notification_flash_timeout_ms',
             'notification_flash_max_visible',
             'notification_drawer_enabled',
@@ -2730,6 +2731,7 @@
                     'notification_flash_position',
                     'notification_flash_size',
                     'notification_flash_text_size',
+                    'notification_flash_style',
                     'notification_flash_timeout_ms',
                     'notification_flash_max_visible',
                 ].forEach((name) => setNamedFieldReadonly(form, name, !flashEnabled));

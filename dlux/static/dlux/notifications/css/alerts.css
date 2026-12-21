@@ -82,7 +82,6 @@
     margin: 0;
     padding: 0.7rem 0.85rem;
     border: 1px solid rgba(148, 163, 184, 0.34);
-    border-inline-start: 4px solid var(--dlux-alert-accent);
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.96);
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
@@ -95,6 +94,20 @@
     pointer-events: auto;
     transform: translateY(0);
     transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+/* The ribbon's three looks (notification_config.flash.style). Panel, the
+   default, is the raised notice above; Accent adds the coloured edge; Flat
+   drops the shadow and keeps a thin border, since a notice floats over the page. */
+[data-dlux-flash-style="accent"] .dlux-global-alert,
+[data-dlux-flash-style="accent"] .dlux-page-alert {
+    border-inline-start: 4px solid var(--dlux-alert-accent);
+}
+
+[data-dlux-flash-style="flat"] .dlux-global-alert,
+[data-dlux-flash-style="flat"] .dlux-page-alert {
+    border-color: color-mix(in srgb, var(--dlux-alert-accent) 35%, rgba(148, 163, 184, 0.34));
+    box-shadow: none;
 }
 
 [data-dlux-flash-size="compact"] .dlux-global-alert,
