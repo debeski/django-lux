@@ -21,7 +21,7 @@ from . import RunActiveError, UpdaterError, get_baked_version
 from . import channel, check_policy, shared_files
 from . import policy as update_policy
 from .. import sealing
-from .manifest import package_release_notes
+from .manifest import package_release_notes, release_notes
 from .runtime import RuntimeStore
 
 
@@ -430,7 +430,8 @@ def _resident_status(composer_version):
 
     status = {"version": composer_version, "checked": False, "update_available": False,
               "published_version": "", "channel": "", "checked_at": None, "detail": "",
-              "update_unmoved": False, "update_settling": False}
+              "update_unmoved": False, "update_settling": False,
+              "notes": {}, "published_notes": {}}
     checked = _latest_completed("agent-check")
     if checked is None:
         return status
@@ -457,6 +458,14 @@ def _resident_status(composer_version):
         "channel": str(resident.get("channel") or ""),
         "checked_at": checked.completed_at.isoformat() if checked.completed_at else None,
     })
+    # Notes travel with the check that read them: the running release's only
+    # while it is still the version that check saw.
+    if status["version"] and str(resident.get("version") or "") == status["version"]:
+        status["notes"] = release_notes(resident.get("notes"), status["version"], "composer")
+    if status["update_available"]:
+        status["published_notes"] = release_notes(
+            resident.get("published_notes"), status["published_version"], "composer",
+        )
     if not status["checked"]:
         # Composer says why it could not decide (the registry could not be read);
         # without it the row just stopped spinning and showed nothing.
@@ -994,6 +1003,7 @@ def serialize_state(state):
         "degraded_reason": state.degraded_reason,
         "active_run_token": state.active_run_token,
         "skipped_versions": list(state.skipped_versions or []),
+        "skipped_releases": skipped_releases(state),
         **channel_status(state),
         "check_interval_minutes": state.check_interval_minutes,
         "check_interval_choices": list(check_policy.INTERVAL_CHOICES_MINUTES),
@@ -1047,6 +1057,7 @@ def get_ui_state():
             "degraded_reason": "",
             "active_run_token": "",
             "skipped_versions": [],
+            "skipped_releases": {},
             "worker_seen_at": None,
             "worker_stale": False,
             "update_channel": channel.STABLE,
@@ -1094,6 +1105,19 @@ def previous_apply_failure(version):
     }
 
 
+def skipped_releases(state):
+    """When each skipped version was skipped, and the notes it was offered with."""
+    kept = state.skipped_releases if isinstance(state.skipped_releases, dict) else {}
+    found = {}
+    for version in state.skipped_versions or []:
+        entry = kept.get(version) if isinstance(kept.get(version), dict) else {}
+        found[version] = {
+            "skipped_at": str(entry.get("skipped_at") or ""),
+            "notes": release_notes(entry.get("notes"), version),
+        }
+    return found
+
+
 def set_version_skipped(version, skipped=True):
     """Add or remove a version from the permanent skip list. When skipping the
     version currently offered as the latest update, clear the ``latest_*`` fields
@@ -1104,12 +1128,18 @@ def set_version_skipped(version, skipped=True):
         return get_ui_state()
     state = _state_model().load()
     skipped_list = list(state.skipped_versions or [])
+    kept = dict(state.skipped_releases) if isinstance(state.skipped_releases, dict) else {}
     changed = []
     if skipped:
         if version not in skipped_list:
             skipped_list.append(version)
             state.skipped_versions = skipped_list
             changed.append("skipped_versions")
+        if version not in kept:
+            offered = state.latest_manifest if state.latest_version == version else {}
+            kept[version] = {"skipped_at": timezone.now().isoformat(), "notes": release_notes(offered, version)}
+            state.skipped_releases = kept
+            changed.append("skipped_releases")
         if state.latest_version == version:
             baseline = state.active_version or state.baked_version
             for field, value in {
@@ -1126,6 +1156,9 @@ def set_version_skipped(version, skipped=True):
     elif version in skipped_list:
         state.skipped_versions = [v for v in skipped_list if v != version]
         changed.append("skipped_versions")
+        if kept.pop(version, None) is not None:
+            state.skipped_releases = kept
+            changed.append("skipped_releases")
     if changed:
         state.save(update_fields=list(dict.fromkeys(changed + ["updated_at"])))
     return get_ui_state()

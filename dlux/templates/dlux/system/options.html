@@ -257,6 +257,9 @@
                                  data-label-interval-minutes="{{ DLUX_STRINGS.dlux_update_interval_minutes|default:'{n} min' }}"
                                  data-label-interval-hours="{{ DLUX_STRINGS.dlux_update_interval_hours|default:'{n} h' }}"
                                  data-label-unskip="{{ DLUX_STRINGS.dlux_update_unskip|default:'Un-skip' }}"
+                                 data-label-notes-installed="{{ DLUX_STRINGS.dlux_update_notes|default:'Release notes for the installed version' }}"
+                                 data-label-notes-skipped="{{ DLUX_STRINGS.dlux_update_skipped_notes|default:'Skipped release' }}"
+                                 data-label-skipped-on="{{ DLUX_STRINGS.dlux_update_skipped_on|default:'Skipped on {date}' }}"
                                  data-label-channel-beta="{{ DLUX_STRINGS.dlux_update_channel_beta_note|default:'Prereleases are eligible. Turning this off never downgrades an installed beta.' }}"
                                  data-label-channel-pending="{{ DLUX_STRINGS.dlux_update_channel_pending|default:'Pending: the update worker applies this shortly.' }}"
                                  data-apply-url="{% url 'dlux_update_apply' %}"
@@ -375,7 +378,8 @@
                                          data-label-agent-update-note="{{ DLUX_STRINGS.dlux_ops_agent_update_note|default:"Pulls the channel's Composer image and recreates composer-agent and composer-executor. The deployment keeps running." }}"
                                          data-label-composer-behind-host="{{ DLUX_STRINGS.dlux_ops_composer_behind_host|default:'Composer v{version} is older than this DjangoLux needs (v{required}), so it cannot run checks or updates from here. On the server, run ./start.sh self update, then ./start.sh agent update.' }}"
                                          data-label-composer-behind-card="{{ DLUX_STRINGS.dlux_ops_composer_behind_card|default:'Composer v{version} is older than this DjangoLux needs (v{required}). Check the Composer agent and update it from here.' }}"
-                                         data-label-last-check="{{ DLUX_STRINGS.dlux_update_last_check|default:'Last check' }}">
+                                         data-label-last-check="{{ DLUX_STRINGS.dlux_update_last_check|default:'Last check' }}"
+                                         data-label-notes-title="{{ DLUX_STRINGS.dlux_ops_composer_notes_title|default:'Composer release notes' }}">
                                         <div class="dlux-upd-row">
                                             <span class="dlux-upd-lead">
                                                 {% if can_manage_dlux_updates %}
@@ -391,7 +395,13 @@
                                                 <span class="dlux-upd-name">{{ DLUX_STRINGS.dlux_ops_composer|default:'Composer agent' }}</span>
                                                 <span class="dlux-upd-ver" data-dlux-ops-composer-version></span>
                                             </span>
-                                            <span class="dlux-upd-target" data-dlux-ops-composer-target hidden></span>
+                                            <span class="dlux-upd-end">
+                                                <button type="button" class="dlux-upd-target" data-dlux-ops-composer-target hidden disabled
+                                                        data-label-notes="{{ DLUX_STRINGS.dlux_ops_composer_update_notes|default:'Release notes for this Composer update' }}"></button>
+                                                <button type="button" class="dlux-upd-ic dlux-upd-ic--rollback" data-dlux-ops-notes hidden
+                                                        title="{{ DLUX_STRINGS.dlux_ops_composer_notes|default:'Release notes for the running Composer' }}"
+                                                        aria-label="{{ DLUX_STRINGS.dlux_ops_composer_notes|default:'Release notes for the running Composer' }}"><i class="bi bi-list-check"></i></button>
+                                            </span>
                                         </div>
                                         <div class="dlux-updater-run-status small dlux-warning-text" data-dlux-ops-composer-notice hidden></div>
                                         <div class="dlux-updater-run-status small" data-dlux-ops-status hidden aria-live="polite"></div>
@@ -811,7 +821,10 @@
     </div>
     {% endif %}
 
-    <div class="modal fade" id="dluxReleaseNotesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="dluxReleaseNotesModal" tabindex="-1" aria-hidden="true"
+         data-label-title="{{ DLUX_STRINGS.dlux_release_notes_title|default:'Release notes' }}"
+         data-label-generic="{{ DLUX_STRINGS.dlux_update_generic_changes|default:'Bug fixes and improvements' }}"
+         data-label-empty="{{ DLUX_STRINGS.dlux_release_notes_none|default:'No notes were published with this release.' }}">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
@@ -819,6 +832,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ DLUX_STRINGS.btn_close|default:'Close' }}"></button>
                 </div>
                 <div class="modal-body">
+                    <p class="small fw-semibold mb-2" data-dlux-notes-meta hidden></p>
                     <p class="small text-muted" data-dlux-notes-summary></p>
                     <div data-dlux-notes-highlights></div>
                 </div>
@@ -841,6 +855,7 @@
 {% block scripts %}
     {{ block.super }}
     <script src="{% dlux_static 'dlux/system/js/options.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    <script src="{% dlux_static 'dlux/system/js/release_notes.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/system/js/updater.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/system/js/ops.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% if user.is_superuser %}<script src="{% dlux_static 'dlux/system/js/data_reset.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}

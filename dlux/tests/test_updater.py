@@ -2222,6 +2222,37 @@ class UpdaterApiTests(TestCase):
         resp = self.client.post(reverse("dlux_update_skip"), {"version": "1.4.7", "unskip": "true"})
         self.assertEqual(json.loads(resp.content)["state"]["skipped_versions"], [])
 
+    def test_a_skipped_release_keeps_its_date_and_the_notes_it_was_offered_with(self):
+        state = DluxUpdateState.load()
+        state.active_version = "1.4.6"
+        state.latest_version = "1.4.7"
+        state.latest_manifest = {
+            "summary": "Offered", "highlights": ["One", "Two"],
+            "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.4.7",
+        }
+        state.save()
+        body = json.loads(self.client.post(reverse("dlux_update_skip"), {"version": "1.4.7"}).content)["state"]
+        kept = body["skipped_releases"]["1.4.7"]
+        self.assertTrue(kept["skipped_at"])
+        self.assertEqual(kept["notes"]["highlights"], ["One", "Two"])
+        self.assertEqual(kept["notes"]["release_url"], "https://github.com/debeski/django-lux/releases/tag/v1.4.7")
+        self.assertEqual(body["latest_manifest"], {}, "the offer itself is still withdrawn")
+        # A version skipped by number alone keeps a date and no notes.
+        body = json.loads(self.client.post(reverse("dlux_update_skip"), {"version": "1.4.9"}).content)["state"]
+        self.assertEqual(body["skipped_releases"]["1.4.9"]["notes"], {})
+        # Un-skipping forgets it; skipping again records it afresh.
+        body = json.loads(self.client.post(reverse("dlux_update_skip"), {"version": "1.4.7", "unskip": "true"}).content)["state"]
+        self.assertNotIn("1.4.7", body["skipped_releases"])
+        self.assertNotIn("1.4.7", DluxUpdateState.load().skipped_releases)
+
+    def test_skip_records_older_releases_wrote_still_show(self):
+        state = DluxUpdateState.load()
+        state.skipped_versions = ["1.4.8"]
+        state.skipped_releases = None
+        state.save()
+        body = self.client.get(reverse("dlux_update_state")).json()["state"]
+        self.assertEqual(body["skipped_releases"], {"1.4.8": {"skipped_at": "", "notes": {}}})
+
     def test_skip_endpoint_requires_superuser(self):
         other = get_user_model().objects.create_user(username="plain", password="pw12345678")
         client = Client()
