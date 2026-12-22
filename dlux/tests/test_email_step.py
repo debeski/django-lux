@@ -344,6 +344,13 @@ class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(email_features_unlocked())
 
+    def test_the_mail_password_shows_no_account_password_checklist(self):
+        from dlux.forms.system_settings import SystemSettingsForm
+
+        attrs = SystemSettingsForm.base_fields['email_config_password'].widget.attrs
+        self.assertEqual(attrs['data-dlux-password-rules'], 'off')
+        self.assertEqual(attrs['autocomplete'], 'new-password')
+
     def test_saving_with_the_tested_password_still_in_the_box_keeps_the_verification(self):
         # Reported: Apply, a passed test, then Save locked the mail switches again.
         data = self._email_post()

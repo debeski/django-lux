@@ -46,6 +46,17 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         request.session = {}
         return user_table_columns(request)
 
+    def test_settings_tables_offer_no_personal_columns(self):
+        from dlux.tables import GroupMembershipTable, GroupPresetTable, ScopeTable
+        from dlux.views.backup_tables import SystemBackupTable, SystemRestoreTable
+
+        for table_class in (SystemBackupTable, SystemRestoreTable, GroupPresetTable, GroupMembershipTable, ScopeTable):
+            with self.subTest(table=table_class.__name__):
+                request = self.factory.get('/')
+                request.user = self.user
+                request.session = {}
+                self.assertFalse(getattr(table_class([], request=request), 'dlux_user_columns_url', None))
+
     def test_save_reorders_and_hides_only_for_owner(self):
         self.assertEqual(self.send({'hidden': ['username'], 'order': ['computed', 'first_name', 'username']}).status_code, 200)
         owner = self.table()

@@ -169,7 +169,7 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
                         'kind': 'group',
                         'id': group_id,
                         'label': group_label_override or inferred_group_label or entry.get('label') or 'Group',
-                        'icon': inferred_group_icon or entry.get('icon') or 'bi-folder2-open',
+                        'icon': entry.get('icon') or inferred_group_icon or 'bi-folder2-open',
                         'url': _resolve_group_url(entry),
                         'url_name': entry.get('url_name'),
                         'items': items,

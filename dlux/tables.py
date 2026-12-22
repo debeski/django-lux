@@ -328,6 +328,7 @@ class ScopeTable(DluxTable):
             "data-dlux-actions": lambda record: json.dumps(_build_scope_row_actions(record)),
         }
         dlux_actions = False
+        dlux_user_columns = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -363,6 +364,7 @@ class GroupPresetTable(DluxTable):
             "data-dlux-actions": lambda record: json.dumps(_build_group_preset_row_actions(record)),
         }
         dlux_actions = False
+        dlux_user_columns = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -392,6 +394,7 @@ class GroupMembershipTable(DluxTable):
         model = apps.get_model('dlux', 'GroupMembership')
         fields = ("user", "assigned_by", "assigned_at")
         dlux_actions = False
+        dlux_user_columns = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

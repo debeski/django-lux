@@ -468,7 +468,9 @@ the key does nothing.
 The sidebar and Navbar are runtime navigation, not setup-only previews. Saved sidebar
 visibility is permission-aware; a page does not become available merely because it
 appears in the tree. User reordering, if allowed, is a personal layer on top of the
-saved system tree.
+saved system tree: it decides positions only, and icons and names always come from
+the system tree. A folder shows the icon set for it in the builder; one stored
+without an icon takes the icon its items suggest.
 
 ### Sidebar audience
 

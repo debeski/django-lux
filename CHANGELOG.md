@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Sidebar Folders Show Their Own Icon**: a folder showed the icon guessed from its items (`group_icon`) instead of the one set in the sidebar builder. `build_sidebar_navigation()` now uses the stored icon first and the guess only for a folder stored without one. A personal sidebar order (`preferences.sidebar_tree`) also kept a copy of every icon and name from the day it was saved; `merge_sidebar_entries()` now takes positions from it and nothing else. The rendered sidebar cache starts afresh (`SIDEBAR_CACHE_SCHEMA_VERSION` 5). No migration.
+- **No Password Checklist On The Mail Password**: the provider SMTP password in System Settings opened the account password checklist when focused; the field now carries `data-dlux-password-rules="off"`.
+- **No Arrange Columns On Fixed Tables**: the backup and restore histories and the groups, group members and scopes tables set `Meta.dlux_user_columns = False`, so the button no longer shows in the Backup and Restore ribbon or in the Manage Groups and Manage Scopes windows.
+
 ## v1.19.0b4
 
 - **Remove A Saved Secret In Place**: the Google secret and the Apple key each get a trash icon inside the end of their field while one is saved (`.dlux-secret-remove`, moved into the field by `signin_settings.js` and styled by `auth/css/signin_settings.css`, so the field keeps its own shape and rounding; the show-password eye sits just before it), replacing the `signin_google_client_secret_clear` / `signin_apple_private_key_clear` checkboxes. The first click turns it into a red check with the tooltip "Click again to remove the saved secret"; the second POSTs to the new superuser-only `signin_secret_remove` route (`/sys/settings/signin/<provider>/remove-secret/`, CSRF-checked), which removes only that secret and answers with the field's new help text. Four seconds, Escape (which no longer closes the settings window while armed) or a click elsewhere disarms it. The activity log gets one `UPDATE` entry naming the field, with the value masked. A field greyed out for a missing relay shows no icon. Browser test `signin_secret_remove.test.mjs`; `seed.py --stored-secrets` seeds a saved secret and key.

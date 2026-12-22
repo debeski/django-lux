@@ -181,6 +181,7 @@ class SystemBackupTable(_FixedPageSizeTable):
         dlux_per_page = 10
         dlux_per_page_options = (10,)
         dlux_resizable_columns = False
+        dlux_user_columns = False
         row_attrs = {
             'data-system-backup-row': '',
             'data-backup-token': lambda record: record.token,
@@ -234,6 +235,7 @@ class SystemRestoreTable(_FixedPageSizeTable):
         dlux_per_page = 5
         dlux_per_page_options = (5,)
         dlux_resizable_columns = False
+        dlux_user_columns = False
         row_attrs = {
             'data-system-restore-row': '',
             'data-restore-token': lambda record: record.token,

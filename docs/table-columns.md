@@ -287,7 +287,8 @@ Two switches turn personal layouts off:
   ignores stored personal layouts, and makes the endpoint refuse both GET and
   POST, including signed dialogs issued before the change. Stored layouts are kept
   for re-enabling.
-- `Meta.dlux_user_columns = False` on a table class opts that table out in code.
+- `Meta.dlux_user_columns = False` on a table class opts that table out in code. The
+  backup and restore histories and the groups, group members and scopes tables do so.
 
 ### Endpoint and storage
 
