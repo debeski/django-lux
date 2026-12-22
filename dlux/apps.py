@@ -26,6 +26,21 @@ def custom_permission_str(self):
 
     return permission_name.strip()
 
+def _scrub_logged_settings_secrets(sender, using='default', verbosity=1, **kwargs):
+    """After `migrate`: mask the sealed values older System Settings log entries hold."""
+    from django.db import connections
+    from dlux.utils.activity_log import scrub_logged_settings_secrets
+
+    ActivityLog = apps.get_model('dlux', 'ActivityLog')
+    if ActivityLog._meta.db_table not in connections[using].introspection.table_names():
+        return
+    changed = scrub_logged_settings_secrets(using)
+    if changed and verbosity:
+        import sys
+        (kwargs.get('stdout') or sys.stdout).write(
+            f"  Masked the secrets in {changed} older System Settings log entries.\n")
+
+
 class DluxConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'dlux'
@@ -63,6 +78,8 @@ class DluxConfig(AppConfig):
         from django.db.models.signals import post_save
         from dlux.ocr.control import settings_saved
         post_save.connect(settings_saved, sender='dlux.SystemSettings', dispatch_uid='dlux.ocr.settings_saved', weak=False)
+        from django.db.models.signals import post_migrate
+        post_migrate.connect(_scrub_logged_settings_secrets, sender=self, dispatch_uid='dlux.scrub_logged_settings_secrets')
         # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files.
         import dlux.taskrunner.checks  # noqa: F401
         import dlux.security_checks  # noqa: F401

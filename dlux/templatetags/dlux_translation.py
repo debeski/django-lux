@@ -9,6 +9,7 @@ from dlux.translations import current_strings
 from dlux.utils import (
     SENSITIVE_ACTIVITY_MASK,
     is_sensitive_activity_field_name,
+    mask_sensitive_activity_value,
     translate_activity_log_model_name,
 )
 
@@ -127,6 +128,8 @@ def _prepare_log_value(field_name, value):
         return SENSITIVE_ACTIVITY_MASK
     if value is None or value == "":
         return ""
+    # Entries logged before secrets were masked still show none.
+    value = mask_sensitive_activity_value(value)
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False, sort_keys=True)
     return str(value)
