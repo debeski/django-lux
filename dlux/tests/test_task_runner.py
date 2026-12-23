@@ -14,7 +14,7 @@ from unittest import mock
 import django
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.db import InterfaceError, OperationalError, connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
@@ -38,6 +38,11 @@ def record(value):
 @task(name="tests.taskrunner.boom")
 def boom():
     raise RuntimeError("boom")
+
+
+@task(name="tests.taskrunner.exits")
+def exits():
+    raise SystemExit(3)
 
 
 @task(name="tests.taskrunner.flaky", takes_context=True, max_retries=1)
@@ -419,6 +424,48 @@ class RecoveryTests(TaskRunnerTestCase):
         self.assertIsNotNone(DluxTaskWorker.objects.get(id="previous").stopped_at)
         run.refresh_from_db()
         self.assertEqual(run.status, "READY")
+
+    def test_a_run_whose_outcome_was_never_recorded_is_settled_by_its_own_worker(self):
+        worker = Worker(schedule=False)
+        worker.setup()
+        old = timezone.now() - timedelta(minutes=2)
+        fields = {"worker_id": worker.id, "last_attempted_at": old}
+        tick = self.running("tests.taskrunner.record", schedule_name="tick", **fields)
+        plain = self.running("tests.taskrunner.boom", **fields)
+        held = self.running("tests.taskrunner.at_least_once", **fields)
+        fresh = self.running("tests.taskrunner.record", worker_id=worker.id, last_attempted_at=timezone.now())
+        DluxTaskRun.objects.filter(pk=held.pk).update(claim_token="held")
+        worker._executing.add("held")
+        worker.maintain()
+        status = {run.pk: DluxTaskRun.objects.get(pk=run.pk).status for run in (tick, plain, held, fresh)}
+        self.assertEqual(status, {tick.pk: "READY", plain.pk: "FAILED", held.pk: "RUNNING", fresh.pk: "RUNNING"})
+
+    def test_an_outcome_waits_for_the_database(self):
+        run_id = enqueue("tests.taskrunner.record", args=[7])
+        worker = Worker(schedule=False)
+        run = worker._claim(["default"])
+        self.assertEqual(worker._executing, {run.claim_token})
+        real, answers = queue.complete_run, iter([OperationalError("gone"), InterfaceError("closed")])
+
+        def complete(*args, **kwargs):
+            for error in answers:
+                raise error
+            return real(*args, **kwargs)
+
+        with mock.patch.object(queue, "complete_run", side_effect=complete), \
+                mock.patch("dlux.taskrunner.worker.connections.all", return_value=[]), \
+                mock.patch("dlux.taskrunner.worker.time.sleep") as sleep:
+            worker.execute(run)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
+        self.assertEqual(DluxTaskRun.objects.get(pk=run_id).status, "SUCCESSFUL")
+        self.assertEqual(worker._executing, set())
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_task_that_exits_is_recorded_as_failed(self):
+        run_id = enqueue("tests.taskrunner.exits")
+        burst()
+        run = DluxTaskRun.objects.get(pk=run_id)
+        self.assertEqual((run.status, run.errors[-1]["exception_class_path"]), ("FAILED", "builtins.SystemExit"))
 
     def test_worker_start_reaps_stalled_system_backups(self):
         with mock.patch("dlux.backup.reap_stalled_system_backups", return_value=(0, 0)) as reap:

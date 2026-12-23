@@ -10,9 +10,11 @@ def merge_sidebar_entries(base_entries, override_entries):
     """
     Merge a user-specific tree override onto the base sidebar tree.
 
-    The override controls ordering and item/group placement, while any new base
-    entries that are missing from the override are appended in their natural
-    base locations so users do not lose newly added navigation.
+    The override controls ordering and item/group placement only. A saved order
+    carries a copy of each entry's icon and name from that day; those are ignored,
+    so what the builder sets later still shows. Any new base entries that are
+    missing from the override are appended in their natural base locations so users
+    do not lose newly added navigation.
     """
     if not isinstance(base_entries, list):
         base_entries = []
@@ -58,38 +60,21 @@ def merge_sidebar_entries(base_entries, override_entries):
     consumed_items = set()
     consumed_groups = set()
 
-    def merge_item(item_id, override_item=None):
+    def merge_item(item_id):
         if not item_id or item_id in consumed_items or item_id not in item_pool:
             return None
-        merged_item = dict(item_pool[item_id])
-        if isinstance(override_item, dict):
-            merged_item.update({
-                key: value
-                for key, value in override_item.items()
-                if key != 'items' and value not in [None, '', [], {}]
-            })
-        merged_item['id'] = item_id
-        merged_item['kind'] = 'item'
         consumed_items.add(item_id)
-        return merged_item
+        return dict(item_pool[item_id])
 
     def merge_group(group_id, override_group=None):
         if not group_id or group_id in consumed_groups or group_id not in group_pool:
             return None
         merged_group = dict(group_pool[group_id])
-        if isinstance(override_group, dict):
-            merged_group.update({
-                key: value
-                for key, value in override_group.items()
-                if key != 'items' and value not in [None, '', [], {}]
-            })
-        merged_group['id'] = group_id
-        merged_group['kind'] = 'group'
         merged_group_items = []
 
         for child in (override_group or {}).get('items', []):
             child_id = _sidebar_entry_id(child)
-            merged_child = merge_item(child_id, child)
+            merged_child = merge_item(child_id)
             if merged_child:
                 merged_group_items.append(merged_child)
 
@@ -113,7 +98,7 @@ def merge_sidebar_entries(base_entries, override_entries):
             if merged_group:
                 merged_entries.append(merged_group)
         else:
-            merged_item = merge_item(entry_id, override_entry)
+            merged_item = merge_item(entry_id)
             if merged_item:
                 merged_entries.append(merged_item)
 

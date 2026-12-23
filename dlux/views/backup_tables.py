@@ -19,7 +19,7 @@ from django.utils.safestring import mark_safe
 from ..backup import backup_retry_policy
 from ..tables import DluxTable, _lazy_label
 from ..translations import current_strings
-from ..utils.backup_progress import read_restore_progress
+from ..utils.backup_progress import missing_files_message, read_restore_progress
 
 
 def backup_choice_label(record, field, strings=None):
@@ -181,6 +181,7 @@ class SystemBackupTable(_FixedPageSizeTable):
         dlux_per_page = 10
         dlux_per_page_options = (10,)
         dlux_resizable_columns = False
+        dlux_user_columns = False
         row_attrs = {
             'data-system-backup-row': '',
             'data-backup-token': lambda record: record.token,
@@ -234,6 +235,7 @@ class SystemRestoreTable(_FixedPageSizeTable):
         dlux_per_page = 5
         dlux_per_page_options = (5,)
         dlux_resizable_columns = False
+        dlux_user_columns = False
         row_attrs = {
             'data-system-restore-row': '',
             'data-restore-token': lambda record: record.token,
@@ -246,6 +248,8 @@ class SystemRestoreTable(_FixedPageSizeTable):
         if not hasattr(record, 'live_progress'):
             record.live_progress = read_restore_progress(record)
             record.live_eta = record.eta_seconds(percent=record.live_progress['progress_percent'])
+        if not hasattr(record, 'lost_files'):
+            record.lost_files = missing_files_message(record.report)
         strings = current_strings()
         return mark_safe(render_to_string(
             f'dlux/backup/cells/_restore_{name}.html',

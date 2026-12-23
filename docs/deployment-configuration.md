@@ -46,7 +46,8 @@ uses `setdefault`, so explicitly declared Django settings win.
 | `DLUX_CACHE_SOCKET_TIMEOUT` | Django setting, read by `dlux_settings()` | seconds, `2` | The highest `SOCKET_CONNECT_TIMEOUT` and `SOCKET_TIMEOUT` a `django_redis` cache keeps. A larger, missing or invalid value becomes this one; a smaller one is kept. It overrides the settings file, which generated projects never regenerate (a generated settings file may still say 5 and 20 seconds). |
 
 Generated stacks run Redis with RDB snapshots (`--appendonly no --save 60 1`), not
-an append-only file.
+an append-only file. A Redis that cannot write its snapshot, on a full disk for
+example, keeps serving (`--stop-writes-on-bgsave-error no`).
 - **Why:** a snapshot is written to a temporary file and renamed into place only when
   complete. A hard power-off or a killed Docker Desktop therefore leaves the last
   good snapshot, and Redis starts again. A half-written append-only file makes Redis
@@ -64,13 +65,16 @@ that was emptied, restarted without its data or short of memory signs nobody out
 session it no longer has is read from its copy and put back. A signed-in browser's
 session is saved about once a minute, which is one small write.
 
-- Signing out, ending a device and ending the other sessions delete the copy too.
+- Signing out, ending a device and ending the other sessions empty the copy too. The
+  empty row stays until the session would have expired, so a Redis that comes back
+  from a crash with an older snapshot does not bring the session back: the worker ends
+  those sessions again once it sees that Redis restarted.
 - A copy is signed with `SECRET_KEY` and expires with its session. The worker deletes
   expired copies once a day (`dlux-clear-expired-sessions`).
 - Session data that JSON cannot hold (a date, for example) stays in the cache only,
   with a warning on the `dlux.sessions` logger.
-- An update that starts from a release without the copies clears them when it
-  finishes, so a session that release ended does not come back. Browsers stay
+- An update or rollback that starts from a release without the copies clears them when
+  it finishes, so a session that release ended does not come back. Browsers stay
   signed in.
 
 A Redis that does not answer at all is different, because the login lockout and the
@@ -144,6 +148,7 @@ row afterwards (`cache.delete("SystemSettings")`).
 |---|---|---|---|
 | `DLUX_DB_FAIL_FAST` | Django setting, read by `dlux_settings()` | boolean, `True` | Gives every PostgreSQL connection in `DATABASES` a `connect_timeout` and TCP keepalives (`keepalives_idle` 10, `keepalives_interval` 5, `keepalives_count` 3) in `OPTIONS`, keeping any value the settings file sets, and puts `dlux.db_outage.DatabaseOutageMiddleware` just outside the session middleware. `False` keeps `DATABASES` and `MIDDLEWARE` as written. |
 | `DLUX_DB_CONNECT_TIMEOUT` | Django setting, read by `dlux_settings()` | seconds, `5` | The `connect_timeout` given to a PostgreSQL connection that sets none. |
+| `DLUX_DB_LOCK_TIMEOUT` | Django setting, read at connect time | seconds, `10` | How long a web request waits for a lock another PostgreSQL session holds (`lock_timeout`). After a request has waited that long in vain, the ones that connect in the same process within that time wait 1 second, so a busy page on a locked table does not hold every thread. `0` waits as long as the lock lasts. A `lock_timeout` in the connection's own `OPTIONS["options"]` is kept. The task worker, migrations and a restore are not limited. |
 | `DLUX_DB_BREAKER_SECONDS` | Django setting, read at connect time | seconds, `5` | After a connection attempt fails in a web process, further attempts in that process fail at once for this long (`dlux.db_outage.DatabaseUnavailable`). Outside a request, after a read of System Settings, Scope Settings or the managed fonts fails because the database is down, further System Settings and Scope Settings reads skip the database for this long. `0` turns both off. |
 
 Generated stacks open a database connection per request, so the connect timeout
@@ -160,7 +165,8 @@ errors raised in a view and in inner middleware such as the session and
 authentication middleware. It counts as an outage: a connection that failed or
 closed, SQLSTATE classes `08` (connection), `53` (insufficient resources, such as
 "too many clients") and `57` (operator intervention: shutdown, cannot connect now,
-statement timeout), and `25006` (read-only transaction). Any other database error,
+statement timeout), `25006` (read-only transaction) and `55P03` (a lock not granted
+within `DLUX_DB_LOCK_TIMEOUT`). Any other database error,
 such as a missing table, stays a 500. The page is built without the database, the
 session or System Settings, in the language of `LANGUAGE_CODE`.
 
@@ -353,15 +359,21 @@ above), and a rollback loses nothing:
 - `relock` needs a `DLUX_KEY` of at least 32 characters that differs from
   `DJANGO_SECRET_KEY`, and an application image built with DjangoLux 1.19 or later:
   the mail relay runs the image's DjangoLux.
+- `relock` also needs a running worker, which tells Composer to refuse a rollback these
+  secrets would not survive. Both commands wait until it has.
 - Both commands change everything or nothing. A secret no key opens is named and left
   as it is. If it was saved under a key the deployment no longer has, add `--old-key`:
   the command asks for that key, uses it once and stores it nowhere.
+- While `DLUX_KEY` is missing or is not the one that locks the secrets, both commands
+  stop and change nothing. `--leave-unreadable` goes on without the secrets that key
+  locks; enter them again afterwards.
 - Backups are files and are not rewritten. One made before `relock` still needs the
   `SECRET_KEY` of that time, so take a new backup before changing that key. The restore
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
-- The doctor (`security.dlux_key`) reports a missing, changed or short key.
+- The doctor (`security.dlux_key`) reports a missing, changed or short key, and stored
+  secrets no key here opens.
 
 Project code that stores a secret with `encrypt_email_secret()` or
 `encrypt_totp_secret()` names the column once, in its `AppConfig.ready()`, so that both
@@ -541,7 +553,7 @@ any other file the group cannot read.
 
 ## Stored files (`/media/`)
 
-Stored files are private by default (stack schema 4). The generated proxy, Caddy or the nginx fallback, serves `/media/` with its own file server. Before it sends anything outside the public folders, it asks DjangoLux at `/sys/files/media-access/` (Caddy `forward_auth`, nginx `auth_request`). DjangoLux answers that URI wherever the project mounts `dlux.urls`, so a project that mounts it under a prefix (`path('staff/', include('dlux.urls'))`) uses the generated proxy blocks unchanged and needs no root alias. The rules (`dlux.files.media`), in order:
+Stored files are private by default (stack schema 4). The generated proxy, Caddy or the nginx fallback, serves `/media/` with its own file server. Before it sends anything outside the public folders, it asks DjangoLux at `/sys/files/media-access/` (Caddy `forward_auth`, nginx `auth_request`). DjangoLux answers that URI wherever the project mounts `dlux.urls`, so a project that mounts it under a prefix (`path('staff/', include('dlux.urls'))`) uses the generated proxy blocks unchanged and needs no root alias. A path that a link on the disk takes out of `MEDIA_ROOT` is refused to everyone, so a media subfolder on another disk has to be mounted there, not linked. The rules (`dlux.files.media`), in order:
 
 | Request | Result |
 | --- | --- |

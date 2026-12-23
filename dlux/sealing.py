@@ -49,6 +49,14 @@ class Unreadable(ValueError):
     """No key this deployment has opens the value."""
 
 
+class LeftBehind(ValueError):
+    """Moving the secrets would leave these locked with a key that is not here."""
+
+    def __init__(self, labels):
+        super().__init__("Some stored secrets open with no key here.")
+        self.labels = list(labels)
+
+
 def deployment_key():
     return str(os.getenv(ENV_KEY) or getattr(settings, ENV_KEY, "") or "").strip()
 
@@ -272,17 +280,23 @@ def adopt_secrets(*, old_keys=(), models=None, clear=False):
     return {"moved": moved, "unreadable": unreadable}
 
 
-def move_secrets(*, to_deployment_key, old_keys=()):
+def move_secrets(*, to_deployment_key, old_keys=(), leave_unreadable=False):
     """Lock every stored secret with ``DLUX_KEY``, or with the earlier keys again.
 
     All or nothing: one transaction changes the secrets and the recorded key.
-    A value no key opens stays as it is and is named in the result.
+    A value no key opens stays as it is and is named in the result. When it was
+    locked with the recorded key, going on would hide that key's loss and open the
+    rollback guard, so that raises :class:`LeftBehind` unless ``leave_unreadable``.
     """
     from django.db import transaction
 
     with transaction.atomic():
-        _set_recorded_key(fingerprint(deployment_key()) if to_deployment_key else "")
-        return adopt_secrets(old_keys=old_keys)
+        recorded, wanted = recorded_key(), fingerprint(deployment_key()) if to_deployment_key else ""
+        _set_recorded_key(wanted)
+        result = adopt_secrets(old_keys=old_keys)
+        if result["unreadable"] and recorded not in ("", wanted) and not leave_unreadable:
+            raise LeftBehind(result["unreadable"])
+        return result
 
 
 def relock_problem(baked):

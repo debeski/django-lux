@@ -319,7 +319,7 @@ class ScaffoldTests(unittest.TestCase):
             # Redis keeps RDB snapshots: a half-written append-only file after a
             # hard stop leaves Redis refusing to start (CRM sales, 2026-11-25).
             redis_block = compose_contents[compose_contents.index("\n  redis:"):compose_contents.index("\n  redis:") + 600]
-            self.assertIn('"--appendonly", "no", "--save", "60", "1"', redis_block)
+            self.assertIn('"--appendonly", "no", "--save", "60", "1", "--stop-writes-on-bgsave-error", "no"', redis_block)
             self.assertNotIn('"--appendonly", "yes"', redis_block)
             self.assertNotIn("<<: *de", db_block)
             self.assertIn('POSTGRES_DB: "${POSTGRES_DB:-demo_project_db}"', db_block)
@@ -424,7 +424,7 @@ class ScaffoldTests(unittest.TestCase):
         constant whenever the templates are re-synced from the composer repo,
         so drift fails loudly instead of going unnoticed.
         """
-        expected = 8
+        expected = 9
         marker = re.compile(r"^#\s*composer-wrapper:\s*(\d+)\s*$", re.MULTILINE)
         templates = Path(__file__).resolve().parents[1] / "scaffold" / "templates" / "project"
         for name in ("start.sh.tmpl", "start.ps1.tmpl"):

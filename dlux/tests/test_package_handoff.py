@@ -1081,3 +1081,73 @@ class HandoffCollectsStaticTests(TestCase):
             self.assertIsNone(self._service().tick_package_update())
 
         self.assertEqual(self._collectstatic_calls(), [])
+
+
+class InterruptedPreparationTests(TestCase):
+    """The worker died while an update was still being prepared."""
+
+    def setUp(self):
+        from dlux.updater.service import UpdateService
+
+        self._tmp = TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store = RuntimeStore(Path(self._tmp.name) / "runtime").ensure()
+        self.service = UpdateService(store=self.store)
+
+    def package_run(self, status):
+        from dlux.models import DluxUpdateRun, DluxUpdateState
+
+        run = DluxUpdateRun.objects.create(action="apply", status=status, target_version="1.99.0")
+        DluxUpdateState.load()
+        DluxUpdateState.objects.update(active_run_token=run.token)
+        return run
+
+    def test_a_run_lost_during_its_backup_ends_and_frees_the_card(self):
+        from dlux.models import DluxUpdateState
+        from dlux.updater.service import INTERRUPTED_BACKUP
+
+        for status in ("backing_up", "downloading"):
+            run = self.package_run(status)
+            self.service.recover_lost_operation()
+            run.refresh_from_db()
+            self.assertEqual((run.status, run.is_active, run.error), ("failed", False, INTERRUPTED_BACKUP))
+            self.assertEqual(DluxUpdateState.load().active_run_token, "")
+
+    def test_a_queued_or_handed_off_run_is_left_alone(self):
+        for status in ("queued", "applying"):
+            run = self.package_run(status)
+            self.service.recover_lost_operation()
+            run.refresh_from_db()
+            self.assertEqual((run.status, run.is_active), (status, True))
+
+    def test_a_run_composer_already_has_goes_on(self):
+        run = self.package_run("backing_up")
+        package_request.write_request(self.store, mode="apply", target_version="1.99.0", token=run.token)
+        self.service.recover_lost_operation()
+        run.refresh_from_db()
+        self.assertEqual((run.status, run.is_active), ("applying", True))
+
+    def test_an_image_update_lost_during_its_backup_ends(self):
+        from dlux.models import DluxImageUpdate
+        from dlux.updater.image_update import write_composer_trigger
+
+        row = DluxImageUpdate.objects.create(status="backing_up", target_version="2.0.0")
+        self.service.recover_lost_operation()
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.is_active), ("failed", False))
+        row = DluxImageUpdate.objects.create(status="backing_up", target_version="2.0.0")
+        write_composer_trigger(self.store, row)
+        self.service.recover_lost_operation()
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.is_active), ("awaiting_recreate", True))
+
+    def test_every_tick_looks_for_one(self):
+        from unittest import mock
+
+        from dlux import jobs
+
+        with mock.patch("dlux.updater.service.runtime_store", return_value=self.store):
+            run = self.package_run("backing_up")
+            jobs.dlux_state_tick.func()
+        run.refresh_from_db()
+        self.assertEqual(run.status, "failed")

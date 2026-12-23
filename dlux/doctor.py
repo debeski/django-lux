@@ -619,6 +619,24 @@ def _check_system_config(ctx):
     return ok('SystemSettings singleton loaded.')
 
 
+@check('db.home_page', 'database', 'The home page exists')
+def _check_home_page(ctx):
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    from .models import SystemSettings
+    from .system.settings_diff import unknown_pages
+    try:
+        row = SystemSettings.load()
+        missing = unknown_pages({'homepage_config': row.homepage_config, 'home_url': row.home_url})
+    except Exception as exc:
+        return skip(f'Could not check it: {type(exc).__name__}.')
+    if missing:
+        return warn(f"The home page setting names a page this project does not have: {', '.join(missing)}. "
+                    'The profile page (or sign-in) opens in its place.',
+                    'Choose another home page in System Settings.')
+    return ok('The home page setting leads to a page of this project.')
+
+
 @check('db.setup_status', 'database', 'Initial setup is complete')
 def _check_setup_status(ctx):
     if not ctx.db_available:
@@ -1229,6 +1247,12 @@ def _check_dlux_key(ctx):
         return warn(
             f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} still set; DLUX_KEY replaces it.',
             'Remove it once "manage.py dlux_key" lists no secret on an earlier key. Read until DjangoLux 1.21.0.',
+        )
+    if recorded and (lost := sealing.inventory()['unreadable']):
+        return fail(
+            f'{len(lost)} stored secret(s) open with no key here: {", ".join(sorted(set(lost)))}.',
+            'Run "./start.sh run -m web dlux_key relock --old-key" and type the DLUX_KEY they were saved with, or '
+            'enter them again.',
         )
     if not recorded:
         return ok('DLUX_KEY is set. Stored secrets keep the earlier key until "manage.py dlux_key relock" runs.')

@@ -224,6 +224,10 @@ body.dlux-table-resizing * {
     cursor: col-resize !important;
 }
 
+.dlux-data-table > tbody > tr > .dlux-date-cell {
+    white-space: nowrap;
+}
+
 .dlux-data-table.is-dlux-column-resized {
     width: 100%;
     min-width: 0;

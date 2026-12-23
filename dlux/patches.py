@@ -925,6 +925,26 @@ def _patch_table_init():
     tables.Table.__init__ = _patched_init
 
 
+def _patch_table_date_cells():
+    """Mark date cells, so a narrow table never breaks a line inside a date."""
+    try:
+        import django_tables2 as tables
+    except ImportError:
+        return
+    original = tables.Table.get_column_class_names
+    if getattr(original, '_dlux_date_cells', False):
+        return
+
+    def get_column_class_names(self, classes_set, bound_column):
+        names = original(self, classes_set, bound_column)
+        if isinstance(bound_column.column, (tables.DateColumn, tables.DateTimeColumn)):
+            names = {*names, 'dlux-date-cell'}
+        return names
+
+    get_column_class_names._dlux_date_cells = True
+    tables.Table.get_column_class_names = get_column_class_names
+
+
 def _patch_requestconfig_configure():
     try:
         import django_tables2 as tables
@@ -1152,6 +1172,7 @@ def apply_scoped_patches():
     _patch_modelform_save_lookup()
     _patch_filterset_init()
     _patch_table_init()
+    _patch_table_date_cells()
     _patch_requestconfig_configure()
     logger.debug("dlux: Scope auto-injection patches applied.")
 

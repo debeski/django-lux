@@ -4,6 +4,7 @@ import copy
 from django.core.cache import cache
 from django.urls import NoReverseMatch, reverse
 
+from ..links import menu_link
 from ..resilient_cache import safe_get, safe_set
 from .cache import SIDEBAR_CACHE_TIMEOUT, _sidebar_render_cache_key
 from .inference import _humanize, _normalize_permissions, _pick_sidebar_label
@@ -169,7 +170,7 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
                         'kind': 'group',
                         'id': group_id,
                         'label': group_label_override or inferred_group_label or entry.get('label') or 'Group',
-                        'icon': inferred_group_icon or entry.get('icon') or 'bi-folder2-open',
+                        'icon': entry.get('icon') or inferred_group_icon or 'bi-folder2-open',
                         'url': _resolve_group_url(entry),
                         'url_name': entry.get('url_name'),
                         'items': items,
@@ -226,8 +227,7 @@ def _resolve_group_url(entry):
             return reverse(url_name)
         except NoReverseMatch:
             return '#'
-    url = entry.get('url')
-    return url or '#'
+    return menu_link(entry.get('url')) or '#'
 
 
 def _resolve_sidebar_item(entry, catalog, lang_code=None):
@@ -257,8 +257,8 @@ def _resolve_sidebar_item(entry, catalog, lang_code=None):
             item['url'] = reverse(url_name)
         except NoReverseMatch:
             return None
-    elif item.get('url'):
-        item['url'] = item['url']
+    elif link := menu_link(item.get('url')):
+        item['url'] = link
     else:
         return None
 

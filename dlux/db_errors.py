@@ -20,10 +20,10 @@ def breaker_seconds():
 
 # SQLSTATE classes and codes that mean "the database cannot serve this now",
 # not "this query is wrong": connection exceptions, insufficient resources,
-# operator intervention (shutdown, cannot connect now, statement timeout) and a
-# read-only transaction.
+# operator intervention (shutdown, cannot connect now, statement timeout), a
+# read-only transaction and a lock not granted in time.
 _OUTAGE_SQLSTATE_CLASSES = ("08", "53", "57")
-_OUTAGE_SQLSTATES = frozenset({"25006"})
+_OUTAGE_SQLSTATES = frozenset({"25006", "55P03"})
 
 
 def _sqlstate(exc):
@@ -34,6 +34,11 @@ def _sqlstate(exc):
         if code:
             return str(code)
     return ""
+
+
+def is_lock_timeout(exc):
+    """Whether ``exc`` says another session held a lock for longer than ``lock_timeout``."""
+    return isinstance(exc, db_utils.Error) and _sqlstate(exc) == "55P03"
 
 
 def is_database_outage(exc):

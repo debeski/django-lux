@@ -1,5 +1,10 @@
-# composer-wrapper: 8
+# composer-wrapper: 9
 Set-StrictMode -Version Latest
+
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    [Console]::Error.WriteLine("Docker is not installed, or this user's PATH has no docker command. Composer runs in Docker, so nothing was done.")
+    exit 127
+}
 
 # The wrapper resolves its own image before any composer code can run, so the
 # channel has to be readable from here. `.composer-channel` holds one word,

@@ -13,9 +13,10 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 from django.conf import settings
-from django.db import connections
+from django.db import InterfaceError, OperationalError, connections
 from django.utils import timezone
 
 from . import queue
@@ -27,6 +28,8 @@ from .signals import worker_started, worker_stopping
 logger = logging.getLogger("dlux")
 
 PRUNE_EVERY = 3600
+# Waits between attempts to record an outcome while the database is away.
+RECORD_RETRY_DELAYS = (1, 2, 5, 10)
 # A run's lane: one of the ``threads``, or the thread kept for the express queues.
 GENERAL = "general"
 EXPRESS = "express"
@@ -71,6 +74,7 @@ class Worker:
         self._maintenance_stop = threading.Event()
         self._slot_freed = threading.Event()
         self._inflight = {}  # future -> lane (GENERAL or EXPRESS)
+        self._executing = set()  # claim tokens of the runs this process holds
         self._lock = threading.Lock()
         self.schedule = {}
 
@@ -124,6 +128,7 @@ class Worker:
         """Heartbeat, settle runs lost with dead workers, and prune now and then."""
         self.heartbeat()
         queue.recover_lost_runs(resolve=resolve_task, exclude_worker=self.id)
+        self._settle_dropped_runs()
         if self.schedule:
             queue.clamp_schedule(self.schedule.values())
         now = time.monotonic()
@@ -132,6 +137,20 @@ class Worker:
             pruned = queue.prune()
             if pruned:
                 logger.info("Pruned %s finished task run(s).", pruned)
+
+    def _settle_dropped_runs(self):
+        """Settle rows this worker holds in the database but no longer runs.
+
+        The connection can break between a task's end and the record of it. The
+        row would stay RUNNING under a live worker, and a schedule entry in that
+        state never fires again.
+        """
+        horizon = timezone.now() - timedelta(seconds=float(self.config["heartbeat_interval"]))
+        with self._lock:
+            executing = set(self._executing)
+        queue.recover_lost_runs(
+            resolve=resolve_task, dropped_by=self.id, executing=executing, claimed_before=horizon,
+        )
 
     def _maintenance_loop(self):
         interval = max(1.0, float(self.config["heartbeat_interval"]))
@@ -236,7 +255,11 @@ class Worker:
 
     def _claim(self, queues):
         try:
-            return queue.claim_next(self.id, queues, schedules=list(self.schedule))
+            run = queue.claim_next(self.id, queues, schedules=list(self.schedule))
+            if run is not None:
+                with self._lock:
+                    self._executing.add(run.claim_token)
+            return run
         except Exception:
             logger.warning("Could not claim a task run; retrying.", exc_info=True)
             close_old_connections()
@@ -251,6 +274,8 @@ class Worker:
         except Exception:
             logger.exception("Task run %s (%s) could not be recorded.", run.pk, run.task_name)
         finally:
+            with self._lock:
+                self._executing.discard(run.claim_token)
             close_old_connections()
 
     def _execute(self, run):
@@ -275,10 +300,12 @@ class Worker:
             if exc.counts and limit is not None and run.attempts > limit:
                 self._record(run, entry, error=queue.error_entry(exc))
             else:
-                queue.retry_run(run, exc.delay, error=queue.error_entry(exc.__cause__ or exc),
-                                counted=exc.counts)
+                error = queue.error_entry(exc.__cause__ or exc)
+                self._while_database_returns(
+                    lambda: queue.retry_run(run, exc.delay, error=error, counted=exc.counts))
             return
-        except Exception as exc:
+        # SystemExit too: a task that calls sys.exit() ends itself, not the worker's record of it.
+        except (Exception, SystemExit) as exc:
             logger.exception("Task %s (run %s) failed.", run.task_name, run.pk)
             self._record(run, entry, error=queue.error_entry(exc))
             return
@@ -288,8 +315,23 @@ class Worker:
         next_due = None
         if entry is not None:
             next_due = entry.next_due(timezone.now(), previous_due=run.run_after)
-        if not queue.complete_run(run, return_value=return_value, error=error, next_due=next_due):
+        if not self._while_database_returns(
+            lambda: queue.complete_run(run, return_value=return_value, error=error, next_due=next_due)
+        ):
             logger.warning("Task run %s finished after it was recovered elsewhere; outcome dropped.", run.pk)
+
+    def _while_database_returns(self, write):
+        """``write()``, tried again while the database restarts, so a finished task keeps its outcome."""
+        for delay in RECORD_RETRY_DELAYS:
+            try:
+                return write()
+            except (OperationalError, InterfaceError):
+                if any(conn.in_atomic_block for conn in connections.all(initialized_only=True)):
+                    raise
+                logger.warning("The outcome of a task could not be recorded; trying again in %s s.", delay)
+                close_old_connections()
+                time.sleep(delay)
+        return write()
 
     def _invoke(self, definition, run, args, kwargs):
         if isinstance(definition, DluxTask):

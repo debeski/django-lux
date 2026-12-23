@@ -82,7 +82,7 @@ class ChallengeTests(CaptchaTestBase):
     def test_wrong_answers_are_refused(self):
         data = self.answer()
         wrong = str((int(data['dlux_captcha_answer']) + 1) % SMALL)
-        for answer in (wrong, '', 'abc', '-1', str(SMALL), '1' * 12):
+        for answer in (wrong, '', 'abc', '-1', str(SMALL), '1' * 12, '²', '1²', '①'):
             self.assertFalse(captcha.verify(self.post({**data, 'dlux_captcha_answer': answer}), captcha.PURPOSE_REGISTER), answer)
         self.assertTrue(captcha.verify(self.post(data), captcha.PURPOSE_REGISTER))
 

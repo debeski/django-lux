@@ -1,5 +1,6 @@
 # Fundemental imports
 import base64
+import hashlib
 import logging
 import os
 import secrets
@@ -34,7 +35,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 # Project imports
-from ..system.constants import DEFAULT_HOME_URL
+from ..links import home_address, page_address
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
@@ -155,8 +156,8 @@ def _resolve_safe_login_redirect(request):
         user_home_url = resolve_user_home_url(getattr(request, 'user', None))
     except Exception:
         user_home_url = ''
-    if user_home_url:
-        return user_home_url
+    if own_page := page_address(user_home_url):
+        return own_page
     if session is not None:
         default_redirect = str(session.get(PRE_2FA_DEFAULT_REDIRECT_SESSION_KEY) or '').strip()
         if default_redirect:
@@ -177,9 +178,7 @@ def _resolve_safe_login_redirect(request):
     except Exception:
         home_url = None
 
-    if home_url:
-        return home_url
-    return getattr(settings, 'LOGIN_REDIRECT_URL', DEFAULT_HOME_URL)
+    return home_address(home_url)
 
 
 def _resolve_totp_issuer_name():
@@ -566,9 +565,12 @@ def verify_otp_logic(user, code, intent='login'):
         return False, '2fa_invalid_code'
 
     if _otp_code_matches(data, code):
+        # Several requests may hold the right code at once; only the first to add this passes.
+        spent = hashlib.sha256(str(data.get('code_hash') or data.get('code')).encode()).hexdigest()
+        first = cache.add(f'otp_spent_{spent}', 1, timeout=_email_code_lifetime_seconds() + 60)
         cache.delete(cache_key)
         cache.delete(attempts_key)
-        return True, None
+        return (True, None) if first else (False, '2fa_invalid_code')
 
     if attempts >= max_attempts:
         cache.delete(cache_key)
@@ -909,10 +911,17 @@ def enable_2fa(request):
         elif failure_response := require_current_password(request):
             return failure_response
 
-    if send_otp(request, request.user, intent=f'enable_{method}', recipient_email=recipient_email):
+    intent = f'enable_{method}'
+    wait = _otp_cooldown_remaining(request.user, intent, recipient_email or request.user.email)
+    if wait:
+        response = JsonResponse(
+            {'status': 'error', 'message': s.get('2fa_email_resend_wait').format(seconds=wait)}, status=429)
+        response['Retry-After'] = str(wait)
+        return response
+    if send_otp(request, request.user, intent=intent, recipient_email=recipient_email):
         return JsonResponse({'status': 'success'})
 
-    return JsonResponse({'status': 'error', 'message': s.get('err_failed_send_otp')}, status=500)
+    return JsonResponse({'status': 'error', 'message': s.get('err_failed_send_otp')}, status=503)
 
 
 # 2FA Management — Disables a specific 2FA method and clears its secret

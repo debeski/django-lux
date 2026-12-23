@@ -22,6 +22,8 @@ Decisions, in order:
   copy or an orphan has no document left to check;
 - everything else needs a signed-in user.
 
+A name that a link takes out of ``MEDIA_ROOT`` is refused to everyone.
+
 Whatever would be granted is refused when it is a backup: a file in the folder
 system or report backups are written to now (``backup_config.auto_export_target``
 and ``DLUX_CONFIG['reports']['backup_storage_prefix']``, read per request), or
@@ -31,6 +33,7 @@ A project entry is a folder (``products/``) or, when it has a wildcard, a file
 pattern matched one folder level per ``/`` (``publication/*.png``).
 """
 
+import os
 import posixpath
 from urllib.parse import unquote, urlsplit
 
@@ -221,9 +224,23 @@ def _is_backup(name):
     )
 
 
+def _leaves_media_root(name):
+    """Does a link in the media folder take ``name`` somewhere else on disk?
+
+    The proxy's file server follows links, so a link to a settings or state file
+    would be served like an upload.
+    """
+    if not settings.MEDIA_ROOT:
+        return False
+    root = os.path.realpath(settings.MEDIA_ROOT)
+    return not os.path.realpath(os.path.join(root, name)).startswith(root.rstrip(os.sep) + os.sep)
+
+
 def media_decision(request, name):
     """May ``request`` fetch the stored file ``name`` from the proxy?"""
     if _listed(name, APP_ONLY_MEDIA, 'DLUX_APP_ONLY_MEDIA') or name.casefold().endswith(BACKUP_SUFFIX):
+        return False
+    if _leaves_media_root(name):
         return False
     if is_public_media(name):
         allowed = True

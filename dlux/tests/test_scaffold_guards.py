@@ -37,6 +37,33 @@ def _project(tmp, name="demo"):
     return create_project(name, Path(tmp) / name, image="example/app", repo="", interactive=False)
 
 
+class NameAndRepositoryTests(unittest.TestCase):
+    def test_a_repository_is_an_owner_and_a_name(self):
+        from dlux.scaffold._shared import _normalize_repo_slug
+
+        for given in ("acme/shop", "https://github.com/acme/shop.git", "git@github.com:acme/shop.git",
+                      "ssh://git@github.com/acme/shop.git", "github.com/acme/shop/"):
+            self.assertEqual(_normalize_repo_slug(given), "acme/shop", given)
+        self.assertEqual(_normalize_repo_slug("a-b/c.d_e-f"), "a-b/c.d_e-f")
+        for given in ('acme/sh"op', "acme/shop\n", 'acme/shop\nx', "git@example.com:acme/shop.git", "acme", "a/b/c",
+                      "-a/b", "acme/..", "acme/sh op", "a" * 40 + "/b", "acme/" + "b" * 101):
+            if given.strip() == "acme/shop":
+                continue
+            with self.assertRaises(ScaffoldError, msg=repr(given)):
+                _normalize_repo_slug(given)
+
+    def test_an_app_cannot_take_a_stack_folder_a_device_name_or_a_long_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = _project(tmp)
+            with _cwd(project if isinstance(project, Path) else Path(tmp) / "demo"):
+                for name in ("media", "logs", "static", "templates", "con", "AUX", "nul", "x" * 41):
+                    with self.assertRaises(ScaffoldError, msg=name):
+                        create_app(name)
+                    self.assertFalse(Path(name).exists() and Path(name, "apps.py").exists(), name)
+                create_app("y" * 40)
+                self.assertTrue(Path("y" * 40, "apps.py").exists())
+
+
 def _snapshot(root):
     return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
 

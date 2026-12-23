@@ -42,7 +42,7 @@ accept the default):
   release workflow pushes; written to `.secrets/.env` as `WEB_IMAGE`. Defaults to
   the bare project name, which exists in no registry, so image-update discovery
   never fires unless you set it.
-- `--repo owner/name` — the GitHub repository (or a full GitHub URL) for the
+- `--repo owner/name` — the GitHub repository (or its `https://` or `git@` address) for the
   release URL in `release-manifest.json`. Optional; blank leaves an `OWNER/REPO`
   placeholder.
 - `--no-input` — never prompt (CI); use the flag values or their defaults.
@@ -86,7 +86,9 @@ entries in the app's `translations.py` ([Translation guide](translation-guide.md
 standard library or an installed package, such as `json`, `email` or `csp`) or
 that is already an app label (`auth`, `sessions`, `admin`, the project's own
 `INSTALLED_APPS`), and checks it with the interpreter that runs the command, so
-run it with the project's own environment.
+run it with the project's own environment. It also refuses the folders the stack uses
+itself (`media`, `static`, `logs`, `templates` and others), Windows device names and
+names over 40 characters.
 
 `--register` adds the app to `INSTALLED_APPS` and its URLs to `urlpatterns`
 between `# DjangoLux generated … start` / `… end` marker lines. It reads both

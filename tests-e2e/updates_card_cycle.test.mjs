@@ -26,6 +26,8 @@ const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
      data-label-check-no-answer="Composer has not finished the update check yet."
+     data-label-check-no-report="Composer has not reported yet." data-label-held-no-reason="no reason"
+     data-label-held="DjangoLux {version} is held back ({reason}). Run update --version {version}."
      data-label-last-check="Last check" data-label-image-local="Local build: not compared with the registry"
      data-label-rollback-key-revert="revert the key first" data-label-rollback-schema-warning="code only"
      data-label-policy-inline="inline only" data-label-policy-none="all off" data-label-policy-partial="some only."
@@ -48,6 +50,7 @@ const UPDATER = `
   <div class="text-warning" data-dlux-update-degraded role="status" hidden>
     <span class="fw-semibold">DjangoLux is degraded.</span> <span dir="auto" data-dlux-update-degraded-reason></span>
   </div>
+  <div data-dlux-update-held hidden></div>
   <div data-dlux-update-policy-note hidden></div>
   <div data-dlux-update-run-status></div>
 </div>
@@ -239,6 +242,33 @@ describe('the DjangoLux row', () => {
     await page.waitForFunction(() => window.__calls['/u/runs/t1/'] >= 2
       && !document.querySelector('[data-dlux-update-check]').classList.contains('dlux-btn--loading'), null, { timeout: 12000 });
     assert.match(await icon(), /bi-check-circle-fill/);
+    await closePage();
+  });
+});
+
+describe('what Composer holds back or has not told', () => {
+  test('a release held back after a failed update is named with its reason', async () => {
+    const errors = await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
+      last_checked_at: '2026-09-30T10:00:00Z',
+      held_releases: [{ version: '1.12.0', reason: '<b>stopped</b>' }, { version: '1.11.0', reason: '' }],
+    }) });
+    const note = page.locator('[data-dlux-update-held]');
+    assert.equal(await note.isVisible(), true);
+    assert.equal((await note.textContent()).replace(/[\u2068\u2069]/g, ''),
+      'DjangoLux 1.12.0 is held back (<b>stopped</b>). Run update --version 1.12.0. '
+      + 'DjangoLux 1.11.0 is held back (no reason). Run update --version 1.11.0.');
+    assert.deepEqual(errors, []);
+    await closePage();
+    await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE() });
+    assert.equal(await page.locator('[data-dlux-update-held]').isVisible(), false);
+    await closePage();
+  });
+
+  test('a missing report is worded in the language of the page', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
+      last_checked_at: '2026-09-30T10:00:00Z', last_check_error: 'English text', last_check_error_code: 'no_report',
+    }) });
+    assert.equal(await page.locator('[data-dlux-update-run-status]').textContent(), 'Composer has not reported yet.');
     await closePage();
   });
 });

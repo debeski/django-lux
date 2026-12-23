@@ -467,7 +467,10 @@ class SystemSettingsForm(
     email_config_password = forms.CharField(
         required=False,
         # new-password: a browser must not fill in the administrator's own password.
-        widget=forms.PasswordInput(render_value=False, attrs={'autocomplete': 'new-password'}),
+        # It is the mail provider's password, so the account password rules do not apply.
+        widget=forms.PasswordInput(render_value=False, attrs={
+            'autocomplete': 'new-password', 'data-dlux-password-rules': 'off',
+        }),
     )
     email_config_default_from_email = forms.CharField(
         required=False,

@@ -17,6 +17,14 @@
     </div>
     {% endif %}
 
+    {% if change_set.unknown_pages %}
+    <div class="alert alert-warning py-2 small" data-autoclose="false">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        {{ DLUX_STRINGS.settings_import_unknown_pages|default:"This system has no such page, so the profile page (or sign-in) opens in its place:" }}
+        <code>{{ change_set.unknown_pages|join:", " }}</code>
+    </div>
+    {% endif %}
+
     {% if not change_set.groups %}
         <p class="text-muted mb-0">
             {{ DLUX_STRINGS.settings_import_no_changes|default:"This file matches the current configuration. There is nothing to apply." }}

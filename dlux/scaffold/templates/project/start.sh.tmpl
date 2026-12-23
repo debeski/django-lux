@@ -1,5 +1,5 @@
 #!/bin/bash
-# composer-wrapper: 8
+# composer-wrapper: 9
 set -euo pipefail
 
 # Closing the terminal must not abort a run in flight. The ignored disposition
@@ -8,6 +8,11 @@ set -euo pipefail
 trap '' HUP
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker is not installed, or this user's PATH has no docker command. Composer runs in Docker, so nothing was done." >&2
+  exit 127
+fi
 
 # The wrapper resolves its own image before any composer code can run, so the
 # channel has to be readable from here. `.composer-channel` holds one word,

@@ -2,6 +2,7 @@ from urllib.parse import urlsplit
 
 from django.urls import NoReverseMatch, reverse
 
+from .links import menu_link
 from .system.constants import DEFAULT_NAVBAR_MODE, NAVBAR_MODE_VALUES
 from .discovery import SYSTEM_ROUTE_META, discover_routes_for, sanitize_navbar_config, unlisted_route_names
 from .system.constants import DISCOVERY_PROFILE_NAVBAR
@@ -89,7 +90,7 @@ def _is_root_like(label='', url_name=''):
 def _resolved_route_url(url_name, node, catalog_entry):
     if (catalog_entry or {}).get('unlisted'):
         return ''
-    configured_url = str(node.get('url') or '').strip()
+    configured_url = menu_link(node.get('url'))
     if configured_url:
         return configured_url
     catalog_url = str((catalog_entry or {}).get('url') or '').strip()
@@ -123,8 +124,8 @@ def _node_to_crumb(node, lang_code, catalog_lookup):
             label = str(strings.get(label_key) or '').strip()
     if not label:
         label = _humanize(url_name if kind == 'route' else node.get('id'))
-    configured_url = str(node.get('url') or '').strip()
-    url = _resolved_route_url(url_name, node, catalog_entry) if kind == 'route' else str(node.get('url') or '').strip()
+    configured_url = menu_link(node.get('url'))
+    url = _resolved_route_url(url_name, node, catalog_entry) if kind == 'route' else configured_url
     suppress_click = _is_root_like(label, url_name) and not configured_url if kind == 'route' else False
     return {
         'label': label,

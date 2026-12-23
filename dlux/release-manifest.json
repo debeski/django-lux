@@ -1,13 +1,16 @@
 {
   "schema_version": 2,
-  "version": "1.19.0b4",
+  "version": "1.19.0b5",
   "display": {
-    "summary": "A saved Google secret or Apple key can be removed straight from its field in Access & Security. Secrets kept in System Settings show as ******** in the activity log, in new entries and in older ones.",
+    "summary": "Sidebar folders show the icon you set for them. A restore names the files it could not put back. The Updates card names a release that is held back after a failed update, and why.",
     "highlights": [
-      "Access & Security: a trash icon inside the Google secret and Apple key fields. Click it, then click the red check, and the saved one is removed.",
-      "Activity log: secrets kept in System Settings show as ********."
+      "Sidebar: a folder shows the icon set in the sidebar builder.",
+      "Backup & Restore: a restore that could not write every file ends with Files missing and lists them.",
+      "Updates card: a release held back after a failed update is named, with the reason and the command to try it again.",
+      "System Settings: no password checklist on the mail password, and a warning when an imported file names a home page this project does not have.",
+      "Tables: dates stay on one line, and the Arrange Columns button is gone from Backup & Restore, Manage Groups and Manage Scopes."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b4"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b5"
   },
   "requires": {
     "updater_schema": ">=1",

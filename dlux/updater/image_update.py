@@ -545,6 +545,15 @@ def queue_image_update(
     return row
 
 
+def requested_token(store=None):
+    """The token of the last image update handed to Composer, or ''."""
+    try:
+        request = shared_files.load_json(trigger_path(store))
+    except (OSError, ValueError):
+        return ""
+    return str(request.get("token") or "").strip() if isinstance(request, dict) else ""
+
+
 def write_composer_trigger(store, row):
     """Atomically write the Composer agent trigger request onto the shared
     runtime volume. composer's `watch` picks up the changed token and runs a

@@ -481,6 +481,24 @@ class NullRestoreReporter:
         pass
 
 
+def missing_files_message(report):
+    """What a finished restore could not put back, with the first names, or ``""``."""
+    report = report if isinstance(report, dict) else {}
+    count = int(report.get("failed_files") or 0)
+    if not count:
+        return ""
+    names = [str(name) for name in report.get("failed_file_names") or []]
+    strings = get_strings()
+    message = strings.get(
+        "sysrestore_files_missing",
+        "{count} file(s) could not be restored; the files that were there before are unchanged",
+    ).format(count=count)
+    if names:
+        listed = str(strings.get("list_separator", ", ")).join(names[:3])
+        message = f"{message}: {listed}{' …' if count > 3 else ''}"
+    return message
+
+
 def finish_restore_progress(restore, *, success, error=""):
     """Write the terminal percentage and emit one unread drawer notice.
 
@@ -498,7 +516,8 @@ def finish_restore_progress(restore, *, success, error=""):
         message_key,
         "System restore finished." if success else "System restore failed.",
     )
-    terminal_message = base_message if success else f"{base_message} {str(error or '').strip()}".strip()
+    lost_files = missing_files_message(getattr(restore, "report", None)) if success else ""
+    terminal_message = f"{base_message} {lost_files or ('' if success else str(error or '').strip())}".strip()
     try:
         type(restore).objects.filter(pk=restore.pk).update(
             progress_percent=percent,
@@ -516,12 +535,12 @@ def finish_restore_progress(restore, *, success, error=""):
     try:
         from ..notifications import notify
 
-        helper = notify.success if success else notify.error
+        helper = (notify.warning if lost_files else notify.success) if success else notify.error
         helper(
             terminal_message,
             title=title,
             title_key="backup_notification_restore_title",
-            message_key=message_key if success else "",
+            message_key=message_key if success and not lost_files else "",
             obj=restore,
             user=recipients[0],
             recipients=recipients,

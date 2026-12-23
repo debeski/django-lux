@@ -20,6 +20,10 @@ the cookie is left alone, and the session is still there when the cache answers
 again. Any other error, such as a key the backend refuses, still starts an empty
 session, as Django's does.
 
+An ended session keeps an empty row until it would have expired. Redis can come back
+from a crash with a snapshot older than the sign-out, session included; the worker then
+ends those sessions in the cache again (:func:`end_again_after_restart`).
+
 ``dlux_settings()`` points ``SESSION_ENGINE = "django.contrib.sessions.backends.cache"``
 here when the session cache is one of the fail-fast Redis caches.
 """
@@ -27,9 +31,11 @@ here when the session cache is one of the fail-fast Redis caches.
 import logging
 
 from asgiref.sync import sync_to_async
+from django.apps import apps
 from django.conf import settings
 from django.contrib.sessions.backends.base import CreateError, UpdateError
 from django.contrib.sessions.backends.cache import SessionStore as DjangoCacheSessionStore
+from django.core.cache import caches
 from django.db import IntegrityError, router, transaction
 from django.utils import timezone
 
@@ -41,6 +47,9 @@ logger = logging.getLogger("dlux.sessions")
 ENGINE = "dlux.cache_sessions"
 #: The first DjangoLux that writes the rows.
 FIRST_RELEASE_WITH_ROWS = "1.19.0b1"
+#: ``session_data`` of a session that was ended.
+ENDED = ""
+_cache_run_id = None
 
 
 def engine_in_use():
@@ -51,6 +60,15 @@ def _rows():
     from django.contrib.sessions.models import Session
 
     return Session.objects
+
+
+def _live_rows():
+    return _rows().exclude(session_data=ENDED)
+
+
+def end_rows(session_keys):
+    """Mark the stored copies of ended sessions, so nothing brings them back. Returns the count."""
+    return _live_rows().filter(session_key__in=list(session_keys)).update(session_data=ENDED)
 
 
 def clear_session_rows():
@@ -72,6 +90,52 @@ def forget_rows_from_before(source_version):
     except InvalidVersion:
         pass
     return clear_session_rows()
+
+
+def forget_rows_after_rollback(using=None):
+    """Drop the copies when the last release that ran here was one without them.
+
+    Whatever brought this release back (the Updates card, Composer on the host, a new
+    image), the state row still names the release before it until the first reconcile.
+    """
+    from packaging.version import InvalidVersion, Version
+
+    if not engine_in_use():
+        return 0
+    states = apps.get_model("dlux", "DluxUpdateState").objects
+    states = states.using(using) if using else states
+    recorded = states.filter(pk=1).values_list("active_version", flat=True).first()
+    try:
+        rolled_back = bool(recorded) and Version(recorded) < Version(FIRST_RELEASE_WITH_ROWS)
+    except InvalidVersion:
+        return 0
+    return clear_session_rows() if rolled_back else 0
+
+
+def _session_cache_run_id():
+    """Which start of the session cache's Redis this is, or ``""`` for another cache."""
+    client = getattr(caches[settings.SESSION_CACHE_ALIAS], "client", None)
+    if not hasattr(client, "get_client"):
+        return ""
+    return str(client.get_client(write=True).info("server").get("run_id") or "")
+
+
+def end_again_after_restart():
+    """Once per start of Redis, end the sessions its snapshot may have brought back. Returns the count."""
+    global _cache_run_id
+
+    if not engine_in_use():
+        return 0
+    run_id = _session_cache_run_id()
+    if not run_id or run_id == _cache_run_id:
+        return 0
+    cache = caches[settings.SESSION_CACHE_ALIAS]
+    ended = _rows().filter(session_data=ENDED, expire_date__gt=timezone.now())
+    keys = [SessionStore.cache_key_prefix + key for key in ended.values_list("session_key", flat=True)]
+    for start in range(0, len(keys), 500):
+        cache.delete_many(keys[start:start + 500])
+    _cache_run_id = run_id
+    return len(keys)
 
 
 def _outage(exc):
@@ -105,13 +169,13 @@ class SessionStore(DjangoCacheSessionStore):
     def _load_row(self):
         """The stored copy, put back in the cache, or ``None``."""
         key = self.session_key
-        row = _rows().filter(session_key=key, expire_date__gt=timezone.now()).first() if key else None
+        row = _live_rows().filter(session_key=key, expire_date__gt=timezone.now()).first() if key else None
         session_data = self.decode(row.session_data) if row else None
         if not session_data:
             return None
         # ``add``: a save that got there first has the newer data.
         self._cache.add(self.cache_key, session_data, self.get_expiry_age(expiry=row.expire_date))
-        if not _rows().filter(session_key=key).exists():
+        if not _live_rows().filter(session_key=key).exists():
             # Ended while it was being read.
             self._cache.delete(self.cache_key)
             return None
@@ -132,7 +196,7 @@ class SessionStore(DjangoCacheSessionStore):
         age = self.get_expiry_age()
         encoded = self._encoded(session_data)
         values = {"session_data": encoded, "expire_date": self.get_expiry_date()}
-        rows = _rows().filter(session_key=self.session_key)
+        rows = _live_rows().filter(session_key=self.session_key)
         if must_create:
             if not self._cache.add(self.cache_key, session_data, age):
                 raise CreateError
@@ -146,7 +210,9 @@ class SessionStore(DjangoCacheSessionStore):
             return
         stored = rows.update(**values) if encoded is not None else rows.delete()[0]
         if not stored:
-            if self._cache.get(self.cache_key) is None:
+            if self._cache.get(self.cache_key) is None or _rows().filter(
+                session_key=self.session_key, session_data=ENDED,
+            ).exists():
                 raise UpdateError
             if encoded is not None:
                 rows.update_or_create(session_key=self.session_key, defaults=values)
@@ -164,7 +230,7 @@ class SessionStore(DjangoCacheSessionStore):
         # The cache first: if it does not answer, nothing is half ended. And again
         # after the row, for a request that read the row in between.
         super().delete(session_key)
-        _rows().filter(session_key=session_key).delete()
+        end_rows([session_key])
         super().delete(session_key)
 
     @classmethod

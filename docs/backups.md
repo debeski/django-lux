@@ -371,15 +371,24 @@ A restore runs on the task worker when one is running, otherwise inline. It:
    the restore unless **Ignore version mismatch** was chosen. The error names both
    DjangoLux versions, how many migrations each side has that the other lacks, and
    a few of them. A chain whose members span a schema change is always refused.
+   Damaged contents, a row of another model, or media files that would not fit on the
+   disk also stop the restore here, with nothing changed.
 3. Replaces the data in one transaction with foreign-key checks deferred. A full
    backup replaces every backed-up model, so a model with no rows in the archive is
    emptied. Implicit many-to-many tables are cleared first, and integrity is
    verified before commit. The restored secrets are locked with this server's key
    inside that transaction (see [A backup from another server](#a-backup-from-another-server)).
-4. Restores the media files, replacing any stored file of the same name.
+4. Restores the media files, replacing any stored file of the same name. Each new file
+   is written beside the old one and takes its place only when it is whole. One that
+   cannot be written leaves the old file as it was: the restore then ends with the
+   badge **Files missing**, and its row and notification give the count and the first
+   names. The archive never writes into a backup folder.
 5. Clears the cache and the stored copies of sessions. This signs every user out and resets login lockouts and
    two-factor state: restored accounts may differ from the ones those sessions
    belonged to.
+
+One restore runs at a time. A second one is refused while another runs or waits; one
+that gave no sign of life for an hour no longer counts.
 
 From step 3 until the restore ends, every other request gets a 503 "Restore in
 progress" page (JSON for `XMLHttpRequest` and `Accept: application/json`) with

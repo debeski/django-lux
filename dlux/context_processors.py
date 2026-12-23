@@ -18,6 +18,7 @@ from .system.constants import (
     TITLEBAR_DROPDOWN_ACTION_KEYS,
     TITLEBAR_USER_HUB_STYLE_ACTIONS,
 )
+from .links import home_address, page_address
 from .navbar import resolve_navbar_mode, strip_navbar_mode_preference
 from .utils import (
     get_effective_allowed_themes,
@@ -82,7 +83,7 @@ def _is_public_index(request, final_config):
 
     public_paths = {'/'}
     anonymous_public_path = public['url'] if public['separate_url'] else homepage['default_url']
-    target_path = _normalize_runtime_path(anonymous_public_path)
+    target_path = _normalize_runtime_path(page_address(anonymous_public_path))
     if target_path:
         public_paths.add(target_path)
     return current_path in public_paths
@@ -208,7 +209,8 @@ def _build_titlebar_actions(request, context, final_config, dlux_strings):
                 'kind': 'link',
                 'label': dlux_strings.get('btn_home', 'Home'),
                 'icon': 'bi-house-fill',
-                'url': normalize_homepage_config(final_config.get('homepage_config') or final_config)['default_url'],
+                'url': home_address(
+                    normalize_homepage_config(final_config.get('homepage_config') or final_config)['default_url']),
             }
 
         profile_url = _reverse_or_empty('user_profile')

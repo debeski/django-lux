@@ -619,6 +619,89 @@ class UserRowScopeTests(TestCase):
         self.assertNotIn('root', labels)
 
 
+class EditUserScopeTests(TestCase):
+    """The edit form offers, and takes, only the scopes its user may assign."""
+
+    def setUp(self):
+        _fresh()
+        self.alpha, self.beta = Scope.objects.create(name='Alpha'), Scope.objects.create(name='Beta')
+
+    def _user(self, name, scope=None, *permissions, **extra):
+        user = User.objects.create_user(name, f'{name}@example.com', 'pass12345678', **extra)
+        user.profile.scope = scope
+        user.profile.save(update_fields=['scope'])
+        if permissions:
+            _grant(user, *permissions)
+        return User.objects.get(pk=user.pk)
+
+    def _edit(self, actor, target, scope):
+        from dlux.forms.users import CustomUserChangeForm
+
+        form = CustomUserChangeForm(
+            {'username': target.username, 'email': target.email, 'is_active': 'on', 'scope': str(scope.pk)},
+            instance=User.objects.get(pk=target.pk), user=actor,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        target.profile.refresh_from_db()
+        return form, target.profile.scope
+
+    def test_scoped_staff_see_and_keep_their_own_scope(self):
+        actor = self._user('alpha_admin', self.alpha, 'dlux.manage_staff', is_staff=True)
+        form, scope = self._edit(actor, self._user('alpha_user', self.alpha), self.beta)
+        self.assertEqual(list(form.fields['scope'].queryset), [self.alpha])
+        self.assertTrue(form.fields['scope'].disabled)
+        self.assertEqual(scope, self.alpha)
+
+    def test_central_staff_cannot_assign_a_scope_by_posting_one(self):
+        actor = self._user('central', None, 'dlux.manage_staff', is_staff=True)
+        _, scope = self._edit(actor, self._user('plain'), self.beta)
+        self.assertIsNone(scope)
+
+    def test_a_superuser_still_moves_users(self):
+        actor = User.objects.create_superuser('root', 'root@example.com', 'rootpass12345')
+        _, scope = self._edit(actor, self._user('alpha_user', self.alpha), self.beta)
+        self.assertEqual(scope, self.beta)
+
+
+class EmailedCodeTests(TestCase):
+    def setUp(self):
+        _fresh()
+        self.user = User.objects.create_user('coded', 'coded@example.com', 'pass12345678')
+
+    def test_a_right_code_is_good_once_even_for_requests_that_already_read_it(self):
+        from django.contrib.auth.hashers import make_password
+        from dlux.views import twofa
+
+        payload = {'code_hash': make_password('123456'), 'attempts': 0}
+        real_get = cache.get
+
+        def still_there(key, *args, **kwargs):
+            # What a parallel request holds: it read the code before the first one deleted it.
+            return payload if key == f'otp_{self.user.pk}_login' else real_get(key, *args, **kwargs)
+
+        with patch.object(twofa.cache, 'get', side_effect=still_there):
+            answers = [twofa.verify_otp_logic(self.user, '123456')[0] for _ in range(3)]
+        self.assertEqual(answers, [True, False, False])
+
+    def test_asking_again_too_soon_is_not_a_server_error(self):
+        self.client.force_login(self.user)
+        config = {'email': True, 'phone': False, 'totp': False}
+
+        def ask():
+            return self.client.post(reverse('enable_2fa'), {'method': 'email'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+
+        with patch('dlux.views.twofa.get_2fa_config', return_value=config):
+            with patch('dlux.views.twofa.queue_dlux_mail', return_value=False):
+                self.assertEqual(ask().status_code, 503)
+            cache.clear()
+            with patch('dlux.views.twofa.queue_dlux_mail', return_value=True):
+                self.assertEqual(ask().status_code, 200)
+                again = ask()
+        self.assertEqual(again.status_code, 429)
+        self.assertIn(again['Retry-After'], again.json()['message'])
+
+
 class SetupWizardRegistrationSafeguardTests(TestCase):
     """R2-036: clicking through the wizard keeps the sign-up throttle and honeypot on."""
 

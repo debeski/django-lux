@@ -182,7 +182,10 @@ def dlux_update_skip_view(request):
         return JsonResponse({"ok": False, "error": "No version specified."}, status=400)
     unskip = str(request.POST.get("unskip") or "").strip().lower() in ("1", "true", "yes", "on")
     from ..updater.service import set_version_skipped
-    set_version_skipped(version, skipped=not unskip)
+    try:
+        set_version_skipped(version, skipped=not unskip)
+    except UpdaterError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
     state = card_state(request)
     log_audit_event(
         request,

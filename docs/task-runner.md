@@ -299,6 +299,11 @@ that task recovered elsewhere; `ocr_file` is safe to run twice (it locks its
 their own row guards and reaper. There are no per-task time limits; a hung task
 holds its thread until the worker restarts.
 
+A task can also end while the database is away, so its result cannot be written. The
+worker tries again until the database answers. A run that is still marked as running
+by a worker that no longer executes it is settled like a lost one within a heartbeat,
+so a schedule never stops because one result went missing.
+
 Retention: finished one-off runs are pruned after `keep_successful` (1 day) and
 `keep_failed` (7 days); schedule rows are never pruned; worker rows silent for a
 day are deleted.

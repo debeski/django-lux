@@ -46,6 +46,17 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         request.session = {}
         return user_table_columns(request)
 
+    def test_settings_tables_offer_no_personal_columns(self):
+        from dlux.tables import GroupMembershipTable, GroupPresetTable, ScopeTable
+        from dlux.views.backup_tables import SystemBackupTable, SystemRestoreTable
+
+        for table_class in (SystemBackupTable, SystemRestoreTable, GroupPresetTable, GroupMembershipTable, ScopeTable):
+            with self.subTest(table=table_class.__name__):
+                request = self.factory.get('/')
+                request.user = self.user
+                request.session = {}
+                self.assertFalse(getattr(table_class([], request=request), 'dlux_user_columns_url', None))
+
     def test_save_reorders_and_hides_only_for_owner(self):
         self.assertEqual(self.send({'hidden': ['username'], 'order': ['computed', 'first_name', 'username']}).status_code, 200)
         owner = self.table()
@@ -250,3 +261,20 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         self.assertIn('data-hide="Hide column"', html)
         self.assertNotIn('data-personal-column-inspector', html)
         self.assertNotIn('data-select=', html)
+
+
+class DateCellTests(TestCase):
+    def test_date_cells_carry_the_class_that_keeps_them_on_one_line(self):
+        import django_tables2 as tables
+
+        class Plain(tables.Table):
+            day = tables.DateColumn()
+            moment = tables.DateTimeColumn()
+            name = tables.Column()
+
+        row = Plain([{'day': None, 'moment': None, 'name': 'x'}]).rows[0]
+        marked = {
+            column.name: 'dlux-date-cell' in (column.attrs['td'].get('class') or '') for column, _ in row.items()
+        }
+        self.assertEqual({name: marked[name] for name in ('day', 'moment', 'name')},
+                         {'day': True, 'moment': True, 'name': False})

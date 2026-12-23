@@ -105,14 +105,17 @@ def split_image_reference(reference, default_tag="latest"):
     _validate_image_name(name, reference)
     return name, tag
 
+# GitHub's own rules: an owner of up to 39 letters, digits and single hyphens, a name of up to 100.
+_REPO_SLUG = re.compile(r"(?=[^/]{1,39}/)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/[A-Za-z0-9._-]{1,100}")
+
 def _normalize_repo_slug(repo):
     """``owner/name`` for the release URL, or '' when the project has no remote yet."""
     value = str(repo or "").strip().strip("/")
     if not value:
         return ""
-    value = re.sub(r"^(?:https?://)?(?:www\.)?github\.com/", "", value)
+    value = re.sub(r"^(?:(?:https?://)?(?:www\.)?github\.com/|(?:ssh://)?git@github\.com[:/])", "", value)
     value = re.sub(r"\.git$", "", value)
-    if value.count("/") != 1 or not all(part.strip() for part in value.split("/")):
+    if not _REPO_SLUG.fullmatch(value) or value.split("/")[1] in {".", ".."}:
         raise ScaffoldError(f"GitHub repository must be 'owner/name', got {repo!r}")
     return value
 

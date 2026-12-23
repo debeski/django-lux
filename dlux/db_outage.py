@@ -1,9 +1,10 @@
 """The 503 a request gets when the database cannot serve it.
 
-Two cases answer 503 instead of a 500 or a hung request:
+Three cases answer 503 instead of a 500 or a hung request:
 
 - the database is down, full or read-only: the request raised a connection,
   resource or read-only error (``is_database_outage``);
+- another session holds a lock the request needs for longer than ``DLUX_DB_LOCK_TIMEOUT``;
 - a system restore is replacing the data: every request except the restore's own
   status polls is turned away until it ends (``restore_in_progress``), because the
   restore's single transaction holds row locks that most pages wait on.
@@ -20,8 +21,9 @@ import time
 from django.conf import settings
 from django.core.signals import got_request_exception
 from django.db import utils as db_utils
+from django.db.backends.signals import connection_created
 
-from .db_errors import DEFAULT_BREAKER_SECONDS, breaker_seconds, is_database_outage
+from .db_errors import DEFAULT_BREAKER_SECONDS, breaker_seconds, is_database_outage, is_lock_timeout
 
 logger = logging.getLogger("dlux.db")
 
@@ -38,6 +40,13 @@ RESTORE_ALLOWED_URL_NAMES = frozenset({"system_restore_status", "system_restore_
 # otherwise wait out connect_timeout once per read.
 CONNECT_BREAKER_SECONDS = DEFAULT_BREAKER_SECONDS
 _connect_failed_at = {}
+DEFAULT_LOCK_TIMEOUT_SECONDS = 10.0
+
+# While a table is locked its page keeps getting requests, and each full wait holds
+# a web thread: ten busy visitors would still stop the site. After one request has
+# waited in vain, the ones that connect within the next DLUX_DB_LOCK_TIMEOUT wait only this long.
+SHORT_LOCK_TIMEOUT_SECONDS = 1.0
+_lock_timed_out_at = None
 
 
 class DatabaseUnavailable(db_utils.OperationalError):
@@ -75,6 +84,29 @@ def install_connect_breaker():
 
     connect._dlux_breaker = True
     BaseDatabaseWrapper.connect = connect
+
+
+def lock_timeout_seconds():
+    """How long a web request waits for a database lock (``DLUX_DB_LOCK_TIMEOUT``); 0 waits as long as it takes."""
+    value = getattr(settings, "DLUX_DB_LOCK_TIMEOUT", DEFAULT_LOCK_TIMEOUT_SECONDS)
+    try:
+        return max(float(DEFAULT_LOCK_TIMEOUT_SECONDS if value is None else value), 0)
+    except (TypeError, ValueError):
+        return DEFAULT_LOCK_TIMEOUT_SECONDS
+
+
+def _bound_lock_waits(sender, connection, **kwargs):
+    """Give a web connection its ``lock_timeout``; a locked table must not hold every web thread."""
+    if connection.vendor != "postgresql":
+        return
+    if "lock_timeout" in str((connection.settings_dict.get("OPTIONS") or {}).get("options") or ""):
+        return
+    seconds = lock_timeout_seconds()
+    if _lock_timed_out_at is not None and time.monotonic() - _lock_timed_out_at < seconds:
+        seconds = min(seconds, SHORT_LOCK_TIMEOUT_SECONDS)
+    if seconds:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lock_timeout', %s, false)", [f"{int(seconds * 1000)}ms"])
 
 
 def _mark_outage(sender, request=None, **kwargs):
@@ -176,6 +208,8 @@ class DatabaseOutageMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
         install_connect_breaker()
+        # Here, so web processes only: a migration or a task waits as long as it takes.
+        connection_created.connect(_bound_lock_waits, dispatch_uid="dlux.db_outage.lock_timeout")
 
     def __call__(self, request):
         if restore_in_progress() and not _is_restore_poll(request):
@@ -186,8 +220,11 @@ class DatabaseOutageMiddleware:
         return response
 
     def process_exception(self, request, exception):
+        global _lock_timed_out_at
         if not is_database_outage(exception):
             return None
+        if is_lock_timeout(exception):
+            _lock_timed_out_at = time.monotonic()
         logger.warning(
             "%s %s failed because the database could not serve it: %s",
             request.method, request.path, exception,

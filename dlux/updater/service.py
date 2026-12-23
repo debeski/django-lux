@@ -76,6 +76,9 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "rolled_back"})
 WORKER_REPORT_MIN_INTERVAL = 60
 WORKER_REPORT_STALE_AFTER = 600
 SECRETS_KEY_FILENAME = "secrets-key.json"
+INTERRUPTED_BACKUP = (
+    "The worker stopped while this update was being prepared, before anything was changed. Start the update again."
+)
 _SECRET_KEY_PATTERN = r"[A-Za-z0-9_.-]*(?:password|secret|token|authorization|dlux_key)[A-Za-z0-9_.-]*"
 _SECRET_VALUE_PATTERN = r'''(?:(?:bearer|basic)\s+\S+|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s,;]+)'''
 SECRET_RE = re.compile(
@@ -934,6 +937,14 @@ CHECK_NO_ANSWER = (
 )
 
 
+#: ``last_check_error`` while Composer has published no report at all; worded like the one above.
+CHECK_NO_REPORT = (
+    "Composer has not reported DjangoLux availability yet. Inline updates "
+    "require Composer running as a service in this deployment; run "
+    "'./start.sh check' on the server to verify it is installed and wired."
+)
+
+
 def _moment(text):
     """An ISO timestamp as an aware datetime, or ``None``."""
     try:
@@ -951,8 +962,9 @@ def _check_error_state(state):
     is not shown at all, and the worker re-checks (``queue_daily_check_if_due``).
     """
     error = state.last_check_error or ""
-    if error == CHECK_NO_ANSWER:
-        return {"last_check_error": error, "last_check_error_code": "no_answer", "last_check_error_params": {}}
+    plain = {CHECK_NO_ANSWER: "no_answer", CHECK_NO_REPORT: "no_report"}.get(error)
+    if plain:
+        return {"last_check_error": error, "last_check_error_code": plain, "last_check_error_params": {}}
     floor = composer_floor_error(error)
     if not floor:
         return {"last_check_error": error, "last_check_error_code": "", "last_check_error_params": {}}
@@ -971,6 +983,31 @@ def _check_error_state(state):
             "running": resident or floor["running"],
         },
     }
+
+
+def held_releases(state, store=None):
+    """Releases newer than the running one that Composer holds back here, newest first.
+
+    An update to one was undone on this deployment, so Composer leaves it out of
+    what it offers. Without this the card would call the older one up to date.
+    """
+    from . import package_request
+
+    store = store or RuntimeStore(getattr(settings, "DLUX_UPDATE_RUNTIME_ROOT", "/opt/dlux-runtime"))
+    listed = package_request.read_availability(store).get("quarantined")
+    current = state.active_version or state.baked_version
+    held = []
+    for version in listed if isinstance(listed, list) else []:
+        version = str(version)
+        if len(version) > 64 or not UpdateService._version_is_newer(version, current):
+            continue
+        try:
+            reason = (store.failed / version / "quarantine-reason.txt").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            # Composer's record may be readable by its own user only.
+            reason = ""
+        held.append({"version": version, "reason": " ".join(reason.split())[:300]})
+    return sorted(held, key=lambda entry: Version(entry["version"]), reverse=True)
 
 
 def serialize_state(state):
@@ -1004,6 +1041,7 @@ def serialize_state(state):
         "active_run_token": state.active_run_token,
         "skipped_versions": list(state.skipped_versions or []),
         "skipped_releases": skipped_releases(state),
+        "held_releases": held_releases(state),
         **channel_status(state),
         "check_interval_minutes": state.check_interval_minutes,
         "check_interval_choices": list(check_policy.INTERVAL_CHOICES_MINUTES),
@@ -1058,6 +1096,7 @@ def get_ui_state():
             "active_run_token": "",
             "skipped_versions": [],
             "skipped_releases": {},
+            "held_releases": [],
             "worker_seen_at": None,
             "worker_stale": False,
             "update_channel": channel.STABLE,
@@ -1126,6 +1165,13 @@ def set_version_skipped(version, skipped=True):
     version = str(version or "").strip()
     if not version:
         return get_ui_state()
+    if skipped:
+        try:
+            valid = len(version) <= 64 and bool(Version(version))
+        except ValueError:
+            valid = False
+        if not valid:
+            raise UpdaterError("That is not a version number.")
     state = _state_model().load()
     skipped_list = list(state.skipped_versions or [])
     kept = dict(state.skipped_releases) if isinstance(state.skipped_releases, dict) else {}
@@ -1398,6 +1444,7 @@ class UpdateService:
     def reconcile(self):
         State = _state_model()
         state = State.load()
+        self._forget_rows_after_rollback()
         changed = []
         restoration_succeeded = False
         baked_version = get_baked_version()
@@ -1652,7 +1699,7 @@ class UpdateService:
     def _version_is_newer(candidate, current):
         try:
             return Version(str(candidate)) > Version(str(current))
-        except InvalidVersion:
+        except ValueError:  # also a number too long for Python to read
             return False
 
     def _reset_to_baked_image(self, state, baked_version, generation, reason, changed):
@@ -1780,6 +1827,7 @@ class UpdateService:
         if run.status == Run.STATUS_QUEUED:
             return None
 
+        preparing = run.status in (run.STATUS_DOWNLOADING, run.STATUS_BACKING_UP)
         report = {**(run.report or {}), "interrupted": True}
         run.report = report
         run.append_log(_log_line(
@@ -1822,8 +1870,46 @@ class UpdateService:
             if pointer_switched and run.action == run.ACTION_APPLY
             else run.STATUS_FAILED
         )
-        self._complete(run, status=status, report=report)
+        error = INTERRUPTED_BACKUP if preparing and status == run.STATUS_FAILED else ""
+        self._complete(run, status=status, report=report, error=error)
         return run
+
+    def recover_lost_operation(self):
+        """End an update whose worker died while it was still this side's work.
+
+        Called at the start of a state tick. An update is prepared inside one tick
+        and ticks never overlap, so one still being prepared here has nobody left.
+        """
+        from . import package_request
+        from .image_update import active_image_update, read_composer_ack, requested_token
+
+        Run = _run_model()
+        run = Run.objects.filter(
+            token=_state_model().load().active_run_token,
+            is_active=True,
+            action__in=(Run.ACTION_APPLY, Run.ACTION_ROLLBACK),
+        ).exclude(status__in=(Run.STATUS_QUEUED, Run.STATUS_APPLYING)).first()
+        if run is not None:
+            handed_off = run.token in (
+                package_request.pending_token(self.store),
+                str(package_request.read_ack(self.store).get("token") or ""),
+            )
+            if handed_off:
+                self._transition(run, run.STATUS_APPLYING)
+            else:
+                self.recover_interrupted_run()
+        row = active_image_update()
+        if row is not None and row.status == row.STATUS_BACKING_UP:
+            if row.token in (requested_token(self.store), str(read_composer_ack(self.store).get("token") or "")):
+                row.status = row.STATUS_AWAITING_RECREATE
+                row.handoff_at = timezone.now()
+                row.save(update_fields=["status", "handoff_at"])
+                return
+            try:
+                self.store.set_maintenance(False)
+            except Exception:
+                logger.warning("Could not clear maintenance after an interrupted update.", exc_info=True)
+            self._fail_image_update(row, UpdaterError(INTERRUPTED_BACKUP))
 
     def _restore_interrupted_source(self, state, run):
         source_version = str(run.source_version or "").strip()
@@ -1957,6 +2043,15 @@ class UpdateService:
         if run.action == run.ACTION_APPLY and status == run.STATUS_COMPLETED:
             self._forget_old_session_rows(run.source_version)
             self._notify_admins_app_updated(run)
+
+    def _forget_rows_after_rollback(self):
+        from ..cache_sessions import forget_rows_after_rollback
+
+        try:
+            with transaction.atomic():
+                forget_rows_after_rollback()
+        except Exception:
+            logger.warning("Could not clear the session rows of an earlier release.", exc_info=True)
 
     def _forget_old_session_rows(self, source_version):
         from ..cache_sessions import forget_rows_from_before
@@ -2110,11 +2205,7 @@ class UpdateService:
 
         if not report:
             state.last_checked_at = timezone.now()
-            state.last_check_error = (
-                "Composer has not reported DjangoLux availability yet. Inline updates "
-                "require Composer running as a service in this deployment; run "
-                "'./start.sh check' on the server to verify it is installed and wired."
-            )
+            state.last_check_error = CHECK_NO_REPORT
             state.latest_compatible = False
             state.save()
             run.append_log(state.last_check_error)
@@ -2267,6 +2358,8 @@ class UpdateService:
             # Completion checks the active release against this.
             run.target_version = target
             run.save(update_fields=["target_version"])
+        if not type(run).objects.filter(pk=run.pk, is_active=True).exists():
+            raise UpdaterError("This update was ended while its backup was still running.")
         # No operation_id: `control_operation_id` belongs to DluxImageUpdate, the
         # row the agent bridge creates for a control-plane `dlux.image_update`.
         # A package run is always local — the bridge accepts no package action —
