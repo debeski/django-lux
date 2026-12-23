@@ -183,7 +183,7 @@ class UserTable(DluxTable):
     )
     is_active = tables.BooleanColumn(verbose_name="Active")
     last_login = tables.DateColumn(
-        format="H:i Y-m-d ",
+        format="Y-m-d H:i",
         verbose_name="Last Login"
     )
 
@@ -262,7 +262,7 @@ class UserTable(DluxTable):
 
 class UserActivityLogTable(DluxTable):
     timestamp = tables.DateColumn(
-        format="H:i Y-m-d ",
+        format="Y-m-d H:i",
         verbose_name="Timestamp",
         accessor='created_at'
     )
