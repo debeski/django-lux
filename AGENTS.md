@@ -21,12 +21,12 @@ Project state, tasks and known bugs: see `tracker.md`.
 - **Branch names.** Name a branch `<release line>/<work>` in snake_case, for
   example `1.13/operations_panel` or `1.14/table_builder`. Its checkout directory
   is the last path segment (`../operations_panel`).
-- **Release line: 1.18; the 1.17 fix line is closed after 1.17.4** (owner,
+- **Release line: 1.19; the 1.17 fix line is closed after 1.17.4** (owner,
   2026-12-09). New features ship only in minor releases (`x.y.0`); patch releases
   carry fixes and changes to existing features only (owner, 2026-12-07). The roadmap
-  and its release order are in `tracker.md`. Work ships on `1.18/<work>` branches.
-  Composer stays on its 1.12.x line, with every change or fix on `1.12/<work>`, until
-  Composer 1.13.0 pairs with DjangoLux 1.19.0 (owner, 2026-12-09). ScanLink 1.0.0
+  and its release order are in `tracker.md`. Fixes to 1.19 ship on `1.19/<work>`
+  branches, the next features on `1.20/<work>`. Composer 1.13.0 pairs with DjangoLux
+  1.19.0, so its work ships on `1.13/<work>` (owner, 2026-12-09). ScanLink 1.0.0
   comes with DjangoLux 1.20.0 (owner, 2026-12-23).
   Consumer releases stay postponed until the owner resumes them (owner,
   2026-12-09). 1.18.0 drops Python 3.11; 3.15 waits for an onnxruntime build. DjangoLux
