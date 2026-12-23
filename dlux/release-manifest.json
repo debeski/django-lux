@@ -1,19 +1,12 @@
 {
   "schema_version": 2,
-  "version": "1.19.0",
+  "version": "1.19.1",
   "display": {
-    "summary": "Your profile shows the Google and Apple accounts that can sign in to yours. Public forms can ask the browser for a short check before they send, once you switch it on. A backup from another server can be restored with that server's key. People stay signed in when the server's fast memory is emptied. The Updates card shows the notes of Composer and of skipped releases, and names a release that is held back after a failed update.",
+    "summary": "The background task service no longer shows as unhealthy on a small server while it is working.",
     "highlights": [
-      "Profile: a Connected accounts list, with Connect and Disconnect, and a notice when your email or a connected account changes.",
-      "Access & Security: Browser check on public forms, off until you switch it on. A saved Google secret or Apple key can be removed from its field.",
-      "Backup & Restore: restore a backup from another server with its key. A restore that could not write every file lists them.",
-      "Updates card: notes for Composer and skipped releases, and the reason a release is held back.",
-      "Sidebar and Nav Bar builders list real pages only, and a folder shows the icon you set for it.",
-      "Large downloads no longer slow the site down for others once the server's stack files are up to date, and can continue after a break.",
-      "Notifications: Flash style. Panel, the new default, has no coloured edge; Accent keeps it.",
-      "Users and Activity Log: the date comes before the time. Checkboxes and switches keep no highlight after a click."
+      "Server status: the worker service shows as healthy when it is working, also on small servers."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.1"
   },
   "requires": {
     "updater_schema": ">=1",
