@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.0
+
+- **Stable 1.19.0**: Promote the published and accepted 1.19.0b6, which carries 1.19.0b1 to b5: `DLUX_KEY`, a deployment key for the secrets DjangoLux stores, and restores with another server's key; sessions kept in the database; connected Google and Apple accounts on the profile, with their values from the server; changing the email address asks for the password or, without one, a fresh confirmation; an optional captcha on public forms; downloads sent by the proxy and optional HTTPS (stack schema 6); release notes for Composer and skipped releases; menu builders that list real pages; and the fixes of betas 4 to 6. Pairs with Composer 1.13.0, whose `check --fix` brings an existing stack to schema 6; works with ScanLink 0.8.1. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release with additive migrations.
+
 ## v1.19.0b6
 
 - **No Highlight On A Clicked Checkbox Or Switch**: checkboxes and switches kept Bootstrap's focus highlight after a click or tap, until something else took focus, in every theme. Only `:focus-visible` (the keyboard) shows it now, in `base/css/main.css`, `forms/css/form_fields.css`, `helpers/toggle/css/main.css` and `auth/css/login.css`.
