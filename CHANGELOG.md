@@ -6,8 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.0b5
 
+- **Sidebar Folders Show Their Own Icon**: a folder showed the icon guessed from its items (`group_icon`) instead of the one set in the sidebar builder. `build_sidebar_navigation()` now uses the stored icon first and the guess only for a folder stored without one. A personal sidebar order (`preferences.sidebar_tree`) also kept a copy of every icon and name from the day it was saved; `merge_sidebar_entries()` now takes positions from it and nothing else. The rendered sidebar cache starts afresh (`SIDEBAR_CACHE_SCHEMA_VERSION` 5). No migration.
+- **No Password Checklist On The Mail Password**: the provider SMTP password in System Settings opened the account password checklist when focused; the field now carries `data-dlux-password-rules="off"`.
+- **No Arrange Columns On Fixed Tables**: the backup and restore histories and the groups, group members and scopes tables set `Meta.dlux_user_columns = False`, so the button no longer shows in the Backup and Restore ribbon or in the Manage Groups and Manage Scopes windows.
 - **A Restore Tells What It Could Not Put Back**: a restore whose media files could not be written, on a full disk for example, still ended as completed. Each file is now written beside the old one and takes its place only when whole, so the old file stays if the new one fails. The restore ends with the badge **Files missing**, and its row, notification and log give the count and the first names (`failed_files`, `failed_file_names`). Files that cannot fit are refused before anything is replaced.
 - **Damaged Backups Get One Plain Answer**: a backup whose contents are damaged, or hold a row of another model, stops the restore with nothing changed and one message. The archive can no longer replace a file in a backup folder. A malformed `.dlb` in the backup folder no longer takes the Backup & Restore page down, a second restore is refused while one runs, and typing the other of a server's two keys is told as such.
 - **Rollback Guard Counts Every Secret**: `dlux_key revert` opened the rollback guard although secrets locked with a missing or changed `DLUX_KEY` stayed behind. `relock` and `revert` now stop and change nothing in that case (`--leave-unreadable` goes on without them), wait until the worker has told Composer, and the doctor reports stored secrets no key here opens.
@@ -24,6 +27,7 @@ This file owns the release history for `django-lux`.
 - **An Emailed Code Is Good Once**: several requests sent at the same moment could each pass with the same right code. Asking for a second code too soon answers 429 with the wait instead of a server error, and a captcha answer such as `²` is refused instead of failing.
 - **Dates Stay On One Line**: date and time cells in tables no longer break inside the date on narrow screens (`dlux-date-cell`).
 - **Scaffold**: `startproject --repo` accepts GitHub's `git@` address and refuses anything that is no owner and name; `startapp` refuses the stack's own folders, Windows device names and names over 40 characters; Redis keeps serving when it cannot write its snapshot (`--stop-writes-on-bgsave-error no`; existing stacks: Composer `check --fix`).
+- **Pairs With Composer 1.13.0b4**. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.0b4
 

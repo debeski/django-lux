@@ -763,6 +763,40 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertEqual(navigation["entries"][0]["kind"], "group")
         self.assertEqual(navigation["entries"][0]["items"][0]["url_name"], "options_view")
 
+    def _folder_navigation(self, folder_icon, item_icon="bi-gear", override=None):
+        folder = {
+            "kind": "group", "id": "admin-group", "label": "Admin",
+            "items": [{"kind": "item", "id": "options_view", "url_name": "options_view", "icon": item_icon}],
+        }
+        if folder_icon:
+            folder["icon"] = folder_icon
+        catalog = [{
+            "kind": "item", "id": "options_view", "url_name": "options_view", "url": "/sys/options/",
+            "label": "Options", "icon": "bi-gear", "permissions": ["__dlux_authenticated__"],
+            "permissions_explicit": True, "group_key": "dlux", "group_label": "System", "group_icon": "bi-sliders",
+        }]
+        config = {"default_language": "en", "translations": {}, "sidebar": {"entries": [folder]}}
+        with patch("dlux.discovery.render.discover_sidebar_catalog", return_value=catalog), \
+                patch("dlux.utils.get_system_config", return_value=config):
+            return build_sidebar_navigation(lang_code="en", user=_StubUser(), sidebar_override=override)["entries"][0]
+
+    def test_a_folder_shows_the_icon_set_in_the_builder(self):
+        self.assertEqual(self._folder_navigation("bi-building")["icon"], "bi-building")
+
+    def test_a_folder_without_an_icon_takes_the_one_its_items_suggest(self):
+        self.assertEqual(self._folder_navigation(None)["icon"], "bi-sliders")
+
+    def test_a_personal_order_does_not_keep_old_icons_and_names(self):
+        saved = {"entries": [{
+            "kind": "group", "id": "admin-group", "label": "Old name", "icon": "bi-sliders",
+            "items": [{"kind": "item", "id": "options_view", "url_name": "options_view",
+                       "label": "Old", "icon": "bi-link"}],
+        }]}
+        folder = self._folder_navigation("bi-building", item_icon="bi-tools", override=saved)
+        self.assertEqual(folder["icon"], "bi-building")
+        self.assertNotEqual(folder["label"], "Old name")
+        self.assertEqual(folder["items"][0]["icon"], "bi-tools")
+
     @patch("dlux.discovery.render.discover_sidebar_catalog")
     @patch("dlux.utils.get_system_config")
     def test_build_sidebar_navigation_exact_match_wins_over_parent_prefix(self, mock_get_system_config, mock_discover_sidebar_catalog):

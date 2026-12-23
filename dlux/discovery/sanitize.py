@@ -87,7 +87,8 @@ def _sanitize_sidebar_entry(entry, allow_system_items=False, known_routes=None):
 
         cleaned_group = dict(entry)
         cleaned_group['label'] = _plain_text(cleaned_group.get('label') or 'Group')
-        cleaned_group['icon'] = _plain_text(cleaned_group.get('icon') or 'bi-folder2-open')
+        # No icon stays no icon: the sidebar then uses the one its items suggest.
+        cleaned_group['icon'] = _plain_text(cleaned_group.get('icon') or '')
         cleaned_group['items'] = items
         group_labels = _normalize_sidebar_labels(cleaned_group.get('labels'))
         if group_labels:
