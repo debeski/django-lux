@@ -1046,6 +1046,14 @@ class DatabaseResilienceSettingsTests(SimpleTestCase):
 class LockTimeoutTests(SimpleTestCase):
     """One locked table held every web thread for as long as the lock lasted."""
 
+    def setUp(self):
+        from dlux import db_outage
+
+        # Another test's lock timeout shortens the next waits in this process.
+        patched = mock.patch.object(db_outage, '_lock_timed_out_at', None)
+        patched.start()
+        self.addCleanup(patched.stop)
+
     def _statements(self, vendor='postgresql', options=None):
         from dlux import db_outage
 
@@ -1068,6 +1076,22 @@ class LockTimeoutTests(SimpleTestCase):
             self.assertEqual(self._statements()[0][1], ['10000ms'])
         self.assertEqual(self._statements(options={'options': '-c lock_timeout=3s'}), [])
         self.assertEqual(self._statements(vendor='sqlite'), [])
+
+    def test_after_one_wait_in_vain_the_next_ones_are_short(self):
+        from django.test import RequestFactory
+        from dlux import db_outage
+
+        request = RequestFactory().get('/vault/')
+        middleware = db_outage.DatabaseOutageMiddleware(lambda request: None)
+        with self.assertLogs('dlux.db', 'WARNING'):
+            middleware.process_exception(request, _too_many())
+            self.assertEqual(self._statements()[0][1], ['10000ms'], 'only a lock counts')
+            middleware.process_exception(request, _locked())
+            self.assertEqual(self._statements()[0][1], ['1000ms'])
+            with override_settings(DLUX_DB_LOCK_TIMEOUT=0.5):
+                self.assertEqual(self._statements()[0][1], ['500ms'], 'never longer than the setting')
+            db_outage._lock_timed_out_at -= 11
+            self.assertEqual(self._statements()[0][1], ['10000ms'], 'the full wait comes back')
 
     def test_the_middleware_turns_it_on(self):
         from django.db.backends.signals import connection_created

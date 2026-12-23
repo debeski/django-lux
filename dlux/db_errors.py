@@ -36,6 +36,11 @@ def _sqlstate(exc):
     return ""
 
 
+def is_lock_timeout(exc):
+    """Whether ``exc`` says another session held a lock for longer than ``lock_timeout``."""
+    return isinstance(exc, db_utils.Error) and _sqlstate(exc) == "55P03"
+
+
 def is_database_outage(exc):
     """Whether ``exc`` says the database is unavailable rather than the query wrong."""
     if not isinstance(exc, db_utils.Error):
