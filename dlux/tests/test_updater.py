@@ -2992,6 +2992,23 @@ class InlineFloorTests(SimpleTestCase):
                 assessment = assess_wheel(candidate, wheel, baked_version=baked)
                 self.assertTrue(assessment["compatible"], f"baked {baked} should clear the floor")
 
+    def test_this_release_needs_an_image_that_sends_a_nonce_only_policy(self):
+        """Projects generated before 1.17 may still allow inline scripts, which
+        dlux.W201 refuses: their update would fail in `migrate` and roll back."""
+        shipped = json.loads((Path(__file__).resolve().parents[1] / "release-manifest.json").read_text(encoding="utf-8"))
+        version = shipped["version"]
+        with tempfile.TemporaryDirectory() as temp_dir, \
+                mock.patch("dlux.updater.manifest._check_dependency_contract", return_value=[]), \
+                mock.patch("dlux.updater.manifest._check_dependencies", return_value=[]):
+            wheel = make_wheel(Path(temp_dir) / "candidate.whl", version=version, manifest=shipped)
+            candidate = ReleaseCandidate(version, wheel.name, "https://files.pythonhosted.org/a.whl", "a" * 64)
+            for baked in ("1.16.0", "1.16.6"):
+                blocked = assess_wheel(candidate, wheel, baked_version=baked)
+                self.assertFalse(blocked["compatible"], baked)
+                self.assertIn("needs the v1.17.0 project image", blocked["reason"])
+            for baked in ("1.17.0", "1.19.1"):
+                self.assertNotIn("project image;", assess_wheel(candidate, wheel, baked_version=baked)["reason"], baked)
+
     def test_inline_floor_fails_closed_when_image_version_is_unknown(self):
         with tempfile.TemporaryDirectory() as temp_dir, \
                 mock.patch("dlux.updater.manifest._check_dependency_contract", return_value=[]), \

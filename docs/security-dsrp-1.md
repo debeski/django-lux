@@ -206,6 +206,10 @@ A project that has to keep an extra script host (a CDN) lists it beside
 `SILENCED_SYSTEM_CHECKS = ["dlux.W201"]`. Injected script can still run on such a
 site, so remove that line once the dependency is gone.
 
+A project image with DjangoLux older than 1.17 may hold such a policy, so the Updates
+card does not offer it this release and asks for a new project image first
+([image floor](inline-updater.md#when-the-image-is-below-the-release-floor)).
+
 ## Inline Updater Boundary
 
 - Inline updates default off outside recognized generated Compose deployments.

@@ -235,4 +235,5 @@ allows `'unsafe-inline'` or `'unsafe-eval'` for scripts, so `manage.py check`,
 `migrate` and the deploy stop until the policy is `[SELF, NONCE]`, the one
 generated projects send. Move inline scripts and handlers as
 [Content Security Policy](security-dsrp-1.md#content-security-policy) describes; a
-project that cannot do that yet silences the check there.
+project that cannot do that yet silences the check there. A server whose project image
+has DjangoLux older than 1.17 is not offered the release until it runs a newer image.
