@@ -1,7 +1,9 @@
 """dlux.cache_sessions keeps a copy of every session, so losing the cache signs nobody out."""
 
 import datetime
+from contextlib import contextmanager
 from datetime import timedelta
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 from asgiref.sync import async_to_sync
@@ -77,7 +79,7 @@ class StoreTests(TestCase):
             open_elsewhere.save()
         cache.clear()
         self.assertEqual(SessionStore(key).load(), {})
-        self.assertFalse(Session.objects.filter(session_key=key).exists())
+        self.assertEqual(Session.objects.get(session_key=key).session_data, cache_sessions.ENDED)
 
     def test_a_session_ended_while_its_row_is_read_is_not_put_back(self):
         key = self.saved()
@@ -151,9 +153,40 @@ class StoreTests(TestCase):
         store = SessionStore(key)
         store.cycle_key()
         self.assertNotEqual(store.session_key, key)
-        self.assertEqual(list(Session.objects.values_list("session_key", flat=True)), [store.session_key])
+        live = Session.objects.exclude(session_data=cache_sessions.ENDED)
+        self.assertEqual(list(live.values_list("session_key", flat=True)), [store.session_key])
         store.flush()
-        self.assertFalse(Session.objects.exists())
+        self.assertFalse(live.exists())
+
+    def restart_redis_with(self, *snapshot, run_id="run-2"):
+        """Redis is back from a crash, holding the sessions of its last snapshot."""
+        for key, data in snapshot:
+            cache.set(SessionStore.cache_key_prefix + key, data)
+        with mock.patch.object(cache_sessions, "_session_cache_run_id", return_value=run_id):
+            return cache_sessions.end_again_after_restart()
+
+    def test_a_snapshot_does_not_bring_an_ended_session_back(self):
+        ended, kept = self.saved(), self.saved(who="sara")
+        SessionStore(ended).delete()
+        with mock.patch.object(cache_sessions, "_cache_run_id", "run-1"):
+            self.assertEqual(self.restart_redis_with((ended, {"who": "ali"}), (kept, {"who": "sara"})), 1)
+            self.assertEqual(SessionStore(ended).load(), {})
+            self.assertEqual(SessionStore(kept)["who"], "sara")
+            with self.assertNumQueries(0):
+                self.assertEqual(self.restart_redis_with(), 0)
+
+    def test_a_session_from_a_snapshot_cannot_be_saved_again(self):
+        key = self.saved()
+        SessionStore(key).delete()
+        cache.set(SessionStore.cache_key_prefix + key, {"who": "ali"})
+        store = SessionStore(key)
+        store["n"] = 1
+        with self.assertRaises(UpdateError):
+            store.save()
+
+    def test_another_cache_has_no_restart_to_look_for(self):
+        self.assertEqual(cache_sessions._session_cache_run_id(), "")
+        self.assertEqual(cache_sessions.end_again_after_restart(), 0)
 
     def test_the_async_side_does_the_same(self):
         async def run():
@@ -201,6 +234,34 @@ class EarlierReleaseTests(TestCase):
         for source in ("1.19.0b1", "1.19.0", "1.20.1"):
             self.assertEqual(cache_sessions.forget_rows_from_before(source), 0)
         self.assertTrue(Session.objects.filter(session_key=key).exists())
+
+    @override_settings(SESSION_ENGINE=ENGINE)
+    def test_coming_back_by_any_route_clears_them(self):
+        """An update run on the host leaves no run row: the recorded version tells."""
+        from django.core.management import call_command
+
+        from dlux.models.updater import DluxUpdateState
+        from dlux.updater.service import UpdateService
+
+        DluxUpdateState.load()
+        with self.temporary_store() as store:
+            for back in (lambda: call_command("migrate", verbosity=0), UpdateService(store=store).reconcile):
+                key = self.signed_out_on_the_earlier_release()
+                DluxUpdateState.objects.update(active_version="1.18.10", baked_version="1.18.10")
+                back()
+                self.assertEqual(SessionStore(key).load(), {})
+            for recorded in ("1.19.0b4", "", "not a version"):
+                key = self.signed_out_on_the_earlier_release()
+                DluxUpdateState.objects.update(active_version=recorded)
+                self.assertEqual(cache_sessions.forget_rows_after_rollback(), 0)
+                self.assertEqual(SessionStore(key)["who"], "ali")
+
+    @contextmanager
+    def temporary_store(self):
+        from dlux.updater.runtime import RuntimeStore
+
+        with TemporaryDirectory() as folder:
+            yield RuntimeStore(folder).ensure()
 
     @override_settings(SESSION_ENGINE="django.contrib.sessions.backends.db")
     def test_database_sessions_are_never_cleared(self):
@@ -266,7 +327,7 @@ class SignedInTests(TestCase):
         here, _ = self.sign_in()
         there, key = self.sign_in()
         here.post(reverse("revoke_profile_session", args=[key]), {"current_password": "pw-123456-x"})
-        self.assertFalse(Session.objects.filter(session_key=key).exists())
+        self.assertEqual(Session.objects.get(session_key=key).session_data, cache_sessions.ENDED)
         cache.clear()
         self.assertEqual(there.get(self.url).status_code, 302)
         self.assertEqual(here.get(self.url).status_code, 200)

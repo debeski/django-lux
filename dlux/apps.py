@@ -41,6 +41,23 @@ def _scrub_logged_settings_secrets(sender, using='default', verbosity=1, **kwarg
             f"  Masked the secrets in {changed} older System Settings log entries.\n")
 
 
+def _forget_rolled_back_sessions(sender, using, **kwargs):
+    """After `migrate`, which runs before the site starts: see ``forget_rows_after_rollback``."""
+    import logging
+    from django.apps import apps
+    from django.db import connections
+    from dlux.cache_sessions import engine_in_use, forget_rows_after_rollback
+
+    if not engine_in_use():
+        return
+    try:
+        tables = connections[using].introspection.table_names()
+        if {'django_session', apps.get_model('dlux', 'DluxUpdateState')._meta.db_table} <= set(tables):
+            forget_rows_after_rollback(using)
+    except Exception:
+        logging.getLogger('dlux').warning("Could not clear the session rows of an earlier release.", exc_info=True)
+
+
 class DluxConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'dlux'
@@ -80,6 +97,7 @@ class DluxConfig(AppConfig):
         post_save.connect(settings_saved, sender='dlux.SystemSettings', dispatch_uid='dlux.ocr.settings_saved', weak=False)
         from django.db.models.signals import post_migrate
         post_migrate.connect(_scrub_logged_settings_secrets, sender=self, dispatch_uid='dlux.scrub_logged_settings_secrets')
+        post_migrate.connect(_forget_rolled_back_sessions, sender=self, dispatch_uid='dlux.forget_rolled_back_sessions')
         # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files.
         import dlux.taskrunner.checks  # noqa: F401
         import dlux.security_checks  # noqa: F401

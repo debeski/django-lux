@@ -142,6 +142,15 @@ def dlux_update_check():
     queue_daily_check_if_due()
 
 
+def _end_sessions_a_restart_brought_back():
+    from .cache_sessions import end_again_after_restart
+
+    try:
+        end_again_after_restart()
+    except Exception:
+        logger.warning("Could not check the session cache after a restart; retrying next tick.", exc_info=True)
+
+
 @task(name="dlux.tasks.dlux_state_tick")
 def dlux_state_tick():
     """One iteration of the DjangoLux write-side loop.
@@ -166,6 +175,7 @@ def dlux_state_tick():
     if not cache.add("dlux.state_tick.lock", "1", 120):
         return
     try:
+        _end_sessions_a_restart_brought_back()
         from .updater import UpdaterError
         from .updater.agent_bridge import (
             consume_agent_requests, publish_agent_results, publish_agent_snapshot,
@@ -206,6 +216,7 @@ def dlux_state_tick():
             reconcile_secrets_key(service)
         except (UpdaterError, OSError):
             pass
+        service.recover_lost_operation()
         consume_agent_requests(service)
         # After the agent's requests, so an update it asks for is not refused
         # because this check got in first.

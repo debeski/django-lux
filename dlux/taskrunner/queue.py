@@ -210,25 +210,36 @@ def live_dlux_workers(now=None):
     )
 
 
-def recover_lost_runs(*, resolve, now=None, exclude_worker=None):
+def recover_lost_runs(*, resolve, now=None, exclude_worker=None, dropped_by=None, executing=(), claimed_before=None):
     """Settle RUNNING rows whose worker is gone. Returns ``(requeued, failed)``.
 
     Schedule rows always go back to READY (due now). A run of a task declared
     ``requeue_lost`` goes back to READY up to ``max_recoveries`` times: Celery's
     ``acks_late``. Anything else is FAILED, the way an acknowledged Celery
     message is simply gone when its worker dies.
+
+    With ``dropped_by`` it settles that live worker's own rows instead: the ones
+    claimed before ``claimed_before`` whose claim is not in ``executing``.
     """
     DluxTaskRun, _ = _models()
     config = runner_config()
     now = now or timezone.now()
-    alive = set(live_dlux_workers(now).values_list("id", flat=True))
-    if exclude_worker:
-        alive.add(exclude_worker)
+    running = DluxTaskRun.objects.filter(status=RUNNING)
+    if dropped_by:
+        lost = running.filter(worker_id=dropped_by, last_attempted_at__lt=claimed_before or now)
+        lost = lost.exclude(claim_token__in=list(executing))
+        why = "The outcome of this task could not be recorded."
+    else:
+        alive = set(live_dlux_workers(now).values_list("id", flat=True))
+        if exclude_worker:
+            alive.add(exclude_worker)
+        lost = running.exclude(worker_id__in=alive)
+        why = ""
     requeued = failed = 0
-    for run in DluxTaskRun.objects.filter(status=RUNNING).exclude(worker_id__in=alive):
+    for run in lost:
         entry = error_entry(
             exception_class_path=WORKER_LOST,
-            message=f"Worker {run.worker_id or '?'} stopped sending heartbeats while this task was running.",
+            message=why or f"Worker {run.worker_id or '?'} stopped sending heartbeats while this task was running.",
         )
         errors = _with_error(run.errors, entry)
         definition = resolve(run.task_name)

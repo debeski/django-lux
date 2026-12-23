@@ -76,6 +76,9 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "rolled_back"})
 WORKER_REPORT_MIN_INTERVAL = 60
 WORKER_REPORT_STALE_AFTER = 600
 SECRETS_KEY_FILENAME = "secrets-key.json"
+INTERRUPTED_BACKUP = (
+    "The worker stopped while this update was being prepared, before anything was changed. Start the update again."
+)
 _SECRET_KEY_PATTERN = r"[A-Za-z0-9_.-]*(?:password|secret|token|authorization|dlux_key)[A-Za-z0-9_.-]*"
 _SECRET_VALUE_PATTERN = r'''(?:(?:bearer|basic)\s+\S+|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s,;]+)'''
 SECRET_RE = re.compile(
@@ -1398,6 +1401,7 @@ class UpdateService:
     def reconcile(self):
         State = _state_model()
         state = State.load()
+        self._forget_rows_after_rollback()
         changed = []
         restoration_succeeded = False
         baked_version = get_baked_version()
@@ -1780,6 +1784,7 @@ class UpdateService:
         if run.status == Run.STATUS_QUEUED:
             return None
 
+        preparing = run.status in (run.STATUS_DOWNLOADING, run.STATUS_BACKING_UP)
         report = {**(run.report or {}), "interrupted": True}
         run.report = report
         run.append_log(_log_line(
@@ -1822,8 +1827,46 @@ class UpdateService:
             if pointer_switched and run.action == run.ACTION_APPLY
             else run.STATUS_FAILED
         )
-        self._complete(run, status=status, report=report)
+        error = INTERRUPTED_BACKUP if preparing and status == run.STATUS_FAILED else ""
+        self._complete(run, status=status, report=report, error=error)
         return run
+
+    def recover_lost_operation(self):
+        """End an update whose worker died while it was still this side's work.
+
+        Called at the start of a state tick. An update is prepared inside one tick
+        and ticks never overlap, so one still being prepared here has nobody left.
+        """
+        from . import package_request
+        from .image_update import active_image_update, read_composer_ack, requested_token
+
+        Run = _run_model()
+        run = Run.objects.filter(
+            token=_state_model().load().active_run_token,
+            is_active=True,
+            action__in=(Run.ACTION_APPLY, Run.ACTION_ROLLBACK),
+        ).exclude(status__in=(Run.STATUS_QUEUED, Run.STATUS_APPLYING)).first()
+        if run is not None:
+            handed_off = run.token in (
+                package_request.pending_token(self.store),
+                str(package_request.read_ack(self.store).get("token") or ""),
+            )
+            if handed_off:
+                self._transition(run, run.STATUS_APPLYING)
+            else:
+                self.recover_interrupted_run()
+        row = active_image_update()
+        if row is not None and row.status == row.STATUS_BACKING_UP:
+            if row.token in (requested_token(self.store), str(read_composer_ack(self.store).get("token") or "")):
+                row.status = row.STATUS_AWAITING_RECREATE
+                row.handoff_at = timezone.now()
+                row.save(update_fields=["status", "handoff_at"])
+                return
+            try:
+                self.store.set_maintenance(False)
+            except Exception:
+                logger.warning("Could not clear maintenance after an interrupted update.", exc_info=True)
+            self._fail_image_update(row, UpdaterError(INTERRUPTED_BACKUP))
 
     def _restore_interrupted_source(self, state, run):
         source_version = str(run.source_version or "").strip()
@@ -1957,6 +2000,15 @@ class UpdateService:
         if run.action == run.ACTION_APPLY and status == run.STATUS_COMPLETED:
             self._forget_old_session_rows(run.source_version)
             self._notify_admins_app_updated(run)
+
+    def _forget_rows_after_rollback(self):
+        from ..cache_sessions import forget_rows_after_rollback
+
+        try:
+            with transaction.atomic():
+                forget_rows_after_rollback()
+        except Exception:
+            logger.warning("Could not clear the session rows of an earlier release.", exc_info=True)
 
     def _forget_old_session_rows(self, source_version):
         from ..cache_sessions import forget_rows_from_before
@@ -2267,6 +2319,8 @@ class UpdateService:
             # Completion checks the active release against this.
             run.target_version = target
             run.save(update_fields=["target_version"])
+        if not type(run).objects.filter(pk=run.pk, is_active=True).exists():
+            raise UpdaterError("This update was ended while its backup was still running.")
         # No operation_id: `control_operation_id` belongs to DluxImageUpdate, the
         # row the agent bridge creates for a control-plane `dlux.image_update`.
         # A package run is always local — the bridge accepts no package action —
