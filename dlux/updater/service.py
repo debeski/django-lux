@@ -937,6 +937,14 @@ CHECK_NO_ANSWER = (
 )
 
 
+#: ``last_check_error`` while Composer has published no report at all; worded like the one above.
+CHECK_NO_REPORT = (
+    "Composer has not reported DjangoLux availability yet. Inline updates "
+    "require Composer running as a service in this deployment; run "
+    "'./start.sh check' on the server to verify it is installed and wired."
+)
+
+
 def _moment(text):
     """An ISO timestamp as an aware datetime, or ``None``."""
     try:
@@ -954,8 +962,9 @@ def _check_error_state(state):
     is not shown at all, and the worker re-checks (``queue_daily_check_if_due``).
     """
     error = state.last_check_error or ""
-    if error == CHECK_NO_ANSWER:
-        return {"last_check_error": error, "last_check_error_code": "no_answer", "last_check_error_params": {}}
+    plain = {CHECK_NO_ANSWER: "no_answer", CHECK_NO_REPORT: "no_report"}.get(error)
+    if plain:
+        return {"last_check_error": error, "last_check_error_code": plain, "last_check_error_params": {}}
     floor = composer_floor_error(error)
     if not floor:
         return {"last_check_error": error, "last_check_error_code": "", "last_check_error_params": {}}
@@ -974,6 +983,31 @@ def _check_error_state(state):
             "running": resident or floor["running"],
         },
     }
+
+
+def held_releases(state, store=None):
+    """Releases newer than the running one that Composer holds back here, newest first.
+
+    An update to one was undone on this deployment, so Composer leaves it out of
+    what it offers. Without this the card would call the older one up to date.
+    """
+    from . import package_request
+
+    store = store or RuntimeStore(getattr(settings, "DLUX_UPDATE_RUNTIME_ROOT", "/opt/dlux-runtime"))
+    listed = package_request.read_availability(store).get("quarantined")
+    current = state.active_version or state.baked_version
+    held = []
+    for version in listed if isinstance(listed, list) else []:
+        version = str(version)
+        if len(version) > 64 or not UpdateService._version_is_newer(version, current):
+            continue
+        try:
+            reason = (store.failed / version / "quarantine-reason.txt").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            # Composer's record may be readable by its own user only.
+            reason = ""
+        held.append({"version": version, "reason": " ".join(reason.split())[:300]})
+    return sorted(held, key=lambda entry: Version(entry["version"]), reverse=True)
 
 
 def serialize_state(state):
@@ -1007,6 +1041,7 @@ def serialize_state(state):
         "active_run_token": state.active_run_token,
         "skipped_versions": list(state.skipped_versions or []),
         "skipped_releases": skipped_releases(state),
+        "held_releases": held_releases(state),
         **channel_status(state),
         "check_interval_minutes": state.check_interval_minutes,
         "check_interval_choices": list(check_policy.INTERVAL_CHOICES_MINUTES),
@@ -1061,6 +1096,7 @@ def get_ui_state():
             "active_run_token": "",
             "skipped_versions": [],
             "skipped_releases": {},
+            "held_releases": [],
             "worker_seen_at": None,
             "worker_stale": False,
             "update_channel": channel.STABLE,
@@ -1129,6 +1165,13 @@ def set_version_skipped(version, skipped=True):
     version = str(version or "").strip()
     if not version:
         return get_ui_state()
+    if skipped:
+        try:
+            valid = len(version) <= 64 and bool(Version(version))
+        except ValueError:
+            valid = False
+        if not valid:
+            raise UpdaterError("That is not a version number.")
     state = _state_model().load()
     skipped_list = list(state.skipped_versions or [])
     kept = dict(state.skipped_releases) if isinstance(state.skipped_releases, dict) else {}
@@ -1656,7 +1699,7 @@ class UpdateService:
     def _version_is_newer(candidate, current):
         try:
             return Version(str(candidate)) > Version(str(current))
-        except InvalidVersion:
+        except ValueError:  # also a number too long for Python to read
             return False
 
     def _reset_to_baked_image(self, state, baked_version, generation, reason, changed):
@@ -2162,11 +2205,7 @@ class UpdateService:
 
         if not report:
             state.last_checked_at = timezone.now()
-            state.last_check_error = (
-                "Composer has not reported DjangoLux availability yet. Inline updates "
-                "require Composer running as a service in this deployment; run "
-                "'./start.sh check' on the server to verify it is installed and wired."
-            )
+            state.last_check_error = CHECK_NO_REPORT
             state.latest_compatible = False
             state.save()
             run.append_log(state.last_check_error)

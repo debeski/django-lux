@@ -62,6 +62,7 @@
         const policyNote = root.querySelector('[data-dlux-update-policy-note]');
         const degradedNote = root.querySelector('[data-dlux-update-degraded]');
         const degradedReason = root.querySelector('[data-dlux-update-degraded-reason]');
+        const heldNote = root.querySelector('[data-dlux-update-held]');
         // What the installed release said about itself. Its own control, because
         // the review modal is about the release you have NOT installed yet.
         const notesButton = root.querySelector('[data-dlux-release-notes]');
@@ -272,6 +273,9 @@
             const params = state.last_check_error_params || {};
             if (state.last_check_error_code === 'no_answer') {
                 return root.dataset.labelCheckNoAnswer || state.last_check_error;
+            }
+            if (state.last_check_error_code === 'no_report') {
+                return root.dataset.labelCheckNoReport || state.last_check_error;
             }
             const template = root.dataset.labelComposerFloorError || '';
             if (state.last_check_error_code !== 'composer_floor' || !template) return state.last_check_error;
@@ -732,10 +736,23 @@
             if (degradedNote) degradedNote.hidden = !state.degraded;
         }
 
+        // The reason is Composer's own text in English, so each value is isolated
+        // from the direction of the sentence around it.
+        function renderHeld() {
+            if (!heldNote) return;
+            const template = root.dataset.labelHeld || '';
+            const isolate = (value) => `\u2068${value}\u2069`;
+            heldNote.textContent = (state.held_releases || []).map((entry) => template
+                .split('{version}').join(isolate(entry.version))
+                .split('{reason}').join(isolate(entry.reason || root.dataset.labelHeldNoReason || '—'))).join(' ');
+            heldNote.hidden = !heldNote.textContent;
+        }
+
         function render(nextState, run) {
             state = nextState || state;
             if (!state) return;
             renderDegraded();
+            renderHeld();
             renderSkipped(state.skipped_versions);
             renderChannel();
             renderInterval();

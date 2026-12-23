@@ -203,6 +203,34 @@ class ManualCheckRequestTests(TestCase):
         run.refresh_from_db()
         return get_ui_state()
 
+    def test_a_missing_report_is_told_by_code(self):
+        availability_path(self.store).unlink(missing_ok=True)
+        self.assertEqual(self._time_out(self._queue())["last_check_error_code"], "no_report")
+
+    def test_a_release_composer_holds_back_is_named_with_its_reason(self):
+        record = self.store.failed / "99.0.0"
+        record.mkdir(parents=True)
+        (record / "quarantine-reason.txt").write_text("the migration step\nstopped\n", encoding="utf-8")
+        self._report(quarantined=["0.0.1", "98.0.0", "99.0.0", "not a version", "9" * 5000, None])
+        with override_settings(DLUX_UPDATE_RUNTIME_ROOT=self._tmp.name):
+            self.assertEqual(get_ui_state()["held_releases"], [
+                {"version": "99.0.0", "reason": "the migration step stopped"}, {"version": "98.0.0", "reason": ""},
+            ])
+            self._report()
+            self.assertEqual(get_ui_state()["held_releases"], [])
+
+    def test_only_a_version_can_be_skipped(self):
+        from dlux.updater.service import set_version_skipped
+
+        for text in ("9" * 5000, "soon", "<b>1</b>"):
+            with self.assertRaises(UpdaterError):
+                set_version_skipped(text)
+        self.assertEqual(DluxUpdateState.load().skipped_versions, [])
+        self.assertEqual(set_version_skipped("99.0.0")["skipped_versions"], ["99.0.0"])
+        # What an earlier release let in can still be taken out.
+        DluxUpdateState.objects.update(skipped_versions=["soon"])
+        self.assertEqual(set_version_skipped("soon", skipped=False)["skipped_versions"], [])
+
     def test_an_offer_in_the_last_report_stands_when_composer_does_not_answer(self):
         run = self._queue()
         ui = self._time_out(run)

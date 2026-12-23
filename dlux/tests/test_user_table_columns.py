@@ -250,3 +250,20 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         self.assertIn('data-hide="Hide column"', html)
         self.assertNotIn('data-personal-column-inspector', html)
         self.assertNotIn('data-select=', html)
+
+
+class DateCellTests(TestCase):
+    def test_date_cells_carry_the_class_that_keeps_them_on_one_line(self):
+        import django_tables2 as tables
+
+        class Plain(tables.Table):
+            day = tables.DateColumn()
+            moment = tables.DateTimeColumn()
+            name = tables.Column()
+
+        row = Plain([{'day': None, 'moment': None, 'name': 'x'}]).rows[0]
+        marked = {
+            column.name: 'dlux-date-cell' in (column.attrs['td'].get('class') or '') for column, _ in row.items()
+        }
+        self.assertEqual({name: marked[name] for name in ('day', 'moment', 'name')},
+                         {'day': True, 'moment': True, 'name': False})
