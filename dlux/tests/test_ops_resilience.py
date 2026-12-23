@@ -1003,6 +1003,26 @@ class WorkerHealthcheckTests(SimpleTestCase):
                 call_command('dlux_worker', '--check', stdout=StringIO())
         self.assertIn('database does not answer', str(caught.exception))
 
+    def test_healthcheck_leaves_out_the_system_checks_and_the_start_keeps_them(self):
+        from django.core.management.base import SystemCheckError
+
+        from dlux.management.commands.dlux_worker import Command
+
+        def run(*argv):
+            command = Command(stdout=StringIO(), stderr=StringIO())
+            with mock.patch.object(Command, 'check', side_effect=SystemCheckError('checks ran')) as check, \
+                    mock.patch.object(Command, 'handle', return_value=None) as handle:
+                options = vars(command.create_parser('manage.py', 'dlux_worker').parse_args(list(argv)))
+                options.pop('args', None)
+                try:
+                    command.execute(**options)
+                except SystemCheckError:
+                    pass
+            return check.called, handle.called
+
+        self.assertEqual(run('--check'), (False, True))
+        self.assertEqual(run('--check', '--skip-checks'), (False, True))
+        self.assertEqual(run(), (True, False))
 
 class DatabaseResilienceSettingsTests(SimpleTestCase):
     """R2-045: no connect_timeout or keepalives, and no database outage middleware."""

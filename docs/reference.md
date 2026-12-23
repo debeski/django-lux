@@ -155,7 +155,7 @@ Generated app scaffold baseline:
 | --- | --- |
 | `python manage.py dlux_worker [--threads N] [--queue NAME] [--no-schedule]` | Run the DjangoLux task worker (the `worker` service of a generated stack). It runs queued tasks in a thread pool plus `DLUX_TASK_SCHEDULE`, sends a heartbeat, recovers runs lost with a dead worker and prunes finished runs. On SIGTERM it exits after running tasks finish. See [Task Runner](task-runner.md). |
 | `python manage.py dlux_worker --burst` | Run what is due now in this process, then exit. |
-| `python manage.py dlux_worker --check` | Exit 0 when a worker on this host has a fresh heartbeat (container healthcheck). |
+| `python manage.py dlux_worker --check` | Exit 0 when a worker on this host has a fresh heartbeat (container healthcheck). Runs without Django's system checks. |
 
 ### Migrating from microsys
 
