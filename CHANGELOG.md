@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.2b1
+
+- **Saved Menus Leave Out Downloads And Data**: a sidebar or Nav Bar saved before 1.19 kept its links to downloads, JSON and pieces of pages (`file`, `part`), although the builders no longer offer them. A saved or imported menu now leaves them out too, unless the view sets `dlux_include`. An entry discovery is not sure about stays. **If a menu links to a download on purpose, set `dlux_include = True` on that view.** Nothing is removed from the stored settings.
+- **Not Shown In The Sidebar Builder**: a chosen entry the sidebar does not draw (no page behind it, or its route is gone) carries a **Not shown** mark, so it can be found and removed.
+- **Page Filled By Hand Beside Data**: a view that answers `HttpResponse(render_to_string(…))` with a whole page and JSON or a file in another case was taken for no page at all. It is now an uncertain entry.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.1
 
 - **Stable 1.19.1**: Promote the published and accepted 1.19.1b1: the health check of the `worker` service no longer runs Django's system checks, so a working `worker` shows as healthy on a small server.

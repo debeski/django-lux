@@ -1306,6 +1306,8 @@ STRINGS = {
     'sidebar_home_use_default': 'استخدم رابط زر الرئيسية الافتراضي في الشريط العلوي',
     'sidebar_no_available': 'لا توجد عناصر متاحة تطابق البحث أو الاختيار الحالي.',
     'sidebar_no_selected': 'لم يتم اختيار أي عناصر بعد.',
+    'sidebar_not_shown': 'لا يظهر',
+    'sidebar_not_shown_help': 'لا يعرض الشريط الجانبي هذا العنصر: عنوانه ليس صفحة، أو لم يعد موجودًا. يمكنك إزالته.',
     'sidebar_show_system_items': 'إظهار عناصر النظام',
     'sidebar_show_form_pages': 'إظهار صفحات الإضافة',
     'sidebar_show_unsure': 'إظهار العناصر غير المؤكدة',

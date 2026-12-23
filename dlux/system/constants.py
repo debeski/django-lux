@@ -27,6 +27,8 @@ ROUTE_ACTION_PART = 'part'          # opens as JSON or a piece of a page (discov
 
 # Never a menu entry, in a saved menu either: the address shows an error or raw JSON.
 ROUTE_ACTIONS_WITHOUT_A_PAGE = frozenset({ROUTE_ACTION_SUBMIT, ROUTE_ACTION_DIALOG})
+# Left out of a saved menu too, unless the view's `dlux_include` asks for them.
+ROUTE_ACTIONS_LEFT_OUT = frozenset({ROUTE_ACTION_FILE, ROUTE_ACTION_PART})
 
 ROUTE_FORM_TOKENS = frozenset({'add', 'create'})
 ROUTE_EDIT_TOKENS = frozenset({'edit', 'update'})
