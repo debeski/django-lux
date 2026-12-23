@@ -353,15 +353,21 @@ above), and a rollback loses nothing:
 - `relock` needs a `DLUX_KEY` of at least 32 characters that differs from
   `DJANGO_SECRET_KEY`, and an application image built with DjangoLux 1.19 or later:
   the mail relay runs the image's DjangoLux.
+- `relock` also needs a running worker, which tells Composer to refuse a rollback these
+  secrets would not survive. Both commands wait until it has.
 - Both commands change everything or nothing. A secret no key opens is named and left
   as it is. If it was saved under a key the deployment no longer has, add `--old-key`:
   the command asks for that key, uses it once and stores it nowhere.
+- While `DLUX_KEY` is missing or is not the one that locks the secrets, both commands
+  stop and change nothing. `--leave-unreadable` goes on without the secrets that key
+  locks; enter them again afterwards.
 - Backups are files and are not rewritten. One made before `relock` still needs the
   `SECRET_KEY` of that time, so take a new backup before changing that key. The restore
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
-- The doctor (`security.dlux_key`) reports a missing, changed or short key.
+- The doctor (`security.dlux_key`) reports a missing, changed or short key, and stored
+  secrets no key here opens.
 
 Project code that stores a secret with `encrypt_email_secret()` or
 `encrypt_totp_secret()` names the column once, in its `AppConfig.ready()`, so that both

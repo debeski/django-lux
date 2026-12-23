@@ -1230,6 +1230,12 @@ def _check_dlux_key(ctx):
             f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} still set; DLUX_KEY replaces it.',
             'Remove it once "manage.py dlux_key" lists no secret on an earlier key. Read until DjangoLux 1.21.0.',
         )
+    if recorded and (lost := sealing.inventory()['unreadable']):
+        return fail(
+            f'{len(lost)} stored secret(s) open with no key here: {", ".join(sorted(set(lost)))}.',
+            'Run "./start.sh run -m web dlux_key relock --old-key" and type the DLUX_KEY they were saved with, or '
+            'enter them again.',
+        )
     if not recorded:
         return ok('DLUX_KEY is set. Stored secrets keep the earlier key until "manage.py dlux_key relock" runs.')
     return ok('DLUX_KEY locks the stored secrets.')

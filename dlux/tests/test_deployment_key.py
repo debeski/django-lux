@@ -14,6 +14,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from dlux import doctor, sealing
 from dlux.models import SystemSettings
 from dlux.models.updater import DluxUpdateRun, DluxUpdateState
+from dlux.updater.runtime import RuntimeStore
+from dlux.updater.service import reconcile_secrets_key
 
 KEY = "deployment-key-" + "k" * 40
 OTHER = "another-deployment-key-" + "o" * 40
@@ -34,9 +36,12 @@ class KeyCase(TestCase):
         patched = environment(DLUX_KEY=KEY)
         patched.start()
         self.addCleanup(patched.stop)
-        for baked in (mock.patch("dlux.management.commands.dlux_key.get_baked_version", return_value="1.19.0"),):
-            baked.start()
-            self.addCleanup(baked.stop)
+        command = "dlux.management.commands.dlux_key."
+        for around in (mock.patch(command + "get_baked_version", return_value="1.19.0"),
+                       mock.patch(command + "worker_alive", return_value=True),
+                       mock.patch(command + "PUBLISH_WAIT", 0)):
+            around.start()
+            self.addCleanup(around.stop)
 
     def run_command(self, *args, **options):
         out = io.StringIO()
@@ -179,6 +184,34 @@ class MoveTests(KeyCase):
             self.assertNotIn(old, output)
             self.assertEqual(self.values(), self.EXPECTED)
 
+    def test_nothing_moves_while_the_key_that_locks_them_is_missing(self):
+        self.run_command("relock")
+        for action, env in (("revert", {}), ("revert", {"DLUX_KEY": OTHER}), ("relock", {"DLUX_KEY": OTHER})):
+            with self.subTest(action=action, env=env), environment(**env):
+                with self.assertRaisesRegex(CommandError, "No key here opens: .*mail password.*Nothing was changed"):
+                    self.run_command(action)
+                self.assertTrue(sealing.rollback_blocked("1.18.10"))
+            self.assertEqual(sealing.recorded_key(), sealing.fingerprint(KEY))
+            self.assertEqual(self.values(), self.EXPECTED)
+        with environment(DLUX_KEY=OTHER):
+            with mock.patch("sys.stdin", io.StringIO(KEY + "\n")):
+                self.run_command("relock", "--old-key")
+            self.assertEqual(self.values(), self.EXPECTED)
+
+    def test_the_secrets_can_be_left_behind_on_purpose(self):
+        self.run_command("relock")
+        with environment():
+            self.assertIn("No key opens", self.run_command("revert", "--leave-unreadable"))
+        self.assertEqual(sealing.recorded_key(), "")
+
+    def test_the_doctor_counts_secrets_no_key_opens(self):
+        self.run_command("relock")
+        with environment(DLUX_KEY=OTHER):
+            self.run_command("relock", "--leave-unreadable")
+            finding = doctor._check_dlux_key(mock.Mock(db_available=True))
+        self.assertEqual(finding.status, doctor.ERROR)
+        self.assertIn("6 stored secret(s)", finding.detail)
+
     def test_a_failure_half_way_changes_nothing(self):
         before = SystemSettings.objects.get(pk=1).email_config["encrypted_password"]
         with mock.patch("dlux.sealing._column_secrets", side_effect=RuntimeError("stop")), self.assertRaises(RuntimeError):
@@ -232,6 +265,47 @@ class RefusalTests(KeyCase):
         self.assertNotIn(KEY, sealing.recorded_key())
 
 
+class PublishTests(KeyCase):
+    """Composer refuses a rollback by a file only the worker writes."""
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = RuntimeStore(folder.name).ensure()
+        settings = override_settings(DLUX_UPDATE_RUNTIME_ROOT=folder.name)
+        settings.enable()
+        self.addCleanup(settings.disable)
+
+    def with_worker(self, alive, publish=lambda _seconds: None):
+        return (mock.patch("dlux.management.commands.dlux_key.worker_alive", return_value=alive),
+                mock.patch("dlux.management.commands.dlux_key.time.sleep", side_effect=publish))
+
+    def test_a_relock_needs_the_worker(self):
+        alive, sleep = self.with_worker(False)
+        with alive, sleep, self.assertRaisesRegex(CommandError, "worker is not running.*Nothing was changed"):
+            self.run_command("relock")
+        self.assertEqual(sealing.recorded_key(), "")
+
+    def test_the_command_waits_until_composer_knows(self):
+        from types import SimpleNamespace
+
+        def publish(_seconds):
+            reconcile_secrets_key(SimpleNamespace(store=self.store))
+
+        alive, sleep = self.with_worker(True, publish)
+        with alive, sleep as slept, mock.patch("dlux.management.commands.dlux_key.PUBLISH_WAIT", 30):
+            self.assertNotIn("has not noted", self.run_command("relock"))
+            self.assertEqual(slept.call_count, 1)
+            self.assertIn("A rollback is allowed again.", self.run_command("revert"))
+
+    def test_a_worker_that_does_not_answer_is_said(self):
+        alive, sleep = self.with_worker(True)
+        with alive, sleep:
+            self.assertIn("has not noted this yet", self.run_command("relock"))
+            self.assertIn("when the worker is running", self.run_command("revert"))
+
+
 @override_settings(DLUX_INLINE_UPDATES_ENABLED=True)
 class RollbackTests(KeyCase):
     def setUp(self):
@@ -269,8 +343,6 @@ class RollbackTests(KeyCase):
         self.assertEqual(self.queue().target_version, "1.19.0")
 
     def test_the_worker_tells_composer(self):
-        from dlux.updater.runtime import RuntimeStore
-        from dlux.updater.service import reconcile_secrets_key
 
         service = mock.Mock(store=RuntimeStore(self._tmp.name).ensure())
         path = Path(self._tmp.name) / "state" / "secrets-key.json"
