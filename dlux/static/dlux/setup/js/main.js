@@ -776,6 +776,8 @@
         const fallbackCatalogData = builder.querySelector('.dlux-sidebar-catalog-fallback-data');
         const configData = builder.querySelector('.dlux-sidebar-config-data');
         const languages = parseJson(builder.querySelector('.dlux-sidebar-languages-data')?.value || '{}', {});
+        // Saved entries the sidebar leaves out: no page behind them, or no route any more.
+        const undrawn = new Set(parseJson(builder.querySelector('.dlux-sidebar-undrawn-data')?.value || '[]', []));
         const currentLang = String((window.USER_PREFS && window.USER_PREFS._lang) || document.documentElement.getAttribute('lang') || 'en').toLowerCase();
         const catalog = normalizeCatalog(parseJson(catalogData ? catalogData.value : '[]', []));
         const fallbackCatalog = normalizeCatalog(parseJson(fallbackCatalogData ? fallbackCatalogData.value : '[]', []));
@@ -1034,8 +1036,18 @@
                         <i class="bi ${escapeHtml(entry.icon)}"></i>
                         <span>${escapeHtml(entryLabelForDisplay(entry))}</span>
                     </span>
-                    <span class="badge text-bg-light">${escapeHtml(entry.url_name)}</span>
+                    <span class="d-inline-flex align-items-center gap-1">
+                        <span class="badge text-bg-light">${escapeHtml(entry.url_name)}</span>
+                    </span>
                 `;
+                if (undrawn.has(entry.url_name)) {
+                    const mark = document.createElement('span');
+                    mark.className = 'badge text-bg-warning';
+                    mark.dataset.builderNotShown = '';
+                    mark.dataset.dluxTooltip = t('sidebar_not_shown_help', 'The sidebar leaves this entry out: its address is not a page, or it no longer exists. You can remove it.');
+                    mark.textContent = t('sidebar_not_shown', 'Not shown');
+                    wrapper.lastElementChild.prepend(mark);
+                }
             }
 
             return wrapper;
