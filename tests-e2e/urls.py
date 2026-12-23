@@ -78,6 +78,39 @@ if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
 else:
     sample_routes = []
 
+if os.environ.get('DLUX_E2E_INPLACE'):
+    # Pages for the in-place mechanism, which no DjangoLux page uses yet.
+    from pathlib import Path
+
+    from django.contrib.auth.decorators import login_required
+    from django.http import HttpResponseServerError
+    from django.shortcuts import redirect, render
+
+    from dlux import inplace
+
+    settings.DLUX_INPLACE_NAVIGATION = True
+    INPLACE_SLUGS = ('a', 'b', 'slow', 'inline', 'menu', 'broken', 'moved', 'error', 'plain')
+
+    def inplace_page(slug):
+        @login_required
+        def view(request):
+            if slug == 'moved':
+                return redirect('/accounts/profile/')
+            if slug == 'error':
+                return HttpResponseServerError('error page')
+            if slug == 'slow':
+                import time
+
+                time.sleep(1)
+            return render(request, 'e2e/inplace.html', {'slug': slug, 'slugs': INPLACE_SLUGS, 'lines': range(200)})
+        return view
+
+    inplace.TEMPLATE_ROOTS.append(Path(__file__).resolve().parent / 'templates')
+    for slug in INPLACE_SLUGS:
+        sample_routes.append(path(f'inplace/{slug}/', inplace_page(slug), name=f'e2e_inplace_{slug}'))
+        if slug != 'plain':
+            inplace.READY_PAGES[f'e2e_inplace_{slug}'] = 'e2e/inplace.html'
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings

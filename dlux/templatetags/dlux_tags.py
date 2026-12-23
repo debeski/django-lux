@@ -63,6 +63,14 @@ def dlux_asset_bundles():
     return _ASSET_BUNDLES_CACHE['bundles']
 
 @register.simple_tag(takes_context=True)
+def dlux_inplace(context):
+    """What the page tells ``inplace.js`` (``dlux.inplace``), or ``None``."""
+    from ..inplace import page_state
+
+    return page_state(context)
+
+
+@register.simple_tag(takes_context=True)
 def dlux_public_shell(context):
     """What ``dlux/public_base.html`` takes from System Settings' public page settings.
 

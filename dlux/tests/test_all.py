@@ -59,6 +59,7 @@ TEST_LABELS = [
     'dlux.tests.test_ops_resilience',
     'dlux.tests.test_card_edges',
     'dlux.tests.test_lazy_assets',
+    'dlux.tests.test_inplace',
     'dlux.tests.test_static_versioning',
     'dlux.tests.test_task_worker_health',
     'dlux.tests.test_channels',

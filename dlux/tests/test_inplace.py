@@ -1,0 +1,84 @@
+"""In-place navigation: which pages say they may be switched without a load.
+
+The browser side is covered by tests-e2e/inplace.test.mjs.
+"""
+from dlux.tests.harness import setup_test_environment
+
+setup_test_environment()
+
+import json
+import re
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.conf import settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
+
+from dlux import inplace
+from dlux.models import SystemSettings
+
+PAGE = {'user_profile': 'dlux/users/profile.html'}
+MARK = re.compile(r'<script id="dlux-inplace-page" type="application/json">(.*?)</script>', re.S)
+
+
+def _with_templates(folder):
+    return override_settings(TEMPLATES=[{**settings.TEMPLATES[0], 'DIRS': [folder]}])
+
+
+class PageMarkTests(TestCase):
+    def setUp(self):
+        settings_obj = SystemSettings.load()
+        settings_obj.is_configured = True
+        settings_obj.save()
+        cache.clear()
+        user = get_user_model().objects.create_superuser('inplace-admin', 'inplace@example.com', 'pw-for-tests-only')
+        self.client = Client()
+        self.client.force_login(user)
+
+    def _page(self):
+        response = self.client.get('/accounts/profile/')
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def _assert_unmarked(self, html):
+        self.assertNotIn('dlux-inplace', html)
+        self.assertNotIn('base/js/inplace.js', html)
+
+    @mock.patch.dict(inplace.READY_PAGES, PAGE)
+    def test_off_by_default(self):
+        self._assert_unmarked(self._page())
+
+    @override_settings(DLUX_INPLACE_NAVIGATION=True)
+    def test_a_page_that_is_not_listed_has_no_mark(self):
+        with mock.patch.dict(inplace.READY_PAGES, clear=True):
+            self._assert_unmarked(self._page())
+
+    @override_settings(DLUX_INPLACE_NAVIGATION=True)
+    @mock.patch.dict(inplace.READY_PAGES, {**PAGE, 'no_such_page': 'dlux/users/profile.html'}, clear=True)
+    def test_a_listed_page_names_the_addresses_to_ask_for(self):
+        html = self._page()
+        self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/']})
+        self.assertIn('base/js/inplace.js', html)
+        self.assertEqual(html.count('data-dlux-inplace-region="'), 2)
+
+    @override_settings(DLUX_INPLACE_NAVIGATION=True)
+    @mock.patch.dict(inplace.READY_PAGES, PAGE, clear=True)
+    def test_project_templates_and_scripts_take_the_mark_away(self):
+        for name in ('dlux/users/profile.html', 'dlux/base.html', *inplace.PROJECT_INCLUDES):
+            with self.subTest(template=name), tempfile.TemporaryDirectory() as folder:
+                target = Path(folder) / name
+                target.parent.mkdir(parents=True)
+                own = inplace.TEMPLATE_ROOTS[0] / name
+                target.write_text(own.read_text(encoding='utf-8') if own.exists() else '', encoding='utf-8')
+                with _with_templates(folder):
+                    self._assert_unmarked(self._page())
+
+
+class ReadyPagesTests(SimpleTestCase):
+    def test_every_ready_page_is_a_djangolux_template(self):
+        for url_name, template in inplace.READY_PAGES.items():
+            with self.subTest(page=url_name):
+                self.assertTrue(inplace._is_ours(template))
