@@ -26,7 +26,8 @@ Project state, tasks and known bugs: see `tracker.md`.
   carry fixes and changes to existing features only (owner, 2026-12-07). The roadmap
   and its release order are in `tracker.md`. Work ships on `1.18/<work>` branches.
   Composer stays on its 1.12.x line, with every change or fix on `1.12/<work>`, until
-  Composer 1.13.0 pairs with DjangoLux 1.19.0 and ScanLink 1.0.0 (owner, 2026-12-09).
+  Composer 1.13.0 pairs with DjangoLux 1.19.0 (owner, 2026-12-09). ScanLink 1.0.0
+  comes with DjangoLux 1.20.0 (owner, 2026-12-23).
   Consumer releases stay postponed until the owner resumes them (owner,
   2026-12-09). 1.18.0 drops Python 3.11; 3.15 waits for an onnxruntime build. DjangoLux
   owns the task manager since 1.16.0; 1.18.0 removes Celery and its compatibility
