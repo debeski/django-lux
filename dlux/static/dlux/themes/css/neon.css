@@ -1276,13 +1276,13 @@
     box-shadow: 0 0 0 3px rgba(0, 255, 255, 0.14) !important;
 }
 
-:root.theme-neon .page input {
+:root.theme-neon .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: rgba(10, 10, 15, 0.6) !important;
     border-color: rgba(0, 255, 255, 0.2) !important;
     color: var(--title) !important;
 }
 
-:root.theme-neon .page input:focus {
+:root.theme-neon .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     background: rgba(10, 10, 15, 0.8) !important;
     border-color: var(--neon-cyan) !important;
     box-shadow: 0 0 0 3px rgba(0, 255, 255, 0.2), 0 0 20px rgba(0, 255, 255, 0.2) !important;

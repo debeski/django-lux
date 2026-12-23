@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **No Highlight On A Clicked Checkbox Or Switch**: checkboxes and switches kept Bootstrap's focus highlight after a click or tap, until something else took focus, in every theme. Only `:focus-visible` (the keyboard) shows it now, in `base/css/main.css`, `forms/css/form_fields.css`, `helpers/toggle/css/main.css` and `auth/css/login.css`.
+- **Consent Box And Trust Switch On The Sign-in Pages**: the seven themes with their own `.page input` rule (Mono, Dark, Gothic, Retro, Neon, Aether, Prism) painted checkboxes as text fields. In Mono, Dark and Neon a ticked box looked empty while it had focus, and in all seven the consent tick was missing. The rule now leaves checkboxes and radios out, and the consent tick is drawn in `--on-primal`, so it shows on pale accents.
+
 ## v1.19.0b5
 
 - **Sidebar Folders Show Their Own Icon**: a folder showed the icon guessed from its items (`group_icon`) instead of the one set in the sidebar builder. `build_sidebar_navigation()` now uses the stored icon first and the guess only for a folder stored without one. A personal sidebar order (`preferences.sidebar_tree`) also kept a copy of every icon and name from the day it was saved; `merge_sidebar_entries()` now takes positions from it and nothing else. The rendered sidebar cache starts afresh (`SIDEBAR_CACHE_SCHEMA_VERSION` 5). No migration.

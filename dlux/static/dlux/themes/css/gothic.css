@@ -1069,13 +1069,13 @@
     color: var(--gothic-teal) !important;
 }
 
-:root.theme-gothic .page input {
+:root.theme-gothic .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: var(--gothic-shadow) !important;
     border-color: rgba(192, 192, 192, 0.18) !important;
     color: var(--title) !important;
 }
 
-:root.theme-gothic .page input:focus {
+:root.theme-gothic .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     border-color: var(--gothic-teal) !important;
     box-shadow: 0 0 0 0.2rem rgba(0, 180, 216, 0.2) !important;
 }

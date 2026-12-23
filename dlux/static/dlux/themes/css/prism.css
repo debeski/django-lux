@@ -932,13 +932,13 @@
     text-shadow: none !important;
 }
 
-:root.theme-prism .page input {
+:root.theme-prism .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: var(--prism-elevated) !important;
     border: 1px solid var(--prism-line) !important;
     box-shadow: inset 0 1px 0 var(--prism-line-soft) !important;
 }
 
-:root.theme-prism .page input:focus {
+:root.theme-prism .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     border-color: rgba(125, 211, 252, 0.45) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
