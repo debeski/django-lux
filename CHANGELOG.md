@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **App Sign-in**: a phone or desktop app signs in through the site's own page in the browser and gets its own token (`dluxt_…`), the OAuth 2.0 authorization code grant with PKCE at `accounts/apps/authorize/`, `accounts/apps/token/` and `accounts/apps/revoke/`. New models `ClientApp`, `ClientToken` and `ClientGrant` (migration `0038_client_apps`, new tables only) in `dlux/models/client_apps.py`.
+- **Tokens On Marked Views Only**: `DluxMiddleware` accepts a token on views marked with the new `dlux.client_api.client_api` decorator: `/sys/api/account/` (new), the autofill readers and the notification routes. `request.user` then holds only the permissions that both the person and the app have, is never a superuser and cannot be saved; every refusal is JSON.
+- **What Ends A Sign-in**: signing out, its end date, a new password, and switching off the account or the app. Each new one is told to the person; the audit events `APP_APPROVE` and `APP_SIGN_OUT` have their own switch in the log settings (`client_app_change`).
+
 ## v1.19.1
 
 - **Stable 1.19.1**: Promote the published and accepted 1.19.1b1: the health check of the `worker` service no longer runs Django's system checks, so a working `worker` shows as healthy on a small server.

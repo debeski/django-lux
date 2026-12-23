@@ -41,6 +41,15 @@ def main():
         username=USERNAME, email='visual@example.com', password=PASSWORD,
     )
 
+    # An app that signs in through the browser (client_app.test.mjs).
+    from django.contrib.auth.models import Permission
+    from dlux.models import ClientApp
+
+    phone = ClientApp.objects.create(
+        name='Phone app', client_id='e2e-phone-app', access='write', redirect_uris=['http://127.0.0.1/back'])
+    phone.permissions.set(Permission.objects.filter(
+        content_type__app_label='auth', codename__in=['view_user', 'add_user', 'change_user', 'view_group']))
+
     # `DluxMiddleware` bounces every request to the setup wizard until this is
     # set, and `system_setup_view` redirects away from the wizard once it is —
     # so the two shoot phases need opposite values and cannot share a database.

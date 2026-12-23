@@ -89,6 +89,11 @@ from .users import (  # noqa: F401
     UserPresenceSession,
     apply_public_registration_defaults,
 )
+from .client_apps import (  # noqa: F401
+    ClientApp,
+    ClientGrant,
+    ClientToken,
+)
 from .backup import (  # noqa: F401
     ReportBackup,
     SystemBackup,
@@ -117,6 +122,9 @@ from .activity import (  # noqa: F401
 
 __all__ = [
     'ActivityLog',
+    'ClientApp',
+    'ClientGrant',
+    'ClientToken',
     'DluxControlLinkRequest',
     'DluxJob',
     'DluxImageUpdate',

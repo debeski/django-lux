@@ -496,6 +496,28 @@ def unlink_providers_on_password_change(sender, instance, created, raw=False, up
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, **kwargs):
+    """A new password, or an account switched off, ends the apps signed in to it."""
+    if created or raw:
+        return
+    # `_password`: as in unlink_providers_on_password_change, a mere re-hash does not count.
+    new_password = (getattr(instance, '_password', None) is not None
+                    and (update_fields is None or 'password' in update_fields))
+    if new_password or not instance.is_active:
+        from .auth.client_apps import end_sign_ins
+
+        end_sign_ins(user=instance)
+
+
+@receiver(post_save, sender='dlux.ClientApp')
+def end_sign_ins_of_a_switched_off_app(sender, instance, created, raw=False, **kwargs):
+    if not created and not raw and not instance.is_active:
+        from .auth.client_apps import end_sign_ins
+
+        end_sign_ins(app=instance)
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def create_user_connected_profiles(sender, instance, created, **kwargs):
     """
     Dynamically discover all models linked to User via OneToOneField and 

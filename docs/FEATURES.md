@@ -34,6 +34,9 @@ tags and helpers are in the [Reference](reference.md).
   the code exchange through the Composer relay. Its secrets can come from the server's
   environment. People connect and disconnect theirs on the profile. See
   [Sign in with Google and Apple](social-signin.md).
+- **App sign-in:** a phone or desktop app signs in through the site's own page and gets
+  a token limited to its user's permissions and its own list. See
+  [App Sign-in](client-apps.md).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - **Nonce-only script policy:** generated projects allow scripts only from the site

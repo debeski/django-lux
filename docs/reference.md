@@ -358,6 +358,18 @@ Report and backup routes are described with their features in
 
 ### API Endpoints
 
+#### Apps
+
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/accounts/apps/authorize/` | `GET`, `POST` | The page where a person allows an app to sign in |
+| `/accounts/apps/token/` | `POST` | Exchange a one-time code for a token |
+| `/accounts/apps/revoke/` | `POST` | End the app's own sign-in |
+| `/sys/api/account/` | `GET` | Who is signed in and what this sign-in may do |
+
+The flow, the refusals and the routes an app may call are in
+[App Sign-in](client-apps.md).
+
 #### Autofill
 
 | Route | Method | Purpose |
@@ -992,6 +1004,7 @@ The system records several action families out of the box, including:
 | `require_current_password(request, allow_confirmed=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
 | `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it; use it for any other check of the request's own password. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
+| `client_api(view=None, access='method')` | Decorator from `dlux.client_api`: lets an app's token call the view, `access='read'` or `'write'` fixing what it needs. Goes on top; the view keeps its own checks. See [App Sign-in](client-apps.md#marking-a-view). |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
 | `count_public_form_post(request, bucket, per_address=5, total=300, window=3600)` | Counts one POST against the same limits and returns `PublicFormLimitResult(allowed, limit, retry_after)`, for views that decide their own refusal. `rate_limited_response(request, result)` builds the default 429. |
 

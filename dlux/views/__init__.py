@@ -171,6 +171,12 @@ from .connections import (
     remove_user_account_view,
     send_identity_code_view,
 )
+from .client_apps import (
+    client_account_view,
+    client_authorize_view,
+    client_revoke_view,
+    client_token_view,
+)
 from .social import (
     social_callback_view,
     social_continue_view,

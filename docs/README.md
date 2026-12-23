@@ -74,6 +74,8 @@ Rules for operators:
 - [Document Files](document-files.md): `register_document_file()`, the file card,
   viewer, page editor and file history.
 - [PDF Toolkit](pdf-toolkit.md): the optional `pdf` extra.
+- [App Sign-in](client-apps.md): letting a phone or desktop app work with the site as
+  one of its users, and marking the views it may call.
 - [Entry Clipboard](entry-clipboard.md): reusable text snippets in entry forms.
 - [Weather](weather.md): the optional weather widget and card.
 

@@ -44,6 +44,12 @@ urlpatterns = [
     path('accounts/social/<str:provider>/status/', views.social_status_view, name='social_status'),
     path('accounts/social/<str:provider>/finish/', views.social_finish_view, name='social_finish'),
 
+    # Apps that sign in through the browser (docs/client-apps.md)
+    path('accounts/apps/authorize/', views.client_authorize_view, name='client_authorize'),
+    path('accounts/apps/token/', views.client_token_view, name='client_token'),
+    path('accounts/apps/revoke/', views.client_revoke_view, name='client_revoke'),
+    path('sys/api/account/', views.client_account_view, name='client_account'),
+
     # Forgot-password / reset flow (Dlux login-style, gated by forgot_password_enabled)
     path('accounts/password-reset/', views.DluxPasswordResetView.as_view(), name='password_reset'),
     path('accounts/password-reset/sent/', views.DluxPasswordResetDoneView.as_view(), name='password_reset_done'),

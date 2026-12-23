@@ -21,6 +21,7 @@ TEST_LABELS = [
     'dlux.tests.test_entry_clipboard',
     'dlux.tests.test_weather',
     'dlux.tests.test_social_signin',
+    'dlux.tests.test_client_apps',
     'dlux.tests.test_connected_accounts',
     'dlux.tests.test_menu_entries',
     'dlux.tests.test_own_account_changes',

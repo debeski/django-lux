@@ -43,6 +43,7 @@ DjangoLux does not do.
 | **2FA limits** | Django cache (not the DB) | Per-IP and per-account wrong-code counters and the last accepted TOTP time step per account; expire within minutes |
 | **Public form limits** | Django cache (not the DB) | Per-form POST counters keyed by a `SECRET_KEY`-keyed HMAC of the client address (IPv6: its /64), never the address itself; expire a few seconds after their window ends |
 | **Google and Apple sign-in** | `SocialIdentity` | Provider, the account's subject identifier, the email at linking, whether it was an Apple private relay address, last use (only when a user signs in that way) |
+| **App sign-ins** | `ClientToken`, `ClientGrant` | Which app a person signed in to, the device name the app gave, read or write, start, end and last use, and digests of the token and of the one-time code, never the values. Deleted when the sign-in ends, or at the next sign-in after it expires; not in backups |
 | **Public registration** | `PublicRegistration` | Email, hashed verification token, **IP address**, **user agent**, sign-up method, consent time and policy version, activation/approval metadata (only when public registration is enabled) |
 | **Notifications** | `DluxNotification` | User-facing event content and target metadata, delivered only through per-recipient state after scope and view-permission checks |
 

@@ -469,6 +469,28 @@ public users:
   sign-in off. A staff account with the Access & Security step can therefore replace
   a server-set value by typing one; the page names the variable it replaces.
 
+## App Sign-in Boundary
+
+[App sign-in](client-apps.md) gives a program a token to act for one user:
+
+- Approval is a CSRF-protected POST by a signed-in person on a page that refuses to be
+  framed, and it is asked every time. The request is checked again on the POST.
+- Return addresses are compared exactly with the app's list; only the port of
+  `127.0.0.1` and `[::1]` is free. An unknown app or address never gets a link back.
+- PKCE `S256` is required. A code lives five minutes and is spent by its first use,
+  right or wrong; a second use ends the sign-in it bought.
+- Codes and tokens are 32 random bytes, stored as SHA-256 digests. The log, backups
+  and reports leave them out.
+- A token is accepted only on views marked with `client_api`; every other route answers
+  `403`. The mark never replaces the view's own permission check.
+- The request's user is not a superuser and holds only the permissions that both the
+  person and the app have. That object cannot be saved.
+- The request has no session. CSRF checks are skipped only for a valid token, and a
+  token together with a session cookie is refused.
+- Wrong codes are limited per address and app, wrong tokens per address. A valid one is
+  never held back by them.
+- A new password, or switching off the account or the app, ends the sign-ins.
+
 ## Optional SSO Extensions
 
 SSO is optional and must remain additive. The provider plugin and client SDK do
