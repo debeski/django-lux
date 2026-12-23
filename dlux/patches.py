@@ -261,6 +261,19 @@ def _resolve_table_column_resize_key(table, table_cls):
     return hashlib.sha1(raw_key.encode('utf-8')).hexdigest()[:20]
 
 
+def model_refresh_key(model):
+    """``app.model``, one key for a model and its proxies."""
+    return model._meta.concrete_model._meta.label_lower
+
+
+def _resolve_table_refresh_model(table_cls):
+    """The model whose modal saves redraw this table in place (tables/js/refresh.js)."""
+    model = _table_meta_value(table_cls, 'model')
+    if not hasattr(model, '_meta') or _table_meta_value(table_cls, 'dlux_refresh_in_place', True) is False:
+        return ''
+    return model_refresh_key(model)
+
+
 def _should_enable_dlux_actions(table_meta):
     return _table_meta_value(table_meta, 'dlux_actions', True) is not False
 
@@ -800,6 +813,7 @@ def _patch_table_init():
         self.dlux_per_page = _resolve_table_page_size(request, self, table_cls)
         self.dlux_resizable_columns = _table_meta_value(table_cls, 'dlux_resizable_columns', True) is not False
         self.dlux_column_resize_key = _resolve_table_column_resize_key(self, table_cls)
+        self.dlux_refresh_model = _resolve_table_refresh_model(table_cls)
         if show_footer is None:
             show_footer = _table_meta_value(table_cls, 'dlux_show_footer', True)
         # The footer owns every paging control, so a table without one must not

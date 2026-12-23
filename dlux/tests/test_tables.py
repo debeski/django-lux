@@ -20,6 +20,17 @@ from dlux.utils import _build_generic_table_class
 User = get_user_model()
 
 
+class PageLoadTable(tables.Table):
+    class Meta:
+        model = User
+        fields = ('username',)
+        dlux_refresh_in_place = False
+
+
+class ModelessTable(tables.Table):
+    username = tables.Column()
+
+
 class AutoCapturedHostTable(tables.Table):
     class Meta:
         model = User
@@ -432,6 +443,12 @@ class TableRenderingTests(TestCase):
         table = FixedPageSizeTable(User.objects.order_by('username'), request=self._request('per_page=10'))
 
         self.assertEqual(table.dlux_per_page, 50)
+
+    def test_a_table_names_the_model_whose_saves_redraw_it(self):
+        request = self._request()
+        for table_class, model in ((AutoCapturedHostTable, 'auth.user'), (PageLoadTable, ''), (ModelessTable, '')):
+            with self.subTest(table=table_class.__name__):
+                self.assertEqual(table_class([], request=request).dlux_refresh_model, model)
 
     def test_default_actions_are_auto_wired_for_superuser(self):
         request = self._request(user=self.superuser)

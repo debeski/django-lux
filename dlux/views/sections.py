@@ -1134,6 +1134,21 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         _, show_table, _ = self._resolve_modal_surface(model)
         return not show_table
 
+    def _saved_model_key(self, model, obj, form):
+        """The model whose tables may be redrawn without a page load, or ``''``.
+
+        A form that needs the whole page again sets ``refresh_parent = 'page'``.
+        Someone editing their own account does too: their name and what they may
+        see are all over the page.
+        """
+        from ..patches import model_refresh_key
+
+        target_user = self._resolve_target_user(model, obj)
+        if (getattr(form, 'refresh_parent', None) == 'page' or self._is_system_settings_model(model)
+                or (target_user is not None and target_user.pk == self.request.user.pk)):
+            return ''
+        return model_refresh_key(model)
+
     def _should_add_more_after_save(self, form):
         """Whether to reopen a fresh form after a successful save.
 
@@ -1497,6 +1512,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 'success': True,
                 'refresh_parent': self._should_refresh_parent_after_save(model, form),
                 'add_more': self._should_add_more_after_save(form),
+                'saved_model': self._saved_model_key(model, obj, form),
             })
         
         context = {

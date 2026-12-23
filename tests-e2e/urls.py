@@ -111,6 +111,43 @@ if os.environ.get('DLUX_E2E_INPLACE'):
         if slug != 'plain':
             inplace.READY_PAGES[f'e2e_inplace_{slug}'] = 'e2e/inplace.html'
 
+if os.environ.get('DLUX_E2E_MODAL_SAVES'):
+    # A project's list page with modal forms: the scopes, with something beside
+    # the table that a save may change (`?with=count`, `button`, `canvas`).
+    from django.contrib.auth.decorators import login_required
+    from django.shortcuts import render
+    from django_tables2 import RequestConfig
+
+    from dlux.models import Scope
+    from dlux.notifications import queue_flash_notification
+    from dlux.tables import ScopeTable
+    from dlux.views import DynamicModalManagerView
+
+    @login_required
+    def modal_saves_page(request):
+        table = ScopeTable(Scope.objects.order_by('pk'), request=request)
+        RequestConfig(request).configure(table)
+        return render(request, 'e2e/modal_saves.html', {
+            'table': table, 'beside': request.GET.get('with', ''), 'count': Scope.objects.count(),
+        })
+
+    class ScopeModal(DynamicModalManagerView):
+        model = Scope
+        show_table = False
+
+        def post(self, request, *args, **kwargs):
+            response = super().post(request, *args, **kwargs)
+            if b'"success": true' in response.content:
+                queue_flash_notification(request, {'message': 'Scope saved', 'level': 'success', 'tags': 'success'})
+            return response
+
+    scope_modal = ScopeModal.as_view()
+    sample_routes += [
+        path('modal-saves/', modal_saves_page, name='e2e_modal_saves'),
+        path('modal-saves/scope/', scope_modal, name='e2e_modal_saves_add'),
+        path('modal-saves/scope/<int:pk>/', scope_modal, name='e2e_modal_saves_edit'),
+    ]
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings

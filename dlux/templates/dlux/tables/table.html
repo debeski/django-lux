@@ -4,6 +4,7 @@
     class="dlux-table-shell"
     data-dlux-table-density="{{ table.dlux_density|default:'balanced' }}"
     data-dlux-table-key="{{ table.dlux_column_resize_key|default:'' }}"
+    {% if table.dlux_refresh_model %}data-dlux-table-model="{{ table.dlux_refresh_model }}"{% endif %}
     data-dlux-table-resizable="{% if table.dlux_resizable_columns %}true{% else %}false{% endif %}"
     {% if table.dlux_density_locked %}data-dlux-table-density-locked="true"{% endif %}
 >

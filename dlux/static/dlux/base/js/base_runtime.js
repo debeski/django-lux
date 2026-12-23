@@ -88,7 +88,7 @@
         // form warnings, inline hints) now stays until the user dismisses it, with
         // no opt-out attribute needed. data-autoclose="false" still force-pins an
         // alert that would otherwise auto-hide (kept for backward compatibility).
-        document.querySelectorAll('.alert[data-autohide="true"]:not([data-autoclose="false"])').forEach(function (message) {
+        function autoHide(message) {
             const container = message.closest('[data-dlux-flash-timeout]');
             const configuredTimeout = container ? parseInt(container.dataset.dluxFlashTimeout || '', 10) : NaN;
             const timeout = Number.isFinite(configuredTimeout) ? configuredTimeout : 3200;
@@ -98,6 +98,11 @@
             setTimeout(function () {
                 closeAlert(message);
             }, timeout);
-        });
+        }
+
+        const autoHidden = '.alert[data-autohide="true"]:not([data-autoclose="false"])';
+        document.querySelectorAll(autoHidden).forEach(autoHide);
+        // Notices that arrive without a page load.
+        if (window.DluxDom) window.DluxDom.onAdded(`[data-dlux-flash-timeout] ${autoHidden}`, autoHide);
     });
 })();

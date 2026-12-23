@@ -8,6 +8,7 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
+- **Modal Saves Without A Page Load**: a save in the dynamic modal closes it, or opens the next empty form with `save_add_more`, and only the page's DjangoLux tables of the saved model are drawn again (`tables/js/refresh.js`, `DluxTables.refresh()`, `data-dlux-table-model`). The answer of `DynamicModalManagerView` names the model in `saved_model`. The page still loads when it has no such table, when a script may be bound inside it, or when the save changed anything else on the page. `refresh_parent = 'page'` on a form and `Table.Meta.dlux_refresh_in_place = False` ask for that; `dlux:table-refreshed` follows each redraw.
 - **In-place Navigation Core (private, off)**: the mechanism that will switch DjangoLux's own pages without a page load. `dlux/inplace.py` decides which pages take part (none yet), `base/js/inplace.js` swaps the page parts with title, history, focus and scroll, and falls back to a full load whenever anything differs. `DluxDom.component()` in `base/js/lazy.js` starts a script with its markup and ends its timers and listeners with it. Nothing changes while `DLUX_INPLACE_NAVIGATION` is off, which is the default. No migration.
 
 ## v1.19.0
