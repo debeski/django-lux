@@ -844,13 +844,13 @@
     color: var(--mono-700) !important;
 }
 
-:root.theme-mono .page input {
+:root.theme-mono .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: #ffffff !important;
     border-color: var(--mono-300) !important;
     color: var(--title) !important;
 }
 
-:root.theme-mono .page input:focus {
+:root.theme-mono .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     background: #ffffff !important;
     border-color: var(--mono-500) !important;
     box-shadow: 0 0 0 3px rgba(71, 85, 105, 0.1) !important;

@@ -984,13 +984,13 @@
     color: #ced4da !important;
 }
 
-:root.theme-dark .page input {
+:root.theme-dark .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: rgba(18, 18, 18, 0.5) !important;
     border-color: #343a40 !important;
     color: #e9ecef !important;
 }
 
-:root.theme-dark .page input:focus {
+:root.theme-dark .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     background: rgba(18, 18, 18, 0.8) !important;
     border-color: var(--primal) !important;
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2) !important;

@@ -142,11 +142,11 @@ body[data-dlux-form-density="roomy"] {
 .dlux-form .form-control:focus,
 .dlux-form .form-select:focus,
 .dlux-form textarea:focus,
-.dlux-form .form-check-input:focus,
+.dlux-form .form-check-input:focus-visible,
 .dlux-document-form .form-control:focus,
 .dlux-document-form .form-select:focus,
 .dlux-document-form textarea:focus,
-.dlux-document-form .form-check-input:focus {
+.dlux-document-form .form-check-input:focus-visible {
     border-color: var(--dlux-document-form-border-strong);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.92),

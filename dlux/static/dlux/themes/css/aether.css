@@ -1025,13 +1025,13 @@
     text-shadow: none !important;
 }
 
-:root.theme-aether .page input {
+:root.theme-aether .page input:where(:not([type="checkbox"], [type="radio"])) {
     background: var(--aether-elevated) !important;
     border: 1px solid var(--aether-line) !important;
     box-shadow: inset 0 1px 0 var(--aether-line-soft) !important;
 }
 
-:root.theme-aether .page input:focus {
+:root.theme-aether .page input:where(:not([type="checkbox"], [type="radio"])):focus {
     border-color: rgba(168, 255, 228, 0.48) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.08),
