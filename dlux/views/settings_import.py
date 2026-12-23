@@ -219,6 +219,7 @@ def settings_import_revert_view(request):
         apply_system_settings_import(
             instance, snapshot.payload,
             mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
+            drop_unknown_routes=False,
         )
         snapshot.reverted_at = timezone.now()
         snapshot.save(update_fields=['reverted_at'])

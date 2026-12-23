@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **A Settings Save Keeps Undrawn Menu Entries**: saving any settings step ran the stored sidebar and Nav Bar through the clean-up meant for imported files, so entries marked **Not shown** were removed without a word, even when another step was saved. They now stay until somebody removes them in the builder. Taking back an import also restores them. An imported settings file still drops them.
+
 ## v1.19.2b1
 
 - **Saved Menus Leave Out Downloads And Data**: a sidebar or Nav Bar saved before 1.19 kept its links to downloads, JSON and pieces of pages (`file`, `part`), although the builders no longer offer them. A saved or imported menu now leaves them out too, unless the view sets `dlux_include`. An entry discovery is not sure about stays. **If a menu links to a download on purpose, set `dlux_include = True` on that view.** Nothing is removed from the stored settings.
