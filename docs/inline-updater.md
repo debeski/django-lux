@@ -265,6 +265,11 @@ strictly above the installed one, so a deployment on a beta that leaves the beta
 channel waits for the next stable release above it rather than being walked back.
 Going backwards is the rollback path, which has its own checks.
 
+A release whose update was undone on this deployment is held back: Composer leaves it
+out of what it offers and lists it as `quarantined` in `package-available.json`. The
+card names each held release newer than the running one, with Composer's reason and the
+command that tries it again (`held_releases` in the card's state).
+
 Changing the channel clears the last check, because its offer answered the other
 channel: the card shows **Check for updates** instead of **Review** until a check
 on the new channel finishes. The worker's state tick starts that check itself,
@@ -482,6 +487,10 @@ swapped and health-gated the release, so it really is active), but it is named i
 the run log and recorded as `static_collected: false` in the run report. Until
 `manage.py collectstatic --noinput --clear` runs on the deployment, it serves the
 previous release's static files.
+
+A worker that dies before the hand-off, during the pre-update backup, leaves a run
+nobody is working on. The next worker ends it as failed, says that nothing was
+changed, and the card can start another.
 
 A hand-off Composer never acknowledges is failed after 30 minutes. Composer's own
 work is bounded (download, swap, restart, health wait), so past that nothing is

@@ -619,7 +619,7 @@ def _check_system_config(ctx):
     return ok('SystemSettings singleton loaded.')
 
 
-@check('config.home_page', 'database', 'The home page exists')
+@check('db.home_page', 'database', 'The home page exists')
 def _check_home_page(ctx):
     if not ctx.db_available:
         return skip('Skipped: the database is unreachable.')

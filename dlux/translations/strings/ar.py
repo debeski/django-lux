@@ -1574,7 +1574,7 @@ STRINGS = {
     'dlux_update_rollback_schema_warning': 'التراجع يغيّر الشيفرة والملفات الثابتة فقط ولا يعكس ترحيلات قاعدة البيانات أبدًا. تحتفظ قاعدة البيانات بترحيلات الإصدار الأحدث، فلا تعود النسخة الاحتياطية السابقة للتحديث مطابقة لها: لاستعادتها لاحقًا، حدّث النظام أولًا إلى إصدارها، أو استعدها مع خيار «تجاهل اختلاف إصدار قاعدة البيانات».',
     'dlux_update_image_stack_schema': 'تحتاج هذه الصورة إلى مخطط الحزمة {required}؛ وملفات حزمة هذا النشر على المخطط {deployed}. شغّل \u2066./start.sh check --fix\u2069 على الخادم أولًا، ثم حدّث.',
     'dlux_update_check_no_report': 'لم يُبلغ Composer بعد عن توفر تحديثات DjangoLux. شغّل \u2066./start.sh check\u2069 على الخادم للتأكد من تثبيت Composer وتشغيله.',
-    'dlux_update_held': 'أُوقف DjangoLux {version}: أُلغي تحديث سابق إليه هنا ({reason}). لإعادة المحاولة، شغّل على الخادم: \u2066./start.sh dlux update --version {version} --retry-quarantined\u2069',
+    'dlux_update_held': 'أُوقف DjangoLux {version}: أُلغي تحديث سابق إليه هنا ({reason}). شغّل \u2066./start.sh dlux update --version {version} --retry-quarantined\u2069 على الخادم لإعادة المحاولة.',
     'dlux_update_held_no_reason': 'لم يُسجَّل سبب',
     'dlux_update_composer_floor_error': 'يتطلب DjangoLux ‏{release} الإصدار Composer ‏{requires} أو أحدث؛ ويعمل هذا النشر بـ Composer ‏{running}. حدّث Composer أولًا: من صفّه هنا، أو بالأمر \u2066./start.sh agent update\u2069 على الخادم.',
     'dlux_update_rollback_key_revert': 'الأسرار المحفوظة مقفلة بالمفتاح DLUX_KEY الذي لا يستطيع ذلك الإصدار فتحه، لذا رُفض هذا التراجع. شغّل \u2066./start.sh run -m web dlux_key revert\u2069 على الخادم أولًا، ثم تراجع.',

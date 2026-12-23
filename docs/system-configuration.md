@@ -121,6 +121,11 @@ order is:
 3. the assignment of the user's first active group, by name;
 4. the system Home URL.
 
+A home page may be an address or the name of a page. When the project has no page of
+that name (an export from another project, or a page that was renamed), the profile
+page opens in its place, and the sign-in page for a visitor's public page. The import
+review names such a page, and the doctor reports it as `db.home_page`.
+
 An assigned page the user can no longer open is skipped at sign-in. Turning the
 override off ignores all of these without clearing them.
 
@@ -518,6 +523,9 @@ import — from a first-launch `config.json`, an Options-page settings import, o
 `dlux_settings import` — so the builders only ever show entries that can actually
 render.
 
+A menu entry's own `url` may be relative, `http(s):`, `mailto:` or `tel:`. The sidebar
+and the Navbar render no link for any other scheme, `javascript:` included.
+
 A stale Navbar node's children are kept and lifted into its place, and a stale
 Navigation Root falls back to neutral. Manual Navbar nodes and sidebar entries
 carrying a literal `url` are never route-checked.
@@ -570,13 +578,16 @@ Configuration imports are patches: only supplied keys change; nested objects mer
 and explicit lists replace the previous lists. Normalization retains input presence
 rather than synthesizing neighboring changes from defaults. The review shows the
 effective merged result, while apply retains the original patch. Unspecified app
-namespaces and Extra Features remain intact.
+namespaces and Extra Features remain intact. A `null` leaves its setting alone, unless
+the setting may be empty.
 
 `apply_system_settings_import(instance, payload, replace_groups=False)` uses these
 patch semantics by default. Complete settings forms and snapshot reverts pass
 `replace_groups=True`, so explicitly clearing a mapping or restoring an older
-snapshot remains possible. Redacted/omitted SMTP credentials keep the current
-encrypted password; choosing non-DB secret storage clears that DB token. The
+snapshot remains possible. A snapshot revert also passes `clear_images=True`, which
+takes away an image the settings had none of. Redacted/omitted SMTP credentials keep
+the current encrypted password, also while the mail settings read the environment, so
+going back to the stored password needs no new entry. The
 internal `preserve_email_secret=True` path also accepts a newly encrypted credential
 produced by the settings form. Import review/apply/revert share the same semantics
 and apply against a locked current settings row.
