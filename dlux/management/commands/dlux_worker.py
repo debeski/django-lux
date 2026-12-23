@@ -16,6 +16,13 @@ class Command(BaseCommand):
         parser.add_argument("--check", action="store_true",
                             help="Exit 0 when a worker on this host has a fresh heartbeat (a container healthcheck).")
 
+    def execute(self, *args, **options):
+        # The healthcheck runs every 30 seconds with a time limit; Django's system
+        # checks take most of it on a small server and say nothing about the worker.
+        if options.get("check"):
+            options["skip_checks"] = True
+        return super().execute(*args, **options)
+
     def handle(self, *args, **options):
         from dlux.taskrunner.worker import Worker
 
