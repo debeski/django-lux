@@ -78,8 +78,11 @@ if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
 else:
     sample_routes = []
 
+if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
+    settings.DLUX_INPLACE_NAVIGATION = True
+
 if os.environ.get('DLUX_E2E_INPLACE'):
-    # Pages for the in-place mechanism, which no DjangoLux page uses yet.
+    # Sample pages for the in-place mechanism.
     from pathlib import Path
 
     from django.contrib.auth.decorators import login_required

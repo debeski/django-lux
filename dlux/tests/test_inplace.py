@@ -17,7 +17,7 @@ from django.core.cache import cache
 from django.conf import settings
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
-from dlux import inplace
+from dlux import inplace, options
 from dlux.models import SystemSettings
 
 PAGE = {'user_profile': 'dlux/users/profile.html'}
@@ -28,7 +28,7 @@ def _with_templates(folder):
     return override_settings(TEMPLATES=[{**settings.TEMPLATES[0], 'DIRS': [folder]}])
 
 
-class PageMarkTests(TestCase):
+class MarkedPageCase(TestCase):
     def setUp(self):
         settings_obj = SystemSettings.load()
         settings_obj.is_configured = True
@@ -38,13 +38,16 @@ class PageMarkTests(TestCase):
         self.client = Client()
         self.client.force_login(user)
 
+
+class PageMarkTests(MarkedPageCase):
     def _page(self):
         response = self.client.get('/accounts/profile/')
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
     def _assert_unmarked(self, html):
-        self.assertNotIn('dlux-inplace', html)
+        self.assertNotIn('dlux-inplace-page', html)
+        self.assertNotIn('data-dlux-inplace-region', html)
         self.assertNotIn('base/js/inplace.js', html)
 
     @mock.patch.dict(inplace.READY_PAGES, PAGE)
@@ -82,3 +85,23 @@ class ReadyPagesTests(SimpleTestCase):
         for url_name, template in inplace.READY_PAGES.items():
             with self.subTest(page=url_name):
                 self.assertTrue(inplace._is_ours(template))
+
+
+@override_settings(DLUX_INPLACE_NAVIGATION=True)
+class OptionsAndReportsTests(MarkedPageCase):
+    """The two pages of the trial."""
+
+    def _paths(self, address):
+        mark = MARK.search(self.client.get(address).content.decode())
+        return json.loads(mark.group(1))['paths'] if mark else None
+
+    def test_both_pages_name_each_other(self):
+        for address in ('/sys/options/', '/sys/reports/'):
+            with self.subTest(page=address):
+                self.assertEqual(self._paths(address), ['/sys/options/', '/sys/reports/'])
+
+    def test_a_card_of_a_project_takes_options_out(self):
+        options.register_card(id='sample', title='Sample', template_name='dlux/system/footer.html')
+        self.addCleanup(options.unregister_card, 'sample')
+        self.assertIsNone(self._paths('/sys/options/'))
+        self.assertEqual(self._paths('/sys/reports/'), ['/sys/reports/'])

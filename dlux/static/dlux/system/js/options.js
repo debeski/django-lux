@@ -523,7 +523,7 @@
         });
     }
 
-    function initAdminCommandLauncher() {
+    function initAdminCommandLauncher(signal) {
         const launcher = document.querySelector('[data-admin-command-launcher]');
         const toggle = launcher?.querySelector('[data-admin-command-toggle]');
         if (!launcher || !toggle) {
@@ -549,7 +549,7 @@
 
         document.addEventListener('click', () => {
             setOpen(false);
-        });
+        }, { signal });
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
@@ -559,7 +559,7 @@
                 }
                 setOpen(false);
             }
-        });
+        }, { signal });
     }
 
     function persistCardOrder(grid, storageKey) {
@@ -825,12 +825,10 @@
       }
     }
 
-    onReady(() => {
-        const grid = document.getElementById('dluxOptionsGrid');
-        if (!grid) {
-            return;
-        }
-
+    // Runs with the page's markup, and ends with it when another page takes its
+    // place without a load (base/js/lazy.js).
+    onReady(() => window.DluxDom.component('#dluxOptionsGrid', (grid, scope) => {
+        optionsTabs = null;
         // Card reordering only applies to the default card grid; tabs/compact
         // are single-flow layouts where drag-reorder makes no sense.
         const optionsStyle = grid.getAttribute('data-options-style') || 'cards';
@@ -850,7 +848,7 @@
         initModalSizePicker();
         initNavbarModePicker();
         initResetBars(grid);
-        initAdminCommandLauncher();
+        initAdminCommandLauncher(scope.signal);
         initForcePasswordChangeAll();
         initEmailHealthCheck();
         initTaskWorkerHealthCheck();
@@ -872,7 +870,12 @@
         } catch (e) {
             /* never let the lifecycle event break options init */
         }
-    });
+
+        // Selecting a second Options result while already on this page only changes
+        // the hash — no navigation, no reload — so without this the first deep link
+        // worked and every later one silently did nothing.
+        window.addEventListener('hashchange', focusHashCard, { signal: scope.signal });
+    }));
 
     // Global search deep-links to a specific options card via #dlux-option-<slug>.
     // `data-options-deeplink` is a second, ordering-free hook: `data-options-card`
@@ -901,19 +904,13 @@
         }, 120);
     }
 
-    // Selecting a second Options result while already on this page only changes
-    // the hash — no navigation, no reload — so without this the first deep link
-    // worked and every later one silently did nothing.
-    window.addEventListener('hashchange', focusHashCard);
-
     // One arrow at the foot of the admin panel opens what both of its cards keep
     // out of the way: System info's details table and the update settings. Both
     // at once, because the cards stretch to a common height — opening one alone
     // would just add empty space to the other.
-    function initAdminMore() {
-        const trigger = document.querySelector('[data-dlux-expand]');
+    function initAdminMore(trigger) {
         const panels = Array.from(document.querySelectorAll('[data-dlux-more]'));
-        if (!trigger || !panels.length) { return; }
+        if (!panels.length) { return; }
         // One class each way: the fold, the fade and the visibility that keeps
         // a closed panel out of the tab order are all the stylesheet's, which
         // is why nothing here has to time the animation or undo it halfway.
@@ -925,9 +922,5 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAdminMore);
-    } else {
-        initAdminMore();
-    }
+    onReady(() => window.DluxDom.component('[data-dlux-expand]', initAdminMore));
 })();

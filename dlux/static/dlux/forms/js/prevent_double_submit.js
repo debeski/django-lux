@@ -1,7 +1,7 @@
-document.addEventListener('DOMContentLoaded', function() {
-    const forms = document.querySelectorAll('form');
-    
-    forms.forEach(form => {
+(function() {
+    'use strict';
+
+    function guard(form) {
         form.addEventListener('submit', function(event) {
             // Check if form is valid (if using browser validation)
             if (!form.checkValidity()) {
@@ -35,5 +35,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 }, 5000);
             }
         });
-    });
-});
+    }
+
+    function scan(root) {
+        root.querySelectorAll('form').forEach(guard);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => scan(document));
+    // The parts of a page switched in place (base/js/inplace.js).
+    document.addEventListener('dlux:page-content-loaded', event => event.detail.parts.forEach(scan));
+})();

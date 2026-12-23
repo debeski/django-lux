@@ -62,11 +62,14 @@
     };
 
     document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-inline-width]').forEach(function (element) {
-            element.style.width = element.dataset.inlineWidth || '';
-        });
+        function prepare(root) {
+            root.querySelectorAll('[data-inline-width]').forEach(function (element) {
+                element.style.width = element.dataset.inlineWidth || '';
+            });
+            window.initDluxDatepickers(root);
+        }
 
-        window.initDluxDatepickers(document);
+        prepare(document);
 
         function closeAlert(message) {
             if (!message || !message.isConnected) {
@@ -104,5 +107,14 @@
         document.querySelectorAll(autoHidden).forEach(autoHide);
         // Notices that arrive without a page load.
         if (window.DluxDom) window.DluxDom.onAdded(`[data-dlux-flash-timeout] ${autoHidden}`, autoHide);
+        // The parts of a page switched in place (base/js/inplace.js).
+        document.addEventListener('dlux:page-content-loaded', function (event) {
+            event.detail.parts.forEach(function (part) {
+                prepare(part);
+                part.querySelectorAll(autoHidden).forEach(function (message) {
+                    if (!message.closest('[data-dlux-flash-timeout]')) autoHide(message);
+                });
+            });
+        });
     });
 })();

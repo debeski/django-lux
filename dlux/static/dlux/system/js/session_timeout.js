@@ -227,6 +227,13 @@
             window.addEventListener(evt, onActivity, { passive: true });
         });
         tickTimer = window.setInterval(tick, 1000);
+        // The server has just seen this session, as with a page load.
+        document.addEventListener('dlux:page-content-loaded', function () {
+            if (expiring) { return; }
+            lastActivity = Date.now();
+            lastPing = lastActivity;
+            stopModal();
+        });
     }
 
     if (document.readyState === 'loading') {

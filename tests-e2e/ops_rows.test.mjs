@@ -38,6 +38,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="csrf-
   <div data-dlux-ops-composer-notice hidden></div>
   <div data-dlux-ops-status hidden></div>
 </div>
+<script src="/dlux/base/js/lazy.js"></script>
 <script src="/dlux/system/js/ops.js"></script>
 </body></html>`;
 

@@ -173,8 +173,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Initialize UI on load
-    updateActiveThemeUI(themes.includes(savedTheme) ? savedTheme : defaultTheme);
+    // Initialize UI on load, and on a page switched in place
+    updateActiveThemeUI(initialTheme);
+    document.addEventListener('dlux:page-content-loaded', () => updateActiveThemeUI(initialTheme));
 });
 
 if (typeof window.updatePreferences !== 'function') {

@@ -283,6 +283,7 @@
         document.querySelectorAll('[data-scanlink-update-card]').forEach(init);
     }
 
+    document.addEventListener('dlux:page-content-loaded', scan);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', scan);
     } else {

@@ -40,7 +40,7 @@
     </div>
     <div class="titlebar__side titlebar__side--end pe-2">
         {% if user.is_authenticated %}
-            <div class="titlebar__actions" data-titlebar-actions data-titlebar-actions-group="titlebar_actions">
+            <div class="titlebar__actions" data-titlebar-actions data-titlebar-actions-group="titlebar_actions" data-dlux-inplace-links>
                 {% for action in titlebar_actions %}
                     {% if action.kind == 'search' %}
                         <div class="dlux-global-search no-print"
@@ -166,7 +166,7 @@
                 </div>
             </div>
         {% else %}
-            <div class="titlebar__actions" data-titlebar-actions data-titlebar-actions-group="titlebar_actions">
+            <div class="titlebar__actions" data-titlebar-actions data-titlebar-actions-group="titlebar_actions" data-dlux-inplace-links>
                 {% if request.resolver_match.url_name != 'login' %}
                 <a href="{% url 'login' %}" class="dlux-titlebar-btn dlux-login-round" data-dlux-tooltip="{{ DLUX_STRINGS.login }}" aria-label="{{ DLUX_STRINGS.login }}">
                     <i class="bi bi-person-lock" aria-hidden="true"></i>
@@ -191,6 +191,7 @@
 <div id="dlux-titlebar-rail"
      class="dlux-titlebar-rail no-print"
      data-dlux-titlebar-rail
+     data-dlux-inplace-links
      role="group"
      aria-label="{{ DLUX_STRINGS.titlebar_action_rail|default:'Titlebar actions' }}"></div>
 {% endif %}

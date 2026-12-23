@@ -50,6 +50,11 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
+        // Its links may switch the page in place (base/js/inplace.js).
+        document.addEventListener('dlux:page-content-loaded', function() {
+            setOpen(false);
+        });
+
         // Close on Escape key
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && card.classList.contains('show')) {

@@ -47,6 +47,14 @@ def main():
     configured = '--unconfigured' not in sys.argv
     s = SystemSettings.load()
     s.is_configured = configured
+    if '--sidebar-folder' in sys.argv:
+        s.sidebar_config = {**(s.sidebar_config or {}), 'enabled': True, 'entries': [
+            {'kind': 'group', 'id': 'e2e-people', 'label': 'People', 'items': [
+                {'kind': 'item', 'id': 'manage_users', 'url_name': 'manage_users'},
+                {'kind': 'item', 'id': 'options_view', 'url_name': 'options_view'},
+            ]},
+            {'kind': 'item', 'id': 'reports_overview', 'url_name': 'reports_overview'},
+        ]}
     if '--display-name-email' in sys.argv:
         email = dict(s.email_config or {})
         email.update({

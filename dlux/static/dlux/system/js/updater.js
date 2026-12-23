@@ -45,7 +45,11 @@
         return payload;
     }
 
-    function initialize(root) {
+    function initialize(root, scope) {
+        // Nothing asks again once the card has left the page.
+        const later = (callback, delay) => window.setTimeout(() => {
+            if (!scope.signal.aborted) callback();
+        }, delay);
         const active = root.querySelector('[data-dlux-update-active]');
         const latest = root.querySelector('[data-dlux-update-latest]');
         const checkButton = root.querySelector('[data-dlux-update-check]');
@@ -299,7 +303,7 @@
             rootRunStatus.textContent = message || '';
             rootRunStatus.hidden = !message;
             if (message && clearAfter > 0) {
-                rootStatusTimer = window.setTimeout(() => setRootStatus(''), clearAfter);
+                rootStatusTimer = later(() => setRootStatus(''), clearAfter);
             }
         }
 
@@ -471,7 +475,7 @@
 
         function scheduleImagePoll() {
             window.clearTimeout(imageStatePollTimer);
-            imageStatePollTimer = window.setTimeout(pollImageState, 2000);
+            imageStatePollTimer = later(pollImageState, 2000);
         }
 
         function renderDeployProgress(doc, logText) {
@@ -926,12 +930,12 @@
                     runUrl = root.dataset.stateUrl.replace(/state\/$/, `runs/${payload.run.token}/`);
                     schedulePoll();
                 } else {
-                    statePollTimer = window.setTimeout(pollReadOnlyState, 1500);
+                    statePollTimer = later(pollReadOnlyState, 1500);
                 }
             } else if (payload.state?.channel_pending) {
                 // The worker publishes a channel change; nothing else would ask
                 // again, so the "pending" note stayed until a reload.
-                statePollTimer = window.setTimeout(pollReadOnlyState, 2000);
+                statePollTimer = later(pollReadOnlyState, 2000);
             }
             // Whichever read sees the check run finish ends it, not only the run
             // poll: that poll can fail, or wait out a background tab's throttled
@@ -945,13 +949,13 @@
             try {
                 await refreshState();
             } catch (_error) {
-                statePollTimer = window.setTimeout(pollReadOnlyState, 1500);
+                statePollTimer = later(pollReadOnlyState, 1500);
             }
         }
 
         function schedulePoll() {
             window.clearTimeout(pollTimer);
-            pollTimer = window.setTimeout(pollRun, 1500);
+            pollTimer = later(pollRun, 1500);
         }
 
         // Inline apply/rollback runs report through a web endpoint (runUrl), but
@@ -992,7 +996,7 @@
         // the fresh image report lands after the run completed, and nothing asked
         // the card to look again until a reload. Look again shortly after.
         function followUpAfterCheck() {
-            [10000, 30000].forEach((delay) => window.setTimeout(() => {
+            [10000, 30000].forEach((delay) => later(() => {
                 if (!checkBusy && !runUrl) refreshState().catch(() => {});
             }, delay));
         }
@@ -1409,7 +1413,7 @@
             lastBackgroundRefresh = Date.now();
             try { await refreshState(); } catch (_error) { /* next tick tries again */ }
         }
-        window.setInterval(backgroundRefresh, BACKGROUND_REFRESH_MS);
+        scope.every(BACKGROUND_REFRESH_MS, backgroundRefresh);
         // A background tab's chained timers can be held to one wake-up a minute
         // (Chrome's intensive throttling), so a run that finished meanwhile is
         // asked about the moment the tab is back rather than when the poll wakes.
@@ -1421,10 +1425,10 @@
                 return;
             }
             backgroundRefresh();
-        });
+        }, { signal: scope.signal });
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-dlux-updater]').forEach(initialize);
-    });
+    const boot = () => window.DluxDom.component('[data-dlux-updater]', initialize);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
 }());
