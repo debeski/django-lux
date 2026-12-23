@@ -200,3 +200,91 @@ class SettingsImportViewTests(TestCase):
     def test_revert_with_no_snapshot_is_refused(self):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.post(self.revert_url).status_code, 400)
+
+    # --- what a revert must bring back ------------------------------------
+    def _import(self, values, *keys):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post(self.preview_url, {'config_file': _upload(values)}).status_code, 200)
+        return self.client.post(self.apply_url, {'apply': list(keys)})
+
+    def test_a_stored_mail_password_survives_an_import_that_uses_the_environment(self):
+        row = SystemSettings.load()
+        row.email_config = {**(row.email_config or {}), 'secret_storage': 'encrypted_db', 'encrypted_password': 'sealed'}
+        row.save()
+        response = self._import({'email_config': {'secret_storage': 'env'}}, 'email_config:secret_storage')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(SystemSettings.load().email_config['secret_storage'], 'env')
+        self.assertEqual(self.client.post(self.revert_url).status_code, 200)
+        config = SystemSettings.load().email_config
+        self.assertEqual((config['secret_storage'], config['encrypted_password']), ('encrypted_db', 'sealed'))
+
+    def test_revert_takes_back_an_image_that_was_not_there_before(self):
+        self.assertEqual(self._import({'logo': 'other/none.svg'}, 'logo').status_code, 200)
+        self.assertEqual(str(SystemSettings.load().logo), 'other/none.svg')
+        self.client.post(self.revert_url)
+        row = SystemSettings.load()
+        self.assertFalse(row.logo)
+        self.assertIsNone(row.logo_asset)
+
+    def test_null_leaves_a_setting_alone(self):
+        before = SystemSettings.load().ribbon_config
+        self.client.force_login(self.admin)
+        response = self.client.post(self.preview_url, {'config_file': _upload(
+            {'ribbon_config': None, 'login_lockout_enabled': None, 'home_url': '/from-file/'})})
+        self.assertEqual(response.json()['change_count'], 1)
+        response = self.client.post(
+            self.apply_url, {'apply': ['ribbon_config', 'login_lockout_enabled', 'home_url']})
+        self.assertEqual(response.json()['applied'], ['home_url'])
+        self.assertEqual(SystemSettings.load().ribbon_config, before)
+
+    # --- a page this project does not have --------------------------------
+    def test_the_review_names_a_home_page_this_project_does_not_have(self):
+        self.client.force_login(self.admin)
+        for value, unknown in (('old_app:list', True), ('-1', True), ('user_profile', False), ('/anything/', False)):
+            self.client.post(self.preview_url, {'config_file': _upload({'homepage_config': {'default_url': value}})})
+            html = self.client.get(self.review_url).json()['html']
+            self.assertEqual('has no such page' in html, unknown, value)
+
+    def test_an_unknown_home_page_opens_the_profile_page(self):
+        profile = reverse('user_profile')
+        for value in ('old_app:list', '-1', 'a\x01b', 'javascript:alert(1)', 'gone.page'):
+            row = SystemSettings.load()
+            row.homepage_config = {**row.homepage_config, 'default_url': value}
+            row.home_url = value
+            row.save()
+            cache.clear()
+            with self.subTest(value):
+                self.client.logout()
+                response = self.client.post(reverse('login'), {'username': 'plain', 'password': 'pw'})
+                self.assertRedirects(response, profile, fetch_redirect_response=False)
+                self.assertEqual(self.client.get(profile).status_code, 200)
+
+    def test_an_unknown_public_page_opens_sign_in(self):
+        from dlux.middleware import DluxMiddleware
+
+        targets = DluxMiddleware._resolve_root_targets({'homepage_config': {
+            'default_url': 'old_app:list', 'public': {'enabled': True, 'separate_url': True, 'url': 'old_app:front'}}})
+        self.assertEqual(targets['home_url'], reverse('user_profile'))
+        self.assertEqual(targets['anonymous_public_target'], reverse('login'))
+
+
+class MenuLinkTests(TestCase):
+    def test_a_menu_never_links_to_a_script(self):
+        from dlux.links import menu_link
+
+        for value in ('/reports/', 'reports/?a=1', '#top', 'https://example.com/a', 'mailto:a@example.com', '//cdn.example.com/x'):
+            self.assertEqual(menu_link(value), value)
+        for value in ('javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', '\x01javascript:alert(1)',
+                      'data:text/html,x', 'vbscript:x', 'http://[bad', None, ''):
+            self.assertEqual(menu_link(value), '', repr(value))
+
+    def test_the_sidebar_and_the_nav_bar_drop_such_a_link(self):
+        from dlux.discovery.render import _resolve_group_url, _resolve_sidebar_item
+        from dlux.navbar import _node_to_crumb
+
+        bad = {'id': 'x', 'label': 'X', 'url': 'javascript:alert(1)'}
+        self.assertIsNone(_resolve_sidebar_item(bad, {}))
+        self.assertEqual(_resolve_group_url(bad), '#')
+        crumb = _node_to_crumb({**bad, 'kind': 'manual'}, 'en', {})
+        self.assertEqual((crumb['url'], crumb['clickable']), ('', False))
+        self.assertEqual(_resolve_sidebar_item({**bad, 'url': '/fine/'}, {})['url'], '/fine/')

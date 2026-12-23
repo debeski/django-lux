@@ -179,12 +179,13 @@ class DluxMiddleware:
 
     @staticmethod
     def _resolve_root_targets(config):
+        from .links import home_address, page_address
         from .utils import normalize_homepage_config
 
         homepage = normalize_homepage_config(config.get('homepage_config') or config)
         public = homepage['public']
-        home_url = homepage['default_url']
-        public_root_url = public['url'] or home_url
+        home_url = home_address(homepage['default_url'])
+        public_root_url = (page_address(public['url']) or reverse('login')) if public['url'] else home_url
         anonymous_public_target = public_root_url if public['separate_url'] else home_url
         return {
             'home_url': home_url,

@@ -262,6 +262,13 @@ def settings_import_error_message(error, strings):
     }.get(error.code) or strings.get('settings_import_invalid_file', 'That file is not a settings export.')
 
 
+def _setting_may_be_empty(field_name):
+    try:
+        return apps.get_model('dlux', 'SystemSettings')._meta.get_field(field_name).null
+    except FieldDoesNotExist:
+        return False
+
+
 # System Import Export - Function validates exported or raw settings payloads.
 def normalize_system_settings_import_payload(payload):
     """Validate and normalize an exported setup payload or a direct settings dict."""
@@ -315,6 +322,10 @@ def normalize_system_settings_import_payload(payload):
     for source_name, target_name in get_import_aliases().items():
         if target_name not in normalized and source_name in raw_settings:
             normalized[target_name] = deepcopy(raw_settings[source_name])
+    # null says nothing about a setting that always has a value.
+    normalized = {
+        name: value for name, value in normalized.items() if value is not None or _setting_may_be_empty(name)
+    }
 
     if 'system_names' in normalized:
         normalized['system_names'] = normalize_system_names(normalized['system_names'])
@@ -424,8 +435,12 @@ def apply_system_settings_import(
     preserve_email_secret=False,
     replace_groups=False,
     keep_email_verification=False,
+    clear_images=False,
 ):
-    """Apply supplied keys as a patch; complete forms/snapshot restores may replace groups."""
+    """Apply supplied keys as a patch; complete forms/snapshot restores may replace groups.
+
+    ``clear_images`` (a revert) also takes away an image the settings had none of.
+    """
     raw_settings = payload.get('settings') if isinstance(payload, dict) and payload.get('format') == SYSTEM_SETTINGS_EXPORT_FORMAT else payload
     raw_email_config = None
     if isinstance(raw_settings, dict):
@@ -455,6 +470,10 @@ def apply_system_settings_import(
                         setattr(instance, field_name, None)
                 elif field_name in {'logo', 'favicon'}:
                     setattr(instance, field_name, str(value))
+            elif clear_images:
+                setattr(instance, f'{field_name}_asset', None)
+                if field_name in {'logo', 'favicon'}:
+                    setattr(instance, field_name, None)
         elif field_name == 'extra_config':
             from ..system.weather import normalize_weather_config
             existing = normalize_weather_config((instance.extra_config or {}).get('weather'))
@@ -470,13 +489,11 @@ def apply_system_settings_import(
             existing = instance.email_config or {}
             source = value if replace_groups else merge_settings_patch(existing, value)
             if preserve_email_secret and isinstance(raw_email_config, dict):
-                # The settings form keeps a typed provider behind the environment
-                # route, password included; dropping it here would also change the
-                # connection digest and revoke a passed test.
-                keep_secret = keep_email_verification or source.get('secret_storage') == 'encrypted_db'
+                # A stored password stays behind the environment route too: an
+                # export never carries it, so nothing could bring it back.
                 source['encrypted_password'] = (
                     raw_email_config.get('encrypted_password') or existing.get('encrypted_password', '')
-                ) if keep_secret else ''
+                )
             elif source.get('secret_storage') != 'encrypted_db':
                 source.pop('encrypted_password', None)
             else:

@@ -85,6 +85,7 @@ STRINGS = {
     'settings_import_nothing_selected': 'Select at least one change to apply.',
     'settings_import_nothing_to_revert': 'There is no import to revert.',
     'settings_import_atomic_note': 'applied as a whole',
+    'settings_import_unknown_pages': 'This system has no such page, so the profile page (or sign-in) opens in its place:',
     'settings_import_unknown_keys': 'This file carries settings this version does not recognise. They are ignored:',
     'settings_import_absent_summary': 'Settings this file does not cover',
     'settings_import_absent_note': 'These keep their current values. An import never resets a setting the file omits.',

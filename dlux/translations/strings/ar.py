@@ -84,6 +84,7 @@ STRINGS = {
     'settings_import_nothing_selected': 'حدد تغييرًا واحدًا على الأقل لتطبيقه.',
     'settings_import_nothing_to_revert': 'لا يوجد استيراد يمكن التراجع عنه.',
     'settings_import_atomic_note': 'يُطبق ككتلة واحدة',
+    'settings_import_unknown_pages': 'لا توجد هذه الصفحة في هذا النظام، لذلك تُفتح صفحة الملف الشخصي (أو تسجيل الدخول) بدلًا منها:',
     'settings_import_unknown_keys': 'يحتوي هذا الملف على إعدادات لا يعرفها هذا الإصدار. تم تجاهلها:',
     'settings_import_absent_summary': 'إعدادات لا يغطيها هذا الملف',
     'settings_import_absent_note': 'تحتفظ هذه الإعدادات بقيمها الحالية. الاستيراد لا يعيد ضبط إعداد لم يذكره الملف.',

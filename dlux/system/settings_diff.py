@@ -209,6 +209,18 @@ def build_change_set(current_settings, incoming_settings, source=None):
     }
 
 
+def unknown_pages(settings):
+    """The home and public pages ``settings`` name that this project does not have."""
+    from ..links import page_address
+
+    homepage = settings.get('homepage_config')
+    if not isinstance(homepage, dict):
+        homepage = {'default_url': settings.get('home_url'), 'public': {'url': settings.get('public_root_url')}}
+    public = homepage.get('public') if isinstance(homepage.get('public'), dict) else {}
+    named = [str(page).strip()[:200] for page in (homepage.get('default_url'), public.get('url')) if page]
+    return sorted({page for page in named if page and not page_address(page)})
+
+
 def selected_settings(change_set, selections, current_settings):
     """The settings dict to apply, given the operator's ticked changes.
 

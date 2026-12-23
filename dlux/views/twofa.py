@@ -35,7 +35,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 # Project imports
-from ..system.constants import DEFAULT_HOME_URL
+from ..links import home_address, page_address
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
@@ -156,8 +156,8 @@ def _resolve_safe_login_redirect(request):
         user_home_url = resolve_user_home_url(getattr(request, 'user', None))
     except Exception:
         user_home_url = ''
-    if user_home_url:
-        return user_home_url
+    if own_page := page_address(user_home_url):
+        return own_page
     if session is not None:
         default_redirect = str(session.get(PRE_2FA_DEFAULT_REDIRECT_SESSION_KEY) or '').strip()
         if default_redirect:
@@ -178,9 +178,7 @@ def _resolve_safe_login_redirect(request):
     except Exception:
         home_url = None
 
-    if home_url:
-        return home_url
-    return getattr(settings, 'LOGIN_REDIRECT_URL', DEFAULT_HOME_URL)
+    return home_address(home_url)
 
 
 def _resolve_totp_issuer_name():

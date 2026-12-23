@@ -619,6 +619,24 @@ def _check_system_config(ctx):
     return ok('SystemSettings singleton loaded.')
 
 
+@check('config.home_page', 'database', 'The home page exists')
+def _check_home_page(ctx):
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    from .models import SystemSettings
+    from .system.settings_diff import unknown_pages
+    try:
+        row = SystemSettings.load()
+        missing = unknown_pages({'homepage_config': row.homepage_config, 'home_url': row.home_url})
+    except Exception as exc:
+        return skip(f'Could not check it: {type(exc).__name__}.')
+    if missing:
+        return warn(f"The home page setting names a page this project does not have: {', '.join(missing)}. "
+                    'The profile page (or sign-in) opens in its place.',
+                    'Choose another home page in System Settings.')
+    return ok('The home page setting leads to a page of this project.')
+
+
 @check('db.setup_status', 'database', 'Initial setup is complete')
 def _check_setup_status(ctx):
     if not ctx.db_available:

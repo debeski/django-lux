@@ -24,7 +24,7 @@ from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
 from ..notifications import notify
-from ..system.settings_diff import build_change_set, selected_settings
+from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
 from ..translations import get_current_language_code, get_strings
 from ..utils import (
     apply_system_settings_import,
@@ -95,6 +95,7 @@ def settings_import_preview_view(request):
     # from the template, which would need a lookup filter that does not exist.
     for group in change_set['groups']:
         group['label'] = strings.get(group['label_key'], group['key'].title())
+    change_set['unknown_pages'] = unknown_pages(incoming)
 
     # Held server-side; the apply step re-reads it rather than trusting the post.
     request.session[PENDING_KEY] = change_set
@@ -217,7 +218,7 @@ def settings_import_revert_view(request):
     with transaction.atomic():
         apply_system_settings_import(
             instance, snapshot.payload,
-            mark_configured=False, preserve_email_secret=True, replace_groups=True,
+            mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
         )
         snapshot.reverted_at = timezone.now()
         snapshot.save(update_fields=['reverted_at'])

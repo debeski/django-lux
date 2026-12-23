@@ -10,6 +10,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.html import avoid_wrapping, format_html
 from django.utils.safestring import mark_safe
 from django.conf import settings
+from ..links import page_address
 from ..static_storage import with_revision
 from ..translations import current_strings, get_strings
 from ..navbar import build_navbar_hierarchy_crumbs, build_navbar_route_label_map
@@ -86,7 +87,7 @@ def dlux_public_shell(context):
         'font': resolve_font_slug(
             normalize_allowed_fonts(config.get('allowed_fonts')), config.get('default_fonts'), language,
         ),
-        'home_url': public['url'] if public['enabled'] and public['separate_url'] and public['url'] else '/',
+        'home_url': (public['enabled'] and public['separate_url'] and page_address(public['url'])) or '/',
     }
 
 

@@ -36,6 +36,7 @@ from django.utils.text import slugify
 
 from dlux import __version__
 from dlux.guards import require_current_password
+from dlux.links import home_address
 from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT, SETUP_STEP_EMAIL
 from dlux.notifications import notify
 from dlux.translations import get_current_language_code, get_strings
@@ -208,7 +209,7 @@ def _merge_project_sections(instance, sections):
 
 def _configured_home_url():
     config = get_system_config()
-    return normalize_homepage_config(config.get('homepage_config') or config)['default_url']
+    return home_address(normalize_homepage_config(config.get('homepage_config') or config)['default_url'])
 
 try:
     import psutil

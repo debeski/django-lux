@@ -22,7 +22,7 @@ from django_tables2 import SingleTableView
 from django.views.generic.detail import DetailView
 
 # Project imports
-from ..system.constants import DEFAULT_HOME_URL
+from ..links import home_address, page_address
 from ..forms import DluxAuthenticationForm
 from ..notifications import notify
 from ..utils import (
@@ -142,13 +142,7 @@ class CustomLoginView(LoginView):
                     home_url = normalize_homepage_config(
                         config_dict.get('homepage_config') or config_dict
                     )['default_url']
-                    if home_url:
-                        try:
-                            default_redirect = resolve_url(home_url)
-                        except Exception:
-                            default_redirect = home_url
-                    else:
-                        default_redirect = getattr(settings, 'LOGIN_REDIRECT_URL', DEFAULT_HOME_URL)
+                    default_redirect = home_address(home_url)
 
             prepare_login_2fa_challenge(
                 self.request,
@@ -211,7 +205,7 @@ class CustomLoginView(LoginView):
     def get_success_url(self):
         """
         Custom redirect logic to prioritize the configured system home URL.
-        Order: 1. ?next=, 2. first-launch setup for unconfigured superusers, 3. system-config home_url, 4. settings.LOGIN_REDIRECT_URL
+        Order: 1. ?next=, 2. first-launch setup for unconfigured superusers, 3. the user's own page, 4. the configured home page
         """
         # 1. Standard Django behavior (checks 'next' param)
         url = self.get_redirect_url()
@@ -227,25 +221,14 @@ class CustomLoginView(LoginView):
 
         # 3. Per-user landing page (user_home_url) — only when the admin allows it.
         user_home_url = resolve_user_home_url(self.request.user, config_dict)
-        if user_home_url:
-            try:
-                return resolve_url(user_home_url)
-            except Exception:
-                return user_home_url
+        if own_page := page_address(user_home_url):
+            return own_page
 
+        # 4. The system's home page, or the profile page when the project has no such page.
         home_url = normalize_homepage_config(
             config_dict.get('homepage_config') or config_dict
         )['default_url']
-
-        if home_url:
-            from django.shortcuts import resolve_url
-            try:
-                return resolve_url(home_url)
-            except:
-                return home_url
-
-        # 3. Fallback to settings.LOGIN_REDIRECT_URL
-        return getattr(settings, 'LOGIN_REDIRECT_URL', DEFAULT_HOME_URL)
+        return home_address(home_url)
 
 
 def session_ended_view(request):
@@ -258,7 +241,7 @@ def session_ended_view(request):
     config = get_system_config()
     homepage = normalize_homepage_config(config.get('homepage_config') or config)
     if homepage['public']['enabled']:
-        home_target = homepage['default_url']
+        home_target = home_address(homepage['default_url'])
         target_is_login = False
     else:
         home_target = reverse('login')
