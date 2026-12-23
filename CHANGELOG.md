@@ -11,6 +11,16 @@ This file owns the release history for `django-lux`.
 - **Modal Saves Without A Page Load**: a save in the dynamic modal closes it, or opens the next empty form with `save_add_more`, and only the page's DjangoLux tables of the saved model are drawn again (`tables/js/refresh.js`, `DluxTables.refresh()`, `data-dlux-table-model`). The answer of `DynamicModalManagerView` names the model in `saved_model`. The page still loads when it has no such table, when a script may be bound inside it, or when the save changed anything else on the page. `refresh_parent = 'page'` on a form and `Table.Meta.dlux_refresh_in_place = False` ask for that; `dlux:table-refreshed` follows each redraw.
 - **In-place Navigation Trial (private, off)**: with `DLUX_INPLACE_NAVIGATION` on, the sidebar, titlebar, user menu and navbar links switch between Options and Reports without a page load, and a settings save on them redraws the page the same way unless it changed something around the page. A project's own `custom_head.html`, `custom_scripts.html`, page template or Options card keeps the full loads. `dlux/inplace.py` decides which pages take part, `base/js/inplace.js` swaps the page parts with title, history, focus and scroll, and falls back to a full load whenever anything differs. `DluxDom.component()` in `base/js/lazy.js` starts a script with its markup and ends its timers and listeners with it. Nothing changes while `DLUX_INPLACE_NAVIGATION` is off, which is the default. No migration.
 
+## v1.19.1
+
+- **Stable 1.19.1**: Promote the published and accepted 1.19.1b1: the health check of the `worker` service no longer runs Django's system checks, so a working `worker` shows as healthy on a small server.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.1b1
+
+- **Worker Health Check Without The System Checks**: `dlux_worker --check` ran Django's system checks first, which can take longer than the healthcheck's 10 seconds on a small server, so a working `worker` showed as unhealthy. It now asks only for the database and the worker's heartbeat. The start of the worker keeps the system checks, and no stack file changes.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.0
 
 - **Stable 1.19.0**: Promote the published and accepted 1.19.0b6, which carries 1.19.0b1 to b5: `DLUX_KEY`, a deployment key for the secrets DjangoLux stores, and restores with another server's key; sessions kept in the database; connected Google and Apple accounts on the profile, with their values from the server; changing the email address asks for the password or, without one, a fresh confirmation; an optional captcha on public forms; downloads sent by the proxy and optional HTTPS (stack schema 6); release notes for Composer and skipped releases; menu builders that list real pages; and the fixes of betas 4 to 6. Pairs with Composer 1.13.0, whose `check --fix` brings an existing stack to schema 6; works with ScanLink 0.8.1. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release with additive migrations.
