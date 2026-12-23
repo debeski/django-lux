@@ -1,16 +1,14 @@
 {
   "schema_version": 2,
-  "version": "1.19.0b5",
+  "version": "1.19.0b6",
   "display": {
-    "summary": "Sidebar folders show the icon you set for them. A restore names the files it could not put back. The Updates card names a release that is held back after a failed update, and why.",
+    "summary": "Checkboxes and switches no longer stay highlighted after a click, the consent box on the sign-in page shows its tick in every theme, and the users and activity log tables show the date before the time.",
     "highlights": [
-      "Sidebar: a folder shows the icon set in the sidebar builder.",
-      "Backup & Restore: a restore that could not write every file ends with Files missing and lists them.",
-      "Updates card: a release held back after a failed update is named, with the reason and the command to try it again.",
-      "System Settings: no password checklist on the mail password, and a warning when an imported file names a home page this project does not have.",
-      "Tables: dates stay on one line, and the Arrange Columns button is gone from Backup & Restore, Manage Groups and Manage Scopes."
+      "Checkboxes and switches: no highlight stays after a click or tap. It still shows when you move with the keyboard.",
+      "Sign-in page: the tick on the consent box shows in every theme.",
+      "Users and Activity Log: the date comes before the time, as in the other tables."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b5"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.0b6"
   },
   "requires": {
     "updater_schema": ">=1",
