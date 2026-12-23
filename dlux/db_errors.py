@@ -20,10 +20,10 @@ def breaker_seconds():
 
 # SQLSTATE classes and codes that mean "the database cannot serve this now",
 # not "this query is wrong": connection exceptions, insufficient resources,
-# operator intervention (shutdown, cannot connect now, statement timeout) and a
-# read-only transaction.
+# operator intervention (shutdown, cannot connect now, statement timeout), a
+# read-only transaction and a lock not granted in time.
 _OUTAGE_SQLSTATE_CLASSES = ("08", "53", "57")
-_OUTAGE_SQLSTATES = frozenset({"25006"})
+_OUTAGE_SQLSTATES = frozenset({"25006", "55P03"})
 
 
 def _sqlstate(exc):

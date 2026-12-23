@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import tempfile
@@ -67,6 +68,25 @@ class MediaAccessTests(TestCase):
         if user is not None:
             self.client.force_login(user)
         return self.client.get(reverse('dlux_media_access'), HTTP_X_FORWARDED_URI=uri, **headers)
+
+    def test_a_link_out_of_the_media_folder_is_refused_to_everyone(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside, True)
+        Path(outside, 'state.json').write_text('{}')
+        for folder in ('notes', 'public'):
+            os.makedirs(os.path.join(self.media, folder), exist_ok=True)
+            os.symlink(outside, os.path.join(self.media, folder, 'away'))
+            os.symlink(os.path.join(outside, 'state.json'), os.path.join(self.media, folder, 'k.json'))
+            for name in (f'{folder}/k.json', f'{folder}/away/state.json'):
+                self.assertFalse(self.decide(self.admin, name), name)
+        Path(self.media, 'notes', 'real.txt').write_text('x')
+        os.symlink('real.txt', os.path.join(self.media, 'notes', 'inside.txt'))
+        self.assertTrue(self.decide(self.stranger, 'notes/inside.txt'))
+        # The media folder itself may be a link.
+        link = os.path.join(outside, 'media')
+        os.symlink(self.media, link)
+        with override_settings(MEDIA_ROOT=link):
+            self.assertTrue(self.decide(self.stranger, 'notes/real.txt'))
 
     def test_public_folders_are_served_to_anyone(self):
         from django.contrib.auth.models import AnonymousUser

@@ -400,6 +400,10 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
     current_superuser_passwords = _current_superuser_passwords()
     with suspend_dlux_signals():
         with transaction.atomic():
+            if connection.vendor == "postgresql":
+                # Without a worker the restore runs in a web process, whose lock waits are cut short.
+                with connection.cursor() as cursor:
+                    cursor.execute("SET LOCAL lock_timeout = 0")
             with connection.constraint_checks_disabled():
                 reporter.checkpoint(
                     span_start,

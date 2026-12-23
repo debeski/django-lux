@@ -98,7 +98,7 @@ def verify(request, purpose):
     data = getattr(request, 'POST', None) or {}
     token = str(data.get(TOKEN_FIELD) or '')
     answer = str(data.get(ANSWER_FIELD) or '').strip()
-    if not token or not answer.isdigit() or len(answer) > 9:
+    if not token or not answer.isdecimal() or len(answer) > 9:
         return _refused(request, purpose)
     try:
         payload = signing.loads(token, salt=SIGNING_SALT, max_age=LIFETIME_SECONDS)

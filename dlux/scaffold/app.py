@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ._shared import (
     ScaffoldError,
+    _WINDOWS_RESERVED,
     _plain_identifier,
     _resolve_project_files,
     _write_rendered,
@@ -31,6 +32,11 @@ RESERVED_APP_LABELS = frozenset({
     "dlux", "corsheaders", "csp", "health_check", "db", "django_filters", "django_tables2",
     "crispy_forms", "crispy_bootstrap5", "config",
 })
+
+# Folders the generated stack serves from the project root or mounts over it.
+STACK_FOLDERS = frozenset({"media", "logs", "static", "staticfiles", "templates", "backups", "runtime"})
+# The generated models put the app's name into column names, which PostgreSQL ends at 63 characters.
+APP_NAME_MAX = 40
 
 def _camel_case(name):
     return "".join(part.capitalize() for part in name.split("_"))
@@ -68,7 +74,16 @@ def _installed_app_labels(settings_path):
     return labels
 
 def _check_app_name(name, project_root, settings_path=None):
-    """Refuse a name that is already an app label or an importable module."""
+    """Refuse a name the stack, the file system, PostgreSQL or Python already gives a meaning."""
+    if name.lower() in STACK_FOLDERS:
+        raise ScaffoldError(f"app_name {name!r} is a folder the generated stack uses for itself. Choose another name.")
+    if name.lower() in _WINDOWS_RESERVED:
+        raise ScaffoldError(f"app_name {name!r} is a reserved device name on Windows")
+    if len(name) > APP_NAME_MAX:
+        raise ScaffoldError(
+            f"app_name must be at most {APP_NAME_MAX} characters, so its columns fit PostgreSQL's "
+            f"63-character limit (got {len(name)})"
+        )
     if name in RESERVED_APP_LABELS or (settings_path and name in _installed_app_labels(settings_path)):
         raise ScaffoldError(f"app_name {name!r} is already the label of a Django or DjangoLux app")
     shadowed = name in sys.stdlib_module_names

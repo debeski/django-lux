@@ -642,6 +642,11 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
                     # Can edit scopeless user but cannot assign a scope - hide scope field
                     self.fields['scope'].widget = forms.HiddenInput()
                     self.fields['scope'].initial = None
+                self.fields['scope'].disabled = True
+            elif (actor_scope := get_user_scope(self.user_context)) is not None:
+                # Scoped staff keep their users in their own scope.
+                self.fields['scope'].queryset = Scope.objects.filter(pk=actor_scope.pk)
+                self.fields['scope'].disabled = True
 
         self.fields["email"].required = False
         if self.user_context and user_instance and self.user_context.pk == user_instance.pk:
