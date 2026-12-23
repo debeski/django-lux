@@ -27,6 +27,7 @@ This file owns the release history for `django-lux`.
 - **An Emailed Code Is Good Once**: several requests sent at the same moment could each pass with the same right code. Asking for a second code too soon answers 429 with the wait instead of a server error, and a captcha answer such as `²` is refused instead of failing.
 - **Dates Stay On One Line**: date and time cells in tables no longer break inside the date on narrow screens (`dlux-date-cell`).
 - **Scaffold**: `startproject --repo` accepts GitHub's `git@` address and refuses anything that is no owner and name; `startapp` refuses the stack's own folders, Windows device names and names over 40 characters; Redis keeps serving when it cannot write its snapshot (`--stop-writes-on-bgsave-error no`; existing stacks: Composer `check --fix`).
+- **Scaffold Ships Composer Wrapper 9**: the generated `start.sh` and `start.ps1` exit `127` with one sentence when Docker is not installed.
 - **Pairs With Composer 1.13.0b4**. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.0b4
