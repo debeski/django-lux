@@ -154,9 +154,13 @@ export async function openWizard(page) {
   await page.goto(`${BASE}/sys/setup/`, { waitUntil: 'networkidle' });
   const gate = await page.$('.dlux-setup-language-form [data-setup-language-start]');
   if (gate) {
-    await Promise.all([page.waitForLoadState('networkidle'), gate.click()]);
+    await gate.click();
   }
   await page.waitForSelector('.dlux-system-setup-form', { timeout: 10000 });
+  // The click opens a new page whose scripts load one after another; the old page
+  // is already idle, so waiting for "networkidle" at the click waits for nothing.
+  await page.waitForFunction(() => window.DluxSetupPreview?.openPreview, null, { timeout: 10000 });
+  await page.waitForLoadState('networkidle');
 }
 
 // Every page watches DjangoLux's texts: a script that asks for one the strings
