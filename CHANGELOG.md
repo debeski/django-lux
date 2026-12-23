@@ -6,9 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.1b1
 
 - **Worker Health Check Without The System Checks**: `dlux_worker --check` ran Django's system checks first, which can take longer than the healthcheck's 10 seconds on a small server, so a working `worker` showed as unhealthy. It now asks only for the database and the worker's heartbeat. The start of the worker keeps the system checks, and no stack file changes.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.0
 
