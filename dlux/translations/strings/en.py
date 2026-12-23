@@ -1309,6 +1309,8 @@ STRINGS = {
     'sidebar_home_use_default': 'Use the default titlebar Home button link',
     'sidebar_no_available': 'No available entries match the current selection.',
     'sidebar_no_selected': 'No entries selected yet.',
+    'sidebar_not_shown': 'Not shown',
+    'sidebar_not_shown_help': 'The sidebar leaves this entry out: its address is not a page, or it no longer exists. You can remove it.',
     'sidebar_show_system_items': 'Show system items',
     'sidebar_show_form_pages': 'Show form pages',
     'sidebar_show_unsure': 'Show uncertain entries',

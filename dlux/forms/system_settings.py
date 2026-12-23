@@ -1178,6 +1178,7 @@ class SystemSettingsForm(
             discover_sidebar_catalog,
             sanitize_navbar_config,
             sanitize_sidebar_config,
+            undrawn_route_names,
         )
         from dlux.system.constants import DISCOVERY_PROFILE_LANDING, DISCOVERY_PROFILE_NAVBAR
         from dlux.utils import get_system_config
@@ -3800,6 +3801,7 @@ class SystemSettingsForm(
                 'sidebar_catalog': self.sidebar_catalog,
                 'sidebar_catalog_json': _json_dump(self.sidebar_catalog, ensure_ascii=False),
                 'sidebar_catalog_fallback_json': _json_dump(self.sidebar_catalog_fallback, ensure_ascii=False),
+                'sidebar_undrawn_json': _json_dump(sorted(undrawn_route_names(initial_sidebar_config, catalog_lang))),
                 'sidebar_config_json': _json_dump(self.initial.get('sidebar_config', {}), ensure_ascii=False),
                 'languages_json': _json_dump(current_languages, ensure_ascii=False),
                 'mode': self.mode,
