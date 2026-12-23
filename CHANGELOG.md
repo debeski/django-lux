@@ -10,6 +10,7 @@ This file owns the release history for `django-lux`.
 
 - **No Highlight On A Clicked Checkbox Or Switch**: checkboxes and switches kept Bootstrap's focus highlight after a click or tap, until something else took focus, in every theme. Only `:focus-visible` (the keyboard) shows it now, in `base/css/main.css`, `forms/css/form_fields.css`, `helpers/toggle/css/main.css` and `auth/css/login.css`.
 - **Consent Box And Trust Switch On The Sign-in Pages**: the seven themes with their own `.page input` rule (Mono, Dark, Gothic, Retro, Neon, Aether, Prism) painted checkboxes as text fields. In Mono, Dark and Neon a ticked box looked empty while it had focus, and in all seven the consent tick was missing. The rule now leaves checkboxes and radios out, and the consent tick is drawn in `--on-primal`, so it shows on pale accents.
+- **Date Before Time In Two Tables**: the last sign-in in `UserTable` and the time in `UserActivityLogTable` show `Y-m-d H:i`, as the other tables do.
 
 ## v1.19.0b5
 

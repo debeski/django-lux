@@ -278,3 +278,16 @@ class DateCellTests(TestCase):
         }
         self.assertEqual({name: marked[name] for name in ('day', 'moment', 'name')},
                          {'day': True, 'moment': True, 'name': False})
+
+    def test_users_and_activity_log_show_the_date_before_the_time(self):
+        from datetime import datetime
+
+        from dlux.models import ActivityLog
+        from dlux.tables import UserActivityLogTable, UserTable
+
+        moment = datetime(2026, 12, 23, 14, 5)
+        user = get_user_model()(username='late', last_login=moment)
+        users = UserTable([user], request=RequestFactory().get('/'))
+        log = UserActivityLogTable([ActivityLog(created_at=moment)], request=RequestFactory().get('/'))
+        self.assertEqual(users.rows[0].get_cell('last_login'), '2026-12-23 14:05')
+        self.assertEqual(log.rows[0].get_cell('timestamp'), '2026-12-23 14:05')
