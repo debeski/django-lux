@@ -40,8 +40,8 @@ from ..backup._shared import BackupStorageFull, store_artifact
 from ..backup.chain import eligible_chain_heads
 from ..backup.errors import BackupError
 from ..backup.keys import describe_secrets, missing_container_key, missing_secrets_key
-from ..backup.restore import check_restore_keys
-from ..utils.backup_progress import format_duration, read_restore_progress
+from ..backup.restore import check_restore_keys, other_active_restore
+from ..utils.backup_progress import format_duration, missing_files_message, read_restore_progress
 from ..files.serving import serve_stored
 from ..guards import require_current_password
 from ..notifications import notify
@@ -281,9 +281,11 @@ def _needs_other_key(path):
     try:
         with default_storage.open(path, 'rb') as stream:
             metadata = read_dlb_metadata(stream)
-    except (OSError, ValueError):
+        return bool(missing_container_key(metadata) or missing_secrets_key(metadata))
+    except Exception:
+        # A file copied in by hand can hold anything; it must not take the page down.
+        logger.info('Could not read the header of %s', path, exc_info=True)
         return False
-    return bool(missing_container_key(metadata) or missing_secrets_key(metadata))
 
 
 def _orphan_dlb_files():
@@ -780,6 +782,12 @@ def system_restore_start_view(request):
         notify.error(exc.translated(), request=request, action='restore_key_required', category='backup')
         return redirect('system_backup_page')
     SystemRestore = _system_restore_model()
+    if other_active_restore() is not None:
+        notify.error(
+            s.get('sysrestore_error_already_running', 'Another restore is running. Wait until it has finished'),
+            request=request, action='restore_already_running', category='backup',
+        )
+        return redirect('system_backup_page')
     restore = SystemRestore.objects.create(
         requested_by_username=request.user.get_username(),
         backup_file_path=source_path,
@@ -824,6 +832,7 @@ def _attach_restore_progress(restores):
         restore.live_eta = restore.eta_seconds(percent=restore.live_progress['progress_percent'])
         cleared = ((restore.report or {}).get('secrets') or {}).get('cleared') or {}
         restore.cleared_secrets = describe_secrets(cleared) if cleared else ''
+        restore.lost_files = missing_files_message(restore.report)
     return restores
 
 

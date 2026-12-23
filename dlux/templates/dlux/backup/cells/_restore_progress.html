@@ -14,5 +14,6 @@
     {% if restore.error %}<small class="d-block text-danger text-break">{{ restore.error }}</small>{% endif %}
 {% elif restore.duration_seconds is not None %}
     <small class="text-muted"><i class="bi bi-stopwatch me-1"></i>{{ restore.duration_seconds|dlux_duration }}</small>
+    {% if restore.lost_files %}<small class="d-block text-danger text-break">{{ restore.lost_files }}</small>{% endif %}
     {% if restore.cleared_secrets %}<small class="d-block dlux-warning-text text-break">{{ DLUX_STRINGS.sysrestore_cleared|default:'Cleared, enter again' }}: {{ restore.cleared_secrets }}</small>{% endif %}
 {% endif %}

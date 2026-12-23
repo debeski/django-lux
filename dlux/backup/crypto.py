@@ -353,15 +353,29 @@ def _copy_plain_payload(src, dest, *, on_chunk=None):
             on_chunk(consumed)
 
 
+def _well_formed_header(metadata):
+    """An object whose ``encryption`` and ``keys`` are flat objects, as every reader takes for granted."""
+    if not isinstance(metadata, dict) or not isinstance(metadata.get("kind"), str):
+        return False
+    groups = [metadata.get(name) for name in ("encryption", "keys")]
+    return all(
+        group is None or isinstance(group, dict) and not any(isinstance(value, (dict, list)) for value in group.values())
+        for group in groups
+    )
+
+
 def read_dlb_metadata(fileobj):
     """Read and return the cleartext metadata header; leaves the stream at the payload."""
     magic = fileobj.read(len(DLB_MAGIC))
     if magic != DLB_MAGIC:
         raise BackupError("sysrestore_error_not_dlb", "Not a Dlux backup (.dlb) file")
-    (length,) = struct.unpack(">I", fileobj.read(4))
-    if length <= 0 or length > 10 * 1024 * 1024:
+    try:
+        (length,) = struct.unpack(">I", fileobj.read(4))
+        metadata = json.loads(fileobj.read(length).decode("utf-8")) if 0 < length <= 10 * 1024 * 1024 else None
+    except (struct.error, ValueError, RecursionError):
+        metadata = None
+    if not _well_formed_header(metadata):
         raise BackupError("sysrestore_error_corrupt_header", "Corrupt backup metadata header")
-    metadata = json.loads(fileobj.read(length).decode("utf-8"))
     if metadata.get("kind") not in BACKUP_KINDS:
         raise BackupError("sysrestore_error_unsupported_kind", "Unsupported backup kind")
     return metadata

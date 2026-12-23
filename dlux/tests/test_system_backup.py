@@ -6,14 +6,17 @@ from dlux.tests.harness import setup_test_environment, expect_logs
 
 setup_test_environment()
 
+import os
 import shutil
 import tempfile
+from datetime import timedelta
 from unittest import mock
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models.query import QuerySet
 from django.template.loader import render_to_string
 from django.test import Client, TestCase, override_settings
@@ -855,6 +858,220 @@ class RestoreProgressTests(TestCase):
                 # Progress only ever moves forward while the run is live.
                 percents = [percent for percent, _stage in seen]
                 self.assertEqual(percents, sorted(percents), percents)
+
+
+class DamagedRestoreTests(TestCase):
+    """A restore says what it could not do, and loses nothing it cannot replace."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+        SystemSettings = apps.get_model('dlux', 'SystemSettings')
+        SystemSettings.objects.filter(pk=SystemSettings.load().pk).update(is_configured=True)
+        User.objects.create_superuser('boss', 'boss@example.com', 'bosspass123')
+        self.client.login(username='boss', password='bosspass123')
+        self.worker = User.objects.create_user('worker', 'w@example.com', 'workerpass1')
+        self.worker.profile.profile_picture.save('pic.png', ContentFile(_tiny_png()), save=True)
+        self.picture = self.worker.profile.profile_picture.name
+        self.original = self.picture_bytes()
+        self.SystemRestore = apps.get_model('dlux', 'SystemRestore')
+
+    def backup(self, change=None):
+        """An unencrypted backup, its archive passed through ``change(members)``."""
+        from dlux.backup.crypto import SCHEME_NONE
+
+        SystemBackup = apps.get_model('dlux', 'SystemBackup')
+        row = SystemBackup.objects.create(requested_by_username='boss', encryption=SystemBackup.ENCRYPTION_NONE)
+        run_system_backup(row.pk)
+        row.refresh_from_db()
+        with default_storage.open(row.file_path, 'rb') as stream:
+            metadata = read_dlb_metadata(stream)
+            self.assertEqual(metadata['encryption']['scheme'], SCHEME_NONE)
+            with zipfile.ZipFile(io.BytesIO(stream.read())) as archive:
+                members = {name: archive.read(name) for name in archive.namelist()}
+        if change:
+            change(members)
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for name, content in members.items():
+                archive.writestr(name, content)
+        header = json.dumps(metadata).encode()
+        path = 'dlux_backups/crafted.dlb'
+        if default_storage.exists(path):
+            default_storage.delete(path)
+        default_storage.save(path, ContentFile(
+            b'DLB1' + len(header).to_bytes(4, 'big') + header + payload.getvalue()))
+        return path
+
+    def restore(self, path):
+        row = self.SystemRestore.objects.create(requested_by_username='boss', backup_file_path=path)
+        run_system_restore(row.pk)
+        row.refresh_from_db()
+        return row
+
+    def picture_bytes(self):
+        with default_storage.open(self.picture, 'rb') as stream:
+            return stream.read()
+
+    def change_manifest(self, members, change):
+        manifest = json.loads(members['manifest.json'])
+        change(manifest)
+        members['manifest.json'] = json.dumps(manifest).encode()
+
+    def leftovers(self):
+        folder = os.path.dirname(default_storage.path(self.picture))
+        return [name for name in os.listdir(folder) if name.startswith('.restoring')]
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_file_missing_from_the_archive_is_named_and_the_live_one_stays(self):
+        def drop(members):
+            manifest = json.loads(members['manifest.json'])
+            del members[next(entry['path'] for entry in manifest['files'] if entry['name'] == self.picture)]
+
+        row = self.restore(self.backup(drop))
+        self.assertEqual(row.status, 'completed', row.error)
+        self.assertEqual((row.report['failed_files'], row.report['failed_file_names']), (1, [self.picture]))
+        self.assertEqual(self.picture_bytes(), self.original)
+        self.assertIn(self.picture, row.progress_message)
+        notice = apps.get_model('dlux', 'DluxNotification').objects.get(action='restore_completed')
+        self.assertEqual(notice.level, 'warning')
+        self.assertIn(self.picture, notice.message)
+        self.client.login(username='boss', password='bosspass123')
+        page = self.client.get(reverse('system_backup_page'))
+        self.assertContains(page, 'Files missing')
+        self.assertContains(page, '1 file(s) could not be restored')
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_disk_that_fills_up_leaves_the_live_file_whole(self):
+        path = self.backup()
+        real = default_storage._wrapped._save
+
+        def full(name, content):
+            if '.restoring' in name:
+                with open(default_storage.path(name), 'wb') as stream:
+                    stream.write(b'half')
+                raise OSError(28, 'No space left on device')
+            return real(name, content)
+
+        with mock.patch.object(type(default_storage._wrapped), '_save', side_effect=full):
+            row = self.restore(path)
+        self.assertEqual(row.report['failed_files'], 1)
+        self.assertEqual(self.picture_bytes(), self.original)
+        self.assertEqual(self.leftovers(), [])
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_files_that_cannot_fit_refuse_the_restore_before_the_wipe(self):
+        path = self.backup()
+        extra = User.objects.create_user('later')
+        with mock.patch('dlux.backup.restore._storage_free_bytes', return_value=1):
+            row = self.restore(path)
+        self.assertEqual(row.status, 'failed')
+        self.assertIn('Nothing was restored', row.error)
+        self.assertTrue(User.objects.filter(pk=extra.pk).exists())
+
+    def test_a_whole_restore_replaces_the_file_and_leaves_nothing_beside_it(self):
+        path = self.backup()
+        with open(default_storage.path(self.picture), 'wb') as stream:
+            stream.write(b'changed since')
+        row = self.restore(path)
+        self.assertEqual((row.status, row.report['failed_files']), ('completed', 0))
+        self.assertEqual(self.picture_bytes(), self.original)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_storage_without_paths_is_restored_too(self):
+        path = self.backup()
+        real = type(default_storage._wrapped).path
+
+        def no_path(storage, name):
+            if name == self.picture:
+                raise NotImplementedError
+            return real(storage, name)
+
+        with mock.patch('dlux.backup.restore._ensure_space_for_files'), \
+                mock.patch('dlux.backup.restore.default_storage') as storage:
+            storage.path.side_effect = NotImplementedError
+            storage.exists.side_effect = default_storage.exists
+            storage.open.side_effect = default_storage.open
+            storage.size.side_effect = default_storage.size
+            storage.delete.side_effect = default_storage.delete
+            storage.save.side_effect = default_storage.save
+            row = self.restore(path)
+        self.assertEqual((row.status, row.report['failed_files']), ('completed', 0))
+        self.assertEqual(self.picture_bytes(), self.original)
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_an_archive_cannot_replace_another_backup(self):
+        default_storage.save('dlux_backups/other.dlb', ContentFile(b'precious'))
+
+        def aim(members):
+            self.change_manifest(members, lambda manifest: manifest['files'][0].update(
+                name='x/../dlux_backups/other.dlb'))
+
+        row = self.restore(self.backup(aim))
+        self.assertEqual(row.report['failed_files'], 1)
+        with default_storage.open('dlux_backups/other.dlb') as stream:
+            self.assertEqual(stream.read(), b'precious')
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_damaged_contents_get_one_plain_answer_and_change_nothing(self):
+        users = 'data/auth/user.json'
+        foreign = b'[{"model": "dlux.dluxtaskrun", "pk": "x", "fields": {"task_name": "t"}}]'
+        cases = {
+            'a row of another model': lambda members: members.update({users: foreign}),
+            'not json': lambda members: members.update({users: b'[{"model"'}),
+            'a list of numbers': lambda members: members.update({users: b'[1, 2]'}),
+            'a manifest that is a list': lambda members: members.update({'manifest.json': b'[]'}),
+            'files that are text': lambda members: self.change_manifest(
+                members, lambda manifest: manifest.update(files=['a'])),
+            'no manifest': lambda members: members.pop('manifest.json'),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                row = self.restore(self.backup(change))
+                self.assertEqual(row.status, 'failed')
+                self.assertEqual(row.error, 'Nothing was restored: the contents of this backup file are damaged')
+                self.assertTrue(User.objects.filter(username='worker').exists())
+
+    def test_one_restore_at_a_time(self):
+        path = self.backup()
+        self.SystemRestore.objects.create(
+            requested_by_username='x', backup_file_path=path, status='running', started_at=timezone.now())
+        row = self.restore(path)
+        self.assertEqual(row.status, 'failed')
+        self.assertIn('Another restore is running', row.error)
+        response = self.client.post(reverse('system_restore_start'), {
+            'current_password': 'bosspass123', 'confirm_replace': 'yes', 'backup_file_name': 'crafted.dlb',
+        }, follow=True)
+        self.assertContains(response, 'Another restore is running')
+        self.assertEqual(self.SystemRestore.objects.count(), 2)
+        self.SystemRestore.objects.filter(status='running').update(
+            started_at=timezone.now() - timedelta(hours=2), created_at=timezone.now() - timedelta(hours=2))
+        self.assertEqual(self.restore(path).status, 'completed')
+
+    def test_a_malformed_file_in_the_folder_does_not_take_the_page_down(self):
+        def header(value):
+            raw = json.dumps(value).encode()
+            return b'DLB1' + len(raw).to_bytes(4, 'big') + raw
+
+        good = {'kind': 'dlux-system-backup'}
+        shapes = [
+            b'', b'DLB1', b'DLB1\x00\x00', header([]), header(None), header({**good, 'encryption': 'text'}),
+            header({**good, 'encryption': {'key_source': ['a']}}), header({**good, 'keys': {'locks': {}}}),
+            header({'kind': ['x']}), b'DLB1' + (20).to_bytes(4, 'big') + b'\xff' * 20,
+            b'DLB1' + (200000).to_bytes(4, 'big') + b'[' * 200000,
+        ]
+        for number, content in enumerate(shapes):
+            default_storage.save(f'dlux_backups/bad-{number}.dlb', ContentFile(content))
+            upload = SimpleUploadedFile('bad.dlb', content or b' ')
+            self.client.post(reverse('system_backup_upload'), {'backup_file': upload})
+        self.assertEqual(self.client.get(reverse('system_backup_page')).status_code, 200)
+        self.assertEqual([name for name in default_storage.listdir('dlux_backups')[1] if name.startswith('uploaded')], [])
 
 
 class ProgressCellLayoutTests(TestCase):

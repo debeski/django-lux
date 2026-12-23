@@ -64,6 +64,12 @@ def is_the_key(metadata, value):
     return sealing.fingerprint(str(value or "").strip()) in known if known else None
 
 
+def is_container_key(metadata, value):
+    """Is ``value`` the very key that locks this server-key container?"""
+    recorded = str(_recorded(metadata).get(container_key(metadata)) or "")
+    return bool(recorded) and sealing.fingerprint(str(value or "").strip()) == recorded
+
+
 def describe_secrets(labels):
     """Stored secrets in the reader's words: "the mail password, app two-factor of 3 user(s)"."""
     from ..translations import get_strings

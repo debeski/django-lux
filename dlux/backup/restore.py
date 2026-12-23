@@ -2,30 +2,93 @@
 
 import io
 import json
+import os
+import posixpath
+import secrets
+import tempfile
 import zipfile
+import zlib
 from collections import Counter
+from datetime import timedelta
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.color import no_style
 from django.db import connection, transaction
 from django.utils import timezone
 
-from ._shared import _dlux_version, _log_system_action, get_current_migration_state, logger
-from .config import _is_user_model, get_system_backup_models
+from ._shared import _dlux_version, _log_system_action, _storage_free_bytes, get_current_migration_state, logger
+from .config import _is_user_model, get_system_backup_models, get_system_backup_storage_prefix
 from .chain import resolve_chain_paths, verify_chain_members
 from .crypto import decrypt_dlb_to_tempfile, read_dlb_metadata
 from .keys import (
     container_key,
     describe_secrets,
+    is_container_key,
     is_the_key,
     missing_container_key,
     missing_secrets_key,
 )
 from .errors import BackupError
 from .reporters import _format_count, format_size
+
+
+#: A data member that unpacks to this many times its size, and past this size, is not a backup's.
+MAX_EXPANSION = 500
+MAX_EXPANSION_FROM = 256 * 1024 * 1024
+#: Names of files a restore could not put back that its report keeps.
+KEPT_FILE_NAMES = 50
+#: A restore without a sign of life for this long no longer blocks another one.
+RESTORE_STALE_AFTER = timedelta(hours=1)
+#: What reading an archive with damaged contents raises.
+DAMAGED_CONTENTS = (
+    zipfile.BadZipFile, zlib.error, serializers.base.DeserializationError, KeyError, AttributeError, TypeError,
+    json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValidationError, EOFError,
+)
+
+
+def _damaged_contents():
+    return BackupError(
+        "sysrestore_error_contents", "Nothing was restored: the contents of this backup file are damaged",
+    )
+
+
+def _read_manifest(zf):
+    """The archive's manifest, refused unless it has the shape every reader takes for granted."""
+    try:
+        manifest = json.loads(zf.read("manifest.json"))
+    except DAMAGED_CONTENTS:
+        raise _damaged_contents() from None
+    if not isinstance(manifest, dict) or not all(
+        isinstance(manifest.get(name) or [], list)
+        and all(isinstance(entry, dict) for entry in manifest.get(name) or [])
+        for name in ("models", "files")
+    ):
+        raise _damaged_contents()
+    for info in zf.infolist():
+        if (info.filename.endswith(".json") and info.file_size > MAX_EXPANSION_FROM
+                and info.file_size > MAX_EXPANSION * max(info.compress_size, 1)):
+            raise _damaged_contents()
+    return manifest
+
+
+def _rows(zf, member, model):
+    """The rows in ``member``; one of another model is not a backup's."""
+    try:
+        with zf.open(member) as raw:
+            text = io.TextIOWrapper(raw, encoding="utf-8")
+            for item in serializers.deserialize("json", text, handle_forward_references=True):
+                if item.object._meta.concrete_model is not model._meta.concrete_model:
+                    raise _damaged_contents()
+                yield item
+    except DAMAGED_CONTENTS as exc:
+        if isinstance(exc.__cause__, FieldDoesNotExist):
+            raise  # another schema, restored on purpose: the field's name is the answer
+        logger.exception("The backup member %s cannot be read", member)
+        raise _damaged_contents() from None
 
 
 def build_migration_report(manifest):
@@ -221,16 +284,14 @@ def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferre
         member = _zip_data_member(zf, model)
         if member is not None:
             loaded = 0
-            with zf.open(member) as raw:
-                text = io.TextIOWrapper(raw, encoding="utf-8")
-                for obj in serializers.deserialize("json", text, handle_forward_references=True):
-                    _apply_superuser_password_policy(obj, current_superuser_passwords)
-                    # Deserialized saves are raw: UPDATE by primary key, INSERT
-                    # when the row is new, so a changed row simply replaces.
-                    obj.save()
-                    if getattr(obj, "deferred_fields", None):
-                        deferred.append(obj)
-                    loaded += 1
+            for obj in _rows(zf, member, model):
+                _apply_superuser_password_policy(obj, current_superuser_passwords)
+                # Deserialized saves are raw: UPDATE by primary key, INSERT
+                # when the row is new, so a changed row simply replaces.
+                obj.save()
+                if getattr(obj, "deferred_fields", None):
+                    deferred.append(obj)
+                loaded += 1
             counts[model._meta.label_lower] = counts.get(model._meta.label_lower, 0) + loaded
         gone = _deleted_member(zf, model)
         if gone is not None:
@@ -248,6 +309,12 @@ def check_restore_keys(metadata, *, old_key="", clear_secrets=False):
     """
     container, secrets = missing_container_key(metadata), missing_secrets_key(metadata)
     if old_key:
+        if container and is_the_key(metadata, old_key) and not is_container_key(metadata, old_key):
+            raise BackupError(
+                "sysrestore_error_other_of_the_two",
+                "That is the other key of that server. This backup needs its {name}",
+                name=container,
+            )
         if (container or secrets) and is_the_key(metadata, old_key) is False:
             raise BackupError(
                 "sysrestore_error_not_that_key",
@@ -277,7 +344,7 @@ def _decrypt_member(stream, metadata, *, passphrase, old_key, on_chunk):
     except BackupError as exc:
         if exc.key != "sysrestore_error_wrong_key" or not container_key(metadata) or not metadata.get("keys"):
             raise
-        if missing_container_key(metadata) and not is_the_key(metadata, old_key):
+        if missing_container_key(metadata) and not is_container_key(metadata, old_key):
             raise
         raise BackupError(
             "sysrestore_error_damaged",
@@ -362,21 +429,19 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                         counts[model._meta.label_lower] = 0
                         continue
                     loaded = 0
-                    with zf.open(member) as raw:
-                        text = io.TextIOWrapper(raw, encoding="utf-8")
-                        for obj in serializers.deserialize("json", text, handle_forward_references=True):
-                            _apply_superuser_password_policy(obj, current_superuser_passwords)
-                            obj.save()
-                            if getattr(obj, "deferred_fields", None):
-                                deferred.append(obj)
-                            loaded += 1
-                            if loaded % 500 == 0:
-                                reporter.tick(
-                                    load_start + int((index / total_models) * load_span),
-                                    f"{loading_label} {model._meta.verbose_name} "
-                                    f"({_format_count(loaded)})",
-                                    stage=stage,
-                                )
+                    for obj in _rows(zf, member, model):
+                        _apply_superuser_password_policy(obj, current_superuser_passwords)
+                        obj.save()
+                        if getattr(obj, "deferred_fields", None):
+                            deferred.append(obj)
+                        loaded += 1
+                        if loaded % 500 == 0:
+                            reporter.tick(
+                                load_start + int((index / total_models) * load_span),
+                                f"{loading_label} {model._meta.verbose_name} "
+                                f"({_format_count(loaded)})",
+                                stage=stage,
+                            )
                     counts[model._meta.label_lower] = loaded
                 reporter.checkpoint(
                     span_end - 1,
@@ -409,17 +474,90 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
     return counts
 
 
+def _file_entries(manifest):
+    return [
+        (str(entry["path"]), str(entry["name"])) for entry in manifest.get("files") or []
+        if entry.get("path") and entry.get("name")
+    ]
+
+
+def _is_backup_file(name):
+    """Does ``name`` lie in a folder that holds backups? No backup carries another one."""
+    first = posixpath.normpath(name.replace("\\", "/")) + "/"
+    return any(first.startswith(f"{folder.strip('/')}/") for folder in ("dlux_backups", get_system_backup_storage_prefix()))
+
+
+def _ensure_space_for_files(archives, manifests):
+    """Refuse, before anything is replaced, a restore whose files cannot fit."""
+    growth, largest, folders = Counter(), Counter(), {}
+    for zf, manifest in zip(archives, manifests):
+        sizes = {info.filename: info.file_size for info in zf.infolist()}
+        for path, name in _file_entries(manifest):
+            if path not in sizes:
+                continue
+            try:
+                folder = os.path.dirname(default_storage.path(name))
+            except (NotImplementedError, AttributeError, ValueError):
+                return
+            if folder not in folders:
+                there = folder
+                while not os.path.isdir(there) and os.path.dirname(there) != there:
+                    there = os.path.dirname(there)
+                folders[folder] = (os.stat(there).st_dev, name)
+            volume = folders[folder][0]
+            try:
+                replaced = default_storage.size(name)
+            except OSError:
+                replaced = 0
+            growth[volume] += sizes[path] - replaced
+            largest[volume] = max(largest[volume], sizes[path])
+    for volume, name in folders.values():
+        needed, free = growth[volume] + largest[volume], _storage_free_bytes(name)
+        if free is not None and free < needed:
+            raise BackupError(
+                "sysrestore_error_no_space",
+                "Nothing was restored: the files in this backup need {needed} more and {free} is free. Free some "
+                "space, then restore again",
+                needed=format_size(needed), free=format_size(free),
+            )
+
+
+def _replace_file(zf, archive_path, name):
+    """Put one archived file in place. The one that is there stays until the new one is whole."""
+    try:
+        target = default_storage.path(name)
+    except (NotImplementedError, AttributeError):
+        # No path to swap: read the member to its end first, which also checks it.
+        with tempfile.TemporaryFile() as whole, zf.open(archive_path) as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                whole.write(chunk)
+            whole.seek(0)
+            if default_storage.exists(name):
+                default_storage.delete(name)
+            default_storage.save(name, File(whole))
+        return
+    folder, _, base = name.rpartition("/")
+    beside = f".restoring-{secrets.token_hex(6)}{posixpath.splitext(base)[1]}"
+    beside = f"{folder}/{beside}" if folder else beside
+    try:
+        with zf.open(archive_path) as source:
+            beside = default_storage.save(beside, File(source))
+        os.replace(default_storage.path(beside), target)
+    except BaseException:
+        if default_storage.exists(beside):
+            default_storage.delete(beside)
+        raise
+
+
 def _restore_files(zf, manifest, reporter=None, *, span=(70, 92)):
+    """Restore the archive's files. Returns ``(restored count, names that failed)``."""
     from ..utils.backup_progress import NullRestoreReporter
     from ..translations import get_strings
 
     if reporter is None:
         reporter = NullRestoreReporter()
     strings = get_strings()
-    entries = [
-        entry for entry in (manifest.get("files") or [])
-        if entry.get("path") and entry.get("name")
-    ]
+    entries = _file_entries(manifest)
     total = max(len(entries), 1)
     span_start, span_end = span
     span_width = max(span_end - span_start, 1)
@@ -429,19 +567,16 @@ def _restore_files(zf, manifest, reporter=None, *, span=(70, 92)):
         f"{label} (0/{_format_count(len(entries))})",
         stage="files",
     )
-    restored, failed = 0, 0
-    for index, entry in enumerate(entries):
-        archive_path = entry["path"]
-        storage_name = entry["name"]
+    restored, failed = 0, []
+    for index, (archive_path, storage_name) in enumerate(entries):
         try:
-            if default_storage.exists(storage_name):
-                default_storage.delete(storage_name)
-            with zf.open(archive_path) as fh:
-                default_storage.save(storage_name, File(fh))
+            if _is_backup_file(storage_name):
+                raise ValueError("a backup does not hold other backups")
+            _replace_file(zf, archive_path, storage_name)
             restored += 1
         except Exception:
             logger.exception("Failed to restore backup file %s", storage_name)
-            failed += 1
+            failed.append(storage_name)
         reporter.tick(
             span_start + int(((index + 1) / total) * span_width),
             f"{label} ({_format_count(index + 1)}/{_format_count(len(entries))})",
@@ -486,6 +621,37 @@ def fail_lost_system_restore(restore_pk):
     return True
 
 
+def other_active_restore(restore_pk=None, *, lock=False):
+    """A restore other than ``restore_pk`` that is running, or waiting to, and gave a recent sign of life."""
+    from ..utils.backup_progress import read_restore_progress
+
+    SystemRestore = apps.get_model("dlux", "SystemRestore")
+    active = SystemRestore.objects.filter(
+        status__in=(SystemRestore.STATUS_PENDING, SystemRestore.STATUS_RUNNING),
+    ).order_by("pk")
+    for restore in active.select_for_update() if lock else active:
+        if restore.pk == restore_pk:
+            continue
+        if restore_pk is not None and restore.status == SystemRestore.STATUS_PENDING:
+            continue
+        if (restore.seconds_since_signal() < RESTORE_STALE_AFTER.total_seconds()
+                or read_restore_progress(restore)["progress_percent"] > restore.progress_percent):
+            return restore
+    return None
+
+
+def _claim(restore):
+    """Mark ``restore`` running, or raise when another one is."""
+    with transaction.atomic():
+        if other_active_restore(restore.pk, lock=True) is not None:
+            raise BackupError(
+                "sysrestore_error_already_running", "Another restore is running. Wait until it has finished",
+            )
+        restore.status = restore.STATUS_RUNNING
+        restore.started_at = timezone.now()
+        restore.save(update_fields=["status", "started_at"])
+
+
 def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets=False):
     """Task-or-inline runner that fully replaces system data from an .dlb file.
 
@@ -498,11 +664,17 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
     restore = SystemRestore.objects.filter(pk=restore_pk).first()
     if restore is None or restore.status != SystemRestore.STATUS_PENDING:
         return restore
-    restore.status = SystemRestore.STATUS_RUNNING
-    restore.started_at = timezone.now()
-    restore.save(update_fields=["status", "started_at"])
     from ..utils.backup_progress import RestoreReporter, finish_restore_progress
     from ..translations import get_strings
+    try:
+        _claim(restore)
+    except BackupError as exc:
+        restore.status = SystemRestore.STATUS_FAILED
+        restore.completed_at = timezone.now()
+        restore.error = exc.translated()
+        restore.save(update_fields=["status", "completed_at", "error"])
+        finish_restore_progress(restore, success=False, error=restore.error)
+        return restore
     strings = get_strings()
     reporter = RestoreReporter(restore)
     try:
@@ -547,14 +719,17 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
                     )
                 temps.append(zip_tmp)
                 headers.append(metadata)
-                archives.append(zipfile.ZipFile(zip_tmp))
+                try:
+                    archives.append(zipfile.ZipFile(zip_tmp))
+                except zipfile.BadZipFile:
+                    raise _damaged_contents() from None
                 done_before[0] += size
             reporter.checkpoint(
                 32,
                 strings.get("sysrestore_stage_manifest", "Checking the backup contents..."),
                 stage=SystemRestore.STAGE_READING,
             )
-            manifests = [json.loads(zf.read("manifest.json")) for zf in archives]
+            manifests = [_read_manifest(zf) for zf in archives]
             verify_chain_members(headers, manifests)
             base_manifest = manifests[0]
             migration_report = build_migration_report(base_manifest)
@@ -573,6 +748,7 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
                 restore.save(update_fields=["report", "status", "completed_at", "error"])
                 finish_restore_progress(restore, success=False, error=restore.error)
                 return restore
+            _ensure_space_for_files(archives, manifests)
             models_to_restore = _models_in_scope(base_manifest)
             # From here until the restore ends, its transaction holds locks most
             # pages wait on: those requests get a 503 instead of hanging.
@@ -588,7 +764,7 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
                 increments=archives[1:],
                 after_load=adopt,
             )
-            files_restored, files_failed = 0, 0
+            files_restored, files_failed = 0, []
             width = 22 / len(archives)
             for position, (zf, manifest) in enumerate(zip(archives, manifests)):
                 restored, failed = _restore_files(
@@ -600,7 +776,8 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
             report["restored_rows"] = sum(counts.values())
             report["restored_models"] = len(counts)
             report["restored_files"] = files_restored
-            report["failed_files"] = files_failed
+            report["failed_files"] = len(files_failed)
+            report["failed_file_names"] = files_failed[:KEPT_FILE_NAMES]
         finally:
             for zf in archives:
                 zf.close()
@@ -629,6 +806,7 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
             "kind": "system_restore",
             "rows": report.get("restored_rows"),
             "files": report.get("restored_files"),
+            "failed_files": report.get("failed_files"),
             "backup_created_at": target_meta.get("created_at"),
             "chain_members": report.get("chain_members", 1),
             "other_server_key": bool(old_key),
