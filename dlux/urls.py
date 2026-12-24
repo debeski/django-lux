@@ -63,6 +63,7 @@ urlpatterns = [
     path('accounts/profile/connect/<str:provider>/', views.connect_account_view, name='connect_account'),
     path('accounts/profile/connect/<str:provider>/open/', views.open_account_provider_view, name='open_account_provider'),
     path('accounts/profile/disconnect/<int:pk>/', views.disconnect_account_view, name='disconnect_account'),
+    path('accounts/profile/apps/<int:pk>/end/', views.end_own_app_sign_in_view, name='end_own_app_sign_in'),
     path('accounts/confirm/', views.confirm_identity_view, name='confirm_identity'),
     path('accounts/confirm/code/', views.send_identity_code_view, name='send_identity_code'),
     path('accounts/confirm/<str:provider>/', views.confirm_with_provider_view, name='confirm_with_provider'),
@@ -179,6 +180,12 @@ urlpatterns = [
     path('sys/files/<str:app_label>/<str:model_name>/<str:pk>/<str:field_name>/history/<int:version>/download/', file_views.document_file_version, name='dlux_document_file_version'),
     # Pre-1.9 route, kept so a cached page or an unchanged template still posts somewhere real.
     path('sys/setup/assets/upload/', views.managed_asset_picker_upload, name='managed_image_picker_upload'),
+    # Links: apps that sign in, their sign-ins, the central panel
+    path('sys/links/', views.links_view, name='manage_links'),
+    path('sys/links/apps/add/', views.client_app_form_view, name='client_app_add'),
+    path('sys/links/apps/<int:pk>/', views.client_app_form_view, name='client_app_edit'),
+    path('sys/links/apps/<int:pk>/delete/', views.client_app_delete_view, name='client_app_delete'),
+    path('sys/links/sign-ins/end/', views.end_app_sign_ins_view, name='end_app_sign_ins'),
     path('sys/assets/', views.asset_manager_page, name='manage_assets'),
     path('sys/assets/delete/<int:pk>/', views.asset_manager_delete, name='manage_assets_delete'),
     path('sys/assets/rename/<int:pk>/', views.asset_manager_rename, name='manage_assets_rename'),
@@ -250,7 +257,7 @@ urlpatterns = [
     path('sys/api/dlux-update/image/', views.dlux_update_image_view, name='dlux_update_image'),
     path('sys/api/dlux-update/rollback/', views.dlux_update_rollback_view, name='dlux_update_rollback'),
     path('sys/api/dlux-update/runs/<str:token>/', views.dlux_update_run_view, name='dlux_update_run'),
-    # Control Panel pairing (UI-driven agent enrollment)
+    # Pairing with a central panel (part of the Links window; the first address leads there)
     path('sys/control-panel/', views.control_panel_page, name='control_panel'),
     path('sys/control-panel/connect/', views.control_panel_connect_view, name='control_panel_connect'),
     path('sys/control-panel/cancel/', views.control_panel_cancel_view, name='control_panel_cancel'),

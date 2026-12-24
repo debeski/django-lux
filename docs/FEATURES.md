@@ -35,7 +35,8 @@ tags and helpers are in the [Reference](reference.md).
   environment. People connect and disconnect theirs on the profile. See
   [Sign in with Google and Apple](social-signin.md).
 - **App sign-in:** a phone or desktop app signs in through the site's own page and gets
-  a token limited to its user's permissions and its own list. See
+  a token limited to its user's permissions and its own list. Superusers register apps
+  and see and end their sign-ins in the Links window; people end theirs on the profile. See
   [App Sign-in](client-apps.md).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).

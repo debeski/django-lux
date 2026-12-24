@@ -40,6 +40,9 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 365
 # loopback port answers "not running" immediately, on every machine. A test that
 # needs a relay starts one and passes its port (`startServer({ relayPort })`).
 DLUX_SMTP_RELAY_HOST = '127.0.0.1'
+# A runtime folder of the test's own, for what the update worker and the agent leave there.
+if os.environ.get('DLUX_E2E_RUNTIME_ROOT'):
+    DLUX_UPDATE_RUNTIME_ROOT = os.environ['DLUX_E2E_RUNTIME_ROOT']
 DLUX_SMTP_RELAY_PORT = int(os.environ.get('DLUX_E2E_RELAY_PORT') or 1)
 
 # The policy a generated project sends (dlux/scaffold/templates/project/package/

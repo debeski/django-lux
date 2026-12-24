@@ -490,6 +490,9 @@ public users:
 - Wrong codes are limited per address and app, wrong tokens per address. A valid one is
   never held back by them.
 - A new password, or switching off the account or the app, ends the sign-ins.
+- Only a superuser registers an app or gives it permissions, and sees or ends other
+  people's sign-ins; a person ends their own. Every ending asks first, is a CSRF-protected
+  POST and is logged, as is a change to an app's permissions.
 
 ## Optional SSO Extensions
 

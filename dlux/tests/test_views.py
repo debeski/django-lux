@@ -91,8 +91,8 @@ class GeneralViewsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-admin-command-launcher')
-        self.assertContains(response, 'data-control-panel-open')
-        self.assertContains(response, reverse('control_panel'), count=1)
+        self.assertContains(response, 'data-dlux-links-open')
+        self.assertContains(response, f'data-dynamic-modal="{reverse("manage_links")}"', count=1)
         self.assertContains(response, 'data-force-pass-change-open')
         self.assertContains(response, reverse('dlux_force_pass_change_all'))
         self.assertNotContains(response, 'dlux-admin-tile--control-link')

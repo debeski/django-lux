@@ -147,6 +147,7 @@ def exchange_code(params):
                 and grant.app.is_active and grant.user.is_active
                 and hmac.compare_digest(grant.app.client_id.encode(), str(params.get('client_id') or '').encode())
                 and grant.redirect_uri == params.get('redirect_uri')
+                and redirect_uri_allowed(grant.app, grant.redirect_uri)
                 and _proves(str(params.get('code_verifier') or ''), grant.code_challenge)
             ):
                 issued = issue_token(grant.app, grant.user, grant.access, device_name=params.get('device_name'))
@@ -188,6 +189,14 @@ def find_token(raw):
     if token is None or token.expires_at <= timezone.now() or not token.app.is_active or not token.user.is_active:
         return None
     return token
+
+
+def live_sign_ins():
+    """The sign-ins that still work, newest first."""
+    from ..models import ClientToken
+
+    return ClientToken.objects.select_related('app', 'user').filter(
+        expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True)
 
 
 def end_sign_ins(*, user=None, app=None):

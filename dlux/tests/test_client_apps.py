@@ -228,6 +228,13 @@ class ApprovalTests(ClientAppCase):
 
 
 class ExchangeTests(ClientAppCase):
+    def test_a_code_is_worthless_once_its_address_is_taken_off_the_app(self):
+        code, _state = self.approve()
+        self.app.redirect_uris = ['com.example.other:/signin']
+        self.app.save()
+        self.assertEqual(self.exchange(code).status_code, 400)
+        self.assertFalse(ClientToken.objects.exists())
+
     def test_a_code_becomes_a_token_that_works(self):
         code, state = self.approve()
         self.assertEqual(state, 's1')

@@ -13,31 +13,39 @@ LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1'})
 _APP_SCHEME = re.compile(r'^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$')
 
 
+class ReturnAddressError(ValueError):
+    """``reason`` names the rule that was broken; forms have a text for each."""
+
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
+
+
 def clean_redirect_uri(uri):
-    """The return address if an app may have it; ``ValueError`` says why not."""
+    """The return address if an app may have it; ``ReturnAddressError`` says why not."""
     text = str(uri or '').strip()
     if not text or len(text) > REDIRECT_URI_LENGTH:
-        raise ValueError(f"A return address has 1 to {REDIRECT_URI_LENGTH} characters.")
+        raise ReturnAddressError('length', f"A return address has 1 to {REDIRECT_URI_LENGTH} characters.")
     if not text.isascii() or any(char.isspace() or ord(char) < 32 or char in '\\<>"\'' for char in text):
-        raise ValueError(f"{text!r} has characters a return address cannot have.")
+        raise ReturnAddressError('characters', f"{text!r} has characters a return address cannot have.")
     try:
         parts = urlsplit(text)
         host = parts.hostname
         parts.port  # Raises for a bad port.
     except ValueError as exc:
-        raise ValueError(f"{text!r} is not an address.") from exc
+        raise ReturnAddressError('address', f"{text!r} is not an address.") from exc
     if parts.fragment or '#' in text:
-        raise ValueError(f"{text!r} has a fragment (#).")
+        raise ReturnAddressError('fragment', f"{text!r} has a fragment (#).")
     if parts.username is not None or parts.password is not None:
-        raise ValueError(f"{text!r} has a user name in it.")
+        raise ReturnAddressError('user', f"{text!r} has a user name in it.")
     if parts.scheme == 'https':
         if not host:
-            raise ValueError(f"{text!r} has no host.")
+            raise ReturnAddressError('host', f"{text!r} has no host.")
     elif parts.scheme == 'http':
         if host not in LOOPBACK_HOSTS:
-            raise ValueError(f"{text!r}: http is only for an app on the same computer (http://127.0.0.1/…).")
+            raise ReturnAddressError('http', f"{text!r}: http is only for an app on the same computer (http://127.0.0.1/…).")
     elif not _APP_SCHEME.match(parts.scheme):
-        raise ValueError(f"{text!r}: an app's own scheme is a reversed domain name, such as com.example.app:/signin.")
+        raise ReturnAddressError('scheme', f"{text!r}: an app's own scheme is a reversed domain name, such as com.example.app:/signin.")
     return text
 
 

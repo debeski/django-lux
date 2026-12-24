@@ -93,6 +93,10 @@ the parent list, and opens a fresh create form. A form may also set `add_more = 
 while binding. Succession mode always outranks `refresh_parent`, including an explicit
 `refresh_parent = True`; a normal Save still follows the surface default above.
 
+A modal view that answers a save itself may return `show_url` (and `show_title`) beside
+`success: true` to continue at another view of the same window, for example the list
+behind a form. That view becomes the window's base, without **Back**.
+
 ### Showing a save on the page
 
 A save that has to show on the page behind the modal redraws the page's DjangoLux

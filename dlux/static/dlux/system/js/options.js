@@ -901,6 +901,22 @@
         }, 120);
     }
 
+    // #dlux-links and #dlux-links-<part>: the Links window, open. The menu entry and
+    // notifications of the old Control Panel page lead here.
+    function openHashLinks() {
+        const match = /^#dlux-links(?:-([a-z]+))?$/.exec(window.location.hash || '');
+        const chip = document.querySelector('[data-dlux-links-open]');
+        if (!match || !chip) { return; }
+        // Loading the page again must not open it again.
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        const url = chip.getAttribute('data-dynamic-modal') + (match[1] ? '?part=' + match[1] : '');
+        document.dispatchEvent(new CustomEvent('dlux:dynamic_modal:open', {
+            detail: { data: { url: url, title: chip.getAttribute('data-modal-title') } },
+        }));
+    }
+    window.addEventListener('hashchange', openHashLinks);
+    onReady(openHashLinks);
+
     // Selecting a second Options result while already on this page only changes
     // the hash — no navigation, no reload — so without this the first deep link
     // worked and every later one silently did nothing.

@@ -97,6 +97,14 @@ The guided tour loads on its first click, so `dlux/base.html` does not include
 `dlux/tutorial/main.html`. The template is kept and renders nothing for projects
 that include it; remove the include. Removed in v2.0.
 
+### `dlux/panel/css/main.css`
+
+Pairing with a central panel is a part of the Links window, so DjangoLux has no Control
+Panel page of its own: `dlux/panel/main.html` and `dlux/panel/js/main.js` are gone, and
+`/sys/control-panel/` opens the window. The stylesheet stays at its path because project
+pages load it for `dlux-control-card`; copy the rules you use into the project. The
+card rules DjangoLux itself no longer uses are removed in v2.0.
+
 ### Composer `self update`
 
 Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh update self`, and a plain `./start.sh update` now refreshes the deployer before the stack. `self update` stays as a deprecated alias that prints a pointer to `update self`. DjangoLux keeps showing `./start.sh self update` to stacks whose Composer is too old for an operation (`dlux.updater.ops`, `dlux.relay`, `dlux_relay`, `dlux_ops_composer_behind_host`), because those stacks' wrappers and Composer do not know `update self`. Remove the alias, and switch that guidance to `update self`, only once DjangoLux's Composer floor is at least 1.9.1 and wrapper 5 has been out through one stable cycle; target v2.0.

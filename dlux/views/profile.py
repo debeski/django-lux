@@ -48,6 +48,7 @@ from ..utils import (
     resolve_user_theme_preference,
 )
 from ..translations import get_strings
+from ..auth.client_apps import live_sign_ins
 from ..auth.identity_check import confirmation_state
 from .connections import connected_accounts_context
 from .twofa import get_2fa_config
@@ -434,6 +435,7 @@ def user_profile(request):
             request.session.get_expiry_date(),
         ),
         'connected_accounts': connected_accounts_context(user),
+        'app_sign_ins': live_sign_ins().filter(user=user),
         'identity_state': confirmation_state(request),
     }
 

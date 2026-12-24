@@ -93,7 +93,7 @@
                 step('.dlux-options-grid', 'tut_options_overview_title', 'Options workspace', 'tut_options_overview_desc', 'Personal preferences and permitted system controls are collected here.'),
                 step('.dlux-options-tabs', 'tut_options_tabs_title', 'Options sections', 'tut_options_tabs_desc', 'Each tab opens one group of settings; choose a tab to see and change them.'),
                 step('.dlux-admin-panel-heading', 'tut_options_admin_title', 'Admin panel', 'tut_options_admin_desc', 'System health, updates, backups, configuration, and protected commands live together here.'),
-                step('[data-admin-command-launcher]', 'tut_options_admin_commands_title', 'Admin commands', 'tut_options_admin_commands_desc', 'Open the command rail for assets, control-panel pairing, password enforcement, and data reset.'),
+                step('[data-admin-command-launcher]', 'tut_options_admin_commands_title', 'Admin commands', 'tut_options_admin_commands_desc', 'Open the command rail for operations, assets, links to other programs, password enforcement, and data reset.'),
                 step('.dlux-admin-tile--status', 'tut_options_info_title', 'System information', 'tut_options_info_desc', 'Review storage, runtime versions, and service health.'),
                 step('[data-dlux-updater]', 'tut_options_updates_title', 'Application updates', 'tut_options_updates_desc', 'Check, review, apply, and roll back verified DjangoLux releases.'),
                 step('.dlux-admin-tile--backup', 'tut_options_backups_title', 'Backup and restore', 'tut_options_backups_desc', 'See backup policy and open the full recovery workspace.'),
@@ -136,14 +136,6 @@
                 step('.dlux-report-stats', 'tut_reports_stats_title', 'Summary metrics', 'tut_reports_stats_desc', 'Compare totals, period change, and per-day or per-user averages.'),
                 step('.dlux-report-table-grid', 'tut_reports_breakdown_title', 'Report breakdowns', 'tut_reports_breakdown_desc', 'Inspect activity grouped by user, model, operation, and day.'),
                 step('.dlux-report-users', 'tut_reports_users_title', 'User drill-down', 'tut_reports_users_desc', 'Open an authorised user report for deeper activity details.'),
-            ];
-        }
-
-        if (path.includes('/sys/control-panel/')) {
-            return [
-                step('.dlux-control-hero', 'tut_control_status_title', 'Connection status', 'tut_control_status_desc', 'See whether this deployment is connected, pairing, or offline.'),
-                step('.dlux-control-card--form', 'tut_control_pair_title', 'Pair this application', 'tut_control_pair_desc', 'Use the control-panel URL and a one-use enrollment token to connect securely.'),
-                step('.dlux-control-card--status', 'tut_control_details_title', 'Connection details', 'tut_control_details_desc', 'Review the agent bridge, transport, identity, and last contact information.'),
             ];
         }
 

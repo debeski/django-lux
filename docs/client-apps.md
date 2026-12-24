@@ -24,28 +24,21 @@ A user on the staff tier stays staff for an app: a view that asks only for
 
 ## Registering an app
 
-An app is a `ClientApp` row (`dlux.models.ClientApp`):
-
-```python
-from django.contrib.auth.models import Permission
-from dlux.models import ClientApp
-
-app = ClientApp(name="Field app", redirect_uris=["com.example.field:/signin"], access="write")
-app.full_clean()
-app.save()
-app.permissions.set(Permission.objects.filter(codename="view_invoice"))
-print(app.client_id)
-```
+A superuser registers it in **Admin panel → Links → Apps → Add app**. The app's
+developer gives you the return address and needs the client ID the list shows.
 
 | Field | Meaning |
 | --- | --- |
-| `name` | Shown to the person on the approval page |
-| `client_id` | Made by DjangoLux; public, not a secret |
-| `redirect_uris` | Where the approval may return to, compared exactly |
-| `access` | `read` or `write`: the most the app may ask for |
-| `permissions` | The permissions the app may use, none by default |
-| `token_days` | How long a sign-in lasts, 90 days by default |
-| `is_active` | Switching the app off ends all its sign-ins |
+| Name | Shown to the person on the approval page |
+| Return addresses | Where the approval may return to, one per line, compared exactly |
+| Access | Read, or read and write: the most the app may ask for |
+| A sign-in lasts | How many days, 90 by default |
+| People can sign in to this app | Switching it off ends all its sign-ins |
+| What the app may do | The permissions the app may use, none by default |
+
+The client ID is made by DjangoLux. It is public, not a secret, and never changes.
+A permission a user cannot be given (`auth.view_user` for example) is not offered; one
+that code gave the app stays on it.
 
 A return address is one of:
 
@@ -59,6 +52,30 @@ fragment, a user name in the address.
 
 There is no client secret, since an app on somebody's phone cannot keep one. PKCE
 takes its place.
+
+A project that ships its own app can register it in code instead:
+
+```python
+from django.contrib.auth.models import Permission
+from dlux.models import ClientApp
+
+app = ClientApp(name="Field app", redirect_uris=["com.example.field:/signin"], access="write")
+app.full_clean()
+app.save()
+app.permissions.set(Permission.objects.filter(codename="view_invoice"))
+```
+
+## Seeing and ending sign-ins
+
+- **A superuser** sees every app sign-in in **Links → App sign-ins**: the person, the
+  app and its device name, read or write, since when, last use and end date. Choose a
+  person's name, or the number beside an app, to see only theirs, and end one or all of
+  them.
+- **Everybody** sees their own under **App sign-ins** on the profile and can end them.
+  The card shows only when there is one.
+
+An ended sign-in stops at the app's next request. Tokens are never shown, and none is
+issued by hand: each one comes from its person's approval.
 
 ## Signing in
 
@@ -152,14 +169,15 @@ DjangoLux acts only on tokens that start with `dluxt_`.
 ## When a sign-in ends
 
 - the app signs out, or its days are over;
+- the person or a superuser ends it;
 - the person's password changes, however it was changed;
 - the person's account is switched off or deleted;
 - the app is switched off or deleted;
 - a full backup is restored: like browser sessions, app sign-ins are not in backups;
 - the same person signs in to the same app a twenty-first time: the oldest one goes.
 
-Each new sign-in is told to the person in the site and by email, and the approval and
-the sign-out are in the audit log.
+Each new sign-in is told to the person in the site and by email. Approvals, sign-outs
+and changes to an app's permissions are in the audit log.
 
 ## Limits
 

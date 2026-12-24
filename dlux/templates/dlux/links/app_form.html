@@ -1,0 +1,39 @@
+{# Links: register an app, or change one. #}
+{% load dlux_tags %}
+<link rel="stylesheet" href="{% dlux_static 'dlux/links/css/main.css' %}">
+<form method="post" action="{{ request.path }}" class="dlux-form" novalidate data-dlux-unsaved-guard data-dlux-client-app-form{% if form.is_bound %} data-dlux-refused{% endif %}>
+    {% csrf_token %}
+    {% if app %}
+    <div class="dlux-link-id mb-3">
+        <span class="small text-muted">{{ DLUX_STRINGS.links_client_id }}</span>
+        <code dir="ltr" data-dlux-copy-text>{{ app.client_id }}</code>
+        <button type="button" class="btn btn-sm btn-link" data-dlux-copy aria-label="{{ DLUX_STRINGS.links_copy_id }}" data-dlux-tooltip="{{ DLUX_STRINGS.links_copy_id }}"><i class="bi bi-copy" aria-hidden="true"></i></button>
+    </div>
+    {% endif %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger small" role="alert" data-autoclose="false">{{ error }}</div>{% endfor %}
+    {% include "dlux/links/_field.html" with field=form.name %}
+    {% include "dlux/links/_field.html" with field=form.redirect_uris %}
+    <div class="row g-3">
+        <div class="col-sm-6">{% include "dlux/links/_field.html" with field=form.access %}</div>
+        <div class="col-sm-6">{% include "dlux/links/_field.html" with field=form.token_days %}</div>
+    </div>
+    <div class="form-check form-switch dlux-link-switch mb-1">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+    </div>
+    <div class="form-text mb-4">{{ form.is_active.help_text }}{% if sign_ins %} {{ DLUX_STRINGS.links_part_signins }}: {{ sign_ins }}{% endif %}</div>
+    <h6 class="mb-1">{{ form.permissions.label }}</h6>
+    <p class="form-text mt-0">{{ form.permissions.help_text }}</p>
+    {{ form.permissions }}
+    {% for error in form.permissions.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
+        {% if app %}
+        <button type="button" class="btn btn-outline-danger rounded-pill me-auto" data-dlux-modal-within data-dynamic-modal="{% url 'client_app_delete' app.pk %}">
+            <i class="bi bi-trash3 me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.delete_label }}
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-secondary rounded-pill dynamic-back-btn" data-dlux-back-url="{% url 'manage_links' %}">{{ DLUX_STRINGS.cancel }}</button>
+        <button type="submit" class="btn btn-primary rounded-pill">{% if app %}{{ DLUX_STRINGS.save }}{% else %}{{ DLUX_STRINGS.links_add_app }}{% endif %}</button>
+    </div>
+</form>
+<script src="{% dlux_static 'dlux/links/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>

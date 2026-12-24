@@ -210,12 +210,17 @@ from .updater import (
     dlux_update_state_view,
 )
 
-# Control Panel pairing tile
-from .control_link import (
+# Links: apps, their sign-ins, and pairing with a central panel
+from .links import (
+    client_app_delete_view,
+    client_app_form_view,
     control_panel_cancel_view,
     control_panel_connect_view,
     control_panel_page,
     control_panel_status_view,
+    end_app_sign_ins_view,
+    end_own_app_sign_in_view,
+    links_view,
 )
 
 from .assets import (

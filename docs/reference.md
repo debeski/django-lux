@@ -370,6 +370,16 @@ Report and backup routes are described with their features in
 The flow, the refusals and the routes an app may call are in
 [App Sign-in](client-apps.md).
 
+The Links window and what it saves (dynamic modal views, superusers only except the
+last):
+
+| Route | Purpose |
+| --- | --- |
+| `/sys/links/` | `manage_links`: `?part=apps`, `signins` or `panel`; in the address bar it opens Options with the window |
+| `/sys/links/apps/add/`, `/sys/links/apps/<pk>/`, `…/<pk>/delete/` | Register, change and delete an app |
+| `/sys/links/sign-ins/end/` | End `?signin=<pk>`, or all of `?app=<pk>` or `?user=<pk>` |
+| `/accounts/profile/apps/<pk>/end/` | End one's own app sign-in |
+
 #### Autofill
 
 | Route | Method | Purpose |
@@ -1245,7 +1255,7 @@ Internal tokens are resolved by `user_matches_permission_token()` in
 Two conventions, so the name tells you what a thing is:
 
 - **URL names are `manage_<plural>`** — `manage_users`, `manage_scopes`,
-  `manage_groups`, `manage_sections`, `manage_assets`.
+  `manage_groups`, `manage_sections`, `manage_assets`, `manage_links`.
 - **Template names say whether it is a page or a fragment.**
   `manage_<plural>.html` is a full page that extends a base;
   `_<noun>_manager.html` is an embeddable partial rendered into a modal, and

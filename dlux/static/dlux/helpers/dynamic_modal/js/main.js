@@ -326,9 +326,11 @@
 
     // A trigger inside the open modal navigates *deeper* — a manager's list to one
     // of its records — so it must not become the surface Back and a save return to.
-    // Only a trigger on the page behind the modal opens a new base.
+    // Only a trigger on the page behind the modal opens a new base. One moved into
+    // the pinned footer says so itself, with data-dlux-modal-within.
     function isInModalTrigger(trigger) {
-        return !!(trigger && modalBody.contains(trigger));
+        return !!(trigger && (modalBody.contains(trigger)
+            || (footer && footer.contains(trigger) && trigger.hasAttribute('data-dlux-modal-within'))));
     }
 
     // 1. Listen for clicks on buttons with data-dynamic-modal attribute
@@ -673,6 +675,14 @@
                 if (next && next.origin === window.location.origin) {
                     clearModalState();
                     window.location.assign(next.href);
+                    return;
+                }
+                // A save that goes on at another view of the same window.
+                if (typeof data.show_url === 'string') {
+                    navStack = [];
+                    currentBaseUrl = data.show_url;
+                    if (data.show_title && titleText) titleText.textContent = data.show_title;
+                    openModalAndLoad(currentBaseUrl);
                     return;
                 }
                 if (Array.isArray(data.assets) && data.assets.length) {

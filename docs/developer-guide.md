@@ -752,6 +752,9 @@ Notes:
 - The element is physically moved out of the modal body, so any custom JS for those
   buttons should use document-level event delegation rather than querying the modal
   body after load.
+- A button there that opens another modal view replaces the window's base, so there is
+  no way back. Give it `data-dlux-modal-within` to keep **Back**, as for a trigger in
+  the body.
 - Nothing is pinned when the body also carries a records list (`data-dlux-modal-list`,
   which the combined form+table template sets and a custom modal template can set
   itself): in the footer the form's Save would read as the submit for the table above

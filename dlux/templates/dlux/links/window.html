@@ -1,0 +1,14 @@
+{% load dlux_tags %}
+<link rel="stylesheet" href="{% dlux_static 'dlux/links/css/main.css' %}">
+<div class="dlux-links" data-dlux-links>
+    <nav class="mb-4" data-dlux-modal-nav aria-label="{{ DLUX_STRINGS.links_title }}">
+        {% dlux_ribbon ribbon %}
+    </nav>
+    {% if no_agent %}
+    <div class="alert alert-secondary small" role="status" data-autoclose="false">{{ DLUX_STRINGS.links_no_agent }}</div>
+    {% endif %}
+    {% if part == 'apps' %}{% include "dlux/links/_apps.html" %}
+    {% elif part == 'signins' %}{% include "dlux/links/_sign_ins.html" %}
+    {% else %}{% include "dlux/links/_panel.html" %}{% endif %}
+</div>
+<script src="{% dlux_static 'dlux/links/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
