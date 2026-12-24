@@ -10,6 +10,7 @@ from django.core.validators import validate_email
 from django.utils.crypto import constant_time_compare
 
 from ...system.constants import (
+    EMAIL_CONFIG_RESULT_FIELDS,
     SETUP_STEP_IDENTITY,
     SETUP_STEP_LANGUAGES,
     SETUP_STEP_SECURITY,
@@ -167,9 +168,7 @@ def pack_email_config(values, existing):
         'failure_notification_recipients': values.get('email_config_failure_recipients') or '',
         'enabled': bool(values.get('email_config_enabled', False)),
         'timeout': values.get('email_config_timeout') or 0,
-        'verified': existing.get('verified', False),
-        'verified_at': existing.get('verified_at', ''),
-        'verified_fingerprint': existing.get('verified_fingerprint', ''),
+        **{key: existing.get(key, '') for key in EMAIL_CONFIG_RESULT_FIELDS},
     }
     # Normalize once to resolve the canonical transport/secret_storage, attach the
     # secret to the *payload*, then normalize again. The verification fingerprint is

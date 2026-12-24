@@ -137,6 +137,14 @@ def main():
     s.extra_config = extra
     if '--every-option' in sys.argv:
         every_option(s)
+    if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
+        # As a menu saved by 1.18 left it: every route it found, pages or not.
+        entry = lambda name: {'kind': 'item', 'id': name, 'url_name': name, 'label': name, 'icon': 'bi-link-45deg'}
+        s.sidebar_config = {**(s.sidebar_config or {}), 'enabled': True, 'entries': [
+            entry('sample_page'),
+            {'kind': 'group', 'id': 'samples-group', 'label': 'Samples', 'icon': 'bi-folder2-open',
+             'items': [entry(name) for name in ('sample_unsure', 'sample_data', 'sample_move', 'sample_gone')]},
+        ]}
     s.save()
 
     print(

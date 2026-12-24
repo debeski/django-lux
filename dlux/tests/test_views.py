@@ -4765,6 +4765,22 @@ class StackedModalManagerTests(TestCase):
         self.assertIn('action=add', html)
         self.assertNotIn('<form', html)
 
+    def test_rows_of_an_auto_built_table_open_on_the_managers_own_surfaces(self):
+        import html as html_module
+
+        from django.contrib.auth.models import Permission
+        from dlux.views import DynamicModalManagerView
+
+        request = self.factory.get('/people/manage/')
+        request.user, request.session = self.user, {}
+        response = DynamicModalManagerView.as_view(model=Permission, manager=True)(request)
+        rows = re.findall(r'data-dlux-actions="([^"]*)"', json.loads(response.content)['html'])
+        self.assertTrue(rows)
+        view, _divider, edit, _delete = json.loads(html_module.unescape(rows[0]))
+        self.assertEqual([view['event'], edit['event']], ['dlux:dynamic_modal:open'] * 2)
+        self.assertRegex(view['data']['url'], r'^/people/manage/\?id=\d+&action=view$')
+        self.assertRegex(edit['data']['url'], r'^/people/manage/\?id=\d+$')
+
     def test_add_surface_is_a_form_with_a_back_action(self):
         html = self._html('action=add')
 

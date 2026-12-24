@@ -56,6 +56,7 @@ from .routes import (  # noqa: F401
     discover_routes_for,
     discover_sidebar_catalog,
     known_route_names,
+    undrawn_route_names,
     unlisted_route_names,
 )
 from .sanitize import (  # noqa: F401
