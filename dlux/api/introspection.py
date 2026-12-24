@@ -23,6 +23,7 @@ from ..utils import (
     restrict_log_rows,
     restrict_user_rows,
     user_has_model_permission,
+    user_has_section_view_permission,
 )
 
 def _can_view_model(user, model):
@@ -60,6 +61,17 @@ def _visible_queryset(user, model, queryset=None):
     queryset = restrict_log_rows(user, model, queryset)
     queryset = _scope_filter_queryset(user, queryset)
     return apply_modal_queryset_filters(queryset, user)
+
+def readable_record(user, record):
+    """`record` when the user may open it by its model's permission and rows, else `None`."""
+    model = type(record)
+    if getattr(model, 'is_section', False):
+        allowed = user_has_section_view_permission(user)
+    else:
+        allowed = _can_view_model(user, model)
+    if allowed and _visible_queryset(user, model).filter(pk=record.pk).exists():
+        return record
+    return None
 
 def _is_sensitive_api_field(field_name):
     lowered = (field_name or "").lower()

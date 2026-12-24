@@ -804,8 +804,11 @@ class UtilsTests(TestCase):
 
     @isolate_apps('dlux')
     def test_generic_detail_context_leaves_out_the_reverse_side_of_a_relation(self):
+        from django.contrib.contenttypes.fields import GenericRelation
+
         class DetailTag(models.Model):
             title = models.CharField(max_length=20)
+            marks = GenericRelation('contenttypes.ContentType', object_id_field='id', content_type_field='model')
 
             class Meta:
                 app_label = 'dlux'

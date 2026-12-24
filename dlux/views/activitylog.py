@@ -10,6 +10,7 @@ from django_filters.views import FilterView
 
 # Project imports
 from ..utils import can_view_audit_log, get_user_scope, is_scope_enabled, restrict_log_rows, translate_activity_log_model_name, user_can_view_activity_log
+from ..api.introspection import readable_record
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
 
@@ -188,7 +189,7 @@ class ActivityLogDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView)
                             
                 if target_model:
                     try:
-                        related_object = target_model._default_manager.get(pk=log.object_id)
+                        related_object = readable_record(self.request.user, target_model._default_manager.get(pk=log.object_id))
                     except target_model.DoesNotExist:
                         pass
             except Exception:

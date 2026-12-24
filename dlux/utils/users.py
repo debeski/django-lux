@@ -322,7 +322,8 @@ def can_view_audit_log(user):
 def restrict_log_rows(actor, model, queryset):
     """Limit ``dlux.ActivityLog`` rows: superusers' own actions to superusers, and the
     audit category to :func:`can_view_audit_log`. Other models pass through unchanged."""
-    if model._meta.label_lower != 'dlux.activitylog' or getattr(actor, 'is_superuser', False):
+    concrete = model._meta.concrete_model or model
+    if concrete._meta.label_lower != 'dlux.activitylog' or getattr(actor, 'is_superuser', False):
         return queryset
     queryset = queryset.exclude(created_by__is_superuser=True)
     return queryset if can_view_audit_log(actor) else queryset.exclude(category='audit')

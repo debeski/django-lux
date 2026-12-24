@@ -220,7 +220,7 @@ def _build_generic_detail_context(instance, request=None):
             continue
             
         # Only the model's own fields and many-to-many; never the reverse side of a relation.
-        if field.auto_created and not field.concrete:
+        if (field.auto_created and not field.concrete) or field.one_to_many:
             continue
 
         try:

@@ -2,11 +2,14 @@
 import json
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, TestCase
+from django.test.utils import isolate_apps
 from django.urls import reverse
 
 from dlux.models import ActivityLog, SystemSettings
+from dlux.reports.export import _entry_export_queryset
+from dlux.utils import restrict_log_rows
 
 
 class ActivityLogRowTests(TestCase):
@@ -84,3 +87,61 @@ class ActivityLogRowTests(TestCase):
             for name, address in self.addresses.items():
                 with self.subTest(user=user.username, surface=name):
                     self.assertEqual(self.seen(user, address), listed)
+
+    def grant(self, user, *codenames, **flags):
+        for name, value in flags.items():
+            setattr(user, name, value)
+        user.save()
+        user.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+
+    def test_the_user_window_lists_only_rows_the_reader_may_see(self):
+        self.grant(self.clerk, 'view_user', is_staff=True)
+        ActivityLog.objects.filter(pk=self.rows[('sara', 'audit')].pk).update(object_id=987654)
+        ActivityLog.objects.filter(pk=self.rows[('sara', 'user')].pk).update(object_id=123456)
+        address = reverse('user_detail_modal', args=[self.sara.pk])
+        shown = self.client_of(self.clerk).get(address).json()['html']
+        self.assertIn('123456', shown)
+        self.assertNotIn('987654', shown)
+        self.assertIn('987654', self.client_of(self.root).get(address).json()['html'])
+
+    def test_a_linked_record_is_named_only_to_people_who_may_open_it(self):
+        group = Group.objects.create(name='Night shift')
+        row = self.rows[('sara', 'user')]
+        ActivityLog.objects.filter(pk=row.pk).update(model_name='auth.Group', model_key='auth.group', object_id=group.pk)
+        for name in ('detail page', 'record window'):
+            address = self.addresses[name](row)
+            with self.subTest(name):
+                answer = self.client_of(self.clerk).get(address)
+                self.assertEqual(answer.status_code, 200)
+                self.assertNotContains(answer, 'Night shift')
+                self.assertContains(self.client_of(self.root).get(address), 'Night shift')
+        self.grant(self.clerk, 'view_group')
+        for name in ('detail page', 'record window'):
+            with self.subTest(name, allowed=True):
+                self.assertContains(self.client_of(self.clerk).get(self.addresses[name](row)), 'Night shift')
+
+    def test_the_year_list_leaves_out_years_with_hidden_rows_only(self):
+        ActivityLog.objects.filter(pk=self.rows[('root', 'audit')].pk).update(created_at='2011-05-05T10:00:00Z')
+        page = reverse('user_activity_log')
+        self.assertNotContains(self.client_of(self.clerk).get(page), '2011')
+        self.assertContains(self.client_of(self.root).get(page), '2011')
+
+    def test_the_report_export_of_the_log_follows_the_rule(self):
+        overview = {'activity_qs': ActivityLog.objects.filter(pk__in=[row.pk for row in self.rows.values()])}
+        rows = _entry_export_queryset(ActivityLog, self.clerk, {}, overview)
+        self.assertEqual({row.pk for row in rows}, {self.rows[('sara', 'user')].pk})
+        self.assertEqual(_entry_export_queryset(ActivityLog, self.root, {}, overview).count(), len(self.rows))
+
+    @isolate_apps('dlux')
+    def test_a_proxy_of_the_log_follows_the_rule(self):
+        class ProjectLog(ActivityLog):
+            class Meta:
+                proxy = True
+                app_label = 'dlux'
+
+        rows = restrict_log_rows(self.clerk, ProjectLog, ProjectLog.objects.filter(pk__in=[r.pk for r in self.rows.values()]))
+        self.assertEqual({row.pk for row in rows}, {self.rows[('sara', 'user')].pk})
+
+    def test_a_record_window_without_a_record_is_not_found(self):
+        address = reverse('modal_manager', args=['dlux', 'ActivityLog', 'new']) + '?action=view'
+        self.assertEqual(self.client_of(self.clerk).get(address).status_code, 404)

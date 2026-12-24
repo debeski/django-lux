@@ -1410,6 +1410,9 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             extra = instance.get_modal_context()
             if isinstance(extra, dict):
                 context.update(extra)
+            if instance._meta.label_lower == 'dlux.activitylog' and context.get('related_object') is not None:
+                from ..api.introspection import readable_record
+                context['related_object'] = readable_record(request.user, context['related_object'])
         
         tpl = self.template_name
 
@@ -1424,6 +1427,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         # 6. Fallback to AutoDetail View if form/table are disabled and no template is provided
         if not show_form and not show_table and not tpl:
+            if instance is None:
+                return JsonResponse({'error': 'Record not found'}, status=404)
             from dlux.utils import _build_generic_detail_context
             context['auto_detail_fields'] = _build_generic_detail_context(instance, request)
             tpl = 'dlux/helpers/dynamic_modal_detail.html'

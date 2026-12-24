@@ -8,7 +8,7 @@ from io import BytesIO
 from django.db import models
 from django.utils import timezone
 from ..translations import get_strings
-from ..utils import normalize_activity_log_model_key
+from ..utils import normalize_activity_log_model_key, restrict_log_rows
 from ..utils.spreadsheets import append_text_safe_row
 
 from .config import _reports_config, get_report_entries_row_limit
@@ -138,7 +138,7 @@ def _entry_export_queryset(model, actor, criteria, overview):
     if model._meta.label_lower == "dlux.activitylog" and overview is not None:
         # Reuse the already-filtered activity queryset so the operation selection
         # applies here exactly as it does on screen and in the ZIP.
-        return overview["activity_qs"]
+        return restrict_log_rows(actor, model, overview["activity_qs"])
     qs = _backup_model_queryset(
         model,
         actor,

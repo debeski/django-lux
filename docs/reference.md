@@ -375,7 +375,9 @@ Autofill security contract:
   (the user directory's tiers) and the caller's own row (`restrict_user_rows()`);
   global data search applies the same limit
 - `dlux.ActivityLog` rows are the ones the log page lists for the caller
-  (`restrict_log_rows()`); global data search and record windows apply the same limit
+  (`restrict_log_rows()`); global data search, record windows and the user details
+  window apply the same limit, and an entry names its linked record only to a reader
+  who may open that record
 - every read then passes the scope filter and the project's row filters
   (`dlux.access.register_modal_queryset_filter()`), as the dynamic modal does, and
   global data search reads through the same set
