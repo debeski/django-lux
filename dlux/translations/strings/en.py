@@ -2863,6 +2863,8 @@ STRINGS = {
     'current_password': 'Current password',
     'current_password_prompt': 'Please enter your current password to continue.',
     'confirm_no_answer': 'No answer came back, so this may not have been done. Reload the page and check.',
+    'settings_password_title': 'Confirm with your password',
+    'settings_password_desc': 'This changes the email settings, "Forgot password?" or a sign-in secret, so it needs your current password.',
     'current_password_required': 'Please enter your current password.',
     'current_password_incorrect': 'Current password is incorrect.',
     'status_enabled': 'Enabled',

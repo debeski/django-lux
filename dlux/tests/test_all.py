@@ -27,6 +27,7 @@ TEST_LABELS = [
     'dlux.tests.test_menu_entries',
     'dlux.tests.test_own_account_changes',
     'dlux.tests.test_typed_password',
+    'dlux.tests.test_settings_password',
     'dlux.tests.test_framework_tables',
     'dlux.tests.test_accent_edges',
     'dlux.tests.test_relay',

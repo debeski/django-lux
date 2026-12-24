@@ -15,6 +15,13 @@
  *                                 //   resolve false to keep the modal open
  * })
  *
+ * window.dluxConfirmPassword.whenAsked(send)
+ *   For a request that needs the password only sometimes. send(password) returns a
+ *   Promise of the parsed answer. It runs at once with ''; when the answer carries
+ *   `confirm_password` ({title, description}) the window asks and send() runs again
+ *   with what was typed. Resolves with the last answer once the window is gone, or
+ *   with null when it was closed instead.
+ *
  * Drives the single #dluxConfirmModal partial rendered in base.html. Reused by
  * the profile security actions (via showConfirmation) and the admin panel
  * force-password command, so every "confirm with your password" prompt shares
@@ -106,7 +113,9 @@
         var submitEl = oldSubmit.cloneNode(true);
         oldSubmit.parentNode.replaceChild(submitEl, oldSubmit);
         submitEl.disabled = false;
-        submitEl.textContent = config.confirmLabel || submitEl.textContent;
+        // The template's own label; an earlier window may have put another one there.
+        submitEl.dataset.ownLabel = submitEl.dataset.ownLabel || submitEl.textContent.trim();
+        submitEl.textContent = config.confirmLabel || submitEl.dataset.ownLabel;
         submitEl.classList.toggle('btn-danger', danger);
         submitEl.classList.toggle('btn-primary', !danger);
 
@@ -239,6 +248,31 @@
         return modal;
     }
 
+    function whenAsked(send) {
+        return send('').then(function (first) {
+            var question = first && first.confirm_password;
+            var modalEl = document.querySelector('[data-dlux-confirm-modal]');
+            if (!question || !modalEl || !window.bootstrap) { return first; }
+            return new Promise(function (resolve) {
+                var answer = null;
+                modalEl.addEventListener('hidden.bs.modal', function () { resolve(answer); }, { once: true });
+                dluxConfirmPassword({
+                    title: question.title,
+                    description: question.description,
+                    icon: 'bi-shield-lock',
+                    requirePassword: true,
+                    onConfirm: function (password) {
+                        return send(password).then(function (next) {
+                            if (next && next.confirm_password) { throw new Error(next.message); }
+                            answer = next;
+                        });
+                    },
+                });
+            });
+        });
+    }
+
     dluxConfirmPassword.typedLately = typedLately;
+    dluxConfirmPassword.whenAsked = whenAsked;
     window.dluxConfirmPassword = dluxConfirmPassword;
 })();

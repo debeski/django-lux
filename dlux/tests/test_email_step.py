@@ -1,6 +1,6 @@
 """Email setup step: verification lifecycle and the lock it puts on mail-dependent settings."""
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import password_typed, setup_test_environment
 
 setup_test_environment()
 
@@ -288,6 +288,7 @@ class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
         get_user_model().objects.create_superuser(username='step-admin', email='s@e.com', password='adminpass123')
         self.client = Client()
         self.client.login(username='step-admin', password='adminpass123')
+        password_typed(self.client)
         _store_email_config(enabled=True)
         _mark_verified()
 
@@ -602,6 +603,7 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
         User.objects.create_superuser(username='apply-admin', email='a@e.com', password='adminpass123')
         self.client = Client()
         self.client.login(username='apply-admin', password='adminpass123')
+        password_typed(self.client)
 
     def _post(self, **overrides):
         from django.urls import reverse

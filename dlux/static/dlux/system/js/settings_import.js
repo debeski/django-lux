@@ -90,10 +90,17 @@
         selected.forEach((value) => body.append('apply', value));
 
         submit.disabled = true;
-        fetch(applyUrl, { method: 'POST', body, credentials: 'same-origin' })
-            .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
-            .then(({ ok, data }) => {
-                if (!ok || !data.ok) {
+        window.dluxConfirmPassword.whenAsked((password) => {
+            if (password) body.set('current_password', password);
+            return fetch(applyUrl, { method: 'POST', body, credentials: 'same-origin' })
+                .then((response) => response.json());
+        })
+            .then((data) => {
+                if (!data) {
+                    submit.disabled = false;
+                    return;
+                }
+                if (!data.ok) {
                     submit.disabled = false;
                     notify('error', data.message || t('settings_import_failed', 'Import failed.'));
                     return;

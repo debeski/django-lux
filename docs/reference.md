@@ -1042,6 +1042,11 @@ posts what `onConfirm` sends. With `allowRecent: true` it leaves the field out w
 password was typed lately and hands `onConfirm` an empty string; give it only for a view
 that passes `allow_recent=True`.
 
+For a request that needs the password only sometimes, `dluxConfirmPassword.whenAsked(send)`
+calls `send('')` first. When the answer carries `confirm_password: { title, description }`
+the window opens and `send(password)` runs again. It resolves with the parsed answer, or
+with `null` when the window was closed.
+
 Typical TOTP state persistence usage:
 
 ```python

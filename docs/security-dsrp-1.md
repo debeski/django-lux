@@ -490,6 +490,7 @@ you sure" opens all the same.
 | --- | --- |
 | Signing out another device, disconnecting your own Google or Apple account, or somebody else's as a superuser | Once in ten minutes |
 | Updates, image updates and rollbacks, stack operations, the OCR switch, forcing password changes | Once in ten minutes |
+| Changing the email settings, **Forgot password?** or a stored Google or Apple secret, wherever it is done | Once in ten minutes, and without a window in between |
 | [Allowing an app](client-apps.md#signing-in) to sign in | Not within ten minutes of a full sign-in of any kind, otherwise once in ten minutes |
 | Restoring a backup, running a data reset | Every time |
 | Changing your own password or email address | Every time |
@@ -508,6 +509,13 @@ you sure" opens all the same.
   ones an account is refused for 15 minutes, or until its next sign-in with the password.
   All the questions share that count, which is apart from the sign-in's own lock. Each
   wrong one writes a `PERMISSION_DENIED` audit row.
+- For the settings in the table the check follows the value and not the page: the settings
+  window, **Apply email settings**, the trash icon of a secret, a settings import and its
+  undo all ask (`dlux/forms/settings_password.py`). Of the email settings it covers what a
+  [test email](system-configuration.md#email-delivery) verifies: delivery path, provider
+  settings source, host, port, TLS/SSL, certificate check, credentials and sender. The
+  other settings, first-launch setup and a preview do not ask, and neither do management
+  commands.
 - `require_current_password()` asks every time unless a view passes `allow_recent=True`.
   Pass it only where the action can be undone and opens no lasting way in, and only for a
   view that its page calls from a script: a plain form post has not passed the "are you

@@ -109,13 +109,18 @@
         const wrap = button.closest('.dlux-secret-remove-wrap');
         const input = wrap && wrap.querySelector('input, textarea');
         button.disabled = true;
-        fetch(button.dataset.signinSecretRemove, {
+        window.dluxConfirmPassword.whenAsked((password) => fetch(button.dataset.signinSecretRemove, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest' },
-        })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+            body: new URLSearchParams(password ? { current_password: password } : {}),
+        }).then((response) => response.json()))
             .then((data) => {
+                if (!data) {
+                    button.disabled = false;
+                    return;
+                }
+                if (!data.ok) throw new Error(data.message);
                 const help = input && document.getElementById(input.getAttribute('aria-describedby') || '');
                 if (help) help.textContent = data.help || '';
                 button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));

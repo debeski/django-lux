@@ -282,6 +282,11 @@ at once what a passed or failed test changed. A successful send verifies the exa
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 
+Saving or applying such a change [asks for your current
+password](security-dsrp-1.md#when-the-current-password-is-asked-for) once in ten
+minutes, and so does switching **Forgot password?** on or off. What was typed into
+the step stays while the question is open.
+
 ### Ready to send
 
 Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone

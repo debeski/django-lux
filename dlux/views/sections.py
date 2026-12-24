@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import ProtectedError
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -1340,6 +1340,20 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
     def _is_system_settings_model(self, model):
         return bool(model and model._meta.app_label == 'dlux' and model.__name__ == 'SystemSettings')
 
+    @staticmethod
+    def _ask_for_password(form):
+        """Not the form again: it would come back without the secrets typed into it."""
+        from ..forms.settings_password import password_question
+
+        return password_question(form.password_refusal, status=200)
+
+    def _get_record(self, model, pk):
+        """The record the window is about; System Settings has one row, whatever the address says."""
+        rows = _scope_filtered_modal_queryset(model, self.request.user)
+        if self._is_system_settings_model(model):
+            return rows.first()
+        return get_object_or_404(rows, pk=pk) if pk and pk != 'new' else None
+
     def _get_wizard_initial_step(self, model):
         if not self._is_system_settings_model(model):
             return None
@@ -1360,9 +1374,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Model not found'}, status=404)
 
         pk = kwargs.get('pk') or request.GET.get('id')
-        instance = None
-        if pk and pk != 'new':
-            instance = get_object_or_404(_scope_filtered_modal_queryset(model, request.user), pk=pk)
+        instance = self._get_record(model, pk)
 
         action, show_table, show_form = self._resolve_modal_surface(model)
         if not self._guard_model_access(model, instance=instance, show_table=show_table, show_form=show_form, action=action):
@@ -1454,10 +1466,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         if not model:
             return JsonResponse({'error': 'Model not found'}, status=404)
 
-        instance = None
-        pk = kwargs.get('pk') or request.GET.get('id')
-        if pk and pk != 'new':
-            instance = get_object_or_404(_scope_filtered_modal_queryset(model, request.user), pk=pk)
+        instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
 
         if not self._guard_model_access(model, instance=instance, show_form=True):
             return JsonResponse({'error': 'Permission denied'}, status=403)
@@ -1503,6 +1512,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                         form.save_m2m()
                     if previous_files:
                         record_document_file_uploads(obj, previous_files, user=request.user)
+            except ValidationError:
+                if not getattr(form, 'password_refusal', ''):
+                    raise
+                return self._ask_for_password(form)
             except ValueError as exc:
                 if not previous_files:
                     raise
@@ -1516,6 +1529,9 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 'saved_model': self._saved_model_key(model, obj, form),
             })
         
+        if getattr(form, 'password_refusal', ''):
+            return self._ask_for_password(form)
+
         context = {
             'model': model,
             'form': form,

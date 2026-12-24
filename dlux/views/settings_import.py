@@ -12,6 +12,8 @@ runs against a populated, live system, so it inverts the defaults:
 Three views: preview (parse + diff), apply (snapshot + write), revert.
 """
 
+from copy import deepcopy
+
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -23,6 +25,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
+from ..forms.settings_password import password_question, settings_password_refusal
 from ..notifications import notify
 from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
 from ..translations import get_current_language_code, get_strings
@@ -42,11 +45,21 @@ from ..utils.import_export import (
 # diff the operator approved is the diff that applies — a client that re-posts
 # a doctored payload cannot smuggle in values that were never reviewed.
 PENDING_KEY = 'dlux_settings_import_pending'
+IMAGES = ('logo', 'favicon', 'login_logo', 'login_background')
 
 
 def _require_superuser(request):
     if not request.user.is_superuser:
         raise PermissionDenied
+
+
+def _password_refusal(request, instance, payload, **options):
+    """Try the import on a copy, without the images: those are stored the moment they are applied."""
+    payload = payload.get('settings', payload)
+    values = {name: value for name, value in payload.items() if name not in IMAGES}
+    changed = apply_system_settings_import(
+        deepcopy(instance), values, mark_configured=False, preserve_email_secret=True, commit=False, **options)
+    return settings_password_refusal(request, changed)
 
 
 def _current_settings(*, for_update=False):
@@ -169,6 +182,9 @@ def settings_import_apply_view(request):
             status=400,
         )
 
+    if refusal := _password_refusal(request, instance, chosen):
+        return password_question(refusal)
+
     Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
     with transaction.atomic():
         # Snapshot first: taken inside the transaction so a failed apply cannot
@@ -215,6 +231,9 @@ def settings_import_revert_view(request):
         )
 
     instance, _ = _current_settings(for_update=True)
+    if refusal := _password_refusal(request, instance, snapshot.payload, replace_groups=True):
+        return password_question(refusal)
+
     with transaction.atomic():
         apply_system_settings_import(
             instance, snapshot.payload,

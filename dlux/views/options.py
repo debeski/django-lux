@@ -35,6 +35,7 @@ from django.utils.module_loading import import_string
 from django.utils.text import slugify
 
 from dlux import __version__
+from dlux.forms.settings_password import password_question, settings_password_refusal
 from dlux.guards import require_current_password
 from dlux.links import home_address
 from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT, SETUP_STEP_EMAIL
@@ -1255,31 +1256,36 @@ def email_config_apply_view(request):
     strings = get_strings(get_current_language_code(request))
     SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    instance = SystemSettings.load()
-    form = SystemSettingsForm(data=request.POST, instance=instance, request=request, step=SETUP_STEP_EMAIL)
-    if not form.is_valid():
-        errors = []
-        for field, field_errors in form.errors.items():
-            label = form.fields[field].label if field in form.fields else None
-            errors.extend(f"{label}: {error}" if label else str(error) for error in field_errors)
-        return JsonResponse(
-            {
-                'ok': False,
-                'message': '; '.join(errors)
-                or strings.get('email_apply_failed', 'Could not apply the email settings.'),
-            },
-            status=400,
-        )
+    # Locked, so that the row it was checked against is the row it writes.
+    with transaction.atomic():
+        instance, _ = SystemSettings.objects.select_for_update().get_or_create(pk=1)
+        form = SystemSettingsForm(data=request.POST, instance=instance, request=request, step=SETUP_STEP_EMAIL)
+        if not form.is_valid():
+            if form.password_refusal:
+                return password_question(form.password_refusal)
+            errors = []
+            for field, field_errors in form.errors.items():
+                label = form.fields[field].label if field in form.fields else None
+                errors.extend(f"{label}: {error}" if label else str(error) for error in field_errors)
+            return JsonResponse(
+                {
+                    'ok': False,
+                    'message': '; '.join(errors)
+                    or strings.get('email_apply_failed', 'Could not apply the email settings.'),
+                },
+                status=400,
+            )
 
-    config = (form.cleaned_data or {}).get('email_config')
-    if not isinstance(config, dict):
-        return JsonResponse(
-            {'ok': False, 'message': strings.get('email_apply_failed', 'Could not apply the email settings.')},
-            status=400,
-        )
+        config = (form.cleaned_data or {}).get('email_config')
+        if not isinstance(config, dict):
+            return JsonResponse(
+                {'ok': False, 'message': strings.get('email_apply_failed', 'Could not apply the email settings.')},
+                status=400,
+            )
 
-    instance.email_config = config
-    instance.save(update_fields=['email_config'])
+        instance.email_config = config
+        instance.save(update_fields=['email_config'])
+
     ActivityLog = apps.get_model('dlux', 'ActivityLog')
     ActivityLog.safe_log(user=request.user, action='UPDATE', model_name='Dlux Email Settings')
 
@@ -1322,6 +1328,8 @@ def signin_secret_remove_view(request, provider):
         config[provider][SECRET_KEYS[provider]] = ''
         extra['signin'] = normalize_signin_config(config)
         instance.extra_config = extra
+        if refusal := settings_password_refusal(request, instance):
+            return password_question(refusal)
         # Logged once below, by the field's name only.
         instance.skip_signal_logging = True
         instance.save(update_fields=['extra_config'])

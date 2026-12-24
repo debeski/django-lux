@@ -2862,6 +2862,8 @@ STRINGS = {
     'current_password': 'كلمة المرور الحالية',
     'current_password_prompt': 'يرجى إدخال كلمة المرور الحالية للمتابعة.',
     'confirm_no_answer': 'لم يصل رد، فقد لا يكون الإجراء قد تم. أعد تحميل الصفحة وتحقق.',
+    'settings_password_title': 'التأكيد بكلمة المرور',
+    'settings_password_desc': 'يغيّر هذا إعدادات البريد أو خيار "نسيت كلمة المرور؟" أو سرّ تسجيل الدخول، لذلك يحتاج إلى كلمة مرورك الحالية.',
     'current_password_required': 'يرجى إدخال كلمة المرور الحالية.',
     'current_password_incorrect': 'كلمة المرور الحالية غير صحيحة.',
     'status_enabled': 'مفعل',

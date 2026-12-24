@@ -60,7 +60,9 @@ page or kept in the database:
   secret does the same through the trash icon inside the end of its field: the first
   click turns it into a red check that asks for a second click, and the second removes
   the secret at once, without saving the step. Waiting four seconds, Escape or a click
-  elsewhere puts the trash can back. Only superusers can remove a secret (a POST to
+  elsewhere puts the trash can back. Entering, changing or removing a secret [asks for
+  your current password](security-dsrp-1.md#when-the-current-password-is-asked-for) once
+  in ten minutes. Only superusers can remove a secret (a POST to
   `signin_secret_remove`), the activity log records it without the value, and a
   sign-in left without a secret hides its button until one is entered. An empty
   variable counts as unset.

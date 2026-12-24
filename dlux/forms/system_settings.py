@@ -4800,11 +4800,16 @@ class SystemSettingsForm(
                     'Public registration and email 2FA need working email delivery. Finish the Email step and send a test email first.',
                 ),
             )
+        # Last: it asks only when nothing else stops the save.
+        from .settings_password import clean_settings_password
+        clean_settings_password(self, cleaned)
         return cleaned
 
 
     # The modal view calls save(commit=True) so the row lock below spans the write.
     handles_save = True
+    # Why the save waits for the current password (settings_password.py).
+    password_refusal = ''
     _rebased = False
 
     def save(self, commit=True):
@@ -4825,10 +4830,12 @@ class SystemSettingsForm(
                 request=self.request, user=self._user, mode=self.mode,
             )
             rebased._rebased = True
-            if not rebased.is_valid():
-                raise ValidationError(rebased.errors.as_text())
-            self.instance = rebased.save(commit)
-            return self.instance
+            if rebased.is_valid():
+                self.instance = rebased.save(commit)
+                return self.instance
+        # Outside the transaction, which would take the record of a wrong password back.
+        self.password_refusal = rebased.password_refusal
+        raise ValidationError(rebased.errors.as_text())
 
     def _save(self, commit):
         instance = super().save(commit=False)
