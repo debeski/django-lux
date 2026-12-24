@@ -207,6 +207,7 @@ class SignInTests(LinksCase):
     def test_a_long_list_has_pages(self):
         ClientToken.objects.bulk_create(ClientToken(
             app=self.app, user=self.user, key_prefix='dluxt_x', token_hash=str(number),
+            password_mark=client_apps.digest(self.user.password),
             expires_at=timezone.now() + timedelta(days=1)) for number in range(30))
         self.assertEqual(self.html(part='signins').count('data-dlux-link-sign-in='), 25)
         second = self.html(part='signins', page=2, app=self.app.pk)

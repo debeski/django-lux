@@ -1235,7 +1235,8 @@ restriction, not a permission grant. A delivery rule may set `to` from `actor`,
 remove the actor unless that rule explicitly sets `include_actor: true`.
 
 `any_scope=True` with `recipients=[…]` delivers to the people named whatever their scope.
-Use it only for a notice about their own account.
+Use it only for a notice about their own account. With `obj`, the view permission and
+`dlux_notification_visible_to()` still count.
 
 System Settings store `notification_config` with:
 

@@ -25,7 +25,7 @@ from ..translations import get_strings
 from ..utils import log_audit_event
 from .registration import _public_auth_context
 from .social import _error, _no_store, _provider_or_404, provider_label
-from .twofa import check_identity_code, send_identity_code
+from .twofa import IDENTITY_INTENT, _otp_cooldown_remaining, check_identity_code, send_identity_code
 
 
 def connected_accounts_context(user):
@@ -159,6 +159,21 @@ def _confirm_providers(user):
     return [name for name in social.available_providers() if name in mine]
 
 
+def _send_code(request):
+    """``(sent, seconds until the next one, what to tell the person)``."""
+    # A failed send sets the wait too, so only one that was there before is a reason.
+    too_soon = _otp_cooldown_remaining(request.user, IDENTITY_INTENT)
+    sent, wait = send_identity_code(request)
+    strings = get_strings()
+    if sent:
+        text = strings.get('msg_code_sent')
+    elif too_soon:
+        text = strings.get('2fa_email_resend_wait').format(seconds=wait)
+    else:
+        text = strings.get('err_unable_send_code')
+    return sent, wait, text
+
+
 @login_required
 @never_cache
 def confirm_identity_view(request):
@@ -173,8 +188,7 @@ def confirm_identity_view(request):
     strings, status = context['DLUX_STRINGS'], 200
     if request.method == 'POST':
         if request.POST.get('send'):
-            sent, _wait = send_identity_code(request)
-            context['code_status'] = strings.get('msg_code_sent' if sent else 'err_unable_send_code')
+            context['code_status'] = _send_code(request)[2]
         elif identity_check.can_email_code(request.user) and check_identity_code(
                 request, request.POST.get('code'), second_factor=False):
             identity_check.mark_confirmed(request)
@@ -212,12 +226,7 @@ def send_identity_code_view(request):
     """Email the code that the connect and disconnect dialogs ask for."""
     if not identity_check.second_factor_on(request.user) or not request.user.profile.is_email_2fa_enabled:
         raise Http404
-    sent, wait = send_identity_code(request)
-    strings = get_strings()
+    sent, wait, text = _send_code(request)
     return JsonResponse({
-        'status': 'success' if sent else 'error',
-        'message': strings.get('msg_code_sent') if sent
-        else strings.get('2fa_email_resend_wait').format(seconds=wait) if wait
-        else strings.get('err_unable_send_code'),
-        'cooldown_seconds': wait,
+        'status': 'success' if sent else 'error', 'message': text, 'cooldown_seconds': wait,
     }, status=200 if sent else 400)

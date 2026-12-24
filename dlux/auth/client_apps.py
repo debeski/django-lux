@@ -25,6 +25,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.base import SessionBase
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models.functions import SHA256
 from django.http import JsonResponse
 from django.shortcuts import resolve_url
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
@@ -222,12 +223,26 @@ def find_token(raw):
     return token if _password_is_the_same(token) else None
 
 
+class _StoredDigest(SHA256):
+    """``digest()`` of a column. Django's own form for PostgreSQL needs the pgcrypto extension."""
+
+    def as_postgresql(self, compiler, connection, **extra):
+        return self.as_sql(
+            compiler, connection, template="ENCODE(SHA256(CONVERT_TO(%(expressions)s, 'UTF8')), 'hex')", **extra)
+
+
+def still_good(rows):
+    """Of these sign-ins or codes, the ones that work now (``_password_is_the_same()`` in the database)."""
+    return rows.select_related('app', 'user').filter(
+        expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True,
+        password_mark=_StoredDigest('user__password'))
+
+
 def live_sign_ins():
     """The sign-ins that still work, newest first."""
     from ..models import ClientToken
 
-    return ClientToken.objects.select_related('app', 'user').filter(
-        expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True)
+    return still_good(ClientToken.objects)
 
 
 def keep_sign_ins(user, stored_before):

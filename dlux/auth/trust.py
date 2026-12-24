@@ -12,7 +12,6 @@ from django.utils import timezone
 
 from ..translations import get_strings
 from ..utils import get_system_config
-from .identity_check import forget_sign_in
 from .session_history import (
     attach_presence_cookie,
     flag_sessions_revoked,
@@ -92,8 +91,6 @@ def sync_session_device_metadata(request, trusted_device=None):
     metadata = result.get('metadata') or {}
     if trusted_device is not None:
         link_current_known_device_to_trusted_device(request, trusted_device)
-        # It stood in for the second factor, which nobody has shown at this sign-in.
-        forget_sign_in(request)
     return metadata
 
 

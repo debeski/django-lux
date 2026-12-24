@@ -526,10 +526,14 @@ def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, *
     if not instance.is_active:
         end_sign_ins(user=instance)
     elif before is not None and before != instance.password:
-        # check_password() stores an old password with a newer hasher, and sets `_password`
-        # to None for that. An account that had no password and gets none has the same as before.
-        same = (set(update_fields or ()) == {'password'} and vars(instance).get('_password', '') is None
-                or not is_password_usable(before) and not is_password_usable(instance.password))
+        # check_password() stores an old password with a newer hasher, and sets `_password` to
+        # None for that; it stays None, so only the first password an object stores can be one.
+        # An account that had no password and gets none has the same as before.
+        usable = is_password_usable(instance.password)
+        same = (usable and set(update_fields or ()) == {'password'} and vars(instance).get('_password', '') is None
+                and not getattr(instance, '_dlux_password_stored', False)
+                or not usable and not is_password_usable(before))
+        instance._dlux_password_stored = True
         keep_sign_ins(instance, before) if same else end_sign_ins(user=instance)
 
 

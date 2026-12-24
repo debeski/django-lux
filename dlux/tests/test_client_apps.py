@@ -17,6 +17,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -25,6 +26,7 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.urls import get_resolver, include, path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.http import urlencode
 from django.views import View
 
 from dlux import access
@@ -35,6 +37,7 @@ from dlux.models import (
     ActivityLog, ClientApp, ClientGrant, ClientToken, DluxNotification, DluxNotificationRule, DluxNotificationState, Scope,
     TrustedDevice,
 )
+from dlux.notifications import notify
 from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
 from dlux.utils import log_user_action
 
@@ -221,6 +224,10 @@ urlpatterns = [
 ]
 
 
+def _raise(error):
+    raise error
+
+
 class ReturnAddressTests(SimpleTestCase):
     def test_addresses_an_app_may_have(self):
         for uri in (RETURN, 'https://app.example.org/back?x=1', 'http://127.0.0.1/back', 'http://[::1]:81/back'):
@@ -282,8 +289,6 @@ class ClientAppCase(TestCase):
             'response_type': 'code', 'client_id': self.app.client_id, 'redirect_uri': RETURN,
             'code_challenge': CHALLENGE, 'code_challenge_method': 'S256', 'state': 's1', 'scope': 'write', **changes,
         }
-        from django.utils.http import urlencode
-
         return f"{reverse('client_authorize')}?{urlencode({k: v for k, v in values.items() if v is not None})}"
 
     def later(self, **values):
@@ -391,6 +396,25 @@ class ApprovalTests(ClientAppCase):
         lines = permissions_in_words([first, second], {'model_group': 'Teams', 'model_scope': 'Teams', 'app_dlux': 'System'})
         self.assertEqual([line['label'] for line in lines], ['Teams [Authentication and Authorization]', 'Teams [System]'])
 
+    def test_a_projects_own_permissions_of_the_same_name_are_told_apart(self):
+        kinds = [ContentType.objects.get_by_natural_key(*key) for key in (('auth', 'group'), ('auth', 'user'), ('dlux', 'scope'))]
+        same = [Permission.objects.create(codename='export_data', name='Can export', content_type=kind) for kind in kinds]
+        # Its short name is the name of a record.
+        scope = Permission.objects.create(codename='scope', name='Can scope', content_type=kinds[2])
+        lines = permissions_in_words([*same, scope, self.perm('dlux.view_scope')], {'app_auth': 'Accounts', 'app_dlux': 'System'})
+        self.assertEqual(sorted(line['label'] for line in lines), ['Can export [Accounts]', 'Can export [System]', 'Can scope', 'Scopes'])
+
+    def test_records_are_named_by_either_key_in_the_readers_language(self):
+        for strings, label in (
+            ({'models_group': 'المجموعات'}, 'المجموعات'), ({'model_group': 'مجموعة'}, 'مجموعة'),
+            ({'models_group': 'المجموعات', 'model_group': 'مجموعة'}, 'المجموعات'), ({}, str(Group._meta.verbose_name_plural)),
+        ):
+            with self.subTest(strings):
+                self.assertEqual(permissions_in_words([self.perm('auth.view_group')], strings)[0]['label'], label)
+        lost = Permission.objects.create(
+            codename='view_gone', name='x', content_type=ContentType.objects.create(app_label='auth', model='gone'))
+        self.assertEqual(permissions_in_words([lost], {})[0]['label'], 'gone')
+
     def test_refusing_shares_nothing(self):
         self.client.force_login(self.user)
         for data in ({'decision': 'deny'}, {}):
@@ -471,6 +495,22 @@ class WhoIsThereTests(ClientAppCase):
         self.assertEqual(browser.session['_auth_user_id'], str(self.user.pk))
         self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['current_password', 'code'])
 
+    def test_trusting_the_browser_at_a_full_sign_in_leaves_it_fresh(self):
+        self.user.profile.is_email_2fa_enabled = True
+        self.user.profile.save()
+        browser = Client()
+        browser.post(f"{reverse('login')}?{urlencode({'next': self.ask()})}", {'username': 'sara', 'password': 'testpass123'})
+        with patch('dlux.views.twofa.verify_otp_logic', return_value=(True, None)):
+            browser.post(reverse('verify_otp_login'), {'otp_code': '111111', 'method': 'email', 'trust_device': '1'})
+        self.assertEqual(browser.session['_auth_user_id'], str(self.user.pk))
+        self.assertTrue(TrustedDevice.objects.filter(user=self.user, revoked_at=None).exists())
+        self.assertIsNone(browser.get(self.ask()).context['form'])
+        # The next sign-in shows the cookie in place of a code.
+        browser.post(reverse('logout'))
+        browser.post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
+        self.assertEqual(browser.session['_auth_user_id'], str(self.user.pk))
+        self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['current_password', 'code'])
+
     def test_wrong_passwords_run_out(self):
         self.later()
         for _ in range(identity_check.PASSWORD_TRIES):
@@ -492,13 +532,35 @@ class WhoIsThereTests(ClientAppCase):
             self.assertContains(self.allow(current_password='testpass123'), 'data-dlux-client-return')
 
     def test_a_code_asked_for_too_soon_says_when(self):
+        from dlux.views import twofa
+
+        key = twofa._otp_cooldown_key(self.user, twofa.IDENTITY_INTENT)
+
+        def refused(*args, **kwargs):
+            # As send_otp() does: the wait begins before the mail goes.
+            cache.add(key, time.time() + 42.5, 60)
+            return False
+
         self.user.profile.is_email_2fa_enabled = True
         self.user.profile.save()
-        with patch('dlux.views.connections.send_identity_code', return_value=(False, 42)):
-            answer = self.client.post(reverse('send_identity_code'))
-        self.assertEqual((answer.status_code, answer.json()['message']), (400, 'Resend available in 42s.'))
-        with patch('dlux.views.connections.send_identity_code', return_value=(False, 0)):
-            self.assertEqual(self.client.post(reverse('send_identity_code')).json()['message'], 'Unable to send code.')
+        for text in ('Unable to send code.', 'Resend available in 42s.'):
+            with patch('dlux.views.twofa.send_otp', side_effect=refused), \
+                    patch('dlux.auth.identity_check.can_email_code', return_value=True):
+                answer = self.client.post(reverse('send_identity_code'))
+            self.assertEqual((answer.status_code, answer.json()), (
+                400, {'status': 'error', 'message': text, 'cooldown_seconds': 42}))
+
+    def test_the_confirm_page_says_when_too(self):
+        from dlux.views import twofa
+
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        self.later()
+        cache.set(twofa._otp_cooldown_key(self.user, twofa.IDENTITY_INTENT), time.time() + 42.5, 60)
+        with patch('dlux.views.twofa.send_otp', return_value=False), \
+                patch('dlux.auth.identity_check.can_email_code', return_value=True):
+            self.assertContains(self.client.post(reverse('confirm_identity'), {'send': '1'}), 'Resend available in 42s.')
 
     def test_a_used_code_ends_the_wait_for_the_next(self):
         from dlux.views import twofa
@@ -754,7 +816,7 @@ class TokenRequestTests(ClientAppCase):
             for item in patterns:
                 if hasattr(item, 'url_patterns'):
                     walk(item.url_patterns)
-                elif getattr(item.callback, 'dlux_client_api', None):
+                elif client_access(item.callback):
                     marked.add(item.name)
 
         walk(get_resolver('dlux.urls').url_patterns)
@@ -996,10 +1058,45 @@ class NotificationTests(ClientAppCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse('notifications_list')).json()['unread_count'], 4)
 
+    def test_a_deleted_record_stays_on_the_site(self):
+        self.user.user_permissions.add(self.perm('auth.view_group'))
+        self.app.permissions.add(self.perm('auth.view_group'))
+        group = Group.objects.create(name='Night shift')
+        _, raw = self.sign_in()
+        notify('x', title='Changed', obj=group, recipients=[self.user], to=[])
+        self.assertEqual(self.titles(raw), ['Changed'])
+        group.delete()
+        notify('x', title='Deleted', obj=group, recipients=[self.user], to=[])
+        self.assertEqual(self.titles(raw), [])
+        self.assertEqual(DluxNotificationState.objects.filter(user=self.user).count(), 2)
+
+    def test_a_number_is_known_however_it_was_written(self):
+        self.user.user_permissions.add(self.perm('auth.view_group'))
+        self.app.permissions.add(self.perm('auth.view_group'))
+        group = Group.objects.create(name='Night shift')
+        for title, number in (('Plain', group.pk), ('Padded', f'00{group.pk}'), ('Again', group.pk)):
+            self.notice(title, source_model_key='auth.group', source_object_id=str(number))
+        _, raw = self.sign_in()
+        self.assertCountEqual(self.titles(raw), ['Plain', 'Padded', 'Again'])
+
+    def test_a_number_no_key_can_be_made_of_hides_only_its_notice(self):
+        self.user.user_permissions.add(self.perm('auth.view_group'))
+        self.app.permissions.add(self.perm('auth.view_group'))
+        group = Group.objects.create(name='Night shift')
+        self.notice('Good', source_model_key='auth.group', source_object_id=str(group.pk))
+        self.notice('Odd', source_model_key='auth.group', source_object_id='(1, 2)')
+        _, raw = self.sign_in()
+        whole = Group._meta.pk.to_python
+        for error in (ValidationError('x'), ValueError('x'), TypeError('x')):
+            with self.subTest(error), patch.object(
+                    type(Group._meta.pk), 'to_python', autospec=True,
+                    side_effect=lambda field, value: whole(value) if value != '(1, 2)' else _raise(error)):
+                self.assertEqual(self.titles(raw), ['Good'])
+
     def test_a_models_own_view_permission_counts(self):
         self.user.user_permissions.add(self.perm('auth.view_user'), self.perm('auth.view_group'))
         self.app.permissions.add(self.perm('auth.view_user'))
-        self.notice('About a user', source_model_key='auth.user')
+        self.notice('About a user', source_model_key='auth.user', source_object_id=str(self.user.pk))
         _, raw = self.sign_in()
         with patch.object(User, 'dlux_notify', {'view_permission': 'auth.view_group'}, create=True):
             self.assertEqual(self.titles(raw), [])
@@ -1179,6 +1276,50 @@ class EndingTests(ClientAppCase):
                 change()
                 self.assertEqual(self.call(raw).status_code, 401)
                 self.assertEqual(self.exchange(code).status_code, 400)
+
+    def test_a_second_password_of_one_object_is_never_a_rehash(self):
+        def rehashed(user):
+            with patch('django.contrib.auth.hashers.MD5PasswordHasher.must_update', return_value=True):
+                self.assertTrue(user.check_password('testpass123'))
+
+        def saved(user):
+            user.set_password('testpass123')
+            user.save()
+
+        for first in (rehashed, saved):
+            for second in (make_password(None), make_password('another-pass-9')):
+                with self.subTest(first=first.__name__, usable=not second.startswith('!')):
+                    saved(User.objects.get(pk=self.user.pk))
+                    user = User.objects.get(pk=self.user.pk)
+                    first(user)
+                    _, raw = self.sign_in(user=user)
+                    self.assertEqual(self.call(raw).status_code, 200)
+                    user.password = second
+                    user.save(update_fields=['password'])
+                    self.assertEqual(self.call(raw).status_code, 401)
+
+    def test_two_sign_ins_at_once_store_the_password_anew_twice(self):
+        users = [User.objects.get(pk=self.user.pk) for _ in range(2)]
+        with patch('django.contrib.auth.hashers.MD5PasswordHasher.must_update', return_value=True):
+            hashes = {user.check_password('testpass123') and user.password for user in users}
+        self.assertEqual(len(hashes - {False, self.user.password}), 2)
+        self.assertEqual(self.call(self.raw).status_code, 200)
+
+    def test_a_sign_in_that_ended_is_listed_nowhere(self):
+        self.assertEqual(client_apps.live_sign_ins().count(), 1)
+        User.objects.filter(pk=self.user.pk).update(password=make_password('another-pass-9'))
+        self.assertEqual(self.call(self.raw).status_code, 401)
+        self.assertEqual(client_apps.live_sign_ins().count(), 0)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.app.permissions.add(self.perm('auth.view_user'))
+        self.assertFalse(DluxNotification.objects.filter(action='account_app_more').exists())
+
+    def test_postgresql_makes_the_digest_without_an_extension(self):
+        from django.db import connection
+        from django.db.models import Value
+
+        sql, _ = client_apps._StoredDigest(Value('x')).as_postgresql(ClientToken.objects.all().query.get_compiler('default'), connection)
+        self.assertEqual(sql, "ENCODE(SHA256(CONVERT_TO(%s, 'UTF8')), 'hex')")
 
     def test_a_rehash_keeps_a_waiting_code_too(self):
         code, _ = self.approve()

@@ -7,12 +7,11 @@ people who approved the app before. They hear about it (``dlux.signals``).
 from types import SimpleNamespace
 
 from django.apps import apps
-from django.utils import timezone
 
-from ..translations import get_current_language_code, get_strings
+from ..translations import get_current_language_code, get_strings, resolve_model_label
 from ..utils.mail import dispatch_mail_task
 from .account_notices import tell_account
-from .client_apps import live_sign_ins
+from .client_apps import live_sign_ins, still_good
 
 NAMED_IN_A_NOTICE = 20
 
@@ -31,17 +30,15 @@ def permissions_in_words(permissions, strings):
         action, _, model_name = perm.codename.partition('_')
         kind = perm.content_type
         if action in order and model_name == kind.model:
-            model = kind.model_class()
-            fallback = str(model._meta.verbose_name_plural) if model else model_name
-            key, label = (kind.app_label, model_name), strings.get(f'model_{model_name}') or fallback
-            names.setdefault(label, set()).add(key)
+            key, label = (kind.app_label, model_name), resolve_model_label(kind.model_class(), strings) or model_name
             lines.setdefault(key, (label, kind.app_label, []))[2].append(strings.get(f'client_can_{action}') or action)
         else:
-            label = strings.get(f'perm_{perm.codename}') or perm.name
-            lines.setdefault(('', label), (label, '', []))
+            key, label = (kind.app_label, '', perm.codename), strings.get(f'perm_{perm.codename}') or perm.name
+            lines.setdefault(key, (label, kind.app_label, []))
+        names.setdefault(label, set()).add(key)
     return [
-        # Two apps of the project may call their records the same.
-        {'label': f'{label} [{_app_name(app_label, strings)}]' if len(names.get(label, ())) > 1 else label, 'actions': actions}
+        # Two apps of the project may call their records, or a permission of their own, the same.
+        {'label': f'{label} [{_app_name(app_label, strings)}]' if len(names[label]) > 1 else label, 'actions': actions}
         for label, app_label, actions in lines.values()
     ]
 
@@ -57,10 +54,8 @@ def _people_of(app):
     """Whoever is signed in to ``app``, or has approved it a moment ago."""
     from ..models import ClientGrant
 
-    waiting = ClientGrant.objects.filter(
-        app=app, used_at=None, expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True)
-    return {row.user_id: row.user for rows in (live_sign_ins().filter(app=app), waiting.select_related('user'))
-            for row in rows}
+    waiting = still_good(ClientGrant.objects.filter(used_at=None))
+    return {row.user_id: row.user for rows in (live_sign_ins(), waiting) for row in rows.filter(app=app)}
 
 
 def tell_of_new_permissions(app, permission_pks):
