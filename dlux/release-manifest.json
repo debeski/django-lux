@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "version": "1.19.3b1",
+  "version": "1.19.3",
   "display": {
     "summary": "The activity log shows the same entries everywhere it can be read, and record details no longer show an empty extra row.",
     "highlights": [
       "Activity log: an entry opens only for people who also see it in the list.",
       "Record details: no meaningless row for records of another kind that link to this one."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.3b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.3"
   },
   "requires": {
     "updater_schema": ">=1",
