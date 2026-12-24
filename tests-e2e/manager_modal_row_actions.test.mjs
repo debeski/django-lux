@@ -47,7 +47,7 @@ beforeEach(async () => {
 
 const firstId = () => page.evaluate((row) => {
   const actions = JSON.parse(document.querySelector(row).dataset.dluxActions);
-  return actions.find((action) => action.type === 'event' && /delete/.test(action.event)).data.id;
+  return Number(new URL(actions.find((action) => action.dblclick).data.url, location.href).searchParams.get('id'));
 }, ROW);
 
 const settled = async () => {
