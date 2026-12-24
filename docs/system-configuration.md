@@ -282,6 +282,15 @@ at once what a passed or failed test changed. A successful send verifies the exa
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 
+With provider settings from the environment, the test vouches for the provider the
+environment named at the time: host, port, encryption, user, certificate check and
+sender. After a change to one of them in `.secrets/.env`, the service status reads
+untested and the dependent settings lock until a new test passes; going back to the
+tested values brings the verification back. A changed password there is
+not noticed: send a test after changing it. Re-locking the stored secrets
+with [`dlux_key`](deployment-configuration.md#the-deployment-key) does not count as a
+change.
+
 ### Ready to send
 
 Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone

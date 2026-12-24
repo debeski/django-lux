@@ -53,6 +53,7 @@ from dlux.utils import (
     normalize_homepage_config,
     normalize_system_names,
 )
+from dlux.utils.mail import email_environment_digest, email_test_holds
 
 logger = logging.getLogger(__name__)
 
@@ -524,7 +525,7 @@ def _get_email_service():
         state, note_key = 'degraded', 'service_email_disabled'
     elif not status.get('available'):
         state, note_key = 'offline', 'service_email_unavailable'
-    elif not (config.get('verified') or email_features_unlocked()):
+    elif not (email_test_holds(config) or email_features_unlocked()):
         state, note_key = 'unknown', 'service_email_unverified'
     else:
         state, note_key = 'online', 'service_email_verified'
@@ -1289,7 +1290,7 @@ def email_config_apply_view(request):
     return JsonResponse({
         'ok': True,
         'message': strings.get('email_apply_saved', 'Email settings applied. You can send a test now.'),
-        'verified': bool(config.get('verified')),
+        'verified': email_test_holds(config),
         'password_configured': bool(config.get('password_configured')),
         'service_reason': status.get('reason', ''),
         'available': bool(status.get('available')),
@@ -1340,6 +1341,9 @@ def signin_secret_remove_view(request, provider):
     })
 
 
+NO_EMAIL_RESULT = {'verified': False, 'verified_at': '', 'verified_fingerprint': '', 'verified_environment': ''}
+
+
 def _record_email_verification(verified):
     """Persist the outcome of a test send onto email_config.
 
@@ -1357,11 +1361,10 @@ def _record_email_verification(verified):
         config['verified'] = True
         config['verified_at'] = timezone.now().isoformat()
         config['verified_fingerprint'] = email_config_fingerprint(config)
+        config['verified_environment'] = email_environment_digest(config)
     else:
         _forget_snapshot_verification(email_config_fingerprint(config))
-        config['verified'] = False
-        config['verified_at'] = ''
-        config['verified_fingerprint'] = ''
+        config.update(NO_EMAIL_RESULT)
     instance.email_config = config
     instance.save(update_fields=['email_config'])
     return bool(config['verified'])
@@ -1375,7 +1378,7 @@ def _forget_snapshot_verification(fingerprint):
         reverted_at__isnull=True, payload__settings__email_config__verified_fingerprint=fingerprint,
     )
     for snapshot in held:
-        snapshot.payload['settings']['email_config'].update(verified=False, verified_at='', verified_fingerprint='')
+        snapshot.payload['settings']['email_config'].update(NO_EMAIL_RESULT)
         snapshot.save(update_fields=['payload'])
 
 

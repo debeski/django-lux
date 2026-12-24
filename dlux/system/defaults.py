@@ -95,6 +95,9 @@ def default_email_config():
         # Fingerprint of the connection fields the successful test ran against;
         # any later edit no longer matches, which re-arms verification.
         'verified_fingerprint': '',
+        # The provider the environment named during that test (see
+        # utils.mail.email_environment_digest); empty when it is stored here.
+        'verified_environment': '',
     }
 
 

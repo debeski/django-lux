@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.2b4
+
+- **The Mail Test Result Survives A Re-Lock**: `dlux_key relock` and `revert`, and a restore of this server's own backup, lock the same mail password again, and the new ciphertext read as a changed connection, so the mail-dependent settings locked until a new test email. The result now moves with the password, also in the snapshots of imports that can still be taken back. A password opened with another server's key (`dlux_key adopt`, a restore with a typed key) still needs a test here.
+- **A Changed Mail Server In `.env` Asks For A New Test**: with provider settings from the environment the verified state covered only the stored row, so it stayed after `SMTP_RELAY_*` or `EMAIL_*` named another server. A passed test now also records a digest of the host, port, encryption, user, certificate check and sender (`email_config.verified_environment`), and the state counts only while they match (`email_test_holds()`); it comes back with the old values. After the update, `migrate` records the current server for a state from an earlier release, so nothing locks by updating. A changed password in `.env` is not noticed.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.2b3
 
 - **The Mail Test Result Survives An Import And Its Revert**: taking back any settings import, or importing any mail setting (the timeout, for example), cleared the mail server's verified state, so Email 2FA, password reset, public registration and notification emails were locked in System Settings until a new test email. Mail kept being sent. The state now stays while the connection stays the same, and taking back an import that changed the connection restores it with the old one (`SystemSettingsSnapshot.payload` keeps the test result). A settings file still never brings one, and a failed test since the import counts.
