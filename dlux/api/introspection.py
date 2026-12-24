@@ -12,6 +12,7 @@ from datetime import date, datetime
 
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
+from django.contrib.sessions.base_session import AbstractBaseSession
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
@@ -24,7 +25,9 @@ from ..utils.users import (  # noqa: F401  (re-exported by dlux.api)
 )
 
 def _can_view_model(user, model):
-    """Check if user has permission to view the model."""
+    """Check if user has permission to view the model. Sessions are not read here."""
+    if issubclass(model, AbstractBaseSession):
+        return False
     return user_has_model_permission(user, model, "view")
 
 def _is_sensitive_api_field(field_name):

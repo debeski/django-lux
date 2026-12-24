@@ -381,6 +381,10 @@ fallbacks when runtime configuration cannot be resolved.
   without a form, its own `template_name`), because an auto-built form carries every
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
+- **Neither do the framework's own tables.** Jobs, backups, sessions, groups, sign-ins and
+  the like open on their own pages, with the checks those pages make, and never by name in
+  the generic window or its delete (`is_framework_table()`). The record readers of the API
+  do not read sessions.
 - **A new password can end provider sign-in.** The profile form asks; every other way
   of setting a password does it. See
   [Connected accounts](social-signin.md#connected-accounts).

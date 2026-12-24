@@ -195,6 +195,7 @@ from .twofactor import (
 )
 from .authorization import (
     audit_fields_visible,
+    is_framework_table,
     soft_deleted_visible,
     user_can_view_audit_fields,
     user_can_download_backup,
@@ -416,6 +417,7 @@ __all__ = [
     "normalize_homepage_config",
     "normalize_language_config",
     "normalize_layout_config",
+    "is_framework_table",
     "normalize_language_catalog",
     "normalize_log_config",
     "normalize_login_config",

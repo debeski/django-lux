@@ -662,7 +662,9 @@ Rows address the manager's own surfaces because the view sets
 its own `get_dlux_row_actions` can read it too rather than pointing at a
 record route that would navigate the page underneath. Delete actions also carry
 `data.delete_url` for `/sys/modals/delete/<app>/<model>/<pk>/`, which keeps
-modal-manager deletes independent from any CRUD listener on the page behind it.
+modal-manager deletes independent from any CRUD listener on the page behind it. That
+address does not delete accounts or DjangoLux's and Django's own tables: a manager over
+one of those needs a delete view of its own.
 
 Back is the framework's Back control: `btn btn-outline-secondary rounded-pill
 dlux-back-link` with `bi bi-arrow-left`. Author a back arrow pointing left, as the

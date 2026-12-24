@@ -40,6 +40,7 @@ from ..utils import (
     _build_generic_filter_class,
     set_field_attrs,
     has_submit_button,
+    is_framework_table,
     user_has_model_permission,
     user_has_section_manage_permission,
     user_has_section_view_permission,
@@ -1164,11 +1165,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         return bool(getattr(form, 'add_more', False) or str(explicit or '').strip())
 
     def _is_user_model(self, model):
-        return bool(
-            model
-            and model._meta.app_label == User._meta.app_label
-            and model._meta.model_name == User._meta.model_name
-        )
+        return bool(model and issubclass(model, User))
 
     def _is_profile_model(self, model):
         return bool(
@@ -1226,6 +1223,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
     def _guard_model_access(self, model, instance=None, *, show_table=False, show_form=False, action=None):
         if self._is_undeclared_account_surface(model, show_form=show_form):
+            return False
+        # A view that names its model has decided what it shows, and one that names its form
+        # or template has as far as that goes.
+        if not (self.model or (self.form_class if show_form else self.template_name)) and is_framework_table(model):
             return False
         mutating = bool(show_form) or action in {'add', 'change', 'delete'}
         special_access = self._has_special_modal_access(model, instance=instance, mutating=mutating)
@@ -1569,14 +1570,12 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         if not model_class or not pk:
             return JsonResponse({'error': 'Missing parameters'}, status=400)
         if (
-            (
-                model_class._meta.app_label == User._meta.app_label
-                and model_class._meta.model_name == User._meta.model_name
-            )
+            issubclass(model_class, User)
             or (
                 model_class._meta.app_label == 'dlux'
                 and model_class._meta.model_name == 'systemsettings'
             )
+            or (not self.model and is_framework_table(model_class))
         ):
             return JsonResponse({'error': 'Permission denied'}, status=403)
         if getattr(model_class, 'is_section', False):
