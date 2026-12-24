@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Left-Over Document Files Stay Private (security)**: a file that no document uses any more was refused only while its folder held a current document file, or when a `FileVersion` row named it. The file of a document removed for good, and the upload of a PDF whose registration stores the document file in another folder (`file_name`), could then be opened by any signed-in user who knew the address. Removing a registered document now notes its files (`dlux.files.history.remember_removed()`, `FileVersion` rows with a `removed:` field name), and `dlux.files.media` refuses them and what lies beside them. It also works out the folder a registered field uploads to (`upload_folder()`: fixed, dated with `strftime` codes, or per record) and refuses files left there, by earlier releases included. A file another record still holds in a file field is served as before. No migration and no setting; `docs/deployment-configuration.md` lists the upload folders that cannot be known.
+
 ## v1.19.3
 
 - **Stable 1.19.3**: Promote the published and accepted 1.19.3b1: one rule, `restrict_log_rows()`, decides which activity log rows a reader sees, on the log page and its year filter, the detail page, the record API, data search, record windows, the user details window, the report export and the Django admin; a log entry names its linked record only to people who may open it; record details leave out the reverse side of many-to-many and generic relations.
