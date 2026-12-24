@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.3
+
+- **Stable 1.19.3**: Promote the published and accepted 1.19.3b1: one rule, `restrict_log_rows()`, decides which activity log rows a reader sees, on the log page and its year filter, the detail page, the record API, data search, record windows, the user details window, the report export and the Django admin; a log entry names its linked record only to people who may open it; record details leave out the reverse side of many-to-many and generic relations.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.3b1
 
 - **One Rule For Activity Log Rows**: the list, the detail page, the record API (`sys/api/details/`, `sys/api/last-entry/`), data search, record windows, the user details window, the year filter, the report export and the Django admin now read the log through one function, `restrict_log_rows()`, so an entry opens only for people who also see it in the list. `can_view_audit_log()` says who reads the audit category. **`UserActivityLogView._can_view_audit()` is gone**; a project that overrode it uses the function.
