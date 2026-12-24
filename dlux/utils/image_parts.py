@@ -473,6 +473,10 @@ def begins_like_a_picture(head):
     return head.startswith(b'BM') and int.from_bytes(head[14:18], 'little') in _BMP_HEADERS
 
 
+# A phone's photo has some fifty. Each may hold a far larger picture than it states.
+MAX_AVIF_CELLS = 100
+
+
 def avif_without_exif(data):
     """``data``, an AVIF, whose EXIF note no reader finds.
 
@@ -480,7 +484,7 @@ def avif_without_exif(data):
     bytes. The way up of an AVIF is not in the note. Outside the picture data ``Exif``
     is only the name of that item.
     """
-    parts, position = [], 0
+    parts, position, cells = [], 0, 0
     while position < len(data):
         size, kind = struct.unpack_from('>I4s', data, position)
         if size == 1:
@@ -490,7 +494,12 @@ def avif_without_exif(data):
         if size < 8:
             raise BrokenPictureFile('A box of the AVIF has no size.')
         box = data[position:position + size]
-        parts.append(box if kind == b'mdat' else box.replace(b'Exif', b'none'))
+        if kind != b'mdat':
+            cells += box.count(b'av01')
+            if cells > MAX_AVIF_CELLS:
+                raise BrokenPictureFile('The AVIF is made of too many pictures.')
+            box = box.replace(b'Exif', b'none')
+        parts.append(box)
         position += size
     return b''.join(parts)
 
@@ -504,6 +513,7 @@ _TIFF_PIECE_BYTES = frozenset((279, 325))  # how many bytes each strip and each 
 _TIFF_BYTES = frozenset((1, 2, 6, 7))
 _TIFF_MOST = {5: 1000, 10: 1000}  # fractions, which Pillow turns into objects one by one
 MAX_TIFF_PIECES = 100_000
+MAX_TIFF_FILE_PIECES = 500_000  # of all pages together
 MAX_TIFF_TILE_PIXELS = 50_000_000
 
 
@@ -519,7 +529,7 @@ def check_tiff(data):
     count_as, entry_as, pointer_as = ('Q', 'HHQQ', 'Q') if large else ('H', 'HHII', 'I')
     count_size, entry_size = struct.calcsize(f'={count_as}'), struct.calcsize(f'={entry_as}')
     left, seen = 4 * len(data) + 1024 * 1024, set()
-    drawn = 2 * len(data) + 1024 * 1024
+    drawn, pieces = 2 * len(data) + 1024 * 1024, 0
     waiting = [struct.unpack_from(order + pointer_as, data, 8 if large else 4)[0]]
     while waiting:
         at = waiting.pop()
@@ -539,8 +549,10 @@ def check_tiff(data):
                 raise BrokenPictureFile('The tags of the TIFF share their data.')
             if tag in _TIFF_GROUPS:
                 waiting.append(value)
-            elif tag in _TIFF_PIECES and number > MAX_TIFF_PIECES:
-                raise BrokenPictureFile('The TIFF has too many strips or tiles.')
+            elif tag in _TIFF_PIECES:
+                pieces += number
+                if number > MAX_TIFF_PIECES or pieces > MAX_TIFF_FILE_PIECES:
+                    raise BrokenPictureFile('The TIFF has too many strips or tiles.')
             elif kind not in _TIFF_BYTES and number > _TIFF_MOST.get(kind, MAX_TIFF_PIECES):
                 raise BrokenPictureFile('A tag of the TIFF has too many numbers.')
             elif tag in _TIFF_PIECE_BYTES:
