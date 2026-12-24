@@ -955,7 +955,7 @@ Column layouts are described in [Table Columns](table-columns.md).
 | `dlux:record:edit` | Open or route into an edit flow |
 | `dlux:record:delete` | Trigger a delete flow |
 
-Common action keys:
+Common action keys (types and behaviour: [Row actions](ui-integration.md#row-actions)):
 
 - `label`
 - `icon`
@@ -963,6 +963,8 @@ Common action keys:
 - `type`
 - `event`
 - `data`
+- `confirm`
+- `target`
 - `dblclick`
 - `textClass`
 - `permission`

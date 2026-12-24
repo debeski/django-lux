@@ -1,12 +1,13 @@
 {
   "schema_version": 2,
-  "version": "1.19.2b3",
+  "version": "1.19.2b4",
   "display": {
-    "summary": "Importing settings, or taking an import back, no longer locks the mail switches.",
+    "summary": "Links in table row menus open again, View and Edit work in list windows, and a changed mail server asks for a new test email.",
     "highlights": [
-      "System Settings: the mail server stays Verified after an import that leaves its connection alone, and after taking an import back."
+      "Tables: row menu entries that open a link or a download work again.",
+      "Email settings: changing the mail server in .env asks for a new test email."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b3"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b4"
   },
   "requires": {
     "updater_schema": ">=1",
