@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.19.2
+
+- **Stable 1.19.2**: Promote the published and accepted 1.19.2b4, which carries 1.19.2b1 to b3: menus saved before 1.19 leave out downloads, JSON and pieces of pages unless the view sets `dlux_include`, and the builder marks entries it does not draw; the mail server's test result survives imports, their reverts and a `dlux_key` re-lock, and a changed mail server in `.env` asks for a new test; row actions of type `link` open again; a double click runs the row action as the menu does; View and Edit work in a manager modal.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.2b4
 
 - **The Mail Test Result Survives A Re-Lock**: `dlux_key relock` and `revert`, and a restore of this server's own backup, lock the same mail password again, and the new ciphertext read as a changed connection, so the mail-dependent settings locked until a new test email. The result now moves with the password, also in the snapshots of imports that can still be taken back. Taking over another server's data (`dlux_key adopt`, a restore with a typed key or without the secrets no key opens) always asks for a new test here, also when no mail password is stored.
