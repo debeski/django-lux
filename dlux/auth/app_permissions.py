@@ -33,7 +33,8 @@ def permissions_in_words(permissions, strings):
             key, label = (kind.app_label, model_name), resolve_model_label(kind.model_class(), strings) or model_name
             lines.setdefault(key, (label, kind.app_label, []))[2].append(strings.get(f'client_can_{action}') or action)
         else:
-            key, label = (kind.app_label, '', perm.codename), strings.get(f'perm_{perm.codename}') or perm.name
+            label = strings.get(f'perm_{perm.codename}') or perm.name
+            key = (kind.app_label, '', label)
             lines.setdefault(key, (label, kind.app_label, []))
         names.setdefault(label, set()).add(key)
     return [

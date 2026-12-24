@@ -519,6 +519,8 @@ def unlink_providers_on_password_change(sender, instance, created, raw=False, up
 def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, **kwargs):
     """A new password, a password turned off, or an account switched off ends the apps signed in to it."""
     before, instance._dlux_password_before = getattr(instance, '_dlux_password_before', None), None
+    if vars(instance).get('_password') is not None:
+        instance._dlux_password_stored = True
     if created or raw:
         return
     from .auth.client_apps import end_sign_ins, keep_sign_ins
@@ -527,12 +529,12 @@ def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, *
         end_sign_ins(user=instance)
     elif before is not None and before != instance.password:
         # check_password() stores an old password with a newer hasher, and sets `_password` to
-        # None for that; it stays None, so only the first password an object stores can be one.
+        # None for that. Every save() after set_password() leaves None too, so an object that
+        # was given a password or stored one is never taken for that again.
         # An account that had no password and gets none has the same as before.
-        usable = is_password_usable(instance.password)
-        same = (usable and set(update_fields or ()) == {'password'} and vars(instance).get('_password', '') is None
+        same = (set(update_fields or ()) == {'password'} and vars(instance).get('_password', '') is None
                 and not getattr(instance, '_dlux_password_stored', False)
-                or not usable and not is_password_usable(before))
+                or not is_password_usable(before) and not is_password_usable(instance.password))
         instance._dlux_password_stored = True
         keep_sign_ins(instance, before) if same else end_sign_ins(user=instance)
 
