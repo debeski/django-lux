@@ -16,7 +16,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 from dlux.models import SystemSettings, SystemSettingsSnapshot
+from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
 from dlux.utils import export_system_settings_payload
+from dlux.views.options import _record_email_verification
 
 User = get_user_model()
 
@@ -217,6 +219,112 @@ class SettingsImportViewTests(TestCase):
         self.assertEqual(self.client.post(self.revert_url).status_code, 200)
         config = SystemSettings.load().email_config
         self.assertEqual((config['secret_storage'], config['encrypted_password']), ('encrypted_db', 'sealed'))
+
+    def _verified_mail(self, **values):
+        """A mail server this host sent a test email through."""
+        row = SystemSettings.load()
+        row.email_config = normalize_email_config({
+            **(row.email_config or {}), 'enabled': True, 'transport': 'direct', 'secret_storage': 'encrypted_db',
+            'host': 'mail.example.com', 'encrypted_password': 'sealed', **values,
+        })
+        row.save()
+        self.assertTrue(_record_email_verification(True))
+        return self._mail_mark()
+
+    def _mail_mark(self):
+        config = SystemSettings.load().email_config
+        return config['verified'], config['verified_at'], config['verified_fingerprint']
+
+    def test_the_mail_mark_survives_an_import_and_its_revert(self):
+        cases = {
+            'home_url': {'home_url': '/from-file/'},
+            'email_config:timeout': {'email_config': {'timeout': 25}},
+        }
+        for key, values in cases.items():
+            with self.subTest(key=key):
+                mark = self._verified_mail()
+                self.assertEqual(self._import(values, key).status_code, 200)
+                self.assertEqual(self._mail_mark(), mark)
+                self.assertEqual(self.client.post(self.revert_url).status_code, 200)
+                self.assertEqual(self._mail_mark(), mark)
+
+    def test_the_mail_mark_goes_with_the_server_and_comes_back_with_it(self):
+        for key, value in (('host', 'other.example.com'), ('username', 'someone'), ('tls_verify', False)):
+            with self.subTest(key=key):
+                mark = self._verified_mail(username='', tls_verify=True)
+                self.assertEqual(self._import({'email_config': {key: value}}, f'email_config:{key}').status_code, 200)
+                self.assertEqual(self._mail_mark(), (False, '', ''))
+                self.assertEqual(self.client.post(self.revert_url).status_code, 200)
+                self.assertEqual(self._mail_mark(), mark)
+
+    def test_a_revert_does_not_bring_back_a_mark_that_was_lost_since(self):
+        self._verified_mail()
+        self._import({'home_url': '/from-file/'}, 'home_url')
+        _record_email_verification(False)
+        self.client.post(self.revert_url)
+        self.assertEqual(self._mail_mark(), (False, '', ''))
+
+        self._verified_mail()
+        self._import({'email_config': {'host': 'other.example.com'}}, 'email_config:host')
+        row = SystemSettings.load()
+        row.email_config = {**row.email_config, 'encrypted_password': 'another'}
+        row.save()
+        self.client.post(self.revert_url)
+        self.assertEqual(SystemSettings.load().email_config['host'], 'mail.example.com')
+        self.assertEqual(self._mail_mark(), (False, '', ''))
+
+    def test_a_failed_test_counts_after_the_server_was_changed(self):
+        def use(host):
+            row = SystemSettings.load()
+            row.email_config = normalize_email_config({**row.email_config, 'host': host})
+            row.save()
+
+        for values, key in (({'home_url': '/from-file/'}, 'home_url'),
+                            ({'email_config': {'host': 'other.example.com'}}, 'email_config:host')):
+            for result, mark_back in ((False, False), (None, True)):
+                with self.subTest(key=key, result=result):
+                    self._verified_mail()
+                    self._import(values, key)
+                    use('mail.example.com')
+                    if result is False:
+                        _record_email_verification(False)
+                    use('other.example.com')
+                    _record_email_verification(True)
+                    self.client.post(self.revert_url)
+                    self.assertEqual(SystemSettings.load().email_config['host'], 'mail.example.com')
+                    self.assertEqual(self._mail_mark()[0], mark_back)
+
+    def test_the_mark_of_the_retired_relay_preset_comes_back(self):
+        config = normalize_email_config({'enabled': True, 'transport': 'relay'})
+        config.update(port=1025, verified=True, verified_at='2026-08-05T10:00:00+00:00')
+        config['verified_fingerprint'] = email_config_fingerprint(config)
+        SystemSettings.objects.update(email_config=config)
+        cache.clear()
+        self.assertTrue(normalize_email_config(config)['verified'])
+        self._import({'email_config': {'transport': 'direct'}}, 'email_config:transport')
+        self.assertFalse(self._mail_mark()[0])
+        self.client.post(self.revert_url)
+        self.assertTrue(self._mail_mark()[0])
+
+    def test_a_snapshot_without_a_mark_keeps_the_one_the_server_has(self):
+        mark = self._verified_mail()
+        self._import({'home_url': '/from-file/'}, 'home_url')
+        snapshot = SystemSettingsSnapshot.objects.get()
+        snapshot.payload = export_system_settings_payload(SystemSettings.load())
+        snapshot.save()
+        self.client.post(self.revert_url)
+        self.assertEqual(self._mail_mark(), mark)
+
+    def test_a_file_never_brings_a_mail_mark(self):
+        mark = self._verified_mail()
+        stored = dict(SystemSettings.load().email_config)
+        row = SystemSettings.load()
+        row.email_config = {**stored, 'host': 'other.example.com', 'verified': False, 'verified_at': '', 'verified_fingerprint': ''}
+        row.save()
+        self.assertTrue(mark[0])
+        self._import({'email_config': stored}, *[f'email_config:{key}' for key in stored])
+        self.assertEqual(SystemSettings.load().email_config['host'], 'mail.example.com')
+        self.assertEqual(self._mail_mark(), (False, '', ''))
 
     def test_revert_takes_back_an_image_that_was_not_there_before(self):
         self.assertEqual(self._import({'logo': 'other/none.svg'}, 'logo').status_code, 200)

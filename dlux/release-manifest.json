@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
-  "version": "1.19.2b2",
+  "version": "1.19.2b3",
   "display": {
-    "summary": "Saving the settings no longer removes menu entries marked Not shown.",
+    "summary": "Importing settings, or taking an import back, no longer locks the mail switches.",
     "highlights": [
-      "Sidebar settings: an entry marked Not shown stays in the list until you remove it."
+      "System Settings: the mail server stays Verified after an import that leaves its connection alone, and after taking an import back."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b3"
   },
   "requires": {
     "updater_schema": ">=1",

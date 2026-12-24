@@ -348,7 +348,10 @@ a test email has to succeed. The tooltip of a locked control says whether email 
 off or only untested. A passed **Send test email** verifies the connection it ran
 over; saving any settings step keeps that, the Email step with the same password
 still in its box included, and only changing a connection field or the password asks
-for a new test. An imported settings file never carries verification. Locked controls
+for a new test. An imported settings file never carries verification: importing the
+connection already in use keeps it, and importing another asks for a new test. Taking
+the import back restores the verification of the restored connection, unless a later
+test on it failed. Locked controls
 retain their saved values. At runtime the same features need working delivery: users
 are offered email 2FA on their profile only while Email 2FA is on and email can be
 sent, and enabling it is refused otherwise. Local debug backends are supported too; see
