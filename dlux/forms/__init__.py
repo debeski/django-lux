@@ -124,6 +124,8 @@ __all__ = [
     'build_asset_picker',
     'build_asset_field',
     'build_file_field',
+    'PictureField',
+    'apply_picture_field',
     'managed_asset_fields',
     'resolve_asset_selection',
     'build_email_test_control',
@@ -138,3 +140,4 @@ __all__ = [
     'logger',
 ]
 from .lookup import DluxLookupField  # noqa: F401
+from .pictures import PictureField, apply_picture_field  # noqa: F401

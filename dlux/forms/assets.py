@@ -12,6 +12,9 @@ from ..widgets import DluxFileInput
 from ..assets import (
     FONT_FAMILY_RE,
     FONT_SLUG_RE,
+    asset_image_edge,
+    asset_max_bytes,
+    clean_asset_upload,
     create_managed_asset,
     register_managed_font,
     validate_asset_upload,
@@ -145,6 +148,8 @@ class AssetPickerWidget(DluxFileInput):
             'search_assets': strings.get('asset_search', 'Search assets'),
             'library_empty': strings.get('asset_library_empty', 'No compatible reusable assets yet.'),
             'kind': self.kind,
+            'picture_edge': str(asset_image_edge()) if self.kind == 'image' else '',
+            'max_bytes': asset_max_bytes(self.kind),
             'assets': assets,
             'current_asset': current,
             'selected_id': selected_id,
@@ -194,8 +199,7 @@ class AssetPickerField(forms.Field):
 
         upload = value.get('upload')
         if upload:
-            validate_asset_upload(upload, self.kind)
-            return AssetSelection(upload=upload)
+            return AssetSelection(upload=clean_asset_upload(upload, self.kind))
 
         if value.get('clear'):
             return AssetSelection(clear=True)
@@ -242,13 +246,11 @@ class ManagedImageUploadForm(forms.Form):
             'accept': '.gif,.ico,.jpeg,.jpg,.png,.webp,image/gif,image/jpeg,image/png,image/webp,image/x-icon',
             'class': 'visually-hidden',
             'data-managed-image-input': '',
+            'data-dlux-picture-edge': asset_image_edge(),
         })
 
     def clean_file(self):
-        uploads = self.cleaned_data['file']
-        for upload in uploads:
-            validate_asset_upload(upload, 'image')
-        return uploads
+        return [clean_asset_upload(upload, 'image') for upload in self.cleaned_data['file']]
 
     def save(self, *, user=None, namespace=''):
         assets = []

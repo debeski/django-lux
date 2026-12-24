@@ -1,10 +1,11 @@
+import struct
 from io import BytesIO
 from unittest import skipUnless
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
-from PIL import Image
+from PIL import Image, ImageOps
 
 try:
     from pypdf import PdfReader, PdfWriter
@@ -14,7 +15,7 @@ except ImportError:
 from dlux.files import (
     accept_attribute, detect_file_type, get_file_type, register_file_type, to_pdf_bytes, validate_upload,
 )
-from dlux.files.types import DEFAULT_DPI
+from dlux.files.types import DEFAULT_DPI, image_to_pdf
 
 
 def image_bytes(fmt, size=(300, 150), mode='RGB', dpi=None, frames=1, exif_orientation=None):
@@ -121,6 +122,108 @@ class ImagePageTests(SimpleTestCase):
         xobject = page['/Resources']['/XObject']['/Im0'].get_object()
         self.assertEqual(xobject['/Filter'], '/DCTDecode')
         self.assertEqual(xobject._data, original)
+
+    def test_only_the_picture_of_a_phone_jpeg_goes_into_the_page(self):
+        def photo(size):
+            exif = Image.Exif()
+            exif[0x0112], exif[0x010F] = 6, 'HIDDEN-PLACE'
+            buffer = BytesIO()
+            Image.linear_gradient('L').resize(size).convert('RGB').save(buffer, 'JPEG', exif=exif, comment=b'HIDDEN-PLACE')
+            return buffer.getvalue()
+
+        main, extra = photo((300, 150)), photo((60, 30))
+        two = BytesIO()
+        Image.open(BytesIO(main)).save(two, 'MPO', save_all=True, append_images=[Image.open(BytesIO(extra))],
+                                       exif=Image.open(BytesIO(main)).info['exif'])
+        self.assertEqual(Image.open(BytesIO(two.getvalue())).format, 'MPO')
+        for label, data in (('one picture', main), ('two pictures', two.getvalue())):
+            with self.subTest(label):
+                self.assertIn(b'HIDDEN-PLACE', data)
+                pdf = to_pdf_bytes(data, 'IMG_1.jpg', accept=['image'])
+                page = PdfReader(BytesIO(pdf)).pages[0]
+                stored = page['/Resources']['/XObject']['/Im0'].get_object()
+                self.assertEqual((stored['/Filter'], page.rotation), ('/DCTDecode', 90))
+                self.assertNotIn(b'HIDDEN-PLACE', stored._data)
+                self.assertEqual(stored._data.count(b'\xff\xd8'), 1)
+                self.assertEqual(Image.open(BytesIO(stored._data)).tobytes(), Image.open(BytesIO(data)).tobytes())
+
+    def test_a_mirrored_jpeg_is_redrawn_upright(self):
+        for orientation in (2, 4, 5, 7):
+            with self.subTest(orientation):
+                data = image_bytes('JPEG', exif_orientation=orientation)
+                page = PdfReader(BytesIO(to_pdf_bytes(data, 'mirror.jpg'))).pages[0]
+                stored = page['/Resources']['/XObject']['/Im0'].get_object()
+                self.assertEqual((stored['/Filter'], page.rotation), ('/FlateDecode', 0))
+                self.assertEqual(stored.get_data(), ImageOps.exif_transpose(Image.open(BytesIO(data))).tobytes())
+
+    def test_a_jpeg_in_too_many_passes_is_not_decoded(self):
+        for mode in ('RGB', 'CMYK'):
+            buffer = BytesIO()
+            Image.new(mode, (64, 48)).save(buffer, 'JPEG', progressive=True)
+            data = buffer.getvalue()
+            self.assertTrue(to_pdf_bytes(data, 'print.jpg'))
+            scan = data[data.rindex(b'\xff\xda'):-2]
+            with self.assertRaises(ValueError):
+                to_pdf_bytes(data[:-2] + scan * 60 + data[-2:], 'print.jpg')
+
+    def test_stray_bytes_in_a_jpeg_stay_out_of_the_page(self):
+        original = image_bytes('JPEG', size=(320, 200))
+        odd = original[:2] + b'\xff\0' + original[2:]
+        stored = PdfReader(BytesIO(to_pdf_bytes(odd, 'odd.jpg'))).pages[0]['/Resources']['/XObject']['/Im0'].get_object()
+        self.assertEqual(stored['/Filter'], '/DCTDecode')
+        self.assertEqual(Image.open(BytesIO(stored._data)).tobytes(), Image.open(BytesIO(original)).tobytes())
+
+    def test_a_scan_with_16_bits_keeps_its_greys(self):
+        deep = Image.new('I;16', (100, 50))
+        for x in range(100):
+            for y in range(50):
+                deep.putpixel((x, y), x * 65535 // 99)
+        for fmt in ('PNG', 'TIFF'):
+            with self.subTest(fmt):
+                buffer = BytesIO()
+                deep.save(buffer, fmt)
+                page = PdfReader(BytesIO(to_pdf_bytes(buffer.getvalue(), 'xray.png'))).pages[0]
+                greys = page['/Resources']['/XObject']['/Im0'].get_object().get_data()
+                self.assertEqual(len(greys), 5000)
+                for x in (0, 25, 50, 99):
+                    self.assertAlmostEqual(greys[x], x * 255 / 99, delta=1.5)
+
+    def test_a_note_that_cannot_be_read_is_no_reason_to_refuse_the_image(self):
+        note = b'Exif\0\0MM\0*\0\0\0\x08\0\1' + struct.pack('>HHI4s', 0x011A, 2, 4, b'odd\0') + bytes(4)
+        for fmt, mode in (('PNG', 'RGB'), ('WEBP', 'RGB'), ('JPEG', 'CMYK'), ('JPEG', 'RGB')):
+            for exif in (note, b'Exif\0\0MM'):
+                with self.subTest(fmt, mode=mode, exif=exif):
+                    buffer = BytesIO()
+                    Image.new(mode, (60, 40)).save(buffer, fmt, exif=exif)
+                    self.assertEqual(len(PdfReader(BytesIO(to_pdf_bytes(buffer.getvalue(), 'odd.png'))).pages), 1)
+
+    def test_an_image_that_could_unpack_without_end_is_an_ordinary_error(self):
+        buffer = BytesIO()
+        Image.new('1', (10_000, 10_000)).save(buffer, 'PNG')
+        with self.assertRaisesMessage(ValueError, 'could not be read'):
+            image_to_pdf(buffer.getvalue())
+
+    def test_the_page_is_as_large_as_the_camera_says(self):
+        def width(**options):
+            buffer = BytesIO()
+            Image.new('RGB', (600, 300)).save(buffer, 'JPEG', **options)
+            data = buffer.getvalue()
+            data = data[:2] + data[4 + int.from_bytes(data[4:6], 'big'):]  # without the header that has a number of its own
+            return float(PdfReader(BytesIO(to_pdf_bytes(data, 'IMG_1.jpg'))).pages[0].mediabox.width)
+
+        exif = Image.Exif()
+        self.assertAlmostEqual(width(), 600 * 72 / 150, places=1)
+        exif[0x0112] = 1
+        self.assertAlmostEqual(width(exif=exif), 600, places=1)
+        exif[0x011A], exif[0x0128] = 300.0, 2
+        self.assertAlmostEqual(width(exif=exif), 600 * 72 / 300, places=1)
+        exif[0x011A], exif[0x0128] = 100.0, 3
+        self.assertAlmostEqual(width(exif=exif), 600 * 72 / 254, places=1)
+
+    def test_a_file_of_another_kind_is_not_opened(self):
+        dds = b'DDS ' + struct.pack('<7I', 124, 0x1007, 16, 16, 0, 0, 0) + bytes(44) + struct.pack('<8I', 32, 0x80000000, 0, 0, 0, 0, 0, 0) + bytes(20)
+        with self.assertRaisesMessage(ValueError, 'damaged'):
+            detect_file_type(dds, 'logo.png')
 
     def test_other_images_keep_every_pixel(self):
         noisy = Image.effect_noise((120, 80), 64).convert('RGB')

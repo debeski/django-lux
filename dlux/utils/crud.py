@@ -210,7 +210,7 @@ def _build_generic_detail_context(instance, request=None):
     # {% dlux_audit_trail %} tag (gated by the show_audit_fields setting +
     # view_audit_fields permission), so they stay out of the flat field loop.
     from ..system.constants import record_visibility_column_names
-    exclude_fields = ['password', *record_visibility_column_names()]
+    exclude_fields = ['password', *record_visibility_column_names(), *_original_picture_fields(instance)]
 
     if not is_scope_enabled():
         exclude_fields.append('scope')
@@ -225,7 +225,6 @@ def _build_generic_detail_context(instance, request=None):
 
         try:
             value = getattr(instance, field.name, None)
-            
             # Formatting
             if isinstance(field, ManyToManyField):
                 if value is not None:
@@ -333,6 +332,12 @@ def resolve_detail_field_label(instance, field, request=None, strings=None):
     return raw_label or field_name
 
 # Generic Tables - Helper creates fallback django-tables2 table classes.
+def _original_picture_fields(model):
+    """The fields that keep a picture as it was uploaded. A link to one leads nowhere: /media/ refuses it."""
+    from ..models.files import original_picture_upload_to
+    return [field.name for field in model._meta.fields if getattr(field, 'upload_to', None) is original_picture_upload_to]
+
+
 def _build_generic_table_class(model):
     """
     Build a minimal django-tables2 Table for a model.
@@ -355,6 +360,7 @@ def _build_generic_table_class(model):
     # declare an explicit Meta.fields (which never list audit columns).
     from ..system.constants import record_visibility_column_names
     audit_fields = list(record_visibility_column_names())
+    audit_fields += _original_picture_fields(model)
     raw_exclude.extend([f for f in audit_fields if f not in raw_exclude])
 
     try:

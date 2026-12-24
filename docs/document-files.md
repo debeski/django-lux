@@ -77,21 +77,29 @@ their own kinds as above.
   `<input accept>` value, and `convertible_types()` the kinds other than PDF that
   can become pages.
 
-Images become pages without quality loss:
+Images become pages without visible loss:
 
-- A JPEG is embedded byte-for-byte. Its EXIF orientation becomes the page
-  rotation; mirrored orientations are redrawn losslessly.
-- Every other image is stored as Flate-compressed pixels.
+- A JPEG is embedded with its compressed pixels untouched. Its EXIF orientation
+  becomes the page rotation; mirrored orientations are redrawn losslessly. Of a phone's
+  JPEG with a second picture in it, the photo is used.
+- Every other image is stored as Flate-compressed pixels, greys of 16 bits with 8.
 - There is one page per image and one per frame of a multi-page TIFF; an
   animated WebP gives its first frame. Transparency is flattened onto white.
+- Only what draws the picture goes into the page. The place, the camera and other
+  notes in the image file do not.
 - A page keeps the image's own size at its recorded DPI (72–1200), or at 150
   DPI.
-- Frames above 280 megapixels and decompression bombs are refused.
+- Frames above 280 megapixels and decompression bombs are refused, and so is a TIFF of
+  more than 100,000 strips or with tiles far larger than its picture.
 
 Every assembled or saved PDF is cleaned up losslessly
 (`dlux.pdf.assembly.optimize_pdf_writer`): page content streams are
 Flate-compressed and identical objects are stored once. Nothing is downsampled;
 lossy shrinking is not offered.
+
+A field that stores its images as they are keeps them byte for byte: a scan or a photo
+may be evidence. A form can ask for clean pictures on such a field with
+`apply_picture_field()`; see [Picture fields](ui-integration.md#picture-fields).
 
 ## 3. What the registration provides
 

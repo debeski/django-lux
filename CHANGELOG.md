@@ -6,6 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Uploaded Pictures Are Cleaned**: logos, backgrounds and every other managed image are stored upright, at most `DLUX_ASSET_MAX_IMAGE_EDGE` pixels long (default `3840`, `0` shrinks nothing) and without the place, the camera, notes or a second picture in the file. They keep their format. A picture that is upright and small enough keeps its exact pixels, and animations and icons keep every frame. A picture that cannot be read whole, or has too many pixels or parts, is refused with a message on the field. Files already stored are never changed. The checksum is taken after cleaning, so a picture uploaded by an earlier release may be stored a second time. No migration.
+- **Clean Pictures For Project Fields**: `dlux.forms.apply_picture_field(form, 'photo', max_edge=1600)` does the same for an `ImageField` or `FileField` of a project's form, and `PictureField` for a form without a model. Off unless a form asks. `original='photo_original'` keeps the upload as it came in a second field, in a folder `/media/` refuses (`dlux.models.original_picture_upload_to`). `fetch_file()`, the automatic table, the record details and the reports archive leave that file out.
+- **Pictures On The File Card**: the card of a managed image, the profile photo and a picture field shows the picture in place of the file icon. The browser shrinks a large JPEG before sending it, in the asset manager too, and its copy keeps the print size and a phone's wide colours. It needs nothing new in the page's security policy. `DluxFileInput` takes `picture_edge`.
+- **Images As PDF Pages**: only what draws the picture goes into the page, the photo of a phone's two-picture JPEG is accepted, and a scan with 16-bit greys no longer turns white.
+- **File Choices**: a second choice in an asset picker takes the place of the first while that is still being sent, and so do Clear and the library. Clear on a file that was just chosen goes back to what the card held before. Of several files dropped on a card for one file, the first is taken; the card showed the first and the server stored the last.
+- **Damaged Images**: some damaged files answered an upload with a server error instead of a message.
+
 ## v1.19.2
 
 - **Stable 1.19.2**: Promote the published and accepted 1.19.2b4, which carries 1.19.2b1 to b3: menus saved before 1.19 leave out downloads, JSON and pieces of pages unless the view sets `dlux_include`, and the builder marks entries it does not draw; the mail server's test result survives imports, their reverts and a `dlux_key` re-lock, and a changed mail server in `.env` asks for a new test; row actions of type `link` open again; a double click runs the row action as the menu does; View and Edit work in a manager modal.

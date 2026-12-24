@@ -357,6 +357,9 @@ Django widget or generic Bootstrap structure:
   layouts, use `build_file_field()` so the file card, validation output, drag/drop
   behavior, toolbar, and translations stay intact. Do not write a raw
   `<input type="file">` in a Dlux-owned template.
+- `apply_picture_field()` or `PictureField` from `dlux.forms` when a file field takes photos:
+  stored upright, small and without hidden data. See
+  [Picture fields](ui-integration.md#picture-fields).
 - `DluxLookupField` from `dlux.forms` when a ForeignKey has more rows than a dropdown
   should hold, or when readers would otherwise create a second record for one that
   already exists. It renders a box you type into, reuses an exact name, refuses a near

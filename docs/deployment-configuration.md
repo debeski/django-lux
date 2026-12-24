@@ -709,4 +709,4 @@ That prints `403`. The same request with `-H 'Sec-Fetch-Mode: navigate' -H 'Sec-
 
 ## Managed asset upload limits
 
-`DLUX_ASSET_MAX_IMAGE_MB` controls the validated image limit and defaults to `10`. `DLUX_ASSET_MAX_FONT_MB` controls WOFF2 uploads and defaults to `20`. `DLUX_ASSET_MAX_INSTALLER_MB` controls protected installer uploads and defaults to `200`. Managed files use Django's configured default storage; production deployments must persist or externally host that storage. See [Managed assets](managed-assets.md).
+`DLUX_ASSET_MAX_IMAGE_MB` controls the validated image limit and defaults to `10`. `DLUX_ASSET_MAX_IMAGE_EDGE` is the longest side of a stored image in pixels and defaults to `3840`; `0` shrinks nothing. `DLUX_ASSET_MAX_FONT_MB` controls WOFF2 uploads and defaults to `20`. `DLUX_ASSET_MAX_INSTALLER_MB` controls protected installer uploads and defaults to `200`. Managed files use Django's configured default storage; production deployments must persist or externally host that storage. See [Managed assets](managed-assets.md).

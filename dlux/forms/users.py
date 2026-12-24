@@ -19,12 +19,12 @@ from ..utils import (
     is_scope_enabled,
     user_home_override_enabled,
 )
-from ..utils.images import PictureError, redraw_picture
 from ..widgets import DluxMultipleChoiceSelectorWidget
 
 from ._shared import User, _json_dump
 from .auth import _apply_autocomplete_attrs
 from .builders import _bind_choice_selector_widget, _build_file_widget, _landing_page_choices, _build_submit_actions, _build_wizard_actions, build_file_field
+from .pictures import ProfilePictureField
 from .permissions import (
     GroupedPermissionWidget, _apply_assignable_permission_filter, _extract_permission_codenames,
     get_assignable_permissions_queryset, keep_hidden_permissions,
@@ -889,7 +889,7 @@ class UserModalForm:
 class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
-    profile_picture = forms.ImageField(required=False, label="Profile Picture")
+    profile_picture = ProfilePictureField(required=False, label="Profile Picture")
 
     handles_save = True  # Indicate to DynamicModalManagerView to call save(commit=True) directly
     refresh_parent = True # Force page reload on success
@@ -922,6 +922,8 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.fields['profile_picture'].widget = _build_file_widget(
             attrs={'accept': 'image/*'},
             field_label=self.fields['profile_picture'].label,
+            # Twice the stored size leaves enough detail for the server's own redraw.
+            picture_edge=2 * apps.get_model('dlux', 'Profile').PICTURE_EDGE,
         )
 
         
@@ -977,15 +979,6 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         ]
         
         self.helper.layout = Layout(*layout_blocks)
-
-    def clean_profile_picture(self):
-        picture = self.cleaned_data.get('profile_picture')
-        if 'profile_picture' not in self.changed_data or not picture:
-            return picture
-        try:
-            return redraw_picture(picture, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
-        except PictureError:
-            raise ValidationError(self.fields['profile_picture'].error_messages['invalid_image'])
 
     def save(self, commit=True):
         user = super().save(commit=False)
