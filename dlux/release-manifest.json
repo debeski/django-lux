@@ -2,8 +2,9 @@
   "schema_version": 2,
   "version": "1.19.2b4",
   "display": {
-    "summary": "The mail server's Verified mark follows the server that was really tested.",
+    "summary": "Links in table row menus open again, and the mail server's Verified mark follows the server that was really tested.",
     "highlights": [
+      "Tables: row menu entries that open a link or a download work again.",
       "Email settings: changing the mail server in .env asks for a new test email."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b4"
