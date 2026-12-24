@@ -1234,6 +1234,9 @@ restriction, not a permission grant. A delivery rule may set `to` from `actor`,
 `watchers`, `related`, `staff`, `users`, and `broadcast`; automatic sources still
 remove the actor unless that rule explicitly sets `include_actor: true`.
 
+`any_scope=True` with `recipients=[…]` delivers to the people named whatever their scope.
+Use it only for a notice about their own account.
+
 System Settings store `notification_config` with:
 
 - `enabled`: top-level master gate (default on), edited in the **Notifications** setup

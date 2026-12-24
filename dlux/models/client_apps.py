@@ -1,7 +1,8 @@
 """Client apps: programs other than the browser that sign in to this site for a user.
 
 The rules are in ``docs/client-apps.md``; the flow is in ``dlux.auth.client_apps``.
-Codes and tokens are stored as SHA-256 digests only.
+Codes and tokens are stored as SHA-256 digests only. ``password_mark`` is a digest of the
+account's stored password hash: a sign-in works only while it fits.
 """
 
 import secrets
@@ -69,6 +70,7 @@ class ClientToken(models.Model):
     token_hash = models.CharField(max_length=64, unique=True, verbose_name="Token Digest")
     access = models.CharField(
         max_length=8, choices=ClientApp.ACCESS_CHOICES, default=ClientApp.ACCESS_READ, verbose_name="Access")
+    password_mark = models.CharField(max_length=64, verbose_name="Password Digest")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Created At")
     expires_at = models.DateTimeField(db_index=True, verbose_name="Expires At")
     last_used_at = models.DateTimeField(blank=True, null=True, verbose_name="Last Used At")
@@ -91,6 +93,7 @@ class ClientGrant(models.Model):
     code_challenge = models.CharField(max_length=43, verbose_name="Code Challenge")
     redirect_uri = models.CharField(max_length=500, verbose_name="Return Address")
     access = models.CharField(max_length=8, choices=ClientApp.ACCESS_CHOICES, verbose_name="Access")
+    password_mark = models.CharField(max_length=64, verbose_name="Password Digest")
     expires_at = models.DateTimeField(db_index=True, verbose_name="Expires At")
     used_at = models.DateTimeField(blank=True, null=True, verbose_name="Used At")
     # Kept while a second use of the code can still arrive: that ends the token it bought.

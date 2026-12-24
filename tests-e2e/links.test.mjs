@@ -53,7 +53,8 @@ async function signInAnApp(page, device) {
   });
   const code = await page.evaluate(async (url) => {
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
-    const answer = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: new URLSearchParams({ decision: 'allow' }) });
+    const listed = /name="listed" value="([^"]*)"/.exec(await (await fetch(url)).text())[1];
+    const answer = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: new URLSearchParams({ decision: 'allow', listed }) });
     return /[?&]code=([^&"]+)/.exec(await answer.text())[1];
   }, `/accounts/apps/authorize/?${query}`);
   const answer = await fetch(`${BASE}/accounts/apps/token/`, { method: 'POST', body: new URLSearchParams({

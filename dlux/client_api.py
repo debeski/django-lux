@@ -41,9 +41,7 @@ def client_api(view=None, *, access=METHOD):
 
     def mark(target):
         if isinstance(target, type):
-            # View.as_view() copies the attributes of dispatch() to the view.
-            target.dispatch = _marked_dispatch(target)
-            target.dispatch.dlux_client_api = Mark(access)
+            target._dlux_client_api = Mark(access)
             return target
         if iscoroutinefunction(target):
             @wraps(target)
@@ -59,29 +57,19 @@ def client_api(view=None, *, access=METHOD):
     return mark if view is None else mark(view)
 
 
-def _marked_dispatch(cls):
-    inherited = cls.dispatch
-
-    @wraps(inherited)
-    def dispatch(self, request, *args, **kwargs):
-        return inherited(self, request, *args, **kwargs)
-
-    return dispatch
-
-
 def client_access(view):
     """What an app needs to call this view: ``'method'``, ``'read'``, ``'write'``, or ``None`` for a closed one."""
     mark = getattr(view, 'dlux_client_api', None)
-    if not isinstance(mark, Mark):
-        return None
-    cls = getattr(view, 'view_class', None)
-    if cls is not None:
-        # dispatch() hands its mark to every subclass, also through a decorator the subclass
-        # puts on it. The class that was marked is the last one, going up, that has this mark.
-        holders = [c for c in cls.__mro__ if getattr(vars(c).get('dispatch'), 'dlux_client_api', None) is mark]
-        if holders and holders[-1] is not cls:
-            return None
-    return mark.access
+    # Django's as_view() names the class ``view_class``, other libraries ``cls``.
+    cls = getattr(view, 'view_class', None) or getattr(view, 'cls', None)
+    if isinstance(cls, type):
+        # A mark on dispatch() reaches the view, and every subclass, also through a decorator
+        # the subclass puts on it. The class that has it is the last one, going up.
+        holders = [c for c in cls.__mro__
+                   if mark is not None and getattr(vars(c).get('dispatch'), 'dlux_client_api', None) is mark]
+        if mark is None or holders:
+            mark = vars(cls).get('_dlux_client_api') or (mark if holders and holders[-1] is cls else None)
+    return mark.access if isinstance(mark, Mark) else None
 
 
 __all__ = ['client_api']

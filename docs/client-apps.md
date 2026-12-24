@@ -17,7 +17,9 @@ included) and allows the app, and the app gets a token of its own.
   has it. Everybody signed in to the app is told, in the site and by email, what was
   added to its list. A permission taken away stops at the next request.
 - **Never as a superuser.** For an app, a superuser is an ordinary user with the
-  permissions on the app's list. Rows of every scope need `dlux.manage_scopes` there.
+  permissions on the app's list, bound to the person's own scope. With
+  `dlux.manage_scopes` on the list the app reads users of every scope and, of scoped
+  records, those without a scope.
 - **Only on views marked for apps.** Pages, the admin panel, System Settings, password
   and two-factor changes and the list of app sign-ins refuse a token with `403`.
 - **Read, or read and write.** The person's approval names one of the two. A read-only
@@ -99,11 +101,15 @@ libraries work.
 2. The person signs in if needed and sees the app's name, what it may do and how long
    for. The page asks every time. An open browser session is not enough: unless they
    signed in to it within the last ten minutes, they type their password, and a
-   two-factor code if they use one. An account without a password confirms with an
-   emailed code or at Google or Apple first.
+   two-factor code if they use one. A sign-in in a trusted browser, which skips that
+   code, does not count. An account without a password confirms with an emailed code or
+   at Google or Apple first. After five wrong passwords the page refuses more for 15
+   minutes, or until the person signs in again.
 3. The page returns to the app's address with `code` and `state`, or with `error`
    (`access_denied`, `invalid_request`, `invalid_scope`, `unsupported_response_type`).
    An unknown app or return address ends on an error page and never leads back.
+   `state` comes back as it was sent. Keep the whole address the app opens under 2048
+   characters: a longer one is lost while the person signs in.
 4. Within five minutes the app sends a form post to `/accounts/apps/token/`:
    `grant_type=authorization_code`, `code`, `client_id`, the same `redirect_uri`,
    `code_verifier` and, if it likes, a `device_name` to tell sign-ins apart. The
@@ -141,7 +147,7 @@ def invoices(request):
 - `request.user` is the person, limited as described above. Saving that object is
   refused, because it carries less than the account has; change other rows as usual.
   Do not load the user again by its key (`User.objects.get(pk=request.user.pk)`): that
-  one is not limited.
+  one is not limited. A copy, or one out of a cache, stays limited.
 - `request.dlux_client` is the sign-in (`.app`, `.token`); it is missing for a browser.
 - `request.session` is empty and is never stored.
 
@@ -159,8 +165,10 @@ These DjangoLux routes are marked:
 
 The notification routes give an app less than the person sees:
 
-- A notification about a record comes only if the app may view that kind of record. It
-  carries no `metadata.details`, the old and new values of a change.
+- A notification about a record comes only while the app can read that record: the
+  permission, the scope and the project's row filters count, and one about a deleted
+  record stays on the site. It carries no `metadata.details`, the old and new values of
+  a change.
 - An app cannot dismiss or clear notifications, and it cannot mark a security notice as
   read (`403`): that one waits for the person, on the site.
 
@@ -188,7 +196,8 @@ DjangoLux acts only on tokens that start with `dluxt_`.
 
 - the app signs out, or its days are over;
 - the person or a superuser ends it;
-- the person's password changes, however it was changed, or is turned off;
+- the person's password changes, however it was changed, or is turned off. A sign-in
+  carries a digest of the stored password hash, so one written by SQL counts too;
 - the person becomes staff or a superuser;
 - the person's account is switched off or deleted;
 - the app is switched off or deleted;
@@ -201,9 +210,9 @@ These do not end it:
 - **Prevent multiple active sessions.** That setting is about browser sessions. A person
   who signs in somewhere else stays signed in to their apps.
 
-A release before 1.20 knows no app sign-ins. If passwords changed while the site was
-rolled back to one, end the app sign-ins of those people after the next update
-(**Links → App sign-ins**).
+A release before 1.20 knows no app sign-ins. A password changed while the site was rolled
+back to one still ends them after the next update. A new role given in that time does not:
+end the app sign-ins of those people yourself (**Links → App sign-ins**).
 
 Each new sign-in is told to the person in the site and by email. Approvals, sign-outs
 and changes to an app's permissions are in the audit log.

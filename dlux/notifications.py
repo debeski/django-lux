@@ -17,6 +17,7 @@ from django.apps import apps
 from django.contrib.messages import get_messages
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -64,6 +65,8 @@ class NotificationEvent:
     expires_at: object | None = None
     event_key: str = ''
     include_actor: bool | None = None
+    # The people named in ``recipients`` get it whatever their scope: it is about themselves.
+    any_scope: bool = False
 
 
 def _normalize_level(level):
@@ -483,12 +486,13 @@ def _resolve_recipients(event, delivery, scope, obj_meta):
 
     actor_id = getattr(actor, 'pk', None)
     include_actor = bool(delivery.get('include_actor'))
+    named = {user.pk for user in _coerce_user_list(event.recipients)} if event.any_scope else set()
     unique = []
     for pk, user in users.items():
         if actor_id == pk and not include_actor:
             continue
         direct_actor = actor_id == pk and 'actor' in origins.get(pk, set())
-        if not direct_actor and not _recipient_can_view_event(user, event, scope):
+        if not direct_actor and pk not in named and not _recipient_can_view_event(user, event, scope):
             continue
         unique.append(user)
     return unique
@@ -809,6 +813,7 @@ def _notify(
     expires_at=None,
     event_key='',
     include_actor=None,
+    any_scope=False,
     source='manual',
     **options,
 ):
@@ -845,6 +850,7 @@ def _notify(
         expires_at=expires_at,
         event_key=event_key,
         include_actor=include_actor,
+        any_scope=any_scope,
     )
     return emit_notification_event(event)
 
@@ -975,29 +981,51 @@ def notify_model_event(instance, action, *, details=None, activity_log=None, req
     )
 
 
-def _may_read_source(user, model_key):
-    """May ``user`` view the records that ``model_key`` names? No, if it names no model."""
+def _readable_sources(user, model_key, object_ids):
+    """Which of ``object_ids``, records of the model ``model_key``, may ``user`` read now?
+
+    The same rows as the details route gives: permission, scope and the project's row filters.
+    """
+    from .utils.users import visible_rows
+
     try:
-        permission = _view_permission_for_object(apps.get_model(model_key))
+        model = apps.get_model(model_key)
     except (LookupError, ValueError):
-        return False
-    return bool(permission) and user.has_perm(permission)
+        return []
+    permission = _view_permission_for_object(model)
+    if not permission or not user.has_perm(permission):
+        return []
+    pks = []
+    for pk in filter(None, object_ids):
+        try:
+            pks.append(model._meta.pk.to_python(pk))
+        except ValidationError:
+            pass
+    rows = visible_rows(user, model).filter(pk__in=pks).values_list('pk', flat=True)
+    # A notice can be about the kind of record and name none.
+    return [''] * ('' in object_ids) + [str(pk) for pk in rows]
 
 
 def states_for_request(request):
     """The notifications of the request's person, without those they dismissed.
 
     An app signed in for the person (``request.dlux_client``) gets only what is about
-    records it may read itself, and what is about no record: security and system notices.
+    records it can read itself at this moment, and what is about no record: security and
+    system notices.
     """
     states = apps.get_model('dlux', 'DluxNotificationState').objects.select_related('notification').filter(
         user=request.user, dismissed_at__isnull=True)
     if not hasattr(request, 'dlux_client'):
         return states
-    sources = states.exclude(notification__source_model_key='').order_by().values_list(
-        'notification__source_model_key', flat=True).distinct()
-    return states.exclude(
-        notification__source_model_key__in=[key for key in sources if not _may_read_source(request.user, key)])
+    sources = {}
+    for key, pk in states.exclude(notification__source_model_key='').order_by().values_list(
+            'notification__source_model_key', 'notification__source_object_id').distinct():
+        sources.setdefault(key, set()).add(pk)
+    allowed = Q(notification__source_model_key='')
+    for key, pks in sources.items():
+        allowed |= Q(notification__source_model_key=key,
+                     notification__source_object_id__in=_readable_sources(request.user, key, pks))
+    return states.filter(allowed)
 
 
 def serialize_notification_state(state, request=None):

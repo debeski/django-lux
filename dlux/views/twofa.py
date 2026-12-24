@@ -600,6 +600,9 @@ def check_identity_code(request, raw_code, *, second_factor):
         valid = bool(totp_secret) and _verify_totp_code(user, pyotp.TOTP(totp_secret), code)
     if not valid and (not second_factor or profile.is_email_2fa_enabled):
         valid = verify_otp_logic(user, code, intent=IDENTITY_INTENT)[0]
+        if valid:
+            # Whoever has just used a code may be asked for another at once.
+            cache.delete(_otp_cooldown_key(user, IDENTITY_INTENT))
     if not valid and second_factor:
         valid = _consume_backup_code(profile, code)
     if valid:

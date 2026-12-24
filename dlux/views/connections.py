@@ -216,6 +216,8 @@ def send_identity_code_view(request):
     strings = get_strings()
     return JsonResponse({
         'status': 'success' if sent else 'error',
-        'message': strings.get('msg_code_sent' if sent else 'err_unable_send_code'),
+        'message': strings.get('msg_code_sent') if sent
+        else strings.get('2fa_email_resend_wait').format(seconds=wait) if wait
+        else strings.get('err_unable_send_code'),
         'cooldown_seconds': wait,
     }, status=200 if sent else 400)

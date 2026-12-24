@@ -477,7 +477,11 @@ public users:
   framed, and it is asked every time. The request is checked again on the POST.
 - An open session is not enough to approve: the person signed in to that same session
   within the last ten minutes, or types the password (and a two-factor code), as for
-  connecting a Google or Apple account.
+  connecting a Google or Apple account. Every full sign-in counts, one with an emailed
+  code or at Google or Apple too; a trusted browser that skipped the second factor does
+  not. Wrong passwords are limited per account, apart from the sign-in's own lock.
+- What the app may do is shown before it is allowed: a permission added while the page
+  was open brings the page back.
 - Return addresses are compared exactly with the app's list; only the port of
   `127.0.0.1` and `[::1]` is free. An unknown app or address never gets a link back.
 - PKCE `S256` is required. A code lives five minutes and is spent by its first use,
@@ -487,17 +491,18 @@ public users:
 - A token is accepted only on views marked with `client_api`; every other route answers
   `403`. The mark never replaces the view's own permission check, and a subclass does not
   inherit it.
-- Notifications about records the app may not view are left out, and it cannot put away or
-  mark as read a security notice.
+- Notifications about records the app cannot read (permission, scope and row filters) are
+  left out, and it cannot put away or mark as read a security notice.
 - What an app changes is logged with the app's name and the start of its token.
 - The request's user is not a superuser and holds only the permissions that both the
-  person and the app have. That object cannot be saved.
+  person and the app have. That object cannot be saved, and a copy of it is the same.
 - The request has no session. CSRF checks are skipped only for a valid token, and a
   token together with a session cookie is refused.
 - Wrong codes are limited per address and app, wrong tokens per address. A valid one is
   never held back by them.
 - A new password, a new role (staff or superuser), or switching off the account or the
-  app ends the sign-ins, and any code still waiting. Permissions added to an app reach
+  app ends the sign-ins, and any code still waiting. Each carries a digest of the stored
+  password hash, so a password written past Django's signals ends it too. Permissions added to an app reach
   its sign-ins at once, and their people are told.
 - Only a superuser registers an app or gives it permissions, and sees or ends other
   people's sign-ins; a person ends their own. Every ending asks first, is a CSRF-protected

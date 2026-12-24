@@ -26,9 +26,8 @@ from .social import _no_store
 from .twofa import check_identity_code
 
 
-def _permission_labels(user, app, strings):
+def _permission_labels(user, listed, strings):
     """What the app was given and this person has, in words; and does the list hold more than that?"""
-    listed = list(app.permissions.select_related('content_type'))
     mine = [perm for perm in listed if user.has_perm(f'{perm.content_type.app_label}.{perm.codename}')]
     return permissions_in_words(mine, strings), len(mine) < len(listed)
 
@@ -44,7 +43,7 @@ def _identity_question(request):
     if identity_check.confirmation_state(request) == identity_check.NEEDED:
         return None, True
     asked = request.POST if request.POST.get('decision') == 'allow' else None
-    form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code)
+    form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code, count_tries=True)
     for name, field in form.fields.items():
         wrong = asked is not None and form.errors.get(name)
         field.widget.attrs['class'] = f"login-input{' is-invalid' if wrong else ''}"
@@ -79,15 +78,19 @@ def client_authorize_view(request):
     if request.method == 'POST' and request.POST.get('decision') != 'allow':
         back = return_url(asked.redirect_uri, error='access_denied', state=asked.state)
         return _page(request, 'denied', app=asked.app, return_url=back)
+    listed = list(asked.app.permissions.select_related('content_type'))
+    if request.method == 'POST' and not {str(perm.pk) for perm in listed} <= set(request.POST.get('listed', '').split(',')):
+        # The app was given more since the page was shown: the person has not seen that.
+        return redirect(request.get_full_path())
     form, elsewhere = _identity_question(request)
     allowed = request.method == 'POST' and not elsewhere and (form is None or form.is_valid())
     if not allowed:
         strings = _public_auth_context(request)['DLUX_STRINGS']
-        permissions, more_later = _permission_labels(request.user, asked.app, strings)
+        permissions, more_later = _permission_labels(request.user, listed, strings)
         here = request.get_full_path()
         return _page(
             request, 'ask', http_status=400 if request.method == 'POST' else 200,
-            app=asked.app, can_write=asked.access == client_apps.WRITE, permissions=permissions,
+            app=asked.app, listed=','.join(str(perm.pk) for perm in listed), can_write=asked.access == client_apps.WRITE, permissions=permissions,
             more_later=more_later, token_days=asked.app.token_days, here=here, form=form,
             confirm_url=f"{reverse('confirm_identity')}?{urlencode({'next': here})}" if elsewhere else '',
         )

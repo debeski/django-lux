@@ -53,6 +53,15 @@ def digest(value):
     return hashlib.sha256(str(value).encode('utf-8')).hexdigest()
 
 
+def _password_is_the_same(row):
+    """Is the password of ``row.user`` still the one of the approval, however it was changed?
+
+    ``dlux.signals`` ends the sign-ins when an account is saved with a new password. This
+    also sees one written to the database, or changed while an older release ran.
+    """
+    return hmac.compare_digest(row.password_mark, digest(row.user.password))
+
+
 # ── Approval and exchange ────────────────────────────────────────────────────
 
 class ClientRequestError(Exception):
@@ -84,7 +93,7 @@ def read_sign_in_request(params):
     if not redirect_uri_allowed(app, uri):
         # Never a link to an address that is not the app's.
         raise ClientRequestError('invalid_redirect_uri')
-    state = str(params.get('state') or '')[:500]
+    state = str(params.get('state') or '')
     if params.get('response_type') != 'code':
         raise ClientRequestError('unsupported_response_type', uri, state)
     challenge = str(params.get('code_challenge') or '')
@@ -101,9 +110,10 @@ def _still_the_same_account(user):
 
     A new password, a switched-off account and a promotion end every code of the person.
     One of them saved while the person was approving waits for this lock, and then finds
-    the new code; saved before it, it shows here.
+    the new code; saved before it, it shows here. ``no_key``: an exchange that inserts a
+    token for the account does not wait for this lock, and so cannot deadlock with it.
     """
-    account = get_user_model()._base_manager.select_for_update().filter(pk=user.pk).first()
+    account = get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).first()
     return account is not None and all(
         getattr(account, name) == getattr(user, name) for name in ('password', 'is_active', 'is_staff', 'is_superuser'))
 
@@ -124,7 +134,8 @@ def issue_code(user, asked):
         ClientGrant.objects.filter(user=user, app=asked.app, used_at=None).delete()
         grant = ClientGrant.objects.create(
             app=asked.app, user=user, code_hash=digest(code), code_challenge=asked.code_challenge,
-            redirect_uri=asked.redirect_uri, access=asked.access, expires_at=now + timedelta(seconds=CODE_SECONDS),
+            redirect_uri=asked.redirect_uri, access=asked.access, password_mark=digest(user.password),
+            expires_at=now + timedelta(seconds=CODE_SECONDS),
         )
     return grant, code
 
@@ -164,7 +175,7 @@ def exchange_code(params):
             grant.used_at = now
             if (
                 grant.expires_at > now
-                and grant.app.is_active and grant.user.is_active
+                and grant.app.is_active and grant.user.is_active and _password_is_the_same(grant)
                 and hmac.compare_digest(grant.app.client_id.encode(), str(params.get('client_id') or '').encode())
                 and grant.redirect_uri == params.get('redirect_uri')
                 and redirect_uri_allowed(grant.app, grant.redirect_uri)
@@ -193,7 +204,7 @@ def issue_token(app, user, access, *, device_name=''):
     device = ''.join(char for char in str(device_name or '') if char.isprintable()).strip()
     token = ClientToken.objects.create(
         app=app, user=user, device_name=device[:80], key_prefix=raw[:12], token_hash=digest(raw),
-        access=WRITE if access == WRITE and app.access == WRITE else READ,
+        access=WRITE if access == WRITE and app.access == WRITE else READ, password_mark=digest(user.password),
         expires_at=now + timedelta(days=app.token_days),
     )
     return token, raw
@@ -208,7 +219,7 @@ def find_token(raw):
     token = ClientToken.objects.select_related('app', 'user').filter(token_hash=digest(raw)).first()
     if token is None or token.expires_at <= timezone.now() or not token.app.is_active or not token.user.is_active:
         return None
-    return token
+    return token if _password_is_the_same(token) else None
 
 
 def live_sign_ins():
@@ -217,6 +228,14 @@ def live_sign_ins():
 
     return ClientToken.objects.select_related('app', 'user').filter(
         expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True)
+
+
+def keep_sign_ins(user, stored_before):
+    """The same password is stored another way: what fitted the old hash goes on with the new one."""
+    from ..models import ClientGrant, ClientToken
+
+    for model in (ClientToken, ClientGrant):
+        model.objects.filter(user=user, password_mark=digest(stored_before)).update(password_mark=digest(user.password))
 
 
 def end_sign_ins(*, user=None, app=None):
@@ -275,11 +294,28 @@ def limited_user(user, app):
     object describes less than the person has, so saving it is refused: it would
     write that to the account.
     """
-    allowed = frozenset(
+    return _limit(user, frozenset(
         f'{label}.{codename}' for label, codename
         in app.permissions.values_list('content_type__app_label', 'codename')
-    )
-    person = type(user)._base_manager.get(pk=user.pk)
+    ), type(user)._base_manager.get(pk=user.pk))
+
+
+def _unlimited_yet(model):
+    """The first half of a limited user that is copied or comes out of a cache."""
+    user = model.__new__(model)
+
+    def restore(state):
+        fields, allowed, person = state
+        vars(user).clear()
+        vars(user).update(fields)
+        _limit(user, allowed, person)
+
+    user.__setstate__ = restore
+    return user
+
+
+def _limit(user, allowed, person):
+    before = set(vars(user))
 
     def has_perm(perm, obj=None):
         return perm in allowed and person.has_perm(perm, obj)
@@ -326,6 +362,14 @@ def limited_user(user, app):
             setattr(user, f'a{name}', only_allowed_async(f'a{name}'))
     for name in ('save', 'asave', 'save_base', 'delete', 'adelete'):
         setattr(user, name, _refuse_change)
+
+    def reduce(protocol):
+        # The functions above cannot be pickled, and a view may cache a record this account saved.
+        fields = {name: value for name, value in user.__getstate__().items() if name not in ours}
+        return _unlimited_yet, (type(user),), (fields, allowed, person)
+
+    user.__reduce_ex__ = reduce
+    ours = set(vars(user)) - before
     return user
 
 
