@@ -1102,7 +1102,9 @@ with `"dblclick": True` also runs on a double click of the row, exactly as from 
 menu.
 
 Use `form` for anything that changes data, and check the permission in the view:
-`permission` and `permissions` only hide the entry.
+`permission` and `permissions` only hide the entry. They work for the actions a
+table returns from `get_dlux_row_actions()`; a table that writes `data-dlux-actions`
+itself filters its list with `filter_context_actions()`.
 
 ## Download helpers
 

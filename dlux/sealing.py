@@ -292,17 +292,20 @@ def _drop_mail_test(row):
             config.update(EMAIL_CONFIG_NO_RESULT)
 
 
-def adopt_secrets(*, old_keys=(), models=None, clear=False, own=False):
+def adopt_secrets(*, old_keys=(), models=None, clear=False, keep_mail_test=None):
     """Lock stored secrets with the key this deployment writes with now, whatever locked them.
 
     For rows that came from elsewhere: a restored backup, or a database moved by
     hand. A value no key opens is named, and kept, or cleared when ``clear`` is
     set (a cleared two-factor secret also turns that user's app code off).
-    ``old_keys`` name another server, whose mail test says nothing about this one, so
-    its result is dropped; with ``own`` they are this deployment's own earlier keys.
+    Another server's mail test says nothing about this one: ``keep_mail_test`` says
+    whether the data is this deployment's own, by default when no foreign key is
+    named and nothing is to be cleared.
     """
     from django.db import transaction
 
+    if keep_mail_test is None:
+        keep_mail_test = not (old_keys or clear)
     moved, unreadable, mail_locks = [], [], []
 
     def visit(label, purpose, token, write):
@@ -320,11 +323,11 @@ def adopt_secrets(*, old_keys=(), models=None, clear=False, own=False):
             mail_locks.append((token, locked))
 
     def settle_mail_test(row):
-        if old_keys and not own:
-            _drop_mail_test(row)
-        else:
+        if keep_mail_test:
             for old, new in mail_locks:
                 _carry_mail_test(row, old, new)
+        else:
+            _drop_mail_test(row)
 
     with transaction.atomic():
         _walk(visit, models, before_save=settle_mail_test)
@@ -344,7 +347,7 @@ def move_secrets(*, to_deployment_key, old_keys=(), leave_unreadable=False):
     with transaction.atomic():
         recorded, wanted = recorded_key(), fingerprint(deployment_key()) if to_deployment_key else ""
         _set_recorded_key(wanted)
-        result = adopt_secrets(old_keys=old_keys, own=True)
+        result = adopt_secrets(old_keys=old_keys, keep_mail_test=True)
         if result["unreadable"] and recorded not in ("", wanted) and not leave_unreadable:
             raise LeftBehind(result["unreadable"])
         return result

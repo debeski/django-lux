@@ -2,7 +2,7 @@
   "schema_version": 2,
   "version": "1.19.2b4",
   "display": {
-    "summary": "Links in table row menus open again, and the mail server's Verified mark follows the server that was really tested.",
+    "summary": "Links in table row menus open again, View and Edit work in list windows, and a changed mail server asks for a new test email.",
     "highlights": [
       "Tables: row menu entries that open a link or a download work again.",
       "Email settings: changing the mail server in .env asks for a new test email."
