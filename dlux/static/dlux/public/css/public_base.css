@@ -119,7 +119,8 @@ html.dlux-public-modal-open {
     margin: 0;
     padding: 0;
     border: 0;
-    background: var(--body, #f8fafc);
+    /* Some themes' --body is translucent, and the page behind would show through. */
+    background: linear-gradient(var(--body, #f8fafc), var(--body, #f8fafc)), #fff;
     color: var(--title, #334155);
     font-family: inherit;
 }
@@ -129,8 +130,9 @@ html.dlux-public-modal-open {
     flex-direction: column;
 }
 
+/* On a phone it only shows behind the clock, above the modal's header. */
 .dlux-public-modal::backdrop {
-    background: rgb(15 23 42 / 0.55);
+    background: var(--hbody, #f1f5f9);
 }
 
 .dlux-public-modal__header {
@@ -149,6 +151,7 @@ html.dlux-public-modal-open {
     font-size: 1.25rem;
     font-weight: 700;
     color: var(--title, #334155);
+    overflow-wrap: anywhere;
 }
 
 .dlux-public-modal__title:focus {
@@ -156,7 +159,7 @@ html.dlux-public-modal-open {
 }
 
 .dlux-public-modal__title:focus-visible {
-    outline: 2px solid var(--primal, #475569);
+    outline: 2px solid var(--dlux-accent-text, var(--primal, #475569));
     outline-offset: 2px;
 }
 
@@ -179,27 +182,47 @@ html.dlux-public-modal-open {
 }
 
 .dlux-public-modal__close:focus-visible {
-    outline: 2px solid var(--primal, #475569);
+    outline: 2px solid var(--dlux-accent-text, var(--primal, #475569));
     outline-offset: 2px;
 }
 
 .dlux-public-modal__body {
     flex: 1 1 auto;
-    min-height: 0;
+    /* Hidden fields and texts scroll with it instead of stretching the dialog. */
+    position: relative;
+    /* Keeps room for the text under a long title at high zoom. */
+    min-height: min(8rem, 50vh);
     overflow: auto;
     padding: 1rem;
     overscroll-behavior: contain;
 }
 
+.dlux-public-modal__body:focus-visible {
+    outline: 2px solid var(--dlux-accent-text, var(--primal, #475569));
+    outline-offset: -2px;
+}
+
 .dlux-public-modal__loading {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: center;
     margin: 0;
     color: var(--htitle, #64748b);
 }
 
+/* An open keyboard moves the dialog up, and the page would show below it. Not
+   `visibility`: it reaches the dialogs and shared icons that sit in the page. */
+@media (max-width: 575.98px) {
+    html.dlux-public-modal-open body > :not(.dlux-public-modal, dialog, [popover]) {
+        opacity: 0;
+    }
+}
+
 @media (min-width: 576px) {
+    .dlux-public-modal::backdrop {
+        background: rgb(15 23 42 / 0.55);
+    }
+
     .dlux-public-modal {
         width: calc(100% - 2rem);
         height: fit-content;
@@ -234,6 +257,41 @@ html.dlux-public-modal-open {
 @media (prefers-reduced-motion: no-preference) {
     .dlux-public-modal[open] {
         animation: dlux-public-modal-in 0.15s ease-out;
+    }
+}
+
+@media print {
+    html.dlux-public-modal-open {
+        overflow: visible;
+    }
+
+    html.dlux-public-modal-open body > :not(.dlux-public-modal) {
+        display: none !important;
+    }
+
+    .dlux-public-modal[open] {
+        display: block;
+        position: absolute;
+        inset-block-end: auto;
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        border: 0;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .dlux-public-modal::backdrop {
+        display: none;
+    }
+
+    .dlux-public-modal__body {
+        overflow: visible;
+    }
+
+    .dlux-public-modal__close {
+        display: none;
     }
 }
 

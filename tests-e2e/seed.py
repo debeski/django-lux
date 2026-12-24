@@ -156,7 +156,7 @@ def every_option(s):
     s.theme_picker_location = 'disabled'
     s.homepage_config = {**(s.homepage_config or {}), 'public': {
         'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-        'meta_description': 'Who we are', 'show_titlebar': True, 'show_sidebar': True,
+        'meta_description': 'Who we are', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
     }}
     s.notification_config = {
         'enabled': True,

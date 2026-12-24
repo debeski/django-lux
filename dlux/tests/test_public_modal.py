@@ -10,6 +10,7 @@ browser (open, Back, close, focus, RTL) is covered by
 import re
 from pathlib import Path
 
+from django.core.management import call_command
 from django.http import HttpResponse
 from django.template import engines
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -37,7 +38,8 @@ ITEM_PAGE = """{% extends "dlux/public_base.html" %}
 {% block content %}<article data-dlux-public-modal-body>
 <h1 data-dlux-public-modal-title>Service {{ item }}</h1>
 <p>Details for service {{ item }}.</p>
-</article>{% endblock %}"""
+</article>{% endblock %}
+{% block scripts %}{% include "dlux/public/modal.html" %}{% endblock %}"""
 
 
 def _page(source):
@@ -86,7 +88,9 @@ class PublicModalTemplateTests(TestCase):
         self.assertIn('aria-labelledby="dluxPublicModalTitle"', html)
         scripts = re.findall(r'<script\b[^>]*>', html)
         self.assertEqual(len(scripts), 1)
-        self.assertRegex(scripts[0], r'^<script src="[^"]*/dlux/public/js/public_modal\.js\?v=[^"]+" defer>$')
+        self.assertRegex(
+            scripts[0], r'^<script src="[^"]*/dlux/public/js/public_modal\.js\?v=[^"]+" nonce="[^"]*" defer>$'
+        )
 
     def test_the_page_still_passes_a_policy_without_inline_code(self):
         html = self._get('/catalogue/')
@@ -95,7 +99,6 @@ class PublicModalTemplateTests(TestCase):
         self.assertIsNone(re.search(r'\sstyle\s*=', html))
         self.assertIsNone(re.search(r'\son[a-z]+\s*=', html, re.I))
         self.assertNotIn('javascript:', html)
-        self.assertNotIn('nonce', html)
         for marker in ('dlux-strings-data', 'user-prefs-data', 'dlux-config-data', 'application/json'):
             self.assertNotIn(marker, html)
 
@@ -120,7 +123,7 @@ class PublicModalTemplateTests(TestCase):
         self.assertIn('<title>Service 7</title>', html)
         self.assertIn('data-dlux-public-modal-body', html)
         self.assertIn('data-dlux-public-modal-title', html)
-        self.assertNotIn('data-dlux-public-modal-dialog', html)
+        self.assertEqual(html.count('data-dlux-public-modal-dialog'), 1)
 
     def test_the_shell_without_the_include_is_unchanged(self):
         html = self._get('/storefront/')
@@ -128,7 +131,17 @@ class PublicModalTemplateTests(TestCase):
         self.assertNotIn('<script', html)
 
 
+class PublicModalMigrationTests(TestCase):
+    def test_the_models_need_no_migration(self):
+        call_command('makemigrations', 'dlux', check=True, dry_run=True, verbosity=0)
+
+
 class PublicModalSettingsTests(SimpleTestCase):
+    def test_the_size_does_not_change_the_column_default(self):
+        field = SystemSettings._meta.get_field('homepage_config')
+        self.assertNotIn('modal_size', field.db_default['public'])
+        self.assertEqual(SystemSettings().homepage_config['public']['modal_size'], 'standard')
+
     def test_the_size_defaults_to_standard_and_rejects_unknown_values(self):
         self.assertEqual(normalize_homepage_config({})['public']['modal_size'], 'standard')
         self.assertEqual(normalize_homepage_config({'public': {'modal_size': 'huge'}})['public']['modal_size'], 'standard')
@@ -159,17 +172,21 @@ class PublicModalStaticTests(SimpleTestCase):
         self.assertIn('new DOMParser()', source)
         self.assertIn("credentials: 'same-origin'", source)
         self.assertIn('[data-dlux-public-modal-body]', source)
-        for dropped in ('script', 'style', 'base'):
+        self.assertIn("!doc.querySelector('[data-dlux-public-modal-dialog]')", source)
+        for dropped in ('script', 'style', 'base', 'animate', 'set'):
             self.assertRegex(source, rf"DROPPED = '[^']*\b{dropped}\b")
         self.assertIn("name.startsWith('on') || name === 'style'", source)
         self.assertIn("value.startsWith('javascript:')", source)
-        self.assertIn('window.location.assign(href)', source)
+        self.assertIn('location.assign(href)', source)
+        self.assertIn("Object.getOwnPropertyDescriptor(Element.prototype, 'attributes')", source)
+        self.assertIn('Content-Disposition', source)
 
     def test_the_stylesheet_mirrors_in_rtl(self):
         css = STYLESHEET.read_text(encoding='utf-8')
         modal = css.split('/* Public modal', 1)[1]
         self.assertIsNone(re.search(r'(?<![\w-])(left|right)\s*:', modal))
         self.assertIsNone(re.search(r'(margin|padding|border)-(left|right)\b', modal))
+        self.assertRegex(modal, r'background: linear-gradient\(var\(--body, #f8fafc\), var\(--body, #f8fafc\)\), #fff;')
         for size, width in (('compact', '800px'), ('standard', '1140px'), ('wide', 'min(96vw, 1480px)')):
             self.assertRegex(modal, rf'data-dlux-public-modal-size="{size}"\][^{{]*\{{\s*max-width: {re.escape(width)};')
 

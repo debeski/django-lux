@@ -13,3 +13,4 @@
     </article>
 </div>
 {% endblock %}
+{% block scripts %}{% if item < 8 %}{% include 'dlux/public/modal.html' %}{% endif %}{% endblock %}

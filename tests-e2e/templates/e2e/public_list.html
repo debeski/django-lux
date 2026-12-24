@@ -6,6 +6,7 @@
     <ul class="list-unstyled d-grid gap-2" data-e2e-public-list>
         {% for item in items %}<li><a class="btn btn-outline-secondary" href="/e2e-public/item/{{ item }}/" data-dlux-public-modal>Service {{ item }}</a></li>
         {% endfor %}<li><a href="/e2e-public/item/9/">Plain link</a></li>
+        <li><a href="/e2e-public/item/8/" data-dlux-public-modal>Item page without the include</a></li>
     </ul>
 </div>
 {% endblock %}

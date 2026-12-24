@@ -133,6 +133,21 @@ def public_item(request, item):
     return render(request, 'e2e/public_item.html', {'item': item, 'next': item % 3 + 1})
 
 
+@csp_replace(PUBLIC_POLICY)
+def public_cases(request):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_cases.html')
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_case(request, name):
+    from django.shortcuts import render
+    response = render(request, 'e2e/public_case.html', {'name': name})
+    if name == 'download':
+        response['Content-Disposition'] = 'attachment; filename="page.html"'
+    return response
+
+
 def public_language(request, code):
     from django.shortcuts import redirect
     request.session['lang'] = code
@@ -143,6 +158,8 @@ urlpatterns = [
     path('e2e-project-scripts/', project_scripts),
     path('e2e-public/', public_list),
     path('e2e-public/item/<int:item>/', public_item),
+    path('e2e-public/cases/', public_cases),
+    path('e2e-public/case/<str:name>/', public_case),
     path('e2e-public/lang/<str:code>/', public_language),
     *sample_routes,
     path('', include('dlux.urls')),

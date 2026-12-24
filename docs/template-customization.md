@@ -197,9 +197,12 @@ instead of on their own page, so a visitor keeps their place and filters. The st
 dynamic modal needs `dlux/base.html`; this one needs only the public shell and runs
 under the same `script-src 'self'; style-src 'self'` policy.
 
-1. Include `dlux/public/modal.html` once in the list page's `scripts` block. It adds
-   a native `<dialog>` with its close and loading labels rendered in the visitor's
-   language, and the deferred same-origin script `dlux/public/js/public_modal.js`.
+1. Include `dlux/public/modal.html` once in the `scripts` block of the list page **and
+   of the item page**. It adds a native `<dialog>` with its close and loading labels
+   rendered in the visitor's language, and the deferred same-origin script
+   `dlux/public/js/public_modal.js`. The item page needs it for Back after a reload.
+   Include it in the project's public error pages too (such as 404) when an item's
+   address can answer with one.
 2. Mark each link that should open in the modal with `data-dlux-public-modal`. It
    stays a plain link, so it still works without JavaScript and for crawlers.
 3. Mark the item page's content with `data-dlux-public-modal-body`, and optionally its
@@ -220,6 +223,7 @@ under the same `script-src 'self'; style-src 'self'` policy.
     ...
   </article>
 {% endblock %}
+{% block scripts %}{% include "dlux/public/modal.html" %}{% endblock %}
 ```
 
 How it behaves:
@@ -232,33 +236,49 @@ How it behaves:
 - **Address bar:** opening pushes the item's URL, so the link can be shared and
   bookmarked. Back closes the modal, Forward reopens it, and a direct visit renders
   the full page. Marked links inside the modal open in the same modal, each as a new
-  history entry; closing goes back past all of them to the list.
+  history entry; closing goes back past all of them to the list. Back while an item is
+  loading closes the modal, or returns to the item before. A reload shows the
+  item's full page, and Back from there loads the list where the visitor left it. A `#section` link inside the
+  fragment scrolls the modal and adds no history entry; a marked link that ends in
+  `#section` opens the item at that section.
 - **Closing:** the close button, Escape, or a click on the backdrop. Focus returns to
-  the link that opened it.
+  the link that opened it. While it is open the page behind cannot be reached, and the
+  item's text can be scrolled with the keyboard.
 - **Fallback:** a modified click (new tab, new window), a link to another origin, a
-  failed request, a non-HTML answer or a page without the fragment all navigate
-  normally. Browsers without `<dialog>`, `fetch` or `DOMParser` get plain links.
-- **Fetched markup:** scripts, `<style>`, `<link>`, `<meta>`, `<base>`, inline
-  `style` attributes, event handlers and `javascript:` URLs are dropped before the
-  fragment is shown. Nothing in the fragment runs, so a fragment that needs its own
+  connection that breaks three times in a row, a non-HTML answer, an error page, a download (`Content-Disposition: attachment`), or a
+  page without the fragment or without the include all navigate normally. Leave a
+  download link inside an item unmarked, or give it the `download` attribute: a marked
+  one loads the open item again, and what was typed in its form is lost. Browsers without `<dialog>`, `fetch` or `DOMParser` get plain links.
+- **Fetched markup:** scripts, `<style>`, `<link>`, `<meta>`, `<base>`, `<noscript>`,
+  `<template>`, `<embed>`, SVG `<animate>` and `<set>`, a frame's `srcdoc`, inline `style`
+  attributes, event handlers and `javascript:` URLs are dropped before the fragment is
+  shown. Of an `<object>` only the content inside it stays, such as a download link. The
+  fragment is under the list page's policy. Nothing in the fragment runs, so a fragment that needs its own
   script is not a fit for the modal. The item page is served under the same policy,
   so it carries no inline style either: the browser parses fetched markup under the
   list page's policy and reports any `style=""` it meets, as it would on the item
   page itself.
+- **Ids:** an `id` in the fragment that the page behind also uses (a filter form with the
+  same field, for example) gets the prefix `dlux-public-modal-`, and the labels, `aria-*`
+  references, popover buttons, `url(#…)` values and `#` links in the fragment follow it.
+  The names of image maps, `<details>` and radio buttons outside a form get the prefix
+  too, because the browser groups them across the whole page. Other field names stay.
+- **Printing:** with the modal open, the item prints whole and without the list.
 - **Forms:** a form inside the modal submits as a full page, like any form on the
   item page; rate limits such as `public_form_limit` apply unchanged. Unmarked links
   navigate the whole page.
 - **Width:** **Public modal size** in the public page settings (`compact`,
   `standard` or `wide`). From 1200px the modal takes the staff dynamic modal's widths
   (800px, 1140px, up to 1480px); from 576px it is a centred sheet; on phones it fills
-  the screen.
+  the screen and the page behind is transparent.
 - **Look:** the public theme's tokens (`--body`, `--title`, `--hbody`, `--htitle`,
   `--primal`) and logical properties, so it follows the theme and mirrors in RTL.
 
 Each open is a GET to the item's view, so a project that rate-limits GETs counts it.
 Fetch Metadata sees a same-origin `cors`-mode request (`Sec-Fetch-Site: same-origin`,
 `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty`); a resource-isolation policy that
-admits only navigations must allow that for the item views.
+admits only navigations must allow that for the item views, and a list page with its
+own content policy must allow `connect-src 'self'`.
 
 Use logical CSS properties and framework classes so layout mirrors in RTL. In
 particular, do not position title actions, back links, or rails with physical
