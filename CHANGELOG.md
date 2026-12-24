@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **A Small Picture Cannot Keep The Server Busy (security)**: a specially made picture could take many seconds or gigabytes of memory while Pillow read it. A JPEG, PNG, GIF, WebP or ICO is now taken apart first (`dlux/utils/image_parts.py`) and Pillow gets only the parts that draw the picture; one with far more passes, parts, tiles or pixels than a picture needs is refused, and so is a TIFF whose tags ask for far more than its size. This covers the profile picture (`redraw_picture()`, and the form before Django opens the file), logos and other managed images (`validate_asset_upload()`) and images that become PDF pages (`dlux/files/types.py`). Pictures look and are stored as before.
+
 ## v1.19.3
 
 - **Stable 1.19.3**: Promote the published and accepted 1.19.3b1: one rule, `restrict_log_rows()`, decides which activity log rows a reader sees, on the log page and its year filter, the detail page, the record API, data search, record windows, the user details window, the report export and the Django admin; a log entry names its linked record only to people who may open it; record details leave out the reverse side of many-to-many and generic relations.

@@ -13,30 +13,33 @@ def sniff_pdf(data):
 
 
 def _open_image(data):
+    """``(image, parts)``, see `dlux.utils.images.open_picture`."""
     import warnings
 
     from PIL import Image
 
+    from dlux.utils.images import open_picture
+
     with warnings.catch_warnings():
         warnings.simplefilter('error', Image.DecompressionBombWarning)
-        image = Image.open(BytesIO(data))
-    if image.format not in IMAGE_FORMATS:
-        image.close()
-        raise ValueError('Unsupported image format.')
+        image, parts = open_picture(data, IMAGE_FORMATS)
     if image.width * image.height > MAX_IMAGE_PIXELS:
         image.close()
         raise ValueError('Image is too large.')
-    return image
+    return image, parts
 
 
 def sniff_image(data):
     from PIL import Image
 
+    from dlux.utils.images import READ_ERRORS
+
     try:
-        with _open_image(data) as image:
+        image, _parts = _open_image(data)
+        with image:
             image.verify()
         return True
-    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except (*READ_ERRORS, Image.DecompressionBombWarning):
         return False
 
 
@@ -49,11 +52,12 @@ def _frames(image):
     return [image.copy()]
 
 
-def _page_ready(frame):
+def _page_ready(frame, turn):
     """Upright, opaque and in a mode the PDF writer takes."""
-    from PIL import Image, ImageOps
+    from PIL import Image
 
-    frame = ImageOps.exif_transpose(frame)
+    if turn is not None:
+        frame = frame.transpose(turn)
     if frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info):
         rgba = frame.convert('RGBA')
         flat = Image.new('RGB', rgba.size, (255, 255, 255))
@@ -64,8 +68,13 @@ def _page_ready(frame):
     return frame.convert('RGB')
 
 
-def _dpi(image):
+def _dpi(image, parts):
+    from dlux.utils.image_parts import exif_facts
+
     dpi = image.info.get('dpi')
+    if dpi is None and image.format == 'JPEG' and parts.exif:
+        # A camera that gives no number means 72.
+        dpi = exif_facts(parts.exif)[1] or 72
     try:
         value = float(dpi[0] if isinstance(dpi, (tuple, list)) else dpi)
     except (TypeError, ValueError, IndexError):
@@ -77,13 +86,6 @@ def _dpi(image):
 # orientations (2, 4, 5, 7) cannot be expressed as /Rotate and are re-drawn losslessly.
 _JPEG_ROTATION = {1: 0, 3: 180, 6: 90, 8: 270}
 _COLOR_SPACES = {'1': ('/DeviceGray', 1), 'L': ('/DeviceGray', 8), 'RGB': ('/DeviceRGB', 8), 'CMYK': ('/DeviceCMYK', 8)}
-
-
-def _orientation(image):
-    try:
-        return image.getexif().get(0x0112, 1) or 1
-    except Exception:
-        return 1
 
 
 def _image_stream(width, height, mode, data, *, jpeg):
@@ -134,20 +136,25 @@ def image_to_pdf(data):
     from PIL import Image
     from pypdf import PdfWriter
 
+    from dlux.utils.image_parts import exif_facts
+    from dlux.utils.images import READ_ERRORS, picture_turn
+
     writer = PdfWriter()
     try:
-        with _open_image(data) as image:
-            dpi = _dpi(image)
-            orientation = _orientation(image)
-            if image.format == 'JPEG' and image.mode in ('L', 'RGB') and orientation in _JPEG_ROTATION:
+        image, parts = _open_image(data)
+        with image:
+            dpi = _dpi(image, parts)
+            turn = picture_turn(parts)
+            rotation = _JPEG_ROTATION.get(exif_facts(parts.exif)[0]) if turn is not None else 0
+            if image.format == 'JPEG' and image.mode in ('L', 'RGB') and rotation is not None:
                 stream = _image_stream(image.width, image.height, image.mode, data, jpeg=True)
-                _add_image_page(writer, stream, image.width, image.height, dpi, _JPEG_ROTATION[orientation])
+                _add_image_page(writer, stream, image.width, image.height, dpi, rotation)
             else:
                 for frame in _frames(image):
-                    page = _page_ready(frame)
+                    page = _page_ready(frame, turn)
                     stream = _image_stream(page.width, page.height, page.mode, page.tobytes(), jpeg=False)
                     _add_image_page(writer, stream, page.width, page.height, dpi)
-    except (OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+    except (*READ_ERRORS, Image.DecompressionBombWarning) as exc:
         raise ValueError('The image could not be read.') from exc
     output = BytesIO()
     writer.write(output)
