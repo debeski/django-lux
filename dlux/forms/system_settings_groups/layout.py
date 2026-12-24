@@ -237,6 +237,15 @@ class LayoutMixin:
             classes.append('d-none')
         return ' '.join(classes)
 
+    def _needs_switch(self, switch, css_class):
+        """What a ``Div`` needs to be greyed out while ``switch`` is off: `initSwitchDependents()` in setup/js/dom.js."""
+        on = bool(self.initial.get(switch, False))
+        return {
+            'css_class': f"{css_class} dlux-dependent-settings{'' if on else ' is-disabled'}",
+            'data_settings_needs_switch': switch,
+            'aria_disabled': 'false' if on else 'true',
+        }
+
     def _auth_number(self, field_name, group, switch, default):
         """A sign-in protection number, shown while its own switch is on."""
         shown = self.initial.get(switch, default)
@@ -993,14 +1002,15 @@ class LayoutMixin:
                         HTML(f"<div class='alert alert-info'>{s.get('backup_settings_update_notice', 'Inline updates and rollbacks always create and verify a full system backup before maintenance. An update is stopped if that backup fails.')}</div>"),
                         Row(
                             build_settings_toggle_field(self, 'backup_scheduled_enabled', css_class='col-12 col-lg-6'),
-                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), **self._needs_switch('backup_scheduled_enabled', 'col-12 col-lg-6')),
                             Div(Field('backup_retention_days', css_class='form-control'), css_class='col-12 col-lg-6'),
                             Div(Field('backup_max_backups_to_keep', css_class='form-control'), css_class='col-12 col-lg-6'),
                             css_class='g-3',
                         ),
                         Field('backup_auto_export_target', css_class='form-control font-monospace', dir='ltr'),
                         HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_incremental_title', 'Incremental Backups')}</h6>"),
-                        build_settings_toggle_field(self, 'backup_incremental_enabled', css_class='col-12'),
+                        # The two numbers below count for manual incremental backups too, so they stay open.
+                        Div(build_settings_toggle_field(self, 'backup_incremental_enabled'), **self._needs_switch('backup_scheduled_enabled', 'col-12')),
                         Row(
                             Div(Field('backup_full_every_days', css_class='form-control'), css_class='col-12 col-lg-6'),
                             Div(Field('backup_max_chain_length', css_class='form-control'), css_class='col-12 col-lg-6'),

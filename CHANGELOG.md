@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Backup Settings Say What They Need**: the interval and "Incremental scheduled backups" are greyed out while scheduled backups are off, and keep their values. The help texts of "New full backup every (days)" and "Increments per chain" give the allowed range, say that 0 is not accepted, and that whichever comes first starts a full backup. A layout greys a field by its switch with `_needs_switch()`.
+
 ## v1.19.4
 
 - **Stable 1.19.4**: Promote the published and accepted 1.19.4b1, four security fixes and one text: left-over files of removed documents stay private; an authenticator key counts at the sign-in only once it is confirmed; the change password form takes five wrong current passwords in 15 minutes; a small picture cannot keep the server busy, and ordinary scans become PDF pages faster; the backup codes warning shows no tags.

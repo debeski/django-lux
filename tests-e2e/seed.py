@@ -192,6 +192,10 @@ def every_option(s):
         'honeypot_enabled': False, 'registration_require_consent': True, 'terms_url': 'https://example.com/terms',
     }
     s.client_ip_config = {'mode': 'x_forwarded_for', 'trusted_proxy_hops': 3}
+    s.backup_config = {
+        **(s.backup_config or {}), 'scheduled_enabled': True, 'schedule_interval_hours': 12, 'incremental_enabled': True,
+        'full_every_days': 10, 'max_chain_length': 30,
+    }
     email = normalize_email_config({
         'enabled': True, 'transport': 'relay', 'secret_storage': 'encrypted_db', 'provider_preset': 'custom',
         'host': 'mail.example.com', 'port': 2525, 'use_tls': True, 'tls_verify': False, 'timeout': 45,

@@ -114,13 +114,15 @@ it runs inline in the web request, which suits small installs only.
 | `auto_retry_enabled` | `true` | Re-run a failed or stalled backup automatically. |
 | `max_attempts` | `3` | Attempts per backup, 1–10, counting the first. `1` disables retrying. |
 | `retry_delay_minutes` | `5` | Minutes to wait between attempts, 0–1440. |
-| `incremental_enabled` | `false` | Scheduled runs continue the open [chain](#incremental-chains) as increments. |
-| `full_every_days` | `7` | 1–365. A chain whose full backup is older than this is closed. |
-| `max_chain_length` | `24` | Increments per chain, 1–500, before the next backup is full. |
+| `incremental_enabled` | `false` | Scheduled runs continue their open [chain](#incremental-chains) as increments. Used only with `scheduled_enabled`. |
+| `full_every_days` | `7` | 1–365. A chain whose full backup is older than this is closed, for manual increments too. |
+| `max_chain_length` | `24` | Increments per chain, 1–500, before the next backup is full, for manual increments too. |
 | `use_celery` | `true` | Build backups and restores in the background on the task worker when one is running. Off runs them inline and disables automatic retries. The key keeps its stored name and needs no Celery. |
 | `exclude_models` | `[]` | Extra `app_label.model_name` keys, lower-cased, to leave out of every backup. |
 
-Numbers outside their range are clamped to it. The settings form rejects an invalid
+Numbers outside their range are clamped to it; the settings form refuses them, and an
+empty field takes the default. While scheduled backups are off, the page greys out the
+interval and the incremental switch and keeps their values. The form rejects an invalid
 `auto_export_target`. On any other path a value falls back to `dlux_backups` when it
 contains `.` or `..` segments, uses characters other than letters, digits, `.`, `_`,
 `-` and `/`, is longer than 180 characters, or names a public folder.

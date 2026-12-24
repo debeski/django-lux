@@ -309,6 +309,12 @@ them, so an admin can see what enabling the step will restore. A dimmed dependen
 also carries a `data-dlux-tooltip` naming the control that enables it
 (`setDependentFieldEnabled()` in `setup/js/dom.js`).
 
+For a field that needs one switch, build its `Div` as
+`Div(Field('<field>'), **self._needs_switch('<switch field>', '<css classes>'))`
+(`system_settings_groups/layout.py`). The server draws the first state and
+`initSwitchDependents()` in `setup/js/dom.js` follows the switch; no script of its own is
+needed.
+
 Variant switches (email transport, client-IP mode, login style) still hide their
 inapplicable fields — they are not on/off dependencies. The cross-step public page
 and public-registration flags are the deliberate exception: their fields are
