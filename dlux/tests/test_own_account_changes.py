@@ -1,5 +1,7 @@
 """Changing your own email or password, the generic editor, and what a new password ends."""
+import time
 from io import StringIO
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from dlux.tests.harness import setup_test_environment
@@ -9,6 +11,7 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -200,6 +203,72 @@ class GenericEditorTests(AccountCase):
         self.assertTrue(view._is_undeclared_account_surface(User, show_form=False))
         view.template_name = 'project/user.html'
         self.assertFalse(view._is_undeclared_account_surface(User, show_form=False))
+
+
+class OwnPasswordGuessTests(AccountCase):
+    """The change password form answers nothing about the current password before it was typed right."""
+
+    def post(self, old, new):
+        return self.client.post(reverse('user_profile'), {'old_password': old, 'new_password1': new, 'new_password2': new})
+
+    def errors(self, old, new):
+        return self.post(old, new).context['password_form'].errors.as_data()
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.person = self.user()
+        self.client.force_login(self.person)
+
+    def test_the_new_fields_do_not_confirm_a_guess(self):
+        for old in ('', 'not-it-123'):
+            with self.subTest(old=old):
+                self.assertEqual(list(self.errors(old, OLD)), ['old_password'])
+        self.assertEqual([e.code for e in self.errors(OLD, OLD)['new_password2']], ['password_unchanged'])
+
+    def test_wrong_passwords_are_counted_and_logged(self):
+        for _ in range(5):
+            self.assertEqual([e.code for e in self.errors('not-it-123', NEW)['old_password']], ['current_password_incorrect'])
+        self.assertEqual(ActivityLog.objects.filter(action='PERMISSION_DENIED', created_by=self.person).count(), 5)
+        self.assertEqual([e.code for e in self.errors(OLD, NEW)['old_password']], ['identity_too_many_tries'])
+        self.assertTrue(User.objects.get(pk=self.person.pk).check_password(OLD))
+        cache.clear()
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
+
+    def test_the_right_password_starts_the_count_again(self):
+        for _ in range(3):
+            for _ in range(4):
+                self.errors('not-it-123', NEW)
+            self.assertEqual(list(self.errors(OLD, OLD)), ['new_password2'])
+
+    def test_signing_in_with_the_password_starts_the_count_again(self):
+        for _ in range(6):
+            self.errors('not-it-123', NEW)
+        self.client.logout()
+        self.client.force_login(self.person)
+        self.assertEqual(list(self.errors(OLD, NEW)), ['old_password'])
+        self.client.logout()
+        self.client.post(reverse('login'), {'username': self.person.username, 'password': OLD})
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
+
+    def test_the_tries_last_as_long_in_every_cache(self):
+        from django.core.cache.backends.filebased import FileBasedCache
+        from dlux.auth import typed_password
+
+        with TemporaryDirectory() as folder, patch.multiple(
+                typed_password, cache=(files := FileBasedCache(folder, {})), caches={'default': files}):
+            for _ in range(6):
+                allowed = typed_password.may_try(self.person)
+            self.assertFalse(allowed)
+            with patch('time.time', return_value=time.time() + 800):
+                self.assertFalse(typed_password.may_try(self.person))
+
+    def test_one_person_does_not_use_up_the_tries_of_another(self):
+        for _ in range(6):
+            self.errors('not-it-123', NEW)
+        self.client.force_login(self.user('other_person'))
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
 
 
 class ProviderLinkTests(AccountCase):

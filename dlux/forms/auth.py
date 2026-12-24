@@ -46,6 +46,7 @@ class DluxPasswordMustChangeMixin:
     def clean(self):
         cleaned_data = super().clean()
         if 'old_password' in self.fields and 'old_password' not in self.cleaned_data:
+            # What follows would tell whether the new password is the current one.
             return cleaned_data
         password = self.cleaned_data.get('new_password2')
         user = getattr(self, 'user', None)

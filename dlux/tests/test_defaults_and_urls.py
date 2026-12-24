@@ -4226,7 +4226,7 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
 
         self.assertEqual(
             [call.kwargs['lang_code'] for call in mock_discover_routes.call_args_list],
-            ['ar', 'ar', 'en', 'ar'],
+            ['ar', 'ar', 'en', 'ar', 'ar'],
         )
         self.assertIn('dlux-sidebar-catalog-fallback-data', form.sidebar_builder_html)
         self.assertIn('Demo', form.sidebar_builder_html)

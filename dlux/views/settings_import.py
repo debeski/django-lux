@@ -27,6 +27,8 @@ from django.views.decorators.http import require_POST
 
 from ..forms.settings_password import password_question, settings_password_refusal
 from ..notifications import notify
+from ..system.constants import EMAIL_CONFIG_RESULT_FIELDS
+from ..system.normalizers import normalize_email_config
 from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
 from ..translations import get_current_language_code, get_strings
 from ..utils import (
@@ -69,6 +71,14 @@ def _current_settings(*, for_update=False):
     else:
         instance = SystemSettings.load()
     return instance, export_system_settings_payload(instance)
+
+
+def _with_email_result(payload, instance):
+    """The export plus this host's mail test result, which an export leaves out."""
+    config = normalize_email_config(instance.email_config)
+    settings = payload['settings']
+    result = {key: config[key] for key in EMAIL_CONFIG_RESULT_FIELDS}
+    return {**payload, 'settings': {**settings, 'email_config': {**settings['email_config'], **result}}}
 
 
 @login_required
@@ -192,7 +202,7 @@ def settings_import_apply_view(request):
         Snapshot.objects.create(
             created_by=request.user if request.user.is_authenticated else None,
             reason='config_import',
-            payload=current,
+            payload=_with_email_result(current, instance),
             applied_keys=sorted(chosen),
         )
         apply_system_settings_import(
@@ -221,6 +231,8 @@ def settings_import_revert_view(request):
     _require_superuser(request)
     strings = get_strings(get_current_language_code(request))
 
+    # The settings row before the snapshot, the order a re-lock of the secrets takes them in.
+    instance, _ = _current_settings(for_update=True)
     Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
     snapshot = Snapshot.objects.select_for_update().filter(reverted_at__isnull=True).order_by('-created_at').first()
     if snapshot is None:
@@ -230,14 +242,17 @@ def settings_import_revert_view(request):
             status=400,
         )
 
-    instance, _ = _current_settings(for_update=True)
-    if refusal := _password_refusal(request, instance, snapshot.payload, replace_groups=True):
+    refusal = _password_refusal(
+        request, instance, snapshot.payload,
+        replace_groups=True, drop_unknown_routes=False, keep_email_verification=True)
+    if refusal:
         return password_question(refusal)
 
     with transaction.atomic():
         apply_system_settings_import(
             instance, snapshot.payload,
             mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
+            drop_unknown_routes=False, keep_email_verification=True,
         )
         snapshot.reverted_at = timezone.now()
         snapshot.save(update_fields=['reverted_at'])

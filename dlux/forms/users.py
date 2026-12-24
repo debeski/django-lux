@@ -8,6 +8,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Field, Div, HTML, Row
 from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.apps import apps
 from ..system.constants import ADMIN_HOME_URL_PREFERENCE
 from ..translations import get_strings
@@ -874,10 +875,24 @@ class UserModalForm:
         return form
 
 
+class ProfilePictureField(forms.ImageField):
+    """Redraws a new photo before anything else opens it, so Django never reads the file as it came."""
+
+    def to_python(self, data):
+        upload = forms.FileField.to_python(self, data)
+        if not isinstance(upload, UploadedFile):
+            return super().to_python(data)
+        try:
+            redrawn = redraw_picture(upload, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
+        except PictureError as error:
+            raise ValidationError(self.error_messages['invalid_image'], code='invalid_image') from error
+        return super().to_python(redrawn)
+
+
 class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
-    profile_picture = forms.ImageField(required=False, label="Profile Picture")
+    profile_picture = ProfilePictureField(required=False, label="Profile Picture")
 
     handles_save = True  # Indicate to DynamicModalManagerView to call save(commit=True) directly
     refresh_parent = True # Force page reload on success
@@ -967,13 +982,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.helper.layout = Layout(*layout_blocks)
 
     def clean_profile_picture(self):
-        picture = self.cleaned_data.get('profile_picture')
-        if 'profile_picture' not in self.changed_data or not picture:
-            return picture
-        try:
-            return redraw_picture(picture, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
-        except PictureError:
-            raise ValidationError(self.fields['profile_picture'].error_messages['invalid_image'])
+        return self.cleaned_data.get('profile_picture')
 
     def save(self, commit=True):
         user = super().save(commit=False)

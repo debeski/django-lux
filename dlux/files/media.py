@@ -20,6 +20,9 @@ Decisions, in order:
 - any other file in a folder that holds registered document files, or one a
   document had before, is refused: a replaced original, a project's own history
   copy or an orphan has no document left to check;
+- the same goes for what a removed document left (`history.remember_removed`)
+  and for a folder document files are uploaded to (`upload_folder`), even when
+  none is there now, unless another record holds the file;
 - everything else needs a signed-in user.
 
 A name that a link takes out of ``MEDIA_ROOT`` is refused to everyone.
@@ -35,6 +38,9 @@ pattern matched one folder level per ``/`` (``publication/*.png``).
 
 import os
 import posixpath
+import re
+import uuid
+from functools import lru_cache
 from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
@@ -54,6 +60,10 @@ from dlux.system.media_folders import (  # noqa: F401  re-exported
 FORWARDED_URI = 'HTTP_X_FORWARDED_URI'
 #: Documents checked per registered field for one requested name.
 _DOCUMENT_CANDIDATES = 5
+
+#: Folder patterns for the ``strftime`` codes of an ``upload_to``; any other code matches one folder name.
+_DATE_PATTERNS = {'%Y': '[0-9]{4}', '%j': '[0-9]{3}', '%%': '%',
+                  **{f'%{code}': '[0-9]{2}' for code in 'ymdHMSUWV'}}
 
 
 def media_name(uri):
@@ -78,14 +88,15 @@ def media_name(uri):
     return name
 
 
-def _stored_under(model, field, folder):
+def _stored_under(model, field, folder, rows=None):
     """Rows whose ``field`` lies under ``folder`` (any depth), or every stored row for the root.
 
     Compared without regard to case. A document file and any case variant of its
     name share a folder, so a request whose folder holds none of a field's files
     needs no further lookups against that field.
     """
-    rows = model._base_manager.exclude(**{f'{field}__isnull': True}).exclude(**{field: ''})
+    rows = model._base_manager if rows is None else rows
+    rows = rows.exclude(**{f'{field}__isnull': True}).exclude(**{field: ''})
     return rows.filter(**{f'{field}__istartswith': f'{folder}/'}) if folder else rows
 
 
@@ -101,6 +112,89 @@ def _directly_in(rows, field, folder):
     ).exclude(dlux_media_rest__contains='/').exists()
 
 
+def _any_key(model):
+    """A stand-in key for "any record" of ``model``, and the pattern its written form becomes."""
+    from django.db.models import IntegerField, UUIDField
+
+    key = model._meta.pk
+    while key.remote_field:
+        key = key.target_field
+    if isinstance(key, UUIDField):
+        return uuid.UUID('d1e5a7b2-94c3-4f60-8a1b-c6d7e8f90123'), '(?:None|[0-9a-f-]{32,36})'
+    if isinstance(key, IntegerField):
+        return 987654321, '(?:None|[0-9]+)'
+    return 'dluxanyrecord', '[^/]+'
+
+
+@lru_cache(maxsize=None)
+def _upload_folder(model, field_name):
+    field = model._meta.get_field(field_name)
+    if not callable(field.upload_to):
+        folder = posixpath.dirname(posixpath.normpath(posixpath.join(str(field.upload_to), 'file.pdf')))
+        parts = re.split('(%[-_0^#]?[a-zA-Z%])', folder)
+        return re.compile(''.join(
+            _DATE_PATTERNS.get(part, '[^/]+') if position % 2 else re.escape(part) for position, part in enumerate(parts)
+        ), re.IGNORECASE)
+    key, key_pattern = _any_key(model)
+    # Not `model()`: a default may count, query or write.
+    record = model.from_db(
+        None, [item.attname for item in model._meta.concrete_fields],
+        [key if item.primary_key else None for item in model._meta.concrete_fields],
+    )
+    pattern = re.escape(posixpath.dirname(field.generate_filename(record, 'file.pdf')))
+    for written in (re.escape(str(key)), getattr(key, 'hex', None)):
+        if written:
+            pattern = pattern.replace(written, key_pattern)
+    return re.compile(pattern, re.IGNORECASE)
+
+
+def upload_folder(model, field_name):
+    """A pattern for the folder the field uploads to, whatever the date or the record, or None when unknown.
+
+    An ``upload_to`` function gets a record that is empty but for its key. One
+    that needs more than that has no folder that can be told in advance. A
+    failure is not remembered: the function may have met a passing error.
+    """
+    try:
+        return _upload_folder(model, field_name)
+    except Exception:  # noqa: BLE001 - project code, asked for something it was not written for
+        return None
+
+
+def _left_behind(name):
+    """Is ``name`` a file documents left, with no record that holds it any more?
+
+    Either a document that was removed for good had it, or it is in the folder
+    such a document's file is in or document files are uploaded to: a PDF's own
+    upload stays there when the document file is stored elsewhere.
+    """
+    from django.apps import apps
+    from django.db.models import FileField, Q
+
+    from dlux.models import FileVersion
+
+    from .history import REMOVED
+    from .specs import registered_document_files
+
+    folder = posixpath.dirname(name)
+    specs = registered_document_files()
+    patterns = (upload_folder(spec.model, spec.field_name) for spec in specs)
+    if not any(pattern is not None and pattern.fullmatch(folder) for pattern in patterns):
+        # The name itself for any file field, and everything beside a document file.
+        notes = _stored_under(FileVersion, 'active_name_before', folder, FileVersion._base_manager.filter(
+            field_name__startswith=REMOVED))
+        notes = notes.filter(
+            Q(field_name__in={f'{REMOVED}{spec.field_name}'[:64] for spec in specs}) | Q(active_name_before__iexact=name))
+        if not _directly_in(notes, 'active_name_before', folder):
+            return False
+    return not any(
+        model._base_manager.filter(**{field.name: name}).exists()
+        for model in apps.get_models()
+        if model._meta.managed and not model._meta.proxy and model is not FileVersion
+        for field in model._meta.local_concrete_fields if isinstance(field, FileField)
+    )
+
+
 def _earlier_document_file(name):
     """Does a history row name ``name``, as a document's earlier file or as a kept copy?
 
@@ -111,7 +205,11 @@ def _earlier_document_file(name):
 
     from dlux.models import FileVersion
 
-    return FileVersion._base_manager.filter(Q(active_name_before=name) | Q(archived_file=name)).exists()
+    from .history import REMOVED
+
+    return FileVersion._base_manager.filter(
+        Q(active_name_before=name) | Q(archived_file=name),
+    ).exclude(field_name__startswith=REMOVED).exists()
 
 
 def _attachment_decision(request, name):
@@ -194,7 +292,7 @@ def _document_decision(request, name):
     attachment = _attachment_decision(request, name)
     if attachment is not None:
         return attachment
-    return False if beside or _earlier_document_file(name) else None
+    return False if beside or _earlier_document_file(name) or _left_behind(name) else None
 
 
 def backup_folders():

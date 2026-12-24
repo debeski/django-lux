@@ -189,6 +189,8 @@ SCRIPT_KEYS = frozenset({
     'sidebar_no_available',
     'sidebar_no_icons_found',
     'sidebar_no_selected',
+    'sidebar_not_shown',
+    'sidebar_not_shown_help',
     'sidebar_remove_all',
     'sidebar_remove_entry',
     'sidebar_toggle_icon_locked_reason',

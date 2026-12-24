@@ -9,6 +9,8 @@ import hashlib
 import json
 import logging
 
+from .row_actions import build_default_actions
+
 logger = logging.getLogger('dlux')
 
 # Cache for issubclass checks to avoid repeated MRO lookups
@@ -298,100 +300,6 @@ def _clean_context_menu_actions(actions):
     while cleaned and cleaned[-1].get('type') == 'divider':
         cleaned.pop()
     return cleaned
-
-
-def _get_dlux_record_name(record):
-    if hasattr(record, 'get_full_name'):
-        value = record.get_full_name() or ''
-        if value:
-            return value
-    return str(record)
-
-
-def _get_dlux_model_name(table, model):
-    if getattr(table, 'model_name', None):
-        return table.model_name
-    if model is not None:
-        return model._meta.model_name
-    return ''
-
-
-def _build_default_dlux_actions(table, record):
-    model = getattr(getattr(table, '_meta', None), 'model', None)
-    if model is None or getattr(record, 'pk', None) is None:
-        return []
-
-    app_label = model._meta.app_label
-    model_name = model._meta.model_name
-    payload = {
-        'app': app_label,
-        'model': _get_dlux_model_name(table, model),
-        'id': record.pk,
-        'name': _get_dlux_record_name(record),
-    }
-    manager_url = getattr(table, 'dlux_modal_manager_url', '')
-    if manager_url:
-        from django.urls import reverse
-        payload['delete_url'] = reverse('modal_delete', args=[app_label, model._meta.object_name, record.pk])
-    section_action = bool(getattr(table, 'dlux_section_actions', False))
-
-    # A table drawn inside a stacked manager modal addresses its own surfaces, so
-    # a row opens the record in the modal it is already in rather than through the
-    # record-event fallback, which navigates the page behind it.
-    if manager_url:
-        view_action = {
-            'label': 'view_label',
-            'icon': 'bi bi-eye',
-            'type': 'event',
-            'event': 'dlux:dynamic_modal:open',
-            'data': {'url': f"{manager_url}?id={record.pk}&action=view", 'title': payload['name']},
-            'dblclick': True,
-        }
-        edit_action = {
-            'label': 'edit_label',
-            'icon': 'bi bi-pencil',
-            'type': 'event',
-            'event': 'dlux:dynamic_modal:open',
-            'data': {'url': f"{manager_url}?id={record.pk}", 'title': payload['name']},
-            'permissions': [f"{app_label}.change_{model_name}"],
-        }
-    else:
-        view_action = {
-            'label': 'view_label',
-            'icon': 'bi bi-eye',
-            'type': 'event',
-            'event': 'dlux:record:view',
-            'data': payload,
-            'dblclick': True,
-        }
-        edit_action = {
-            'label': 'edit_label',
-            'icon': 'bi bi-pencil',
-            'type': 'event',
-            'event': 'dlux:record:edit',
-            'data': payload,
-            'permissions': [f"{app_label}.change_{model_name}"],
-        }
-    if section_action:
-        edit_action['section_action'] = True
-    delete_action = {
-        'label': 'delete_label',
-        'icon': 'bi bi-trash',
-        'type': 'event',
-        'event': 'dlux:record:delete',
-        'data': payload,
-        'textClass': 'text-danger',
-        'permissions': [f"{app_label}.delete_{model_name}"],
-    }
-    if section_action:
-        delete_action['section_action'] = True
-
-    return [
-        view_action,
-        {'type': 'divider'},
-        edit_action,
-        delete_action,
-    ]
 
 
 def _build_dlux_row_actions_column():
@@ -851,7 +759,7 @@ def _patch_table_init():
                             if hasattr(table, 'get_dlux_base_actions'):
                                 base_actions = table.get_dlux_base_actions(record) or []
                             else:
-                                base_actions = _build_default_dlux_actions(table, record)
+                                base_actions = build_default_actions(table, record)
                             actions = base_actions
                             if hasattr(table, 'get_dlux_row_actions'):
                                 actions = table.get_dlux_row_actions(record, copy.deepcopy(base_actions))

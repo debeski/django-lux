@@ -8,27 +8,83 @@ stripped from the serialized output (:func:`_is_sensitive_api_field`).
 
 Read those three together before changing any one of them.
 """
+import logging
 from datetime import date, datetime
 
 from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.sessions.base_session import AbstractBaseSession
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
 from ..client_api import client_api
-from ..utils import user_has_model_permission
+from ..utils import (
+    can_manage_target_user,
+    get_user_scope,
+    is_global_staff,
+    is_scope_enabled,
+    restrict_log_rows,
+    restrict_user_rows,
+    user_can_view_user_directory,
+    user_has_model_permission,
+    user_has_section_view_permission,
+)
+from ..utils.activity_log import logs_field_values
+from ..utils.common import has_dlux_scope
 from ..utils.users import (  # noqa: F401  (re-exported by dlux.api)
     _has_scope_field,
     restrict_scoped_rows as _scope_filter_queryset,
     visible_rows as _visible_queryset,
 )
 
+logger = logging.getLogger(__name__)
+
 def _can_view_model(user, model):
     """Check if user has permission to view the model. Sessions are not read here."""
     if issubclass(model, AbstractBaseSession):
         return False
     return user_has_model_permission(user, model, "view")
+
+def _may_know_record(user, record):
+    model = type(record)
+    meta = model._meta
+    if getattr(user, "is_superuser", False):
+        return True
+    if getattr(model, "is_section", False):
+        return user_has_section_view_permission(user)
+    account = record if isinstance(record, get_user_model()) else None
+    if meta.label_lower == "dlux.profile":
+        account = record.user
+    if account is not None:
+        if account.pk == user.pk or (user_can_view_user_directory(user) and can_manage_target_user(user, account)):
+            return True
+        own_rows = restrict_user_rows(user, model, model._default_manager.filter(pk=record.pk))
+        return _can_view_model(user, model) and own_rows.exists()
+    if "view" not in meta.default_permissions and f"view_{meta.model_name}" not in dict(meta.permissions):
+        # No permission to ask for: the log's own row already names the record, unless its model keeps it out.
+        return logs_field_values(model)
+    return _can_view_model(user, model)
+
+def readable_record(user, record):
+    """`record` when a log entry may name it to `user`, else `None`.
+
+    `record` comes from its model's default manager, so a `ScopedModel` is already
+    limited to the reader's scope.
+    """
+    from ..access import apply_modal_queryset_filters
+
+    model = type(record)
+    try:
+        if not _may_know_record(user, record):
+            return None
+        rows = restrict_log_rows(user, model, model._default_manager.filter(pk=record.pk))
+        if is_scope_enabled() and has_dlux_scope(model) and not is_global_staff(user):
+            rows = rows.filter(scope=get_user_scope(user))
+        return record if apply_modal_queryset_filters(rows, user).exists() else None
+    except Exception:
+        logger.exception("Could not check whether a log entry may name its %s", model._meta.label)
+        return None
 
 def _is_sensitive_api_field(field_name):
     lowered = (field_name or "").lower()

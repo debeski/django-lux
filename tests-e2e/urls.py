@@ -219,7 +219,20 @@ def password_earlier(request):
     return HttpResponse('')
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), path('e2e/password-earlier/', password_earlier), *sample_routes, path('', include('dlux.urls'))]
+def record_manager(request):
+    """A stacked manager modal over an auto-built table."""
+    from django.contrib.contenttypes.models import ContentType
+    from dlux.views import DynamicModalManagerView
+    return DynamicModalManagerView.as_view(model=ContentType, manager=True)(request)
+
+
+urlpatterns = [
+    path('e2e-project-scripts/', project_scripts),
+    path('e2e/password-earlier/', password_earlier),
+    path('e2e-records/manage/', record_manager),
+    *sample_routes,
+    path('', include('dlux.urls')),
+]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

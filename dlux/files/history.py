@@ -9,12 +9,16 @@ them to everyone; the history views serve them after their checks.
 """
 
 import os
+import zlib
 from io import BytesIO
 
 from django.core.files.base import ContentFile
 
 from ..utils.common import get_instance_scope_id
-from .specs import get_document_file
+from .specs import file_field_names, get_document_file
+
+#: ``FileVersion.field_name`` prefix of the rows that name a removed document's files. No history view shows them.
+REMOVED = 'removed:'
 
 
 def _messages(key, default):
@@ -194,6 +198,39 @@ def record_upload(document, previous_name, *, field_name='pdf_file', user=None):
             version.active_name_after = saved
             version.save(update_fields=['active_name_after'])
     return version
+
+
+def _still_stored(file):
+    try:
+        return file.storage.exists(file.name)
+    except Exception:  # noqa: BLE001 - a storage that cannot answer must not stop the removal
+        return True
+
+
+def remember_removed(document):
+    """Before a document is removed for good, note the files it leaves in storage.
+
+    They stay on disk with no document left to check, so the media check reads
+    these rows to keep refusing them. ``archived_file`` stays empty: these rows
+    own no file, so backups and Reset data must not take the original for theirs.
+    """
+    from dlux.models import FileVersion
+
+    rows = []
+    for field_name in file_field_names(document.__class__):
+        file = getattr(document, field_name)
+        # The note of a document file also covers its folder, where an upload may be left without it.
+        if not file or not (get_document_file(document, field_name) or _still_stored(file)):
+            continue
+        rows.append(FileVersion(
+            content_type=_content_type(document), document_model=document.__class__.__name__,
+            # History needs a whole-number key; a document with another kind of key is noted without it.
+            object_id=document.pk if isinstance(document.pk, int) and document.pk > 0 else 0,
+            field_name=f'{REMOVED}{field_name}'[:64], version_number=zlib.crc32(file.name.encode()) & 0x7FFFFFFF,
+            action_type=FileVersion.ACTION_CLEAR, active_name_before=file.name[:500],
+        ))
+    # Not save(): it would fill in the acting user's scope and write log entries.
+    FileVersion._base_manager.bulk_create(rows, ignore_conflicts=True)
 
 
 def cascade_soft_delete(model, pks, deleted_at, deleted_by_id):

@@ -723,6 +723,7 @@ def verify_otp_view(request, intent='login'):
         if intent == 'enable_totp' or (intent == 'login' and method == 'totp'):
             totp_secret = get_profile_totp_secret(user.profile)
             if intent == 'login':
+                # A setup that was never finished leaves a key behind, which signs nobody in.
                 offered = user.profile.is_totp_2fa_enabled
             else:
                 # Beside another method only the key that setup_totp gave this session after its question.
@@ -744,6 +745,13 @@ def verify_otp_view(request, intent='login'):
                 pending_email = str(pending_data.get('email') or '').strip()
             is_valid, error_key = verify_otp_logic(user, code, intent=check_intent)
 
+        was_2fa_enabled = user.profile.is_2fa_enabled
+        if is_valid and intent == 'enable_totp':
+            # Only the key the code was checked against, not one another request stored meanwhile.
+            is_valid = set_profile_totp_state(
+                user.profile, enabled=True, only_if={'totp_secret': user.profile.totp_secret},
+            ) is not None
+
         if is_valid:
             if intent == 'login':
                 cache.delete(_twofa_user_key(user))
@@ -758,8 +766,6 @@ def verify_otp_view(request, intent='login'):
                     _issue_trusted_device(request, response, user)
                 _clear_pre_2fa_session_state(request)
                 return response
-
-            was_2fa_enabled = user.profile.is_2fa_enabled
 
             if intent == 'enable_email':
                 if pending_email:
@@ -776,7 +782,6 @@ def verify_otp_view(request, intent='login'):
             elif intent == 'enable_phone':
                 user.profile.is_phone_2fa_enabled = True
             elif intent == 'enable_totp':
-                set_profile_totp_state(user.profile, enabled=True)
                 request.session.pop(TOTP_SETUP_SESSION_KEY, None)
 
             if intent == 'enable_email' and hasattr(user.profile, 'email_verified_at'):
@@ -858,7 +863,7 @@ def setup_totp(request):
     # Always a new key: an unfinished setup may have shown the last one to somebody else.
     raw_secret = pyotp.random_base32()
     try:
-        set_profile_totp_state(profile, raw_secret=raw_secret)
+        stored = set_profile_totp_state(profile, raw_secret=raw_secret, only_if={'is_totp_2fa_enabled': False})
     except DatabaseError:
         logger.exception("Failed to save encrypted TOTP secret for user pk=%s", request.user.pk)
         return JsonResponse({
@@ -871,6 +876,9 @@ def setup_totp(request):
             'status': 'error',
             'message': get_strings().get('2fa_totp_prepare_failed'),
         }, status=500)
+    if stored is None:
+        # Another request confirmed its key in the meantime, and that one stays.
+        return JsonResponse({'status': 'error', 'message': get_strings().get('err_already_enabled')}, status=409)
     if beside_another:
         request.session[TOTP_SETUP_SESSION_KEY] = _totp_setup_mark(raw_secret)
 

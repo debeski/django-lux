@@ -260,14 +260,20 @@ drops it, and `dlux_include` does not bring it back. A ribbon button can still o
 `file` and `part` are told from what the view can answer with. Discovery follows the code
 a GET runs, through the view's own methods and the functions it calls, without calling
 any of it, and reads the templates it names: a page extends another template or holds
-`<html`. One sign of a page is enough for a `page`. These two stay in a menu that already
-has them, and `dlux_include` offers them anyway.
+`<html`. One sign of a page is enough for a `page`. No menu offers these two, and a saved
+or imported menu leaves them out. To have a download in the menu on purpose, set
+`dlux_include = True` on its view: it is then offered, and a saved entry shows.
 
 When that leaves a doubt (a bare `HttpResponse`, a template that is not found, drawing
 done by somebody else's code), the entry is a page marked `is_unsure`. The sidebar and
 Nav Bar builders list it behind **Show uncertain entries**, and it is never added to a
 sidebar by itself. Set `dlux_include = True` on the view to settle that it is a page, or
-`dlux_exclude = True` that it is not.
+`dlux_exclude = True` that it is not. A saved entry it is not sure about stays in the menu.
+
+A saved entry the sidebar leaves out stays in the settings, marked **Not shown** in the
+sidebar builder, until somebody removes it there. In a Nav Bar hierarchy it stays a step
+of the trail without a link. Importing a settings file drops such entries from the file's
+menus.
 
 Which profile accepts which action:
 

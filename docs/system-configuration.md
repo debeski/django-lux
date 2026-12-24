@@ -287,6 +287,16 @@ password](security-dsrp-1.md#when-the-current-password-is-asked-for) once in ten
 minutes, and so does switching **Forgot password?** on or off. What was typed into
 the step stays while the question is open.
 
+With provider settings from the environment, the test vouches for the provider the
+environment named at the time: host, port, encryption, user, certificate check and
+sender. After a change to one of them in `.secrets/.env`, the email service card
+on the Options page reads **Not checked** and the dependent settings lock until a new
+test passes; going back to the tested values brings the verification back, unless a
+test ran in between. When web cannot see the relay's variables, a change to them is
+not noticed. A changed password there is not noticed either: send a test after
+changing it. Re-locking the stored secrets with
+[`dlux_key`](deployment-configuration.md#the-deployment-key) does not count as a change.
+
 ### Ready to send
 
 Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone
@@ -352,8 +362,11 @@ locked until delivery is enabled and verified: saving the Email step is not enou
 a test email has to succeed. The tooltip of a locked control says whether email is
 off or only untested. A passed **Send test email** verifies the connection it ran
 over; saving any settings step keeps that, the Email step with the same password
-still in its box included, and only changing a connection field or the password asks
-for a new test. An imported settings file never carries verification. Locked controls
+still in its box included, and only changing a connection field, the password or the
+provider in the environment asks for a new test. An imported settings file never carries verification: importing the
+connection already in use keeps it, and importing another asks for a new test. Taking
+the import back restores the verification of the restored connection, unless a later
+test on it failed. Locked controls
 retain their saved values. At runtime the same features need working delivery: users
 are offered email 2FA on their profile only while Email 2FA is on and email can be
 sent, and enabling it is refused otherwise. Local debug backends are supported too; see

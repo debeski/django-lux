@@ -39,6 +39,7 @@ from ..utils import (
     is_staff,
     is_superuser,
     log_user_action,
+    restrict_log_rows,
     soft_delete_user,
     user_can_view_activity_log,
     user_can_view_user_report,
@@ -533,7 +534,7 @@ class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         if can_view_activity_logs:
             UserActivityLog = apps.get_model('dlux', 'ActivityLog')
             recent_logs = (
-                UserActivityLog._default_manager
+                restrict_log_rows(self.request.user, UserActivityLog, UserActivityLog._default_manager.all())
                 .filter(created_by=user)
                 .select_related('created_by__profile__scope')
                 .order_by('-created_at')[:10]
