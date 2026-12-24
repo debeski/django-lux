@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "version": "1.19.3",
+  "version": "1.19.4b1",
   "display": {
-    "summary": "The activity log shows the same entries everywhere it can be read, and record details no longer show an empty extra row.",
+    "summary": "Files of documents that were removed for good no longer open from their old address, and the backup codes warning reads as plain text.",
     "highlights": [
-      "Activity log: an entry opens only for people who also see it in the list.",
-      "Record details: no meaningless row for records of another kind that link to this one."
+      "Documents: a file left behind by a removed document, or by an earlier upload, no longer opens from its old address.",
+      "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.3"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4b1"
   },
   "requires": {
     "updater_schema": ">=1",
