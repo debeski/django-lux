@@ -87,7 +87,8 @@ def get_profile_totp_secret(profile):
     return decrypt_totp_secret(getattr(profile, 'totp_secret', ''))
 
 # Two-Factor Secrets - Function updates encrypted TOTP state on a profile.
-def set_profile_totp_state(profile, *, raw_secret=_UNSET, enabled=_UNSET):
+def set_profile_totp_state(profile, *, raw_secret=_UNSET, enabled=_UNSET, only_if=None):
+    """Returns the profile, or None when it no longer matches ``only_if`` and nothing was written."""
     if profile is None or not getattr(profile, 'pk', None):
         raise ValueError('Profile must be saved before updating TOTP state.')
 
@@ -99,7 +100,9 @@ def set_profile_totp_state(profile, *, raw_secret=_UNSET, enabled=_UNSET):
     if not updates:
         return profile
 
-    profile.__class__._default_manager.filter(pk=profile.pk).update(**updates)
+    changed = profile.__class__._default_manager.filter(pk=profile.pk, **(only_if or {})).update(**updates)
+    if only_if and not changed:
+        return None
     for field_name, value in updates.items():
         setattr(profile, field_name, value)
     return profile

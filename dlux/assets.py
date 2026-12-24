@@ -124,8 +124,10 @@ def validate_asset_upload(upload, kind):
     try:
         upload.seek(0)
         image, _parts = open_picture(upload.read())
-        metadata['width'], metadata['height'] = image.size
-        metadata['mime_type'] = Image.MIME.get(image.format, metadata['mime_type'] or 'application/octet-stream')
+        with image:
+            metadata['width'], metadata['height'] = image.size
+            metadata['mime_type'] = Image.MIME.get(image.format, metadata['mime_type'] or 'application/octet-stream')
+            image.verify()
     except PictureTooLargeError as exc:
         raise refused_picture(exc, get_strings()) from exc
     except READ_ERRORS as exc:

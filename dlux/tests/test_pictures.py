@@ -568,7 +568,8 @@ class CleanPictureTests(SimpleTestCase):
         plain = _saved(_image((80, 60)), 'JPEG')
         for label, notes, size in (
             ('a note', [note(3, 6)], (60, 80)), ('the first of two', [note(3, 6), note(3, 1)], (60, 80)),
-            ('the first of two says nothing', [note(3, 1), note(3, 6)], (80, 60)), ('a number of another kind', [note(4, 6)], (80, 60)),
+            ('the first of two says nothing', [note(3, 1), note(3, 6)], (80, 60)), ('a longer number', [note(4, 6)], (60, 80)),
+            ('a number of another kind', [note(9, 6)], (80, 60)),
         ):
             with self.subTest(label):
                 self.assertEqual(_cleaned(_with_segments(plain, *((0xE1, body) for body in notes)))[0].size, size)

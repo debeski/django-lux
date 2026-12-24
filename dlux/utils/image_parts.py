@@ -71,7 +71,7 @@ def without_screen_serial(profile):
 
 _EXIF_NAME = b'Exif\0\0'
 _ORIENTATION, _RESOLUTION, _RESOLUTION_UNIT = 0x0112, 0x011A, 0x0128
-_SHORT, _RATIONAL = 3, 5
+_SHORT, _LONG, _RATIONAL = 3, 4, 5
 
 
 def exif_facts(exif):
@@ -88,8 +88,9 @@ def exif_facts(exif):
         for index in range(struct.unpack_from(f'{order}H', exif, start)[0] if order else 0):
             at = start + 2 + 12 * index
             tag, kind = struct.unpack_from(f'{order}HH', exif, at)
-            if tag in (_ORIENTATION, _RESOLUTION_UNIT) and kind == _SHORT:
-                found.setdefault(tag, struct.unpack_from(f'{order}H', exif, at + 8)[0])
+            if tag in (_ORIENTATION, _RESOLUTION_UNIT) and kind in (_SHORT, _LONG):
+                number_as = 'H' if kind == _SHORT else 'I'
+                found.setdefault(tag, struct.unpack_from(f'{order}{number_as}', exif, at + 8)[0])
             elif tag == _RESOLUTION and kind == _RATIONAL:
                 number, by = struct.unpack_from(f'{order}II', exif, struct.unpack_from(f'{order}I', exif, at + 8)[0])
                 found.setdefault(tag, number / by if by else 0)
@@ -98,7 +99,7 @@ def exif_facts(exif):
     dots = found.get(_RESOLUTION)
     if dots and found.get(_RESOLUTION_UNIT) == 3:
         dots *= 2.54
-    return found.get(_ORIENTATION), dots or None
+    return found.get(_ORIENTATION), dots
 
 
 # Inside a scan, FF 00 is a data byte and FF D0 to FF D7 are restart marks.
@@ -234,8 +235,8 @@ def _png(data):
         raise BrokenPictureFile('Not a PNG file.')
     parts, position, exif, seen = [_PNG_SIGNATURE], 8, b'', set()
     while True:
-        if position == len(data):
-            data += _PNG_END  # only the end mark is missing
+        if b'IDAT' in seen and len(data) - position < len(_PNG_END):
+            data = data[:position] + _PNG_END  # only the end mark is cut off or missing
         size, kind = struct.unpack_from('>I4s', data, position)
         body = _slice(data, position + 8, size)
         if kind == b'IHDR' and (seen or size != 13):
@@ -384,6 +385,17 @@ def _icon_pixels(picture):
     return abs(width * height)
 
 
+def _packs_rows(header, picture):
+    """Is this a bitmap in run lengths? One code of it may ask for any number of empty rows."""
+    return header >= 40 and struct.unpack_from('<I', picture, 16)[0] in (1, 2)
+
+
+def check_bmp(data):
+    """Raise `BrokenPictureFile` for a BMP in run lengths, which hardly any program still writes."""
+    if _packs_rows(struct.unpack_from('<I', data, 14)[0], data[14:54]):
+        raise BrokenPictureFile('A bitmap in run lengths is not read.')
+
+
 def _ico(data):
     if data[:4] != ICO_SIGNATURE:
         raise BrokenPictureFile('Not an ICO file.')
@@ -398,6 +410,8 @@ def _ico(data):
         picture = _slice(data, start, size)
         if picture.startswith(_PNG_SIGNATURE):
             picture = _png(picture).drawn
+        elif _packs_rows(struct.unpack_from('<I', picture)[0], picture):
+            raise BrokenPictureFile('A bitmap in run lengths is not read.')
         if _icon_pixels(picture) > MAX_ICON_PIXELS:
             raise BrokenPictureFile('A picture of the icon is too large.')
         entries.append(entry[:8] + struct.pack('<II', len(picture), offset))
@@ -459,12 +473,47 @@ def begins_like_a_picture(head):
     return head.startswith(b'BM') and int.from_bytes(head[14:18], 'little') in _BMP_HEADERS
 
 
+# A phone's photo has some fifty. Each may hold a far larger picture than it states.
+MAX_AVIF_CELLS = 100
+
+
+def avif_without_exif(data):
+    """``data``, an AVIF, whose EXIF note no reader finds.
+
+    Pillow copies what each tag of the note points at, and all may point at the same
+    bytes. The way up of an AVIF is not in the note. Outside the picture data ``Exif``
+    is only the name of that item.
+    """
+    parts, position, cells = [], 0, 0
+    while position < len(data):
+        size, kind = struct.unpack_from('>I4s', data, position)
+        if size == 1:
+            size = struct.unpack_from('>Q', data, position + 8)[0]
+        elif size == 0:
+            size = len(data) - position
+        if size < 8:
+            raise BrokenPictureFile('A box of the AVIF has no size.')
+        box = data[position:position + size]
+        if kind != b'mdat':
+            cells += box.count(b'av01')
+            if cells > MAX_AVIF_CELLS:
+                raise BrokenPictureFile('The AVIF is made of too many pictures.')
+            box = box.replace(b'Exif', b'none')
+        parts.append(box)
+        position += size
+    return b''.join(parts)
+
+
 _TIFF_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4, 16: 8, 17: 8, 18: 8}
 _TIFF_GROUPS = frozenset((0x8769, 0x8825, 0xA005))  # EXIF, GPS and interoperability
 _TIFF_PIECES = frozenset((273, 324))  # where each strip and each tile starts
 _TIFF_SIDES = (256, 257, 322, 323)  # the picture's width and height, a tile's width and height
 _TIFF_NUMBERS = {1: 'B', 3: 'H', 4: 'I', 6: 'b', 8: 'h', 9: 'i', 16: 'Q', 17: 'q'}
+_TIFF_PIECE_BYTES = frozenset((279, 325))  # how many bytes each strip and each tile has
+_TIFF_BYTES = frozenset((1, 2, 6, 7))
+_TIFF_MOST = {5: 1000, 10: 1000}  # fractions, which Pillow turns into objects one by one
 MAX_TIFF_PIECES = 100_000
+MAX_TIFF_FILE_PIECES = 500_000  # of all pages together
 MAX_TIFF_TILE_PIXELS = 50_000_000
 
 
@@ -480,6 +529,7 @@ def check_tiff(data):
     count_as, entry_as, pointer_as = ('Q', 'HHQQ', 'Q') if large else ('H', 'HHII', 'I')
     count_size, entry_size = struct.calcsize(f'={count_as}'), struct.calcsize(f'={entry_as}')
     left, seen = 4 * len(data) + 1024 * 1024, set()
+    drawn, pieces = 2 * len(data) + 1024 * 1024, 0
     waiting = [struct.unpack_from(order + pointer_as, data, 8 if large else 4)[0]]
     while waiting:
         at = waiting.pop()
@@ -499,8 +549,21 @@ def check_tiff(data):
                 raise BrokenPictureFile('The tags of the TIFF share their data.')
             if tag in _TIFF_GROUPS:
                 waiting.append(value)
-            elif tag in _TIFF_PIECES and number > MAX_TIFF_PIECES:
-                raise BrokenPictureFile('The TIFF has too many strips or tiles.')
+            elif tag in _TIFF_PIECES:
+                pieces += number
+                if number > MAX_TIFF_PIECES or pieces > MAX_TIFF_FILE_PIECES:
+                    raise BrokenPictureFile('The TIFF has too many strips or tiles.')
+            elif kind not in _TIFF_BYTES and number > _TIFF_MOST.get(kind, MAX_TIFF_PIECES):
+                raise BrokenPictureFile('A tag of the TIFF has too many numbers.')
+            elif tag in _TIFF_PIECE_BYTES:
+                # Strips of all pages may name the same bytes, which are unpacked again for each.
+                numbers = f'{order}{number}{_TIFF_NUMBERS[kind]}'
+                inline = struct.calcsize(numbers) <= struct.calcsize(f'={pointer_as}')
+                sizes = struct.unpack_from(
+                    numbers, struct.pack(order + pointer_as, value) if inline else data, 0 if inline else value)
+                drawn -= sum(sizes)
+                if drawn < 0 or min(sizes, default=0) < 0:
+                    raise BrokenPictureFile('The strips or tiles of the TIFF share their data.')
             elif tag in _TIFF_SIDES:
                 if tag in sides:  # Pillow and its library may each read another one
                     raise BrokenPictureFile('The TIFF gives a side twice.')
