@@ -317,6 +317,7 @@ def normalize_email_config(value, *, redact_secret=False):
     normalized['verified'] = still_verified
     normalized['verified_at'] = str(config.get('verified_at') or '') if still_verified else ''
     normalized['verified_fingerprint'] = fingerprint if still_verified else ''
+    normalized['verified_environment'] = str(config.get('verified_environment') or '') if still_verified else ''
 
     if redact_secret:
         # Exports travel to other hosts, where neither the secret nor this host's
@@ -325,6 +326,7 @@ def normalize_email_config(value, *, redact_secret=False):
         normalized['verified'] = False
         normalized['verified_at'] = ''
         normalized['verified_fingerprint'] = ''
+        normalized['verified_environment'] = ''
     return normalized
 
 

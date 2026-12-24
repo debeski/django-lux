@@ -374,6 +374,10 @@ Autofill security contract:
 - `auth.User` and `dlux.Profile` rows are limited to the caller's manageable users
   (the user directory's tiers) and the caller's own row (`restrict_user_rows()`);
   global data search applies the same limit
+- `dlux.ActivityLog` rows are the ones the log page lists for the caller
+  (`restrict_log_rows()`); global data search, record windows and the user details
+  window apply the same limit, and an entry names its linked record only to a reader
+  who may open that record
 - every read then passes the scope filter and the project's row filters
   (`dlux.access.register_modal_queryset_filter()`), as the dynamic modal does, and
   global data search reads through the same set
@@ -955,7 +959,7 @@ Column layouts are described in [Table Columns](table-columns.md).
 | `dlux:record:edit` | Open or route into an edit flow |
 | `dlux:record:delete` | Trigger a delete flow |
 
-Common action keys:
+Common action keys (types and behaviour: [Row actions](ui-integration.md#row-actions)):
 
 - `label`
 - `icon`
@@ -963,6 +967,8 @@ Common action keys:
 - `type`
 - `event`
 - `data`
+- `confirm`
+- `target`
 - `dblclick`
 - `textClass`
 - `permission`
@@ -1061,6 +1067,8 @@ def complaint(request):
 | `can_manage_target_user(actor, target)` | Returns `True` if actor can manage target user, respecting superuser self-only rules, scope boundaries, and Central Staff restrictions |
 | `can_modify_target_user(actor, target)` | `can_manage_target_user` plus `not target_outranks_actor`: the gate for editing, resetting, deactivating or deleting another user |
 | `restrict_user_rows(actor, model, queryset)` | Limits a generic read of `auth.User` / `dlux.Profile` rows to the actor's manageable users plus itself; other models pass through |
+| `restrict_log_rows(actor, model, queryset)` | Limits a read of `dlux.ActivityLog` rows to what the log page lists for the actor: superusers' own actions for superusers only, the audit category as `can_view_audit_log()` says; other models pass through |
+| `can_view_audit_log(user)` | `True` for superusers and Global Staff: who sees the audit category of the activity log |
 | `target_outranks_actor(actor, target)` | `True` when the target holds a permission (direct or through groups, active or not) that the actor lacks, or is a superuser the actor is not |
 | `get_visible_group_presets(user)` | Preset Groups (auth.Group + GroupProfile) a user may see/assign: global + own-scope for scoped staff, all for superuser/Global Staff |
 | `can_manage_group_preset(actor, group)` | `True` if actor may CRUD/manage-membership on a preset (global presets are superuser/Global-Staff only; scoped staff manage own-scope presets) |

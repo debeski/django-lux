@@ -42,6 +42,8 @@ PURPOSES = (TOTP, EMAIL, WEATHER, SIGNIN, TASKS)
 #: Names read before ``DLUX_KEY`` existed, for two-factor secrets and the mail password.
 DEPRECATED_ENV_KEYS = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
 
+MAIL_PASSWORD = "mail password"
+
 _SEALED_FIELDS = {}
 
 
@@ -181,7 +183,7 @@ def _column_secrets(model, field, purpose, prefix="", cleared=None):
 
 def _settings_secrets(row):
     """The locked values inside the System Settings row; ``write`` changes ``row`` in memory."""
-    places = [(EMAIL, row.email_config, "encrypted_password", "mail password")]
+    places = [(EMAIL, row.email_config, "encrypted_password", MAIL_PASSWORD)]
     extra = row.extra_config if isinstance(row.extra_config, dict) else {}
     signin = extra.get("signin") if isinstance(extra.get("signin"), dict) else {}
     places += [
@@ -195,10 +197,11 @@ def _settings_secrets(row):
             yield label, purpose, token, lambda value, holder=holder, name=name: holder.__setitem__(name, value or "")
 
 
-def _walk(visit, models=None):
+def _walk(visit, models=None, before_save=None):
     """Call ``visit(label, purpose, token, write)`` for every stored secret, in one transaction.
 
-    ``models`` (lower-case labels) limits it to secrets stored on those models.
+    ``models`` (lower-case labels) limits it to secrets stored on those models;
+    ``before_save`` gets the System Settings row and may change it too.
     """
     from django.db import transaction
 
@@ -220,6 +223,8 @@ def _walk(visit, models=None):
             before = (repr(row.email_config), repr(row.extra_config))
             for item in list(_settings_secrets(row)):
                 visit(*item)
+            if before_save is not None:
+                before_save(row)
             if before != (repr(row.email_config), repr(row.extra_config)):
                 row.save(update_fields=["email_config", "extra_config"])
         for label, field, purpose, prefix, cleared in columns:
@@ -253,16 +258,55 @@ def _set_recorded_key(value):
     state.objects.filter(pk=1).update(sealing_key=value)
 
 
-def adopt_secrets(*, old_keys=(), models=None, clear=False):
+def _each_mail_config(row):
+    """The mail settings of ``row``, then of each import that can still be taken back."""
+    if isinstance(row.email_config, dict):
+        yield row.email_config
+    Snapshot = apps.get_model("dlux", "SystemSettingsSnapshot")
+    for snapshot in Snapshot.objects.select_for_update().filter(reverted_at__isnull=True):
+        stored = snapshot.payload.get("settings") if isinstance(snapshot.payload, dict) else None
+        config = stored.get("email_config") if isinstance(stored, dict) else None
+        if isinstance(config, dict):
+            before = dict(config)
+            yield config
+            if config != before:
+                snapshot.save(update_fields=["payload"])
+
+
+def _carry_mail_test(row, old, new):
+    """Keep the mail test result while the same password gets a new lock: the
+    connection it vouches for includes the locked password."""
+    from .system.normalizers import email_config_fingerprint, normalize_email_config
+
+    for config in _each_mail_config(row):
+        if normalize_email_config({**config, "encrypted_password": old})["verified"]:
+            moved = normalize_email_config({**config, "encrypted_password": new})
+            config["verified_fingerprint"] = email_config_fingerprint(moved)
+
+
+def _drop_mail_test(row):
+    from .system.constants import EMAIL_CONFIG_NO_RESULT
+
+    for config in _each_mail_config(row):
+        if config.get("verified"):
+            config.update(EMAIL_CONFIG_NO_RESULT)
+
+
+def adopt_secrets(*, old_keys=(), models=None, clear=False, keep_mail_test=None):
     """Lock stored secrets with the key this deployment writes with now, whatever locked them.
 
     For rows that came from elsewhere: a restored backup, or a database moved by
     hand. A value no key opens is named, and kept, or cleared when ``clear`` is
     set (a cleared two-factor secret also turns that user's app code off).
+    Another server's mail test says nothing about this one: ``keep_mail_test`` says
+    whether the data is this deployment's own, by default when no foreign key is
+    named and nothing is to be cleared.
     """
     from django.db import transaction
 
-    moved, unreadable = [], []
+    if keep_mail_test is None:
+        keep_mail_test = not (old_keys or clear)
+    moved, unreadable, mail_locks = [], [], []
 
     def visit(label, purpose, token, write):
         try:
@@ -272,11 +316,21 @@ def adopt_secrets(*, old_keys=(), models=None, clear=False):
             if clear:
                 write(None)
             return
-        write(seal(purpose, text))
+        locked = seal(purpose, text)
+        write(locked)
         moved.append(label)
+        if label == MAIL_PASSWORD:
+            mail_locks.append((token, locked))
+
+    def settle_mail_test(row):
+        if keep_mail_test:
+            for old, new in mail_locks:
+                _carry_mail_test(row, old, new)
+        else:
+            _drop_mail_test(row)
 
     with transaction.atomic():
-        _walk(visit, models)
+        _walk(visit, models, before_save=settle_mail_test)
     return {"moved": moved, "unreadable": unreadable}
 
 
@@ -293,7 +347,7 @@ def move_secrets(*, to_deployment_key, old_keys=(), leave_unreadable=False):
     with transaction.atomic():
         recorded, wanted = recorded_key(), fingerprint(deployment_key()) if to_deployment_key else ""
         _set_recorded_key(wanted)
-        result = adopt_secrets(old_keys=old_keys)
+        result = adopt_secrets(old_keys=old_keys, keep_mail_test=True)
         if result["unreadable"] and recorded not in ("", wanted) and not leave_unreadable:
             raise LeftBehind(result["unreadable"])
         return result

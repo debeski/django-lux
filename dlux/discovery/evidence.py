@@ -28,7 +28,7 @@ _TEMPLATE_SUFFIXES = ('.html', '.htm')
 
 class _Signs:
     def __init__(self):
-        self.renders = self.redirects = self.json = self.file = self.unread = False
+        self.renders = self.redirects = self.json = self.file = self.plain = self.unread = False
         self.templates = set()
 
 
@@ -68,6 +68,8 @@ def _note(value, signs):
             signs.file = True
         elif issubclass(value, SimpleTemplateResponse):
             signs.renders = True
+        elif value is HttpResponse:
+            signs.plain = True
         elif not issubclass(value, HttpResponse) and isinstance(value.__dict__.get('__call__'), types.FunctionType):
             return value.__dict__['__call__']
         return None
@@ -151,6 +153,8 @@ def _note_local_import(name, signs):
         signs.renders = True
     elif name in ('redirect', 'HttpResponseRedirect'):
         signs.redirects = True
+    elif name == 'HttpResponse':
+        signs.plain = True
     elif name == 'JsonResponse':
         signs.json = True
     elif name in ('FileResponse', 'StreamingHttpResponse'):
@@ -206,6 +210,9 @@ def what_opens(callback):
             return PART, True
         return PAGE, False
     if signs.unread:
+        return PAGE, False
+    # A whole page may be filled by hand (`HttpResponse(render_to_string(…))`) beside the data.
+    if signs.plain and any(_is_whole_page(name) is not False for name in signs.templates):
         return PAGE, False
     # Sends the visitor on to a page of its own.
     if signs.redirects and not (signs.json or signs.file):

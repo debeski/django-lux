@@ -209,9 +209,10 @@ def _scope_filtered_modal_queryset(model, user):
     of edit, view and delete route through, so it is the place a project needs
     to reach. It used to reach it by wrapping this function from outside.
     """
-    queryset = _scope_only_modal_queryset(model, user)
     from ..access import apply_modal_queryset_filters
+    from ..utils import restrict_log_rows
 
+    queryset = restrict_log_rows(user, model, _scope_only_modal_queryset(model, user))
     return apply_modal_queryset_filters(queryset, user)
 
 
@@ -1409,6 +1410,9 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             extra = instance.get_modal_context()
             if isinstance(extra, dict):
                 context.update(extra)
+            if isinstance(instance, apps.get_model('dlux', 'ActivityLog')) and context.get('related_object') is not None:
+                from ..api.introspection import readable_record
+                context['related_object'] = readable_record(request.user, context['related_object'])
         
         tpl = self.template_name
 
@@ -1423,6 +1427,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         # 6. Fallback to AutoDetail View if form/table are disabled and no template is provided
         if not show_form and not show_table and not tpl:
+            if instance is None:
+                return JsonResponse({'error': 'Record not found'}, status=404)
             from dlux.utils import _build_generic_detail_context
             context['auto_detail_fields'] = _build_generic_detail_context(instance, request)
             tpl = 'dlux/helpers/dynamic_modal_detail.html'

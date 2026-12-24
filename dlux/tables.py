@@ -8,6 +8,7 @@ from django.utils.html import format_html
 from django.utils.functional import lazy
 from django.utils.safestring import mark_safe
 
+from .row_actions import build_default_actions
 from .system.constants import DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS
 from .translations import current_strings
 from .utils import get_user_management_tier_state_for_user, translate_activity_log_model_name
@@ -103,57 +104,7 @@ class DluxTable(tables.Table):
         return ''
 
     def get_dlux_base_actions(self, record):
-        model = getattr(self._meta, 'model', None)
-        if model is None or getattr(record, 'pk', None) is None:
-            return []
-
-        app_label = model._meta.app_label
-        model_name = model._meta.model_name
-        section_action = bool(getattr(self, 'dlux_section_actions', False))
-        record_name = self.get_dlux_record_name(record)
-        payload = {
-            'app': app_label,
-            'model': self.get_dlux_model_name(),
-            'id': record.pk,
-            'name': record_name,
-        }
-        if getattr(self, 'dlux_modal_manager_url', ''):
-            payload['delete_url'] = reverse('modal_delete', args=[app_label, model._meta.object_name, record.pk])
-
-        edit_action = {
-            'label': 'edit_label',
-            'icon': 'bi bi-pencil',
-            'type': 'event',
-            'event': 'dlux:record:edit',
-            'data': payload,
-            'permissions': [f"{app_label}.change_{model_name}"],
-        }
-        delete_action = {
-            'label': 'delete_label',
-            'icon': 'bi bi-trash',
-            'type': 'event',
-            'event': 'dlux:record:delete',
-            'data': payload,
-            'textClass': 'text-danger',
-            'permissions': [f"{app_label}.delete_{model_name}"],
-        }
-        if section_action:
-            edit_action['section_action'] = True
-            delete_action['section_action'] = True
-
-        return [
-            {
-                'label': 'view_label',
-                'icon': 'bi bi-eye',
-                'type': 'event',
-                'event': 'dlux:record:view',
-                'data': payload,
-                'dblclick': True,
-            },
-            {'type': 'divider'},
-            edit_action,
-            delete_action,
-        ]
+        return build_default_actions(self, record)
 
     def get_dlux_row_actions(self, record, base_actions):
         return base_actions

@@ -1410,7 +1410,7 @@ class StaleRouteImportPruningTests(SimpleTestCase):
                     'id': 'mixed-group',
                     'items': [
                         {'kind': 'item', 'id': 'catalog:gone_too', 'url_name': 'catalog:gone_too'},
-                        {'kind': 'item', 'id': 'global_search', 'url_name': 'global_search'},
+                        {'kind': 'item', 'id': 'control_panel', 'url_name': 'control_panel'},
                     ],
                 },
             ],
@@ -1422,7 +1422,7 @@ class StaleRouteImportPruningTests(SimpleTestCase):
         )
         self.assertEqual(
             [item['id'] for item in sidebar['entries'][2]['items']],
-            ['global_search'],
+            ['control_panel'],
         )
         self.assertIsNone(sidebar['home_url_name'])
 

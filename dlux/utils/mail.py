@@ -2,6 +2,7 @@
 
 Split from the original ``dlux/utils.py`` (kept intact, inert).
 """
+import hashlib
 import json
 import logging
 import os
@@ -489,7 +490,58 @@ def email_features_unlocked():
         config = normalize_email_config(getattr(SystemSettings.load(), 'email_config', {}) or {})
     except Exception:
         return False
-    return bool(config.get('enabled') and config.get('verified'))
+    return bool(config.get('enabled')) and email_test_holds(config)
+
+
+def _provider_behind_relay(stored, effective):
+    """``effective``, or the relay's provider when ``EMAIL_*`` point at the internal relay."""
+    if effective.get('internal_relay'):
+        return effective_email_settings({**stored, 'transport': 'relay', 'secret_storage': 'env'})
+    return effective
+
+
+def email_environment_digest(config):
+    """A digest of the provider and sender the environment names, for a normalized config.
+
+    ``''`` when the provider is stored in the row, or when this process cannot see
+    the relay's settings. Passwords are left out: web never has the relay's.
+    """
+    if config.get('secret_storage') != 'env':
+        return ''
+    effective = _provider_behind_relay(config, effective_email_settings(config))
+    if not effective.get('visible'):
+        return ''
+    fields = [
+        str(effective.get('host') or '').strip().lower(), str(effective.get('port') or ''),
+        effective.get('encryption'), str(effective.get('username') or ''),
+        effective.get('tls_verify') is not False, str(effective.get('from_email') or ''),
+    ]
+    return hashlib.sha256(json.dumps(fields, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
+def email_test_holds(config):
+    """True when the last passed test email vouches for the connection a send uses now.
+
+    The row's fingerprint covers the stored settings; ``verified_environment``
+    covers a provider that comes from the environment. The mark itself stays, so
+    it counts again when the environment goes back.
+    """
+    if not config.get('verified'):
+        return False
+    tested = config.get('verified_environment')
+    return not tested or email_environment_digest(config) in ('', tested)
+
+
+def record_mail_environment():
+    """Note the provider for a mark from before ``verified_environment``; True when it did."""
+    row = apps.get_model('dlux', 'SystemSettings').objects.filter(pk=1).first()
+    config = normalize_email_config(row.email_config) if row else {}
+    digest = '' if config.get('verified_environment') or not config.get('verified') else email_environment_digest(config)
+    if not digest:
+        return False
+    row.email_config = {**config, 'verified_environment': digest}
+    row.save(update_fields=['email_config'])
+    return True
 
 
 def _relay_login_missing(stored, effective):
@@ -500,10 +552,9 @@ def _relay_login_missing(stored, effective):
     connection looks complete, but the provider refuses the mail. Some providers
     take mail without a login, and only a passed test email tells them apart.
     """
-    if stored.get('verified'):
+    if email_test_holds(stored):
         return False
-    if effective.get('internal_relay'):
-        effective = effective_email_settings({**stored, 'transport': 'relay', 'secret_storage': 'env'})
+    effective = _provider_behind_relay(stored, effective)
     if effective.get('source') != 'relay_env' or not effective.get('visible'):
         return False
     return not effective.get('username') or effective.get('password_set') is False

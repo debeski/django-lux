@@ -28,6 +28,24 @@ async function open(page, step, list) {
   await page.waitForTimeout(500);
 }
 
+test('a menu saved by 1.18 draws its pages, and the builder marks the rest', async () => {
+  const { ctx, page, errors } = await loggedInPage(browser);
+  try {
+    await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+    const drawn = await page.locator('a[href^="/samples/"]').evaluateAll(
+      (links) => [...new Set(links.map((link) => link.getAttribute('href')))].sort());
+    assert.deepEqual(drawn, ['/samples/page/', '/samples/unsure/']);
+    await open(page, 'sidebar', '[data-builder-selected-tree]');
+    const tree = page.locator(`${MODAL} [data-builder-selected-tree]`);
+    const marked = await tree.locator('.is-item:has([data-builder-not-shown])').evaluateAll(
+      (rows) => rows.map((row) => row.dataset.entryId));
+    assert.deepEqual(marked, ['sample_data', 'sample_move', 'sample_gone']);
+    await tree.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}menu-entries-not-shown.png` });
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
 for (const [step, list, toggle] of [
   ['sidebar', '[data-builder-available-list]', '[data-builder-unsure-toggle]'],
   ['navbar', '[data-navbar-route-list]', '[data-navbar-unsure-toggle]'],
@@ -36,6 +54,7 @@ for (const [step, list, toggle] of [
     const { ctx, page, errors } = await loggedInPage(browser);
     try {
       await open(page, step, list);
+      if (step === 'sidebar') await page.click(`${MODAL} [data-action-id="remove-all"], ${MODAL} button:has-text("Remove All")`);
       const offered = () => page.locator(`${MODAL} ${list}`).evaluate((node) => node.textContent.toLowerCase());
       let text = await offered();
       assert.match(text, /sample page/);

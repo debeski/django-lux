@@ -25,6 +25,7 @@ from ..system.constants import (
     ROUTE_ACTION_PAGE,
     ROUTE_ACTION_PART,
     ROUTE_ACTION_SUBMIT,
+    ROUTE_ACTIONS_LEFT_OUT,
     ROUTE_ACTIONS_WITHOUT_A_PAGE,
     ROUTE_ASYNC_TOKENS,
     ROUTE_EDIT_TOKENS,
@@ -331,10 +332,35 @@ def unlisted_route_names(profile=DISCOVERY_PROFILE_SIDEBAR):
 
     A menu saved before the view said so, or imported, still names them.
     """
-    return {
-        entry['url_name'] for entry in discover_routes()
-        if entry['action'] in ROUTE_ACTIONS_WITHOUT_A_PAGE or profile in entry['excluded_from']
+    return {entry['url_name'] for entry in discover_routes() if _is_unlisted(entry, profile)}
+
+
+def _is_unlisted(entry, profile):
+    return (
+        entry['action'] in ROUTE_ACTIONS_WITHOUT_A_PAGE
+        or profile in entry['excluded_from']
+        or (entry['action'] in ROUTE_ACTIONS_LEFT_OUT and profile not in entry['included_in'])
+    )
+
+
+def undrawn_route_names(sidebar_config, lang_code=None):
+    """The routes a saved sidebar names and does not draw, for the builder to mark.
+
+    Besides :func:`unlisted_route_names`, a route the project no longer has, or one
+    that needs arguments.
+    """
+    drawable = {
+        entry['url_name'] for entry in discover_routes(lang_code=lang_code)
+        if entry['url'] and not _is_unlisted(entry, DISCOVERY_PROFILE_SIDEBAR)
     }
+    names, waiting = set(), [sidebar_config if isinstance(sidebar_config, dict) else {}]
+    while waiting:
+        entry = waiting.pop()
+        children = entry.get('entries') or entry.get('items')
+        waiting += [child for child in children if isinstance(child, dict)] if isinstance(children, list) else []
+        if entry.get('kind', 'item') == 'item' and isinstance(entry.get('url_name'), str) and entry['url_name']:
+            names.add(entry['url_name'])
+    return names - drawable
 
 
 def known_route_names():
