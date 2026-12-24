@@ -2,7 +2,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -106,15 +106,16 @@ def validate_asset_upload(upload, kind):
         metadata['mime_type'] = 'application/vnd.microsoft.portable-executable'
         return metadata
 
+    from .utils.images import READ_ERRORS, open_picture
+
     try:
         upload.seek(0)
-        with Image.open(upload) as image:
-            image.verify()
-        upload.seek(0)
-        with Image.open(upload) as image:
+        image, _parts = open_picture(upload.read())
+        with image:
             metadata['width'], metadata['height'] = image.size
             metadata['mime_type'] = Image.MIME.get(image.format, metadata['mime_type'] or 'application/octet-stream')
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+            image.verify()
+    except READ_ERRORS as exc:
         upload.seek(0)
         raise ValidationError("The uploaded file is not a valid image.") from exc
     upload.seek(0)

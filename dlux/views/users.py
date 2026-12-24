@@ -38,6 +38,7 @@ from ..utils import (
     is_staff,
     is_superuser,
     log_user_action,
+    restrict_log_rows,
     soft_delete_user,
     user_can_view_activity_log,
     user_can_view_user_report,
@@ -114,10 +115,12 @@ class CustomLoginView(LoginView):
         """
         Intercept login. If 2FA enabled, redirect to OTP verification.
         """
+        from ..auth.identity_check import password_was_right
         from ..auth.login_throttle import clear_failed_logins
         clear_failed_logins(self.request, self.request.POST.get('username', ''))
         user = form.get_user()
-        
+        password_was_right(user)
+
         # Check if 2FA is enabled for this user's profile
         if hasattr(user, 'profile') and user.profile.is_2fa_enabled:
             from django.shortcuts import resolve_url
@@ -530,7 +533,7 @@ class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         if can_view_activity_logs:
             UserActivityLog = apps.get_model('dlux', 'ActivityLog')
             recent_logs = (
-                UserActivityLog._default_manager
+                restrict_log_rows(self.request.user, UserActivityLog, UserActivityLog._default_manager.all())
                 .filter(created_by=user)
                 .select_related('created_by__profile__scope')
                 .order_by('-created_at')[:10]

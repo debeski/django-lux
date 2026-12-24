@@ -168,6 +168,28 @@ class OtherKeyTests(RestoreCase):
         self.assertContains(page, "the mail password")
         self.assertContains(page, "app two-factor of 1 user(s)")
 
+    def test_the_other_servers_mail_test_never_counts_here(self):
+        from dlux.utils import email_features_unlocked
+        from dlux.views.options import _record_email_verification
+
+        with server(THERE, locked=True):
+            row = SystemSettings.objects.get(pk=1)
+            row.email_config = {**(row.email_config or {}), "enabled": True, "transport": "direct",
+                                "secret_storage": "encrypted_db", "host": "smtp.there.example", "port": 587,
+                                "encryption": "tls", "username": "", "from_email": "noreply@there.example"}
+            row.save()
+            _record_email_verification(True)
+            self.assertTrue(email_features_unlocked())
+            backup = SystemBackup.objects.create(requested_by_username="boss", encryption="none")
+            run_system_backup(backup.pk)
+            backup.refresh_from_db()
+        for options in ({"clear_secrets": True}, {"old_key": THERE["key"]}):
+            with self.subTest(options=list(options)):
+                row = self.restore(backup.file_path, **options)
+                self.assertEqual(row.status, "completed", row.error)
+                config = SystemSettings.objects.get(pk=1).email_config
+                self.assertEqual((config["host"], config["verified"]), ("smtp.there.example", False))
+
     def test_a_server_key_backup_cannot_be_opened_by_that_choice(self):
         row = self.restore(self.make(), clear_secrets=True)
         self.assertIn("another DJANGO_SECRET_KEY", row.error)

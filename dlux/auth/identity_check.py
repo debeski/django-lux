@@ -14,7 +14,7 @@ The codes themselves are sent and checked in ``views.twofa`` (``send_identity_co
 
 import time
 
-from django.core.cache import cache
+from django.core.cache import cache, caches
 
 SESSION_KEY = 'dlux_identity_confirmed'
 SIGNED_IN_KEY = 'dlux_signed_in'
@@ -33,7 +33,6 @@ def mark_signed_in(request, user):
     """Called at every sign-in (``dlux.signals``)."""
     if getattr(request, 'session', None) is not None:
         request.session[SIGNED_IN_KEY] = {'user': user.pk, 'at': time.time()}
-        password_was_right(user)
 
 
 def forget_sign_in(request):
@@ -68,16 +67,13 @@ def may_try_password(user):
     """Counts a try at the password of a signed-in account; ``False`` after too many wrong ones.
 
     Its own counter, not the sign-in's: somebody at an open browser must not lock the owner
-    out. ``password_was_right()`` starts it again.
+    out. ``password_was_right()`` starts it again, also when the password was typed at the
+    sign-in: the owner's way past somebody who uses the tries up. Tries sent at the same
+    moment count one by one only in a cache that adds in one step, as Redis does.
     """
-    key = f'{_TRIES_KEY}{user.pk}'
-    cache.add(key, 0, timeout=TRY_SECONDS)
-    try:
-        return cache.incr(key) <= PASSWORD_TRIES
-    except ValueError:
-        # It ended between the two calls.
-        cache.add(key, 1, timeout=TRY_SECONDS)
-        return True
+    from ..utils.ratelimit import _increment
+
+    return _increment(caches['default'], f'{_TRIES_KEY}{user.pk}', TRY_SECONDS) <= PASSWORD_TRIES
 
 
 def password_was_right(user):

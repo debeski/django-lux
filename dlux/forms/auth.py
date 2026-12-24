@@ -45,6 +45,9 @@ class DluxPasswordMustChangeMixin:
 
     def clean(self):
         cleaned_data = super().clean()
+        if 'old_password' in self.fields and 'old_password' not in self.cleaned_data:
+            # What follows would tell whether the new password is the current one.
+            return cleaned_data
         password = self.cleaned_data.get('new_password2')
         user = getattr(self, 'user', None)
         # hashers.check_password without a setter: a match here is an error,
@@ -189,6 +192,21 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
             layout_fields.append(build_settings_toggle_field(self, 'sign_out_other_sessions'))
         layout_fields.extend(self._provider_choice(s))
         self.helper.layout = Layout(*layout_fields)
+
+    def clean_old_password(self):
+        from dlux.auth.identity_check import may_try_password, password_was_right
+
+        if not may_try_password(self.user):
+            raise ValidationError(
+                get_strings().get(
+                    'identity_too_many_tries',
+                    'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again with your password.',
+                ),
+                code='too_many_tries',
+            )
+        old_password = super().clean_old_password()
+        password_was_right(self.user)
+        return old_password
 
     def _provider_choice(self, strings):
         """Offer to disconnect Google and Apple, only when one is connected.

@@ -90,23 +90,7 @@
 
         if (quickAction) {
             e.preventDefault();
-            // Execute the action
-            if (quickAction.url) {
-                openActionUrl(quickAction);
-            } else if (quickAction.action || quickAction.event) {
-                 // Dispatch event if it's an event-based action
-                 const eventName = quickAction.action || quickAction.event;
-                 const event = new CustomEvent(eventName, {
-                    bubbles: true,
-                    cancelable: true,
-                    detail: {
-                        originalTarget: target,
-                        action: quickAction,
-                        data: quickAction.data
-                    }
-                });
-                document.body.dispatchEvent(event);
-            }
+            executeAction(quickAction, target);
         }
     }
 
@@ -269,33 +253,33 @@
         hideMenu();
     }
 
-    // An explicit type wins. A form action carries its POST target in `url`, so
-    // reading `url` first sent it as a GET link (405 on POST-only views). Without
-    // a type, an action with a url navigates and one with an event dispatches it.
+    // A known type wins: a form action carries its POST target in `url`, so reading
+    // `url` first would open it as a GET link. Any other type, or none, falls back
+    // to what the action carries.
     function actionType(action) {
-        if (action.type) return action.type;
-        if (action.url) return 'url';
-        if (action.event) return 'event';
-        return '';
+        if (action.type === 'link') return 'url';
+        if (['form', 'url', 'event'].includes(action.type)) return action.type;
+        const fallback = action.url ? 'url' : (eventName(action) ? 'event' : '');
+        if (action.type && fallback) {
+            console.warn(`DluxContextMenu: unknown type "${action.type}" of action "${action.label}", used as "${fallback}"`);
+        }
+        return fallback;
+    }
+
+    function eventName(action) {
+        return action.event || action.action || '';
     }
 
     function executeAction(action, target) {
         const type = actionType(action);
-        // 1. Form Submission (POST)
-        if (type === 'form') {
-            if (!action.url) return;
-            if (action.confirm && !confirm(action.confirm)) return;
-            submitForm(action.url, action.data);
+        const runnable = type === 'event' ? eventName(action) : (type && action.url);
+        if (!runnable) {
+            console.warn(`DluxContextMenu: action "${action.label}" (type "${action.type || ''}") has nothing to run`);
+            return;
         }
-        // 2. URL Navigation
-        else if (type === 'url') {
-            if (action.confirm && !confirm(action.confirm)) return;
-            openActionUrl(action);
-        }
-        // 3. Event Dispatch (for custom JS handling)
-        else if (type === 'event') {
-            const eventName = action.event;
-            const event = new CustomEvent(eventName, {
+
+        if (type === 'event') {
+            target.dispatchEvent(new CustomEvent(eventName(action), {
                 bubbles: true,
                 cancelable: true,
                 detail: {
@@ -303,15 +287,13 @@
                     action: action,
                     data: action.data
                 }
-            });
-            target.dispatchEvent(event);
+            }));
+            return;
         }
-        // 4. Function Call (via name)
-        else if (type === 'function') {
-            // Need to parse function name "MyObj.func"
-            // This is unsafe if not careful, better use events.
-            // Skipping for now unless requested.
-        }
+
+        if (action.confirm && !confirm(action.confirm)) return;
+        if (type === 'form') submitForm(action.url, action.data);
+        else openActionUrl(action);
     }
 
     function shouldOpenInNewTab(action) {

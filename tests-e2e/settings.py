@@ -25,6 +25,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': str(BASE_DIR / 'state' / 'harness.sqlite3'),
+        # A page's requests write side by side; without this SQLite refuses one of them at once.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 30},
     },
 }
 

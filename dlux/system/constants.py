@@ -27,6 +27,8 @@ ROUTE_ACTION_PART = 'part'          # opens as JSON or a piece of a page (discov
 
 # Never a menu entry, in a saved menu either: the address shows an error or raw JSON.
 ROUTE_ACTIONS_WITHOUT_A_PAGE = frozenset({ROUTE_ACTION_SUBMIT, ROUTE_ACTION_DIALOG})
+# Left out of a saved menu too, unless the view's `dlux_include` asks for them.
+ROUTE_ACTIONS_LEFT_OUT = frozenset({ROUTE_ACTION_FILE, ROUTE_ACTION_PART})
 
 ROUTE_FORM_TOKENS = frozenset({'add', 'create'})
 ROUTE_EDIT_TOKENS = frozenset({'edit', 'update'})
@@ -654,6 +656,9 @@ EMAIL_CONFIG_VERIFIED_FIELDS = (
     'default_from_email',
     'encrypted_password',
 )
+# The outcome of that test, kept on this host only: exports leave it out.
+EMAIL_CONFIG_RESULT_FIELDS = ('verified', 'verified_at', 'verified_fingerprint', 'verified_environment')
+EMAIL_CONFIG_NO_RESULT = {'verified': False, 'verified_at': '', 'verified_fingerprint': '', 'verified_environment': ''}
 
 # Provider presets prefill host/port/TLS/SSL in the UI; 'custom' leaves the
 # entered values untouched. Stored on email_config so the picker survives reloads.

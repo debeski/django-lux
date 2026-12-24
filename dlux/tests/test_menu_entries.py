@@ -23,6 +23,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from dlux.discovery import (
     build_default_sidebar_config, build_sidebar_navigation, discover_routes, discover_routes_for, sanitize_navbar_config, sanitize_sidebar_config,
+    undrawn_route_names,
 )
 from dlux.discovery.callbacks import accepts_visit, declared_permissions, is_dialog, view_option
 from dlux.discovery.evidence import what_opens
@@ -115,6 +116,20 @@ def json_for(kind, request):
     return JsonResponse({'kind': kind})
 
 
+def page_or_counts(request):
+    from django.template.loader import render_to_string
+    if request.GET.get('counts'):
+        return JsonResponse({})
+    return HttpResponse(render_to_string(WHOLE))
+
+
+def piece_or_counts(request):
+    from django.template.loader import render_to_string
+    if request.GET.get('counts'):
+        return JsonResponse({})
+    return HttpResponse(render_to_string(PIECE))
+
+
 def drawn_elsewhere(request):
     return SimpleNamespace(render_page=lambda: None).render_page()
 
@@ -136,6 +151,8 @@ OPENS = {
     'script': (Script.as_view(), ('file', True)),
     'text': (lambda request: HttpResponse('who knows'), ('page', False)),
     'elsewhere': (drawn_elsewhere, ('page', False)),
+    'filled_by_hand': (page_or_counts, ('page', False)),
+    'piece_by_hand': (piece_or_counts, ('part', True)),
     'no_template': (TemplateView.as_view(template_name='not/there.html'), ('page', False)),
 }
 
@@ -168,6 +185,14 @@ class AsksPerRequest(PermissionRequiredMixin, Page):
 
 class ProjectDialog(DynamicModalManagerView):
     pass
+
+
+class KeptExport(Export):
+    dlux_include = True
+
+
+class KeptInSearch(Export):
+    dlux_include = ('search',)
 
 
 class Labelled(Page):
@@ -207,6 +232,9 @@ ROUTES = {
     # dialogs without "modal" in the name
     'note_manage': ProjectDialog.as_view(), 'tag_manage': login_required(DynamicModalManagerView.as_view()),
     'picker': dialog, 'not_a_dialog': ProjectDialog.as_view(),
+    # they open, and are no place to go to
+    'export': Export.as_view(), 'counts': login_required(lambda request: JsonResponse({})), 'piece': AnswersByHelper.as_view(),
+    'kept_export': KeptExport.as_view(), 'kept_in_search': KeptInSearch.as_view(),
     # what the class says
     'opted_out': OptedOut.as_view(), 'out_of_search': OutOfSearch.as_view(), 'legacy': LegacyOptOut.as_view(),
     'guarded': Guarded.as_view(), 'guarded_twice': GuardedTwice.as_view(), 'per_request': AsksPerRequest.as_view(),
@@ -218,6 +246,7 @@ for _view in ROUTES.values():
 PAGES = {'notes', 'move', 'signed_in', 'own_dispatch', 'read_only', 'safe', 'both', 'plain'}
 SUBMITS = {'rename', 'pin', 'merge', 'restore', 'unpin', 'send', 'sort'}
 DIALOGS = {'note_manage', 'tag_manage', 'picker'}
+LEFTOVERS = {'export', 'counts', 'piece'}
 urlpatterns = [path(f'app/{name}/', view, name=name) for name, view in ROUTES.items()]
 
 
@@ -324,6 +353,40 @@ class MenuTests(SimpleTestCase):
         self.assertEqual(self.shown(root, sidebar), ['notes', 'move'])
         cleaned = sanitize_sidebar_config(sidebar, drop_unknown_routes=True)
         self.assertEqual([entry['id'] for entry in cleaned['entries']], ['notes', 'move'])
+
+    def test_a_menu_saved_by_1_18_keeps_only_its_pages(self):
+        """1.18 judged by the name alone and saved every entry as a sure page."""
+        def entry(name):
+            return {
+                'kind': 'item', 'id': name, 'url_name': name, 'url': f'/app/{name}/', 'label': name.title(),
+                'icon': 'bi-link-45deg', 'permissions': [], 'permissions_explicit': False, 'group_key': 'notes',
+                'group_label': 'Notes', 'group_icon': 'bi-folder2-open', 'is_system': False, 'action': 'page',
+                'is_form_page': False, 'requires_args': False, 'path_template': f'/app/{name}/',
+                'excluded_from': [], 'included_in': [],
+            }
+
+        def folder(name, *items):
+            return {'kind': 'group', 'id': name, 'label': name, 'icon': '', 'items': [entry(item) for item in items]}
+
+        sidebar = {'enabled': True, 'home_url_name': None, 'entries': [
+            entry('own_dispatch'), entry('counts'),
+            folder('notes-group', 'notes', 'export', 'rename', 'plain', 'kept_export', 'kept_in_search'),
+            folder('tools-group', 'piece', 'picker'),
+        ]}
+        root = SimpleNamespace(pk=1, is_authenticated=True, is_staff=True, is_superuser=True)
+        with patch('dlux.utils.get_system_config', return_value={'sidebar': sidebar, 'default_language': 'en'}):
+            drawn = build_sidebar_navigation(lang_code='en', user=root)['entries']
+        kept = [('own_dispatch', []), ('notes-group', ['notes', 'plain', 'kept_export'])]
+        self.assertEqual([(item['id'], [child['id'] for child in item.get('items', [])]) for item in drawn], kept)
+        cleaned = sanitize_sidebar_config(sidebar, drop_unknown_routes=True)['entries']
+        self.assertEqual([(item['id'], [child['id'] for child in item.get('items', [])]) for item in cleaned], kept)
+        sidebar['entries'] += [entry('gone'), {'kind': 'item', 'id': 'link', 'url': 'https://example.com/'}]
+        self.assertEqual(
+            undrawn_route_names(sidebar), {'counts', 'export', 'rename', 'kept_in_search', 'piece', 'picker', 'gone'})
+
+    def test_no_menu_offers_a_download_or_data(self):
+        for profile in set(DISCOVERY_PROFILES) - {'ribbon_destination'}:
+            self.assertFalse(self.offered(profile) & LEFTOVERS, profile)
 
     def test_the_author_settles_a_doubt(self):
         view = ROUTES['plain']
