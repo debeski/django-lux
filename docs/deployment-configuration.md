@@ -367,6 +367,8 @@ above), and a rollback loses nothing:
 - While `DLUX_KEY` is missing or is not the one that locks the secrets, both commands
   stop and change nothing. `--leave-unreadable` goes on without the secrets that key
   locks; enter them again afterwards.
+- A verified mail server stays verified, since its password is the same. After `adopt`,
+  which takes over another server's database, mail always needs a new test email.
 - Backups are files and are not rewritten. One made before `relock` still needs the
   `SECRET_KEY` of that time, so take a new backup before changing that key. The restore
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
