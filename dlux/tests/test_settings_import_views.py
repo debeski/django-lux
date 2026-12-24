@@ -16,7 +16,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from dlux.models import SystemSettings, SystemSettingsSnapshot
-from dlux.system.normalizers import normalize_email_config
+from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
 from dlux.utils import export_system_settings_payload
 from dlux.views.options import _record_email_verification
 
@@ -272,6 +272,39 @@ class SettingsImportViewTests(TestCase):
         self.client.post(self.revert_url)
         self.assertEqual(SystemSettings.load().email_config['host'], 'mail.example.com')
         self.assertEqual(self._mail_mark(), (False, '', ''))
+
+    def test_a_failed_test_counts_after_the_server_was_changed(self):
+        def use(host):
+            row = SystemSettings.load()
+            row.email_config = normalize_email_config({**row.email_config, 'host': host})
+            row.save()
+
+        for values, key in (({'home_url': '/from-file/'}, 'home_url'),
+                            ({'email_config': {'host': 'other.example.com'}}, 'email_config:host')):
+            for result, mark_back in ((False, False), (None, True)):
+                with self.subTest(key=key, result=result):
+                    self._verified_mail()
+                    self._import(values, key)
+                    use('mail.example.com')
+                    if result is False:
+                        _record_email_verification(False)
+                    use('other.example.com')
+                    _record_email_verification(True)
+                    self.client.post(self.revert_url)
+                    self.assertEqual(SystemSettings.load().email_config['host'], 'mail.example.com')
+                    self.assertEqual(self._mail_mark()[0], mark_back)
+
+    def test_the_mark_of_the_retired_relay_preset_comes_back(self):
+        config = normalize_email_config({'enabled': True, 'transport': 'relay'})
+        config.update(port=1025, verified=True, verified_at='2026-08-05T10:00:00+00:00')
+        config['verified_fingerprint'] = email_config_fingerprint(config)
+        SystemSettings.objects.update(email_config=config)
+        cache.clear()
+        self.assertTrue(normalize_email_config(config)['verified'])
+        self._import({'email_config': {'transport': 'direct'}}, 'email_config:transport')
+        self.assertFalse(self._mail_mark()[0])
+        self.client.post(self.revert_url)
+        self.assertTrue(self._mail_mark()[0])
 
     def test_a_snapshot_without_a_mark_keeps_the_one_the_server_has(self):
         mark = self._verified_mail()
