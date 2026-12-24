@@ -67,6 +67,11 @@
     }
     window.addEventListener('resize', schedule);
     window.addEventListener('load', schedule);
+    // The name or the logo may have changed with an in-place refresh.
+    document.addEventListener('dlux:page-content-loaded', schedule);
+    document.addEventListener('load', (event) => {
+        if (event.target instanceof Element && event.target.matches('.titlebar__logo')) schedule();
+    }, true);
     // Web fonts can resolve after load and change text width — re-measure once ready.
     if (document.fonts && typeof document.fonts.ready === 'object') {
         document.fonts.ready.then(schedule).catch(function () {});

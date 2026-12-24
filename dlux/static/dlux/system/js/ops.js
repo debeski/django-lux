@@ -35,7 +35,7 @@
         return payload;
     }
 
-    function init(root) {
+    function init(root, scope) {
         const labels = root.dataset;
         const canManage = root.dataset.canManage === 'true';
         const statusEl = root.querySelector('[data-dlux-ops-status]');
@@ -213,7 +213,7 @@
 
         function schedulePoll(delay = 2000) {
             window.clearTimeout(pollTimer);
-            pollTimer = window.setTimeout(refresh, delay);
+            pollTimer = window.setTimeout(() => { if (!scope.signal.aborted) refresh(); }, delay);
         }
 
         async function run(operation, extra) {
@@ -247,7 +247,7 @@
     }
 
     function boot() {
-        document.querySelectorAll('[data-dlux-ops]').forEach(init);
+        window.DluxDom.component('[data-dlux-ops]', init);
     }
 
     if (document.readyState === 'loading') {

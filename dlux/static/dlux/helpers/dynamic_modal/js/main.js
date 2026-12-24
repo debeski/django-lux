@@ -570,7 +570,8 @@
 
     // Show a save on the page behind the modal: its tables of the saved model are
     // redrawn in place (tables/js/refresh.js), then `stay` runs. When the page has
-    // none, or shows more of the record than they do, it loads again instead.
+    // none, or shows more of the record than they do, it is shown anew: in place where
+    // base/js/inplace.js runs, with a page load otherwise.
     function showSaved(model, token, stay, beforeReload) {
         const redraw = model && window.DluxTables ? window.DluxTables.refresh(model) : Promise.resolve(false);
         redraw.then(redrawn => {
@@ -581,6 +582,12 @@
             }
             // Meanwhile the viewer opened something else in the modal: leave it be.
             if (!current && modalEl.classList.contains('show')) return;
+            // Closing the first setup of a profile records it as skipped.
+            if (current && !beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
+                modalEl.addEventListener('hidden.bs.modal', () => window.DluxInplace.refresh(), { once: true });
+                stay();
+                return;
+            }
             if (current && beforeReload) beforeReload();
             window.location.reload();
         });

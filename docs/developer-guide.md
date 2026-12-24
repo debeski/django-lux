@@ -517,18 +517,27 @@ under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
 ### In-place navigation (internal)
 
 `DLUX_INPLACE_NAVIGATION = True` lets DjangoLux switch between some of its own pages
-without a page load. It is a private trial, off by default: no page is in it yet, and
+without a page load: Options and Reports. It is a private trial, off by default, and
 neither the setting nor the names below are an interface for projects.
 
 - `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
   template and every template it extends are DjangoLux's own and the project adds no
-  `custom_head.html` or `custom_scripts.html`.
+  `custom_head.html` or `custom_scripts.html`. Options also needs a project without
+  [Options cards](ui-integration.md#options-page-cards) of its own.
 - `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
   pages. It fetches the page as it is and replaces `#mainContent` and the
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
+  After Back or Forward the place stays put while the page fills in, until the visitor
+  acts.
+  The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+- `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
+  instead of a page load on these pages. The system name, logo, icon and footer text
+  (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
+  `#mainContent`, the page loads.
 - Anything uncertain is a full load of the same address: a redirect, an error, inline
   script, a different version, language, user, menu or setting, an open window, or a
-  listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch.
+  listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
+  with the replaced elements in `detail.parts`.
 - A script on such a page starts with its markup and ends with it:
 
 ```js
@@ -541,8 +550,11 @@ window.DluxDom.component('[data-my-panel]', (element, scope) => {
 
 `scope.every()` and `scope.after()` stop, `scope.signal` aborts and the returned function
 runs once the element is gone from the document, whether a page, a modal or a region
-took it away. Work done at `DOMContentLoaded` is not repeated after a switch, so a page
-belongs in `READY_PAGES` only when none of its scripts depend on it.
+took it away. A shared script that prepares markup at `DOMContentLoaded` prepares
+`detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
+(open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
+`READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
+as after a load, and nothing left running after leaving it.
 
 ## The list page
 

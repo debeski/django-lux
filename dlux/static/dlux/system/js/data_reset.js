@@ -36,7 +36,8 @@
     function init() {
         var chip = document.querySelector('[data-data-reset-open]');
         var modalEl = document.querySelector('[data-data-reset-modal]');
-        if (!chip || !modalEl || !window.bootstrap) { return; }
+        if (!chip || !modalEl || !window.bootstrap || chip.dataset.dataResetBound === 'true') { return; }
+        chip.dataset.dataResetBound = 'true';
 
         var listEl = modalEl.querySelector('[data-data-reset-list]');
         var mediaEl = modalEl.querySelector('[data-data-reset-media]');
@@ -261,6 +262,7 @@
         if (selectNone) { selectNone.addEventListener('click', function () { checkboxes().forEach(function (cb) { cb.checked = false; }); refreshExecuteState(); }); }
     }
 
+    document.addEventListener('dlux:page-content-loaded', init);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

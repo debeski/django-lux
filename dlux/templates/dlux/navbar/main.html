@@ -7,7 +7,7 @@
      aria-label="{{ DLUX_STRINGS.navbar_aria_label }}">
     {{ navbar_hierarchy_crumbs|json_script:"dlux-navbar-hierarchy-data" }}
     {{ navbar_route_labels|json_script:"dlux-navbar-route-labels-data" }}
-    <ol class="dlux-navbar__trail" data-navbar-trail>
+    <ol class="dlux-navbar__trail" data-navbar-trail data-dlux-inplace-links>
         {% for crumb in navbar_crumbs %}
         <li class="dlux-navbar__crumb{% if forloop.last %} is-current{% endif %}" data-navbar-crumb>
             {% if crumb.clickable %}
