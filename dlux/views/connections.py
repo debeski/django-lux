@@ -12,6 +12,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
@@ -147,6 +148,12 @@ def remove_user_account_view(request, user_pk, pk):
 
 # --- confirming that it is you (an account without a password) ---------------
 
+def _next_page(address):
+    """The page that sent somebody here to confirm, if it is one of this site's; else ``''``."""
+    address = str(address or '')
+    return address if address.startswith('/') and url_has_allowed_host_and_scheme(address, allowed_hosts=None) else ''
+
+
 def _confirm_providers(user):
     mine = set(social.connected_accounts(user).values_list('provider', flat=True))
     return [name for name in social.available_providers() if name in mine]
@@ -155,9 +162,13 @@ def _confirm_providers(user):
 @login_required
 @never_cache
 def confirm_identity_view(request):
-    """For an account without a password: an emailed code, or a fresh Google or Apple sign-in."""
+    """For an account without a password: an emailed code, or a fresh Google or Apple sign-in.
+
+    ``?next=`` is the page to go on to; the profile without one.
+    """
+    next_page = _next_page(request.GET.get('next'))
     if identity_check.confirmation_state(request) != identity_check.NEEDED:
-        return redirect('user_profile')
+        return redirect(next_page or 'user_profile')
     context = _public_auth_context(request)
     strings, status = context['DLUX_STRINGS'], 200
     if request.method == 'POST':
@@ -169,13 +180,14 @@ def confirm_identity_view(request):
             identity_check.mark_confirmed(request)
             notify.success(strings.get('identity_confirmed'), request=request, action='identity_confirmed',
                            category='security', persist=False)
-            return redirect('user_profile')
+            return redirect(next_page or 'user_profile')
         else:
             context['code_error'], status = strings.get('email_code_invalid'), 400
     context.update(
         can_email_code=identity_check.can_email_code(request.user),
         confirm_email=request.user.email,
         confirm_providers=_confirm_providers(request.user),
+        next_page=next_page,
     )
     return _no_store(render(request, 'registration/confirm_identity.html', context, status=status))
 
@@ -188,7 +200,7 @@ def confirm_with_provider_view(request, provider):
         raise Http404
     if not social.start_allowed(request):
         return _error(request, provider, 'throttled', status=429)
-    url = social.begin(request, provider, purpose=social.CONFIRM)
+    url = social.begin(request, provider, next_url=_next_page(request.POST.get('next')), purpose=social.CONFIRM)
     context = _public_auth_context(request)
     context.update(status='redirect', provider=provider, provider_url=url)
     return _no_store(render(request, 'registration/social.html', context))

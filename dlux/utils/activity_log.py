@@ -430,6 +430,21 @@ def log_audit_event(request, event_key, action, *, instance=None, model_name=Non
     )
 
 
+# Activity Log - Function names the app that a logged change came from.
+def with_client_app(details):
+    """A copy of ``details`` for the log that also names the app the current request came from, if one did.
+
+    Only the log gets the copy: the same ``details`` feed notifications, where two
+    more keys would read as two more changed fields.
+    """
+    from ..middleware import get_current_request
+
+    client = getattr(get_current_request(), 'dlux_client', None)
+    if client is None:
+        return details
+    return {**(details or {}), 'via_app': client.app.name, 'via_app_sign_in': client.token.key_prefix}
+
+
 # Activity Log - Function creates normalized audit entries for user actions.
 def log_user_action(request, action, instance=None, model_name=None, details=None, number=None, object_id=None, model_key=None, category=None):
     """

@@ -106,6 +106,9 @@ class ActivityLog(ScopedModel):
         from django.utils.timezone import now
         from datetime import timedelta
 
+        from ..utils.activity_log import with_client_app
+
+        details = with_client_app(details)
         if user is not None and not getattr(user, 'is_authenticated', False):
             user = None
 

@@ -313,10 +313,11 @@ def _scope_allows_recipient(user, scope, obj=None):
 
 
 def _view_permission_for_object(obj):
+    """The permission that lets somebody hear about ``obj``, a record or its model."""
     meta = getattr(obj, '_meta', None)
     if meta is None:
         return ''
-    policy = getattr(obj.__class__, 'dlux_notify', None)
+    policy = getattr(obj if isinstance(obj, type) else obj.__class__, 'dlux_notify', None)
     if isinstance(policy, dict) and policy.get('view_permission'):
         return str(policy['view_permission']).strip()
     return f'{meta.app_label}.view_{meta.model_name}'
@@ -974,9 +975,37 @@ def notify_model_event(instance, action, *, details=None, activity_log=None, req
     )
 
 
+def _may_read_source(user, model_key):
+    """May ``user`` view the records that ``model_key`` names? No, if it names no model."""
+    try:
+        permission = _view_permission_for_object(apps.get_model(model_key))
+    except (LookupError, ValueError):
+        return False
+    return bool(permission) and user.has_perm(permission)
+
+
+def states_for_request(request):
+    """The notifications of the request's person, without those they dismissed.
+
+    An app signed in for the person (``request.dlux_client``) gets only what is about
+    records it may read itself, and what is about no record: security and system notices.
+    """
+    states = apps.get_model('dlux', 'DluxNotificationState').objects.select_related('notification').filter(
+        user=request.user, dismissed_at__isnull=True)
+    if not hasattr(request, 'dlux_client'):
+        return states
+    sources = states.exclude(notification__source_model_key='').order_by().values_list(
+        'notification__source_model_key', flat=True).distinct()
+    return states.exclude(
+        notification__source_model_key__in=[key for key in sources if not _may_read_source(request.user, key)])
+
+
 def serialize_notification_state(state, request=None):
     notification = state.notification
     metadata = notification.metadata or {}
+    if hasattr(request, 'dlux_client'):
+        # The old and new values of a change: an app reads the record instead.
+        metadata = {name: value for name, value in metadata.items() if name != 'details'}
     return {
         'id': notification.pk,
         'state_id': state.pk,
@@ -1022,12 +1051,8 @@ def get_notification_context(request, limit=None):
             'section_counts': {},
             'config': config,
         }
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
     now = timezone.now()
-    qs = DluxNotificationState.objects.select_related('notification').filter(
-        user=user,
-        dismissed_at__isnull=True,
-    ).filter(
+    qs = states_for_request(request).filter(
         Q(notification__expires_at__isnull=True) | Q(notification__expires_at__gt=now)
     ).order_by('-notification__created_at')
     unread_qs = qs.filter(read_at__isnull=True)
@@ -1064,9 +1089,11 @@ def get_notification_context(request, limit=None):
     }
 
 
-def mark_notification_read(user, notification_id):
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
-    state = DluxNotificationState.objects.select_related('notification').get(
+def mark_notification_read(user, notification_id, states=None):
+    """Mark one of the user's notifications as read; ``states`` narrows the choice (``states_for_request()``)."""
+    if states is None:
+        states = apps.get_model('dlux', 'DluxNotificationState').objects.select_related('notification')
+    state = states.get(
         notification_id=notification_id,
         user=user,
     )
@@ -1094,10 +1121,12 @@ def dismiss_notification(user, notification_id):
     return state
 
 
-def mark_all_notifications_read(user):
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
+def mark_all_notifications_read(user, states=None):
+    """Mark the user's notifications as read; ``states`` narrows them (``states_for_request()``)."""
+    if states is None:
+        states = apps.get_model('dlux', 'DluxNotificationState').objects
     now = timezone.now()
-    return DluxNotificationState.objects.filter(
+    return states.filter(
         user=user,
         read_at__isnull=True,
         dismissed_at__isnull=True,

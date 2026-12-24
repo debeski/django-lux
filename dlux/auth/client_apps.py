@@ -21,6 +21,7 @@ from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.base import SessionBase
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -29,6 +30,7 @@ from django.shortcuts import resolve_url
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.utils import timezone
 
+from ..client_api import client_access
 from .return_addresses import redirect_uri_allowed
 
 logger = logging.getLogger('dlux')
@@ -94,19 +96,37 @@ def read_sign_in_request(params):
     return SignInRequest(app, uri, challenge, access, state)
 
 
+def _still_the_same_account(user):
+    """Locks the account and compares it with ``user``, as this request read it.
+
+    A new password, a switched-off account and a promotion end every code of the person.
+    One of them saved while the person was approving waits for this lock, and then finds
+    the new code; saved before it, it shows here.
+    """
+    account = get_user_model()._base_manager.select_for_update().filter(pk=user.pk).first()
+    return account is not None and all(
+        getattr(account, name) == getattr(user, name) for name in ('password', 'is_active', 'is_staff', 'is_superuser'))
+
+
 def issue_code(user, asked):
-    """The person approved: a one-time code, good for five minutes."""
+    """The person approved: ``(ClientGrant, code)``, a one-time code good for five minutes.
+
+    Raises ``ClientRequestError`` if the account is not what it was when the request began.
+    """
     from ..models import ClientGrant
 
     now = timezone.now()
-    ClientGrant.objects.filter(expires_at__lt=now - timedelta(seconds=SPENT_CODE_SECONDS)).delete()
-    ClientGrant.objects.filter(user=user, app=asked.app, used_at=None).delete()
     code = secrets.token_urlsafe(32)
-    ClientGrant.objects.create(
-        app=asked.app, user=user, code_hash=digest(code), code_challenge=asked.code_challenge,
-        redirect_uri=asked.redirect_uri, access=asked.access, expires_at=now + timedelta(seconds=CODE_SECONDS),
-    )
-    return code
+    with transaction.atomic():
+        if not _still_the_same_account(user):
+            raise ClientRequestError('account_changed')
+        ClientGrant.objects.filter(expires_at__lt=now - timedelta(seconds=SPENT_CODE_SECONDS)).delete()
+        ClientGrant.objects.filter(user=user, app=asked.app, used_at=None).delete()
+        grant = ClientGrant.objects.create(
+            app=asked.app, user=user, code_hash=digest(code), code_challenge=asked.code_challenge,
+            redirect_uri=asked.redirect_uri, access=asked.access, expires_at=now + timedelta(seconds=CODE_SECONDS),
+        )
+    return grant, code
 
 
 def _proves(verifier, challenge):
@@ -190,6 +210,14 @@ def find_token(raw):
     return token
 
 
+def live_sign_ins():
+    """The sign-ins that still work, newest first."""
+    from ..models import ClientToken
+
+    return ClientToken.objects.select_related('app', 'user').filter(
+        expires_at__gt=timezone.now(), app__is_active=True, user__is_active=True)
+
+
 def end_sign_ins(*, user=None, app=None):
     """End every sign-in, and every code still waiting, of a person or an app."""
     from ..models import ClientGrant, ClientToken
@@ -270,6 +298,10 @@ def limited_user(user, app):
     def has_module_perms(app_label):
         return any(perm.split('.', 1)[0] == app_label for perm in allowed) and person.has_module_perms(app_label)
 
+    def refresh_from_db(*args, **kwargs):
+        type(user).refresh_from_db(user, *args, **kwargs)
+        user.is_superuser = False
+
     async def ahas_module_perms(app_label):
         return (any(perm.split('.', 1)[0] == app_label for perm in allowed)
                 and await person.ahas_module_perms(app_label))
@@ -283,6 +315,8 @@ def limited_user(user, app):
         return answer
 
     user.is_superuser = False
+    # arefresh_from_db() calls this one too.
+    user.refresh_from_db = refresh_from_db
     user.has_perm, user.has_perms, user.has_module_perms = has_perm, has_perms, has_module_perms
     user.ahas_perm, user.ahas_perms, user.ahas_module_perms = ahas_perm, ahas_perms, ahas_module_perms
     for name in ('get_all_permissions', 'get_user_permissions', 'get_group_permissions'):
@@ -366,7 +400,7 @@ def open_request(request):
     if _is_endpoint(request):
         return None
     try:
-        access = getattr(resolve(request.path_info, getattr(request, 'urlconf', None)).func, 'dlux_client_api', None)
+        access = client_access(resolve(request.path_info, getattr(request, 'urlconf', None)).func)
     except Resolver404:
         access = None
     token = find_token(raw)

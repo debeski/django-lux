@@ -292,6 +292,14 @@ class ConfirmTests(Base):
         self.assertIn(identity_check.SESSION_KEY, self.client_.session)
         self.assertEqual(self.client_.post(reverse('confirm_with_provider', args=['apple'])).status_code, 404)
 
+    def test_the_provider_leads_back_to_the_page_that_asked(self):
+        start, page = reverse('confirm_with_provider', args=['google']), '/accounts/apps/authorize/?client_id=x&state=1'
+        self.assertContains(self.client_.get(reverse('confirm_identity'), {'next': page}), 'name="next" value="/accounts/apps/authorize/?client_id=x&amp;state=1"')
+        for address, goes_to in ((page, page), ('https://evil.example/', reverse('user_profile'))):
+            with self.subTest(address):
+                self.client_.post(start, {'next': address})
+                self.assertRedirects(self.come_back(self.client_), goes_to, fetch_redirect_response=False)
+
     def test_it_never_opens_administration(self):
         admin = self.user('root', password=None, is_staff=True, is_superuser=True)
         link = self.link(self.user('eve'), 's2')

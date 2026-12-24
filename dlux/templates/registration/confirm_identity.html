@@ -29,6 +29,7 @@
 {% if confirm_providers %}
 <form method="post" class="dlux-public-auth-fields">
     {% csrf_token %}
+    {% if next_page %}<input type="hidden" name="next" value="{{ next_page }}">{% endif %}
     <div class="dlux-social-signin">
         {% if can_email_code %}<div class="dlux-social-signin__divider"><span>{{ DLUX_STRINGS.social_or|default:'or' }}</span></div>{% endif %}
         {% for name in confirm_providers %}
@@ -45,6 +46,10 @@
 <p class="small text-center">{{ DLUX_STRINGS.identity_confirm_unavailable }}</p>
 {% endif %}
 <div class="login-register-action mt-3">
+    {% if next_page %}
+    <a href="{{ next_page }}" class="login-register-link">{{ DLUX_STRINGS.btn_back|default:'Back' }}</a>
+    {% else %}
     <a href="{% url 'user_profile' %}" class="login-register-link">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
+    {% endif %}
 </div>
 {% endblock %}

@@ -9,8 +9,11 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **App Sign-in**: a phone or desktop app signs in through the site's own page in the browser and gets its own token (`dluxt_…`), the OAuth 2.0 authorization code grant with PKCE at `accounts/apps/authorize/`, `accounts/apps/token/` and `accounts/apps/revoke/`. New models `ClientApp`, `ClientToken` and `ClientGrant` (migration `0038_client_apps`, new tables only) in `dlux/models/client_apps.py`.
-- **Tokens On Marked Views Only**: `DluxMiddleware` accepts a token on views marked with the new `dlux.client_api.client_api` decorator: `/sys/api/account/` (new), the autofill readers and the notification routes. `request.user` then holds only the permissions that both the person and the app have, is never a superuser and cannot be saved; every refusal is JSON.
-- **What Ends A Sign-in**: signing out, its end date, a new password, and switching off the account or the app. Each new one is told to the person; the audit events `APP_APPROVE` and `APP_SIGN_OUT` have their own switch in the log settings (`client_app_change`).
+- **Tokens On Marked Views Only**: `DluxMiddleware` accepts a token on views marked with the new `dlux.client_api.client_api` decorator: `/sys/api/account/` (new), the autofill readers and the notification routes. `request.user` then holds only the permissions that both the person and the app have, is never a superuser and cannot be saved; every refusal is JSON. An app hears only about records it may view, and cannot dismiss notifications or mark a security notice as read. What it changes is logged with its name (`via_app`).
+- **What Ends A Sign-in**: signing out, its end date, a new password, becoming staff or a superuser, and switching off the account or the app. "Prevent multiple active sessions" does not end app sign-ins, and its help text says so. Each new one is told to the person; the audit events `APP_APPROVE` and `APP_SIGN_OUT` have their own switch in the log settings (`client_app_change`).
+- **Allowing An App Asks Who You Are**: unless the person signed in to that browser session within the last ten minutes, the approval page asks for the password and, with two-factor on, a code; an account without a password confirms on `accounts/confirm/`, which takes `?next=` now and returns to the approval.
+- **An App Given More Is Told**: permissions added to an app work for its existing sign-ins at once, and everybody signed in to it gets a notice that names them (`dlux.tasks.tell_app_permissions`).
+- **Account Notices Across Scopes**: a notice about somebody's account (`tell_account`) reaches them in the site when an administrator of another scope made the change; it went by email only.
 
 ## v1.19.1
 

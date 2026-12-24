@@ -5,43 +5,50 @@ Rules in ``docs/client-apps.md``, mechanism in ``dlux.auth.client_apps``.
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from ..auth import client_apps
+from ..auth import client_apps, identity_check
 from ..auth.account_notices import tell_account
+from ..auth.app_permissions import permissions_in_words
 from ..auth.return_addresses import return_url
 from ..client_api import client_api
+from ..forms.connections import ConnectedAccountForm
 from ..utils import log_audit_event
 from ..utils.ratelimit import count_public_form_post
 from .registration import _public_auth_context
 from .social import _no_store
+from .twofa import check_identity_code
 
 
 def _permission_labels(user, app, strings):
-    """What the app was given and this person has, in words, one line per kind of record."""
-    person_has = {
-        perm for perm in app.permissions.select_related('content_type').order_by('content_type__app_label', 'codename')
-        if user.has_perm(f'{perm.content_type.app_label}.{perm.codename}')
-    }
-    lines = {}
-    order = ('view', 'add', 'change', 'delete')
-    for perm in sorted(person_has, key=lambda item: (
-        item.content_type.app_label, item.content_type.model,
-        order.index(item.codename.partition('_')[0]) if item.codename.partition('_')[0] in order else len(order),
-    )):
-        action, _, model_name = perm.codename.partition('_')
-        if action in order and model_name == perm.content_type.model:
-            model = perm.content_type.model_class()
-            fallback = str(model._meta.verbose_name_plural) if model else model_name
-            label = strings.get(f'model_{model_name}') or fallback
-            lines.setdefault(label, []).append(strings.get(f'client_can_{action}') or action)
-        else:
-            lines.setdefault(strings.get(f'perm_{perm.codename}') or perm.name, [])
-    return [{'label': label, 'actions': actions} for label, actions in lines.items()]
+    """What the app was given and this person has, in words; and does the list hold more than that?"""
+    listed = list(app.permissions.select_related('content_type'))
+    mine = [perm for perm in listed if user.has_perm(f'{perm.content_type.app_label}.{perm.codename}')]
+    return permissions_in_words(mine, strings), len(mine) < len(listed)
+
+
+def _identity_question(request):
+    """Who is at the browser? An open session is not enough to let an app in for months.
+
+    ``(form, elsewhere)``: the form that asks for the password and the second factor, or
+    ``None``; ``elsewhere`` when an account without a password confirms on its own page first.
+    """
+    if identity_check.just_signed_in(request):
+        return None, False
+    if identity_check.confirmation_state(request) == identity_check.NEEDED:
+        return None, True
+    asked = request.POST if request.POST.get('decision') == 'allow' else None
+    form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code)
+    for name, field in form.fields.items():
+        wrong = asked is not None and form.errors.get(name)
+        field.widget.attrs['class'] = f"login-input{' is-invalid' if wrong else ''}"
+    return form, False
 
 
 def _page(request, status, *, http_status=200, **values):
@@ -69,19 +76,29 @@ def client_authorize_view(request):
         if error.return_uri:
             back = return_url(error.return_uri, error=error.code, state=error.state)
         return _page(request, 'error', http_status=400, error_code=error.code, return_url=back)
-    if request.method == 'GET':
-        strings = _public_auth_context(request)['DLUX_STRINGS']
-        return _page(
-            request, 'ask', app=asked.app, can_write=asked.access == client_apps.WRITE,
-            permissions=_permission_labels(request.user, asked.app, strings),
-            token_days=asked.app.token_days, here=request.get_full_path(),
-        )
-    if request.POST.get('decision') != 'allow':
+    if request.method == 'POST' and request.POST.get('decision') != 'allow':
         back = return_url(asked.redirect_uri, error='access_denied', state=asked.state)
         return _page(request, 'denied', app=asked.app, return_url=back)
-    code = client_apps.issue_code(request.user, asked)
-    log_audit_event(request, 'client_app_change', 'APP_APPROVE', instance=request.user,
-                    model_name='app signin', details={'app': asked.app.name, 'access': asked.access})
+    form, elsewhere = _identity_question(request)
+    allowed = request.method == 'POST' and not elsewhere and (form is None or form.is_valid())
+    if not allowed:
+        strings = _public_auth_context(request)['DLUX_STRINGS']
+        permissions, more_later = _permission_labels(request.user, asked.app, strings)
+        here = request.get_full_path()
+        return _page(
+            request, 'ask', http_status=400 if request.method == 'POST' else 200,
+            app=asked.app, can_write=asked.access == client_apps.WRITE, permissions=permissions,
+            more_later=more_later, token_days=asked.app.token_days, here=here, form=form,
+            confirm_url=f"{reverse('confirm_identity')}?{urlencode({'next': here})}" if elsewhere else '',
+        )
+    try:
+        grant, code = client_apps.issue_code(request.user, asked)
+    except client_apps.ClientRequestError:
+        # The account changed under this request: whoever is still signed in is asked again.
+        return redirect(request.get_full_path())
+    log_audit_event(request, 'client_app_change', 'APP_APPROVE', instance=request.user, model_name='app signin',
+                    # The number keeps two approvals apart in the log.
+                    details={'app': asked.app.name, 'access': asked.access, 'approval': grant.pk})
     return _page(request, 'allowed', app=asked.app,
                  return_url=return_url(asked.redirect_uri, code=code, state=asked.state))
 
@@ -120,10 +137,10 @@ def client_revoke_view(request):
     """An app signs out: its own token ends. The answer never says whether there was one."""
     token = client_apps.find_token(str(request.POST.get('token') or ''))
     if token is not None:
-        user, name = token.user, token.app.name
+        user, details = token.user, {'app': token.app.name, 'sign_in': token.key_prefix}
         token.delete()
-        log_audit_event(None, 'client_app_change', 'APP_SIGN_OUT', instance=user,
-                        model_name='app signin', details={'app': name})
+        log_audit_event(request, 'client_app_change', 'APP_SIGN_OUT', instance=user,
+                        model_name='app signin', details=details)
     return JsonResponse({})
 
 

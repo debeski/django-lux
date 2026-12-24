@@ -12,6 +12,10 @@ included) and allows the app, and the app gets a token of its own.
 - **Never more than the app was given.** Each app has a list of permissions. A
   permission counts only when both the person and the app have it. An app starts with
   none.
+- **What the list says now.** A permission added to an app later works for the sign-ins
+  it already has, at once, and so does one the person is given later, if the app's list
+  has it. Everybody signed in to the app is told, in the site and by email, what was
+  added to its list. A permission taken away stops at the next request.
 - **Never as a superuser.** For an app, a superuser is an ordinary user with the
   permissions on the app's list. Rows of every scope need `dlux.manage_scopes` there.
 - **Only on views marked for apps.** Pages, the admin panel, System Settings, password
@@ -76,7 +80,10 @@ libraries work.
    `code_challenge` is the base64url SHA-256 of the verifier; only `S256` is
    accepted. `scope` is `read` (the default) or `write`.
 2. The person signs in if needed and sees the app's name, what it may do and how long
-   for. The page asks every time.
+   for. The page asks every time. An open browser session is not enough: unless they
+   signed in to it within the last ten minutes, they type their password, and a
+   two-factor code if they use one. An account without a password confirms with an
+   emailed code or at Google or Apple first.
 3. The page returns to the app's address with `code` and `state`, or with `error`
    (`access_denied`, `invalid_request`, `invalid_scope`, `unsupported_response_type`).
    An unknown app or return address ends on an error page and never leads back.
@@ -107,13 +114,17 @@ def invoices(request):
 ```
 
 - `client_api` goes on top, so that it marks the view the route calls. It also takes a
-  class-based view.
+  class-based view, and leaves that class's subclasses closed: each is marked by itself.
+- In a URL list, `client_api(view)` opens that route only; the view stays closed where
+  another route calls it without the mark.
 - By default a `GET` needs read access and other methods write access.
   `@client_api(access="read")` lets a read-only app post too, for a search for
   example; `access="write"` always asks for write access.
 - The mark opens the view to apps and nothing more. Keep the permission checks.
 - `request.user` is the person, limited as described above. Saving that object is
   refused, because it carries less than the account has; change other rows as usual.
+  Do not load the user again by its key (`User.objects.get(pk=request.user.pk)`): that
+  one is not limited.
 - `request.dlux_client` is the sign-in (`.app`, `.token`); it is missing for a browser.
 - `request.session` is empty and is never stored.
 
@@ -124,10 +135,17 @@ These DjangoLux routes are marked:
 | `/sys/api/account/` | read |
 | `/sys/api/last-entry/…`, `/sys/api/details/…` | read |
 | `/sys/api/notifications/` | read |
-| `/sys/api/notifications/…/read/`, `…/dismiss/`, `read-all/`, `clear-all/` | write |
+| `/sys/api/notifications/…/read/`, `read-all/` | write |
 
 `/sys/api/account/` tells the app who is signed in: `username`, `full_name`,
 `permissions`, `access` and `expires_at`.
+
+The notification routes give an app less than the person sees:
+
+- A notification about a record comes only if the app may view that kind of record. It
+  carries no `metadata.details`, the old and new values of a change.
+- An app cannot dismiss or clear notifications, and it cannot mark a security notice as
+  read (`403`): that one waits for the person, on the site.
 
 ## Refusals
 
@@ -152,11 +170,21 @@ DjangoLux acts only on tokens that start with `dluxt_`.
 ## When a sign-in ends
 
 - the app signs out, or its days are over;
-- the person's password changes, however it was changed;
+- the person's password changes, however it was changed, or is turned off;
+- the person becomes staff or a superuser;
 - the person's account is switched off or deleted;
 - the app is switched off or deleted;
 - a full backup is restored: like browser sessions, app sign-ins are not in backups;
 - the same person signs in to the same app a twenty-first time: the oldest one goes.
+
+These do not end it:
+
+- **Signing out of the browser**, or ending browser sessions on the profile.
+- **Prevent multiple active sessions.** That setting is about browser sessions. A person
+  who signs in somewhere else stays signed in to their apps.
+
+A release before 1.20 knows no app sign-ins. If passwords changed while the site was
+rolled back to one, end the app sign-ins of those people after the next update.
 
 Each new sign-in is told to the person in the site and by email, and the approval and
 the sign-out are in the audit log.

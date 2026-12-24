@@ -44,7 +44,8 @@ def clean_redirect_uri(uri):
 def redirect_uri_allowed(app, uri):
     """Exactly one of the app's addresses; on 127.0.0.1 the port is the app's to choose."""
     try:
-        uri = clean_redirect_uri(uri)
+        if clean_redirect_uri(uri) != uri:
+            return False
     except ValueError:
         return False
     if uri in app.redirect_uris:

@@ -25,7 +25,9 @@ def tell_account(user, key, *, addresses=(), **values):
         message = strings.get(f'account_notice_{key}_message').format(**values)
         notify.warning(
             message, title=title, category='security', action=f'account_{key}',
-            recipients=[user], to=[], persist=True, flash=False, email=False, include_actor=True,
+            # In the person's own name: sent in the name of whoever did it, an
+            # administrator of another scope, the notice would not reach them.
+            user=user, recipients=[user], to=[], persist=True, flash=False, email=False, include_actor=True,
             target_url=reverse('user_profile'),
             event_key=f'account_{key}:{user.pk}:{time.time()}',
         )

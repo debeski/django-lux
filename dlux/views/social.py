@@ -217,13 +217,14 @@ def provider_label(name):
 
 def _finish_account_flow(request, provider, flow, claims):
     """The end of a provider flow that acts on the signed-in account."""
-    strings, user = get_strings(), request.user
+    strings, user, goes_to = get_strings(), request.user, 'user_profile'
     if social.flow_purpose(flow) == social.CONFIRM:
         if not social.belongs_to(user, provider, claims):
             return _error(request, provider, 'other_account', status=403)
         _clear_flow(request)
         identity_check.mark_confirmed(request)
         message, action = strings.get('identity_confirmed'), 'identity_confirmed'
+        goes_to = flow.get('next') or goes_to
     else:
         if code := social.connect(user, provider, claims):
             return _error(request, provider, code, status=403)
@@ -232,7 +233,7 @@ def _finish_account_flow(request, provider, flow, claims):
         message, action = strings.get('connected_done').format(provider=provider_label(provider)), 'account_connected'
         tell_account(user, 'connected', provider=provider_label(provider), email=claims.get('email') or '-')
     notify.success(message, request=request, action=action, category='security', persist=False)
-    return redirect('user_profile')
+    return redirect(goes_to)
 
 
 @require_POST
