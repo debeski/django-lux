@@ -8,8 +8,8 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-- **An Authenticator Key Counts Only Once It Is Confirmed (security)**: `verify_otp_view()` took a code of the key that `sys/2fa/setup/totp/` had stored even when the setup was never finished, so such a key could stand in for another second factor at the sign-in. It counts there only while `is_totp_2fa_enabled`. `setup_totp()` draws a new key every time instead of handing out a left-over one.
-- **Guesses On The Change Password Form Are Limited (security)**: `CustomPasswordChangeForm` takes five wrong current passwords in 15 minutes (`identity_check.may_try_password()`, apart from the sign-in lock) and writes a `PERMISSION_DENIED` audit row. "New password must be different from the current password" is said only after the current password was right (`DluxPasswordMustChangeMixin`).
+- **An Authenticator Key Counts Only Once It Is Confirmed (security)**: `verify_otp_view()` took a code of the key that `sys/2fa/setup/totp/` had stored even when the setup was never finished, so such a key could stand in for another second factor at the sign-in. It counts there only while `is_totp_2fa_enabled`. `setup_totp()` draws a new key every time instead of handing out a left-over one. Of two setups at once, only the key whose code was typed is turned on (`set_profile_totp_state(only_if=…)`).
+- **Guesses On The Change Password Form Are Limited (security)**: `CustomPasswordChangeForm` takes five wrong current passwords in 15 minutes (`identity_check.may_try_password()`, apart from the sign-in lock; signing in with the password starts the count again), and the profile page writes a `PERMISSION_DENIED` audit row. "New password must be different from the current password" is said only after the current password was right (`DluxPasswordMustChangeMixin`).
 
 ## v1.19.3
 

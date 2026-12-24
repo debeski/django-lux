@@ -739,7 +739,7 @@ STRINGS = {
     'identity_confirm_unavailable': 'This cannot be confirmed now: the site cannot send mail, and no connected account is available. Contact the administrator.',
     'identity_email_code': 'Email a code to',
     'identity_confirmed': 'Confirmed. You can go on for ten minutes.',
-    'identity_too_many_tries': 'Too many wrong passwords. Try again in 15 minutes.',
+    'identity_too_many_tries': 'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again with your password.',
     'err_staff_needs_password': 'This account has no password, and staff do not keep their Google or Apple sign-in. Set a password first.',
     'account_notice_connected_title': 'An account was connected to yours',
     'account_notice_connected_message': 'The {provider} account {email} can now sign in to your account. If this was not you, change your password and disconnect it on your profile.',

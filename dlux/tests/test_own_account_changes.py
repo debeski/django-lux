@@ -1,5 +1,7 @@
 """Changing your own email or password, the generic editor, and what a new password ends."""
+import time
 from io import StringIO
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from dlux.tests.harness import setup_test_environment
@@ -240,6 +242,28 @@ class OwnPasswordGuessTests(AccountCase):
             for _ in range(4):
                 self.errors('not-it-123', NEW)
             self.assertEqual(list(self.errors(OLD, OLD)), ['new_password2'])
+
+    def test_signing_in_with_the_password_starts_the_count_again(self):
+        for _ in range(6):
+            self.errors('not-it-123', NEW)
+        self.client.logout()
+        self.client.force_login(self.person)
+        self.assertEqual(list(self.errors(OLD, NEW)), ['old_password'])
+        self.client.logout()
+        self.client.post(reverse('login'), {'username': self.person.username, 'password': OLD})
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
+
+    def test_the_tries_last_as_long_in_every_cache(self):
+        from django.core.cache.backends.filebased import FileBasedCache
+        from dlux.auth import identity_check
+
+        with TemporaryDirectory() as folder, patch.object(
+                identity_check, 'caches', {'default': FileBasedCache(folder, {})}):
+            for _ in range(6):
+                allowed = identity_check.may_try_password(self.person)
+            self.assertFalse(allowed)
+            with patch('time.time', return_value=time.time() + 800):
+                self.assertFalse(identity_check.may_try_password(self.person))
 
     def test_one_person_does_not_use_up_the_tries_of_another(self):
         for _ in range(6):

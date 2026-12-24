@@ -198,7 +198,10 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
 
         if not may_try_password(self.user):
             raise ValidationError(
-                get_strings().get('identity_too_many_tries', 'Too many wrong passwords. Try again in 15 minutes.'),
+                get_strings().get(
+                    'identity_too_many_tries',
+                    'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again with your password.',
+                ),
                 code='too_many_tries',
             )
         old_password = super().clean_old_password()

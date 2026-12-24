@@ -374,7 +374,7 @@ fallbacks when runtime configuration cannot be resolved.
   the current password, refuses the signed-in user's own account: that one changes on
   the profile page. That form takes five wrong current passwords in 15 minutes
   (`identity_check.may_try_password()`, a count of its own that does not touch the
-  sign-in lock), writes the same audit row, and says nothing about the new password
+  sign-in lock and starts again when the password is typed at the sign-in), writes the same audit row, and says nothing about the new password
   until the current one is right.
 - **Accounts never open in the generic editor.** `DynamicModalManagerView` refuses
   `User` and `Profile` unless the view names its own `form_class` (or, for a surface

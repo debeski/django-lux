@@ -208,6 +208,50 @@ class TotpSeedAndReplayTests(TestCase):
             self.user.profile.refresh_from_db()
             self.assertEqual(self.user.profile.is_totp_2fa_enabled, accepted)
 
+    def test_two_setups_at_once_never_turn_on_a_key_nobody_confirmed(self):
+        from dlux.utils import get_profile_totp_secret, set_profile_totp_state
+        from dlux.views import twofa
+        profile = self.user.profile
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        client = Client()
+        client.force_login(self.user)
+
+        def confirm():
+            return client.post(reverse('verify_otp_enable'),
+                               {'otp_code': self.totp.now(), 'intent': 'enable_totp'}, **ajax)
+
+        def meanwhile(name, act):
+            """Runs ``act`` right after the view called ``twofa.<name>``."""
+            real, waiting = getattr(twofa, name), [act]
+
+            def call(*args, **kwargs):
+                result = real(*args, **kwargs)
+                while waiting:
+                    waiting.pop()()
+                return result
+            return patch.object(twofa, name, call)
+
+        set_profile_totp_state(profile, enabled=False)
+        with meanwhile('_verify_totp_code', lambda: client.post(reverse('setup_totp'), **ajax)):
+            self.assertNotEqual(confirm().json()['status'], 'success')
+        profile.refresh_from_db()
+        self.assertFalse(profile.is_totp_2fa_enabled)
+
+        cache.clear()
+        set_profile_totp_state(profile, raw_secret=self.secret)
+        real = twofa.set_profile_totp_state
+
+        def confirmed_first(*args, **kwargs):
+            if 'raw_secret' in kwargs:
+                self.assertEqual(confirm().json()['status'], 'success')
+            return real(*args, **kwargs)
+
+        with patch.object(twofa, 'set_profile_totp_state', confirmed_first):
+            self.assertEqual(client.post(reverse('setup_totp'), **ajax).status_code, 409)
+        profile.refresh_from_db()
+        self.assertTrue(profile.is_totp_2fa_enabled)
+        self.assertEqual(get_profile_totp_secret(profile), self.secret)
+
     def test_a_code_signs_in_only_once(self):
         code = self.totp.now()
         results = []
