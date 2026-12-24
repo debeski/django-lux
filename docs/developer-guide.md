@@ -272,7 +272,8 @@ sidebar by itself. Set `dlux_include = True` on the view to settle that it is a 
 
 A saved entry the sidebar leaves out stays in the settings, marked **Not shown** in the
 sidebar builder, until somebody removes it there. In a Nav Bar hierarchy it stays a step
-of the trail without a link.
+of the trail without a link. Importing a settings file drops such entries from the file's
+menus.
 
 Which profile accepts which action:
 

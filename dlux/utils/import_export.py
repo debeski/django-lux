@@ -270,8 +270,12 @@ def _setting_may_be_empty(field_name):
 
 
 # System Import Export - Function validates exported or raw settings payloads.
-def normalize_system_settings_import_payload(payload):
-    """Validate and normalize an exported setup payload or a direct settings dict."""
+def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=True):
+    """Validate and normalize an exported setup payload or a direct settings dict.
+
+    ``drop_unknown_routes=False`` is for this project's own settings (a form save, a
+    revert): the menus keep entries they do not draw until somebody removes them.
+    """
     from ..discovery import sanitize_navbar_config, sanitize_sidebar_config
 
     if not isinstance(payload, dict):
@@ -340,12 +344,12 @@ def normalize_system_settings_import_payload(payload):
         normalized['sidebar_config'] = sanitize_sidebar_config(
             normalized['sidebar_config'],
             allow_system_items=True,
-            drop_unknown_routes=True,
+            drop_unknown_routes=drop_unknown_routes,
         )
     if 'navbar_config' in normalized:
         normalized['navbar_config'] = sanitize_navbar_config(
             normalized['navbar_config'],
-            drop_unknown_routes=True,
+            drop_unknown_routes=drop_unknown_routes,
         )
     if 'log_config' in normalized:
         normalized['log_config'] = normalize_log_config(normalized['log_config'])
@@ -436,6 +440,7 @@ def apply_system_settings_import(
     replace_groups=False,
     keep_email_verification=False,
     clear_images=False,
+    drop_unknown_routes=True,
 ):
     """Apply supplied keys as a patch; complete forms/snapshot restores may replace groups.
 
@@ -445,7 +450,7 @@ def apply_system_settings_import(
     raw_email_config = None
     if isinstance(raw_settings, dict):
         raw_email_config = next((raw_settings[name] for name in ('email_config', 'email', 'mail', 'smtp') if name in raw_settings), None)
-    normalized = normalize_system_settings_import_payload(payload)
+    normalized = normalize_system_settings_import_payload(payload, drop_unknown_routes=drop_unknown_routes)
     if not instance:
         raise ValueError("A SystemSettings instance is required.")
     from ..system.registry import iter_setting_groups

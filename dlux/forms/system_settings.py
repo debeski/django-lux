@@ -4975,7 +4975,8 @@ class SystemSettingsForm(
             'search_config': search_config,
             'notification_config': self.cleaned_data.get('notification_config', default_notification_config()),
             'login_config': self.cleaned_data.get('login_config', default_login_config()),
-        }, commit=False, preserve_email_secret=True, replace_groups=True, keep_email_verification=True)
+        }, commit=False, preserve_email_secret=True, replace_groups=True, keep_email_verification=True,
+            drop_unknown_routes=False)
         imported = getattr(self, '_imported_settings', {}) or {}
         imported_assets = {
             field_name: imported[field_name]
