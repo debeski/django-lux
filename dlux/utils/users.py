@@ -313,6 +313,21 @@ def restrict_user_rows(actor, model, queryset):
     return queryset.filter(Q(user__in=manageable) | Q(user=actor))
 
 
+# Activity Log - Function tells who reads the audit category.
+def can_view_audit_log(user):
+    return bool(getattr(user, 'is_superuser', False) or is_global_staff(user))
+
+
+# Activity Log - Function limits log rows, on every surface that reads them, to what the log page lists.
+def restrict_log_rows(actor, model, queryset):
+    """Limit ``dlux.ActivityLog`` rows: superusers' own actions to superusers, and the
+    audit category to :func:`can_view_audit_log`. Other models pass through unchanged."""
+    if model._meta.label_lower != 'dlux.activitylog' or getattr(actor, 'is_superuser', False):
+        return queryset
+    queryset = queryset.exclude(created_by__is_superuser=True)
+    return queryset if can_view_audit_log(actor) else queryset.exclude(category='audit')
+
+
 # Group Presets - Function reconciles a single preset's membership (group-centric).
 def set_group_members(group, selected_users, actor, manageable_users=None):
     """
