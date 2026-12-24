@@ -347,7 +347,8 @@ Report and backup routes are described with their features in
   sessions cannot revoke trusted sessions
 - when `prevent_multiple_active_sessions` is enabled, each newly authenticated session
   revokes every other active session for that user; the older browser is redirected to
-  the session-ended page on its next request
+  the session-ended page on its next request. Apps signed in for that user are not
+  sessions and stay signed in ([App Sign-in](client-apps.md#when-a-sign-in-ends))
 - when `prevent_multiple_active_sessions` is disabled, successful logins do not revoke
   another browser's database- or cache-backed session; changing the system setting
   takes effect through normalized runtime config without a restart

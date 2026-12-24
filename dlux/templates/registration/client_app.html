@@ -18,12 +18,38 @@
         <li><bdi>{{ item.label }}</bdi>{% if item.actions %}: {{ item.actions|join:DLUX_STRINGS.list_separator }}{% endif %}</li>
         {% endfor %}
     </ul>
+    {% if more_later %}<p class="small">{{ DLUX_STRINGS.client_may_later }}</p>{% endif %}
     <p class="small">{{ DLUX_STRINGS.client_may_not }}</p>
     <p class="small">{{ DLUX_STRINGS.client_lasts }} <bdi>{{ token_days }}</bdi></p>
 </div>
-<form method="post" action="{{ here }}" class="dlux-public-auth-fields">
+<form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields">
     {% csrf_token %}
+    {% if confirm_url %}
+    <p class="small">{{ DLUX_STRINGS.client_confirm_first }}</p>
+    <a class="w-100 btn btn-lg" id="submit" href="{{ confirm_url }}">{{ DLUX_STRINGS.identity_confirm_title }}</a>
+    {% else %}
+    {% if form.fields %}
+    <p class="small">{{ DLUX_STRINGS.client_confirm_first }}</p>
+    <input type="text" class="visually-hidden" name="account" value="{{ request.user.get_username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+    {% for field in form %}
+    <div class="mb-3">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        {% if field.help_text %}<p class="small mt-2 mb-0">{{ field.help_text }}</p>{% endif %}
+        {% if field.name == 'code' and form.can_email_code %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-dlux-send-identity-code="{% url 'send_identity_code' %}">
+                <i class="bi bi-envelope me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.connected_code_send }}
+            </button>
+            <span class="small" role="status" data-dlux-identity-code-status></span>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
     <button type="submit" name="decision" value="allow" class="w-100 btn btn-lg" id="submit">{{ DLUX_STRINGS.client_allow }}</button>
+    {% endif %}
     <button type="submit" name="decision" value="deny" class="w-100 btn btn-outline-secondary mt-2">{{ DLUX_STRINGS.client_deny }}</button>
 </form>
 {% else %}
@@ -52,6 +78,9 @@
 
 {% block scripts %}
 {{ block.super }}
+{% if form.can_email_code %}
+<script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
 {% if return_url and status != 'error' %}
 <script src="{% dlux_static 'dlux/auth/js/client_app.js' %}" nonce="{{ request.csp_nonce }}"></script>
 {% endif %}

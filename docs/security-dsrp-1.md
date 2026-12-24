@@ -475,6 +475,9 @@ public users:
 
 - Approval is a CSRF-protected POST by a signed-in person on a page that refuses to be
   framed, and it is asked every time. The request is checked again on the POST.
+- An open session is not enough to approve: the person signed in to that same session
+  within the last ten minutes, or types the password (and a two-factor code), as for
+  connecting a Google or Apple account.
 - Return addresses are compared exactly with the app's list; only the port of
   `127.0.0.1` and `[::1]` is free. An unknown app or address never gets a link back.
 - PKCE `S256` is required. A code lives five minutes and is spent by its first use,
@@ -482,14 +485,20 @@ public users:
 - Codes and tokens are 32 random bytes, stored as SHA-256 digests. The log, backups
   and reports leave them out.
 - A token is accepted only on views marked with `client_api`; every other route answers
-  `403`. The mark never replaces the view's own permission check.
+  `403`. The mark never replaces the view's own permission check, and a subclass does not
+  inherit it.
+- Notifications about records the app may not view are left out, and it cannot put away or
+  mark as read a security notice.
+- What an app changes is logged with the app's name and the start of its token.
 - The request's user is not a superuser and holds only the permissions that both the
   person and the app have. That object cannot be saved.
 - The request has no session. CSRF checks are skipped only for a valid token, and a
   token together with a session cookie is refused.
 - Wrong codes are limited per address and app, wrong tokens per address. A valid one is
   never held back by them.
-- A new password, or switching off the account or the app, ends the sign-ins.
+- A new password, a new role (staff or superuser), or switching off the account or the
+  app ends the sign-ins, and any code still waiting. Permissions added to an app reach
+  its sign-ins at once, and their people are told.
 - Only a superuser registers an app or gives it permissions, and sees or ends other
   people's sign-ins; a person ends their own. Every ending asks first, is a CSRF-protected
   POST and is logged, as is a change to an app's permissions.

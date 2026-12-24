@@ -4,12 +4,14 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from django.dispatch import receiver
-from django.db.models.signals import post_save, post_delete, pre_save
+from django.db.models.signals import m2m_changed, post_save, post_delete, pre_save
 from django.utils.timezone import now
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import is_password_usable
+from .auth.identity_check import mark_signed_in
 from .auth.signals import public_user_activated  # noqa: F401  (public API)
 from .middleware import get_current_user, get_current_request
 from .utils import (
@@ -28,6 +30,7 @@ from .utils.activity_log import (
     is_model_logging_enabled,
     logs_field_values,
     resolve_log_category,
+    with_client_app,
 )
 
 # Sentinel action used for the action-independent "is this model fully enabled?" fast path
@@ -84,6 +87,11 @@ def _model_event_allowed_fast(model_cls, log_config):
 def log_login(sender, request, user, **kwargs):
     """Log successful login as an audit event."""
     log_audit_event(request, 'login_success', "LOGIN", model_name="auth")
+
+
+@receiver(user_logged_in)
+def remember_the_sign_in(sender, request, user, **kwargs):
+    mark_signed_in(request, user)
 
 @receiver(user_logged_out)
 def log_logout(sender, request, user, **kwargs):
@@ -261,7 +269,7 @@ def log_save(sender, instance, created, **kwargs):
             if details:
                 if not recent_log.details:
                     recent_log.details = {}
-                recent_log.details.update(details)
+                recent_log.details.update(with_client_app(details))
                 
                 # If current action is CREATE, promote the log to CREATE
                 if action == "CREATE":
@@ -441,8 +449,12 @@ _WATCHED_ACCOUNT_FIELDS = ('email', 'is_staff', 'is_superuser')
 def keep_account_before_save(sender, instance, raw=False, update_fields=None, **kwargs):
     """The stored email and role, for ``act_on_account_change`` to compare with."""
     instance._dlux_account_before = None
+    instance._dlux_password_turned_off = False
     if raw or not instance.pk:
         return
+    if (update_fields is None or 'password' in update_fields) and not instance.has_usable_password():
+        stored = sender._default_manager.filter(pk=instance.pk).values_list('password', flat=True).first()
+        instance._dlux_password_turned_off = stored is not None and is_password_usable(stored)
     if update_fields is not None and not set(_WATCHED_ACCOUNT_FIELDS) & set(update_fields):
         return
     instance._dlux_account_before = (
@@ -453,8 +465,8 @@ def keep_account_before_save(sender, instance, raw=False, update_fields=None, **
 def act_on_account_change(sender, instance, created, raw=False, **kwargs):
     """Tell the owner about a new email, at the old address too, and end an ordinary user's links on promotion.
 
-    Somebody could have connected an account of theirs while the user had no power;
-    staff connect their own again from the profile.
+    Somebody could have connected an account of theirs, or signed an app in, while the
+    user had no power; staff connect their own again from the profile.
     """
     before, instance._dlux_account_before = getattr(instance, '_dlux_account_before', None), None
     if created or raw or not before:
@@ -474,6 +486,14 @@ def act_on_account_change(sender, instance, created, raw=False, **kwargs):
             log_audit_event(get_current_request(), 'connected_account_change', 'ACCOUNT_DISCONNECT',
                             instance=instance, model_name='connected account')
             tell_account(instance, 'promoted')
+    if any(getattr(instance, role) and not before[role] for role in ('is_staff', 'is_superuser')):
+        from .auth.client_apps import end_sign_ins
+
+        ended = end_sign_ins(user=instance)
+        if ended:
+            log_audit_event(get_current_request(), 'client_app_change', 'APP_SIGN_OUT', instance=instance,
+                            model_name='app signin', details={'reason': 'new role', 'count': ended})
+            tell_account(instance, 'apps_ended')
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
@@ -497,16 +517,24 @@ def unlink_providers_on_password_change(sender, instance, created, raw=False, up
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, **kwargs):
-    """A new password, or an account switched off, ends the apps signed in to it."""
+    """A new password, a password turned off, or an account switched off ends the apps signed in to it."""
     if created or raw:
         return
     # `_password`: as in unlink_providers_on_password_change, a mere re-hash does not count.
     new_password = (getattr(instance, '_password', None) is not None
                     and (update_fields is None or 'password' in update_fields))
-    if new_password or not instance.is_active:
+    if new_password or getattr(instance, '_dlux_password_turned_off', False) or not instance.is_active:
         from .auth.client_apps import end_sign_ins
 
         end_sign_ins(user=instance)
+
+
+@receiver(m2m_changed, sender='dlux.ClientApp_permissions')
+def tell_people_what_their_app_may_do_now(sender, instance, action, pk_set, **kwargs):
+    if action == 'post_add' and pk_set:
+        from .auth.app_permissions import tell_of_new_permissions
+
+        tell_of_new_permissions(instance, pk_set)
 
 
 @receiver(post_save, sender='dlux.ClientApp')

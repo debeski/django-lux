@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import time
 from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -10,6 +11,7 @@ setup_test_environment()
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Permission
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
@@ -18,11 +20,14 @@ from django.http import HttpResponse, JsonResponse
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import get_resolver, include, path, reverse
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 from django.views import View
 
-from dlux.auth import client_apps, return_addresses
-from dlux.client_api import client_api
-from dlux.models import ActivityLog, ClientApp, ClientGrant, ClientToken, DluxNotification
+from dlux.auth import client_apps, identity_check, return_addresses
+from dlux.client_api import client_access, client_api
+from dlux.models import (
+    ActivityLog, ClientApp, ClientGrant, ClientToken, DluxNotification, DluxNotificationState, Scope,
+)
 
 User = get_user_model()
 
@@ -73,8 +78,66 @@ class _ClassView(View):
         return JsonResponse({'user': request.user.get_username()})
 
 
+@client_api
+def _reloading_view(request):
+    request.user.refresh_from_db()
+    return JsonResponse({
+        'superuser': request.user.is_superuser, 'view_user': request.user.has_perm('auth.view_user'),
+        'saves': request.user.save is not type(request.user).save,
+    })
+
+
+@client_api
+def _adding_view(request):
+    scope = Scope.objects.create(name='From the app')
+    scope.name = 'Changed by the app'
+    scope.save()
+    scope.delete()
+    return JsonResponse({})
+
+
+class _ChildView(_ClassView):
+    def post(self, request):
+        return JsonResponse({})
+
+
+@method_decorator(login_required, name='dispatch')
+class _DecoratedChildView(_ClassView):
+    pass
+
+
+@client_api(access='write')
+class _MarkedChildView(_ClassView):
+    pass
+
+
+@method_decorator(client_api, name='dispatch')
+class _DispatchView(View):
+    def get(self, request):
+        return JsonResponse({})
+
+
+class _DispatchChildView(_DispatchView):
+    pass
+
+
+def _shared_view(request):
+    return JsonResponse({})
+
+
+async def _async_view(request):
+    return JsonResponse({'user': request.user.get_username()})
+
+
 urlpatterns = [
     path('t/open/', _open_view),
+    path('t/reloading/', _reloading_view),
+    path('t/adding/', _adding_view),
+    path('t/child/', _ChildView.as_view()),
+    path('t/shared/', _shared_view),
+    path('t/shared-read/', client_api(_shared_view, access='read')),
+    path('t/shared-write/', client_api(_shared_view, access='write')),
+    path('t/async/', client_api(_async_view)),
     path('t/search/', _search_view),
     path('t/write/', _write_view),
     path('t/saving/', _saving_view),
@@ -112,6 +175,13 @@ class ReturnAddressTests(SimpleTestCase):
             with self.subTest(uri):
                 self.assertIs(return_addresses.redirect_uri_allowed(app, uri), allowed)
 
+    def test_an_address_with_padding_is_another_address(self):
+        app = ClientApp(redirect_uris=['https://app.example.org/back', RETURN])
+        for uri in (' {}', '{} ', '{}\u3000', '\u00a0{}', '{}\n', '\x1f{}'):
+            for known in app.redirect_uris:
+                with self.subTest(uri=uri, known=known):
+                    self.assertFalse(return_addresses.redirect_uri_allowed(app, uri.format(known)))
+
     def test_the_way_back_keeps_the_query_and_escapes(self):
         self.assertEqual(return_addresses.return_url('https://e.org/b?x=1', code='a&b', state=''), 'https://e.org/b?x=1&code=a%26b')
 
@@ -142,6 +212,19 @@ class ClientAppCase(TestCase):
         from django.utils.http import urlencode
 
         return f"{reverse('client_authorize')}?{urlencode({k: v for k, v in values.items() if v is not None})}"
+
+    def later(self, **values):
+        """The signed-in browser's session, ``values`` changed; it began too long ago to count as a fresh sign-in."""
+        session = self.client.session
+        session[identity_check.SIGNED_IN_KEY] = {'user': self.user.pk, 'at': 0}
+        session.update(values)
+        session.save()
+
+    def notice(self, title, user=None, read=False, **values):
+        item = DluxNotification.objects.create(title=title, message=title, **values)
+        DluxNotificationState.objects.create(
+            notification=item, user=user or self.user, read_at=timezone.now() if read else None)
+        return item
 
     def approve(self, **changes):
         self.client.force_login(self.user)
@@ -225,6 +308,137 @@ class ApprovalTests(ClientAppCase):
         code = parse_qs(urlsplit(response.context['return_url']).query)['code'][0]
         self.assertFalse(ClientGrant.objects.filter(code_hash=code).exists())
         self.assertNotIn(code, str(list(ActivityLog.objects.values())))
+
+
+class WhoIsThereTests(ClientAppCase):
+    """An open session is not enough to let an app in: a fresh sign-in, or proof."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def allow(self, **data):
+        return self.client.post(self.ask(), {'decision': 'allow', **data})
+
+    def assertAsks(self, response, *fields, status=400):
+        self.assertEqual(response.status_code, status)
+        self.assertEqual(list(response.context['form'].fields), list(fields))
+        self.assertFalse(ClientGrant.objects.exists())
+
+    def test_a_fresh_sign_in_is_not_asked_again(self):
+        response = self.client.get(self.ask())
+        self.assertIsNone(response.context['form'])
+        self.assertNotContains(response, 'name="current_password"')
+        self.assertContains(self.allow(), 'data-dlux-client-return')
+
+    def test_ten_minutes_of_this_session_and_this_person_count(self):
+        for mark, fresh in (
+            ({'user': self.user.pk, 'at': time.time() - 590}, True), ({'user': self.user.pk, 'at': time.time() - 610}, False),
+            ({'user': self.user.pk + 1, 'at': time.time()}, False), ({'user': self.user.pk, 'at': time.time() + 60}, False),
+            ('x', False), (None, False),
+        ):
+            with self.subTest(mark):
+                self.later(**{identity_check.SIGNED_IN_KEY: mark})
+                self.assertIs(self.client.get(self.ask()).context['form'] is None, fresh)
+
+    def test_somebody_elses_fresh_sign_in_does_not_help_an_old_session(self):
+        self.later()
+        Client().force_login(self.user)
+        self.assertAsks(self.allow(), 'current_password')
+
+    def test_a_real_sign_in_leaves_the_mark(self):
+        browser = Client()
+        browser.post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
+        self.assertEqual(browser.session[identity_check.SIGNED_IN_KEY]['user'], self.user.pk)
+        self.assertIsNone(browser.get(self.ask()).context['form'])
+
+    def test_an_older_session_types_the_password(self):
+        self.later()
+        self.assertContains(self.client.get(self.ask()), 'name="current_password"')
+        self.assertAsks(self.allow(), 'current_password')
+        response = self.allow(current_password='wrong-pass')
+        self.assertAsks(response, 'current_password')
+        self.assertContains(response, 'is-invalid', status_code=400)
+        self.assertTrue(ActivityLog.objects.filter(action='PERMISSION_DENIED').exists())
+        self.assertContains(self.allow(current_password='testpass123'), 'data-dlux-client-return')
+        self.assertEqual(ClientGrant.objects.count(), 1)
+
+    def test_refusing_asks_nothing(self):
+        self.later()
+        response = self.client.post(self.ask(), {'decision': 'deny'})
+        self.assertEqual(response.context['return_url'], f'{RETURN}?error=access_denied&state=s1')
+
+    def test_two_factor_asks_for_a_code_too(self):
+        self.later()
+        self.user.profile.is_email_2fa_enabled = True
+        self.user.profile.save()
+        self.assertAsks(self.allow(current_password='testpass123'), 'current_password', 'code')
+        response = self.client.get(self.ask())
+        self.assertContains(response, reverse('send_identity_code'))
+        self.assertContains(response, 'connected_accounts.js')
+        with patch('dlux.views.client_apps.check_identity_code', return_value=False) as check:
+            self.assertAsks(self.allow(current_password='testpass123', code='111111'), 'current_password', 'code')
+            check.assert_called_once()
+        with patch('dlux.views.client_apps.check_identity_code', return_value=True) as check:
+            self.assertContains(self.allow(current_password='testpass123', code='111111'), 'data-dlux-client-return')
+            check.assert_called_once()
+
+    def test_an_account_without_a_password_confirms_on_its_page_and_comes_back(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        self.later()
+        response = self.client.get(self.ask())
+        confirm = response.context['confirm_url']
+        self.assertContains(response, confirm.replace('&', '&amp;'))
+        self.assertNotContains(response, 'value="allow"')
+        self.assertEqual(self.allow().status_code, 400)
+        self.assertFalse(ClientGrant.objects.exists())
+        with patch('dlux.views.connections.check_identity_code', return_value=True), \
+                patch('dlux.auth.identity_check.can_email_code', return_value=True):
+            back = self.client.post(confirm, {'code': '123456'})
+        self.assertRedirects(back, self.ask(), fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(confirm), self.ask(), fetch_redirect_response=False)
+        self.assertContains(self.allow(), 'data-dlux-client-return')
+
+    def test_the_confirm_page_goes_on_only_within_the_site(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        self.later(**{identity_check.SESSION_KEY: {'user': self.user.pk, 'at': time.time()}})
+        for address in ('https://evil.example/', '//evil.example/', '/\\evil.example', 'javascript:alert(1)', 'evil', ''):
+            with self.subTest(address):
+                response = self.client.get(reverse('confirm_identity'), {'next': address})
+                self.assertRedirects(response, reverse('user_profile'), fetch_redirect_response=False)
+
+    def test_an_account_changed_while_the_page_was_answered_gets_no_code(self):
+        def change(**values):
+            def before(*args, **kwargs):
+                User.objects.filter(pk=self.user.pk).update(**values)
+                return real(*args, **kwargs)
+            return before
+
+        real = client_apps.issue_code
+        for values in ({'password': 'x'}, {'is_active': False}, {'is_staff': True}, {'is_superuser': True}):
+            with self.subTest(values):
+                User.objects.filter(pk=self.user.pk).update(
+                    password=self.user.password, is_active=True, is_staff=False, is_superuser=False)
+                with patch('dlux.auth.client_apps.issue_code', side_effect=change(**values)):
+                    response = self.allow()
+                self.assertRedirects(response, self.ask(), fetch_redirect_response=False)
+                self.assertFalse(ClientGrant.objects.exists())
+                self.assertFalse(ActivityLog.objects.filter(action='APP_APPROVE').exists())
+
+    def test_the_page_says_when_the_list_holds_more_than_the_person_has(self):
+        self.app.permissions.add(self.perm('auth.view_user'))
+        self.assertTrue(self.client.get(self.ask()).context['more_later'])
+        self.user.user_permissions.add(self.perm('auth.view_user'))
+        self.assertFalse(self.client.get(self.ask()).context['more_later'])
+
+    def test_two_approvals_are_two_entries(self):
+        self.allow()
+        self.allow()
+        self.assertEqual(ActivityLog.objects.filter(action='APP_APPROVE').count(), 2)
 
 
 class ExchangeTests(ClientAppCase):
@@ -399,6 +613,60 @@ class TokenRequestTests(ClientAppCase):
         _, raw = self.sign_in('read')
         self.assertEqual(self.call(raw, '/t/class/').json(), {'user': 'sara'})
 
+    def test_only_the_marked_class_takes_part(self):
+        _, raw = self.sign_in()
+        for method in ('get', 'post'):
+            self.assertEqual(self.call(raw, '/t/child/', method).status_code, 403)
+        for view, access in (
+            (_ClassView, 'method'), (_ChildView, None), (_DecoratedChildView, None), (_MarkedChildView, 'write'),
+            (_DispatchView, 'method'), (_DispatchChildView, None),
+        ):
+            with self.subTest(view):
+                self.assertEqual(client_access(view.as_view()), access)
+                self.assertEqual(client_access(login_required(view.as_view())), access)
+        # Marked where it is called: the class stays closed elsewhere.
+        self.assertEqual(client_access(client_api(_ChildView.as_view(), access='read')), 'read')
+        self.assertIsNone(client_access(_ChildView.as_view()))
+
+    def test_a_mark_in_the_url_list_is_for_that_route(self):
+        _, raw = self.sign_in('read')
+        for url, method, status in (
+            ('/t/shared/', 'get', 403), ('/t/shared-read/', 'post', 200), ('/t/shared-write/', 'get', 403),
+        ):
+            with self.subTest(url):
+                self.assertEqual(self.call(raw, url, method).status_code, status)
+        self.assertFalse(hasattr(_shared_view, 'dlux_client_api'))
+
+    def test_an_async_view_can_take_part(self):
+        from inspect import iscoroutinefunction
+
+        self.assertTrue(iscoroutinefunction(client_api(_async_view)))
+        _, raw = self.sign_in('read')
+        self.assertEqual(self.call(raw, '/t/async/').json(), {'user': 'sara'})
+
+    def test_loading_the_account_again_gives_no_power_back(self):
+        from asgiref.sync import async_to_sync
+
+        User.objects.filter(pk=self.user.pk).update(is_superuser=True, is_staff=True)
+        _, raw = self.sign_in(user=User.objects.get(pk=self.user.pk))
+        self.assertEqual(self.call(raw, '/t/reloading/').json(), {'superuser': False, 'view_user': False, 'saves': True})
+        user = client_apps.limited_user(User.objects.get(pk=self.user.pk), self.app)
+        async_to_sync(user.arefresh_from_db)()
+        self.assertFalse(user.is_superuser)
+        user.refresh_from_db(fields=['is_superuser', 'first_name'])
+        self.assertFalse(user.is_superuser)
+
+    def test_the_log_names_the_app(self):
+        token, raw = self.sign_in()
+        self.assertEqual(self.call(raw, '/t/adding/', 'post').status_code, 200)
+        entries = {entry.action: entry for entry in ActivityLog.objects.filter(model_key='dlux.scope')}
+        self.assertEqual(set(entries), {'CREATE', 'UPDATE', 'DELETE'})
+        for entry in entries.values():
+            self.assertEqual(
+                (entry.user, entry.details['via_app'], entry.details['via_app_sign_in']),
+                (self.user, 'Phone', token.key_prefix))
+        self.assertIn('name', entries['UPDATE'].details)
+
     def test_no_session_and_no_cookie(self):
         _, raw = self.sign_in()
         before = Session.objects.count()
@@ -473,6 +741,153 @@ class TokenRequestTests(ClientAppCase):
             self.assertEqual(self.exchange('x').status_code, 503)
 
 
+class NotificationTests(ClientAppCase):
+    """An app hears about what it may read, and puts no warning away."""
+
+    def titles(self, raw):
+        return [item['title'] for item in self.call(raw, reverse('notifications_list')).json()['items']]
+
+    def test_only_records_the_app_may_view(self):
+        self.user.user_permissions.add(self.perm('auth.view_user'), self.perm('auth.view_group'))
+        details = {'details': {'name': {'old': 'a', 'new': 'b'}}, 'route': 'r'}
+        hidden = self.notice('About a user', source_model_key='auth.user', metadata=details)
+        self.notice('About a group', source_model_key='auth.group')
+        self.notice('About a lost model', source_model_key='gone.model')
+        self.notice('About no model', source_model_key='nonsense')
+        self.notice('Security', category='security')
+        _, raw = self.sign_in()
+        answer = self.call(raw, reverse('notifications_list'))
+        self.assertEqual([item['title'] for item in answer.json()['items']], ['Security'])
+        self.assertEqual((answer.json()['unread_count'], answer.json()['section_counts']), (1, {}))
+        self.assertNotContains(answer, 'About')
+        self.assertEqual(self.call(raw, reverse('notification_mark_read', args=[hidden.pk]), 'post').status_code, 404)
+
+        self.app.permissions.add(self.perm('auth.view_user'))
+        answer = self.call(raw, reverse('notifications_list')).json()
+        self.assertEqual([item['title'] for item in answer['items']], ['Security', 'About a user'])
+        self.assertEqual((answer['unread_count'], answer['section_counts']), (2, {'auth.user': 1}))
+        self.assertEqual(answer['items'][1]['metadata'], {'route': 'r'})
+        # The person must be able to, too.
+        self.user.user_permissions.clear()
+        self.assertEqual(self.titles(raw), ['Security'])
+
+        self.client.force_login(self.user)
+        answer = self.client.get(reverse('notifications_list')).json()
+        self.assertEqual((len(answer['items']), answer['unread_count']), (5, 5))
+        self.assertIn(details, [item['metadata'] for item in answer['items']])
+
+    def test_a_models_own_view_permission_counts(self):
+        self.user.user_permissions.add(self.perm('auth.view_user'), self.perm('auth.view_group'))
+        self.app.permissions.add(self.perm('auth.view_user'))
+        self.notice('About a user', source_model_key='auth.user')
+        _, raw = self.sign_in()
+        with patch.object(User, 'dlux_notify', {'view_permission': 'auth.view_group'}, create=True):
+            self.assertEqual(self.titles(raw), [])
+            self.app.permissions.add(self.perm('auth.view_group'))
+            self.assertEqual(self.titles(raw), ['About a user'])
+
+    def test_reading_leaves_security_notices_for_the_person(self):
+        _, raw = self.sign_in()
+        security = self.notice('Security', category='security')
+        plain, other = self.notice('Plain'), self.notice('Other')
+        hidden = self.notice('About a user', source_model_key='auth.user')
+        response = self.call(raw, reverse('notification_mark_read', args=[security.pk]), 'post')
+        self.assertEqual((response.status_code, response.json()['error']), (403, 'forbidden'))
+        response = self.call(raw, reverse('notification_mark_read', args=[plain.pk]), 'post')
+        self.assertTrue(response.json()['item']['read'])
+        response = self.call(raw, reverse('notifications_read_all'), 'post')
+        self.assertEqual(response.json(), {'success': True, 'updated': 1, 'unread_count': 1})
+        unread = set(DluxNotificationState.objects.filter(read_at=None).values_list('notification', flat=True))
+        self.assertEqual(unread, {security.pk, hidden.pk})
+        self.assertIsNotNone(DluxNotificationState.objects.get(notification=other).read_at)
+
+    def test_an_app_puts_nothing_away(self):
+        _, raw = self.sign_in()
+        item = self.notice('Read', read=True)
+        for url in (reverse('notification_dismiss', args=[item.pk]), reverse('notifications_clear_all')):
+            self.assertEqual(self.call(raw, url, 'post').status_code, 403)
+        self.assertFalse(DluxNotificationState.objects.exclude(dismissed_at=None).exists())
+
+    def test_the_person_does_as_before(self):
+        self.client.force_login(self.user)
+        security, plain = self.notice('Security', category='security'), self.notice('Plain', source_model_key='auth.user')
+        self.assertEqual(self.client.post(reverse('notification_mark_read', args=[security.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('notifications_read_all')).json(),
+                         {'success': True, 'updated': 1, 'unread_count': 0})
+        self.assertEqual(self.client.post(reverse('notification_dismiss', args=[plain.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('notifications_clear_all')).json()['updated'], 1)
+
+
+class MorePermissionsTests(ClientAppCase):
+    """A permission added to an app reaches its sign-ins at once, and their people hear about it."""
+
+    def told(self, user=None):
+        return list(DluxNotificationState.objects.filter(
+            user=user or self.user, notification__action='account_app_more').values_list('notification__message', flat=True))
+
+    def add(self, *names):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.app.permissions.add(*map(self.perm, names))
+
+    def test_everybody_signed_in_is_told_once_with_the_names(self):
+        other, away = (User.objects.create_user(name, f'{name}@example.org', 'testpass123') for name in ('omar', 'lina'))
+        for user in (self.user, self.user, other):
+            self.sign_in(user=user)
+        self.sign_in(user=away)[0].__class__.objects.filter(user=away).update(expires_at=timezone.now())
+        self.add('auth.view_user', 'auth.delete_user', 'auth.view_group')
+        for user in (self.user, other):
+            self.assertEqual(len(self.told(user)), 1)
+            for word in ('Phone', '(view, delete)', '(view)'):
+                self.assertIn(word, self.told(user)[0])
+        self.assertEqual(self.told(away), [])
+        item = DluxNotification.objects.filter(action='account_app_more').first()
+        self.assertEqual(item.category, 'security')
+        self.assertNotIn('{', item.title + item.message)
+
+    def test_only_what_is_new_is_told(self):
+        self.app.permissions.add(self.perm('auth.view_user'))
+        _, raw = self.sign_in()
+        self.add('auth.view_user')
+        self.app.permissions.remove(self.perm('auth.view_user'))
+        self.assertEqual(self.told(), [])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.app.permissions.set([self.perm('auth.view_user')])
+        self.assertEqual(len(self.told()), 1)
+
+    def test_nobody_signed_in_nobody_told(self):
+        self.add('auth.view_user')
+        self.assertFalse(DluxNotification.objects.filter(action='account_app_more').exists())
+
+    def test_somebody_between_approval_and_sign_in_is_told_too(self):
+        self.approve()
+        self.add('auth.view_user')
+        self.assertEqual(len(self.told()), 1)
+
+    def test_a_permission_taken_back_before_the_notice_goes_is_not_told(self):
+        self.sign_in()
+        with self.captureOnCommitCallbacks() as callbacks:
+            self.app.permissions.add(self.perm('auth.view_user'))
+        self.app.permissions.clear()
+        for callback in callbacks:
+            callback()
+        self.assertEqual(self.told(), [])
+
+    def test_an_administrator_of_another_scope_reaches_everybody(self):
+        from dlux.models import ScopeSettings
+
+        settings_row = ScopeSettings.load()
+        settings_row.is_enabled = True
+        settings_row.save()
+        admin = User.objects.create_superuser('root', 'root@example.org', 'testpass123')
+        for user, name in ((admin, 'North'), (self.user, 'South')):
+            user.profile.scope = Scope.objects.create(name=name)
+            user.profile.save()
+        self.sign_in()
+        with patch('dlux.notifications.get_current_user', return_value=admin):
+            self.add('auth.view_user')
+        self.assertEqual(len(self.told()), 1)
+
+
 class EndingTests(ClientAppCase):
     def setUp(self):
         super().setUp()
@@ -495,6 +910,43 @@ class EndingTests(ClientAppCase):
         self.user.first_name = 'Sara'
         self.user.save()
         self.assertEqual(self.call(self.raw).status_code, 200)
+
+    def test_a_password_turned_off(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        self.assertEnded()
+
+    def test_an_account_that_never_had_a_password_keeps_them(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        _, self.raw = self.sign_in()
+        self.user.first_name = 'Sara'
+        self.user.save()
+        self.user.set_unusable_password()
+        self.user.save(update_fields=['password'])
+        self.assertEqual(self.call(self.raw).status_code, 200)
+
+    def test_a_new_role(self):
+        for role in ('is_staff', 'is_superuser'):
+            with self.subTest(role):
+                _, self.raw = self.sign_in()
+                setattr(self.user, role, True)
+                self.user.save()
+                self.assertEnded()
+        self.assertEqual(DluxNotification.objects.filter(action='account_apps_ended').count(), 2)
+        self.assertTrue(ActivityLog.objects.filter(action='APP_SIGN_OUT', object_id=self.user.pk).exists())
+        # Taking a role away takes the power away too; nothing has to end.
+        _, self.raw = self.sign_in()
+        self.user.is_superuser = False
+        self.user.save()
+        self.assertEqual(self.call(self.raw).status_code, 200)
+
+    def test_a_new_role_without_an_app_tells_nothing(self):
+        ClientToken.objects.all().delete()
+        ClientGrant.objects.all().delete()
+        self.user.is_staff = True
+        self.user.save()
+        self.assertFalse(DluxNotification.objects.filter(action='account_apps_ended').exists())
 
     def test_an_account_switched_off(self):
         self.user.is_active = False
@@ -543,6 +995,5 @@ class RecordTests(ClientAppCase):
 
 CLIENT_ROUTES = {
     'client_account', 'api_get_last_entry', 'api_get_model_details', 'api_get_empty_schema',
-    'notifications_list', 'notifications_read_all', 'notifications_clear_all', 'notification_mark_read',
-    'notification_dismiss',
+    'notifications_list', 'notifications_read_all', 'notification_mark_read',
 }

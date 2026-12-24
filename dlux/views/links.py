@@ -211,8 +211,10 @@ def client_app_delete_view(request, pk):
 
 # ── Sign-ins ─────────────────────────────────────────────────────────────────
 
-def _log_sign_out(request, user, app, count=1):
+def _log_sign_out(request, user, app, count=1, token=None):
     details = {'app': app.name} if app is not None else {}
+    if token is not None:
+        details['sign_in'] = token.key_prefix
     if count > 1:
         details['count'] = count
     log_audit_event(request, 'client_app_change', 'APP_SIGN_OUT', instance=user or app, model_name='app signin', details=details)
@@ -236,7 +238,7 @@ def end_app_sign_ins_view(request):
         back = {'part': 'signins', **{name: _pk(request.GET.get(name)) for name in ('app', 'user')}}
         if request.method == 'POST':
             token.delete()
-            _log_sign_out(request, token.user, token.app)
+            _log_sign_out(request, token.user, token.app, token=token)
             return _saved(**back)
         question = s.get('links_end_one_ask').format(app=token.app.name, user=_name(token.user))
         return _confirm(request, question=question, button=s.get('links_end_one'), back_url=_links_url(**back))
@@ -263,7 +265,7 @@ def end_own_app_sign_in_view(request, pk):
     s = get_strings()
     if request.method == 'POST':
         token.delete()
-        _log_sign_out(request, request.user, token.app)
+        _log_sign_out(request, request.user, token.app, token=token)
         notify.success(s.get('links_own_ended').format(app=token.app.name), request=request,
                        action='app_signed_out', category='security', persist=False)
         return JsonResponse({'success': True, 'refresh_parent': True, 'close_modal': True})

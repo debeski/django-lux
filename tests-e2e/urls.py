@@ -111,6 +111,28 @@ if os.environ.get('DLUX_E2E_INPLACE'):
         if slug != 'plain':
             inplace.READY_PAGES[f'e2e_inplace_{slug}'] = 'e2e/inplace.html'
 
+if os.environ.get('DLUX_E2E_OLD_SESSION'):
+    # The browser signed in longer ago than a page takes for "just now". With
+    # `?code` the account uses two-factor codes; with `?no-password` it has none.
+    from django.contrib.auth import update_session_auth_hash
+    from django.core.cache import cache
+    from django.http import HttpResponse
+
+    from dlux.auth import identity_check
+
+    def old_session(request):
+        type(request.user.profile).objects.filter(user=request.user).update(is_email_2fa_enabled='code' in request.GET)
+        if 'no-password' in request.GET:
+            request.user.set_unusable_password()
+            request.user.save()
+            update_session_auth_hash(request, request.user)
+        request.session[identity_check.SIGNED_IN_KEY] = {'user': request.user.pk, 'at': 0}
+        cache.clear()  # the pause between two emailed codes
+        return HttpResponse('')
+
+    identity_check.can_email_code = lambda user: True
+    sample_routes.append(path('e2e/old-session/', old_session))
+
 if os.environ.get('DLUX_E2E_MODAL_SAVES'):
     # A project's list page with modal forms: the scopes, with something beside
     # the table that a save may change (`?with=count`, `button`, `canvas`).

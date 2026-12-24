@@ -5,6 +5,9 @@ accounts type their password (``guards.require_current_password``). One that has
 none confirms with an emailed code or a fresh Google or Apple sign-in, on the
 ``confirm_identity`` page; the session then counts as confirmed for ten minutes.
 
+Allowing an app (``views.client_apps``) asks the same, except of somebody who signed in
+to this very session within those ten minutes: they have just shown who they are.
+
 The codes themselves are sent and checked in ``views.twofa`` (``send_identity_code``,
 ``check_identity_code``): this module is imported by ``guards`` and stays below the views.
 """
@@ -12,6 +15,7 @@ The codes themselves are sent and checked in ``views.twofa`` (``send_identity_co
 import time
 
 SESSION_KEY = 'dlux_identity_confirmed'
+SIGNED_IN_KEY = 'dlux_signed_in'
 CONFIRM_SECONDS = 600
 
 PASSWORD, CONFIRMED, NEEDED = 'password', 'confirmed', 'needed'
@@ -21,8 +25,14 @@ def mark_confirmed(request):
     request.session[SESSION_KEY] = {'user': request.user.pk, 'at': time.time()}
 
 
-def recently_confirmed(request):
-    mark = request.session.get(SESSION_KEY)
+def mark_signed_in(request, user):
+    """Called at every sign-in (``dlux.signals``)."""
+    if getattr(request, 'session', None) is not None:
+        request.session[SIGNED_IN_KEY] = {'user': user.pk, 'at': time.time()}
+
+
+def recently_confirmed(request, key=SESSION_KEY):
+    mark = request.session.get(key)
     if not isinstance(mark, dict) or mark.get('user') != request.user.pk:
         return False
     try:
@@ -30,6 +40,11 @@ def recently_confirmed(request):
     except (TypeError, ValueError):
         return False
     return 0 <= age < CONFIRM_SECONDS
+
+
+def just_signed_in(request):
+    """Did this session begin with a sign-in, second factor included, within the last ten minutes?"""
+    return recently_confirmed(request, SIGNED_IN_KEY)
 
 
 def confirmation_state(request):

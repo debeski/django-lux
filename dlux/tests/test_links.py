@@ -157,6 +157,18 @@ class AppTests(LinksCase):
         self.assertEqual(set(self.app.permissions.all()), {kept, hidden})
         self.assertFalse(ActivityLog.objects.filter(action='APP_PERMISSIONS').exists())
 
+    def test_people_signed_in_are_told_of_what_was_added_only(self):
+        from dlux.models import DluxNotification
+
+        viewer = Permission.objects.get(codename='view_reports')
+        self.sign_in()
+        told = DluxNotification.objects.filter(action='account_app_more')
+        for chosen, count in (([viewer.pk], 1), ([viewer.pk], 1), ([], 1)):
+            with self.subTest(chosen=chosen), self.captureOnCommitCallbacks(execute=True):
+                self.assertTrue(self.post('client_app_edit', [self.app.pk], self.values(permissions=chosen)).json()['success'])
+            self.assertEqual(told.count(), count)
+        self.assertEqual(list(told.get().states.values_list('user', flat=True)), [self.user.pk])
+
     def test_switching_it_off_ends_its_sign_ins(self):
         _token, raw = self.sign_in()
         values = self.values()
@@ -214,6 +226,11 @@ class SignInTests(LinksCase):
         self.assertTrue(client_apps.find_token(stays))
         entry = ActivityLog.objects.get(action='APP_SIGN_OUT')
         self.assertEqual((entry.user, entry.object_id), (self.admin, self.user.pk))
+
+    def test_each_one_ended_has_its_own_entry(self):
+        for token, _raw in (self.sign_in(), self.sign_in()):
+            self.post('end_app_sign_ins', query=f'?signin={token.pk}')
+        self.assertEqual(ActivityLog.objects.filter(action='APP_SIGN_OUT').count(), 2)
 
     def test_ending_all_of_a_person_or_an_app(self):
         other = ClientApp.objects.create(name='Desk', redirect_uris=[RETURN])
