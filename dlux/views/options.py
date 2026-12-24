@@ -1358,12 +1358,25 @@ def _record_email_verification(verified):
         config['verified_at'] = timezone.now().isoformat()
         config['verified_fingerprint'] = email_config_fingerprint(config)
     else:
+        _forget_snapshot_verification(email_config_fingerprint(config))
         config['verified'] = False
         config['verified_at'] = ''
         config['verified_fingerprint'] = ''
     instance.email_config = config
     instance.save(update_fields=['email_config'])
     return bool(config['verified'])
+
+
+def _forget_snapshot_verification(fingerprint):
+    """A failed test also counts for the imports that could still be taken back:
+    by then the row may hold another connection and no longer know about it."""
+    Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
+    held = Snapshot.objects.filter(
+        reverted_at__isnull=True, payload__settings__email_config__verified_fingerprint=fingerprint,
+    )
+    for snapshot in held:
+        snapshot.payload['settings']['email_config'].update(verified=False, verified_at='', verified_fingerprint='')
+        snapshot.save(update_fields=['payload'])
 
 
 def _email_test_answer(ok, message, status=200, **extra):
