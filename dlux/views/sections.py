@@ -1410,7 +1410,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             extra = instance.get_modal_context()
             if isinstance(extra, dict):
                 context.update(extra)
-            if instance._meta.label_lower == 'dlux.activitylog' and context.get('related_object') is not None:
+            if isinstance(instance, apps.get_model('dlux', 'ActivityLog')) and context.get('related_object') is not None:
                 from ..api.introspection import readable_record
                 context['related_object'] = readable_record(request.user, context['related_object'])
         

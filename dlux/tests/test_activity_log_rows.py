@@ -1,13 +1,15 @@
 """Which activity log rows a person sees, on every page and address that shows them."""
 import json
+from unittest import mock
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client, TestCase
 from django.test.utils import isolate_apps
 from django.urls import reverse
 
-from dlux.models import ActivityLog, SystemSettings
+from dlux.models import ActivityLog, GroupMembership, Scope, ScopeSettings, SystemSettings
 from dlux.reports.export import _entry_export_queryset
 from dlux.utils import restrict_log_rows
 
@@ -145,3 +147,41 @@ class ActivityLogRowTests(TestCase):
     def test_a_record_window_without_a_record_is_not_found(self):
         address = reverse('modal_manager', args=['dlux', 'ActivityLog', 'new']) + '?action=view'
         self.assertEqual(self.client_of(self.clerk).get(address).status_code, 404)
+
+    def linked(self, record, reader, name='detail page', model_name=None):
+        """Whether the entry names `record` to `reader`; the entry itself must open."""
+        row = self.rows[('sara', 'user')]
+        label = model_name or record._meta.label
+        ActivityLog.objects.filter(pk=row.pk).update(model_name=label, model_key=label.lower(), object_id=record.pk)
+        answer = self.client_of(reader).get(self.addresses[name](row))
+        self.assertEqual(answer.status_code, 200)
+        return answer.context is not None and answer.context.get('related_object') is not None
+
+    def test_an_account_is_named_to_itself_and_to_those_who_manage_it(self):
+        self.assertTrue(self.linked(self.clerk, self.clerk))
+        self.assertFalse(self.linked(self.sara, self.clerk))
+        self.grant(self.clerk, is_staff=True)
+        self.assertTrue(self.linked(self.sara, self.clerk))
+        self.assertFalse(self.linked(self.root, self.clerk))
+
+    def test_a_model_without_a_view_permission_is_named_as_its_log_row_does(self):
+        member = GroupMembership.objects.create(user=self.sara, group=Group.objects.create(name='Clerks'))
+        self.assertTrue(self.linked(member, self.clerk))
+        with mock.patch.object(GroupMembership, 'dlux_log_values', False, create=True):
+            self.assertFalse(self.linked(member, self.clerk))
+
+    def test_with_scopes_on_a_reader_without_a_scope_still_sees_unscoped_records_named(self):
+        Paper = apps.get_model('document_files_app', 'Paper')
+        harbour = Scope.objects.create(name='Harbour')
+        settings_row = ScopeSettings.load()
+        settings_row.is_enabled = True
+        settings_row.save()
+        self.grant(self.clerk, 'view_paper')
+        self.assertTrue(self.linked(Paper.objects.create(title='Loose sheet'), self.clerk))
+        self.assertFalse(self.linked(Paper.objects.create(title='Harbour sheet', scope=harbour), self.clerk))
+
+    def test_a_failing_check_leaves_the_record_out_and_the_window_open(self):
+        for name in ('detail page', 'record window'):
+            with self.subTest(name), mock.patch('dlux.api.introspection._may_know_record', side_effect=ValueError('no')):
+                with self.assertLogs('dlux.api.introspection', 'ERROR'):
+                    self.assertFalse(self.linked(self.sara, self.clerk, name))

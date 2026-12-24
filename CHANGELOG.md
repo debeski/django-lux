@@ -9,7 +9,7 @@ This file owns the release history for `django-lux`.
 ## v1.19.3b1
 
 - **One Rule For Activity Log Rows**: the list, the detail page, the record API (`sys/api/details/`, `sys/api/last-entry/`), data search, record windows, the user details window, the year filter, the report export and the Django admin now read the log through one function, `restrict_log_rows()`, so an entry opens only for people who also see it in the list. `can_view_audit_log()` says who reads the audit category. **`UserActivityLogView._can_view_audit()` is gone**; a project that overrode it uses the function.
-- **A Log Entry Names Its Linked Record Only To Its Readers**: the detail page and the record window of a log entry show the "Related Object" block only when the reader holds the model's view permission and the row passes the scope and the project's row filters.
+- **A Log Entry Names Its Linked Record Only To Its Readers**: the detail page and the record window of a log entry show the "Related Object" block only when the reader holds the model's view permission (for an account: may manage it, or it is their own) and the row passes the scope and the project's row filters.
 - **Record Details Leave Out Reverse Relations**: the generic record details of a model that another model points at with a `ManyToManyField` showed a row for that other side, with `app.Model.None` or `-` as its value. A `GenericRelation` showed its manager object. `_build_generic_detail_context()` now shows only the model's own fields and many-to-many fields. `sys/modals/manager/<app>/<model>/new/?action=view` answers 404 instead of 500.
 - **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
