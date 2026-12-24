@@ -2,9 +2,12 @@
   "schema_version": 2,
   "version": "1.19.4b1",
   "display": {
-    "summary": "Files of documents that were removed for good no longer open from their old address, and the backup codes warning reads as plain text.",
+    "summary": "Security fixes for old document files, two-factor sign-in, the password form and picture uploads. The backup codes warning reads as plain text.",
     "highlights": [
       "Documents: a file left behind by a removed document, or by an earlier upload, no longer opens from its old address.",
+      "Two-factor sign-in: an authenticator app counts only after you confirm it with a code, and the setup shows a new key each time.",
+      "Change password: after five wrong current passwords the form asks you to wait 15 minutes or to sign in again.",
+      "Pictures: a profile picture or logo that would keep the server busy is refused. Phone photos with a second picture in them can become PDF pages.",
       "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4b1"
