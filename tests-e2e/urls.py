@@ -113,6 +113,13 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
+def record_manager(request):
+    """A stacked manager modal over an auto-built table."""
+    from django.contrib.contenttypes.models import ContentType
+    from dlux.views import DynamicModalManagerView
+    return DynamicModalManagerView.as_view(model=ContentType, manager=True)(request)
+
+
 # Public pages on dlux/public_base.html under the strict public policy
 # (`script-src 'self'; style-src 'self'`, no nonce), for the public modal.
 from csp.constants import SELF  # noqa: E402
@@ -156,6 +163,7 @@ def public_language(request, code):
 
 urlpatterns = [
     path('e2e-project-scripts/', project_scripts),
+    path('e2e-records/manage/', record_manager),
     path('e2e-public/', public_list),
     path('e2e-public/item/<int:item>/', public_item),
     path('e2e-public/cases/', public_cases),

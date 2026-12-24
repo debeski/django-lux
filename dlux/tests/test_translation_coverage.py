@@ -117,6 +117,19 @@ class TranslationCoverageTests(SimpleTestCase):
                     f"defined in '{other}' but not '{base}'",
                 )
 
+    def test_strings_hold_no_html(self):
+        """Templates print strings as text, so a tag in one shows up on the page."""
+        from dlux.translations.strings import ar, en
+
+        drawn_as_html = {'email_delivery_settings_desc'}  # a crispy HTML block in the Email step
+        for module in (en, ar):
+            tagged = [
+                key for key, text in module.STRINGS.items()
+                if isinstance(text, str) and key not in drawn_as_html
+                and re.search(r'</?(?:strong|b|em|i|a|br|code|span|small|p|ul|li)\b[^>]*>', text)
+            ]
+            self.assertEqual(tagged, [], module.__name__)
+
     def test_tutorial_javascript_keys_resolve_in_every_language(self):
         catalogue = _catalogue()
         aliases = _aliases()

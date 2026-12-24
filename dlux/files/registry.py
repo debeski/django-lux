@@ -39,10 +39,12 @@ def unregister_document_file(model, field_name='pdf_file'):
 
 
 def _connect_history(model):
-    """Soft delete/restore of a document carries its file history (one connection per model)."""
+    """Soft delete/restore of a document carries its file history, and a removal notes its files (one connection per model)."""
+    from django.db.models.signals import pre_delete
+
     from dlux.models.soft_delete_signals import restored, soft_deleted
 
-    from .history import cascade_restore, cascade_soft_delete
+    from .history import cascade_restore, cascade_soft_delete, remember_removed
 
     uid = f'dlux.files:{model._meta.label_lower}'
     soft_deleted.connect(
@@ -53,11 +55,17 @@ def _connect_history(model):
         lambda sender, deleted_at_by_pk, **kwargs: cascade_restore(sender, deleted_at_by_pk),
         sender=model, dispatch_uid=uid, weak=False,
     )
+    pre_delete.connect(
+        lambda sender, instance, **kwargs: remember_removed(instance), sender=model, dispatch_uid=uid, weak=False,
+    )
 
 
 def _disconnect_history(model):
+    from django.db.models.signals import pre_delete
+
     from dlux.models.soft_delete_signals import restored, soft_deleted
 
     uid = f'dlux.files:{model._meta.label_lower}'
     soft_deleted.disconnect(sender=model, dispatch_uid=uid)
     restored.disconnect(sender=model, dispatch_uid=uid)
+    pre_delete.disconnect(sender=model, dispatch_uid=uid)

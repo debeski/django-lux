@@ -24,7 +24,7 @@ from dlux.system.constants import (
 from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
 from dlux.utils import email_features_unlocked, internal_smtp_relay_available
 from dlux.middleware import _thread_locals
-from dlux.utils.import_export import apply_system_settings_import
+from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
 
 User = get_user_model()
 
@@ -404,9 +404,21 @@ class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
 
     def test_a_settings_file_still_cannot_carry_verification(self):
         # Same connection and a matching digest: only a test on this host verifies.
-        instance = SystemSettings.load()
-        apply_system_settings_import(instance, {'email_config': dict(instance.email_config)}, preserve_email_secret=True)
-        self.assertFalse(SystemSettings.load().email_config['verified'])
+        carrying = {'email_config': dict(SystemSettings.load().email_config)}
+        self.assertTrue(carrying['email_config']['verified'])
+        for stored in ({}, {'host': 'other.example.com'}):
+            with self.subTest(stored=stored):
+                _store_email_config(enabled=True, **stored)
+                apply_system_settings_import(SystemSettings.load(), carrying, preserve_email_secret=True)
+                config = SystemSettings.load().email_config
+                self.assertEqual(config['host'], carrying['email_config']['host'])
+                self.assertFalse(config['verified'])
+
+    def test_importing_the_connection_in_use_keeps_its_verification(self):
+        portable = export_system_settings_payload(SystemSettings.load())
+        self.assertFalse(portable['settings']['email_config']['verified'])
+        apply_system_settings_import(SystemSettings.load(), portable, preserve_email_secret=True)
+        self.assertTrue(SystemSettings.load().email_config['verified'])
 
 
 class EncryptedSecretVisibilityTests(_IsolatedSettingsTestCase):
