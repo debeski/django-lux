@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Record Details Leave Out Reverse Relations**: the generic record details of a model that another model points at with a `ManyToManyField` showed a row for that other side, with `app.Model.None` or `-` as its value. `_build_generic_detail_context()` now shows only the model's own fields and many-to-many fields.
+
 ## v1.19.2
 
 - **Stable 1.19.2**: Promote the published and accepted 1.19.2b4, which carries 1.19.2b1 to b3: menus saved before 1.19 leave out downloads, JSON and pieces of pages unless the view sets `dlux_include`, and the builder marks entries it does not draw; the mail server's test result survives imports, their reverts and a `dlux_key` re-lock, and a changed mail server in `.env` asks for a new test; row actions of type `link` open again; a double click runs the row action as the menu does; View and Edit work in a manager modal.
