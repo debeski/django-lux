@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.19.4b1",
+  "version": "1.19.4",
   "display": {
     "summary": "Security fixes for old document files, two-factor sign-in, the password form and picture uploads. The backup codes warning reads as plain text.",
     "highlights": [
@@ -10,7 +10,7 @@
       "Pictures: a profile picture or logo that would keep the server busy is refused. Phone photos with a second picture in them can become PDF pages.",
       "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4"
   },
   "requires": {
     "updater_schema": ">=1",
