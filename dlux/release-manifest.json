@@ -1,13 +1,16 @@
 {
   "schema_version": 2,
-  "version": "1.19.3",
+  "version": "1.19.4b1",
   "display": {
-    "summary": "The activity log shows the same entries everywhere it can be read, and record details no longer show an empty extra row.",
+    "summary": "Security fixes for old document files, two-factor sign-in, the password form and picture uploads. The backup codes warning reads as plain text.",
     "highlights": [
-      "Activity log: an entry opens only for people who also see it in the list.",
-      "Record details: no meaningless row for records of another kind that link to this one."
+      "Documents: a file left behind by a removed document, or by an earlier upload, no longer opens from its old address.",
+      "Two-factor sign-in: an authenticator app counts only after you confirm it with a code, and the setup shows a new key each time.",
+      "Change password: after five wrong current passwords the form asks you to wait 15 minutes or to sign in again.",
+      "Pictures: a profile picture or logo that would keep the server busy is refused. Phone photos with a second picture in them can become PDF pages.",
+      "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.3"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4b1"
   },
   "requires": {
     "updater_schema": ">=1",

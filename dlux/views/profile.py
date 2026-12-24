@@ -319,6 +319,8 @@ def user_profile(request):
             return redirect('user_profile')
         else:
             logger.warning("Password change validation failed for user pk=%s", user.pk)
+            if password_form.has_error('old_password', 'password_incorrect'):
+                log_audit_event(request, 'permission_denied', 'PERMISSION_DENIED', instance=user, model_name='password')
 
     # --- Profile Stats & Activity ---
     UserActivityLog = apps.get_model('dlux', 'ActivityLog')
