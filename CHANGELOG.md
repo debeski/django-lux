@@ -6,9 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.4b1
 
 - **Left-Over Document Files Stay Private (security)**: a file that no document uses any more was refused only while its folder held a current document file, or when a `FileVersion` row named it. The file of a document removed for good, and the upload of a PDF whose registration stores the document file in another folder (`file_name`), could then be opened by any signed-in user who knew the address. Removing a registered document now notes its files (`dlux.files.history.remember_removed()`, `FileVersion` rows with a `removed:` field name), and `dlux.files.media` refuses them and what lies beside them. It also works out the folder a registered field uploads to (`upload_folder()`: fixed, dated with `strftime` codes, or per record) and refuses files left there, by earlier releases included. A file another record still holds in a file field is served as before. No migration and no setting; `docs/deployment-configuration.md` lists the upload folders that cannot be known.
+- **Backup Codes Warning Without Tags**: the warning beside new two-factor backup codes, in the first setup and in the Backup Codes modal, printed its `<strong>` tags as text. `backup_codes_warning` is plain text in both languages.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.3
 

@@ -2743,7 +2743,7 @@ STRINGS = {
     'btn_close': 'إغلاق',
     '2fa_backup_instruction': 'أدخل أحد رموز الاسترداد المكون من 8 أرقام.',
     '2fa_enabled_success': 'تم تفعيل المصادقة الثنائية بنجاح!',
-    'backup_codes_warning': '<strong>تنبيه:</strong> سيتم عرض رموز الاسترداد هذه <strong>مرة واحدة فقط</strong>. احفظها فوراً.',
+    'backup_codes_warning': 'تنبيه: سيتم عرض رموز الاسترداد هذه مرة واحدة فقط. احفظها فوراً.',
     'btn_close_reload': 'لقد حفظت الرموز',
     '2fa_method_email': 'المصادقة عبر البريد الإلكتروني',
     '2fa_method_phone': 'المصادقة عبر الهاتف (SMS)',
