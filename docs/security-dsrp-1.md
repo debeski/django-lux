@@ -479,7 +479,8 @@ public users:
   within the last ten minutes, or types the password (and a two-factor code), as for
   connecting a Google or Apple account. Every full sign-in counts, one with an emailed
   code or at Google or Apple too; a trusted browser that skipped the second factor does
-  not. Wrong passwords are limited per account, apart from the sign-in's own lock.
+  not. The approval page takes five wrong passwords per account, then none for 15
+  minutes, apart from the sign-in's own lock.
 - What the app may do is shown before it is allowed: a permission added while the page
   was open brings the page back.
 - Return addresses are compared exactly with the app's list; only the port of

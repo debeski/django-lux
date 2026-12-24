@@ -39,6 +39,7 @@ from ..links import home_address, page_address
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
+from ..auth import identity_check
 from ..auth.trust import (
     TRUSTED_DEVICE_COOKIE_NAME,
     TRUSTED_DEVICE_COOKIE_SALT,
@@ -383,6 +384,9 @@ def _device_label(user_agent):
 
 
 def _sync_session_device_metadata(request, trusted_device=None):
+    """After a sign-in. ``trusted_device`` stood in for the second factor, which nobody has shown."""
+    if trusted_device is not None:
+        identity_check.forget_sign_in(request)
     return sync_session_device_metadata(request, trusted_device=trusted_device)
 
 

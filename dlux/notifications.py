@@ -326,8 +326,8 @@ def _view_permission_for_object(obj):
     return f'{meta.app_label}.view_{meta.model_name}'
 
 
-def _recipient_can_view_event(user, event, scope):
-    if not _scope_allows_recipient(user, scope, event.obj):
+def _recipient_can_view_event(user, event, scope, any_scope=False):
+    if not any_scope and not _scope_allows_recipient(user, scope, event.obj):
         return False
     obj = event.obj
     if obj is None or getattr(user, 'is_superuser', False):
@@ -492,7 +492,7 @@ def _resolve_recipients(event, delivery, scope, obj_meta):
         if actor_id == pk and not include_actor:
             continue
         direct_actor = actor_id == pk and 'actor' in origins.get(pk, set())
-        if not direct_actor and pk not in named and not _recipient_can_view_event(user, event, scope):
+        if not direct_actor and not _recipient_can_view_event(user, event, scope, any_scope=pk in named):
             continue
         unique.append(user)
     return unique
@@ -995,15 +995,16 @@ def _readable_sources(user, model_key, object_ids):
     permission = _view_permission_for_object(model)
     if not permission or not user.has_perm(permission):
         return []
-    pks = []
-    for pk in filter(None, object_ids):
+    # No number means a record that was deleted before its notice: nobody can say who could read it.
+    stored = {}
+    for text in filter(None, object_ids):
         try:
-            pks.append(model._meta.pk.to_python(pk))
-        except ValidationError:
+            # A notice keeps the number as the record was given it: a UUID in capitals, for one.
+            stored.setdefault(model._meta.pk.to_python(text), []).append(text)
+        except (ValidationError, ValueError, TypeError):
             pass
-    rows = visible_rows(user, model).filter(pk__in=pks).values_list('pk', flat=True)
-    # A notice can be about the kind of record and name none.
-    return [''] * ('' in object_ids) + [str(pk) for pk in rows]
+    rows = visible_rows(user, model).filter(pk__in=list(stored)).values_list('pk', flat=True)
+    return [text for pk in rows for text in stored.get(pk, ())]
 
 
 def states_for_request(request):

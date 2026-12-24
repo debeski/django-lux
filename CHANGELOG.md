@@ -14,7 +14,7 @@ This file owns the release history for `django-lux`.
 - **Allowing An App Asks Who You Are**: unless the person signed in to that browser session within the last ten minutes, second factor included, the approval page asks for the password and, with two-factor on, a code; an account without a password confirms on `accounts/confirm/`, which takes `?next=` now and returns to the approval. Wrong passwords there are limited, and a permission added while the page was open brings the page back.
 - **An App Given More Is Told**: permissions added to an app work for its existing sign-ins at once, and everybody signed in to it gets a notice that names them (`dlux.tasks.tell_app_permissions`).
 - **Account Notices Across Scopes**: a notice about somebody's account (`tell_account`) reaches them in the site when an administrator of another scope made the change; it went by email only. `notify` takes `any_scope=True` for it.
-- **Code Wait In The Confirm Dialogs**: "Send code" pressed too soon says how many seconds are left, and a used code ends the wait. Before, it said only "Unable to send code."
+- **Code Wait When Confirming**: "Send code" pressed too soon says how many seconds are left, in the confirm dialogs and on `accounts/confirm/`, and a used code ends the wait. Before, it said only "Unable to send code."
 - **One Rule For Readable Rows**: `dlux.utils.users.visible_rows()` holds the rows a person may read (user rows, scope, row filters) for the record API, the data search and an app's notifications.
 
 ## v1.19.1
