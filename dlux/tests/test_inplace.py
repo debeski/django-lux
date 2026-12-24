@@ -48,6 +48,7 @@ class PageMarkTests(MarkedPageCase):
     def _assert_unmarked(self, html):
         self.assertNotIn('dlux-inplace-page', html)
         self.assertNotIn('data-dlux-inplace-region', html)
+        self.assertNotIn('data-dlux-inplace-label', html)
         self.assertNotIn('base/js/inplace.js', html)
 
     @mock.patch.dict(inplace.READY_PAGES, PAGE)
@@ -66,6 +67,19 @@ class PageMarkTests(MarkedPageCase):
         self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/']})
         self.assertIn('base/js/inplace.js', html)
         self.assertEqual(html.count('data-dlux-inplace-region="'), 2)
+        self.assertEqual(re.findall(r'data-dlux-inplace-label="(\w+)"', html), ['icon', 'logo', 'name', 'footer'])
+
+    @override_settings(DLUX_INPLACE_NAVIGATION=True)
+    @mock.patch.dict(inplace.READY_PAGES, PAGE, clear=True)
+    def test_a_project_footer_is_not_swapped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'dlux/includes/custom_footer.html'
+            target.parent.mkdir(parents=True)
+            target.write_text('<b>Project footer</b>', encoding='utf-8')
+            with _with_templates(folder):
+                html = self._page()
+        self.assertIn('<b>Project footer</b>', html)
+        self.assertNotIn('data-dlux-inplace-label="footer"', html)
 
     @override_settings(DLUX_INPLACE_NAVIGATION=True)
     @mock.patch.dict(inplace.READY_PAGES, PAGE, clear=True)

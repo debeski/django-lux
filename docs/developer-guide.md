@@ -529,7 +529,8 @@ neither the setting nor the names below are an interface for projects.
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
 - `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
-  instead of a page load on these pages; when the save changed anything around
+  instead of a page load on these pages. The system name, logo, icon and footer text
+  (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
   `#mainContent`, the page loads.
 - Anything uncertain is a full load of the same address: a redirect, an error, inline
   script, a different version, language, user, menu or setting, an open window, or a

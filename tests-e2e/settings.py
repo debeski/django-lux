@@ -25,6 +25,9 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': str(BASE_DIR / 'state' / 'harness.sqlite3'),
+        # A settings preview loads while a save runs. SQLite refuses the second
+        # writer at once unless each transaction takes its turn from the start.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
     },
 }
 

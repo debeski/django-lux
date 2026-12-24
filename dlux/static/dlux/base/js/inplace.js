@@ -15,7 +15,9 @@
  * at load prepare those parts again.
  *
  * DluxInplace.refresh() shows the current address as it is now, for a change that
- * may also have altered the page around the parts: then it loads the page.
+ * may also have altered the page around the parts: then it loads the page. The
+ * system name, logo, icon and footer text ([data-dlux-inplace-label]) are only text
+ * and pictures, so they follow without a load.
  */
 (function () {
     'use strict';
@@ -23,6 +25,7 @@
     const TIMEOUT_MS = 15000;
     const LINKS = '[data-dlux-inplace-links]';
     const REGION = 'data-dlux-inplace-region';
+    const LABEL = 'data-dlux-inplace-label';
     const PAGE_DATA = 'dlux-inplace-page';
     const TOKEN = 'input[name="csrfmiddlewaretoken"]';
 
@@ -89,7 +92,30 @@
         return links.map((link) => link.getAttribute('href')).sort().join('\n');
     }
 
-    /** Everything around the parts, as the server sent it. */
+    function labelsOf(doc) {
+        return new Map(Array.from(doc.querySelectorAll(`[${LABEL}]`), (element) => [element.getAttribute(LABEL), element]));
+    }
+
+    /** Where a label keeps what it shows: a picture in an address, the rest in its content. */
+    function addressIn(label) {
+        return { IMG: 'src', LINK: 'href' }[label.tagName];
+    }
+
+    function showLabels(next) {
+        const nextLabels = labelsOf(next);
+        labelsOf(document).forEach((label, name) => {
+            const source = nextLabels.get(name);
+            if (!source || source.tagName !== label.tagName) return;
+            const address = addressIn(label);
+            if (!address) {
+                label.replaceChildren(...Array.from(source.childNodes, (node) => document.importNode(node, true)));
+            } else if (label.getAttribute(address) !== source.getAttribute(address)) {
+                label.setAttribute(address, source.getAttribute(address));
+            }
+        });
+    }
+
+    /** Everything around the parts, as the server sent it, without what the labels show. */
     function frameOf(doc) {
         return [doc.head, doc.body].map((half) => {
             const copy = half.cloneNode(true);
@@ -97,6 +123,10 @@
             copy.querySelectorAll(`#mainContent, [${REGION}], #${PAGE_DATA}, ${TOKEN}, meta[name="csrf-token"], title, noscript, #dlux-strings-data:empty`)
                 .forEach((element) => element.remove());
             copy.querySelectorAll('[nonce]').forEach((element) => element.removeAttribute('nonce'));
+            copy.querySelectorAll(`[${LABEL}]`).forEach((label) => {
+                if (addressIn(label)) label.removeAttribute(addressIn(label));
+                else label.replaceChildren();
+            });
             return copy.innerHTML;
         }).join('\n');
     }
@@ -241,6 +271,7 @@
             part.replaceChildren(...Array.from(source.childNodes, (node) => document.importNode(node, true)));
         });
         showCurrentLink(next);
+        showLabels(next);
         renewToken(next);
         document.title = next.title;
     }

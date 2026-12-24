@@ -268,16 +268,53 @@ test('a save that changes nothing around the page shows without a load', () => o
   assert.deepEqual(errors, []);
 }));
 
-test('a save that changes something around the page loads it', () => onPage(OPTIONS, async (page) => {
+const brand = (page) => page.evaluate(() => ({
+  name: document.querySelector('[data-titlebar-title-text]').textContent,
+  footer: document.querySelector('.dlux-footer').textContent.trim(),
+  link: document.querySelector('.dlux-footer__link')?.getAttribute('href') || null,
+  logo: document.querySelector('.titlebar__logo').getAttribute('src'),
+  icon: document.querySelector('link[rel="icon"]').getAttribute('href'),
+  title: document.title,
+}));
+
+test('a new name, logo, icon and footer show without a load', () => onPage(OPTIONS, async (page, errors) => {
+  // The saved page also carries another logo and icon.
+  await page.route((url) => url.pathname === OPTIONS, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/(<img src=")[^"]+(" alt="Logo")/, '$1/static/img/base_logo.svg?new=1$2')
+      .replace(/(<link rel="icon" href=")[^"]+/, '$1/static/img/base_logo.svg?icon=1');
+    await route.fulfill({ response, body });
+  });
   await page.click('.dlux-system-settings-tile[data-dlux-settings-step="branding"]');
-  const text = page.locator('#universalDynamicModal.show [name="footer_text"]');
-  await text.waitFor();
+  const form = page.locator('#universalDynamicModal.show');
+  const name = form.locator('[data-language-code="en"][data-bound="true"] [data-system-name-input]');
+  await name.waitFor();
+  await name.fill('A <b>new</b> & much longer system name for this place');
+  await form.locator('[name="footer_text"]').fill('Changed footer');
+  await form.locator('[name="footer_link_url"]').fill('https://example.com/about');
+  await page.locator('#universalDynamicModal .dlux-btn-submit').click();
+  await page.waitForFunction(() => document.querySelector('.dlux-footer').textContent.includes('Changed footer'));
+  await arrived(page, OPTIONS);
+  assert.equal(await kept(page), true);
+  const inPlace = await brand(page);
+  assert.equal(inPlace.name, 'A <b>new</b> & much longer system name for this place');
+  assert.equal(inPlace.logo, '/static/img/base_logo.svg?new=1');
+  assert.equal(inPlace.icon, '/static/img/base_logo.svg?icon=1');
+  assert.equal(inPlace.link, 'https://example.com/about');
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.deepEqual(await brand(page), inPlace);
+  assert.deepEqual(errors, []);
+}, { prefs: LIGHT }));
+
+test('a save that changes how the bars are built loads the page', () => onPage(OPTIONS, async (page) => {
+  await page.click('.dlux-system-settings-tile[data-dlux-settings-step="branding"]');
+  await page.waitForSelector('#universalDynamicModal.show [name="footer_enabled"]', { state: 'attached' });
   await page.waitForTimeout(500);
-  await text.fill('Changed footer');
+  await page.evaluate(() => document.querySelector('#universalDynamicModal [name="footer_enabled"]').click());
   await page.locator('#universalDynamicModal .dlux-btn-submit').click();
   await page.waitForFunction(() => window.e2eKept !== true && document.readyState === 'complete');
-  await page.waitForFunction(() => !document.getElementById('mainContent').contains(document.querySelector('footer'))
-    && document.body.textContent.includes('Changed footer'));
+  assert.equal(await page.locator('.dlux-footer').count(), 0);
 }));
 
 test('the kept copy of a settings form goes with its page', () => onPage(OPTIONS, async (page) => {
