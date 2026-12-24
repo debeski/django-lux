@@ -28,6 +28,7 @@
     const LABEL = 'data-dlux-inplace-label';
     const PAGE_DATA = 'dlux-inplace-page';
     const TOKEN = 'input[name="csrfmiddlewaretoken"]';
+    const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 
     const pageData = document.getElementById(PAGE_DATA);
     if (!pageData || !window.DluxAssets || !window.DluxDom || window !== window.top) return;
@@ -276,6 +277,20 @@
         document.title = next.title;
     }
 
+    /** A page's scripts fill it in right after the switch. The browser would take that
+     *  for content growing above the place, and move it further on every Back. */
+    function holdPlace(held) {
+        root.toggleAttribute('data-dlux-inplace-place', held);
+        USER_INPUT.forEach((name) => {
+            if (held) document.addEventListener(name, letPlaceGo, { capture: true, passive: true });
+            else document.removeEventListener(name, letPlaceGo, { capture: true });
+        });
+    }
+
+    function letPlaceGo() {
+        holdPlace(false);
+    }
+
     function settle(url, scrollTop) {
         const main = mainOf(document);
         let target = null;
@@ -286,6 +301,7 @@
                 target = null;
             }
         }
+        holdPlace(scrollTop !== null);
         main.tabIndex = -1;
         (main.querySelector('[autofocus]') || main).focus({ preventScroll: true });
         if (target) target.scrollIntoView();
@@ -366,9 +382,12 @@
             shown = addressOf(url);
             paths = window.dluxParseJson(next.getElementById(PAGE_DATA).textContent, {}).paths || [];
             bodyMark = attributesOf(next.body);
-            settle(url, moved ? scrolled.get(moved) || 0 : null);
+            const place = moved ? scrolled.get(moved) || 0 : null;
+            settle(url, place);
             window.DluxAssets.ensure(document).catch(() => {});
             document.dispatchEvent(new CustomEvent('dlux:page-content-loaded', { detail: { url: url.href, parts } }));
+            // Out of reach until the scripts had filled the page in.
+            if (place !== null) mainOf(document).scrollTop = place;
         } catch (_error) {
             if (styles) styles.drop();
             if (visit === controller) {

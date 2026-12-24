@@ -251,6 +251,37 @@ test('the menus close, the current page is marked and Back returns', () => onPag
   assert.equal(await kept(page), true);
 }));
 
+test('Back and Forward keep the place while the page fills in', () => onPage(REPORTS, async (page, errors) => {
+  const place = () => page.evaluate(() => [
+    Math.round(document.getElementById('mainContent').scrollTop),
+    document.documentElement.hasAttribute('data-dlux-inplace-place'),
+  ]);
+  await follow(page, OPTIONS);
+  await page.waitForTimeout(500);
+  const bottom = await page.evaluate(() => {
+    const main = document.getElementById('mainContent');
+    return Math.round(main.scrollHeight - main.clientHeight);
+  });
+  assert.ok(bottom > 500);
+  for (const wanted of [500, 500, bottom]) {
+    await page.evaluate((top) => { document.getElementById('mainContent').scrollTop = top; }, wanted);
+    await page.goBack();
+    await arrived(page, REPORTS);
+    await page.goForward();
+    await arrived(page, OPTIONS);
+    await page.waitForTimeout(500);
+    const [top, held] = await place();
+    // The last few pixels at the very bottom arrive with a later request.
+    assert.ok(Math.abs(top - wanted) <= (wanted === bottom ? 10 : 0), `${top} for ${wanted}`);
+    assert.equal(held, true);
+  }
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, -100);
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-dlux-inplace-place'));
+  assert.equal(await kept(page), true);
+  assert.deepEqual(errors, []);
+}, { viewport: { width: 402, height: 714 } }));
+
 test('a save that changes nothing around the page shows without a load', () => onPage(OPTIONS, async (page, errors) => {
   await page.click('.dlux-system-settings-tile[data-dlux-settings-step="email"]');
   await page.waitForSelector('#universalDynamicModal.show .dlux-btn-submit');

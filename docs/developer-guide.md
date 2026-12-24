@@ -527,6 +527,8 @@ neither the setting nor the names below are an interface for projects.
 - `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
   pages. It fetches the page as it is and replaces `#mainContent` and the
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
+  After Back or Forward the place stays put while the page fills in, until the visitor
+  acts.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
 - `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
   instead of a page load on these pages. The system name, logo, icon and footer text
