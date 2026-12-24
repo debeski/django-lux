@@ -300,11 +300,11 @@ class TableRenderingTests(TestCase):
         self.assertNotIn('data-dlux-table-density-inline', html)
 
     def test_manager_tables_point_their_rows_at_the_managers_own_surfaces(self):
-        from dlux.patches import _build_default_dlux_actions
+        from dlux.row_actions import build_default_actions
 
         table = AutoCapturedHostTable(User.objects.filter(pk=self.user.pk), request=self._request())
         table.dlux_modal_manager_url = '/sys/modals/people/'
-        actions = _build_default_dlux_actions(table, self.user)
+        actions = build_default_actions(table, self.user)
 
         by_label = {action.get('label'): action for action in actions if action.get('label')}
         self.assertEqual(by_label['view_label']['event'], 'dlux:dynamic_modal:open')
@@ -319,6 +319,36 @@ class TableRenderingTests(TestCase):
             by_label['delete_label']['data']['delete_url'],
             reverse('modal_delete', args=['auth', 'User', self.user.pk]),
         )
+
+    def test_a_dlux_table_builds_the_same_default_actions_as_any_other(self):
+        from dlux.row_actions import build_default_actions
+
+        table = FixedPageSizeTable(User.objects.filter(pk=self.user.pk), request=self._request())
+        for manager_url in ('', '/sys/modals/people/'):
+            with self.subTest(manager_url=manager_url):
+                table.dlux_modal_manager_url = manager_url
+                actions = table.get_dlux_base_actions(self.user)
+                self.assertEqual(actions, build_default_actions(table, self.user))
+                self.assertEqual(
+                    [action.get('event') for action in actions],
+                    ['dlux:dynamic_modal:open', None, 'dlux:dynamic_modal:open', 'dlux:record:delete'] if manager_url
+                    else ['dlux:record:view', None, 'dlux:record:edit', 'dlux:record:delete'],
+                )
+
+    def test_a_dlux_table_names_its_records_itself(self):
+        class NamedTable(FixedPageSizeTable):
+            model_name = 'person'
+
+            class Meta(FixedPageSizeTable.Meta):
+                pass
+
+            def get_dlux_record_name(self, record):
+                return f'No. {record.pk}'
+
+        table = NamedTable(User.objects.filter(pk=self.user.pk), request=self._request())
+        view = table.get_dlux_base_actions(self.user)[0]
+        self.assertEqual(view['data'], {
+            'app': 'auth', 'model': 'person', 'id': self.user.pk, 'name': f'No. {self.user.pk}'})
 
     def test_section_manager_base_actions_opt_into_section_permissions(self):
         table = FixedPageSizeTable(User.objects.filter(pk=self.user.pk), request=self._request())
@@ -336,10 +366,10 @@ class TableRenderingTests(TestCase):
         )
 
     def test_rows_outside_a_manager_keep_the_record_events(self):
-        from dlux.patches import _build_default_dlux_actions
+        from dlux.row_actions import build_default_actions
 
         table = AutoCapturedHostTable(User.objects.filter(pk=self.user.pk), request=self._request())
-        events = {action.get('event') for action in _build_default_dlux_actions(table, self.user)}
+        events = {action.get('event') for action in build_default_actions(table, self.user)}
 
         self.assertEqual(events, {'dlux:record:view', 'dlux:record:edit', 'dlux:record:delete', None})
 

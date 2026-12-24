@@ -53,6 +53,8 @@ from dlux.utils import (
     normalize_homepage_config,
     normalize_system_names,
 )
+from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
+from dlux.utils.mail import email_environment_digest, email_test_holds
 
 logger = logging.getLogger(__name__)
 
@@ -524,7 +526,7 @@ def _get_email_service():
         state, note_key = 'degraded', 'service_email_disabled'
     elif not status.get('available'):
         state, note_key = 'offline', 'service_email_unavailable'
-    elif not (config.get('verified') or email_features_unlocked()):
+    elif not (email_test_holds(config) or email_features_unlocked()):
         state, note_key = 'unknown', 'service_email_unverified'
     else:
         state, note_key = 'online', 'service_email_verified'
@@ -1289,7 +1291,7 @@ def email_config_apply_view(request):
     return JsonResponse({
         'ok': True,
         'message': strings.get('email_apply_saved', 'Email settings applied. You can send a test now.'),
-        'verified': bool(config.get('verified')),
+        'verified': email_test_holds(config),
         'password_configured': bool(config.get('password_configured')),
         'service_reason': status.get('reason', ''),
         'available': bool(status.get('available')),
@@ -1357,13 +1359,25 @@ def _record_email_verification(verified):
         config['verified'] = True
         config['verified_at'] = timezone.now().isoformat()
         config['verified_fingerprint'] = email_config_fingerprint(config)
+        config['verified_environment'] = email_environment_digest(config)
     else:
-        config['verified'] = False
-        config['verified_at'] = ''
-        config['verified_fingerprint'] = ''
+        _forget_snapshot_verification(email_config_fingerprint(config))
+        config.update(EMAIL_CONFIG_NO_RESULT)
     instance.email_config = config
     instance.save(update_fields=['email_config'])
     return bool(config['verified'])
+
+
+def _forget_snapshot_verification(fingerprint):
+    """A failed test also counts for the imports that could still be taken back:
+    by then the row may hold another connection and no longer know about it."""
+    Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
+    held = Snapshot.objects.filter(
+        reverted_at__isnull=True, payload__settings__email_config__verified_fingerprint=fingerprint,
+    )
+    for snapshot in held:
+        snapshot.payload['settings']['email_config'].update(EMAIL_CONFIG_NO_RESULT)
+        snapshot.save(update_fields=['payload'])
 
 
 def _email_test_answer(ok, message, status=200, **extra):

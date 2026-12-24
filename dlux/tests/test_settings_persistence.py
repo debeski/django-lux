@@ -143,6 +143,44 @@ class SettingsPersistenceContracts1(_SettingsPersistenceBase):
         self.assertEqual(obj.email_config['timeout'], timeout)
 
 
+    def menus_with_leftovers(self):
+        """``global_search`` answers JSON; ``app:gone`` is no route here."""
+        obj = self.configured(True)
+        item = lambda name: {'kind': 'item', 'id': name, 'url_name': name, 'label': name}
+        node = lambda name: {'kind': 'route', 'id': name, 'url_name': name, 'children': []}
+        obj.sidebar_config['entries'] = [item(name) for name in ('control_panel', 'global_search', 'app:gone')]
+        obj.navbar_config['hierarchy'] = {'nodes': [node(name) for name in ('user_profile', 'global_search', 'app:gone')]}
+        obj.save()
+        return obj
+
+    def menu_names(self, obj):
+        return ([entry['url_name'] for entry in obj.sidebar_config['entries']],
+                [entry['url_name'] for entry in obj.navbar_config['hierarchy']['nodes']])
+
+    def test_saving_a_step_keeps_the_menu_entries_that_are_not_drawn(self):
+        whole = (['control_panel', 'global_search', 'app:gone'], ['user_profile', 'global_search', 'app:gone'])
+        for step in ('branding', 'sidebar', 'navbar'):
+            with self.subTest(step=step):
+                obj = self.menus_with_leftovers()
+                data = {'default_language': 'ar', 'sidebar_enabled': 'on', 'navbar_enabled': 'on'}
+                if step != 'branding':
+                    import json
+                    data[f'{step}_config'] = json.dumps(getattr(obj, f'{step}_config'))
+                form = self.form(obj, SETUP_STEP_SLUGS.index(step), data)
+                self.assertTrue(form.is_valid(), form.errors)
+                form.save()
+                obj.refresh_from_db()
+                self.assertEqual(self.menu_names(obj), whole)
+
+    def test_a_file_import_drops_them_and_a_revert_brings_them_back(self):
+        obj = self.menus_with_leftovers()
+        whole, before = self.menu_names(obj), export_system_settings_payload(obj)
+        apply_system_settings_import(obj, before)
+        self.assertEqual(self.menu_names(obj), (['control_panel'], ['user_profile']))
+        apply_system_settings_import(obj, before, replace_groups=True, drop_unknown_routes=False)
+        self.assertEqual(self.menu_names(obj), whole)
+
+
 class SettingsPersistenceContracts2(_SettingsPersistenceBase):
     @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
     def test_registration_safeguards_keep_their_value_while_registration_is_off(self, _verified_email):
