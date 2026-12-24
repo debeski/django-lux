@@ -16,7 +16,8 @@ from .image_parts import (
     png_colour_chunks, read_parts, webp_is_lossless, without_screen_serial,
 )
 
-# The most pixels decoded for one upload: about half a gigabyte of memory.
+# The most pixels decoded for one upload. Most pictures then need less than half a gigabyte;
+# a JPEG in many passes that is turned at its full size needs about one.
 MAX_DECODED_PIXELS = 50_000_000
 # Whole, a JPEG may be a photo of the usual 61 megapixels. Decoded at a reduced
 # scale, only the reduced size counts. For a WebP or an AVIF the decoder needs three times
@@ -42,6 +43,8 @@ PICTURE_SUFFIXES = frozenset((
     '.3fr', '.arw', '.cr2', '.cr3', '.crw', '.dng', '.erf', '.mrw', '.nef', '.nrw', '.orf', '.pef', '.raf', '.rw2',
     '.rwl', '.sr2', '.srf', '.srw', '.x3f',
 ))
+
+_TIFF_BITS = 258
 
 _Turn = Image.Transpose
 _TURNS = {
@@ -107,13 +110,18 @@ def open_picture(data, formats=PICTURE_FORMATS):
     return image, parts
 
 
+def most_pixels(image):
+    """How many pixels ``image`` may have to be decoded. A JPEG in four colours needs twice the memory."""
+    limit = MAX_PIXELS.get(image.format, MAX_DECODED_PIXELS)
+    return limit // 2 if image.mode == 'CMYK' else limit
+
+
 def _decode(image, parts, edge):
     """Decode ``image``, a JPEG at the smallest scale that has ``edge`` pixels on its long side; 0 is whole."""
-    limit = MAX_PIXELS.get(image.format, MAX_DECODED_PIXELS)
     if edge and parts.scales:
         longest = max(image.size)
         image.draft(None, tuple(max(1, side * edge // longest) for side in image.size))
-    if image.width * image.height > limit:
+    if image.width * image.height > most_pixels(image):
         raise PictureTooLargeError('The picture has too many pixels.')
     image.load()
 
@@ -127,15 +135,24 @@ def picture_turn(parts):
     return _TURNS.get(exif_facts(parts.exif)[0])
 
 
-def eight_bit(image):
-    """A picture of 16-bit greys with 8 bits, which Pillow would cut off at 255 instead."""
+def grey_step(image):
+    """How many of the 16-bit greys of ``image`` make one of 8 bits. A scan of 12 bits counts to 4095 only."""
+    return 4095 / 255 if getattr(image, 'tag_v2', {}).get(_TIFF_BITS) == (12,) else 257
+
+
+def eight_bit(image, step=None):
+    """A picture of 16-bit greys with 8 bits, which Pillow would cut off at 255 instead.
+
+    ``step`` is the :func:`grey_step` of the file, for a part of its picture.
+    """
     if not image.mode.startswith('I;16'):
         return image
+    step = step or grey_step(image)
     clear, info = image.info.get('transparency'), image.info
-    image = image.convert('I').point(lambda value: value / 257).convert('L')
+    image = image.convert('I').point(lambda value: value / step).convert('L')
     image.info = {key: value for key, value in info.items() if key != 'transparency'}
     if isinstance(clear, int):
-        image.info['transparency'] = clear // 257
+        image.info['transparency'] = int(clear / step)
     return image
 
 
@@ -156,7 +173,9 @@ def redraw_picture(file, edge):
         turn = picture_turn(parts)
         profile = image.info.get('icc_profile') if image.mode in ('RGB', 'RGBA') else None
         image = eight_bit(image)
-        image = image.convert('RGBA' if image.has_transparency_data else 'RGB')
+        mode = 'RGBA' if image.has_transparency_data else 'RGB'
+        if image.mode != mode:  # converting copies the whole picture
+            image = image.convert(mode)
         image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
         if turn is not None:
             image = image.transpose(turn)

@@ -221,9 +221,10 @@ applies to the file as it arrives.
 An image is also refused when it asks for more work than a picture should: a JPEG with
 more than 50 passes or 5,000 parts, an icon with a picture above 4096 × 4096 pixels, in
 run lengths, or with pictures that share their bytes, or a PNG with a colour profile
-above 1 MB. The profile picture has the same limits, and pixel limits at the size it is
-decoded at: 65 million for a JPEG, 25 million for a WebP or AVIF, 15 million for a
-JPEG 2000 and 50 million for the rest.
+above 1 MB or more than 100,000 parts. The profile picture has the same limits, and pixel
+limits at the size it is decoded at: 65 million for a JPEG, half of that in four colours,
+25 million for a WebP or AVIF, 15 million for a JPEG 2000 and 50 million for the rest. An
+AVIF is put together from pictures, which may not measure more than 60 million together.
 
 ## Cleaning up unused files
 

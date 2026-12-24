@@ -76,11 +76,13 @@ def _frames(image):
 
 
 def _is_clear(frame):
-    return frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info)
+    return frame.has_transparency_data
 
 
 def _page_mode(frame):
     """The mode the PDF writer takes this image in."""
+    if _is_clear(frame):
+        return 'RGB'
     if frame.mode.startswith('I;16'):
         return 'L'
     return frame.mode if frame.mode in _COLOR_SPACES else 'RGB'
@@ -90,16 +92,16 @@ def _packed_pixels(frame, deadline):
     """The page's pixels, opaque and compressed, made a band of rows at a time so that it is never held twice."""
     from PIL import Image
 
-    from dlux.utils.images import eight_bit
+    from dlux.utils.images import eight_bit, grey_step
 
-    mode, clear = _page_mode(frame), _is_clear(frame)
+    mode, clear, step = _page_mode(frame), _is_clear(frame), grey_step(frame)
     packer, packed = zlib.compressobj(PDF_COMPRESSION), []
     rows = max(1, 1_000_000 // frame.width)
     frame.load()
     for top in range(0, frame.height, rows):
         if time.monotonic() > deadline:
             raise ValueError('The image takes too long.')
-        band = eight_bit(frame.crop((0, top, frame.width, min(top + rows, frame.height))))
+        band = eight_bit(frame.crop((0, top, frame.width, min(top + rows, frame.height))), step)
         if clear:
             band = band if band.mode == 'RGBA' else band.convert('RGBA')
             flat = Image.new('RGB', band.size, (255, 255, 255))
@@ -178,7 +180,7 @@ def image_to_pdf(data):
     from pypdf import PdfWriter
 
     from dlux.utils.image_parts import exif_facts
-    from dlux.utils.images import READ_ERRORS, picture_turn
+    from dlux.utils.images import MAX_PIXELS, READ_ERRORS, most_pixels, picture_turn
 
     writer = PdfWriter()
     try:
@@ -191,6 +193,8 @@ def image_to_pdf(data):
                 stream = _image_stream(image.width, image.height, image.mode, parts.drawn, jpeg=True)
                 _add_image_page(writer, stream, image.width, image.height, dpi, rotation)
             else:
+                if image.format in MAX_PIXELS and image.width * image.height > most_pixels(image):
+                    raise ValueError('Image is too large.')
                 deadline, packed = time.monotonic() + MAX_PDF_SECONDS, 0
                 for frame in _frames(image):
                     if turn is not None:

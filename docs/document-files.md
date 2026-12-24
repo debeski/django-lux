@@ -89,7 +89,8 @@ Images become pages without visible loss:
   notes in the image file do not.
 - A page keeps the image's own size at its recorded DPI (72–1200), or at 150
   DPI.
-- Refused are images above 89 megapixels, or 50 when they have to be redrawn upright;
+- Refused are images above 89 megapixels, or 50 when they have to be redrawn upright; a
+  WebP above 25; a JPEG above 65 that cannot be embedded as it is, or 32 in four colours;
   more than 1,000 pages in one file, 2 GB of them unpacked, or 500 MB or 60 seconds of
   them as a PDF; a JPEG with more than 50 passes or 5,000 parts; and a TIFF with more than
   100,000 strips on a page or 500,000 in all, with strips that share their data, or with

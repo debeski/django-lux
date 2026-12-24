@@ -1,6 +1,7 @@
 import struct
 from io import BytesIO
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -16,6 +17,7 @@ from dlux.files import (
     accept_attribute, detect_file_type, get_file_type, register_file_type, to_pdf_bytes, validate_upload,
 )
 from dlux.files.types import DEFAULT_DPI, image_to_pdf
+from dlux.utils.images import redraw_picture
 
 
 def image_bytes(fmt, size=(300, 150), mode='RGB', dpi=None, frames=1, exif_orientation=None):
@@ -187,6 +189,47 @@ class ImagePageTests(SimpleTestCase):
                 self.assertEqual(len(greys), 5000)
                 for x in (0, 25, 50, 99):
                     self.assertAlmostEqual(greys[x], x * 255 / 99, delta=1.5)
+
+    def test_a_scan_with_12_bits_keeps_its_greys(self):
+        greys = [x * 4095 // 99 for x in range(100)]
+        row = int(''.join(f'{grey:012b}' for grey in greys), 2).to_bytes(150, 'big')
+        fields = ((256, 100), (257, 50), (258, 12), (259, 1), (262, 1), (273, 122), (277, 1), (278, 50), (279, 7500))
+        scan = (b'II*\0' + struct.pack('<IH', 8, len(fields)) + b''.join(struct.pack('<HHII', tag, 4, 1, value) for tag, value in fields)
+                + bytes(4) + row * 50)
+        page = PdfReader(BytesIO(to_pdf_bytes(scan, 'xray.tif'))).pages[0]
+        drawn = page['/Resources']['/XObject']['/Im0'].get_object().get_data()
+        photo = Image.open(redraw_picture(SimpleUploadedFile('xray.tif', scan), 100)).convert('L')
+        self.assertEqual(len(drawn), 5000)
+        for x in (0, 25, 50, 99):
+            self.assertAlmostEqual(drawn[4900 + x], x * 255 / 99, delta=1.5)
+            self.assertAlmostEqual(photo.getpixel((x, 25)), x * 255 / 99, delta=8)
+
+    def test_the_grey_or_colour_that_is_see_through_becomes_white(self):
+        for mode, clear, other in (('L', 90, 200), ('RGB', (90, 10, 10), (200, 20, 20)), ('I;16', 90 * 257, 200 * 257)):
+            with self.subTest(mode):
+                image = Image.new(mode, (40, 20), clear)
+                image.paste(other, (20, 0, 40, 20))
+                buffer = BytesIO()
+                image.save(buffer, 'PNG', transparency=clear)
+                page = PdfReader(BytesIO(to_pdf_bytes(buffer.getvalue(), 'stamp.png'))).pages[0]
+                stream = page['/Resources']['/XObject']['/Im0'].get_object()
+                drawn = stream.get_data()
+                self.assertEqual((stream['/ColorSpace'], len(drawn)), ('/DeviceRGB', 40 * 20 * 3))
+                self.assertEqual((drawn[:3], drawn[60:63]), (b'\xff' * 3, bytes(other) if mode == 'RGB' else bytes([200] * 3)))
+
+    def test_a_picture_that_needs_much_memory_has_a_lower_limit(self):
+        with patch.dict('dlux.utils.images.MAX_PIXELS', WEBP=1000, JPEG=1000):
+            for fmt, mode, size, taken in (
+                ('WEBP', 'RGBA', (40, 25), True), ('WEBP', 'RGBA', (40, 26), False),
+                ('JPEG', 'CMYK', (25, 20), True), ('JPEG', 'CMYK', (26, 20), False), ('JPEG', 'RGB', (400, 200), True),
+            ):
+                with self.subTest(fmt, mode=mode, size=size):
+                    data = image_bytes(fmt, size=size, mode=mode)
+                    if taken:
+                        self.assertTrue(image_to_pdf(data))
+                    else:
+                        with self.assertRaises(ValueError):
+                            image_to_pdf(data)
 
     def test_a_note_that_cannot_be_read_is_no_reason_to_refuse_the_image(self):
         note = b'Exif\0\0MM\0*\0\0\0\x08\0\1' + struct.pack('>HHI4s', 0x011A, 2, 4, b'odd\0') + bytes(4)
