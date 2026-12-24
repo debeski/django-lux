@@ -1,13 +1,12 @@
 {
   "schema_version": 2,
-  "version": "1.19.2b1",
+  "version": "1.19.2b2",
   "display": {
-    "summary": "The sidebar and Nav Bar no longer show links to downloads or raw data that were saved before 1.19.",
+    "summary": "Saving the settings no longer removes menu entries marked Not shown.",
     "highlights": [
-      "Sidebar: a menu saved before 1.19 shows only links that open a page. An empty folder goes too.",
-      "Sidebar settings: a chosen entry that the sidebar leaves out is marked Not shown, so you can remove it."
+      "Sidebar settings: an entry marked Not shown stays in the list until you remove it."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2b2"
   },
   "requires": {
     "updater_schema": ">=1",
