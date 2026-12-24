@@ -829,7 +829,6 @@ STRINGS = {
     'identity_confirm_no_password': 'Your account has no password. Confirm it another way; that lasts ten minutes.',
     'identity_confirm_open': 'Confirm',
     'identity_confirm_needed': 'Confirm that it is you first. Reload the page and try again.',
-    'identity_too_many_tries': 'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again.',
     'identity_confirm_unavailable': 'This cannot be confirmed now: the site cannot send mail, and no connected account is available. Contact the administrator.',
     'identity_email_code': 'Email a code to',
     'identity_confirmed': 'Confirmed. You can go on for ten minutes.',
