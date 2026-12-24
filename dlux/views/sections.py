@@ -209,9 +209,10 @@ def _scope_filtered_modal_queryset(model, user):
     of edit, view and delete route through, so it is the place a project needs
     to reach. It used to reach it by wrapping this function from outside.
     """
-    queryset = _scope_only_modal_queryset(model, user)
     from ..access import apply_modal_queryset_filters
+    from ..utils import restrict_log_rows
 
+    queryset = restrict_log_rows(user, model, _scope_only_modal_queryset(model, user))
     return apply_modal_queryset_filters(queryset, user)
 
 
