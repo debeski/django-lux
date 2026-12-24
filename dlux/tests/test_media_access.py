@@ -3,12 +3,15 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.db import models
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test.utils import isolate_apps
 from django.urls import reverse
 
 from dlux.files.media import APP_ONLY_MEDIA, PUBLIC_MEDIA, backup_folder_is_public, media_decision, media_name
@@ -183,6 +186,237 @@ class MediaAccessTests(TestCase):
             with self.subTest(name=name):
                 self.assertFalse(self.decide(self.admin, name))
         self.assertTrue(self.decide(self.admin, 'scans/2019/other.pdf'))
+
+    def upload_to(self, value):
+        """Give `Paper.pdf_file` another upload folder for this test."""
+        from dlux.files.media import _upload_folder
+
+        patch = mock.patch.object(Paper._meta.get_field('pdf_file'), 'upload_to', value)
+        patch.start()
+        _upload_folder.cache_clear()
+        self.addCleanup(_upload_folder.cache_clear)
+        self.addCleanup(patch.stop)
+
+    def test_the_file_of_a_removed_document_is_refused_when_the_folder_holds_no_other(self):
+        self.paper.hard_delete()
+        self.assertFalse(Paper.all_objects.exists())
+        for user in (self.stranger, self.reader, self.admin):
+            for name in (self.name, self.name.upper()):
+                with self.subTest(user=user.username, name=name):
+                    self.assertFalse(self.decide(user, name))
+
+    def test_a_pdf_upload_is_refused_when_the_document_file_goes_to_another_folder(self):
+        from dlux.files.history import record_upload
+        from dlux.tests.test_document_history import PdfWriter, pdf_bytes
+
+        if PdfWriter is None:
+            self.skipTest('Install django-lux[pdf] to test file history.')
+        self.paper.hard_delete()
+        register_document_file(Paper, 'pdf_file', file_name=lambda document, field_name: f'filed/{document.pk}.pdf')
+        paper = Paper.objects.create(title='Moved')
+        paper.pdf_file.save('scan.pdf', ContentFile(pdf_bytes(1)))
+        upload = paper.pdf_file.name
+        record_upload(paper, '', user=self.admin)
+        self.assertEqual(os.path.dirname(upload), 'papers')
+        self.assertEqual(os.path.dirname(paper.pdf_file.name), 'filed')
+        self.assertTrue(paper.pdf_file.storage.exists(upload))
+        for user in (self.stranger, self.reader, self.admin):
+            self.assertFalse(self.decide(user, upload))
+        self.assertTrue(self.decide(self.reader, paper.pdf_file.name))
+
+    def test_a_removed_documents_files_are_refused_in_a_folder_nothing_tells(self):
+        from dlux.models import FileVersion, UserActivityLog
+
+        for remove in (lambda: self.paper.hard_delete(), lambda: Paper.all_objects.filter(pk=self.paper.pk).only('pk').hard_delete()):
+            self.paper = Paper.objects.create(title='Filed')
+            storage = Paper._meta.get_field('pdf_file').storage
+            for name in ('filed/A-17/final.pdf', 'annexes/annex.txt'):
+                storage.save(name, ContentFile(b'%PDF-1.4'))
+            Paper.all_objects.filter(pk=self.paper.pk).update(pdf_file='filed/A-17/final.pdf', attachment='annexes/annex.txt')
+            self.paper = Paper.all_objects.get(pk=self.paper.pk)
+            logged = UserActivityLog.objects.filter(model_name__icontains='version').count()
+            remove()
+            for user in (self.stranger, self.reader, self.admin):
+                # The upload that lay beside the final file, too.
+                for name in ('filed/A-17/final.pdf', 'FILED/A-17/final.pdf', 'filed/A-17/scan.pdf', 'annexes/annex.txt'):
+                    with self.subTest(user=user.username, name=name):
+                        self.assertFalse(self.decide(user, name))
+            for name in ('filed/A-18/final.pdf', 'filed/A-17/more/final.pdf', 'filed/loose.pdf', 'annexes/other.txt'):
+                self.assertTrue(self.decide(self.stranger, name), name)
+            self.assertEqual(UserActivityLog.objects.filter(model_name__icontains='version').count(), logged)
+            self.assertFalse(FileVersion._base_manager.exclude(scope=None).exists())
+            FileVersion._base_manager.all().delete()
+
+    def test_a_removal_after_its_files_are_gone_still_covers_the_upload_beside_them(self):
+        from dlux.admin_actions.data_reset import RESET_MODE_PERMANENT, execute_reset
+
+        storage = self.paper.pdf_file.storage
+        for name in ('cases/north/final.pdf', 'cases/north/scan.pdf', 'annexes/annex.txt'):
+            storage.save(name, ContentFile(b'%PDF-1.4'))
+        Paper.all_objects.filter(pk=self.paper.pk).update(pdf_file='cases/north/final.pdf', attachment='annexes/annex.txt')
+        keys = ['document_files_app.paper', 'dlux.fileversion']
+        results = execute_reset(self.admin, keys, delete_media=True, mode=RESET_MODE_PERMANENT)
+        self.assertEqual([result['status'] for result in results], ['deleted', 'empty'])
+        self.assertFalse(storage.exists('cases/north/final.pdf'))
+        self.assertTrue(storage.exists('cases/north/scan.pdf'))
+        self.assertFalse(self.decide(self.stranger, 'cases/north/scan.pdf'))
+        self.assertTrue(self.decide(self.stranger, 'annexes/annex.txt'))
+
+    def test_the_note_of_a_removed_document_owns_no_file(self):
+        import io
+        import zipfile
+
+        from dlux.models import FileVersion
+        from dlux.utils.archive import stream_model_into_zip
+
+        self.paper.hard_delete()
+        note = FileVersion._base_manager.get()
+        self.assertEqual((note.active_name_before, note.archived_file.name), (self.name, ''))
+        manifest = {'models': [], 'files': [], 'missing_files': []}
+        with zipfile.ZipFile(io.BytesIO(), 'w') as archive:
+            stream_model_into_zip(archive, FileVersion, FileVersion._base_manager.all(), manifest)
+        self.assertEqual((manifest['files'], manifest['missing_files']), ([], []))
+
+    def test_a_soft_deleted_document_leaves_no_row_and_no_history_view_shows_one(self):
+        from dlux.files.history import next_version_number, versions_for
+        from dlux.models import FileVersion
+
+        self.paper.delete()
+        self.assertFalse(FileVersion._base_manager.exists())
+        self.paper.hard_delete()
+        self.assertEqual(FileVersion._base_manager.count(), 1)
+        self.paper.pk = FileVersion._base_manager.get().object_id
+        self.assertFalse(versions_for(self.paper).exists())
+        self.assertEqual(next_version_number(self.paper), 1)
+
+    def test_a_removed_documents_file_that_another_record_holds_is_still_served(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from dlux.tests.document_files_app.models import LegacyFileVersion
+
+        Paper.all_objects.filter(pk=self.paper.pk).update(attachment='shared/annex.txt')
+        self.paper.refresh_from_db()
+        self.paper.attachment.storage.save('shared/annex.txt', ContentFile(b'x'))
+        LegacyFileVersion.objects.create(
+            content_type=ContentType.objects.get_for_model(Paper), object_id=1, document_model='Paper',
+            version_number=1, archived_file='shared/annex.txt',
+        )
+        self.paper.hard_delete()
+        self.assertTrue(self.decide(self.stranger, 'shared/annex.txt'))
+
+    def test_a_removal_goes_on_when_the_storage_cannot_answer(self):
+        with mock.patch('django.core.files.storage.FileSystemStorage.exists', side_effect=OSError('down')):
+            self.paper.hard_delete()
+        self.assertFalse(Paper.all_objects.exists())
+        self.assertFalse(self.decide(self.admin, self.name))
+
+    @isolate_apps('dlux.tests.document_files_app')
+    def test_the_key_in_an_upload_folder_follows_its_type(self):
+        from dlux.files.media import upload_folder
+
+        class Lettered(models.Model):
+            number = models.CharField(max_length=20, primary_key=True)
+            pdf_file = models.FileField(upload_to=lambda instance, filename: f'lettered/{instance.pk}/{filename}')
+
+            class Meta:
+                app_label = 'document_files_app'
+
+        class Unique(models.Model):
+            id = models.UUIDField(primary_key=True)
+            pdf_file = models.FileField(upload_to=lambda instance, filename: f'unique/{instance.pk}/{filename}')
+            hex_file = models.FileField(upload_to=lambda instance, filename: f'unique/{instance.pk.hex}/{filename}')
+
+            class Meta:
+                app_label = 'document_files_app'
+
+        class Part(Lettered):
+            part_file = models.FileField(upload_to=lambda instance, filename: f'part/{instance.pk}/{filename}')
+
+            class Meta:
+                app_label = 'document_files_app'
+
+        plain, dashed = '0b9a6f0e3f0a4c538a4e3f1f4b6f2c11', '0b9a6f0e-3f0a-4c53-8a4e-3f1f4b6f2c11'
+        for model, field_name, folder, known in (
+            (Lettered, 'pdf_file', 'lettered/A-17', True), (Lettered, 'pdf_file', 'lettered/A/17', False),
+            (Part, 'part_file', 'part/A-17', True),
+            (Unique, 'pdf_file', f'unique/{dashed}', True), (Unique, 'hex_file', f'unique/{plain}', True),
+            (Unique, 'pdf_file', 'unique/exports', False),
+        ):
+            with self.subTest(folder=folder, field=field_name):
+                self.assertEqual(bool(upload_folder(model, field_name).fullmatch(folder)), known)
+
+    def test_a_passing_error_in_an_upload_function_is_not_remembered(self):
+        answers = [OSError('down')]
+
+        def folder(instance, filename):
+            if answers:
+                raise answers.pop()
+            return f'later/{filename}'
+
+        self.upload_to(folder)
+        self.assertTrue(self.decide(self.stranger, 'later/old.pdf'))
+        self.assertFalse(self.decide(self.stranger, 'later/old.pdf'))
+
+    def test_a_dated_upload_folder_is_known_for_every_date(self):
+        self.upload_to('dated/%Y/%m/')
+        for name in ('dated/2019/03/old.pdf', 'DATED/2026/12/old.pdf'):
+            self.assertFalse(self.decide(self.admin, name), name)
+        self.assertTrue(self.decide(self.stranger, 'short/2019/3/old.pdf'))
+        self.upload_to('short/%Y/%-m')
+        self.assertFalse(self.decide(self.admin, 'short/2019/3/old.pdf'))
+        self.upload_to('dated/%Y/%m/')
+        for name in ('dated/old.pdf', 'dated/2019/old.pdf', 'dated/2019/03/more/old.pdf', 'dated/exports/03/a.pdf',
+                     'archive/dated/2019/03/old.pdf'):
+            self.assertTrue(self.decide(self.stranger, name), name)
+
+    def test_an_upload_folder_from_a_function_is_known(self):
+        self.upload_to(lambda instance, filename: f'{instance.__class__.__name__.lower()}/{filename}')
+        self.assertFalse(self.decide(self.admin, 'paper/old.pdf'))
+        self.assertTrue(self.decide(self.stranger, 'paper/sub/old.pdf'))
+
+    def test_an_upload_folder_per_record_is_known_for_every_record(self):
+        self.upload_to(lambda instance, filename: f'cases/{instance.pk}/files/{filename}')
+        for name in ('cases/7/files/old.pdf', 'cases/None/files/old.pdf'):
+            self.assertFalse(self.decide(self.admin, name), name)
+        self.assertTrue(self.decide(self.stranger, 'cases/exports/files/a.pdf'))
+
+    def test_a_function_that_needs_a_real_record_changes_nothing(self):
+        from dlux.files.media import upload_folder
+
+        self.upload_to(lambda instance, filename: f'owners/{instance.created_by.username}/{filename}')
+        with self.assertNumQueries(0):
+            self.assertIsNone(upload_folder(Paper, 'pdf_file'))
+        self.assertTrue(self.decide(self.stranger, 'owners/sami/old.pdf'))
+
+    def test_the_written_form_of_an_upload_folder_does_not_matter(self):
+        for value, name in (('./plain', 'plain/old.pdf'), ('plain', 'plain/old.pdf'), (Path('plain/'), 'plain/old.pdf'),
+                            ('.hidden/', '.hidden/old.pdf'), ('', 'old.pdf'), ('100%%/', '100%/old.pdf')):
+            with self.subTest(upload_to=value):
+                self.upload_to(value)
+                self.assertFalse(self.decide(self.admin, name))
+                self.assertTrue(self.decide(self.stranger, f'elsewhere/{name}'))
+
+    def test_the_folder_is_worked_out_without_running_the_models_defaults(self):
+        calls = []
+        field = Paper._meta.get_field('title')
+        with mock.patch.object(field, '_get_default', lambda: calls.append(1) or 'x'):
+            self.upload_to(lambda instance, filename: f'plain/{filename}')
+            self.assertFalse(self.decide(self.admin, 'plain/old.pdf'))
+        self.assertEqual(calls, [])
+
+    def test_a_file_another_record_holds_in_the_upload_folder_is_still_served(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from dlux.tests.document_files_app.models import LegacyFileVersion
+
+        self.paper.hard_delete()
+        LegacyFileVersion.objects.create(
+            content_type=ContentType.objects.get_for_model(Paper), object_id=1, document_model='Paper',
+            version_number=1, archived_file='papers/held.pdf',
+        )
+        self.assertTrue(self.decide(self.stranger, 'papers/held.pdf'))
+        self.assertFalse(self.decide(self.stranger, 'papers/HELD.pdf'))
+        self.assertFalse(self.decide(self.stranger, 'papers/loose.pdf'))
 
     def test_a_file_elsewhere_costs_one_lookup_per_file_field_of_a_document_model(self):
         from django.db import connection
