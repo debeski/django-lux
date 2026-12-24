@@ -24,6 +24,7 @@ from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
 from ..notifications import notify
+from ..system.constants import EMAIL_CONFIG_RESULT_FIELDS
 from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
 from ..translations import get_current_language_code, get_strings
 from ..utils import (
@@ -56,6 +57,14 @@ def _current_settings(*, for_update=False):
     else:
         instance = SystemSettings.load()
     return instance, export_system_settings_payload(instance)
+
+
+def _with_email_result(payload, instance):
+    """The export plus this host's mail test result, which an export leaves out."""
+    config = instance.email_config or {}
+    settings = payload['settings']
+    result = {key: config[key] for key in EMAIL_CONFIG_RESULT_FIELDS if key in config}
+    return {**payload, 'settings': {**settings, 'email_config': {**settings['email_config'], **result}}}
 
 
 @login_required
@@ -176,7 +185,7 @@ def settings_import_apply_view(request):
         Snapshot.objects.create(
             created_by=request.user if request.user.is_authenticated else None,
             reason='config_import',
-            payload=current,
+            payload=_with_email_result(current, instance),
             applied_keys=sorted(chosen),
         )
         apply_system_settings_import(
@@ -219,7 +228,7 @@ def settings_import_revert_view(request):
         apply_system_settings_import(
             instance, snapshot.payload,
             mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
-            drop_unknown_routes=False,
+            drop_unknown_routes=False, keep_email_verification=True,
         )
         snapshot.reverted_at = timezone.now()
         snapshot.save(update_fields=['reverted_at'])

@@ -34,6 +34,7 @@ from ..system.constants import (
     DEFAULT_SIDEBAR_COLLAPSE_MODE,
     DEFAULT_SIDEBAR_DENSITY,
     DEFAULT_TABLE_DENSITY,
+    EMAIL_CONFIG_RESULT_FIELDS,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
     REGISTRATION_METHOD_VALUES,
@@ -52,6 +53,7 @@ from ..system.constants import (
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
 from ..themes import is_valid_theme, normalize_allowed_themes
 from ..translations import get_current_language_code, get_strings
+from ..system.normalizers import email_config_fingerprint
 from ..system.registry import get_exportable_settings, get_import_aliases
 # try-except for django_filters as it might not be installed (though likely is)
 try:
@@ -503,11 +505,16 @@ def apply_system_settings_import(
                 source.pop('encrypted_password', None)
             else:
                 source.setdefault('encrypted_password', existing.get('encrypted_password', ''))
-            if keep_email_verification and isinstance(raw_email_config, dict):
-                # The settings form packs verification from the stored row, so it
-                # is this host's own test result; a file import never carries one.
-                for key in ('verified', 'verified_at', 'verified_fingerprint'):
-                    source[key] = raw_email_config.get(key, '')
+            # A test email vouches for one connection on this host. The row knows the
+            # latest result for its own; a form or a snapshot may bring back the one
+            # of another connection, a file never does.
+            stored = normalize_email_config(existing)
+            result = {}
+            if email_config_fingerprint(normalize_email_config(source)) == email_config_fingerprint(stored):
+                result = stored
+            elif keep_email_verification and isinstance(raw_email_config, dict):
+                result = raw_email_config
+            source.update({key: result.get(key, '') for key in EMAIL_CONFIG_RESULT_FIELDS})
             email_config = normalize_email_config(source)
             if email_config.get('secret_storage') == 'encrypted_db' and not email_config.get('encrypted_password'):
                 email_config['password_configured'] = False
