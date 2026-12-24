@@ -3218,4 +3218,6 @@ STRINGS = {
     'public_skip_to_content': 'Skip to content',
     'public_modal_close': 'Close',
     'public_modal_loading': 'Loading…',
+    'public_nav_label': 'Main menu',
+    'public_nav_menu': 'Menu',
 }

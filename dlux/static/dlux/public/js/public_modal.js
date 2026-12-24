@@ -96,6 +96,19 @@
         element.focus(usual ? { preventScroll: true } : { preventScroll: true, focusVisible: false });
     }
 
+    /** The link that opened the item, or the button of the closed menu it stands in. */
+    function returnFocus(link) {
+        moveFocus(link);
+        for (let box = link; box && document.activeElement !== link; box = box.parentElement) {
+            const id = box.getAttribute('id');
+            const button = id && document.querySelector(`[aria-controls="${CSS.escape(id)}"]`);
+            if (button) {
+                moveFocus(button);
+                return;
+            }
+        }
+    }
+
     /** The page behind may use the same ids (a filter form, the item's own page), and a
      *  label would then act on it. Only those ids are renamed, with their references. */
     function renameTakenIds(node) {
@@ -364,7 +377,7 @@
             }
             window.scrollTo({ left, top, behavior: 'instant' });
             if (target && target.isConnected) {
-                moveFocus(target);
+                returnFocus(target);
             }
         };
         putBack();

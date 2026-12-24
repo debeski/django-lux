@@ -148,7 +148,7 @@ hand-code a third public page chrome.
 | Shell | Use it for | What it carries |
 | --- | --- | --- |
 | `dlux/base.html`, public mode | The public homepage and any public page that needs the sidebar, the titlebar's controls, the dynamic modal or other DjangoLux scripts. | The full DjangoLux runtime: client settings, URL map, strings and nonce-carrying scripts. It needs a `script-src` with the request nonce; `style-src 'self'` is enough. |
-| `dlux/public_base.html` | Citizen-facing project pages such as catalogues, notices and public forms, served under a strict policy (`script-src 'self'; style-src 'self'`). | Markup and stylesheets only. No configuration, URL map, preferences, strings or staff scripts, and nothing inline, so it renders the same for every visitor, signed in or not. |
+| `dlux/public_base.html` | Citizen-facing project pages such as catalogues, notices and public forms, served under a strict policy (`script-src 'self'; style-src 'self'`). | Markup and stylesheets only, plus one small script when the page has [header links](#header-links). No configuration, URL map, preferences, strings or staff scripts, and nothing inline, so it renders the same for every visitor, signed in or not. |
 
 `dlux/public_base.html` follows the public page settings:
 
@@ -174,7 +174,7 @@ hand-code a third public page chrome.
   `--primal`. See
   [Project Configuration](project-configuration.md#themes-and-fonts) for the tokens.
 
-Its blocks are `title`, `meta`, `extra_css`, `header`, `content`, `footer` and
+Its blocks are `title`, `meta`, `extra_css`, `header`, `nav`, `content`, `footer` and
 `scripts`. Overriding `title` replaces the whole title. A project's own scripts go
 in `scripts` as same-origin files (`<script src="..." defer>`), which a strict
 policy allows without a nonce:
@@ -189,6 +189,43 @@ policy allows without a nonce:
 
 The shell does not decide who may see a page: the project's view does. The public
 page's **Enabled** switch governs DjangoLux's own public homepage route only.
+
+### Header links
+
+The default header takes a project's links in the `nav` block. Put it in the project's
+own public base page, so every public page has them:
+
+```django
+{% block nav %}
+  {% with page=request.resolver_match.view_name %}
+  <a href="{% url 'catalogue:list' %}"{% if page == 'catalogue:list' %} aria-current="page"{% endif %}>{{ DLUX_STRINGS.catalogue_title }}</a>
+  <a href="{% url 'catalogue:contact' %}"{% if page == 'catalogue:contact' %} aria-current="page"{% endif %}>{{ DLUX_STRINGS.catalogue_contact }}</a>
+  {% endwith %}
+  <a class="btn btn-primary" href="{% url 'catalogue:apply' %}">{{ DLUX_STRINGS.catalogue_apply }}</a>
+{% endblock %}
+```
+
+- **What goes in:** links and buttons, one after the other. DjangoLux adds the `<nav>`,
+  the menu button and their labels in the visitor's language. Mark the link of the
+  current page with `aria-current="page"`: it is underlined. An element with the class
+  `btn` keeps its Bootstrap look, and a project's own class wins over DjangoLux's styles.
+- **Row or menu:** the links stand in a row while they fit beside the site's name on one
+  line. When they do not, they go behind a menu button. It is measured, not tied to a
+  screen width, and measured again when the room, the name or a link changes and after the
+  fonts load.
+- **Menu:** it opens over the page, across a phone's screen and as a card under the button
+  from 576px. The button, Escape, a tap elsewhere, a chosen link and leaving it with the
+  Tab key close it. A button chosen with the keyboard leaves the focus on the menu button,
+  also when a dialog it opened closes again. A link in it marked `data-dlux-public-modal` opens the
+  [public modal](#public-modal), which gives the focus back to the menu button.
+- **Titlebar:** the links are part of the default header, so they show only when
+  **Show titlebar** is on for the public page. A page that overrides `header` has no
+  `nav` block.
+- **Without JavaScript:** every link shows, on as many lines as it takes.
+- **Policy:** the script is the same-origin file `dlux/public/js/public_nav.js`, right before
+  the header and not deferred, so the header has its final form before it is first
+  painted. A page whose `nav` block is empty, or only whitespace, gets neither the menu
+  nor the script.
 
 ### Public modal
 

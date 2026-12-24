@@ -51,6 +51,7 @@ export async function startServer({
   everyOption = false,
   captcha = false,
   storedSecrets = false,
+  publicTitlebar = false,
   relayPort = 0,
   environment = {},
 } = {}) {
@@ -65,6 +66,7 @@ export async function startServer({
   if (everyOption) args.push('--every-option');
   if (captcha) args.push('--captcha');
   if (storedSecrets) args.push('--stored-secrets');
+  if (publicTitlebar) args.push('--public-titlebar');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
   execFileSync(PY, args, { cwd: HERE, stdio: 'pipe' });

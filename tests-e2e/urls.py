@@ -148,6 +148,12 @@ def public_case(request, name):
     return response
 
 
+@csp_replace(PUBLIC_POLICY)
+def public_nav(request, links):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_nav.html', {'links': links})
+
+
 def public_language(request, code):
     from django.shortcuts import redirect
     request.session['lang'] = code
@@ -160,6 +166,7 @@ urlpatterns = [
     path('e2e-public/item/<int:item>/', public_item),
     path('e2e-public/cases/', public_cases),
     path('e2e-public/case/<str:name>/', public_case),
+    path('e2e-public/nav/<str:links>/', public_nav),
     path('e2e-public/lang/<str:code>/', public_language),
     *sample_routes,
     path('', include('dlux.urls')),

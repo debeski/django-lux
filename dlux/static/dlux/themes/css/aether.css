@@ -1361,12 +1361,12 @@
 }
 
 /* Links painted as an accent fill keep their own ink. */
-:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)) {
+:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)) {
     color: var(--aether-silver) !important;
     text-shadow: none !important;
 }
 
-:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round)):hover {
+:root.theme-aether a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)):hover {
     color: #ffffff !important;
 }
 

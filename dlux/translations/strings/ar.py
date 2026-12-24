@@ -3218,4 +3218,6 @@ STRINGS = {
     'public_skip_to_content': 'انتقل إلى المحتوى',
     'public_modal_close': 'إغلاق',
     'public_modal_loading': 'جارٍ التحميل…',
+    'public_nav_label': 'القائمة الرئيسية',
+    'public_nav_menu': 'القائمة',
 }
