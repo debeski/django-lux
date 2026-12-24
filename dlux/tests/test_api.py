@@ -81,7 +81,7 @@ class APIHelperSecurityTests(TestCase):
             has_perm=lambda perm: perm in permissions,
         )
 
-    @patch("dlux.api.introspection.is_scope_enabled", return_value=True)
+    @patch("dlux.utils.users.is_scope_enabled", return_value=True)
     def test_scope_filter_limits_scoped_model_to_user_scope(self, _scope_enabled):
         user_scope = object()
         qs = _FakeQuerySet(_FakeModel(has_scope=True))
@@ -91,7 +91,7 @@ class APIHelperSecurityTests(TestCase):
         self.assertIs(filtered.filtered_scope, user_scope)
         self.assertFalse(filtered.none_called)
 
-    @patch("dlux.api.introspection.is_scope_enabled", return_value=True)
+    @patch("dlux.utils.users.is_scope_enabled", return_value=True)
     def test_scope_filter_fails_closed_for_scopeless_user_on_scoped_model(self, _scope_enabled):
         qs = _FakeQuerySet(_FakeModel(has_scope=True))
 
@@ -99,7 +99,7 @@ class APIHelperSecurityTests(TestCase):
 
         self.assertTrue(filtered.none_called)
 
-    @patch("dlux.api.introspection.is_scope_enabled", return_value=True)
+    @patch("dlux.utils.users.is_scope_enabled", return_value=True)
     def test_scope_filter_allows_global_staff(self, _scope_enabled):
         qs = _FakeQuerySet(_FakeModel(has_scope=True))
 

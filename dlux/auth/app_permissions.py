@@ -4,9 +4,12 @@ Sign-ins follow the app's list as it is now, so a permission added to it reaches
 people who approved the app before. They hear about it (``dlux.signals``).
 """
 
+from types import SimpleNamespace
+
+from django.apps import apps
 from django.utils import timezone
 
-from ..translations import get_strings
+from ..translations import get_current_language_code, get_strings
 from ..utils.mail import dispatch_mail_task
 from .account_notices import tell_account
 from .client_apps import live_sign_ins
@@ -23,17 +26,31 @@ def permissions_in_words(permissions, strings):
         return (perm.content_type.app_label, perm.content_type.model,
                 order.index(action) if action in order else len(order), perm.codename)
 
-    lines = {}
+    lines, names = {}, {}
     for perm in sorted(permissions, key=place):
         action, _, model_name = perm.codename.partition('_')
-        if action in order and model_name == perm.content_type.model:
-            model = perm.content_type.model_class()
+        kind = perm.content_type
+        if action in order and model_name == kind.model:
+            model = kind.model_class()
             fallback = str(model._meta.verbose_name_plural) if model else model_name
-            label = strings.get(f'model_{model_name}') or fallback
-            lines.setdefault(label, []).append(strings.get(f'client_can_{action}') or action)
+            key, label = (kind.app_label, model_name), strings.get(f'model_{model_name}') or fallback
+            names.setdefault(label, set()).add(key)
+            lines.setdefault(key, (label, kind.app_label, []))[2].append(strings.get(f'client_can_{action}') or action)
         else:
-            lines.setdefault(strings.get(f'perm_{perm.codename}') or perm.name, [])
-    return [{'label': label, 'actions': actions} for label, actions in lines.items()]
+            label = strings.get(f'perm_{perm.codename}') or perm.name
+            lines.setdefault(('', label), (label, '', []))
+    return [
+        # Two apps of the project may call their records the same.
+        {'label': f'{label} [{_app_name(app_label, strings)}]' if len(names.get(label, ())) > 1 else label, 'actions': actions}
+        for label, app_label, actions in lines.values()
+    ]
+
+
+def _app_name(app_label, strings):
+    try:
+        return strings.get(f'app_{app_label}') or str(apps.get_app_config(app_label).verbose_name)
+    except LookupError:
+        return app_label
 
 
 def _people_of(app):
@@ -61,10 +78,19 @@ def deliver_new_permissions(app_pk, permission_pks):
     added = list(app.permissions.filter(pk__in=permission_pks).select_related('content_type')) if app else []
     if not added:
         return
-    strings = get_strings()
+    told = {}
+    for user in _people_of(app).values():
+        # An administrator caused this: it is written in the reader's language, not theirs.
+        language = get_current_language_code(SimpleNamespace(user=user))
+        if language not in told:
+            strings = get_strings(language)
+            told[language] = strings, _in_one_line(added, strings)
+        strings, text = told[language]
+        tell_account(user, 'app_more', strings=strings, app=app.name, permissions=text)
+
+
+def _in_one_line(permissions, strings):
     comma = strings.get('list_separator') or ', '
     lines = [f"{line['label']} ({comma.join(line['actions'])})" if line['actions'] else line['label']
-             for line in permissions_in_words(added, strings)]
-    text = comma.join(lines[:NAMED_IN_A_NOTICE]) + (' …' if len(lines) > NAMED_IN_A_NOTICE else '')
-    for user in _people_of(app).values():
-        tell_account(user, 'app_more', app=app.name, permissions=text)
+             for line in permissions_in_words(permissions, strings)]
+    return comma.join(lines[:NAMED_IN_A_NOTICE]) + (' …' if len(lines) > NAMED_IN_A_NOTICE else '')

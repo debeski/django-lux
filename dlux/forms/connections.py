@@ -14,11 +14,13 @@ class ConnectedAccountForm(forms.Form):
 
     An account without a password has confirmed itself on the ``confirm_identity`` page before.
     ``check_code`` is ``views.twofa.check_identity_code``, handed in so that forms import no view.
+    ``count_tries`` allows a few wrong passwords, then none for a while.
     """
 
-    def __init__(self, *args, request, check_code, new_password=False, **kwargs):
+    def __init__(self, *args, request, check_code, new_password=False, count_tries=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.request, self.user, self.check_code = request, request.user, check_code
+        self.count_tries = count_tries
         s = self.strings = get_strings()
         if new_password:
             for name, label, help_text in (
@@ -59,9 +61,14 @@ class ConnectedAccountForm(forms.Form):
                     password_validation.validate_password(cleaned['new_password1'], self.user)
                 except ValidationError as exc:
                     self.add_error('new_password1', exc)
-        if 'current_password' in self.fields and not check_own_password(self.request, cleaned['current_password']):
-            log_audit_event(self.request, 'permission_denied', 'PERMISSION_DENIED', instance=self.user, model_name='password')
-            self.add_error('current_password', ValidationError(s.get('current_password_incorrect')))
+        if 'current_password' in self.fields:
+            if self.count_tries and not identity_check.may_try_password(self.user):
+                self.add_error('current_password', ValidationError(s.get('identity_too_many_tries')))
+            elif not check_own_password(self.request, cleaned['current_password']):
+                log_audit_event(self.request, 'permission_denied', 'PERMISSION_DENIED', instance=self.user, model_name='password')
+                self.add_error('current_password', ValidationError(s.get('current_password_incorrect')))
+            elif self.count_tries:
+                identity_check.password_was_right(self.user)
         # Last, and only when the rest is right: a code works once.
         if self.asks_code and not self.errors and not self.check_code(
                 self.request, cleaned['code'], second_factor=True):

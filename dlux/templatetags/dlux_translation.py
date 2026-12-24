@@ -73,50 +73,56 @@ def format_log_details(details):
             count,
             dlux_strings.get('label_items', 'items'),
         ))
-    else:
-        # Update Diffs
-        for field, changes in details.items():
-            field_label = _format_detail_label(field)
+    # Update Diffs
+    for field, changes in _changes_to_show(details):
+        field_label = _format_detail_label(field)
 
-            if isinstance(changes, dict) and 'old' in changes and 'new' in changes:
-                old_val = _prepare_log_value(field, changes['old'])
-                new_val = _prepare_log_value(field, changes['new'])
+        if isinstance(changes, dict) and 'old' in changes and 'new' in changes:
+            old_val = _prepare_log_value(field, changes['old'])
+            new_val = _prepare_log_value(field, changes['new'])
 
-                # Truncate long values
-                if old_val and len(str(old_val)) > 20: old_val = str(old_val)[:20] + "..."
-                if new_val and len(str(new_val)) > 20: new_val = str(new_val)[:20] + "..."
+            # Truncate long values
+            if old_val and len(str(old_val)) > 20: old_val = str(old_val)[:20] + "..."
+            if new_val and len(str(new_val)) > 20: new_val = str(new_val)[:20] + "..."
 
-                if not old_val:
-                    # Set
-                    html_parts.append(format_html(
-                        '<span class="badge bg-success me-1 text-white">{}: {}</span>',
-                        field_label,
-                        new_val,
-                    ))
-                elif not new_val:
-                    # Unset
-                    html_parts.append(format_html(
-                        '<span class="badge bg-danger me-1 text-white">{}: {} <i class="bi bi-x"></i></span>',
-                        field_label,
-                        old_val,
-                    ))
-                else:
-                    # Change
-                    html_parts.append(format_html(
-                        '<span class="badge bg-light text-dark border me-1">{}: <span class="text-secondary">{}</span> <i class="bi bi-arrow-right mx-1"></i> <strong>{}</strong></span>',
-                        field_label,
-                        old_val,
-                        new_val,
-                    ))
-            else:
-                # Generic key-value: a structure is summarised, long text cut.
+            if not old_val:
+                # Set
                 html_parts.append(format_html(
-                    '<span class="badge bg-secondary me-1 dlux-log-badge">{}: {}</span>',
+                    '<span class="badge bg-success me-1 text-white">{}: {}</span>',
                     field_label,
-                    _summarise_log_value(field, changes, dlux_strings),
+                    new_val,
                 ))
+            elif not new_val:
+                # Unset
+                html_parts.append(format_html(
+                    '<span class="badge bg-danger me-1 text-white">{}: {} <i class="bi bi-x"></i></span>',
+                    field_label,
+                    old_val,
+                ))
+            else:
+                # Change
+                html_parts.append(format_html(
+                    '<span class="badge bg-light text-dark border me-1">{}: <span class="text-secondary">{}</span> <i class="bi bi-arrow-right mx-1"></i> <strong>{}</strong></span>',
+                    field_label,
+                    old_val,
+                    new_val,
+                ))
+        else:
+            # Generic key-value: a structure is summarised, long text cut.
+            html_parts.append(format_html(
+                '<span class="badge bg-secondary me-1 dlux-log-badge">{}: {}</span>',
+                field_label,
+                _summarise_log_value(field, changes, dlux_strings),
+            ))
 
     return mark_safe("".join(str(part) for part in html_parts))
+
+
+def _changes_to_show(details):
+    """The details without what a download's own line shows: of those only the app it came through."""
+    if 'filename' not in details:
+        return details.items()
+    return [(name, details[name]) for name in ('via_app', 'via_app_sign_in') if name in details]
 
 
 def _format_detail_label(field_name):
@@ -191,71 +197,70 @@ def render_log_details_panel(details):
             dlux_strings.get('log_change_info', 'Info'),
             mark_safe(values_html),
         ))
-    else:
-        for field, changes in details.items():
-            field_label = _format_detail_label(field)
+    for field, changes in _changes_to_show(details):
+        field_label = _format_detail_label(field)
 
-            if isinstance(changes, dict) and 'old' in changes and 'new' in changes:
-                old_val = _prepare_log_value(field, changes.get('old'))
-                new_val = _prepare_log_value(field, changes.get('new'))
+        if isinstance(changes, dict) and 'old' in changes and 'new' in changes:
+            old_val = _prepare_log_value(field, changes.get('old'))
+            new_val = _prepare_log_value(field, changes.get('new'))
 
-                if old_val and not new_val:
-                    status_label = dlux_strings.get('log_change_cleared', 'Cleared')
-                    status_class = 'is-cleared'
-                    status_icon = 'bi-dash-circle'
-                    values_html = _render_detail_value(
+            if old_val and not new_val:
+                status_label = dlux_strings.get('log_change_cleared', 'Cleared')
+                status_class = 'is-cleared'
+                status_icon = 'bi-dash-circle'
+                values_html = _render_detail_value(
+                    'old',
+                    dlux_strings.get('label_previous_value', 'Previous Value'),
+                    old_val,
+                )
+            elif new_val and not old_val:
+                status_label = dlux_strings.get('log_change_set', 'Set')
+                status_class = 'is-set'
+                status_icon = 'bi-plus-circle'
+                values_html = _render_detail_value(
+                    'new',
+                    dlux_strings.get('label_new_value', 'New Value'),
+                    new_val,
+                )
+            else:
+                status_label = dlux_strings.get('log_change_changed', 'Changed')
+                status_class = 'is-changed'
+                status_icon = 'bi-arrow-left-right'
+                values_html = (
+                    _render_detail_value(
                         'old',
                         dlux_strings.get('label_previous_value', 'Previous Value'),
-                        old_val,
+                        old_val or dlux_strings.get('log_value_empty', 'Empty'),
                     )
-                elif new_val and not old_val:
-                    status_label = dlux_strings.get('log_change_set', 'Set')
-                    status_class = 'is-set'
-                    status_icon = 'bi-plus-circle'
-                    values_html = _render_detail_value(
+                    + _render_detail_value(
                         'new',
                         dlux_strings.get('label_new_value', 'New Value'),
-                        new_val,
+                        new_val or dlux_strings.get('log_value_empty', 'Empty'),
                     )
-                else:
-                    status_label = dlux_strings.get('log_change_changed', 'Changed')
-                    status_class = 'is-changed'
-                    status_icon = 'bi-arrow-left-right'
-                    values_html = (
-                        _render_detail_value(
-                            'old',
-                            dlux_strings.get('label_previous_value', 'Previous Value'),
-                            old_val or dlux_strings.get('log_value_empty', 'Empty'),
-                        )
-                        + _render_detail_value(
-                            'new',
-                            dlux_strings.get('label_new_value', 'New Value'),
-                            new_val or dlux_strings.get('log_value_empty', 'Empty'),
-                        )
-                    )
-            else:
-                status_label = dlux_strings.get('log_change_info', 'Info')
-                status_class = 'is-info'
-                status_icon = 'bi-info-circle'
-                values_html = _render_detail_value(
-                    'single',
-                    dlux_strings.get('label_value', 'Value'),
-                    _prepare_log_value(field, changes) or dlux_strings.get('log_value_empty', 'Empty'),
                 )
+        else:
+            status_label = dlux_strings.get('log_change_info', 'Info')
+            status_class = 'is-info'
+            status_icon = 'bi-info-circle'
+            values_html = _render_detail_value(
+                'single',
+                dlux_strings.get('label_value', 'Value'),
+                _prepare_log_value(field, changes) or dlux_strings.get('log_value_empty', 'Empty'),
+            )
 
-            items.append(format_html(
-                '<div class="dlux-log-detail-item">'
-                '<div class="dlux-log-detail-head">'
-                '<div class="dlux-log-detail-field">{}</div>'
-                '<span class="dlux-log-detail-status {}"><i class="bi {}"></i>{}</span>'
-                '</div>'
-                '<div class="dlux-log-detail-values">{}</div>'
-                '</div>',
-                field_label,
-                status_class,
-                status_icon,
-                status_label,
-                mark_safe(values_html),
-            ))
+        items.append(format_html(
+            '<div class="dlux-log-detail-item">'
+            '<div class="dlux-log-detail-head">'
+            '<div class="dlux-log-detail-field">{}</div>'
+            '<span class="dlux-log-detail-status {}"><i class="bi {}"></i>{}</span>'
+            '</div>'
+            '<div class="dlux-log-detail-values">{}</div>'
+            '</div>',
+            field_label,
+            status_class,
+            status_icon,
+            status_label,
+            mark_safe(values_html),
+        ))
 
     return mark_safe('<div class="dlux-log-details">{}</div>'.format("".join(str(item) for item in items)))

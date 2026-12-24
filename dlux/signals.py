@@ -447,14 +447,14 @@ _WATCHED_ACCOUNT_FIELDS = ('email', 'is_staff', 'is_superuser')
 
 @receiver(pre_save, sender=settings.AUTH_USER_MODEL)
 def keep_account_before_save(sender, instance, raw=False, update_fields=None, **kwargs):
-    """The stored email and role, for ``act_on_account_change`` to compare with."""
+    """The stored email, role and password hash, for the receivers after the save to compare with."""
     instance._dlux_account_before = None
-    instance._dlux_password_turned_off = False
+    instance._dlux_password_before = None
     if raw or not instance.pk:
         return
-    if (update_fields is None or 'password' in update_fields) and not instance.has_usable_password():
-        stored = sender._default_manager.filter(pk=instance.pk).values_list('password', flat=True).first()
-        instance._dlux_password_turned_off = stored is not None and is_password_usable(stored)
+    if update_fields is None or 'password' in update_fields:
+        instance._dlux_password_before = (
+            sender._default_manager.filter(pk=instance.pk).values_list('password', flat=True).first())
     if update_fields is not None and not set(_WATCHED_ACCOUNT_FIELDS) & set(update_fields):
         return
     instance._dlux_account_before = (
@@ -518,15 +518,19 @@ def unlink_providers_on_password_change(sender, instance, created, raw=False, up
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, **kwargs):
     """A new password, a password turned off, or an account switched off ends the apps signed in to it."""
+    before, instance._dlux_password_before = getattr(instance, '_dlux_password_before', None), None
     if created or raw:
         return
-    # `_password`: as in unlink_providers_on_password_change, a mere re-hash does not count.
-    new_password = (getattr(instance, '_password', None) is not None
-                    and (update_fields is None or 'password' in update_fields))
-    if new_password or getattr(instance, '_dlux_password_turned_off', False) or not instance.is_active:
-        from .auth.client_apps import end_sign_ins
+    from .auth.client_apps import end_sign_ins, keep_sign_ins
 
+    if not instance.is_active:
         end_sign_ins(user=instance)
+    elif before is not None and before != instance.password:
+        # check_password() stores an old password with a newer hasher, and sets `_password`
+        # to None for that. An account that had no password and gets none has the same as before.
+        same = (set(update_fields or ()) == {'password'} and vars(instance).get('_password', '') is None
+                or not is_password_usable(before) and not is_password_usable(instance.password))
+        keep_sign_ins(instance, before) if same else end_sign_ins(user=instance)
 
 
 @receiver(m2m_changed, sender='dlux.ClientApp_permissions')

@@ -431,15 +431,17 @@ def log_audit_event(request, event_key, action, *, instance=None, model_name=Non
 
 
 # Activity Log - Function names the app that a logged change came from.
-def with_client_app(details):
-    """A copy of ``details`` for the log that also names the app the current request came from, if one did.
+def with_client_app(details, request=None):
+    """A copy of ``details`` for the log that also names the app the request came from, if one did.
+
+    ``request`` helps where the current one is unknown: another thread, a streamed answer.
 
     Only the log gets the copy: the same ``details`` feed notifications, where two
     more keys would read as two more changed fields.
     """
     from ..middleware import get_current_request
 
-    client = getattr(get_current_request(), 'dlux_client', None)
+    client = getattr(request, 'dlux_client', None) or getattr(get_current_request(), 'dlux_client', None)
     if client is None:
         return details
     return {**(details or {}), 'via_app': client.app.name, 'via_app_sign_in': client.token.key_prefix}
@@ -497,7 +499,7 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         model_key=resolved_key,
         object_id=resolved_object_id,
         number=number or (getattr(instance, 'number', '') if instance is not None and logs_field_values(type(instance)) else None),
-        details=details,
+        details=with_client_app(details, request),
         # No request: a management command or a shell changed the account.
         ip_address=get_client_ip(request) if request else None,
         user_agent=request.META.get("HTTP_USER_AGENT", "") if request else "",

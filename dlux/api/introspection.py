@@ -3,7 +3,7 @@
 Any authenticated user can call these with an arbitrary ``app_label`` /
 ``model_name``, so authorization is enforced here rather than by the URL: the
 model permission is checked (:func:`_can_view_model`), the queryset is narrowed
-to the caller's scope (:func:`_visible_queryset`), and sensitive fields are
+to what the caller may see (``utils.users.visible_rows``), and sensitive fields are
 stripped from the serialized output (:func:`_is_sensitive_api_field`).
 
 Read those three together before changing any one of them.
@@ -12,53 +12,20 @@ from datetime import date, datetime
 
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import FieldDoesNotExist
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
 from ..client_api import client_api
-from ..utils import (
-    get_user_scope,
-    is_global_staff,
-    is_scope_enabled,
-    restrict_user_rows,
-    user_has_model_permission,
+from ..utils import user_has_model_permission
+from ..utils.users import (  # noqa: F401  (re-exported by dlux.api)
+    _has_scope_field,
+    restrict_scoped_rows as _scope_filter_queryset,
+    visible_rows as _visible_queryset,
 )
 
 def _can_view_model(user, model):
     """Check if user has permission to view the model."""
     return user_has_model_permission(user, model, "view")
-
-def _has_scope_field(model):
-    try:
-        model._meta.get_field("scope")
-    except FieldDoesNotExist:
-        return False
-    return True
-
-def _scope_filter_queryset(user, queryset):
-    """Apply Dlux scope boundaries to generic API querysets."""
-    if not is_scope_enabled():
-        return queryset
-    if getattr(user, "is_superuser", False) or is_global_staff(user):
-        return queryset
-    if not _has_scope_field(queryset.model):
-        return queryset
-    user_scope = get_user_scope(user)
-    if user_scope is None:
-        return queryset.none()
-    return queryset.filter(scope=user_scope)
-
-def _visible_queryset(user, model, queryset=None):
-    """The rows of `model` the user may read: user rows, scope, then the
-    project's row filters (`dlux.access.register_modal_queryset_filter`)."""
-    from ..access import apply_modal_queryset_filters
-
-    if queryset is None:
-        queryset = model._default_manager.all()
-    queryset = restrict_user_rows(user, model, queryset)
-    queryset = _scope_filter_queryset(user, queryset)
-    return apply_modal_queryset_filters(queryset, user)
 
 def _is_sensitive_api_field(field_name):
     lowered = (field_name or "").lower()

@@ -56,7 +56,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
-from .common import _get_prefetched_permission_codenames, _normalize_permission_codename_set, get_user_scope, is_staff, is_superuser, user_has_scope_state
+from .common import _get_prefetched_permission_codenames, _normalize_permission_codename_set, get_user_scope, is_scope_enabled, is_staff, is_superuser, user_has_scope_state
 
 # User Management - Function removes Global Staff users from querysets.
 def exclude_global_staff_users(queryset):
@@ -311,6 +311,41 @@ def restrict_user_rows(actor, model, queryset):
     if is_user:
         return queryset.filter(Q(pk__in=manageable) | Q(pk=actor.pk))
     return queryset.filter(Q(user__in=manageable) | Q(user=actor))
+
+
+def _has_scope_field(model):
+    try:
+        model._meta.get_field('scope')
+    except FieldDoesNotExist:
+        return False
+    return True
+
+
+def restrict_scoped_rows(user, queryset):
+    """Apply DjangoLux scope boundaries to a queryset of any model."""
+    if not is_scope_enabled():
+        return queryset
+    if getattr(user, 'is_superuser', False) or is_global_staff(user):
+        return queryset
+    if not _has_scope_field(queryset.model):
+        return queryset
+    user_scope = get_user_scope(user)
+    if user_scope is None:
+        return queryset.none()
+    return queryset.filter(scope=user_scope)
+
+
+# Access - Function gives the rows of a model that somebody may read, for every generic read surface.
+def visible_rows(user, model, queryset=None):
+    """The rows of `model` the user may read: user rows, scope, then the
+    project's row filters (`dlux.access.register_modal_queryset_filter`)."""
+    from ..access import apply_modal_queryset_filters
+
+    if queryset is None:
+        queryset = model._default_manager.all()
+    queryset = restrict_user_rows(user, model, queryset)
+    queryset = restrict_scoped_rows(user, queryset)
+    return apply_modal_queryset_filters(queryset, user)
 
 
 # Group Presets - Function reconciles a single preset's membership (group-centric).

@@ -24,6 +24,7 @@
 </div>
 <form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields">
     {% csrf_token %}
+    <input type="hidden" name="listed" value="{{ listed }}">
     {% if confirm_url %}
     <p class="small">{{ DLUX_STRINGS.client_confirm_first }} {{ DLUX_STRINGS.identity_confirm_no_password }}</p>
     <a class="w-100 btn btn-lg" id="submit" href="{{ confirm_url }}">{{ DLUX_STRINGS.identity_confirm_title }}</a>
