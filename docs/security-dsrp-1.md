@@ -349,7 +349,8 @@ fallbacks when runtime configuration cannot be resolved.
   in the cache; the same code, or an older step, is refused for the next sign-in.
   `/sys/2fa/setup/totp/` answers 409 once TOTP is enabled, so the live seed is
   never shown again; disabling TOTP (current password required) clears it for a
-  new enrolment.
+  new enrolment. Each setup draws a new key, and a key counts at the sign-in only
+  once its setup was confirmed.
 - **Password-reset links.** Reset tokens come from
   `DluxPasswordResetTokenGenerator`, which also refuses a token stamped more than
   five minutes ahead of the server clock. One reset mail goes to an address per
@@ -371,7 +372,10 @@ fallbacks when runtime configuration cannot be resolved.
   `PERMISSION_DENIED` audit row. An account without a password cannot change its own
   email; an administrator can. The user manager's password reset, which never asks for
   the current password, refuses the signed-in user's own account: that one changes on
-  the profile page.
+  the profile page. That form takes five wrong current passwords in 15 minutes
+  (`identity_check.may_try_password()`, a count of its own that does not touch the
+  sign-in lock and starts again when the password is typed at the sign-in), writes the same audit row, and says nothing about the new password
+  until the current one is right.
 - **Accounts never open in the generic editor.** `DynamicModalManagerView` refuses
   `User` and `Profile` unless the view names its own `form_class` (or, for a surface
   without a form, its own `template_name`), because an auto-built form carries every

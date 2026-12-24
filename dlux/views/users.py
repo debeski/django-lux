@@ -115,10 +115,12 @@ class CustomLoginView(LoginView):
         """
         Intercept login. If 2FA enabled, redirect to OTP verification.
         """
+        from ..auth.identity_check import password_was_right
         from ..auth.login_throttle import clear_failed_logins
         clear_failed_logins(self.request, self.request.POST.get('username', ''))
         user = form.get_user()
-        
+        password_was_right(user)
+
         # Check if 2FA is enabled for this user's profile
         if hasattr(user, 'profile') and user.profile.is_2fa_enabled:
             from django.shortcuts import resolve_url
