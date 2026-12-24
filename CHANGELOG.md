@@ -6,9 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.3b1
 
+- **One Rule For Activity Log Rows**: the list, the detail page, the record API (`sys/api/details/`, `sys/api/last-entry/`), data search, record windows and the Django admin now read the log through one function, `restrict_log_rows()`, so an entry opens only for people who also see it in the list. `can_view_audit_log()` says who reads the audit category.
 - **Record Details Leave Out Reverse Relations**: the generic record details of a model that another model points at with a `ManyToManyField` showed a row for that other side, with `app.Model.None` or `-` as its value. `_build_generic_detail_context()` now shows only the model's own fields and many-to-many fields.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.2
 
