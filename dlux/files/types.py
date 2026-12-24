@@ -1,16 +1,24 @@
 """Built-in file types: PDF, and JPEG/PNG/TIFF/WebP images that become PDF pages."""
 
+import time
+import zlib
 from io import BytesIO
 
 IMAGE_FORMATS = {'JPEG', 'PNG', 'TIFF', 'WEBP'}
 # Refuse a single frame above this many pixels: ~ an A3 page scanned at 1200 DPI.
 MAX_IMAGE_PIXELS = 280_000_000
-# A page that has to be turned or flattened is held several times over while it is made.
+_TIFF_ORIENTATION = 274
+# A page that has to be turned is held twice while it is made.
 MAX_REDRAWN_PIXELS = 50_000_000
 MAX_PAGES = 1000
 #: What the pages of one file may unpack to in all, in bytes.
 MAX_UNPACKED_BYTES = 2 * 1024 ** 3
+#: What they may be packed to again, and how long that may take. Half the time a web server gives a request.
+MAX_PDF_BYTES = 500 * 1024 ** 2
+MAX_PDF_SECONDS = 60
 DEFAULT_DPI = 150
+# Level 9 needs minutes for a dithered page and saves about a tenth.
+PDF_COMPRESSION = 6
 
 
 def sniff_pdf(data):
@@ -59,29 +67,45 @@ def _frames(image):
     unpacked, limit = 0, min(MAX_IMAGE_PIXELS, Image.MAX_IMAGE_PIXELS or MAX_IMAGE_PIXELS)
     for number, frame in enumerate(ImageSequence.Iterator(image)):
         pixels = frame.width * frame.height
-        unpacked += pixels // 8 if frame.mode == '1' else pixels * max(len(frame.getbands()), 1)
-        if number >= MAX_PAGES or pixels > limit or unpacked > MAX_UNPACKED_BYTES:
+        unpacked += pixels // 2 if frame.mode == '1' else pixels * len(_page_mode(frame))
+        # Pillow turns a page while it loads it.
+        turned = frame.tag_v2.get(_TIFF_ORIENTATION, 1) != 1 and pixels > MAX_REDRAWN_PIXELS
+        if number >= MAX_PAGES or pixels > limit or turned or unpacked > MAX_UNPACKED_BYTES:
             raise ValueError('The image has too many pages or is too large.')
         yield frame
 
 
-def _page_ready(frame, turn):
-    """Upright, opaque and in a mode the PDF writer takes."""
+def _is_clear(frame):
+    return frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info)
+
+
+def _page_mode(frame):
+    """The mode the PDF writer takes this image in."""
+    return frame.mode if frame.mode in _COLOR_SPACES else 'RGB'
+
+
+def _packed_pixels(frame, deadline):
+    """The page's pixels, opaque and compressed, made a band of rows at a time so that it is never held twice."""
     from PIL import Image
 
-    clear = frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info)
-    if (clear or turn is not None) and frame.width * frame.height > MAX_REDRAWN_PIXELS:
-        raise ValueError('Image is too large.')
-    if turn is not None:
-        frame = frame.transpose(turn)
-    if clear:
-        rgba = frame if frame.mode == 'RGBA' else frame.convert('RGBA')
-        flat = Image.new('RGB', rgba.size, (255, 255, 255))
-        flat.paste(rgba, mask=rgba)
-        return flat
-    if frame.mode in ('1', 'L', 'RGB', 'CMYK'):
-        return frame
-    return frame.convert('RGB')
+    mode, clear = _page_mode(frame), _is_clear(frame)
+    packer, packed = zlib.compressobj(PDF_COMPRESSION), []
+    rows = max(1, 1_000_000 // frame.width)
+    frame.load()
+    for top in range(0, frame.height, rows):
+        if time.monotonic() > deadline:
+            raise ValueError('The image takes too long.')
+        band = frame.crop((0, top, frame.width, min(top + rows, frame.height)))
+        if clear:
+            band = band if band.mode == 'RGBA' else band.convert('RGBA')
+            flat = Image.new('RGB', band.size, (255, 255, 255))
+            flat.paste(band, mask=band)
+            band = flat
+        elif band.mode != mode:
+            band = band.convert(mode)
+        packed.append(packer.compress(band.tobytes()))
+    packed.append(packer.flush())
+    return b''.join(packed)
 
 
 def _dpi(image, parts):
@@ -106,18 +130,13 @@ _COLOR_SPACES = {'1': ('/DeviceGray', 1), 'L': ('/DeviceGray', 8), 'RGB': ('/Dev
 
 
 def _image_stream(width, height, mode, data, *, jpeg):
-    from pypdf.generic import DecodedStreamObject, NameObject, NumberObject, StreamObject
+    from pypdf.generic import NameObject, NumberObject, StreamObject
 
     color_space, bits = _COLOR_SPACES[mode]
-    if jpeg:
-        stream = StreamObject()
-        stream.set_data(data)
-        stream[NameObject('/Filter')] = NameObject('/DCTDecode')
-    else:
-        stream = DecodedStreamObject()
-        stream.set_data(data)
-        stream = stream.flate_encode(level=9)
+    stream = StreamObject()
+    stream.set_data(data)
     stream.update({
+        NameObject('/Filter'): NameObject('/DCTDecode' if jpeg else '/FlateDecode'),
         NameObject('/Type'): NameObject('/XObject'),
         NameObject('/Subtype'): NameObject('/Image'),
         NameObject('/Width'): NumberObject(width),
@@ -167,10 +186,18 @@ def image_to_pdf(data):
                 stream = _image_stream(image.width, image.height, image.mode, data, jpeg=True)
                 _add_image_page(writer, stream, image.width, image.height, dpi, rotation)
             else:
+                deadline, packed = time.monotonic() + MAX_PDF_SECONDS, 0
                 for frame in _frames(image):
-                    page = _page_ready(frame, turn)
-                    stream = _image_stream(page.width, page.height, page.mode, page.tobytes(), jpeg=False)
-                    _add_image_page(writer, stream, page.width, page.height, dpi)
+                    if turn is not None:
+                        if frame.width * frame.height > MAX_REDRAWN_PIXELS:
+                            raise ValueError('Image is too large.')
+                        frame = frame.transpose(turn)
+                    pixels = _packed_pixels(frame, deadline)
+                    packed += len(pixels)
+                    if packed > MAX_PDF_BYTES:
+                        raise ValueError('The PDF would be too large.')
+                    stream = _image_stream(frame.width, frame.height, _page_mode(frame), pixels, jpeg=False)
+                    _add_image_page(writer, stream, frame.width, frame.height, dpi)
     except (*READ_ERRORS, Image.DecompressionBombWarning) as exc:
         raise ValueError('The image could not be read.') from exc
     output = BytesIO()

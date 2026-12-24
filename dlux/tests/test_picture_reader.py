@@ -211,6 +211,20 @@ class PictureReaderTests(SimpleTestCase):
             with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
                 _photo(data)
 
+    def test_the_strips_of_all_pages_count_together(self):
+        with patch('dlux.utils.image_parts.MAX_TIFF_FILE_PIECES', 3):
+            self.assertEqual(_photo(self._tiff(3)).size, (16, 16))
+            with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+                _photo(self._tiff(4))
+
+    @skipUnless(features.check('avif'), 'Pillow was built without AVIF')
+    def test_an_avif_of_very_many_pictures_is_refused_unopened(self):
+        photo = _saved(_image(), 'AVIF')
+        self.assertTrue(_photo(photo))
+        cells = struct.pack('>I4s', 8 + 4 * 101, b'free') + b'av01' * 101
+        with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+            _photo(photo + cells)
+
     def test_a_tag_of_very_many_fractions_is_refused_unopened(self):
         for number, refused in ((10, False), (1001, True)):
             data = self._tiff(extra=[(282, 5, number, 8)]) + bytes(8 * 1001)
@@ -227,7 +241,9 @@ class PictureReaderTests(SimpleTestCase):
             return len(pypdf.PdfReader(io.BytesIO(to_pdf_bytes(data, 'scan.tif'))).pages)
 
         self.assertEqual(pages(self._tiff(5)), 5)
-        for limit, value in (('MAX_PAGES', 4), ('MAX_UNPACKED_BYTES', 4 * 256), ('MAX_IMAGE_PIXELS', 255)):
+        limits = (('MAX_PAGES', 4), ('MAX_UNPACKED_BYTES', 4 * 256), ('MAX_IMAGE_PIXELS', 255),
+                  ('MAX_PDF_BYTES', 10), ('MAX_PDF_SECONDS', -1))
+        for limit, value in limits:
             with self.subTest(limit), patch(f'dlux.files.types.{limit}', value), self.assertRaises(ValueError):
                 pages(self._tiff(5))
 
@@ -236,9 +252,28 @@ class PictureReaderTests(SimpleTestCase):
         with patch('dlux.files.types.MAX_REDRAWN_PIXELS', 1000):
             for mode, orientation in (('RGB', None), ('L', None)):
                 self.assertTrue(to_pdf_bytes(_saved(_image(mode=mode), 'PNG', exif=_exif(orientation)), 'a.png'))
-            for mode, orientation in (('RGBA', None), ('RGB', 6)):
-                with self.subTest(mode), self.assertRaises(ValueError):
-                    to_pdf_bytes(_saved(_image(mode=mode), 'PNG', exif=_exif(orientation)), 'a.png')
+            for data in (_saved(_image(), 'PNG', exif=_exif(6)), _saved(_image(), 'TIFF', tiffinfo={274: 6})):
+                with self.assertRaises(ValueError):
+                    to_pdf_bytes(data, 'a.png')
+
+    @skipUnless(pypdf, 'pypdf is not installed')
+    def test_a_page_made_in_bands_has_every_pixel(self):
+        for mode in ('1', 'L', 'P', 'RGB', 'RGBA', 'LA', 'CMYK', 'I;16'):
+            image = Image.effect_noise((1003, 2501), 90)
+            image = image.point(lambda value: value * 200, 'I').convert('I;16') if mode == 'I;16' else image.convert(mode)
+            if mode in ('RGBA', 'LA'):
+                image.putalpha(Image.linear_gradient('L').resize(image.size))
+            if mode in ('1', 'L', 'RGB', 'CMYK'):
+                expected = image
+            elif mode in ('RGBA', 'LA'):
+                expected = Image.new('RGB', image.size, 'white')
+                expected.paste(image.convert('RGBA'), mask=image.getchannel('A'))
+            else:
+                expected = image.convert('RGB')
+            stored = pypdf.PdfReader(io.BytesIO(to_pdf_bytes(_saved(image, 'TIFF'), 'scan.tif'))).pages[0]
+            stored = stored['/Resources']['/XObject']['/Im0'].get_object()
+            with self.subTest(mode):
+                self.assertTrue(stored.get_data() == expected.tobytes())
 
     def test_a_png_whose_end_mark_is_cut_off_is_read(self):
         whole = _saved(_image(), 'PNG')

@@ -9,7 +9,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **A Small Picture Cannot Keep The Server Busy (security)**: a specially made picture could take many seconds or gigabytes of memory while Pillow read it. A JPEG, PNG, GIF, WebP or ICO is now taken apart first (`dlux/utils/image_parts.py`) and Pillow gets only the parts that draw the picture. One with far more passes, parts, tiles, pages or pixels than a picture needs is refused, and so is a TIFF whose tags or strips share their data and a BMP or icon in run lengths. This covers the profile picture (`redraw_picture()`, and the form before Django opens the file), logos and other managed images (`validate_asset_upload()`) and images that become PDF pages (`dlux/files/types.py`).
-- **What Changes For Ordinary Pictures**: a profile picture may have 25 million pixels as WebP or AVIF, 15 million as JPEG 2000 and 65 million as a progressive JPEG; the other limits stay. A transparent image or one that has to be turned may have 50 million pixels as a PDF page, and one file 1,000 pages. The way up is read from the EXIF block alone, as browsers do. A phone's JPEG with a second picture in it is now accepted as a PDF page.
+- **What Changes For Ordinary Pictures**: a profile picture may have 25 million pixels as WebP or AVIF, 15 million as JPEG 2000 and 65 million as a progressive JPEG; the other limits stay. An image that has to be turned may have 50 million pixels as a PDF page, and one file 1,000 pages. PDF pages are compressed faster (a dithered page took over 15 seconds, now under one) and come out about a tenth larger. The way up is read from the EXIF block alone, as browsers do. A phone's JPEG with a second picture in it is now accepted as a PDF page.
 
 ## v1.19.3
 

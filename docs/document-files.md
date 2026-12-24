@@ -86,10 +86,11 @@ Images become pages without quality loss:
   animated WebP gives its first frame. Transparency is flattened onto white.
 - A page keeps the image's own size at its recorded DPI (72–1200), or at 150
   DPI.
-- Refused are images above 89 megapixels, or 50 when they are transparent or have to be
-  redrawn upright; more than 1,000 pages in one file, or 2 GB of them unpacked; a JPEG
-  with more than 50 passes or 5,000 parts; and a TIFF with more than 100,000 strips,
-  with strips that share their data, or with tiles far larger than its picture.
+- Refused are images above 89 megapixels, or 50 when they have to be redrawn upright;
+  more than 1,000 pages in one file, 2 GB of them unpacked, or 500 MB or 60 seconds of
+  them as a PDF; a JPEG with more than 50 passes or 5,000 parts; and a TIFF with more than
+  100,000 strips on a page or 500,000 in all, with strips that share their data, or with
+  tiles far larger than its picture.
 
 Every assembled or saved PDF is cleaned up losslessly
 (`dlux.pdf.assembly.optimize_pdf_writer`): page content streams are
