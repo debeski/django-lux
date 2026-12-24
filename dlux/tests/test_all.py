@@ -43,6 +43,7 @@ TEST_LABELS = [
     'dlux.tests.test_access',
     'dlux.tests.test_row_owner_filters',
     'dlux.tests.test_activitylog',
+    'dlux.tests.test_activity_log_rows',
     'dlux.tests.test_activity_labels',
     'dlux.tests.test_captcha',
     'dlux.tests.test_client_strings',
