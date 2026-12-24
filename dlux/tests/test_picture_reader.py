@@ -150,6 +150,105 @@ class PictureReaderTests(SimpleTestCase):
                 with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(refusal):
                     attempt(icon(5000))
 
+    def test_a_bitmap_in_run_lengths_is_refused_unopened(self):
+        def header(compression, height=16, *, side=16):
+            return struct.pack('<IiiHHIIiiII', 40, side, height, 1, 8, compression, 0, 0, 0, 0, 0) + bytes(1024)
+
+        def bmp(compression):
+            return b'BM' + struct.pack('<IHHI', 0, 0, 0, 14 + 40 + 1024) + header(compression) + bytes(16 * 16)
+
+        def icon(compression):
+            picture = header(compression, 32) + bytes(16 * 16 + 16 * 4)
+            return b'\0\0\1\0\1\0' + struct.pack('<BBBBHHII', 16, 16, 0, 0, 1, 8, len(picture), 22) + picture
+
+        for label, make in (('BMP', bmp), ('ICO', icon)):
+            for entry in ('profile picture', 'profile form', 'logo'):
+                attempt, refusal = ENTRIES[entry]
+                with self.subTest(label, entry=entry):
+                    self.assertTrue(attempt(make(0)))
+                    for compression in (1, 2):
+                        with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(refusal):
+                            attempt(make(compression))
+
+    @skipUnless(features.check('avif'), 'Pillow was built without AVIF')
+    def test_the_note_of_an_avif_is_never_read(self):
+        photo = _saved(_image(), 'AVIF', exif=_exif(6))
+        self.assertIn(HIDDEN, photo)
+        real, notes = Image.Exif.load, []
+
+        def spy(exif, data):
+            notes.append(data)
+            return real(exif, data)
+
+        for entry in ('profile picture', 'profile form', 'logo'):
+            with self.subTest(entry), patch.object(Image.Exif, 'load', spy):
+                self.assertTrue(ENTRIES[entry][0](photo))
+        self.assertFalse([note for note in notes if note and HIDDEN in note])
+        second = struct.unpack_from('>I', photo)[0]
+        with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+            _photo(photo[:second] + struct.pack('>I', 4) + photo[second + 4:])
+
+    def _tiff(self, pages=1, *, extra=()):
+        """Grey pages of 16 by 16."""
+        data, block = b'', 256
+        entries = 9 + len(extra)
+        size = 2 + 12 * entries + 4
+        tables = 8 + pages * size
+        for page in range(pages):
+            at = tables + page * block
+            known = [(256, 3, 1, 16), (257, 3, 1, 16), (258, 3, 1, 8), (259, 3, 1, 1), (262, 3, 1, 1), (273, 4, 1, at),
+                     (277, 3, 1, 1), (278, 3, 1, 16), (279, 4, 1, block), *extra]
+            following = 8 + (page + 1) * size if page + 1 < pages else 0
+            data += struct.pack('<H', entries) + b''.join(struct.pack('<HHII', *entry) for entry in sorted(known)) + struct.pack('<I', following)
+        return b'II*\0' + struct.pack('<I', 8) + data + bytes(block * pages)
+
+    def test_strips_that_share_their_data_are_refused_unopened(self):
+        self.assertEqual(_photo(self._tiff(3)).size, (16, 16))
+        page = self._tiff()
+        at = page.index(struct.pack('<HHI', 279, 4, 1)) + 8
+        negative = page[:at - 8] + struct.pack('<HHIi', 279, 9, 1, -5_000_000) + page[at + 4:]
+        for data in (page[:at] + struct.pack('<I', 5_000_000) + page[at + 4:], negative):
+            with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+                _photo(data)
+
+    def test_a_tag_of_very_many_fractions_is_refused_unopened(self):
+        for number, refused in ((10, False), (1001, True)):
+            data = self._tiff(extra=[(282, 5, number, 8)]) + bytes(8 * 1001)
+            with self.subTest(number):
+                if refused:
+                    with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+                        _photo(data)
+                else:
+                    self.assertEqual(_photo(data).size, (16, 16))
+
+    @skipUnless(pypdf, 'pypdf is not installed')
+    def test_the_pages_of_one_file_have_a_limit(self):
+        def pages(data):
+            return len(pypdf.PdfReader(io.BytesIO(to_pdf_bytes(data, 'scan.tif'))).pages)
+
+        self.assertEqual(pages(self._tiff(5)), 5)
+        for limit, value in (('MAX_PAGES', 4), ('MAX_UNPACKED_BYTES', 4 * 256), ('MAX_IMAGE_PIXELS', 255)):
+            with self.subTest(limit), patch(f'dlux.files.types.{limit}', value), self.assertRaises(ValueError):
+                pages(self._tiff(5))
+
+    @skipUnless(pypdf, 'pypdf is not installed')
+    def test_a_page_that_has_to_be_redrawn_has_a_lower_limit(self):
+        with patch('dlux.files.types.MAX_REDRAWN_PIXELS', 1000):
+            for mode, orientation in (('RGB', None), ('L', None)):
+                self.assertTrue(to_pdf_bytes(_saved(_image(mode=mode), 'PNG', exif=_exif(orientation)), 'a.png'))
+            for mode, orientation in (('RGBA', None), ('RGB', 6)):
+                with self.subTest(mode), self.assertRaises(ValueError):
+                    to_pdf_bytes(_saved(_image(mode=mode), 'PNG', exif=_exif(orientation)), 'a.png')
+
+    def test_a_png_whose_end_mark_is_cut_off_is_read(self):
+        whole = _saved(_image(), 'PNG')
+        for missing in range(1, 13):
+            for entry, (attempt, _refusal) in ENTRIES.items():
+                with self.subTest(entry, missing=missing):
+                    self.assertTrue(attempt(whole[:-missing]))
+        with self.assertRaises(PictureError):
+            _photo(whole[:-40])
+
     def test_a_picture_looks_the_same_as_before(self):
         def before(data):
             image = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
@@ -186,6 +285,9 @@ class PictureReaderTests(SimpleTestCase):
         turned = _saved(_image((400, 200)), 'JPEG', exif=exif)
         found, stored = page(turned)
         self.assertEqual((found.rotation, float(found.mediabox.width), stored._data), (90, 144, turned))
+        exif[0x011A] = 0.0
+        found, _stored = page(_saved(_image((300, 150)), 'JPEG', exif=exif))
+        self.assertEqual(float(found.mediabox.width), 144)  # 150 dots per inch, as for any image that gives no usable number
         for turn in (2, 4, 5, 7):
             mirrored = _saved(_image((400, 200)), 'JPEG', exif=_exif(turn))
             found, stored = page(mirrored)

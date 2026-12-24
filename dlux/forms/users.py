@@ -993,6 +993,9 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         
         self.helper.layout = Layout(*layout_blocks)
 
+    def clean_profile_picture(self):
+        return self.cleaned_data.get('profile_picture')
+
     def save(self, commit=True):
         user = super().save(commit=False)
         if commit:

@@ -5,6 +5,11 @@ from io import BytesIO
 IMAGE_FORMATS = {'JPEG', 'PNG', 'TIFF', 'WEBP'}
 # Refuse a single frame above this many pixels: ~ an A3 page scanned at 1200 DPI.
 MAX_IMAGE_PIXELS = 280_000_000
+# A page that has to be turned or flattened is held several times over while it is made.
+MAX_REDRAWN_PIXELS = 50_000_000
+MAX_PAGES = 1000
+#: What the pages of one file may unpack to in all, in bytes.
+MAX_UNPACKED_BYTES = 2 * 1024 ** 3
 DEFAULT_DPI = 150
 
 
@@ -44,24 +49,35 @@ def sniff_image(data):
 
 
 def _frames(image):
-    from PIL import ImageSequence
+    """The pages one after the other, so that only one is held."""
+    from PIL import Image, ImageSequence
 
-    if image.format == 'TIFF':
-        return [frame.copy() for frame in ImageSequence.Iterator(image)]
-    image.seek(0)
-    return [image.copy()]
+    if image.format != 'TIFF':
+        image.seek(0)
+        yield image
+        return
+    unpacked, limit = 0, min(MAX_IMAGE_PIXELS, Image.MAX_IMAGE_PIXELS or MAX_IMAGE_PIXELS)
+    for number, frame in enumerate(ImageSequence.Iterator(image)):
+        pixels = frame.width * frame.height
+        unpacked += pixels // 8 if frame.mode == '1' else pixels * max(len(frame.getbands()), 1)
+        if number >= MAX_PAGES or pixels > limit or unpacked > MAX_UNPACKED_BYTES:
+            raise ValueError('The image has too many pages or is too large.')
+        yield frame
 
 
 def _page_ready(frame, turn):
     """Upright, opaque and in a mode the PDF writer takes."""
     from PIL import Image
 
+    clear = frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info)
+    if (clear or turn is not None) and frame.width * frame.height > MAX_REDRAWN_PIXELS:
+        raise ValueError('Image is too large.')
     if turn is not None:
         frame = frame.transpose(turn)
-    if frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info):
-        rgba = frame.convert('RGBA')
+    if clear:
+        rgba = frame if frame.mode == 'RGBA' else frame.convert('RGBA')
         flat = Image.new('RGB', rgba.size, (255, 255, 255))
-        flat.paste(rgba, mask=rgba.getchannel('A'))
+        flat.paste(rgba, mask=rgba)
         return flat
     if frame.mode in ('1', 'L', 'RGB', 'CMYK'):
         return frame
@@ -73,8 +89,9 @@ def _dpi(image, parts):
 
     dpi = image.info.get('dpi')
     if dpi is None and image.format == 'JPEG' and parts.exif:
-        # A camera that gives no number means 72.
-        dpi = exif_facts(parts.exif)[1] or 72
+        dpi = exif_facts(parts.exif)[1]
+        if dpi is None:
+            dpi = 72  # what a camera that gives no number means
     try:
         value = float(dpi[0] if isinstance(dpi, (tuple, list)) else dpi)
     except (TypeError, ValueError, IndexError):

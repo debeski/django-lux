@@ -171,11 +171,11 @@ Each is a Django setting holding a whole number of megabytes. A value below `1` 
 raised to `1`, and a value that is not a number falls back to the default.
 
 An image is also refused when it asks for more work than a picture should: a JPEG with
-more than 50 passes or 5,000 parts, an icon with a picture above 4096 × 4096 pixels or
-with pictures that share their bytes, or a PNG with a colour profile above 1 MB. The
-profile picture has the same limits, and pixel limits at the size it is decoded at:
-65 million for a JPEG, 25 million for a WebP, 15 million for a JPEG 2000 and 50 million
-for the rest.
+more than 50 passes or 5,000 parts, an icon with a picture above 4096 × 4096 pixels, in
+run lengths, or with pictures that share their bytes, or a PNG with a colour profile
+above 1 MB. The profile picture has the same limits, and pixel limits at the size it is
+decoded at: 65 million for a JPEG, 25 million for a WebP or AVIF, 15 million for a
+JPEG 2000 and 50 million for the rest.
 
 ## Cleaning up unused files
 

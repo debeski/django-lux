@@ -8,14 +8,16 @@ import zlib
 from django.core.files.base import ContentFile
 from PIL import Image
 
-from .image_parts import PictureParts, check_tiff, exif_facts, picture_format, read_parts
+from .image_parts import (
+    PictureParts, avif_without_exif, check_bmp, check_tiff, exif_facts, picture_format, read_parts,
+)
 
 # The most pixels decoded for one upload: about half a gigabyte of memory.
 MAX_DECODED_PIXELS = 50_000_000
 # Whole, a JPEG may be a photo of the usual 61 megapixels. Decoded at a reduced
-# scale, only the reduced size counts. For a WebP the decoder needs three times the memory,
-# for a JPEG 2000 four times, and that one is slow.
-MAX_PIXELS = {'JPEG': 65_000_000, 'JPEG2000': 15_000_000, 'WEBP': 25_000_000}
+# scale, only the reduced size counts. For a WebP or an AVIF the decoder needs three times
+# the memory, for a JPEG 2000 four times, and that one is slow.
+MAX_PIXELS = {'AVIF': 25_000_000, 'JPEG': 65_000_000, 'JPEG2000': 15_000_000, 'WEBP': 25_000_000}
 
 # What Pillow lets out of a damaged file, depending on where it is damaged.
 READ_ERRORS = (
@@ -54,12 +56,16 @@ def open_picture(data, formats=PICTURE_FORMATS):
     if known:
         parts, formats = read_parts(data, known), [known] if known in formats else []
     else:
+        if data[:2] in (b'II', b'MM'):
+            check_tiff(data)
+        elif data[:2] == b'BM':
+            check_bmp(data)
+        elif data[4:8] == b'ftyp':
+            data = avif_without_exif(data)
         parts = PictureParts(data)
         # Pillow has some formats only when it was built with their library.
         Image.init()
         formats = [name for name in formats if name not in _READ_FORMATS and name in Image.OPEN]
-        if data[:2] in (b'II', b'MM'):
-            check_tiff(data)
     if not formats:
         raise PictureError('This format is not taken here.')
     image = Image.open(io.BytesIO(parts.drawn), formats=formats)
@@ -103,7 +109,9 @@ def redraw_picture(file, edge):
         _decode(image, parts, edge * 2)
         turn = picture_turn(parts)
         profile = image.info.get('icc_profile') if image.mode in ('RGB', 'RGBA') else None
-        image = image.convert('RGBA' if image.has_transparency_data else 'RGB')
+        mode = 'RGBA' if image.has_transparency_data else 'RGB'
+        if image.mode != mode:
+            image = image.convert(mode)
         image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
         if turn is not None:
             image = image.transpose(turn)
