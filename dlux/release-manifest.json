@@ -1,15 +1,13 @@
 {
   "schema_version": 2,
-  "version": "1.19.2",
+  "version": "1.19.3",
   "display": {
-    "summary": "Links in table row menus open again, saved menus leave out downloads and raw data, and the mail test stays valid while the mail server is the same.",
+    "summary": "The activity log shows the same entries everywhere it can be read, and record details no longer show an empty extra row.",
     "highlights": [
-      "Tables: row menu entries that open a link or a download work again.",
-      "List windows: View and Edit open the record.",
-      "Menus: links to downloads and raw data no longer show in menus saved before 1.19.",
-      "Email settings: importing settings no longer locks the mail switches, and a changed mail server asks for a new test email."
+      "Activity log: an entry opens only for people who also see it in the list.",
+      "Record details: no meaningless row for records of another kind that link to this one."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.3"
   },
   "requires": {
     "updater_schema": ">=1",

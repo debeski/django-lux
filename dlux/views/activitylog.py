@@ -9,7 +9,8 @@ from django_tables2 import SingleTableView
 from django_filters.views import FilterView
 
 # Project imports
-from ..utils import get_user_scope, is_global_staff, is_scope_enabled, translate_activity_log_model_name, user_can_view_activity_log
+from ..utils import can_view_audit_log, get_user_scope, is_scope_enabled, restrict_log_rows, translate_activity_log_model_name, user_can_view_activity_log
+from ..api.introspection import readable_record
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
 
@@ -50,12 +51,8 @@ class UserActivityLogView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, 
     def test_func(self):
         return user_can_view_activity_log(self.request.user)
 
-    def _can_view_audit(self):
-        user = self.request.user
-        return bool(getattr(user, 'is_superuser', False) or is_global_staff(user))
-
     def _visible_categories(self):
-        return [c for c in LOG_CATEGORY_TABS if c != 'audit' or self._can_view_audit()]
+        return [c for c in LOG_CATEGORY_TABS if c != 'audit' or can_view_audit_log(self.request.user)]
 
 
     def _base_queryset(self):
@@ -71,14 +68,7 @@ class UserActivityLogView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, 
                 qs = qs.defer('scope')
             except FieldDoesNotExist:
                 pass
-        if not self.request.user.is_superuser:
-            # Still exclude superuser actions if non-superuser,
-            # as these are often sensitive system-level configurations.
-            qs = qs.exclude(created_by__is_superuser=True)
-        # Never leak audit rows to users who can't view the audit tab.
-        if not self._can_view_audit():
-            qs = qs.exclude(category='audit')
-        return qs
+        return restrict_log_rows(self.request.user, self.model, qs)
 
     def get_queryset(self):
         # The strip carries its own lookup, so narrowing is the ribbon's job.
@@ -164,9 +154,7 @@ class ActivityLogDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView)
 
     def get_queryset(self):
         qs = super().get_queryset().select_related('created_by__profile__scope')
-        if not self.request.user.is_superuser:
-            qs = qs.exclude(created_by__is_superuser=True)
-        return qs
+        return restrict_log_rows(self.request.user, self.model, qs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -201,7 +189,7 @@ class ActivityLogDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView)
                             
                 if target_model:
                     try:
-                        related_object = target_model._default_manager.get(pk=log.object_id)
+                        related_object = readable_record(self.request.user, target_model._default_manager.get(pk=log.object_id))
                     except target_model.DoesNotExist:
                         pass
             except Exception:

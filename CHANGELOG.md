@@ -15,6 +15,18 @@ This file owns the release history for `django-lux`.
 - **File Choices**: a second choice in an asset picker takes the place of the first while that is still being sent, and so do Clear and the library. Clear on a file that was just chosen goes back to what the card held before. Of several files dropped on a card for one file, the first is taken; the card showed the first and the server stored the last.
 - **Damaged Images**: some damaged files answered an upload with a server error instead of a message.
 
+## v1.19.3
+
+- **Stable 1.19.3**: Promote the published and accepted 1.19.3b1: one rule, `restrict_log_rows()`, decides which activity log rows a reader sees, on the log page and its year filter, the detail page, the record API, data search, record windows, the user details window, the report export and the Django admin; a log entry names its linked record only to people who may open it; record details leave out the reverse side of many-to-many and generic relations.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.3b1
+
+- **One Rule For Activity Log Rows**: the list, the detail page, the record API (`sys/api/details/`, `sys/api/last-entry/`), data search, record windows, the user details window, the year filter, the report export and the Django admin now read the log through one function, `restrict_log_rows()`, so an entry opens only for people who also see it in the list. `can_view_audit_log()` says who reads the audit category. **`UserActivityLogView._can_view_audit()` is gone**; a project that overrode it uses the function.
+- **A Log Entry Names Its Linked Record Only To Its Readers**: the detail page and the record window of a log entry show the "Related Object" block only when the reader holds the model's view permission (for an account: may manage it, or it is their own) and the row passes the scope and the project's row filters.
+- **Record Details Leave Out Reverse Relations**: the generic record details of a model that another model points at with a `ManyToManyField` showed a row for that other side, with `app.Model.None` or `-` as its value. A `GenericRelation` showed its manager object. `_build_generic_detail_context()` now shows only the model's own fields and many-to-many fields. `sys/modals/manager/<app>/<model>/new/?action=view` answers 404 instead of 500.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.2
 
 - **Stable 1.19.2**: Promote the published and accepted 1.19.2b4, which carries 1.19.2b1 to b3: menus saved before 1.19 leave out downloads, JSON and pieces of pages unless the view sets `dlux_include`, and the builder marks entries it does not draw; the mail server's test result survives imports, their reverts and a `dlux_key` re-lock, and a changed mail server in `.env` asks for a new test; row actions of type `link` open again; a double click runs the row action as the menu does; View and Edit work in a manager modal.
