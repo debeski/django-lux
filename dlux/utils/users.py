@@ -313,6 +313,22 @@ def restrict_user_rows(actor, model, queryset):
     return queryset.filter(Q(user__in=manageable) | Q(user=actor))
 
 
+# Activity Log - Function tells who reads the audit category.
+def can_view_audit_log(user):
+    return bool(getattr(user, 'is_superuser', False) or is_global_staff(user))
+
+
+# Activity Log - Function limits log rows, on every surface that reads them, to what the log page lists.
+def restrict_log_rows(actor, model, queryset):
+    """Limit ``dlux.ActivityLog`` rows: superusers' own actions to superusers, and the
+    audit category to :func:`can_view_audit_log`. Other models pass through unchanged."""
+    concrete = model._meta.concrete_model or model
+    if concrete._meta.label_lower != 'dlux.activitylog' or getattr(actor, 'is_superuser', False):
+        return queryset
+    queryset = queryset.exclude(created_by__is_superuser=True)
+    return queryset if can_view_audit_log(actor) else queryset.exclude(category='audit')
+
+
 def _has_scope_field(model):
     try:
         model._meta.get_field('scope')
@@ -337,13 +353,14 @@ def restrict_scoped_rows(user, queryset):
 
 # Access - Function gives the rows of a model that somebody may read, for every generic read surface.
 def visible_rows(user, model, queryset=None):
-    """The rows of `model` the user may read: user rows, scope, then the
+    """The rows of `model` the user may read: user and log rows, scope, then the
     project's row filters (`dlux.access.register_modal_queryset_filter`)."""
     from ..access import apply_modal_queryset_filters
 
     if queryset is None:
         queryset = model._default_manager.all()
     queryset = restrict_user_rows(user, model, queryset)
+    queryset = restrict_log_rows(user, model, queryset)
     queryset = restrict_scoped_rows(user, queryset)
     return apply_modal_queryset_filters(queryset, user)
 

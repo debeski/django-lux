@@ -41,6 +41,20 @@ def _scrub_logged_settings_secrets(sender, using='default', verbosity=1, **kwarg
             f"  Masked the secrets in {changed} older System Settings log entries.\n")
 
 
+def _record_mail_environment(sender, using='default', **kwargs):
+    """After `migrate`: tie a mail test from an earlier release to the provider it ran against."""
+    from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
+    from dlux.utils.mail import record_mail_environment
+
+    if using != DEFAULT_DB_ALIAS:
+        return
+    try:
+        with transaction.atomic(using):
+            record_mail_environment()
+    except DatabaseError:
+        pass  # migrated back to before the settings row had its columns
+
+
 def _forget_rolled_back_sessions(sender, using, **kwargs):
     """After `migrate`, which runs before the site starts: see ``forget_rows_after_rollback``."""
     import logging
@@ -97,6 +111,7 @@ class DluxConfig(AppConfig):
         post_save.connect(settings_saved, sender='dlux.SystemSettings', dispatch_uid='dlux.ocr.settings_saved', weak=False)
         from django.db.models.signals import post_migrate
         post_migrate.connect(_scrub_logged_settings_secrets, sender=self, dispatch_uid='dlux.scrub_logged_settings_secrets')
+        post_migrate.connect(_record_mail_environment, sender=self, dispatch_uid='dlux.record_mail_environment')
         post_migrate.connect(_forget_rolled_back_sessions, sender=self, dispatch_uid='dlux.forget_rolled_back_sessions')
         # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files.
         import dlux.taskrunner.checks  # noqa: F401

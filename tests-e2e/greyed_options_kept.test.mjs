@@ -60,11 +60,12 @@ async function save(page, what) {
     await confirm.locator('[data-dlux-confirm-password]').fill(CREDENTIALS.password);
     await confirm.locator('[data-dlux-confirm-submit]').click();
   }
-  await answer;
-  await page.waitForFunction((modal) => !document.querySelector(modal).classList.contains('show'), MODAL, { timeout: 8000 })
+  const status = (await answer).status();
+  // A save reloads the page, and the new one has no modal at all for a moment.
+  await page.waitForFunction((modal) => document.querySelector(modal)?.classList.contains('show') === false, MODAL, { timeout: 30000 })
     .catch(async () => {
       const said = await page.$$eval(`${FORM} .invalid-feedback, ${FORM} .alert-danger`, (all) => all.map((e) => e.innerText.trim()).filter(Boolean));
-      assert.fail(`${what} was refused: ${said.join(' / ')}`);
+      assert.fail(`${what}: the window stayed open after a ${status} answer: ${said.join(' / ')}`);
     });
 }
 

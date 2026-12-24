@@ -178,6 +178,10 @@ def _deletion_queryset(model, actor, mode=RESET_MODE_SOFT):
         return qs
     if is_scoped(model):
         qs = model.all_objects.all()
+        if model._meta.label_lower == 'dlux.fileversion':
+            # The notes that keep a removed document's files private are not file history.
+            from ..files.history import REMOVED
+            qs = qs.exclude(field_name__startswith=REMOVED)
         if mode != RESET_MODE_PERMANENT:
             # Soft mode touches live rows only: what is already in the recycle
             # bin is "gone" as far as the app is concerned. Permanent mode is

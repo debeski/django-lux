@@ -17,6 +17,64 @@ This file owns the release history for `django-lux`.
 - **Code Wait When Confirming**: "Send code" pressed too soon says how many seconds are left, in the confirm dialogs and on `accounts/confirm/`, and a used code ends the wait. Before, it said only "Unable to send code."
 - **One Rule For Readable Rows**: `dlux.utils.users.visible_rows()` holds the rows a person may read (user rows, scope, row filters) for the record API, the data search and an app's notifications.
 
+## v1.19.4
+
+- **Stable 1.19.4**: Promote the published and accepted 1.19.4b1, four security fixes and one text: left-over files of removed documents stay private; an authenticator key counts at the sign-in only once it is confirmed; the change password form takes five wrong current passwords in 15 minutes; a small picture cannot keep the server busy, and ordinary scans become PDF pages faster; the backup codes warning shows no tags.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.4b1
+
+- **Left-Over Document Files Stay Private (security)**: a file that no document uses any more was refused only while its folder held a current document file, or when a `FileVersion` row named it. The file of a document removed for good, and the upload of a PDF whose registration stores the document file in another folder (`file_name`), could then be opened by any signed-in user who knew the address. Removing a registered document now notes its files (`dlux.files.history.remember_removed()`, `FileVersion` rows with a `removed:` field name), and `dlux.files.media` refuses them and what lies beside them. It also works out the folder a registered field uploads to (`upload_folder()`: fixed, dated with `strftime` codes, or per record) and refuses files left there, by earlier releases included. A file another record still holds in a file field is served as before. No migration and no setting; `docs/deployment-configuration.md` lists the upload folders that cannot be known.
+- **An Authenticator Key Counts Only Once It Is Confirmed (security)**: `verify_otp_view()` took a code of the key that `sys/2fa/setup/totp/` had stored even when the setup was never finished, so such a key could stand in for another second factor at the sign-in. It counts there only while `is_totp_2fa_enabled`. `setup_totp()` draws a new key every time instead of handing out a left-over one. Of two setups at once, only the key whose code was typed is turned on (`set_profile_totp_state(only_if=…)`).
+- **Guesses On The Change Password Form Are Limited (security)**: `CustomPasswordChangeForm` takes five wrong current passwords in 15 minutes (`identity_check.may_try_password()`, apart from the sign-in lock; signing in with the password starts the count again), and the profile page writes a `PERMISSION_DENIED` audit row. "New password must be different from the current password" is said only after the current password was right (`DluxPasswordMustChangeMixin`).
+- **A Small Picture Cannot Keep The Server Busy (security)**: a specially made picture could take many seconds or gigabytes of memory while Pillow read it. A JPEG, PNG, GIF, WebP or ICO is now taken apart first (`dlux/utils/image_parts.py`) and Pillow gets only the parts that draw the picture. One with far more passes, parts, tiles, pages or pixels than a picture needs is refused, and so is a TIFF whose tags or strips share their data and a BMP or icon in run lengths. This covers the profile picture (`redraw_picture()`, and the form before Django opens the file), logos and other managed images (`validate_asset_upload()`) and images that become PDF pages (`dlux/files/types.py`).
+- **What Changes For Ordinary Pictures**: a profile picture may have 25 million pixels as WebP or AVIF, 15 million as JPEG 2000 and 65 million as a progressive JPEG; the other limits stay. An image that has to be turned may have 50 million pixels as a PDF page, and one file 1,000 pages. PDF pages are compressed faster (a dithered page took over 15 seconds, now under one) and come out about a tenth larger. The way up is read from the EXIF block alone, as browsers do. A phone's JPEG with a second picture in it is now accepted as a PDF page.
+- **Backup Codes Warning Without Tags**: the warning beside new two-factor backup codes, in the first setup and in the Backup Codes modal, printed its `<strong>` tags as text. `backup_codes_warning` is plain text in both languages.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.3
+
+- **Stable 1.19.3**: Promote the published and accepted 1.19.3b1: one rule, `restrict_log_rows()`, decides which activity log rows a reader sees, on the log page and its year filter, the detail page, the record API, data search, record windows, the user details window, the report export and the Django admin; a log entry names its linked record only to people who may open it; record details leave out the reverse side of many-to-many and generic relations.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.3b1
+
+- **One Rule For Activity Log Rows**: the list, the detail page, the record API (`sys/api/details/`, `sys/api/last-entry/`), data search, record windows, the user details window, the year filter, the report export and the Django admin now read the log through one function, `restrict_log_rows()`, so an entry opens only for people who also see it in the list. `can_view_audit_log()` says who reads the audit category. **`UserActivityLogView._can_view_audit()` is gone**; a project that overrode it uses the function.
+- **A Log Entry Names Its Linked Record Only To Its Readers**: the detail page and the record window of a log entry show the "Related Object" block only when the reader holds the model's view permission (for an account: may manage it, or it is their own) and the row passes the scope and the project's row filters.
+- **Record Details Leave Out Reverse Relations**: the generic record details of a model that another model points at with a `ManyToManyField` showed a row for that other side, with `app.Model.None` or `-` as its value. A `GenericRelation` showed its manager object. `_build_generic_detail_context()` now shows only the model's own fields and many-to-many fields. `sys/modals/manager/<app>/<model>/new/?action=view` answers 404 instead of 500.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.2
+
+- **Stable 1.19.2**: Promote the published and accepted 1.19.2b4, which carries 1.19.2b1 to b3: menus saved before 1.19 leave out downloads, JSON and pieces of pages unless the view sets `dlux_include`, and the builder marks entries it does not draw; the mail server's test result survives imports, their reverts and a `dlux_key` re-lock, and a changed mail server in `.env` asks for a new test; row actions of type `link` open again; a double click runs the row action as the menu does; View and Edit work in a manager modal.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.2b4
+
+- **The Mail Test Result Survives A Re-Lock**: `dlux_key relock` and `revert`, and a restore of this server's own backup, lock the same mail password again, and the new ciphertext read as a changed connection, so the mail-dependent settings locked until a new test email. The result now moves with the password, also in the snapshots of imports that can still be taken back. Taking over another server's data (`dlux_key adopt`, a restore with a typed key or without the secrets no key opens) always asks for a new test here, also when no mail password is stored.
+- **A Changed Mail Server In `.env` Asks For A New Test**: with provider settings from the environment the verified state covered only the stored row, so it stayed after `SMTP_RELAY_*` or `EMAIL_*` named another server. A passed test now also records a digest of the host, port, encryption, user, certificate check and sender (`email_config.verified_environment`), and the state counts only while they match (`email_test_holds()`); it comes back with the old values unless a test ran in between. After the update, `migrate` records the current server for a state from an earlier release, so nothing locks by updating. A changed password in `.env` is not noticed.
+- **Row Actions Of Type `link` Open Again**: a table row action with `"type": "link"` closed the menu and did nothing since 1.16.3, where an explicit type began to win over `url` and `link` was not among the known ones. `link` is now the same as `url`; any other unknown type falls back to the action's `url` or `event` with a console warning, and an action with nothing to run warns too. The accepted types are listed under "Row actions" in `docs/ui-integration.md`.
+- **A Double Click Runs The Action As The Menu Does**: the row's `dblclick` action read `url` first, so a `form` action was opened as a GET link without its `confirm`. It now goes through the same path as a menu click: a POST with the CSRF token, after the question.
+- **View And Edit Work In A Manager Modal**: in a stacked manager modal (`manager=True`) the default View and Edit of a `DluxTable` or an auto-built table asked for `<manager>/<pk>/`, which is not a route, and showed an error. `DluxTable.get_dlux_base_actions()` now builds its actions with the same code as other tables, so they open `?id=<pk>` in the modal, as `docs/developer-guide.md` describes.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.2b3
+
+- **The Mail Test Result Survives An Import And Its Revert**: taking back any settings import, or importing any mail setting (the timeout, for example), cleared the mail server's verified state, so Email 2FA, password reset, public registration and notification emails were locked in System Settings until a new test email. Mail kept being sent. The state now stays while the connection stays the same, and taking back an import that changed the connection restores it with the old one (`SystemSettingsSnapshot.payload` keeps the test result). A settings file still never brings one, and a failed test since the import counts.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.2b2
+
+- **A Settings Save Keeps Undrawn Menu Entries**: saving any settings step ran the stored sidebar and Nav Bar through the clean-up meant for imported files, so entries marked **Not shown** were removed without a word, even when another step was saved. They now stay until somebody removes them in the builder. Taking back an import also restores them. An imported settings file still drops them.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
+## v1.19.2b1
+
+- **Saved Menus Leave Out Downloads And Data**: a sidebar or Nav Bar saved before 1.19 kept its links to downloads, JSON and pieces of pages (`file`, `part`), although the builders no longer offer them. A saved or imported menu now leaves them out too, unless the view sets `dlux_include`. An entry discovery is not sure about stays. **If a menu links to a download on purpose, set `dlux_include = True` on that view.** Nothing is removed from the stored settings.
+- **Not Shown In The Sidebar Builder**: a chosen entry the sidebar does not draw (no page behind it, or its route is gone) carries a **Not shown** mark, so it can be found and removed.
+- **Page Filled By Hand Beside Data**: a view that answers `HttpResponse(render_to_string(…))` with a whole page and JSON or a file in another case was taken for no page at all. It is now an uncertain entry.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
+
 ## v1.19.1
 
 - **Stable 1.19.1**: Promote the published and accepted 1.19.1b1: the health check of the `worker` service no longer runs Django's system checks, so a working `worker` shows as healthy on a small server.

@@ -1082,6 +1082,30 @@ The global Layout setting selects context-menu, actions-column, or both row acti
 triggers. Custom tables should continue to provide `data-dlux-actions`; the column
 trigger reuses that same payload.
 
+### Row actions
+
+A row action is a dictionary: a `label`, an `icon`, and a `type` that says what a
+click does.
+
+| `type` | Needs | What a click does |
+| --- | --- | --- |
+| `event` | `event` | Dispatches that event on the row; it bubbles, with `detail.originalTarget`, `detail.action` and `detail.data` |
+| `url` | `url` | Opens the address with a GET, in a new tab with `"target": "_blank"` |
+| `link` | `url` | The same as `url` |
+| `form` | `url` | Sends a POST with the page's CSRF token and the `data` pairs as fields; never a GET |
+| `divider` | | Draws a separator |
+
+`"confirm": "…"` asks first, for `url`, `link` and `form`. An action without a type,
+or with another one, opens its `url` or else dispatches its `event`; another type also
+logs a console warning, and so does an action with nothing to run. The first action
+with `"dblclick": True` also runs on a double click of the row, exactly as from the
+menu.
+
+Use `form` for anything that changes data, and check the permission in the view:
+`permission` and `permissions` only hide the entry. They work for the actions a
+table returns from `get_dlux_row_actions()`; a table that writes `data-dlux-actions`
+itself filters its list with `filter_context_actions()`.
+
 ## Download helpers
 
 Use `fetch_file()` for controlled file downloads and `fetch_excel()` for XLSX

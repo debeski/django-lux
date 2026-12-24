@@ -10,7 +10,9 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from django.db import models
 from django.test import TestCase, RequestFactory, override_settings
+from django.test.utils import isolate_apps
 from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages
 from django.core.cache import cache
@@ -799,6 +801,39 @@ class UtilsTests(TestCase):
         self.assertIn('فصل الصفحة العامة عن الصفحة الرئيسية', labels)
         self.assertFalse(any(' '.join(('Public', 'root')) in label for label in labels))
         self.assertFalse(any(' '.join(('الجذر', 'العام')) in label for label in labels))
+
+    @isolate_apps('dlux')
+    def test_generic_detail_context_leaves_out_the_reverse_side_of_a_relation(self):
+        from django.contrib.contenttypes.fields import GenericRelation
+
+        class DetailTag(models.Model):
+            title = models.CharField(max_length=20)
+            marks = GenericRelation('contenttypes.ContentType', object_id_field='id', content_type_field='model')
+
+            class Meta:
+                app_label = 'dlux'
+
+        class DetailNote(models.Model):
+            tags = models.ManyToManyField(DetailTag, related_name='notes')
+
+            class Meta:
+                app_label = 'dlux'
+
+        request = self.factory.get('/')
+        request.user = self.user
+        shown = _build_generic_detail_context(DetailTag(pk=1, title='Paid'), request=request)
+
+        self.assertEqual([row['value'] for row in shown], [1, 'Paid'])
+
+    def test_generic_detail_context_lists_a_models_own_many_to_many(self):
+        from django.contrib.auth.models import Group
+
+        self.user.groups.add(Group.objects.create(name='Clerks'), Group.objects.create(name='Readers'))
+        request = self.factory.get('/')
+        request.user = self.user
+        shown = _build_generic_detail_context(self.user, request=request)
+
+        self.assertIn('Clerks, Readers', [row['value'] for row in shown])
 
     def test_is_scope_enabled(self):
         """Test is_scope_enabled utility function."""
