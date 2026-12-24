@@ -14,6 +14,8 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.core.cache.backends.base import BaseCache
+from django.core.cache.backends.locmem import LocMemCache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -531,6 +533,29 @@ class SettingsPreviewTests(Base):
         self.assertNotIn('typed-here', str(self.client.session.get(preview.SESSION_KEY)))
         self.assertTrue(self.client.session.get(preview.SESSION_KEY))
         self.assertFalse(ActivityLog.objects.filter(action='PERMISSION_DENIED').exists())
+
+
+class PlainCountingCache(LocMemCache):
+    """Counts like the database and file caches: read, add one, store again."""
+
+    incr = BaseCache.incr
+
+
+class CountTests(SimpleTestCase):
+    def test_the_wait_is_fifteen_minutes_in_every_cache(self):
+        user = SimpleNamespace(pk=1)
+        for backend in (LocMemCache, PlainCountingCache):
+            for default in (20, None):
+                with self.subTest(backend=backend.__name__, default=default), override_settings(CACHES={'default': {
+                    'BACKEND': f'{backend.__module__}.{backend.__name__}', 'LOCATION': f'{backend.__name__}{default}',
+                    'TIMEOUT': default,
+                }}):
+                    self.assertEqual([typed_password.may_try(user) for _ in range(7)], [1, 2, 3, 4, 5, 0, 0])
+                    now = time.time()
+                    with patch('django.core.cache.backends.locmem.time.time', return_value=now + 890):
+                        self.assertEqual(typed_password.may_try(user), 0)
+                    with patch('django.core.cache.backends.locmem.time.time', return_value=now + 1800):
+                        self.assertEqual(typed_password.may_try(user), 1)
 
 
 class LeafModuleTests(SimpleTestCase):

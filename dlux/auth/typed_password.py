@@ -11,7 +11,8 @@ The middleware reads this module too, so it imports nothing from dlux.
 
 import time
 
-from django.core.cache import cache
+from django.core.cache import cache, caches
+from django.core.cache.backends.base import BaseCache
 
 RECENT_SECONDS = 600
 TRIES, TRY_SECONDS = 5, 900
@@ -59,6 +60,7 @@ def may_try(user):
     """Counts a try at the password of a signed-in account: its number, 0 after too many wrong ones.
 
     Its own counter, not the sign-in's: somebody at an open browser must not lock the owner out.
+    Tries sent at the same moment count one by one only in a cache that adds in one step, as Redis does.
     """
     key = f'{_TRIES_KEY}{user.pk}'
     cache.add(key, 0, timeout=TRY_SECONDS)
@@ -68,6 +70,9 @@ def may_try(user):
         # It ended between the two calls.
         cache.add(key, 1, timeout=TRY_SECONDS)
         number = 1
+    if type(caches['default']).incr is BaseCache.incr:
+        # The generic incr() stores the key again, with the cache's default timeout.
+        cache.touch(key, TRY_SECONDS)
     return number if number <= TRIES else 0
 
 
