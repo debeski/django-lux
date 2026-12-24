@@ -24,6 +24,7 @@ from django.views.generic.detail import DetailView
 # Project imports
 from ..links import home_address, page_address
 from ..forms import DluxAuthenticationForm
+from ..auth import typed_password
 from ..notifications import notify
 from ..utils import (
     can_manage_target_user,
@@ -117,7 +118,9 @@ class CustomLoginView(LoginView):
         from ..auth.login_throttle import clear_failed_logins
         clear_failed_logins(self.request, self.request.POST.get('username', ''))
         user = form.get_user()
-        
+        # The session is kept through the second factor and login(), with this moment in it.
+        typed_password.mark_typed(self.request, user)
+
         # Check if 2FA is enabled for this user's profile
         if hasattr(user, 'profile') and user.profile.is_2fa_enabled:
             from django.shortcuts import resolve_url

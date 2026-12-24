@@ -3059,7 +3059,7 @@ class TwoFactorSecurityViewTests(TestCase):
                  'identity': {'display_name': 'Configured Portal'}
              }):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3096,7 +3096,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=DatabaseError('too long')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3123,7 +3123,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=RuntimeError('missing crypto backend')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3149,7 +3149,7 @@ class TwoFactorSecurityViewTests(TestCase):
         with patch('dlux.views.twofa.pyotp', fake_pyotp), \
              patch('dlux.views.twofa.qrcode', SimpleNamespace(make=lambda uri: None)):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 

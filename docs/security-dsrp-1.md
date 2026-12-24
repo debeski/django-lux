@@ -130,7 +130,8 @@ authorization decision.
   framework for all user-facing copy and challenge messages.
 - Inline updater state is readable only to superusers/Global Staff; check/apply/
   rollback mutations are superuser-only CSRF-protected POSTs, and apply/rollback
-  also require the existing current-password guard and emit audit events.
+  also require the [current-password guard](#when-the-current-password-is-asked-for) and
+  emit audit events.
 
 ## Content Security Policy
 
@@ -362,6 +363,9 @@ fallbacks when runtime configuration cannot be resolved.
   policy). On expiry the user is logged out and routed to the session-ended
   interstitial with an `idle_timeout` / `session_timeout` reason. Timestamps are
   middleware-managed on the session; the idle clock write is throttled to ~30s.
+- **Sensitive actions need the current password.** Some ask for it once in ten minutes,
+  the others every time; see
+  [When the current password is asked for](#when-the-current-password-is-asked-for).
 - **Your own email and password need the current password.** The account's email
   receives password resets and is what a Google or Apple sign-in is matched on, so an
   open session alone must not change it. The profile form and the user manager ask for
@@ -380,17 +384,18 @@ fallbacks when runtime configuration cannot be resolved.
 - **A new password can end provider sign-in.** The profile form asks; every other way
   of setting a password does it. See
   [Connected accounts](social-signin.md#connected-accounts).
-- **Connected accounts need more than an open session.** Connecting and disconnecting
-  Google or Apple ask for the current password and, when two-factor is on, a fresh code,
-  in a trusted browser too. The provider flow is tied to the user who started it. A
+- **Connected accounts need more than an open session.** Connecting Google or Apple asks
+  for the current password every time, disconnecting unless it was
+  [typed lately](#when-the-current-password-is-asked-for); with two-factor on both ask for
+  a fresh code, in a trusted browser too. The provider flow is tied to the user who started it. A
   disconnected account is remembered and refused, whatever its email, and links end when
   an ordinary user becomes staff. The owner is told of each change, and of a new email at
   the old address as well.
 - **Accounts without a password confirm another way.** `/accounts/confirm/` takes an
   emailed code or a sign-in at a provider already connected to the account, and lasts ten
   minutes in that session. Only a person's own sign-in settings accept it
-  (`require_current_password(allow_confirmed=True)`); administration always asks for a
-  password.
+  (`require_current_password(allow_confirmed=True)`). Administration is not among them:
+  it takes a password, typed for that action or within the last ten minutes.
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is
@@ -430,7 +435,8 @@ The first v1 policy is intentionally narrow:
   once per user even under repeated or concurrent requests.
 - Bulk password-change enforcement is an admin-panel command, not a setting. The
   `/sys/admin/force-password-change-all/` POST endpoint is superuser-only,
-  requires the acting user's current password, skips all superusers, and reuses
+  requires the acting user's [current password](#when-the-current-password-is-asked-for),
+  skips all superusers, and reuses
   the existing `Profile.preferences["force_password_change"]` marker enforced by
   `DluxMiddleware`.
 - Default public-registration scope/group assignment is owned by the Scopes and
@@ -469,6 +475,43 @@ public users:
   sign-in off. A staff account with the Access & Security step can therefore replace
   a server-set value by typing one; the page names the variable it replaces.
 
+## When The Current Password Is Asked For
+
+An open browser is not proof of who sits at it, so sensitive actions ask for the current
+password. Somebody who typed it correctly in the last ten minutes, on the sign-in page or
+at one of these questions, is not asked again in that session. The window that asks "are
+you sure" opens all the same.
+
+| Action | Password |
+| --- | --- |
+| Signing out another device, disconnecting your own Google or Apple account, or somebody else's as a superuser | Once in ten minutes |
+| Updates, image updates and rollbacks, stack operations, the OCR switch, forcing password changes | Once in ten minutes |
+| [Allowing an app](client-apps.md#signing-in) to sign in | Not within ten minutes of a full sign-in of any kind, otherwise once in ten minutes |
+| Restoring a backup, running a data reset | Every time |
+| Changing your own password or email address | Every time |
+| Connecting a Google or Apple account | Every time |
+| Turning a two-factor method off, new backup codes, trusting this browser | Every time |
+
+- The ten minutes run from the last time it was typed; leaving it out does not make them
+  longer. They belong to one session and one account, and end at sign-out.
+- A sign-in with Google, Apple or an emailed code does not start them: at an open browser
+  it can finish without anybody typing anything. An account without a password
+  [confirms another way](#rate-limiting--session-controls).
+- They never stand in for the second factor: where an action asks for a two-factor code,
+  it asks every time. Only allowing an app skips it, right after a full sign-in
+  ([App Sign-in Boundary](#app-sign-in-boundary)).
+- A password that is sent is always checked, within the ten minutes too. After five wrong
+  ones an account is refused for 15 minutes, or until its next sign-in with the password.
+  All the questions share that count, which is apart from the sign-in's own lock. Each
+  wrong one writes a `PERMISSION_DENIED` audit row.
+- `require_current_password()` asks every time unless a view passes `allow_recent=True`.
+  Pass it only where the action can be undone and opens no lasting way in, and only for a
+  view that its page calls from a script: a plain form post has not passed the "are you
+  sure" window, so it always needs the password.
+- The `dlux_password_typed` cookie (ten minutes, readable by scripts, value `1`) only
+  tells the page that it may leave the field out. The mark that counts is in the session,
+  and a page that guessed wrong shows the field with the server's answer.
+
 ## App Sign-in Boundary
 
 [App sign-in](client-apps.md) gives a program a token to act for one user:
@@ -479,8 +522,8 @@ public users:
   within the last ten minutes, or types the password (and a two-factor code), as for
   connecting a Google or Apple account. Every full sign-in counts, one with an emailed
   code or at Google or Apple too; a trusted browser that skipped the second factor does
-  not. The approval page takes five wrong passwords per account, then none for 15
-  minutes, apart from the sign-in's own lock.
+  not, and is asked for the code. A [password typed lately](#when-the-current-password-is-asked-for)
+  is not asked for again, a code always is.
 - What the app may do is shown before it is allowed: a permission added while the page
   was open brings the page back.
 - Return addresses are compared exactly with the app's list; only the port of

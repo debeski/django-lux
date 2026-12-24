@@ -79,6 +79,8 @@ def system_settings_preview_draft_view(request):
     mode = data.pop('_dlux_preview_mode', [''])[0]
     namespace = data.pop('_dlux_preview_namespace', [''])[0]
     data.pop('csrfmiddlewaretoken', None)
+    # The draft is kept in the session, where a password does not belong.
+    data.pop('ocr_current_password', None)
     try:
         step = int(request.GET.get('step'))
     except (TypeError, ValueError):

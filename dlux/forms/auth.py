@@ -45,6 +45,8 @@ class DluxPasswordMustChangeMixin:
 
     def clean(self):
         cleaned_data = super().clean()
+        if 'old_password' in self.fields and 'old_password' not in self.cleaned_data:
+            return cleaned_data
         password = self.cleaned_data.get('new_password2')
         user = getattr(self, 'user', None)
         # hashers.check_password without a setter: a match here is an error,
@@ -189,6 +191,15 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
             layout_fields.append(build_settings_toggle_field(self, 'sign_out_other_sessions'))
         layout_fields.extend(self._provider_choice(s))
         self.helper.layout = Layout(*layout_fields)
+
+    def clean_old_password(self):
+        from ..guards import own_password_message, own_password_refusal
+        from ..middleware import get_current_request
+
+        old_password = self.cleaned_data['old_password']
+        if refusal := own_password_refusal(get_current_request(), old_password, self.user):
+            raise ValidationError(own_password_message(refusal), code=refusal)
+        return old_password
 
     def _provider_choice(self, strings):
         """Offer to disconnect Google and Apple, only when one is connected.

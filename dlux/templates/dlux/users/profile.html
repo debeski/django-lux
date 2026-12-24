@@ -244,7 +244,8 @@
                                             <span class="btn-label">{{ DLUX_STRINGS.2fa_disable }}</span>
                                         </button>
                                     {% else %}
-                                        <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="totp" data-url="{% url 'setup_totp' %}">
+                                        <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="totp" data-url="{% url 'setup_totp' %}"
+                                                {% if user.profile.is_2fa_enabled %}data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_add_totp }}"{% endif %}>
                                             <span class="btn-label">{{ DLUX_STRINGS.enable }}</span>
                                         </button>
                                     {% endif %}

@@ -102,9 +102,10 @@ libraries work.
    for. The page asks every time. An open browser session is not enough: unless they
    signed in to it within the last ten minutes, they type their password, and a
    two-factor code if they use one. A sign-in in a trusted browser, which skips that
-   code, does not count. An account without a password confirms with an emailed code or
-   at Google or Apple first. After five wrong passwords the page refuses more for 15
-   minutes, or until the person signs in again.
+   code, does not count, and a password
+   [typed lately](security-dsrp-1.md#when-the-current-password-is-asked-for)
+   leaves only the code to ask for. An account without a password confirms with an
+   emailed code or at Google or Apple first.
 3. The page returns to the app's address with `code` and `state`, or with `error`
    (`access_denied`, `invalid_request`, `invalid_scope`, `unsupported_response_type`).
    An unknown app or return address ends on an error page and never leads back.

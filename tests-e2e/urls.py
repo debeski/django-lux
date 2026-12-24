@@ -121,7 +121,7 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
     from django.core.cache import cache
     from django.http import HttpResponse
 
-    from dlux.auth import identity_check
+    from dlux.auth import identity_check, typed_password
 
     def old_session(request):
         type(request.user.profile).objects.filter(user=request.user).update(is_email_2fa_enabled='code' in request.GET)
@@ -130,6 +130,7 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
             request.user.save()
             update_session_auth_hash(request, request.user)
         request.session[identity_check.SIGNED_IN_KEY] = {'user': request.user.pk, 'at': 0}
+        request.session.pop(typed_password.SESSION_KEY, None)
         cache.clear()  # the pause between two emailed codes
         return HttpResponse('')
 
@@ -208,7 +209,17 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), *sample_routes, path('', include('dlux.urls'))]
+def password_earlier(request):
+    """The password was typed more than ten minutes ago; the browser's own note of it stays."""
+    from django.http import HttpResponse
+
+    from dlux.auth import typed_password
+
+    request.session.pop(typed_password.SESSION_KEY, None)
+    return HttpResponse('')
+
+
+urlpatterns = [path('e2e-project-scripts/', project_scripts), path('e2e/password-earlier/', password_earlier), *sample_routes, path('', include('dlux.urls'))]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

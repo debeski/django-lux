@@ -56,7 +56,7 @@ def configure_ocr_fields(form, strings):
     )
     form.fields['ocr_enabled'].help_text = strings.get(
         'help_sys_ocr_enabled',
-        "Reads the text of registered document files with the stack's ocr service. Saving a change here also starts or stops that service (current password required).",
+        "Reads the text of registered document files with the stack's ocr service. Saving a change here also starts or stops that service.",
     )
     if not available(config):
         form.fields['ocr_enabled'].disabled = True
@@ -103,24 +103,17 @@ def clean_ocr(form, cleaned):
     strings = get_strings()
     request = getattr(form, 'request', None)
     user = getattr(request, 'user', None) or getattr(form, '_user', None)
-    password = cleaned.get('ocr_current_password') or ''
     if not user or not getattr(user, 'is_superuser', False):
         form.add_error('ocr_enabled', strings.get('permission_denied', 'Permission denied.'))
-    elif not password:
-        form.add_error('ocr_current_password', strings.get('current_password_required', 'Please enter your current password.'))
-    elif not _check_own_password(request, password, user):
-        form.add_error('ocr_current_password', strings.get('current_password_incorrect', 'Current password is incorrect.'))
-        if request is not None:
-            from ..utils import log_audit_event
-            log_audit_event(request, 'permission_denied', 'PERMISSION_DENIED', instance=user, model_name='password')
-    else:
-        form._ocr_service_operation = operation_for(bool(cleaned.get('ocr_enabled')))
+        return
+    if getattr(form, 'is_preview', False):
+        return
+    from ..guards import own_password_message, own_password_refusal
 
-
-def _check_own_password(request, password, user):
-    from ..guards import check_own_password
-
-    return check_own_password(request, password, user=user)
+    if refusal := own_password_refusal(request, cleaned.get('ocr_current_password'), user, allow_recent=True):
+        form.add_error('ocr_current_password', own_password_message(refusal))
+        return
+    form._ocr_service_operation = operation_for(bool(cleaned.get('ocr_enabled')))
 
 
 def _service_status(strings, enabled):
@@ -225,7 +218,7 @@ def ocr_settings_layout(form, strings):
             **({'data-ocr-locked-reason': str(form.fields['ocr_enabled'].help_text)} if locked else {}),
             'data-ocr-initial-enabled': 'true' if _stored_enabled(form) else 'false',
             'data-ocr-confirm-title': strings.get('ocr_settings_title', 'OCR text extraction'),
-            'data-ocr-confirm-description': strings.get('help_sys_ocr_current_password', 'Needed only when you turn OCR on or off: saving then starts or stops the ocr service through Composer.'),
+            'data-ocr-confirm-description': strings.get('ocr_switch_confirm', 'Saving this starts or stops the ocr service through Composer.'),
         },
     )
 

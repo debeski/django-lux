@@ -914,7 +914,7 @@ def force_password_change_all_view(request):
             return JsonResponse({'status': 'error', 'message': message}, status=403)
         raise PermissionDenied
 
-    if failure_response := require_current_password(request, redirect_name='options_view'):
+    if failure_response := require_current_password(request, redirect_name='options_view', allow_recent=True):
         return failure_response
 
     from ..admin_actions.force_password_change import force_password_change_for_all_non_superusers
@@ -966,13 +966,11 @@ def force_password_change_all_view(request):
 @login_required
 @require_POST
 def data_reset_preview_view(request):
-    """Superuser-only: current-password-gated listing of the models a data reset
-    can clear (row counts, scoped/soft-delete flag, media presence)."""
+    """Superuser-only listing of the models a data reset can clear (row counts,
+    scoped/soft-delete flag, media presence). The run asks for the password."""
     strings = get_strings(get_current_language_code(request))
     if not request.user.is_superuser:
         return JsonResponse({'status': 'error', 'message': strings.get('permission_denied', 'Permission denied.')}, status=403)
-    if failure := require_current_password(request, redirect_name='options_view'):
-        return failure
     from ..admin_actions.data_reset import build_reset_catalog
     return JsonResponse({'status': 'success', 'models': build_reset_catalog(request.user, strings)})
 

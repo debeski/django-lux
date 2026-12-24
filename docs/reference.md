@@ -311,7 +311,8 @@ shipped pages call are left out; `dlux/urls.py` has every route.
   until a password change succeeds, which clears the marker; the new password must
   differ from the old one. Initial User Setup waits until then.
 - `/sys/admin/force-password-change-all/` is a POST-only superuser endpoint behind
-  the Options Admin panel. It requires the current password and sets the same marker
+  the Options Admin panel. It requires the
+  [current password](security-dsrp-1.md#when-the-current-password-is-asked-for) and sets the same marker
   on every non-superuser, keeping their other preferences. It writes 500 profiles per
   `bulk_update`, so its query count does not grow per user.
 - `/sys/logs/` and `/sys/logs/<int:pk>/details/` require `dlux.view_activitylog` or
@@ -342,7 +343,8 @@ Report and backup routes are described with their features in
 - backup codes are stored hashed in `Profile.backup_codes`
 - login 2FA redirects validate `next` against allowed hosts before redirecting
 - destructive profile-side 2FA actions such as disable, backup-code regeneration, and
-  session revocation require the current-password guard on the backend
+  session revocation require the current-password guard on the backend; the first two and
+  trusting the current browser [ask every time](security-dsrp-1.md#when-the-current-password-is-asked-for)
 - Profile can trust the current browser after current-password confirmation; untrusted
   sessions cannot revoke trusted sessions
 - when `prevent_multiple_active_sessions` is enabled, each newly authenticated session
@@ -1014,8 +1016,9 @@ The system records several action families out of the box, including:
 
 | Helper | Purpose |
 | --- | --- |
-| `require_current_password(request, allow_confirmed=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
-| `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it; use it for any other check of the request's own password. |
+| `require_current_password(request, allow_confirmed=False, allow_recent=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_recent=True` lets a script's request through without a password when it was typed in this session in the last ten minutes; see [When the current password is asked for](security-dsrp-1.md#when-the-current-password-is-asked-for). `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
+| `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it. It counts and remembers nothing. |
+| `own_password_refusal(request, raw_password, user=None, allow_recent=False, rehash=True)` | For a form that checks the current password itself: why it is refused, as a text key, or `''`. Counts and logs wrong ones, and starts the ten minutes after a right one. `own_password_message(refusal)` is its translated text. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
 | `client_api(view=None, access='method')` | Decorator from `dlux.client_api`: lets an app's token call the view, `access='read'` or `'write'` fixing what it needs. Goes on top; the view keeps its own checks. See [App Sign-in](client-apps.md#marking-a-view). |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
@@ -1032,6 +1035,12 @@ def my_sensitive_view(request):
         return failure_response
     # continue mutation
 ```
+
+From a page, `window.dluxConfirmPassword({ title, description, confirmLabel, danger,
+requirePassword: true, onConfirm(password, { showError }) })` opens the shared window and
+posts what `onConfirm` sends. With `allowRecent: true` it leaves the field out while the
+password was typed lately and hands `onConfirm` an empty string; give it only for a view
+that passes `allow_recent=True`.
 
 Typical TOTP state persistence usage:
 

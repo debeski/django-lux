@@ -43,9 +43,11 @@ def _identity_question(request):
     if identity_check.confirmation_state(request) == identity_check.NEEDED:
         return None, True
     asked = request.POST if request.POST.get('decision') == 'allow' else None
-    form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code, count_tries=True)
+    form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code, allow_recent=True)
+    # Checking the form can take the password field out of it.
+    errors = form.errors
     for name, field in form.fields.items():
-        wrong = asked is not None and form.errors.get(name)
+        wrong = asked is not None and errors.get(name)
         field.widget.attrs['class'] = f"login-input{' is-invalid' if wrong else ''}"
     return form, False
 

@@ -29,8 +29,9 @@
         });
         let payload = null;
         try { payload = await response.json(); } catch (_error) { payload = null; }
-        if (!response.ok || !payload || payload.ok === false) {
-            throw new Error((payload && (payload.error || payload.message)) || `Request failed (${response.status})`);
+        if (!payload) { throw new SyntaxError(`Request failed (${response.status})`); }
+        if (!response.ok || payload.ok === false) {
+            throw new Error(payload.error || payload.message || `Request failed (${response.status})`);
         }
         return payload;
     }
@@ -236,10 +237,10 @@
                 description: labels.labelAgentUpdateNote || '',
                 confirmLabel: labels.labelAgentUpdate || 'Update',
                 requirePassword: true,
+                allowRecent: true,
                 icon: 'bi-arrow-down-circle',
-                onConfirm: (password, { showError }) => run('agent-update', { current_password: password })
-                    .then(() => true)
-                    .catch((exc) => { stopSpinner(); showError(exc.message); return false; }),
+                onConfirm: (password) => run('agent-update', { current_password: password })
+                    .catch((exc) => { stopSpinner(); throw exc; }),
             });
         });
 

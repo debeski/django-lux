@@ -5,6 +5,10 @@
  *   title, description|message,   // dynamic heading + body copy
  *   confirmLabel,                 // confirm button text
  *   requirePassword,              // show + require the current-password field
+ *   allowRecent,                  // leave the field out while the password was typed
+ *                                 //   in the last ten minutes; onConfirm then gets ''.
+ *                                 //   The view must agree: require_current_password(
+ *                                 //   request, allow_recent=True). Any error brings it back.
  *   danger,                       // red icon + danger confirm button (destructive)
  *   icon,                         // bootstrap icon class override
  *   onConfirm(password, { showError, showSuccess })  // may return a Promise;
@@ -21,6 +25,10 @@
 
     function q(root, sel) { return root ? root.querySelector(sel) : null; }
 
+    // The server sets this cookie for ten minutes after a right password. It only
+    // spares the question: the session decides (dlux.auth.typed_password).
+    function typedLately() { return /(?:^|;\s*)dlux_password_typed=1(?:;|$)/.test(document.cookie); }
+
     function dluxConfirmPassword(config) {
         config = config || {};
         var modalEl = document.querySelector('[data-dlux-confirm-modal]');
@@ -36,6 +44,8 @@
         var successEl = q(modalEl, '[data-dlux-confirm-success]');
 
         var requirePassword = !!config.requirePassword;
+        var asking = requirePassword && !(config.allowRecent && typedLately());
+        var busyNow = false;
         var danger = !!config.danger;
         var description = config.description != null ? config.description : (config.message || '');
 
@@ -49,22 +59,44 @@
             iconEl.className = 'bi flex-shrink-0 mt-1 ' + (config.icon
                 || (danger ? 'bi-exclamation-triangle-fill' : 'bi-exclamation-triangle-fill'));
         }
-        if (wrapEl) { wrapEl.classList.toggle('d-none', !requirePassword); }
+        function syncPassword() {
+            if (wrapEl) { wrapEl.classList.toggle('d-none', !asking); }
+            if (passwordEl) {
+                passwordEl.required = asking;
+                passwordEl.disabled = busyNow || (requirePassword && !asking);
+            }
+        }
         if (passwordEl) {
             passwordEl.value = '';
-            passwordEl.required = requirePassword;
             passwordEl.classList.remove('is-invalid');
         }
+        syncPassword();
 
         function hide(el) { if (el) { el.textContent = ''; el.classList.add('d-none'); } }
-        function showError(msg) {
+        function say(msg) {
             hide(successEl);
             if (errorEl) { errorEl.textContent = msg || ''; errorEl.classList.toggle('d-none', !msg); }
-            if (requirePassword && passwordEl) { passwordEl.classList.add('is-invalid'); passwordEl.focus(); }
+        }
+        function showError(msg) {
+            say(msg);
+            if (!requirePassword || !passwordEl) { return; }
+            // The ten minutes may have run out, or the server asks every time.
+            asking = true;
+            syncPassword();
+            passwordEl.classList.add('is-invalid');
+            passwordEl.focus();
         }
         function showSuccess(msg) {
             hide(errorEl);
             if (successEl) { successEl.textContent = msg || ''; successEl.classList.toggle('d-none', !msg); }
+        }
+        // A page instead of an answer, or none at all: the browser's own words help nobody.
+        function showFailure(err) {
+            if (err && err.message && !(err instanceof SyntaxError || err instanceof TypeError)) {
+                showError(err.message);
+            } else {
+                say((errorEl && errorEl.dataset.noAnswerMsg) || 'No answer came back. Reload the page and check.');
+            }
         }
         hide(errorEl);
         hide(successEl);
@@ -73,15 +105,24 @@
         var oldSubmit = q(modalEl, '[data-dlux-confirm-submit]');
         var submitEl = oldSubmit.cloneNode(true);
         oldSubmit.parentNode.replaceChild(submitEl, oldSubmit);
+        submitEl.disabled = false;
         submitEl.textContent = config.confirmLabel || submitEl.textContent;
         submitEl.classList.toggle('btn-danger', danger);
         submitEl.classList.toggle('btn-primary', !danger);
 
         var modal = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
 
+        // Closing would only hide a request that is under way, not stop it.
+        function keepOpen(event) { if (busyNow) { event.preventDefault(); } }
+        modalEl.addEventListener('hide.bs.modal', keepOpen);
+        modalEl.addEventListener('hidden.bs.modal', function letGo() {
+            modalEl.removeEventListener('hide.bs.modal', keepOpen);
+        }, { once: true });
+
         function setBusy(busy) {
-            submitEl.disabled = busy;
-            if (passwordEl) { passwordEl.disabled = busy; }
+            submitEl.disabled = busyNow = busy;
+            modalEl.querySelectorAll('[data-bs-dismiss="modal"]').forEach(function (button) { button.disabled = busy; });
+            syncPassword();
             if (busy) {
                 submitEl.dataset.originalHtml = submitEl.innerHTML;
                 var label = submitEl.textContent.trim();
@@ -100,6 +141,7 @@
         modalEl.addEventListener('shown.bs.modal', function markOpened() { opened = true; }, { once: true });
 
         function close() {
+            busyNow = false;
             var hiding = false;
             function onHide() { hiding = true; }
             modalEl.addEventListener('hide.bs.modal', onHide);
@@ -118,8 +160,8 @@
         }
 
         function attempt() {
-            var password = passwordEl ? passwordEl.value.trim() : '';
-            if (requirePassword && !password) {
+            var password = passwordEl && (asking || !requirePassword) ? passwordEl.value : '';
+            if (asking && !password) {
                 showError((passwordEl && passwordEl.dataset.requiredMsg) || 'Please enter your current password.');
                 return;
             }
@@ -134,8 +176,12 @@
             setBusy(true);
             result
                 .then(function (shouldClose) { if (shouldClose !== false) { close(); } })
-                .catch(function (err) { showError(err && err.message); })
-                .finally(function () { setBusy(false); });
+                .catch(showFailure)
+                .finally(function () {
+                    setBusy(false);
+                    // What was disabled lost the focus while the answer was on its way.
+                    if (modalEl.classList.contains('show')) { (asking && passwordEl ? passwordEl : modalEl).focus(); }
+                });
         }
 
         submitEl.addEventListener('click', attempt);
@@ -156,6 +202,7 @@
         // DOM. Raise it and its backdrop as .dlux-modal-stacked in main.css does
         // for the unsaved-changes prompt.
         var stacked = Boolean(document.querySelector('.modal.show:not([data-dlux-confirm-modal])'));
+        var opener = document.activeElement;
         modalEl.classList.toggle('dlux-modal-stacked', stacked);
         if (stacked) {
             document.body.classList.add('dlux-modal-stacked-open');
@@ -165,9 +212,18 @@
                 document.body.classList.remove('dlux-modal-stacked-open');
                 // Bootstrap drops `modal-open` when any modal hides; the one
                 // underneath is still open.
-                if (document.querySelector('.modal.show')) {
-                    document.body.classList.add('modal-open');
+                var below = document.querySelector('.modal.show');
+                if (!below) { return; }
+                document.body.classList.add('modal-open');
+                // Bootstrap keeps one focus listener per page and this window's replaced the
+                // one of the modal underneath: switch that off and on, or Tab leaves it.
+                var under = window.bootstrap.Modal.getInstance(below);
+                var trap = under && under._focustrap;
+                if (trap && typeof trap.activate === 'function' && typeof trap.deactivate === 'function') {
+                    trap.deactivate();
+                    trap.activate();
                 }
+                (opener && below.contains(opener) && !opener.disabled ? opener : below).focus({ preventScroll: true });
             });
         }
 
@@ -176,12 +232,13 @@
             // ends, which took the focus back from a field focused any earlier.
             modalEl.addEventListener('shown.bs.modal', function focusPassword() {
                 modalEl.removeEventListener('shown.bs.modal', focusPassword);
-                passwordEl.focus();
+                if (asking) { passwordEl.focus(); }
             });
         }
         modal.show();
         return modal;
     }
 
+    dluxConfirmPassword.typedLately = typedLately;
     window.dluxConfirmPassword = dluxConfirmPassword;
 })();

@@ -188,8 +188,8 @@ password.
 
 | Action | What it asks for |
 | --- | --- |
-| Connect | The current password, a fresh two-factor code when two-factor is on (a trusted device does not skip it), then the provider's own sign-in. |
-| Disconnect | The same password and code. When the account would have no way in left, a new password too. |
+| Connect | The current password, every time, a fresh two-factor code when two-factor is on (a trusted device does not skip it), then the provider's own sign-in. |
+| Disconnect | The password, unless it was [typed in the last ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for), and the same code. When the account would have no way in left, a new password too. |
 
 Another way in is a password, another connected account whose provider is available, or the
 [emailed-code sign-in](registration.md) while it is open to that account. One account of

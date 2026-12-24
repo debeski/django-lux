@@ -5,8 +5,8 @@ accounts type their password (``guards.require_current_password``). One that has
 none confirms with an emailed code or a fresh Google or Apple sign-in, on the
 ``confirm_identity`` page; the session then counts as confirmed for ten minutes.
 
-Allowing an app (``views.client_apps``) asks the same, except of somebody who signed in
-to this very session within those ten minutes: they have just shown who they are.
+Allowing an app (``views.client_apps``) asks nothing of somebody who signed in to this very
+session within those ten minutes, second factor included: they have just shown who they are.
 
 The codes themselves are sent and checked in ``views.twofa`` (``send_identity_code``,
 ``check_identity_code``): this module is imported by ``guards`` and stays below the views.
@@ -14,13 +14,10 @@ The codes themselves are sent and checked in ``views.twofa`` (``send_identity_co
 
 import time
 
-from django.core.cache import cache
+from .typed_password import RECENT_SECONDS as CONFIRM_SECONDS, is_recent
 
 SESSION_KEY = 'dlux_identity_confirmed'
 SIGNED_IN_KEY = 'dlux_signed_in'
-CONFIRM_SECONDS = 600
-PASSWORD_TRIES, TRY_SECONDS = 5, 900
-_TRIES_KEY = 'dlux:identity:password:'
 
 PASSWORD, CONFIRMED, NEEDED = 'password', 'confirmed', 'needed'
 
@@ -33,7 +30,6 @@ def mark_signed_in(request, user):
     """Called at every sign-in (``dlux.signals``)."""
     if getattr(request, 'session', None) is not None:
         request.session[SIGNED_IN_KEY] = {'user': user.pk, 'at': time.time()}
-        password_was_right(user)
 
 
 def forget_sign_in(request):
@@ -42,14 +38,7 @@ def forget_sign_in(request):
 
 
 def recently_confirmed(request, key=SESSION_KEY):
-    mark = request.session.get(key)
-    if not isinstance(mark, dict) or mark.get('user') != request.user.pk:
-        return False
-    try:
-        age = time.time() - float(mark.get('at') or 0)
-    except (TypeError, ValueError):
-        return False
-    return 0 <= age < CONFIRM_SECONDS
+    return is_recent(request, key)
 
 
 def just_signed_in(request):
@@ -62,26 +51,6 @@ def confirmation_state(request):
     if request.user.has_usable_password():
         return PASSWORD
     return CONFIRMED if recently_confirmed(request) else NEEDED
-
-
-def may_try_password(user):
-    """Counts a try at the password of a signed-in account; ``False`` after too many wrong ones.
-
-    Its own counter, not the sign-in's: somebody at an open browser must not lock the owner
-    out. ``password_was_right()`` starts it again.
-    """
-    key = f'{_TRIES_KEY}{user.pk}'
-    cache.add(key, 0, timeout=TRY_SECONDS)
-    try:
-        return cache.incr(key) <= PASSWORD_TRIES
-    except ValueError:
-        # It ended between the two calls.
-        cache.add(key, 1, timeout=TRY_SECONDS)
-        return True
-
-
-def password_was_right(user):
-    cache.delete(f'{_TRIES_KEY}{user.pk}')
 
 
 def second_factor_on(user):

@@ -81,6 +81,21 @@
         const modal = modalElement && window.bootstrap ? new window.bootstrap.Modal(modalElement) : null;
         const error = modalElement?.querySelector('[data-dlux-update-error]');
         const password = modalElement?.querySelector('[name="current_password"]');
+        const passwordWrap = modalElement?.querySelector('[data-dlux-update-password-wrap]');
+        let askingPassword = true;
+        // Left out while it was typed in the last ten minutes; a refusal brings it back.
+        function askPassword(asking) {
+            askingPassword = asking || !passwordWrap;
+            if (passwordWrap) passwordWrap.hidden = !askingPassword;
+            password.disabled = !askingPassword;
+        }
+        function refuse(requestError) {
+            showError(requestError.message);
+            submit.disabled = false;
+            if (askingPassword) return;
+            askPassword(true);
+            password.focus();
+        }
         const reviewPanel = modalElement?.querySelector('[data-dlux-update-review-panel]');
         const progressPanel = modalElement?.querySelector('[data-dlux-update-progress-panel]');
         const progress = modalElement?.querySelector('[data-dlux-update-progress]');
@@ -1313,7 +1328,7 @@
             // When a prior failure requires acknowledgment, the confirm button
             // stays disabled until the operator ticks the "retry anyway" box.
             submit.disabled = requireAck || refused;
-            password.disabled = false;
+            askPassword(!window.dluxConfirmPassword?.typedLately?.());
             setModalLocked(false);
             reloadOnClose = false;
             if (dismissAction) {
@@ -1359,13 +1374,12 @@
                 showImageStarted();
                 scheduleImagePoll();
             } catch (requestError) {
-                showError(requestError.message);
-                submit.disabled = false;
+                refuse(requestError);
             }
         }
 
         async function submitAction() {
-            if (!password.value) {
+            if (askingPassword && !password.value) {
                 password.reportValidity();
                 return;
             }
@@ -1385,8 +1399,7 @@
                 await queue(url, body);
                 password.value = '';
             } catch (requestError) {
-                showError(requestError.message);
-                submit.disabled = false;
+                refuse(requestError);
             } finally {
                 if (!runUrl) submit.disabled = false;
             }

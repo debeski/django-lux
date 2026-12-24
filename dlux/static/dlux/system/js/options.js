@@ -361,6 +361,7 @@
                 icon: 'bi-key-fill',
                 danger: true,
                 requirePassword: true,
+                allowRecent: true,
                 onConfirm: (currentPassword) => {
                     const body = new FormData();
                     body.append('current_password', currentPassword);

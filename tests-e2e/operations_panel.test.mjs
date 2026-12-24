@@ -84,7 +84,8 @@ async function load(state, language = 'en', failures = []) {
     window.__confirms = [];
     window.dluxConfirmPassword = (config) => {
       window.__confirms.push({ title: config.title, description: config.description });
-      return config.onConfirm('pw-root-1234', { showError: (text) => { window.__confirmError = text; } });
+      return Promise.resolve(config.onConfirm('pw-root-1234', { showError: (text) => { window.__confirmError = text; } }))
+        .catch((error) => { window.__rejected = [error.name, error.message]; });
     };
     const respond = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
     window.__state = payload;
@@ -93,6 +94,10 @@ async function load(state, language = 'en', failures = []) {
         const body = {};
         (options.body || new FormData()).forEach((value, key) => { body[key] = value; });
         window.__posted.push(body);
+        if (window.__runFailure === 'network') return Promise.reject(new TypeError('Failed to fetch'));
+        if (window.__runFailure) {
+          return Promise.resolve({ ok: false, status: 502, json: () => Promise.reject(new SyntaxError('not JSON')) });
+        }
         // The service list answers at once, as it does on a real stack in a second or two.
         const quick = body.operation === 'services';
         return respond({ ok: true, run: {
@@ -419,6 +424,19 @@ describe('services in the panel', () => {
     assert.equal(await page.locator('[data-dlux-ops-panel-logs]').textContent(), 'web | up\nworker | up',
       'starting another run keeps the logs on screen');
   });
+
+  // The window tells these two from a refusal, and leaves the password alone.
+  for (const [failure, expected] of [['network', 'TypeError'], ['page', 'SyntaxError']]) {
+    test(`an action without an answer is handed to the window as such (${failure})`, async () => {
+      await load({ check: REPAIR_CHECK, has_preview: true });
+      await page.evaluate((kind) => { window.__runFailure = kind; }, failure);
+      await page.locator('[data-dlux-ops-panel-apply]').click();
+      await page.waitForFunction(() => window.__rejected);
+      assert.equal(await page.evaluate(() => window.__rejected[0]), expected);
+      assert.equal(await page.evaluate(() => window.__confirmError), undefined);
+      assert.equal(await page.locator('[data-dlux-ops-panel-apply] .spinner-border').count(), 0);
+    });
+  }
 
   test('an older Composer leaves the panel buttons disabled with the reason', async () => {
     const old = OPERATIONS.map((op) => (op.name === 'services'

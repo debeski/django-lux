@@ -38,13 +38,15 @@
                 ...options,
             });
         } catch (error) {
-            throw requestError(error.message, 0);
+            throw Object.assign(error, { status: 0 });
         }
         let payload = null;
         try { payload = await response.json(); } catch (_error) { payload = null; }
-        if (!response.ok || !payload || payload.ok === false) {
-            throw requestError(
-                (payload && (payload.error || payload.message)) || `Request failed (${response.status})`, response.status);
+        if (!payload) {
+            throw Object.assign(new SyntaxError(`Request failed (${response.status})`), { status: response.status });
+        }
+        if (!response.ok || payload.ok === false) {
+            throw requestError(payload.error || payload.message || `Request failed (${response.status})`, response.status);
         }
         return payload;
     }
@@ -378,11 +380,10 @@
                 description,
                 confirmLabel: (spec(operation) || {}).label || operation,
                 requirePassword: true,
+                allowRecent: true,
                 danger: operation === 'service-recreate' || operation === 'service-stop',
                 icon: 'bi-tools',
-                onConfirm: (password, { showError }) => start(operation, { ...extra, current_password: password }, button)
-                    .then(() => true)
-                    .catch((exc) => { showError(exc.message); return false; }),
+                onConfirm: (password) => start(operation, { ...extra, current_password: password }, button),
             });
         }
 

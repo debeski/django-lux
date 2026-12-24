@@ -445,7 +445,7 @@ def user_profile(request):
 @login_required
 @require_POST
 def revoke_profile_session(request, session_key):
-    if failure_response := require_current_password(request, allow_confirmed=True):
+    if failure_response := require_current_password(request, allow_confirmed=True, allow_recent=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
