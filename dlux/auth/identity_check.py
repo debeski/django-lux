@@ -11,8 +11,12 @@ The codes themselves are sent and checked in ``views.twofa`` (``send_identity_co
 
 import time
 
+from django.core.cache import cache
+
 SESSION_KEY = 'dlux_identity_confirmed'
 CONFIRM_SECONDS = 600
+PASSWORD_TRIES, TRY_SECONDS = 5, 900
+_TRIES_KEY = 'dlux:identity:password:'
 
 PASSWORD, CONFIRMED, NEEDED = 'password', 'confirmed', 'needed'
 
@@ -37,6 +41,26 @@ def confirmation_state(request):
     if request.user.has_usable_password():
         return PASSWORD
     return CONFIRMED if recently_confirmed(request) else NEEDED
+
+
+def may_try_password(user):
+    """Counts a try at the password of a signed-in account; ``False`` after too many wrong ones.
+
+    Its own counter, not the sign-in's: somebody at an open browser must not lock the owner
+    out. ``password_was_right()`` starts it again.
+    """
+    key = f'{_TRIES_KEY}{user.pk}'
+    cache.add(key, 0, timeout=TRY_SECONDS)
+    try:
+        return cache.incr(key) <= PASSWORD_TRIES
+    except ValueError:
+        # It ended between the two calls.
+        cache.add(key, 1, timeout=TRY_SECONDS)
+        return True
+
+
+def password_was_right(user):
+    cache.delete(f'{_TRIES_KEY}{user.pk}')
 
 
 def second_factor_on(user):

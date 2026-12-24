@@ -9,6 +9,7 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -200,6 +201,51 @@ class GenericEditorTests(AccountCase):
         self.assertTrue(view._is_undeclared_account_surface(User, show_form=False))
         view.template_name = 'project/user.html'
         self.assertFalse(view._is_undeclared_account_surface(User, show_form=False))
+
+
+class OwnPasswordGuessTests(AccountCase):
+    """The change password form answers nothing about the current password before it was typed right."""
+
+    def post(self, old, new):
+        return self.client.post(reverse('user_profile'), {'old_password': old, 'new_password1': new, 'new_password2': new})
+
+    def errors(self, old, new):
+        return self.post(old, new).context['password_form'].errors.as_data()
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.person = self.user()
+        self.client.force_login(self.person)
+
+    def test_the_new_fields_do_not_confirm_a_guess(self):
+        for old in ('', 'not-it-123'):
+            with self.subTest(old=old):
+                self.assertEqual(list(self.errors(old, OLD)), ['old_password'])
+        self.assertEqual([e.code for e in self.errors(OLD, OLD)['new_password2']], ['password_unchanged'])
+
+    def test_wrong_passwords_are_counted_and_logged(self):
+        for _ in range(5):
+            self.assertEqual([e.code for e in self.errors('not-it-123', NEW)['old_password']], ['password_incorrect'])
+        # The log keeps one of several equal entries within two seconds.
+        self.assertTrue(ActivityLog.objects.filter(action='PERMISSION_DENIED', created_by=self.person).exists())
+        self.assertEqual([e.code for e in self.errors(OLD, NEW)['old_password']], ['too_many_tries'])
+        self.assertTrue(User.objects.get(pk=self.person.pk).check_password(OLD))
+        cache.clear()
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
+
+    def test_the_right_password_starts_the_count_again(self):
+        for _ in range(3):
+            for _ in range(4):
+                self.errors('not-it-123', NEW)
+            self.assertEqual(list(self.errors(OLD, OLD)), ['new_password2'])
+
+    def test_one_person_does_not_use_up_the_tries_of_another(self):
+        for _ in range(6):
+            self.errors('not-it-123', NEW)
+        self.client.force_login(self.user('other_person'))
+        self.assertEqual(self.post(OLD, NEW).status_code, 302)
 
 
 class ProviderLinkTests(AccountCase):

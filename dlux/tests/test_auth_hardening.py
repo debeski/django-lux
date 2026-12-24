@@ -176,6 +176,38 @@ class TotpSeedAndReplayTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertNotIn(self.secret, response.content.decode())
 
+    def test_a_key_that_was_never_confirmed_signs_nobody_in(self):
+        from dlux.utils import set_profile_totp_state
+        profile = self.user.profile
+        profile.is_email_2fa_enabled = True
+        profile.save()
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                set_profile_totp_state(profile, enabled=enabled)
+                client = Client()
+                session = client.session
+                session['pre_2fa_user_id'] = self.user.pk
+                session['pre_2fa_method'] = 'email'
+                session['pre_2fa_started_at'] = time.time()
+                session.save()
+                client.post(reverse('verify_otp_login'), {'otp_code': self.totp.now(), 'method': 'totp'})
+                self.assertEqual('_auth_user_id' in client.session, enabled)
+
+    def test_every_setup_draws_a_new_key(self):
+        import pyotp
+        from dlux.utils import set_profile_totp_state
+        set_profile_totp_state(self.user.profile, enabled=False)
+        client = Client()
+        client.force_login(self.user)
+        ajax = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
+        first, second = (client.post(reverse('setup_totp'), **ajax).json()['secret'] for _ in range(2))
+        self.assertEqual(len({self.secret, first, second}), 3)
+        for secret, accepted in ((self.secret, False), (first, False), (second, True)):
+            client.post(reverse('verify_otp_enable'),
+                        {'otp_code': pyotp.TOTP(secret).now(), 'intent': 'enable_totp'}, **ajax)
+            self.user.profile.refresh_from_db()
+            self.assertEqual(self.user.profile.is_totp_2fa_enabled, accepted)
+
     def test_a_code_signs_in_only_once(self):
         code = self.totp.now()
         results = []

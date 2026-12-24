@@ -736,6 +736,7 @@ STRINGS = {
     'identity_confirm_unavailable': 'لا يمكن التأكيد الآن: الموقع لا يستطيع إرسال البريد، ولا يوجد حساب مرتبط متاح. تواصل مع المسؤول.',
     'identity_email_code': 'إرسال رمز إلى',
     'identity_confirmed': 'تم التأكيد. يمكنك المتابعة لمدة عشر دقائق.',
+    'identity_too_many_tries': 'محاولات كثيرة بكلمة مرور خاطئة. حاول مجددًا بعد 15 دقيقة.',
     'err_staff_needs_password': 'ليس لهذا الحساب كلمة مرور، ولا يحتفظ الموظفون بالدخول عبر Google أو Apple. اضبط كلمة مرور أولًا.',
     'account_notice_connected_title': 'تم ربط حساب بحسابك',
     'account_notice_connected_message': 'يمكن الآن لحساب {provider} ‏{email} الدخول إلى حسابك. إذا لم تكن أنت من فعل ذلك فغيّر كلمة المرور وافصله من ملفك الشخصي.',

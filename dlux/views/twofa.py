@@ -714,7 +714,9 @@ def verify_otp_view(request, intent='login'):
 
         if intent == 'enable_totp' or (intent == 'login' and method == 'totp'):
             totp_secret = get_profile_totp_secret(user.profile)
-            if pyotp and totp_secret:
+            # A setup that was never finished leaves a key behind, which signs nobody in.
+            counts = intent != 'login' or user.profile.is_totp_2fa_enabled
+            if pyotp and totp_secret and counts:
                 is_valid = _verify_totp_code(user, pyotp.TOTP(totp_secret), code)
         elif intent == 'login' and method == 'backup_code':
             is_valid = _consume_backup_code(user.profile, code)
@@ -831,23 +833,22 @@ def setup_totp(request):
     if profile.is_totp_2fa_enabled:
         # The live seed is never shown again; disable TOTP (password required) to re-enrol.
         return JsonResponse({'status': 'error', 'message': get_strings().get('err_already_enabled')}, status=409)
-    raw_secret = get_profile_totp_secret(profile)
-    if not raw_secret:
-        raw_secret = pyotp.random_base32()
-        try:
-            set_profile_totp_state(profile, raw_secret=raw_secret)
-        except DatabaseError:
-            logger.exception("Failed to save encrypted TOTP secret for user pk=%s", request.user.pk)
-            return JsonResponse({
-                'status': 'error',
-                'message': get_strings().get('err_unable_save_totp'),
-            }, status=500)
-        except Exception:
-            logger.exception("Failed to persist TOTP secret for user pk=%s", request.user.pk)
-            return JsonResponse({
-                'status': 'error',
-                'message': get_strings().get('2fa_totp_prepare_failed'),
-            }, status=500)
+    # Always a new key: an unfinished setup may have shown the last one to somebody else.
+    raw_secret = pyotp.random_base32()
+    try:
+        set_profile_totp_state(profile, raw_secret=raw_secret)
+    except DatabaseError:
+        logger.exception("Failed to save encrypted TOTP secret for user pk=%s", request.user.pk)
+        return JsonResponse({
+            'status': 'error',
+            'message': get_strings().get('err_unable_save_totp'),
+        }, status=500)
+    except Exception:
+        logger.exception("Failed to persist TOTP secret for user pk=%s", request.user.pk)
+        return JsonResponse({
+            'status': 'error',
+            'message': get_strings().get('2fa_totp_prepare_failed'),
+        }, status=500)
 
     try:
         account_name = str(request.user.email or request.user.get_username() or '').strip()
