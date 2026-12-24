@@ -4776,7 +4776,7 @@ class StackedModalManagerTests(TestCase):
         response = DynamicModalManagerView.as_view(model=Permission, manager=True)(request)
         rows = re.findall(r'data-dlux-actions="([^"]*)"', json.loads(response.content)['html'])
         self.assertTrue(rows)
-        view, _divider, edit, _delete = json.loads(html_module.unescape(rows[0]))
+        view, _divider, edit = json.loads(html_module.unescape(rows[0]))  # these tables are not deleted from here
         self.assertEqual([view['event'], edit['event']], ['dlux:dynamic_modal:open'] * 2)
         self.assertRegex(view['data']['url'], r'^/people/manage/\?id=\d+&action=view$')
         self.assertRegex(edit['data']['url'], r'^/people/manage/\?id=\d+$')

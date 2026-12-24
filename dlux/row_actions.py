@@ -2,6 +2,8 @@
 
 from django.urls import reverse
 
+from .framework_tables import is_framework_table
+
 
 def _record_name(table, record):
     if hasattr(table, 'get_dlux_record_name'):
@@ -93,9 +95,8 @@ def build_default_actions(table, record):
     if section_action:
         delete_action['section_action'] = True
 
-    return [
-        view_action,
-        {'type': 'divider'},
-        edit_action,
-        delete_action,
-    ]
+    actions = [view_action, {'type': 'divider'}, edit_action]
+    # `modal_delete` refuses these tables, whoever asks.
+    if not (manager_url and is_framework_table(model)):
+        actions.append(delete_action)
+    return actions

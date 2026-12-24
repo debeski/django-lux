@@ -193,9 +193,9 @@ from .twofactor import (
     is_encrypted_totp_secret,
     set_profile_totp_state,
 )
+from ..framework_tables import is_framework_table
 from .authorization import (
     audit_fields_visible,
-    is_framework_table,
     soft_deleted_visible,
     user_can_view_audit_fields,
     user_can_download_backup,

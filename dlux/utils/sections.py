@@ -57,7 +57,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
-from .authorization import is_framework_table
+from ..framework_tables import is_framework_table
 from .common import get_user_scope, has_dlux_scope, is_scope_enabled
 from .crud import _build_generic_filter_class, _build_generic_table_class
 from .discovery import _import_by_convention, _resolve_model_class, resolve_form_class_for_model

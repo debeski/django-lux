@@ -1218,7 +1218,8 @@ See [Task Runner](task-runner.md).
   sessions, groups, sign-ins; `dlux.utils.is_framework_table()`) are refused there and in
   `modal_delete`, for superusers too. Scopes, sections and System Settings open. A
   `DynamicModalManagerView` that names its `model`, or its `form_class` (`template_name`
-  for a view without a form), decides for itself
+  for a view without a form), decides for itself, but its rows of those tables offer no
+  Delete, because `modal_delete` still refuses them
 - a section that links to accounts or to one of those tables offers them as choices, not as
   a subsection to edit
 - dedicated user-management modals follow the same staff/scope/superuser rules as
