@@ -48,7 +48,8 @@ def may_try_password(user):
 
     Its own counter, not the sign-in's: somebody at an open browser must not lock the owner
     out. ``password_was_right()`` starts it again, also when the password was typed at the
-    sign-in: the owner's way past somebody who uses the tries up.
+    sign-in: the owner's way past somebody who uses the tries up. Tries sent at the same
+    moment count one by one only in a cache that adds in one step, as Redis does.
     """
     from ..utils.ratelimit import _increment
 
