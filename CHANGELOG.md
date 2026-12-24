@@ -6,9 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.19.2b2
 
 - **A Settings Save Keeps Undrawn Menu Entries**: saving any settings step ran the stored sidebar and Nav Bar through the clean-up meant for imported files, so entries marked **Not shown** were removed without a word, even when another step was saved. They now stay until somebody removes them in the builder. Taking back an import also restores them. An imported settings file still drops them.
+- **Runs With Composer 1.13.0**, unchanged. No migration. Needs Django 5.2, Python 3.12 or later and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
 
 ## v1.19.2b1
 
