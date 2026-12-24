@@ -6,6 +6,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.apps import apps
 
+from .utils import restrict_log_rows
+
 User = get_user_model()
 
 UserActivityLog = apps.get_model('dlux', 'ActivityLog')
@@ -38,6 +40,9 @@ class UserActivityLogAdmin(admin.ModelAdmin):
     list_filter = ('category', 'action', 'model_name', 'created_at')
     search_fields = ('created_by__username', 'model_name', 'object_id', 'ip_address')
     readonly_fields = ('created_by', 'category', 'action', 'model_name', 'object_id', 'number', 'ip_address', 'user_agent', 'created_at')
+
+    def get_queryset(self, request):
+        return restrict_log_rows(request.user, self.model, super().get_queryset(request))
 
     def has_add_permission(self, request):
         return False
