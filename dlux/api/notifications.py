@@ -8,6 +8,9 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from ..client_api import client_api
+
+@client_api
 @login_required
 @never_cache
 def notifications_list(request):
@@ -27,6 +30,7 @@ def notifications_list(request):
         'section_counts': context.get('section_counts', {}),
     })
 
+@client_api
 @login_required
 @require_POST
 def notification_mark_read(request, pk):
@@ -38,6 +42,7 @@ def notification_mark_read(request, pk):
         return JsonResponse({'success': False, 'error': 'Notification not found'}, status=404)
     return JsonResponse({'success': True, 'item': serialize_notification_state(state, request=request)})
 
+@client_api
 @login_required
 @require_POST
 def notification_dismiss(request, pk):
@@ -51,6 +56,7 @@ def notification_dismiss(request, pk):
         return JsonResponse({'success': False, 'error': 'Notification not found'}, status=404)
     return JsonResponse({'success': True})
 
+@client_api
 @login_required
 @require_POST
 def notifications_mark_all_read(request):
@@ -59,6 +65,7 @@ def notifications_mark_all_read(request):
     count = mark_all_notifications_read(request.user)
     return JsonResponse({'success': True, 'updated': count, 'unread_count': 0})
 
+@client_api
 @login_required
 @require_POST
 def notifications_clear_all(request):

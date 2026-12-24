@@ -411,10 +411,11 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     stage=stage,
                 )
                 with connection.cursor() as cursor:
-                    # ReportBackup rows FK to users (which are being replaced) but are
+                    # These rows FK to users (which are being replaced) but are
                     # excluded from the payload — clear them so no dangling refs remain.
-                    ReportBackup = apps.get_model("dlux", "ReportBackup")
-                    cursor.execute(f"DELETE FROM {connection.ops.quote_name(ReportBackup._meta.db_table)}")
+                    for name in ("ReportBackup", "ClientGrant", "ClientToken"):
+                        table = apps.get_model("dlux", name)._meta.db_table
+                        cursor.execute(f"DELETE FROM {connection.ops.quote_name(table)}")
                     _delete_auto_m2m_rows(cursor, models_to_restore)
                     for model in reversed(models_to_restore):
                         cursor.execute(_delete_model_rows_sql(model))

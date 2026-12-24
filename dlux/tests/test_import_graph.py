@@ -59,6 +59,10 @@ BASELINE_DEFERRED_CLUSTERS = {
         'dlux.models.settings', 'dlux.models.updater', 'dlux.models.users',
         # FileVersion is a ScopedModel, so its module inherits dlux.models.base's edges.
         'dlux.models.files',
+        # The middleware hands an app's request to client_apps at request time, which
+        # reads tokens, texts and the wrong-token limit. Nothing here imports either
+        # at module scope.
+        'dlux.auth.client_apps', 'dlux.utils.ratelimit',
     }),
     frozenset({
         # What is left of the backup/reports/updater/tasks knot. Backups and

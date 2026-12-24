@@ -282,6 +282,9 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
     # Connecting and disconnecting write their own audit rows.
     'dlux.socialidentity',
     'dlux.removedsocialidentity',
+    # An app's approval and its end write their own audit rows.
+    'dlux.clientgrant',
+    'dlux.clienttoken',
     'dlux.userknowndevice',
     'dlux.userpresencesession',
     'dlux.dluxnotification',

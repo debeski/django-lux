@@ -476,8 +476,31 @@ class DluxMiddleware:
         request.path = mounted
         request.path_info = '/' + mounted[len(prefix):] if mounted.startswith(prefix) else mounted
 
+    def _client_app_response(self, request, client_apps):
+        """A request from an app (``dlux.auth.client_apps``): JSON answers, no session,
+        and none of the redirects and cookies meant for a browser."""
+        try:
+            refused = client_apps.open_request(request)
+            _thread_locals.user = request.user
+            _thread_locals.request = request
+            clear_font_cache()
+            if refused is not None:
+                return refused
+            self._activate_display_language(request)
+            return client_apps.finish_response(request, self.get_response(request))
+        finally:
+            for name in ('user', 'request'):
+                if hasattr(_thread_locals, name):
+                    delattr(_thread_locals, name)
+
     def __call__(self, request):
         self._route_media_access(request)
+
+        from .auth import client_apps
+
+        if client_apps.concerns(request):
+            return self._client_app_response(request, client_apps)
+
         _thread_locals.user = getattr(request, 'user', None)
         _thread_locals.request = request
         clear_font_cache()

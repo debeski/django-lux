@@ -16,6 +16,9 @@ _SYSTEM_BACKUP_EXCLUDED = {
     "dlux.systemrestore",
     "dlux.dluxupdatestate",
     "dlux.dluxupdaterun",
+    # Sign-ins of apps: like browser sessions, a restore ends them.
+    "dlux.clientgrant",
+    "dlux.clienttoken",
     # The task queue: a restore runs as one of its rows, so it must never
     # replace the table it is recorded in, and queued work is not data.
     "dlux.dluxtaskrun",
@@ -45,6 +48,7 @@ SYSTEM_DATA_MODELS = frozenset({
     "dlux.userknowndevice",
     "dlux.userpresencesession",
     "dlux.publicregistration",
+    "dlux.clientapp",
     "dlux.dluximageupdate",
     "dlux.dluxcontrollinkrequest",
     "dlux.dluxopsrun",

@@ -16,6 +16,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
+from ..client_api import client_api
 from ..utils import (
     get_user_scope,
     is_global_staff,
@@ -127,6 +128,7 @@ def _serialize_instance(instance, depth=0):
     data['_pk'] = instance.pk if instance.pk else ''
     return data
 
+@client_api
 @login_required
 def get_last_entry(request, app_label, model_name):
     try:
@@ -151,6 +153,7 @@ def get_last_entry(request, app_label, model_name):
         
     return JsonResponse(_serialize_instance(instance))
 
+@client_api
 @login_required
 def get_model_details(request, app_label, model_name, pk):
     """
