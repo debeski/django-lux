@@ -286,7 +286,8 @@ With provider settings from the environment, the test vouches for the provider t
 environment named at the time: host, port, encryption, user, certificate check and
 sender. After a change to one of them in `.secrets/.env`, the service status reads
 untested and the dependent settings lock until a new test passes; going back to the
-tested values brings the verification back. A changed password there is
+tested values brings the verification back, unless a test ran in between. When web
+cannot see the relay's variables, a change to them is not noticed. A changed password there is
 not noticed: send a test after changing it. Re-locking the stored secrets
 with [`dlux_key`](deployment-configuration.md#the-deployment-key) does not count as a
 change.

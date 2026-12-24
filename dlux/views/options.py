@@ -53,6 +53,7 @@ from dlux.utils import (
     normalize_homepage_config,
     normalize_system_names,
 )
+from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
 from dlux.utils.mail import email_environment_digest, email_test_holds
 
 logger = logging.getLogger(__name__)
@@ -1341,9 +1342,6 @@ def signin_secret_remove_view(request, provider):
     })
 
 
-NO_EMAIL_RESULT = {'verified': False, 'verified_at': '', 'verified_fingerprint': '', 'verified_environment': ''}
-
-
 def _record_email_verification(verified):
     """Persist the outcome of a test send onto email_config.
 
@@ -1364,7 +1362,7 @@ def _record_email_verification(verified):
         config['verified_environment'] = email_environment_digest(config)
     else:
         _forget_snapshot_verification(email_config_fingerprint(config))
-        config.update(NO_EMAIL_RESULT)
+        config.update(EMAIL_CONFIG_NO_RESULT)
     instance.email_config = config
     instance.save(update_fields=['email_config'])
     return bool(config['verified'])
@@ -1378,7 +1376,7 @@ def _forget_snapshot_verification(fingerprint):
         reverted_at__isnull=True, payload__settings__email_config__verified_fingerprint=fingerprint,
     )
     for snapshot in held:
-        snapshot.payload['settings']['email_config'].update(NO_EMAIL_RESULT)
+        snapshot.payload['settings']['email_config'].update(EMAIL_CONFIG_NO_RESULT)
         snapshot.save(update_fields=['payload'])
 
 

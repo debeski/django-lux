@@ -658,6 +658,7 @@ EMAIL_CONFIG_VERIFIED_FIELDS = (
 )
 # The outcome of that test, kept on this host only: exports leave it out.
 EMAIL_CONFIG_RESULT_FIELDS = ('verified', 'verified_at', 'verified_fingerprint', 'verified_environment')
+EMAIL_CONFIG_NO_RESULT = {'verified': False, 'verified_at': '', 'verified_fingerprint': '', 'verified_environment': ''}
 
 # Provider presets prefill host/port/TLS/SSL in the UI; 'custom' leaves the
 # entered values untouched. Stored on email_config so the picker survives reloads.

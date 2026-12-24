@@ -341,8 +341,8 @@ backup folder that needs it.
 - The key is used for that one restore and stored nowhere. It waits for the task worker
   encrypted, like a passphrase, and is in no log, report or page.
 - The restored secrets are locked with this server's key in the same transaction as the
-  data, so nobody has to enter them again. A stored mail password needs a new test email
-  before the mail-dependent settings unlock, as this server never tested it.
+  data, so nobody has to enter them again. Mail needs a new test email before the
+  mail-dependent settings unlock, as this server never tested it.
 - Each backup's header names its keys by a one-way fingerprint, so a missing or wrong key
   is reported as that, before anything is read, and a damaged file as damaged. A backup
   made before DjangoLux 1.19 has no fingerprints: its message covers both.

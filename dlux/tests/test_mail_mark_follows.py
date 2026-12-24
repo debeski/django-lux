@@ -103,6 +103,22 @@ class ReLockTests(TestCase):
         self.assertEqual(sealing.adopt_secrets(old_keys=(OTHER,))['unreadable'], [])
         self.assertFalse(result()[0])
 
+    def test_another_servers_data_needs_a_test_here_whatever_it_stores(self):
+        for values in ({'encrypted_password': ''}, {'secret_storage': 'env', 'encrypted_password': ''}):
+            with self.subTest(values=values):
+                store(**values)
+                _record_email_verification(True)
+                held = SystemSettingsSnapshot.objects.create(payload={
+                    'settings': {'email_config': dict(SystemSettings.objects.get(pk=1).email_config)}})
+                sealing.adopt_secrets()
+                self.assertTrue(result()[0])
+                sealing.adopt_secrets(old_keys=(OTHER,), models={'auth.user'})
+                self.assertTrue(result()[0], 'a restore without the settings leaves them alone')
+                sealing.adopt_secrets(old_keys=(OTHER,))
+                self.assertFalse(result()[0])
+                held.refresh_from_db()
+                self.assertFalse(held.payload['settings']['email_config']['verified'])
+
     def test_a_re_lock_with_this_servers_earlier_key_keeps_the_mark(self):
         store(encrypted_password=earlier(sealing.EMAIL, 'mail-pw', secret_key='the-old-secret-key'))
         _record_email_verification(True)

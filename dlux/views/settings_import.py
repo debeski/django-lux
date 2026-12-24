@@ -215,6 +215,8 @@ def settings_import_revert_view(request):
     _require_superuser(request)
     strings = get_strings(get_current_language_code(request))
 
+    # The settings row before the snapshot, the order a re-lock of the secrets takes them in.
+    instance, _ = _current_settings(for_update=True)
     Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
     snapshot = Snapshot.objects.select_for_update().filter(reverted_at__isnull=True).order_by('-created_at').first()
     if snapshot is None:
@@ -224,7 +226,6 @@ def settings_import_revert_view(request):
             status=400,
         )
 
-    instance, _ = _current_settings(for_update=True)
     with transaction.atomic():
         apply_system_settings_import(
             instance, snapshot.payload,
