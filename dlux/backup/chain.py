@@ -170,14 +170,15 @@ def eligible_chain_heads():
     return [head for head in heads if not _chain_head_reason(head, bases.get(head.chain_id), policy, now, digest)]
 
 
-def open_chain_head(*, media_included=None, system_data_included=None, encryption=None, now=None, parent_token=None):
+def open_chain_head(*, media_included=None, system_data_included=None, encryption=None, now=None, parent_token=None, trigger=None):
     """The member a new incremental would continue, or ``(None, reason)``.
 
     A chain is closed — the next backup must be full — when its base is gone or
     older than ``full_every_days``, it already has ``max_chain_length``
     increments, the schema changed since it began, or its head lost its index.
     Scope filters pick the chain a scheduled run continues; a manual run takes
-    the newest chain of any scope.
+    the newest chain of any scope. ``trigger`` keeps to chains whose full backup
+    has it.
     """
     SystemBackup = apps.get_model("dlux", "SystemBackup")
     policy = chain_policy()
@@ -189,6 +190,8 @@ def open_chain_head(*, media_included=None, system_data_included=None, encryptio
         heads = heads.filter(system_data_included=system_data_included)
     if encryption is not None:
         heads = heads.filter(encryption=encryption)
+    if trigger is not None:
+        heads = heads.filter(chain_id__in=SystemBackup.objects.filter(trigger=trigger, sequence=0).values("token"))
     if parent_token is not None:
         heads = heads.filter(token=parent_token)
     head = heads.order_by("-completed_at", "-pk").first()

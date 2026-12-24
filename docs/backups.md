@@ -108,7 +108,7 @@ it runs inline in the web request, which suits small installs only.
 | `scheduled_enabled` | `false` | Create backups on a schedule, run by the task worker. |
 | `schedule_interval_hours` | `24` | Hours between scheduled backups, 1–8760. The schedule checks every 15 minutes. |
 | `retention_days` | `0` | Delete completed backups older than this many days, 0–3650. `0` keeps them indefinitely. |
-| `max_backups_to_keep` | `0` | Keep only the newest completed backups, 0–10000, counting a chain as one. `0` means no count limit. |
+| `max_backups_to_keep` | `0` | Keep this many of the newest completed backups of each kind (scheduled, manual, update), 0–10000, counting a chain as one. `0` means no count limit. |
 | `auto_export_target` | `dlux_backups` | The folder, relative to Django `default_storage`, that holds every backup and that restore reads. |
 | `stall_timeout_minutes` | `30` | 2–1440. A pending or running backup with no heartbeat for this long is failed. |
 | `auto_retry_enabled` | `true` | Re-run a failed or stalled backup automatically. |
@@ -151,14 +151,23 @@ backup is pending or running and the last one is older than
 
 Scheduled backups are full scope, include system data and use the server key. With
 `incremental_enabled` on, a scheduled run continues the newest open chain of exactly
-that kind. When there is none, it takes a full backup, which starts a new chain.
+that kind that a scheduled backup started. When there is none, it takes a full backup,
+which starts a new chain. It leaves the chains that a manual or update backup started
+alone. A manual increment can join a scheduled chain ([Automatic](#choosing-the-parent)
+picks the newest backup) and is then part of it: the next scheduled increment continues
+from it, and deleting it deletes the later ones.
 
 Retention runs after every successful backup and works on whole chains:
 
 - A full backup and its increments are kept or removed together. A backup outside
   any chain counts as a chain of one.
 - `retention_days` compares the age of a chain's newest member.
-- `max_backups_to_keep` counts chains.
+- `max_backups_to_keep` counts chains, and counts scheduled, manual and update backups
+  apart: with `5`, up to five of each stay, so updates and manual full backups do not
+  push out the scheduled ones. A chain that holds more than one kind counts as scheduled
+  when it has a scheduled member, else as manual. Plan the disk for up to three times the
+  number, plus the backup being made: retention runs only after a backup succeeded, so it
+  frees no room for one that does not fit.
 - The chain of the backup that just completed is never removed, so a pre-update
   backup survives the retention run it starts.
 

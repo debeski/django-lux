@@ -1670,7 +1670,7 @@ class SystemSettingsForm(
         self.fields['backup_retention_days'].label = s.get('form_sys_backup_retention_days', 'Retention age (days)')
         self.fields['backup_retention_days'].help_text = s.get('help_sys_backup_retention_days', 'Delete completed backups older than this many days. Use 0 to keep them indefinitely.')
         self.fields['backup_max_backups_to_keep'].label = s.get('form_sys_backup_max_backups_to_keep', 'Maximum backups to keep')
-        self.fields['backup_max_backups_to_keep'].help_text = s.get('help_sys_backup_max_backups_to_keep', 'Keep only the newest completed backups after each successful backup. Use 0 for no count limit.')
+        self.fields['backup_max_backups_to_keep'].help_text = s.get('help_sys_backup_max_backups_to_keep', 'Keep only this many of the newest completed backups of each kind: scheduled, manual, and made before an update. Up to three times this number can therefore stay on the disk. A full backup and its increments count as one. Use 0 for no count limit.')
         self.fields['backup_auto_export_target'].label = s.get('form_sys_backup_auto_export_target', 'Automatic export target')
         self.fields['backup_auto_export_target'].help_text = s.get('help_sys_backup_auto_export_target', 'Storage-relative folder in Django default storage, for example dlux_backups or backups/system. Never a public folder: public/, branding, managed images and fonts, or a DLUX_PUBLIC_MEDIA entry.')
         self.fields['backup_stall_timeout_minutes'].label = s.get('form_sys_backup_stall_timeout_minutes', 'Stall timeout (minutes)')

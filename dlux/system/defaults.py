@@ -411,7 +411,7 @@ def default_backup_config():
     attempt, so the default 3 means up to two automatic retries.
 
     With ``incremental_enabled`` a scheduled run is an increment of the open
-    chain; a full backup starts a new chain every ``full_every_days`` or after
+    chain a scheduled backup started; a full backup starts a new chain every ``full_every_days`` or after
     ``max_chain_length`` increments.
     """
     return {
