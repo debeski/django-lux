@@ -2744,7 +2744,7 @@ STRINGS = {
     'btn_close': 'Close',
     '2fa_backup_instruction': 'Enter one of your 8-digit backup codes.',
     '2fa_enabled_success': 'Two-Factor Authentication Enabled!',
-    'backup_codes_warning': '<strong>Warning:</strong> These recovery codes will only be shown <strong>once</strong>. Save them immediately.',
+    'backup_codes_warning': 'Warning: these recovery codes are shown only once. Save them now.',
     'btn_close_reload': 'I have saved my codes',
     '2fa_method_email': 'Email Authentication',
     '2fa_method_phone': 'Phone Authentication',
