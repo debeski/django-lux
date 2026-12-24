@@ -159,12 +159,11 @@ def _confirm_providers(user):
     return [name for name in social.available_providers() if name in mine]
 
 
-def _send_code(request):
+def _send_code(request, strings):
     """``(sent, seconds until the next one, what to tell the person)``."""
     # A failed send sets the wait too, so only one that was there before is a reason.
     too_soon = _otp_cooldown_remaining(request.user, IDENTITY_INTENT)
     sent, wait = send_identity_code(request)
-    strings = get_strings()
     if sent:
         text = strings.get('msg_code_sent')
     elif too_soon:
@@ -188,7 +187,7 @@ def confirm_identity_view(request):
     strings, status = context['DLUX_STRINGS'], 200
     if request.method == 'POST':
         if request.POST.get('send'):
-            context['code_status'] = _send_code(request)[2]
+            context['code_status'] = _send_code(request, strings)[2]
         elif identity_check.can_email_code(request.user) and check_identity_code(
                 request, request.POST.get('code'), second_factor=False):
             identity_check.mark_confirmed(request)
@@ -226,7 +225,7 @@ def send_identity_code_view(request):
     """Email the code that the connect and disconnect dialogs ask for."""
     if not identity_check.second_factor_on(request.user) or not request.user.profile.is_email_2fa_enabled:
         raise Http404
-    sent, wait, text = _send_code(request)
+    sent, wait, text = _send_code(request, get_strings())
     return JsonResponse({
         'status': 'success' if sent else 'error', 'message': text, 'cooldown_seconds': wait,
     }, status=200 if sent else 400)

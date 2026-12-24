@@ -16,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.mixins import PermissionRequiredMixin
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group, Permission, update_last_login
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
@@ -404,6 +404,17 @@ class ApprovalTests(ClientAppCase):
         lines = permissions_in_words([*same, scope, self.perm('dlux.view_scope')], {'app_auth': 'Accounts', 'app_dlux': 'System'})
         self.assertEqual(sorted(line['label'] for line in lines), ['Can export [Accounts]', 'Can export [System]', 'Can scope', 'Scopes'])
 
+    def test_permissions_of_one_app_that_say_different_things_are_all_shown(self):
+        group, user = (ContentType.objects.get_by_natural_key('auth', name) for name in ('group', 'user'))
+        for codename, name, kind in (
+            ('export', 'Can export groups', group), ('export', 'Can export users', user),
+            ('export_group', 'Can export', group), ('export_user', 'Can export', user),
+        ):
+            self.app.permissions.add(Permission.objects.create(codename=codename, name=name, content_type=kind))
+        lines = permissions_in_words(self.app.permissions.all(), {})
+        # The same words twice say nothing more.
+        self.assertEqual(sorted(line['label'] for line in lines), ['Can export', 'Can export groups', 'Can export users'])
+
     def test_records_are_named_by_either_key_in_the_readers_language(self):
         for strings, label in (
             ({'models_group': 'المجموعات'}, 'المجموعات'), ({'model_group': 'مجموعة'}, 'مجموعة'),
@@ -555,6 +566,9 @@ class WhoIsThereTests(ClientAppCase):
 
         self.user.set_unusable_password()
         self.user.save()
+        # The page speaks the session's language, not the profile's, and so does its answer.
+        self.user.profile.preferences = {'language': 'ar'}
+        self.user.profile.save()
         self.client.force_login(self.user)
         self.later()
         cache.set(twofa._otp_cooldown_key(self.user, twofa.IDENTITY_INTENT), time.time() + 42.5, 60)
@@ -1298,7 +1312,7 @@ class EndingTests(ClientAppCase):
                     user.save(update_fields=['password'])
                     self.assertEqual(self.call(raw).status_code, 401)
 
-    def test_two_sign_ins_at_once_store_the_password_anew_twice(self):
+    def test_a_sign_in_with_an_object_loaded_before_the_rehash_keeps_them(self):
         users = [User.objects.get(pk=self.user.pk) for _ in range(2)]
         with patch('django.contrib.auth.hashers.MD5PasswordHasher.must_update', return_value=True):
             hashes = {user.check_password('testpass123') and user.password for user in users}
@@ -1332,6 +1346,34 @@ class EndingTests(ClientAppCase):
         self.user.set_unusable_password()
         self.user.save()
         self.assertEnded()
+
+    def test_a_password_saved_later_than_it_was_set_is_a_new_one(self):
+        def other_field(user):
+            user.save(update_fields=['email'])
+
+        for between in (other_field, lambda user: update_last_login(None, user)):
+            with self.subTest(between):
+                user = User.objects.get(pk=self.user.pk)
+                _, raw = self.sign_in(user=user)
+                user.set_password('another-pass-9')
+                between(user)
+                self.assertEqual(self.call(raw).status_code, 200)
+                user.save(update_fields=['password'])
+                self.assertEqual(self.call(raw).status_code, 401)
+
+    def test_a_password_changed_right_after_the_account_was_made(self):
+        for number, second in enumerate((make_password(None), make_password('another-pass-9'))):
+            with self.subTest(usable=not second.startswith('!')):
+                user = User(username=f'omar{number}', email=f'omar{number}@example.org')
+                user.set_password('testpass123')
+                user.save()
+                # The first save leaves this on the object, as a re-hash does.
+                self.assertIsNone(vars(user)['_password'])
+                _, raw = self.sign_in(user=user)
+                self.assertEqual(self.call(raw).status_code, 200)
+                user.password = second
+                user.save(update_fields=['password'])
+                self.assertEqual(self.call(raw).status_code, 401)
 
     def test_an_account_that_never_had_a_password_keeps_them(self):
         self.user.set_unusable_password()
