@@ -1,0 +1,23 @@
+{% extends 'dlux/base.html' %}
+{% load static %}
+{% block title %}In place {{ slug }}{% endblock %}
+{% block extra_head %}{% if slug == 'b' or slug == 'broken' %}<link rel="stylesheet" href="{% static 'e2e/css/inplace_b.css' %}">{% endif %}{% endblock %}
+{% block content %}
+<h1 data-e2e-slug="{{ slug }}">Page {{ slug }}</h1>
+{% if slug == 'b' %}<div data-e2e-ticker>0</div>{% endif %}
+{% if slug == 'inline' %}<script nonce="{{ request.csp_nonce }}">window.e2eInlineRan = true;</script>{% endif %}
+<div class="e2e-tall">{% for line in lines %}<p>Line {{ line }}</p>{% endfor %}</div>
+<h2 id="end-of-page">End</h2>
+{% endblock %}
+{% block page_modals %}<div class="modal" id="e2eModal-{{ slug }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">Window {{ slug }}</div></div></div>{% endblock %}
+{% block footer %}
+<nav data-dlux-inplace-links>
+  {% for name in slugs %}<a href="/inplace/{{ name }}/" data-e2e-link="{{ name }}"{% if name == slug %} class="active" aria-current="page"{% endif %}>{{ name }}</a> {% endfor %}
+  <a href="/inplace/b/#end-of-page" data-e2e-link="b-end">b, end</a>
+  {% if slug == 'menu' %}<a href="/accounts/profile/">Extra</a>{% endif %}
+</nav>
+{% endblock %}
+{% block scripts %}
+{% if slug == 'b' %}<script src="{% static 'e2e/js/inplace_b.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+{% if slug == 'broken' %}<script src="/static/e2e/js/no_such_file.js" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+{% endblock %}

@@ -940,6 +940,8 @@ Supported table Meta overrides:
 - `dlux_per_page = 20` to force a fixed default page size for one table
 - `dlux_per_page_options = (10, 20, 50, 100)` to override the built-in page-size choices
 - `dlux_actions = False` to disable default Dlux row actions
+- `dlux_refresh_in_place = False` to load the page after a modal save instead of
+  redrawing the table ([Showing a save on the page](ui-integration.md#showing-a-save-on-the-page))
 - `dlux_show_footer = False` to drop the footer toolbar (page-size, density switcher,
   record summary, pagination); such a table renders unpaginated, since nothing would
   be left to reach page two

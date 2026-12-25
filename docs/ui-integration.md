@@ -76,8 +76,8 @@ close, and call `event.detail.proceed()` when the user leaves. A project view
 with unsaved state of its own can do the same.
 
 Save behavior follows the modal surface. A successful form-only modal
-(`DynamicModalManagerView.as_view(show_table=False)`) closes through a parent-page
-refresh, so the originating list immediately includes the created or edited row.
+(`DynamicModalManagerView.as_view(show_table=False)`) closes, and the page behind it
+shows the created or edited row (see [Showing a save on the page](#showing-a-save-on-the-page)).
 A combined manager modal keeps its shell open and reloads its own table, and so
 does a stacked manager (`manager=True`) at any depth — a modal that has navigated
 past the surface it was opened on returns to that surface instead of reloading the
@@ -88,10 +88,42 @@ its errors, and the scripts that markup carries run again as they did on first l
 
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
-submitter in the POST, recognizes that key as succession mode, refreshes the parent
-list, and reopens a fresh create form. A form may also set `add_more = True` while
-binding. Succession mode always outranks `refresh_parent`, including an explicit
+submitter in the POST, recognizes that key as succession mode, shows the new row in
+the parent list, and opens a fresh create form. A form may also set `add_more = True`
+while binding. Succession mode always outranks `refresh_parent`, including an explicit
 `refresh_parent = True`; a normal Save still follows the surface default above.
+
+### Showing a save on the page
+
+A save that has to show on the page behind the modal redraws the page's DjangoLux
+tables of the saved model and leaves the rest of the page as it is: scroll position,
+open panels, project scripts. The modal's answer names the model (`saved_model`,
+`app.model`), and `tables/js/refresh.js` asks for the page at its current address,
+puts its tables of that model in place and shows the notices the save left.
+
+The page is loaded again instead, and `save_add_more` reopens the form after it, when:
+
+- the page has no DjangoLux table of that model, or it has a `<canvas>`;
+- the table holds a button, field, form or link without an address of its own. A page
+  script may have been bound to it. A `[data-dynamic-modal]` trigger and the row menu
+  button do not count;
+- anything else on the page changed with the save: a total, a filter's choices,
+  another table, `json_script` data;
+- the save changed the viewer's own account, or System Settings;
+- the page cannot be asked for again.
+
+The comparison reads texts and JSON data, not attributes. A page that shows the
+saved data in an attribute (`data-values="…"`) has to ask for the page load:
+
+- `refresh_parent = 'page'` on the form always loads the page;
+- `dlux_refresh_in_place = False` in `Table.Meta` keeps that table out.
+
+A script that prepares table rows as the page loads listens for
+`dlux:table-refreshed`, which bubbles from each new `.dlux-table-shell`
+(`event.detail.model` names the model). A project view that answers the modal itself
+may add `saved_model` beside `refresh_parent` or `add_more`; without it the page is
+loaded. Page code can call `DluxTables.refresh('app.model')` after its own save: it
+resolves to `false` when the page has to be loaded.
 
 With Entry clipboard enabled in Extra Features, eligible text fields support
 manual snippets through an accessible clipboard-icon popover button beside the
@@ -1052,6 +1084,9 @@ shell, density handling, pagination, empty state, and row-action contract.
 - set `dlux_per_page` (with a single `dlux_per_page_options` value the footer
   shows no page-size picker);
 - disable actions with `dlux_actions = False`;
+- have the page loaded after a modal save, instead of redrawing the table in place,
+  with `dlux_refresh_in_place = False` (see
+  [Showing a save on the page](#showing-a-save-on-the-page));
 - drop the footer toolbar with `dlux_show_footer = False`, which also stops
   pagination, so every row renders.
 

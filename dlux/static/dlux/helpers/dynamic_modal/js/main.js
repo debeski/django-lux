@@ -566,6 +566,50 @@
         window.DluxEntryClipboard?.init(modalBody);
     }
 
+    // Show a save on the page behind the modal: its tables of the saved model are
+    // redrawn in place (tables/js/refresh.js), then `stay` runs. When the page has
+    // none, or shows more of the record than they do, it loads again instead.
+    function showSaved(model, token, stay, beforeReload) {
+        const redraw = model && window.DluxTables ? window.DluxTables.refresh(model) : Promise.resolve(false);
+        redraw.then(redrawn => {
+            const current = token === activeLoadToken;
+            if (redrawn) {
+                if (current) stay();
+                return;
+            }
+            // Meanwhile the viewer opened something else in the modal: leave it be.
+            if (!current && modalEl.classList.contains('show')) return;
+            if (current && beforeReload) beforeReload();
+            window.location.reload();
+        });
+    }
+
+    // Close the modal after its save. What was typed is stored, so the unsaved-changes
+    // guard is told to let it go.
+    function closeSaved(model) {
+        let asked = false;
+        const onHide = () => { asked = true; };
+        modalEl.addEventListener('hide.bs.modal', onHide, { capture: true, once: true });
+        modalEl.dataset.dluxUnsavedRelease = 'true';
+        dynamicModal.hide();
+        delete modalEl.dataset.dluxUnsavedRelease;
+        if (!asked) {
+            // Bootstrap ignores hide() while the modal is still opening, or closing already.
+            modalEl.removeEventListener('hide.bs.modal', onHide, { capture: true });
+            if (modalEl.classList.contains('show')) {
+                modalEl.addEventListener('shown.bs.modal', () => closeSaved(model), { once: true });
+            }
+            return;
+        }
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            const table = Array.from(document.querySelectorAll('[data-dlux-table-model]'))
+                .find(shell => shell.dataset.dluxTableModel === model);
+            if (!table || (document.activeElement && document.activeElement !== document.body)) return;
+            table.tabIndex = -1;
+            table.focus({ preventScroll: true });
+        }, { once: true });
+    }
+
     // 4. Form Submission Logic
     function submitForm(form, submitter) {
         const submittedAction = submitter && submitter.name && !submitter.disabled
@@ -638,11 +682,10 @@
                 }
                 if (data.add_more) {
                     if (data.add_more_url) currentBaseUrl = data.add_more_url;
-                    // "Save and add more": reload the page so the parent table reflects
-                    // the new record (preserving the current URL/query), then reopen this
-                    // modal with a fresh form via the persisted modal state.
-                    persistModalState();
-                    window.location.reload();
+                    // "Save and add more": show the new record in the page's table, then
+                    // a fresh form. A page that has to load again (preserving the current
+                    // URL/query) reopens this modal from the persisted modal state.
+                    showSaved(data.saved_model, submitLoadToken, () => openModalAndLoad(currentBaseUrl), persistModalState);
                     return;
                 }
                 // A save made deeper in a stacked modal returns to the surface the
@@ -650,7 +693,10 @@
                 // reached from that list, and the list is what has to be redrawn.
                 if (data.refresh_parent && (data.close_modal || currentLoadedUrl === currentBaseUrl)) {
                     clearModalState();
-                    window.location.reload();
+                    showSaved(data.saved_model, submitLoadToken, () => {
+                        releaseSubmit();
+                        closeSaved(data.saved_model);
+                    });
                     return;
                 }
                 if (data.reload_current) {

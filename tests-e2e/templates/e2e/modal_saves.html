@@ -1,0 +1,11 @@
+{% extends 'dlux/list_base.html' %}
+{% load render_table from django_tables2 %}
+{% block title %}Modal saves{% endblock %}
+{% block content %}
+<h1>Scopes</h1>
+<button type="button" id="add" data-dynamic-modal="{% url 'e2e_modal_saves_add' %}" data-modal-title="Add">Add</button>
+<button type="button" id="edit" data-dynamic-modal="{% url 'e2e_modal_saves_edit' 1 %}" data-modal-title="Edit">Edit</button>
+{% if beside == 'count' %}<p id="count">{{ count }} scopes</p>{% endif %}
+{% if beside == 'canvas' %}<canvas width="10" height="10"></canvas>{% endif %}
+{% render_table table %}
+{% endblock %}

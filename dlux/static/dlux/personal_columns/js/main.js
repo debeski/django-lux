@@ -98,7 +98,11 @@
         if (!host) {
             host = document.createElement('div');host.className = 'dlux-ribbon-actions';ribbon.appendChild(host);
         }
-        host.appendChild(button);
+        // A redrawn table brings a new button for the one placed before.
+        const placed = [...host.querySelectorAll('[data-personal-columns-launch]')]
+            .find(other => other.dataset.personalColumnsLaunch === button.dataset.personalColumnsLaunch);
+        if (placed) placed.replaceWith(button);
+        else host.appendChild(button);
         table.querySelector(':scope > [data-dlux-table-tools]')?.remove();
     }
     function boot(scope) {

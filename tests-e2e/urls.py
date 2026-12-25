@@ -78,6 +78,76 @@ if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
 else:
     sample_routes = []
 
+if os.environ.get('DLUX_E2E_INPLACE'):
+    # Pages for the in-place mechanism, which no DjangoLux page uses yet.
+    from pathlib import Path
+
+    from django.contrib.auth.decorators import login_required
+    from django.http import HttpResponseServerError
+    from django.shortcuts import redirect, render
+
+    from dlux import inplace
+
+    settings.DLUX_INPLACE_NAVIGATION = True
+    INPLACE_SLUGS = ('a', 'b', 'slow', 'inline', 'menu', 'broken', 'moved', 'error', 'plain')
+
+    def inplace_page(slug):
+        @login_required
+        def view(request):
+            if slug == 'moved':
+                return redirect('/accounts/profile/')
+            if slug == 'error':
+                return HttpResponseServerError('error page')
+            if slug == 'slow':
+                import time
+
+                time.sleep(1)
+            return render(request, 'e2e/inplace.html', {'slug': slug, 'slugs': INPLACE_SLUGS, 'lines': range(200)})
+        return view
+
+    inplace.TEMPLATE_ROOTS.append(Path(__file__).resolve().parent / 'templates')
+    for slug in INPLACE_SLUGS:
+        sample_routes.append(path(f'inplace/{slug}/', inplace_page(slug), name=f'e2e_inplace_{slug}'))
+        if slug != 'plain':
+            inplace.READY_PAGES[f'e2e_inplace_{slug}'] = 'e2e/inplace.html'
+
+if os.environ.get('DLUX_E2E_MODAL_SAVES'):
+    # A project's list page with modal forms: the scopes, with something beside
+    # the table that a save may change (`?with=count`, `button`, `canvas`).
+    from django.contrib.auth.decorators import login_required
+    from django.shortcuts import render
+    from django_tables2 import RequestConfig
+
+    from dlux.models import Scope
+    from dlux.notifications import queue_flash_notification
+    from dlux.tables import ScopeTable
+    from dlux.views import DynamicModalManagerView
+
+    @login_required
+    def modal_saves_page(request):
+        table = ScopeTable(Scope.objects.order_by('pk'), request=request)
+        RequestConfig(request).configure(table)
+        return render(request, 'e2e/modal_saves.html', {
+            'table': table, 'beside': request.GET.get('with', ''), 'count': Scope.objects.count(),
+        })
+
+    class ScopeModal(DynamicModalManagerView):
+        model = Scope
+        show_table = False
+
+        def post(self, request, *args, **kwargs):
+            response = super().post(request, *args, **kwargs)
+            if b'"success": true' in response.content:
+                queue_flash_notification(request, {'message': 'Scope saved', 'level': 'success', 'tags': 'success'})
+            return response
+
+    scope_modal = ScopeModal.as_view()
+    sample_routes += [
+        path('modal-saves/', modal_saves_page, name='e2e_modal_saves'),
+        path('modal-saves/scope/', scope_modal, name='e2e_modal_saves_add'),
+        path('modal-saves/scope/<int:pk>/', scope_modal, name='e2e_modal_saves_edit'),
+    ]
+
 if os.environ.get('DLUX_E2E_PROJECT_SETTINGS'):
     # One sample project tile, for the setup wizard's Project settings step.
     from dlux.options import register_app_settings

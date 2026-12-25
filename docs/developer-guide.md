@@ -520,6 +520,36 @@ must inspect `document.scrollingElement`, scroll `#mainContent` to its end, then
 wheel once more and confirm the document remains at zero and the sidebar stays
 under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
 
+### In-place navigation (internal)
+
+`DLUX_INPLACE_NAVIGATION = True` lets DjangoLux switch between some of its own pages
+without a page load. It is a private trial, off by default: no page is in it yet, and
+neither the setting nor the names below are an interface for projects.
+
+- `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
+  template and every template it extends are DjangoLux's own and the project adds no
+  `custom_head.html` or `custom_scripts.html`.
+- `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
+  pages. It fetches the page as it is and replaces `#mainContent` and the
+  `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
+- Anything uncertain is a full load of the same address: a redirect, an error, inline
+  script, a different version, language, user, menu or setting, an open window, or a
+  listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch.
+- A script on such a page starts with its markup and ends with it:
+
+```js
+window.DluxDom.component('[data-my-panel]', (element, scope) => {
+    scope.every(5000, () => refresh(element));
+    document.addEventListener('visibilitychange', update, { signal: scope.signal });
+    return () => chart.destroy();
+});
+```
+
+`scope.every()` and `scope.after()` stop, `scope.signal` aborts and the returned function
+runs once the element is gone from the document, whether a page, a modal or a region
+took it away. Work done at `DOMContentLoaded` is not repeated after a switch, so a page
+belongs in `READY_PAGES` only when none of its scripts depend on it.
+
 ## The list page
 
 `dlux/list_page.html` is the framework's arrangement of a records screen: the

@@ -198,8 +198,11 @@ Existing response semantics remain unchanged unless the caller opts in:
 
 - `close_modal: true` with `refresh_parent: true` closes/refreshes even when
   saving a form reached through a deeper modal surface.
-- `add_more_url` with `add_more: true` persists the exact next-form URL before
-  refreshing. Projects must authorize any prefill target themselves.
+- `add_more_url` with `add_more: true` opens that exact next form, after a page load
+  too. Projects must authorize any prefill target themselves.
+- `saved_model: "app.model"` beside either one redraws the page's tables of that model
+  instead of loading the page. See
+  [Showing a save on the page](ui-integration.md#showing-a-save-on-the-page).
 - A submission reply received after another modal navigation does not replace
   the newer surface.
 

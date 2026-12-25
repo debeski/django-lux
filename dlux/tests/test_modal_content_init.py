@@ -196,5 +196,11 @@ class SkipSetupSendsItsTokenTests(TestCase):
 
     def test_a_save_reloads_instead_of_hiding(self):
         """So the close handler never turns a save into a skip."""
-        success = self.js[self.js.index('if (data.refresh_parent && (data.close_modal'):]
-        self.assertIn('window.location.reload();', success[:success.index('return;')])
+        # Its answer names no model whose table could be redrawn in place.
+        redraw = self.js[self.js.index('function showSaved('):]
+        redraw = redraw[:redraw.index('\n    }\n')]
+        self.assertIn('model && window.DluxTables ?', redraw)
+        self.assertIn('window.location.reload();', redraw)
+        view = _read(STATIC.parents[1], 'views', 'profile.py')
+        self.assertIn("return JsonResponse({'success': True, 'refresh_parent': True})", view)
+        self.assertNotIn('saved_model', view)

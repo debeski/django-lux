@@ -778,6 +778,7 @@ class GeneralViewsTests(TestCase):
         payload = json.loads(response.content)
         self.assertTrue(payload['success'])
         self.assertFalse(payload['refresh_parent'])
+        self.assertEqual(payload['saved_model'], 'dlux.scope')
         self.assertTrue(Scope.objects.filter(name='NoDupScope').exists())
         self.assertEqual(safe_log.call_count, 1)
 
@@ -796,6 +797,24 @@ class GeneralViewsTests(TestCase):
                 Scope, SimpleNamespace(refresh_parent=False)
             )
         )
+
+    def test_a_save_that_changes_more_than_a_table_names_no_model(self):
+        from dlux.models import SystemSettings
+        from dlux.views import DynamicModalManagerView
+
+        view = DynamicModalManagerView()
+        view.request = SimpleNamespace(GET={}, user=self.user)
+        plain = SimpleNamespace()
+        user_model = get_user_model()
+        other = user_model(pk=self.user.pk + 1)
+
+        self.assertEqual(view._saved_model_key(user_model, other, plain), 'auth.user')
+        self.assertEqual(view._saved_model_key(user_model, self.user, plain), '')
+        self.assertEqual(view._saved_model_key(apps.get_model('dlux', 'Profile'), SimpleNamespace(user=self.user), plain), '')
+        self.assertEqual(view._saved_model_key(SystemSettings, SimpleNamespace(), plain), '')
+        whole_page = SimpleNamespace(refresh_parent='page')
+        self.assertEqual(view._saved_model_key(Scope, SimpleNamespace(), whole_page), '')
+        self.assertTrue(view._should_refresh_parent_after_save(Scope, whole_page))
 
     def test_save_add_more_overrides_form_only_parent_refresh(self):
         from dlux.views import DynamicModalManagerView

@@ -799,6 +799,37 @@ body.dlux-modal-stacked-open .modal-backdrop:last-of-type {
     transform: scaleX(-1);
 }
 
+/* In-place navigation (base/js/inplace.js): the page area takes focus after a
+   switch, and a bar shows when the next page is slow to come. */
+#mainContent:focus {
+    outline: none;
+}
+
+html[data-dlux-inplace-busy]::after {
+    content: "";
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 2000;
+    height: 3px;
+    background: var(--primal);
+    opacity: 0;
+    pointer-events: none;
+    animation: dlux-inplace-busy 1.2s ease-in-out 0.3s infinite alternate;
+}
+
+@keyframes dlux-inplace-busy {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-dlux-inplace-busy]::after {
+        animation: none;
+        opacity: 1;
+    }
+}
+
 /* A settings preview frame (dlux/system/preview.py) re-renders a real page with
    unsaved values; animations and transitions would replay on every render and
    make it read as a reload. */
