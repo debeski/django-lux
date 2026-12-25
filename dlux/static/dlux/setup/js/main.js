@@ -98,6 +98,7 @@
         applyDependentTooltip,
         dependentReason,
         setDependentFieldEnabled,
+        initSwitchDependents,
         getSetupStepControls,
         isElementHiddenInsideStep,
         restoreImportedEmailPasswordNotice,
@@ -2822,6 +2823,7 @@
         initLoginPageOptions(root);
         initTitlebarBehaviorOptions(root);
         initNotificationBehaviorOptions(root);
+        initSwitchDependents(root);
         initSystemSettingsPreview(root);
         finalizeSetupFormStateRestore(root);
     }

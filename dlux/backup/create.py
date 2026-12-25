@@ -3,6 +3,7 @@
 import json
 import tempfile
 import zipfile
+from collections import Counter
 from contextlib import contextmanager
 from datetime import timedelta
 from django.apps import apps
@@ -491,6 +492,11 @@ def apply_backup_retention(*, protected_pk=None, now=None):
     removed as one. Age is the age of a chain's newest member and the count is
     a count of chains. A backup outside any chain is a chain of one.
 
+    Scheduled, manual and update backups are counted apart, each up to the
+    limit, so that a few updates or manual backups cannot push out the
+    scheduled history. A chain that holds more than one kind counts as
+    scheduled when it has a scheduled member, else as manual.
+
     File removal and row removal are deliberately best-effort per item; a
     storage outage must not turn an otherwise valid new backup into a failure.
     """
@@ -512,7 +518,16 @@ def apply_backup_retention(*, protected_pk=None, now=None):
         cutoff = now - timedelta(days=retention_days)
         doomed.update(key for key, members in ordered if members[-1].created_at < cutoff)
     if max_to_keep:
-        doomed.update(key for key, _members in ordered[max_to_keep:])
+        counts = Counter()
+        for key, members in ordered:
+            triggers = {member.trigger for member in members}
+            kind = next(
+                (trigger for trigger in (SystemBackup.TRIGGER_SCHEDULED, SystemBackup.TRIGGER_MANUAL) if trigger in triggers),
+                SystemBackup.TRIGGER_UPDATE,
+            )
+            counts[kind] += 1
+            if counts[kind] > max_to_keep:
+                doomed.add(key)
     doomed -= protected
 
     removed = 0

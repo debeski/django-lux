@@ -228,12 +228,15 @@ def run_scheduled_system_backup(*, now=None):
         head = None
         if chain_policy()["incremental_enabled"]:
             # Scheduled backups are full scope with the server key, so they only
-            # ever continue a chain of exactly that kind.
+            # ever continue a chain of exactly that kind. They also keep to chains
+            # a scheduled backup started: each manual or update backup would
+            # otherwise begin one more chain that counts as scheduled.
             head, _reason = open_chain_head(
                 media_included=True,
                 system_data_included=True,
                 encryption=SystemBackup.ENCRYPTION_SERVER_KEY,
                 now=now,
+                trigger=SystemBackup.TRIGGER_SCHEDULED,
             )
         if head is not None:
             backup = incremental_backup_row(head, requested_by="system", trigger=SystemBackup.TRIGGER_SCHEDULED)

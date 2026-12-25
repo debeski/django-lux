@@ -36,6 +36,7 @@ const SWITCHES = [
   ['extras', 'weather_enabled', null, ['extra_config.weather.enabled']],
   ['extras', 'ocr_enabled', null, ['extra_config.ocr.enabled']],
   ['email', 'email_config_enabled', null, ['email_config.enabled']],
+  ['backups', 'backup_scheduled_enabled', null, ['backup_config.scheduled_enabled']],
 ];
 
 let server, browser;

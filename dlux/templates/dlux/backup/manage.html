@@ -33,7 +33,7 @@
             {% endif %}
         </span>
         <span>{{ DLUX_STRINGS.sysbackup_target|default:'Target' }}: <code>{{ backup_config.auto_export_target }}</code></span>
-        <span>{{ DLUX_STRINGS.sysbackup_rotation|default:'Rotation' }}: {{ backup_config.retention_days }} {{ DLUX_STRINGS.sysbackup_days|default:'days' }} / {{ backup_config.max_backups_to_keep }} {{ DLUX_STRINGS.sysbackup_files_label|default:'files' }} (0 = {{ DLUX_STRINGS.sysbackup_unlimited|default:'unlimited' }})</span>
+        <span>{{ DLUX_STRINGS.sysbackup_rotation|default:'Rotation' }}: {{ backup_config.retention_days }} {{ DLUX_STRINGS.sysbackup_days|default:'days' }} / {{ backup_config.max_backups_to_keep }} {{ DLUX_STRINGS.sysbackup_of_each_kind|default:'each of scheduled, manual and update backups' }} (0 = {{ DLUX_STRINGS.sysbackup_unlimited|default:'unlimited' }})</span>
         <span>
             {{ DLUX_STRINGS.sysbackup_recovery_label|default:'Recovery' }}:
             {% if backup_policy.auto_retry_enabled %}

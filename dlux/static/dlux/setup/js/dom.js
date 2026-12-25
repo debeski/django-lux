@@ -115,6 +115,23 @@
         });
     }
 
+    // Greys out every `data-settings-needs-switch="<field>"` while that switch is off.
+    function initSwitchDependents(root) {
+        const forms = root.matches && root.matches('form.dlux-system-setup-form')
+            ? [root]
+            : Array.from(root.querySelectorAll('form.dlux-system-setup-form'));
+        forms.forEach((form) => {
+            const sync = () => form.querySelectorAll('[data-settings-needs-switch]').forEach((field) => {
+                const toggle = getNamedFieldInputs(form, field.dataset.settingsNeedsSwitch)[0];
+                if (toggle) setDependentFieldEnabled(field, toggle.checked, dependentReason(toggle));
+            });
+            sync();
+            if (form.dataset.switchDependentsBound === 'true') return;
+            form.dataset.switchDependentsBound = 'true';
+            form.addEventListener('change', sync);
+        });
+    }
+
     // A disabled control posts nothing, exactly like an unchecked box. Naming the
     // disabled ones lets a refused save show their stored values instead of blanks.
     const LOCKED_FIELDS_KEY = 'dlux_locked_fields';
@@ -393,6 +410,7 @@
         applyDependentTooltip,
         dependentReason,
         setDependentFieldEnabled,
+        initSwitchDependents,
         getSetupStepControls,
         isElementHiddenInsideStep,
         restoreImportedEmailPasswordNotice,

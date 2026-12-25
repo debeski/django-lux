@@ -108,19 +108,21 @@ it runs inline in the web request, which suits small installs only.
 | `scheduled_enabled` | `false` | Create backups on a schedule, run by the task worker. |
 | `schedule_interval_hours` | `24` | Hours between scheduled backups, 1–8760. The schedule checks every 15 minutes. |
 | `retention_days` | `0` | Delete completed backups older than this many days, 0–3650. `0` keeps them indefinitely. |
-| `max_backups_to_keep` | `0` | Keep only the newest completed backups, 0–10000, counting a chain as one. `0` means no count limit. |
+| `max_backups_to_keep` | `0` | Keep this many of the newest completed backups of each kind (scheduled, manual, update), 0–10000, counting a chain as one. `0` means no count limit. |
 | `auto_export_target` | `dlux_backups` | The folder, relative to Django `default_storage`, that holds every backup and that restore reads. |
 | `stall_timeout_minutes` | `30` | 2–1440. A pending or running backup with no heartbeat for this long is failed. |
 | `auto_retry_enabled` | `true` | Re-run a failed or stalled backup automatically. |
 | `max_attempts` | `3` | Attempts per backup, 1–10, counting the first. `1` disables retrying. |
 | `retry_delay_minutes` | `5` | Minutes to wait between attempts, 0–1440. |
-| `incremental_enabled` | `false` | Scheduled runs continue the open [chain](#incremental-chains) as increments. |
-| `full_every_days` | `7` | 1–365. A chain whose full backup is older than this is closed. |
-| `max_chain_length` | `24` | Increments per chain, 1–500, before the next backup is full. |
+| `incremental_enabled` | `false` | Scheduled runs continue their open [chain](#incremental-chains) as increments. Used only with `scheduled_enabled`. |
+| `full_every_days` | `7` | 1–365. A chain whose full backup is older than this is closed, for manual increments too. |
+| `max_chain_length` | `24` | Increments per chain, 1–500, before the next backup is full, for manual increments too. |
 | `use_celery` | `true` | Build backups and restores in the background on the task worker when one is running. Off runs them inline and disables automatic retries. The key keeps its stored name and needs no Celery. |
 | `exclude_models` | `[]` | Extra `app_label.model_name` keys, lower-cased, to leave out of every backup. |
 
-Numbers outside their range are clamped to it. The settings form rejects an invalid
+Numbers outside their range are clamped to it; the settings form refuses them, and an
+empty field takes the default. While scheduled backups are off, the page greys out the
+interval and the incremental switch and keeps their values. The form rejects an invalid
 `auto_export_target`. On any other path a value falls back to `dlux_backups` when it
 contains `.` or `..` segments, uses characters other than letters, digits, `.`, `_`,
 `-` and `/`, is longer than 180 characters, or names a public folder.
@@ -149,14 +151,23 @@ backup is pending or running and the last one is older than
 
 Scheduled backups are full scope, include system data and use the server key. With
 `incremental_enabled` on, a scheduled run continues the newest open chain of exactly
-that kind. When there is none, it takes a full backup, which starts a new chain.
+that kind that a scheduled backup started. When there is none, it takes a full backup,
+which starts a new chain. It leaves the chains that a manual or update backup started
+alone. A manual increment can join a scheduled chain ([Automatic](#choosing-the-parent)
+picks the newest backup) and is then part of it: the next scheduled increment continues
+from it, and deleting it deletes the later ones.
 
 Retention runs after every successful backup and works on whole chains:
 
 - A full backup and its increments are kept or removed together. A backup outside
   any chain counts as a chain of one.
 - `retention_days` compares the age of a chain's newest member.
-- `max_backups_to_keep` counts chains.
+- `max_backups_to_keep` counts chains, and counts scheduled, manual and update backups
+  apart: with `5`, up to five of each stay, so updates and manual full backups do not
+  push out the scheduled ones. A chain that holds more than one kind counts as scheduled
+  when it has a scheduled member, else as manual. Plan the disk for up to three times the
+  number, plus the backup being made: retention runs only after a backup succeeded, so it
+  frees no room for one that does not fit.
 - The chain of the backup that just completed is never removed, so a pre-update
   backup survives the retention run it starts.
 
