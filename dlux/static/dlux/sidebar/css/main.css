@@ -10,13 +10,14 @@
     flex-direction: column; /* Added for layout */
     height: calc(100vh - var(--header-height, 60px));
     height: calc(100dvh - var(--header-height, 60px));
-    border-inline-start: 1px solid #f1f3f5;
+    border-inline-end: 1px solid var(--sidebar-edge-color);
     
     /* Variables for stable positioning */
     --sidebar-item-px: 16px;
     --sidebar-icon-width: 40px;
     --sidebar-icon-font-size: 1.18rem;
     --sidebar-divider-color: rgba(120, 138, 160, 0.14);
+    --sidebar-edge-color: var(--sidebar-divider-color);
     --sidebar-hover-bg: rgba(var(--primal-rgb, 35, 99, 195), 0.07);
     --sidebar-folder-bg: rgba(255, 255, 255, 0.18);
     --sidebar-folder-active-bg: rgba(var(--primal-rgb, 35, 99, 195), 0.11);

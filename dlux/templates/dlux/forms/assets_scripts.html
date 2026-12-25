@@ -1,8 +1,11 @@
 {% load static %}
 {% load dlux_tags %}
-{% if DLUX_SCANLINK_ENABLED %}
+{% if DLUX_SCANLINK_ENABLED %}{% if not dlux_light_page or dlux_page_tools.uploads %}
 <script src="{% dlux_static 'dlux/helpers/scanlink/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
 <script src="{% dlux_static 'dlux/helpers/scanlink/js/scan_button.js' %}" nonce="{{ request.csp_nonce }}"></script>
-{% endif %}
+{% endif %}{% endif %}
+{# A page outside dlux/base.html says nothing about its markup and gets them always. #}
+{% if dlux_page_tools is None or dlux_page_tools.uploads %}
 <script src="{% dlux_static 'dlux/helpers/filefield/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
 <script src="{% dlux_static 'dlux/helpers/asset_picker/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}

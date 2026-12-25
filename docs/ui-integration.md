@@ -1505,6 +1505,18 @@ are grouped into bundles in `dlux/lazy_assets.py` (`ASSET_BUNDLES`) and loaded b
 | `settings` | The System Settings editors: `setup/js/*`, the ribbon, sidebar, navbar and table-column builders, the inspector shell, the icon picker, the weather and OCR settings panels, and their stylesheets | Markup matching the bundle's selector (a `form.dlux-system-setup-form`, a builder, `[data-dlux-icon-picker]`, `[data-weather-settings]`, `[data-ocr-settings]`, `[data-dlux-assets~="settings"]` ...) is on the page at `DOMContentLoaded` or arrives through the dynamic modal. Options also fetches it once the page is idle (`data-dlux-assets-warm="settings"`). |
 | `tutorial` | Driver.js and the tour | A tour button is clicked |
 | `pdf` | PDF.js | The PDF viewer or page editor opens a file (`window.DluxPdfJs.load()`) |
+| `dates` | The date picker | The page has a `.dlux-datepicker` or `.flatpickr` field, or `initDluxDatepickers(root)` finds one |
+| `uploads` | File fields, the picture picker and photo shrinking | `[data-dlux-file-widget]`, `[data-asset-picker]` or `[data-managed-image-input]` is on the page or arrives |
+| `lookup` | Search-and-select fields | `[data-dlux-lookup]` is on the page or arrives |
+| `row_menu` | The menu of a table row | `[data-dlux-context]`, `[data-dlux-actions]` or `.dlux-row-actions-trigger` is on the page or arrives |
+
+The last four are tools of the page itself. `{% dlux_page_tools %}` in `dlux/base.html`
+looks for their `markers` in the finished body, and a page that shows one links its
+files like any other asset, in time for the project's `{% block scripts %}`. Markup that
+arrives later brings them: the dynamic modal waits for them before it shows its content,
+and elements put on the page by a script load them on arrival. A project script therefore
+calls `window.initDluxDatepickers(root)` for date fields it adds, and does not rely on
+`window.Datepicker` being there on a page that shows no date field.
 
 Each file loads once; a file the page already includes is not fetched again.
 The `settings` stylesheets are inserted ahead of the theme stylesheet
@@ -1517,8 +1529,10 @@ under a nonce-only `script-src`.
 | --- | --- |
 | `window.DluxAssets.load(name)` | Load a bundle; resolves once its scripts have run. |
 | `window.DluxAssets.ensure(root)` | Load every bundle that markup inside `root` needs. |
+| `window.DluxAssets.forMarkup(html)` | Load the page tools that the text `html` uses; resolves when it can be shown, and never rejects. |
 | `window.DluxAssets.missing(root)` | Names of the bundles `root` needs that have not finished loading. |
 | `window.DluxDom.onAdded(selector, callback)` | Call `callback(element)` for each element matching `selector` added to the document later, from one shared observer. |
+| `window.DluxDom.ready(callback)` | Call `callback` at `DOMContentLoaded`, or at once when that has passed: for a script that may load on demand. |
 | `window.DluxDom.runScripts(root, response, skip)` | Run the `<script>` tags that fetched markup put into `root` (`innerHTML` never runs them). A script carrying the nonce of `response`, the `fetch()` response that delivered the markup, runs with the page's nonce; any other keeps its own, so a nonce-only policy blocks it. JSON blocks are left alone, and `skip(script)` returning true keeps a script out. |
 
 A project page that uses settings components outside a settings form marks its
@@ -1528,6 +1542,27 @@ container with `data-dlux-assets="settings"` (or calls
 added anywhere uses `DluxDom.onAdded()` rather than its own observer on the whole
 document; markup that only arrives through the dynamic modal binds to
 `dlux:modal-content-loaded` instead.
+
+### Joined stylesheets
+
+A browser shows no text before it has every stylesheet of the page. Outside `DEBUG`,
+`{% dlux_join_styles %}` turns each run of DjangoLux's own stylesheet links in
+`dlux/base.html` into one address, `/sys/api/styles/<files>.<signature>.<digest>.css`, which answers
+with the same files in the same order and is cached for a year. The theme, Bootstrap, the
+icons and a project's stylesheets keep addresses of their own, so the cascade does not
+change. The signature is the site's own, so only its pages can ask for a file. When a
+project ships a file of its own under the path of one of these stylesheets, the run stays
+apart. `DLUX_JOIN_STYLES = False` links every file by itself, to look for a rule's file on
+a deployed site for example.
+
+### Icons
+
+`bootstrap/bootstrap-icons.css` has every Bootstrap icon, and its font comes in parts
+with a `unicode-range` each: the icons DjangoLux draws itself in a small common part,
+the others in ten more. The browser fetches a part when the page shows one of its icons,
+so a template, a menu entry or a project uses any `bi bi-<name>` class and names no part.
+After an update of Bootstrap Icons, `scripts/split_icon_font.py` cuts the parts again
+from the whole font, `bootstrap/bootstrap-icons.woff2`.
 
 ### Alert auto-close
 

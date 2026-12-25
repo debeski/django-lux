@@ -72,6 +72,8 @@ class PageShellTests(SimpleTestCase):
     def test_base_loads_no_bundle_file_up_front(self):
         base = _template('dlux/base.html')
         for name, bundle in ASSET_BUNDLES.items():
+            if 'markers' in bundle:
+                continue  # linked where the page uses it: PageToolsTests
             for path in (*bundle.get('js', ()), *(bundle[key] for key in ('module', 'worker') if key in bundle)):
                 with self.subTest(bundle=name, path=path):
                     self.assertNotIn(path, base)
@@ -114,11 +116,7 @@ class PageShellTests(SimpleTestCase):
                 continue
             with self.subTest(tag=tag):
                 self.assertIn(' defer', tag)
-        self.assertLess(
-            base.index('vanillajs-datepicker/datepicker.min.js'),
-            base.index('dlux/base/js/base_runtime.js'),
-        )
-        for name in ('dlux/helpers/dlux_context_menu.html', 'dlux/pdf/assets.html'):
+        for name in ('dlux/pdf/assets.html',):
             for tag in _script_tags(_template(name)):
                 with self.subTest(template=name, tag=tag):
                     self.assertIn(' defer', tag)
@@ -193,3 +191,72 @@ class RenderedPageTests(TestCase):
         for url in bundles['settings']['js']:
             with self.subTest(url=url):
                 self.assertNotIn(f'src="{url}"', html)
+
+
+class PageToolsTests(TestCase):
+    """Date fields, uploads, lookups and row menus: linked by a page that shows one, and
+    by no other (`dlux_page_tools`). tests-e2e/tools_on_demand.test.mjs covers markup that arrives later."""
+
+    #: One element of each tool, as DjangoLux and projects write them.
+    MARKUP = {
+        'dates': ('<input class="form-control dlux-datepicker">', '<input class="flatpickr">'),
+        'uploads': (
+            '<div data-dlux-file-widget></div>', '<div data-asset-picker></div>', '<input type="file" data-managed-image-input>'),
+        'lookup': ('<div data-dlux-lookup="party"></div>',),
+        'row_menu': (
+            '<tr data-dlux-context="true"></tr>', "<tr data-dlux-actions='[]'></tr>",
+            '<button class="dlux-row-actions-trigger"></button>', '<button class="btn add-subsection-btn"></button>'),
+    }
+
+    def _page(self, content='', scripts=''):
+        from django.contrib.auth.models import AnonymousUser
+        from django.template import engines
+        from django.test import RequestFactory
+
+        request = RequestFactory().get('/')
+        request.user = AnonymousUser()
+        request.session = {}
+        source = "{% extends 'dlux/base.html' %}{% block content %}" + content + '{% endblock %}'
+        if scripts:
+            source += '{% block scripts %}' + scripts + '{% endblock %}'
+        return engines['django'].from_string(source).render({}, request)
+
+    def _linked(self, html):
+        html = re.sub(r'<script[^>]*type="application/json".*?</script>', '', html, flags=re.S)
+        return {
+            name for name, bundle in ASSET_BUNDLES.items()
+            if 'markers' in bundle and all(f'/{path}' in html for path in bundle['js'])
+        }
+
+    def test_a_page_links_the_tools_it_shows_and_no_other(self):
+        self.assertEqual(self._linked(self._page('Nothing here')), set())
+        for name, samples in self.MARKUP.items():
+            for sample in samples:
+                with self.subTest(tool=name, markup=sample):
+                    self.assertEqual(self._linked(self._page(sample)), {name})
+
+    def test_every_tool_has_a_sample_and_each_marker_finds_its_selector(self):
+        tools = {name for name, bundle in ASSET_BUNDLES.items() if 'markers' in bundle}
+        self.assertEqual(set(self.MARKUP), tools)
+        for name in tools:
+            bundle = ASSET_BUNDLES[name]
+            for part in bundle['selector'].split(','):
+                with self.subTest(tool=name, selector=part):
+                    self.assertTrue(any(marker in part for marker in bundle['markers']))
+
+    def test_the_tools_are_linked_before_what_uses_them(self):
+        html = self._page('<input class="dlux-datepicker"><div data-dlux-file-widget></div>', '<i id="own"></i>')
+        self.assertLess(html.index('vanillajs-datepicker/datepicker.min.js?'), html.index('dlux/base/js/base_runtime.js'))
+        # A project script may use the file fields as it loads.
+        self.assertLess(html.index('src="/static/dlux/helpers/filefield/js/main.js'), html.index('id="own"'))
+
+    def test_a_stylesheet_of_a_tool_is_in_no_part_that_is_switched_in_place(self):
+        base = _template('dlux/base.html')
+        region = base.split('data-dlux-inplace-region="tools"', 1)[1].split('</div>', 1)[0]
+        self.assertIn('context_menu/js/main.js', region)
+        self.assertNotIn('stylesheet', region)
+
+    def test_a_template_of_a_project_that_includes_the_form_scripts_gets_them(self):
+        from django.template.loader import render_to_string
+
+        self.assertIn('filefield/js/main.js', render_to_string('dlux/forms/assets_scripts.html'))

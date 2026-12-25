@@ -88,7 +88,7 @@ test('a list page loads no settings editor, tour or PDF.js script', async () => 
       settingsCss: !!document.querySelector('link[href*="/dlux/setup/css/main.css"]'),
     }));
     assert.deepEqual(state, {
-      bootstrap: 'function', datepicker: 'function', assets: 'function', setup: 'undefined', settingsCss: false,
+      bootstrap: 'function', datepicker: 'undefined', assets: 'function', setup: 'undefined', settingsCss: false,
     });
     assert.deepEqual(errors, []);
   } finally {

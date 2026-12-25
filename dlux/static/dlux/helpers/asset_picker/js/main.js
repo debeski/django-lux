@@ -262,7 +262,9 @@
         }
     });
 
-    document.addEventListener('DOMContentLoaded', function () { initializeAll(document); });
+    function start() { initializeAll(document); }
+    if (window.DluxDom) window.DluxDom.ready(start);
+    else document.addEventListener('DOMContentLoaded', start);
     new MutationObserver(function (mutations) {
         mutations.forEach(function (mutation) {
             mutation.addedNodes.forEach(function (node) {

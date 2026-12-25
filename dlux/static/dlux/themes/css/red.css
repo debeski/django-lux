@@ -53,7 +53,7 @@
 }
 :root.theme-red #sidebar {
     background: linear-gradient(180deg, #ffffff 10%, #fdeded 100%) !important;
-    border-left: 1px solid #fcdbdb !important;
+    --sidebar-edge-color: #fcdbdb;
 }
 
 :root.theme-red .page .right {

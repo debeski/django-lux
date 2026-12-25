@@ -4,12 +4,74 @@
  * Licensed under MIT (https://github.com/twbs/icons/blob/main/LICENSE)
  */
 
+/* split_icon_font.py: start */
 @font-face {
   font-display: block;
   font-family: "bootstrap-icons";
-  src: url("./bootstrap-icons.woff2?e34853135f9e39acf64315236852cd5a") format("woff2"),
-url("./bootstrap-icons.woff?e34853135f9e39acf64315236852cd5a") format("woff");
+  src: url("./icons/common.woff2?b88625976a906eed") format("woff2");
+  unicode-range: U+20, U+f108, U+f10a-f10b, U+f113-f114, U+f116-f119, U+f11e, U+f123-f124, U+f127-f128, U+f12a-f12c, U+f12e-f132, U+f134-f135, U+f138, U+f13f, U+f144-f145, U+f148-f14a, U+f14d-f14e, U+f150, U+f161, U+f17a, U+f17e, U+f189, U+f18e, U+f194, U+f199, U+f1ba-f1bb, U+f1bd-f1c3, U+f1c5, U+f1c7, U+f1d2, U+f1dd, U+f1e2, U+f1f8, U+f214, U+f219, U+f227-f228, U+f22d, U+f230-f231, U+f234, U+f246, U+f25f, U+f26a-f26b, U+f270-f271, U+f273, U+f276-f277, U+f27f-f280, U+f282, U+f284-f286, U+f288, U+f28a, U+f290, U+f292-f293, U+f29d, U+f2a2, U+f2ab, U+f2b6, U+f2bd-f2be, U+f2c1, U+f2cc, U+f2d6, U+f2da, U+f2dc, U+f2e6, U+f2ec-f2ee, U+f302-f304, U+f309-f30a, U+f32e-f32f, U+f332-f333, U+f336-f337, U+f33a-f33b, U+f340-f341, U+f356-f357, U+f35a, U+f362, U+f369-f36a, U+f36c, U+f36f, U+f379, U+f37d, U+f382, U+f388-f389, U+f38b, U+f391, U+f3b9, U+f3be, U+f3d3, U+f3d8, U+f3da, U+f3de, U+f3e0-f3e2, U+f3e5, U+f3e8, U+f3ef-f3f0, U+f3f3-f3f4, U+f3fc, U+f3fe, U+f40d, U+f411-f412, U+f41f, U+f423-f425, U+f42b, U+f42d, U+f42f-f431, U+f435, U+f444, U+f44d-f44f, U+f456, U+f45a, U+f45c-f465, U+f46d, U+f470-f471, U+f473-f474, U+f477-f47b, U+f486, U+f488-f489, U+f496, U+f4b0-f4b1, U+f4b3, U+f4b6, U+f4ca-f4cb, U+f4cf-f4d0, U+f4d3-f4d7, U+f4da-f4dd, U+f4e1, U+f4e7, U+f4eb, U+f4f4, U+f4f6, U+f4fa, U+f4fd-f4fe, U+f501-f505, U+f50f, U+f525, U+f52a-f52b, U+f52f-f530, U+f537-f538, U+f53a, U+f53e, U+f546, U+f549, U+f567, U+f56b, U+f56d, U+f580, U+f583-f584, U+f588-f589, U+f592, U+f597, U+f5a2, U+f5aa, U+f5ae, U+f5b0, U+f5c3-f5ca, U+f5cd, U+f5d0-f5d1, U+f5d3-f5d4, U+f5db, U+f5de, U+f5f8-f5f9, U+f600-f601, U+f603, U+f615, U+f61f-f620, U+f622-f623, U+f626, U+f629-f62a, U+f62c-f62e, U+f633, U+f638, U+f63b, U+f63d-f63e, U+f64d, U+f652, U+f658-f65b, U+f65d, U+f66b, U+f673, U+f675, U+f68c-f68d, U+f6a6, U+f6ae, U+f6c0, U+f6c9, U+f6cf, U+f6d2, U+f6d5, U+f73d, U+f759, U+f76e, U+f787, U+f789-f78b, U+f793, U+f7be, U+f7df, U+f7f6, U+f7fe, U+f823, U+f84c, U+f87c, U+f890, U+f8a8, U+f8be, U+f8c9;
 }
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-1.woff2?ef9501829542841b") format("woff2");
+  unicode-range: U+f101-f107, U+f109, U+f10c-f112, U+f115, U+f11a-f11d, U+f11f-f122, U+f125-f126, U+f129, U+f12d, U+f133, U+f136-f137, U+f139-f13e, U+f140-f143, U+f146-f147, U+f14b-f14c, U+f14f, U+f151-f160, U+f162-f179, U+f17b-f17d, U+f17f-f188, U+f18a-f18d, U+f18f-f193, U+f195-f198, U+f19a-f1b9, U+f1bc, U+f1c4, U+f1c6, U+f1c8-f1d0;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-2.woff2?26982c5ec1054a66") format("woff2");
+  unicode-range: U+f1d1, U+f1d3-f1dc, U+f1de-f1e1, U+f1e3-f1f7, U+f1f9-f213, U+f215-f218, U+f21a-f226, U+f229-f22c, U+f22e-f22f, U+f232-f233, U+f235-f245, U+f247-f25e, U+f260-f269, U+f26c-f26f, U+f272, U+f274-f275, U+f278-f27e, U+f281, U+f283, U+f287, U+f289, U+f28b-f28f, U+f291, U+f294-f29c, U+f29e-f2a0;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-3.woff2?ade9093ee9bf49d0") format("woff2");
+  unicode-range: U+f2a1, U+f2a3-f2aa, U+f2ac-f2b5, U+f2b7-f2bc, U+f2bf-f2c0, U+f2c2-f2cb, U+f2cd-f2d5, U+f2d7-f2d9, U+f2db, U+f2dd-f2e5, U+f2e7-f2eb, U+f2ef-f301, U+f305-f308, U+f30b-f32d, U+f330-f331, U+f334-f335, U+f338-f339, U+f33c-f33f, U+f342-f355, U+f358-f359, U+f35b-f361, U+f363-f368, U+f36b, U+f36d-f36e, U+f370;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-4.woff2?04eef99e0e6c8dc7") format("woff2");
+  unicode-range: U+f371-f378, U+f37a-f37c, U+f37e-f381, U+f383-f387, U+f38a, U+f38c-f390, U+f392-f3b8, U+f3ba-f3bd, U+f3bf-f3d2, U+f3d4-f3d7, U+f3d9, U+f3db-f3dd, U+f3df, U+f3e3-f3e4, U+f3e6-f3e7, U+f3e9-f3ee, U+f3f1-f3f2, U+f3f5-f3fb, U+f3fd, U+f3ff-f40c, U+f40e-f410, U+f413-f41e, U+f420-f422, U+f426-f42a, U+f42c, U+f42e, U+f432-f434, U+f436-f440;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-5.woff2?5df2651e6f9d847f") format("woff2");
+  unicode-range: U+f441-f443, U+f445-f44c, U+f450-f455, U+f457-f459, U+f45b, U+f466-f46c, U+f46e-f46f, U+f472, U+f475-f476, U+f47c-f485, U+f487, U+f48a-f495, U+f497-f4af, U+f4b2, U+f4b4-f4b5, U+f4b7-f4c9, U+f4cc-f4ce, U+f4d1-f4d2, U+f4d8-f4d9, U+f4de-f4e0, U+f4e2-f4e6, U+f4e8-f4ea, U+f4ec-f4f3, U+f4f5, U+f4f7-f4f9, U+f4fb-f4fc, U+f4ff-f500, U+f506-f50e, U+f510;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-6.woff2?9bdc040a29f4b8a2") format("woff2");
+  unicode-range: U+f511-f524, U+f526-f529, U+f52c-f52e, U+f531-f536, U+f539, U+f53b-f53d, U+f53f-f545, U+f547-f548, U+f54a-f566, U+f568-f56a, U+f56c, U+f56e-f57f, U+f581-f582, U+f585-f587, U+f58a-f591, U+f593-f596, U+f598-f5a1, U+f5a3-f5a9, U+f5ab-f5ad, U+f5af, U+f5b1-f5c2, U+f5cb-f5cc, U+f5ce-f5cf, U+f5d2, U+f5d5-f5da, U+f5dc-f5dd, U+f5df-f5e0;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-7.woff2?49cb4a4e492416f4") format("woff2");
+  unicode-range: U+f5e1-f5f7, U+f5fa-f5ff, U+f602, U+f604-f614, U+f616-f61e, U+f621, U+f624-f625, U+f627-f628, U+f62b, U+f62f-f632, U+f634-f637, U+f639-f63a, U+f63c, U+f63f-f64c, U+f64e-f651, U+f653-f657, U+f65c, U+f65e-f66a, U+f66c-f672, U+f674, U+f676-f68b, U+f68e-f6a5, U+f6a7-f6ad, U+f6af-f6b0;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-8.woff2?a384ee5efe9a879b") format("woff2");
+  unicode-range: U+f6b1-f6bf, U+f6c1-f6c8, U+f6ca-f6ce, U+f6d0-f6d1, U+f6d3-f6d4, U+f6d6-f73c, U+f73e-f758, U+f75a-f76d, U+f76f-f780;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-9.woff2?2a1c1859b943f5dc") format("woff2");
+  unicode-range: U+f781-f786, U+f788, U+f78c-f792, U+f794-f7bd, U+f7bf-f7de, U+f7e0-f7f5, U+f7f7-f7fd, U+f7ff-f822, U+f824-f84b, U+f84d-f850;
+}
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("./icons/rest-10.woff2?2476dcf2ff29938c") format("woff2");
+  unicode-range: U+f851-f87b, U+f87d-f88f, U+f891-f8a7, U+f8a9-f8bd, U+f8bf-f8c8, U+f8ca-f91e;
+}
+/* split_icon_font.py: end */
 
 .bi::before,
 [class^="bi-"]::before,

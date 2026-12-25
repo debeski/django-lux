@@ -141,7 +141,7 @@ class OptionsEntranceTests(TestCase):
         client = Client()
         client.force_login(user)
         html = client.get('/sys/options/').content.decode()
-        self.assertRegex(html, r'<h2 class="page-title[^"]*" data-dlux-reveal>')
+        self.assertRegex(html, r'<h1 class="page-title[^"]*" data-dlux-reveal>')
         self.assertRegex(html, r'id="dluxOptionsGrid"\s+data-dlux-reveal-group')
         self.assertRegex(html, r'class="dlux-admin-panel-top" data-dlux-reveal-group')
         self.assertRegex(html, r'dlux-admin-settings-grid" data-dlux-reveal-group')

@@ -39,7 +39,7 @@
 }
 :root.theme-light #sidebar {
     background: linear-gradient(180deg, #ffffff 10%, #f8fafc 100%) !important;
-    border-left: 1px solid #e2e8f0 !important;
+    --sidebar-edge-color: #e2e8f0;
 }
 
 :root.theme-light .page .right {

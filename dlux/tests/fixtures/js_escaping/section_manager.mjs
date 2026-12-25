@@ -39,6 +39,8 @@ const context = {
 };
 context.window = context;
 vm.createContext(context);
+// The page loads this file before the menu's.
+vm.runInContext(fs.readFileSync(new URL('../../../static/dlux/language/js/translations.js', import.meta.url), 'utf8'), context);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 domReady.forEach((handler) => handler());
 

@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(response => response.json())
             .then(data => {
                 if (!data.success) {
-                    alert('فشل في تبديل الخاصية.');
+                    alert(window.dluxString('option_not_changed', 'The option was not changed.'));
                     checkbox.checked = !checkbox.checked;
                 }
             })
@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         scopeModalBody.addEventListener('dlux:scope:delete', function(e) {
             const url = e.detail?.data?.url || e.detail?.action?.data?.url;
-            if (url) deleteScope(url);
+            if (url) deleteScope(url, e.detail?.data?.name || e.detail?.action?.data?.name);
         });
     }
 });
@@ -191,8 +191,8 @@ function submitScopeForm(form, url) {
     .catch(err => console.error('Error submitting form:', err));
 }
 
-function deleteScope(url) {
-    if (!confirm('هل أنت متأكد من الحذف؟')) return; // Basic confirmation
+function deleteScope(url, name) {
+    if (!confirm(window.dluxDeleteQuestion(name))) return;
 
     fetch(url, {
         method: 'POST',
@@ -216,7 +216,7 @@ function deleteScope(url) {
 }
 
 function formatScopeDeleteError(data) {
-    let message = data?.error || 'Cannot delete this item.';
+    let message = data?.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.');
     const related = data?.related || {};
     const lines = [];
     Object.keys(related).forEach(function (label) {
@@ -301,13 +301,13 @@ function performScopeToggle(url, csrfToken, checkbox, targetState) {
         if (data.success) {
             location.reload(); 
         } else {
-            alert(data.error || 'فشل في تبديل حالة النطاقات.');
+            alert(data.error || window.dluxString('option_not_changed', 'The option was not changed.'));
             checkbox.checked = !targetState; // Revert to original state on failure
         }
     })
     .catch(err => {
         console.error('Error:', err);
-        alert('حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.');
+        alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
         checkbox.checked = !targetState; // Revert
     });
 }

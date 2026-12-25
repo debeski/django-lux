@@ -379,7 +379,7 @@
 /* Sidebar - Cinematic Edition */
 :root.theme-retro #sidebar {
     background: linear-gradient(180deg, var(--retro-shadow) 0%, var(--retro-black) 100%) !important;
-    border-left: 1px solid rgba(212, 165, 116, 0.15) !important;
+    --sidebar-edge-color: rgba(212, 165, 116, 0.15);
     box-shadow: -5px 0 30px rgba(0, 0, 0, 0.5) !important;
 }
 

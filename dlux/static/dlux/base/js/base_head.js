@@ -167,4 +167,17 @@
             }
         });
     }
+
+    // The file field script replaces this. On a page that started without a file field,
+    // a project script that calls it for markup of its own brings the script.
+    window.initFileFieldWidgets = window.initFileFieldWidgets || function pending(scope) {
+        const bring = () => {
+            if (!window.DluxAssets || !(scope || document).querySelector('[data-dlux-file-widget]')) return;
+            window.DluxAssets.load('uploads').then(() => {
+                if (window.initFileFieldWidgets !== pending) window.initFileFieldWidgets(scope);
+            }).catch(() => {});
+        };
+        if (window.DluxAssets) bring();
+        else document.addEventListener('DOMContentLoaded', bring);
+    };
 })();
