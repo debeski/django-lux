@@ -14,7 +14,7 @@
   },
   "requires": {
     "updater_schema": ">=1",
-    "baked_image": ">=1.16.0b1",
+    "baked_image": ">=1.17.0",
     "services": {
       "composer": ">=1.11.0b1"
     },

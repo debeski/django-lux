@@ -704,9 +704,10 @@ the only way through.
 
 The floor is the rule that already governs inline installs: Composer unpacks a
 release's wheel onto the volume without its dependencies, so only DjangoLux
-itself is on the volume and everything it imports comes from the image. `requires.baked_image` records the
-last release that needed a rebuild, which is exactly the bar an image must clear
-to carry a later release.
+itself is on the volume and everything it imports comes from the image, the project's
+settings included. `requires.baked_image` records the oldest image that can carry the
+release: the last one that needed a rebuild, or a later one when the release refuses
+settings that older images may hold.
 
 ## Deployment operations
 

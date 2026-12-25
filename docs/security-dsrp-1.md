@@ -184,12 +184,11 @@ into it needs the nonce too.
 
 An existing project keeps the policy its own settings hold; DjangoLux never
 rewrites them. While that policy lets scripts run without a nonce, system check
-`dlux.W201` warns and names the setting:
-`CONTENT_SECURITY_POLICY["DIRECTIVES"]["script-src"]` (or `default-src` when there
-is no `script-src`, or django-csp 3.x's `CSP_SCRIPT_SRC`) allows `'unsafe-inline'`
-or `'unsafe-eval'`. It becomes an error in v1.20.0
-([Deprecation countdown](deprecation-countdown.md#unsafe-inline-and-unsafe-eval-in-a-projects-script-src)). To clear it, fix the project's inline scripts and handlers as
-above, then set:
+`dlux.W201` is an error that stops `manage.py check`, `migrate` and the deploy.
+It names the setting that allows `'unsafe-inline'` or `'unsafe-eval'`:
+`CONTENT_SECURITY_POLICY["DIRECTIVES"]["script-src"]`, `default-src` when there is
+no `script-src`, or django-csp 3.x's `CSP_SCRIPT_SRC`. To clear it, fix the
+project's inline scripts and handlers as above, then set:
 
 ```python
 from csp.constants import NONCE, SELF
@@ -203,9 +202,13 @@ CONTENT_SECURITY_POLICY = {
 ```
 
 A project that has to keep an extra script host (a CDN) lists it beside
-`SELF, NONCE`. One that still depends on `'unsafe-eval'` can silence the warning
-with `SILENCED_SYSTEM_CHECKS = ["dlux.W201"]` and remove that line once the
-dependency is gone.
+`SELF, NONCE`. One that still depends on either source can start with
+`SILENCED_SYSTEM_CHECKS = ["dlux.W201"]`. Injected script can still run on such a
+site, so remove that line once the dependency is gone.
+
+A project image with DjangoLux older than 1.17 may hold such a policy, so the Updates
+card does not offer it this release and asks for a new project image first
+([image floor](inline-updater.md#when-the-image-is-below-the-release-floor)).
 
 ## Inline Updater Boundary
 
