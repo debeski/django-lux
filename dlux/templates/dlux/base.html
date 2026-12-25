@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 {% load static %}
 {% load dlux_tags %}
+{# A light page (sign-in, sign-up) puts any text in the `light_page` block. It gets the theme, the      #}
+{# language, the form guards and Bootstrap, not the tables, menus and dialogs of the signed-in pages.   #}
+{# A project include or override on such a page that needs those leaves the block empty.                 #}
+{% dlux_capture dlux_light_page %}{% if not request.user.is_authenticated %}{% block light_page %}{% endblock %}{% endif %}{% enddlux_capture %}
 <html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}" data-dlux="DjangoLux {{ DLUX_VERSION }} · github.com/debeski/django-lux">
 <head>
     <meta charset="UTF-8">
@@ -36,8 +40,11 @@
     {% if DLUX_INPLACE %}<script src="{% dlux_static 'dlux/base/js/inplace.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap-icons.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/main.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/navbar/css/main.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/buttons.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/titlebar/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/ribbon/css/ribbon.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/table_columns/css/main.css' %}">
@@ -45,15 +52,24 @@
     <link rel="stylesheet" href="{% dlux_static 'dlux/tables/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/dropdowns.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/selector/css/main.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/notifications/css/alerts.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/users/css/reports.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/signature.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/themes/css/previews.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/template_cleanup.css' %}">
+    {% if not dlux_light_page %}
 
     <link rel="stylesheet" href="{% dlux_static 'dlux/tables/css/pagination.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/footer.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/toggle/css/main.css' %}">
+    {% endif %}
     {# On-demand stylesheets (dlux/lazy_assets.py) are inserted at this anchor, #}
     {# ahead of the theme, so they cascade as they would if loaded up front.    #}
     {% block settings_styles %}{% endblock %}
@@ -65,14 +81,18 @@
         <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}">{% endfor %}
     </template>
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/card_edges.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/titlebar/css/surfaces.css' %}">
+    {% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/accessibility/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/language/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/tooltip/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/password_rules.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/loading_button/css/main.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/password_reveal/css/main.css' %}">
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/titlebar/css/user_hub.css' %}">
+    {% endif %}
     {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% dlux_static 'dlux/system/css/session_timeout.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/search/css/main.css' %}">{% endif %}
     <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="icon"{% endif %}>
@@ -84,19 +104,22 @@
     {% include_if_exists 'dlux/includes/custom_head.html' %}
     {# Form-field CSS is loaded globally (once) so forms opened in the dynamic #}
     {# modal from any page — not just dlux/form_base.html pages — are styled. #}
-    {% include_once 'dlux/forms/assets_head.html' %}
+    {% if not dlux_light_page %}{% include_once 'dlux/forms/assets_head.html' %}{% endif %}
     {% block extra_head %}{% endblock %}
 
     <script src="{% dlux_static 'dlux/themes/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/accessibility/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/language/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/language/js/translations.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% if not dlux_light_page %}
     <script src="{% dlux_static 'dlux/helpers/autofill/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/sticky/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endif %}
     <script src="{% dlux_static 'dlux/forms/js/prevent_double_submit.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/loading_button/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/tooltip/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/password_reveal/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% if not dlux_light_page %}
     <script src="{% dlux_static 'dlux/titlebar/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/titlebar/js/theme_cycle.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/notifications/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
@@ -111,6 +134,7 @@
     <script src="{% dlux_static 'dlux/lookup/js/lookup.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/wizard/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/navbar/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endif %}
     <script src="{% dlux_static 'dlux/system/js/signature.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/system/js/password_rules.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% if request.user.is_authenticated %}<script src="{% dlux_static 'dlux/system/js/session_timeout.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
@@ -179,7 +203,7 @@
 
     {# Not deferred, and before every other script here: it notes the content above #}
     {# as the server sent it.                                                      #}
-    <script src="{% dlux_static 'dlux/tables/js/refresh.js' %}" nonce="{{ request.csp_nonce }}" data-dlux-table-refresh></script>
+    {% if not dlux_light_page %}<script src="{% dlux_static 'dlux/tables/js/refresh.js' %}" nonce="{{ request.csp_nonce }}" data-dlux-table-refresh></script>{% endif %}
 
     {% include_if_exists 'dlux/includes/custom_scripts.html' %}
 
@@ -187,16 +211,20 @@
     {# project script there can use them as it loads. Every other framework   #}
     {# script is deferred and runs after them.                                 #}
     <script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    {% include_once 'dlux/forms/assets_scripts.html' %}
+    {% if not dlux_light_page %}{% include_once 'dlux/forms/assets_scripts.html' %}{% endif %}
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="scripts">{% endif %}
     {% block scripts %}{% endblock %}
     {% if DLUX_INPLACE %}</div>{% endif %}
+    {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% static 'vanillajs-datepicker/datepicker-bs5.min.css' %}">
     <script src="{% static 'vanillajs-datepicker/datepicker.min.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endif %}
     <script src="{% dlux_static 'dlux/base/js/base_runtime.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 
+    {% if not dlux_light_page %}
     {% include 'dlux/helpers/dlux_context_menu.html' %}
     {% include 'dlux/helpers/dynamic_modal.html' %}
+    {% endif %}
     {% if DLUX_SHOW_INITIAL_USER_SETUP %}
     {# First-login Initial User Setup: auto-opens the dlux dynamic modal once per user. #}
     <button type="button" class="d-none" aria-hidden="true"

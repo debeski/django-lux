@@ -89,6 +89,24 @@ containers whose containment, transforms or stacking contexts can trap a modal
 below Bootstrap's backdrop. Backup Details uses this block while retaining the
 backup page's layout containment and inner scrolling.
 
+### Pages for visitors that load less
+
+The sign-in, sign-up, emailed-code, password-reset and policy pages extend
+`dlux/base.html` and fill its `light_page` block with any text. A visitor's page then
+has the theme, the language, Bootstrap, the form guards, the password helpers and the
+project includes (`custom_head.html`, `custom_scripts.html`, `custom_footer.html`), but
+not the titlebar, sidebar, tables, ribbon, right-click menu, dynamic modal, date picker
+and form widgets, neither their files nor their markup. A signed-in person always gets
+the whole page.
+
+A project script in `custom_scripts.html` also runs on these pages, so it checks that
+a DjangoLux global it needs is there. A project page that extends
+`registration/public_auth_base.html` and uses one of those parts leaves the block empty:
+
+```django
+{% block light_page %}{% endblock %}
+```
+
 ## Static files
 
 Reference project scripts and stylesheets with plain `{% static %}`: through
