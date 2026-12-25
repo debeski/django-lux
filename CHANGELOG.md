@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.0
+
+- **Stable 1.20.0**: Promote the published and accepted 1.20.0b2, which carries 1.20.0b1: apps linked in Options under Links, and everybody's own linked devices on the profile, with a QR code; saves in a window that draw only the list again; the public modal and links in the public header; pictures stored upright, small and without hidden data; the password asked for once in ten minutes; backups counted apart by kind; lighter sign-in pages, joined stylesheets and an icon font in parts; an update that names every step and says why it failed; security fixes for filter bars, for the rows of the own scope in async views and streamed answers, and for old registration links. `dlux.W201` (a `script-src` with `'unsafe-inline'` or `'unsafe-eval'`) is an error. Runs with Composer 1.11.0b1 or later; the steps of an update need Composer 1.13.1. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later; one additive migration (`0038_client_apps`). Installs from the Updates card over 1.19 and rolls back to it.
+
 ## v1.20.0b2
 
 For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an update need Composer 1.13.1; everything else runs with Composer 1.11.0b1 or later.
