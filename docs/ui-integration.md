@@ -1543,6 +1543,15 @@ added anywhere uses `DluxDom.onAdded()` rather than its own observer on the whol
 document; markup that only arrives through the dynamic modal binds to
 `dlux:modal-content-loaded` instead.
 
+### Icons
+
+`bootstrap/bootstrap-icons.css` has every Bootstrap icon, and its font comes in parts
+with a `unicode-range` each: the icons DjangoLux draws itself in a small common part,
+the others in ten more. The browser fetches a part when the page shows one of its icons,
+so a template, a menu entry or a project uses any `bi bi-<name>` class and names no part.
+After an update of Bootstrap Icons, `scripts/split_icon_font.py` cuts the parts again
+from the whole font, `bootstrap/bootstrap-icons.woff2`.
+
 ### Alert auto-close
 
 `dlux/base/js/base_runtime.js` auto-hides only the `.alert` elements that opt in
