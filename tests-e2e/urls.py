@@ -113,6 +113,48 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
+def ribbon_strips(request):
+    """A list page's ribbon: tabs, tabs under them and, with ?many, a long row of categories."""
+    import django_filters
+    from django.contrib.auth import get_user_model
+    from django.shortcuts import render
+    from dlux.ribbon import build_ribbon
+    from dlux.ribbon.spec import RibbonAction
+    from dlux.ribbon.tabs import RibbonTab, RibbonTabs
+    from dlux.utils import get_system_config
+
+    class People(django_filters.FilterSet):
+        keyword = django_filters.CharFilter(field_name='username', label='Search')
+        year = django_filters.ChoiceFilter(field_name='date_joined__year', label='Year', choices=[(2026, '2026')])
+
+        class Meta:
+            model = get_user_model()
+            fields = ['is_staff', 'is_active']
+
+    def strip(param, labels, **kwargs):
+        active = request.GET.get(param, '1')
+        return RibbonTabs(param=param, active=active, items=[
+            RibbonTab(key=str(key), label=label, url=f'?{request.GET.urlencode()}&{param}={key}', active=str(key) == active,
+                      icon='bi bi-tag' if key < 3 else '')
+            for key, label in enumerate(labels, 1)
+        ], **kwargs)
+
+    words = ['All', 'Hidden', 'Withdrawal decision', 'Cancellation', 'Amendment', 'قرار تنظيم', 'Staff affairs', 'لجان',
+             'Appointments and transfers', 'Budget', 'Regulation of working hours', 'Donaudampfschifffahrtsgesellschaftskapitaen']
+    count = int(request.GET.get('many', 0))
+    ribbon = build_ribbon(
+        People(request.GET, queryset=get_user_model().objects.all()), request=request, title='Ministry records',
+        title_icon='bi bi-file-earmark', clear_url='?', primary=['keyword', 'year'],
+        actions=[RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')],
+        tabs=[strip('source', ['Minister', "Ministry (formerly the People's Committee for the Economy)"]),
+              strip('zone', ['First zone', 'Second zone', 'A third zone with a longer name'], relation='child')]
+        + ([strip('category', words[:count], relation='axis', label='Category')] if count else []),
+        layout={**get_system_config(), 'ribbon_nesting': request.GET.get('nesting', 'chain'),
+                'ribbon_layout': request.GET.get('layout', 'default')},
+    )
+    return render(request, 'e2e/ribbon_strips.html', {'ribbon': ribbon})
+
+
 def record_manager(request):
     """A stacked manager modal over an auto-built table."""
     from django.contrib.contenttypes.models import ContentType
@@ -120,7 +162,7 @@ def record_manager(request):
     return DynamicModalManagerView.as_view(model=ContentType, manager=True)(request)
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), path('e2e-records/manage/', record_manager), *sample_routes, path('', include('dlux.urls'))]
+urlpatterns = [path('e2e-project-scripts/', project_scripts), path('e2e-ribbon/', ribbon_strips), path('e2e-records/manage/', record_manager), *sample_routes, path('', include('dlux.urls'))]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

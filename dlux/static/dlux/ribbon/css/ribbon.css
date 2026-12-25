@@ -8,6 +8,9 @@
 
 .dlux-ribbon-header {
     display: grid;
+    /* Without it the one column is as wide as the widest row in the card, and
+       every other row stretches past the card's edge with it. */
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     margin-block-end: 1rem;
     color: var(--title, var(--bs-body-color, #212529));
@@ -220,6 +223,18 @@
     padding-block-start: .625rem;
 }
 
+/* The compact row carries the actions too. What does not fit goes to the next
+   line, the actions at its inline end. */
+@media (max-width: 991.98px) {
+    .dlux-ribbon-layout-compact .dlux-ribbon-filter .dlux-filter > .row:first-of-type {
+        flex-wrap: wrap;
+    }
+
+    .dlux-ribbon-layout-compact .dlux-ribbon-actions-inline {
+        margin-inline-start: auto;
+    }
+}
+
 @media (max-width: 575.98px) {
     .dlux-ribbon-skin-accent {
         padding: .875rem;
@@ -256,7 +271,8 @@
         grid-row: 2;
     }
 
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"]:nth-child(3) {
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"]:nth-child(3),
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-ribbon-actions-inline {
         grid-column: 1 / -1;
     }
 }
@@ -426,26 +442,45 @@
     color: var(--bs-secondary-color);
 }
 
+/* More segments than fit on a line continue on the next one, so each stays in
+   reach. The control clips the outer lines of its first row and column: they
+   would double its own border. */
 .dlux-ribbon-segmented {
     display: inline-flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    min-width: 0;
     border: 1px solid var(--bs-border-color);
     border-radius: .55rem;
     overflow: hidden;
 }
 
 .dlux-ribbon-segment {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-block-start: -1px;
+    margin-inline-start: -1px;
     padding: .26rem .72rem;
+    border: 0 solid var(--bs-border-color);
+    border-block-start-width: 1px;
+    border-inline-start-width: 1px;
     font-size: .8rem;
     color: var(--bs-secondary-color);
+    text-align: center;
     text-decoration: none;
-    border-inline-start: 1px solid var(--bs-border-color);
+    overflow-wrap: anywhere;
 }
-
-.dlux-ribbon-segment:first-child { border-inline-start: 0; }
 
 .dlux-ribbon-segment:hover {
     background: rgba(var(--primal-rgb, 13, 110, 253), 0.08);
     color: var(--bs-body-color);
+}
+
+/* Inside, because the control clips what lies around a segment. A theme may
+   set the distance for every element, with !important. */
+.dlux-ribbon-axis .dlux-ribbon-segmented .dlux-ribbon-segment:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px !important;
 }
 
 .dlux-ribbon-segment.active {

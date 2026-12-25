@@ -345,6 +345,9 @@ ribbon_tabs = [
 | `child` | narrows **within** its parent | attached to it, per *Nested tabs* |
 | `axis` | cuts **across** everything above | a segmented control, always |
 
+Every strip continues on the next line when its tabs do not fit, so all of them stay in
+view on a phone.
+
 That last row is the point. Depth means containment and nothing else: a row
 under another row claims the second lives inside the first. Zones do live inside
 a warehouse; condition does not — damaged stock exists in every zone at once. Two
