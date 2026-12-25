@@ -10,6 +10,7 @@ import json
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
@@ -269,14 +270,16 @@ def reset_preferences(request):
         try:
             # 1. Clear Profile preferences
             Profile = apps.get_model('dlux', 'Profile')
-            profile, created = Profile.all_objects.get_or_create(user=request.user)
-            prefs = profile.preferences if isinstance(profile.preferences, dict) else {}
-            profile.preferences = (
-                {ADMIN_HOME_URL_PREFERENCE: prefs[ADMIN_HOME_URL_PREFERENCE]}
-                if prefs.get(ADMIN_HOME_URL_PREFERENCE) else {}
-            )
-            profile.save()
-            
+            with transaction.atomic():
+                profile, created = Profile.all_objects.get_or_create(user=request.user)
+                profile = Profile.all_objects.select_for_update().get(pk=profile.pk)
+                prefs = profile.preferences if isinstance(profile.preferences, dict) else {}
+                profile.preferences = (
+                    {ADMIN_HOME_URL_PREFERENCE: prefs[ADMIN_HOME_URL_PREFERENCE]}
+                    if prefs.get(ADMIN_HOME_URL_PREFERENCE) else {}
+                )
+                profile.save(update_fields=['preferences'])
+
             # 2. Clear Session keys related to preferences
             session_keys_to_clear = ['django_language', 'sidebarCollapsed', 'enable_prefill']
             for key in session_keys_to_clear:
