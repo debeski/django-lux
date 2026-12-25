@@ -17,7 +17,8 @@
     let activeActions = [];
 
     // Initialize
-    document.addEventListener('DOMContentLoaded', init);
+    if (window.DluxDom) window.DluxDom.ready(init);
+    else document.addEventListener('DOMContentLoaded', init);
 
     function init() {
         if (window.__dluxContextMenuInitialized) return;

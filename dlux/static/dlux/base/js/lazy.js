@@ -19,6 +19,8 @@
  * a page, modal or region that is replaced without a page load. Moving an element
  * inside the document does not restart it.
  *
+ * DluxDom.ready(callback) runs `callback` at DOMContentLoaded, or at once after it.
+ *
  * DluxDom.runScripts(root, response) runs the <script> tags that fetched markup
  * put into `root`. A script that carries the nonce of the response it came in
  * runs with this page's nonce; any other keeps its own, so a nonce-only policy
@@ -122,6 +124,14 @@
         return Promise.all(wanted.map(load)).then(() => undefined);
     }
 
+    /** Load every bundle that has a marker in `html`, markup about to be shown. Never
+     *  rejects: without its tools the content is still worth showing. */
+    function forMarkup(html) {
+        const wanted = Object.keys(bundles).filter((name) => !ready.has(name)
+            && (bundles[name].markers || []).some((marker) => String(html || '').includes(marker)));
+        return Promise.all(wanted.map((name) => load(name).catch(() => {}))).then(() => undefined);
+    }
+
     /** Whether `url` is a file of a bundle. */
     function bundled(url) {
         const path = pathOf(url);
@@ -135,7 +145,7 @@
         return Object.keys(bundles).filter((name) => !ready.has(name) && needs(scope, bundles[name].selector));
     }
 
-    window.DluxAssets = { load, ensure, missing, bundled, script: (url) => inject(url, 'js') };
+    window.DluxAssets = { load, ensure, missing, forMarkup, bundled, script: (url) => inject(url, 'js') };
 
     const watchers = [];
     // element -> Map(component -> function that ends it)
@@ -247,7 +257,21 @@
         });
     }
 
-    window.DluxDom = { onAdded, component, runScripts, executable };
+    let started = document.readyState === 'complete';
+    document.addEventListener('DOMContentLoaded', () => { started = true; });
+
+    /** Run `callback` at DOMContentLoaded, or now when that has passed: for a script
+     *  that a page either links or loads on demand. */
+    function whenReady(callback) {
+        if (started) callback();
+        else document.addEventListener('DOMContentLoaded', () => callback());
+    }
+
+    window.DluxDom = { onAdded, component, runScripts, executable, ready: whenReady };
+
+    Object.entries(bundles).forEach(([name, bundle]) => {
+        if (bundle.on_arrival) onAdded(bundle.selector, () => load(name).catch(() => {}));
+    });
 
     function scanPage() {
         ensure(document).catch(() => {});

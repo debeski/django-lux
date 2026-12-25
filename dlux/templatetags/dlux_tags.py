@@ -88,6 +88,28 @@ def dlux_capture(parser, token):
     return CaptureNode(nodelist, parts[1])
 
 
+class PageToolsNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        from ..lazy_assets import page_tools
+
+        content = self.nodelist.render(context)
+        context['dlux_page_tools'] = page_tools(content)
+        return content
+
+
+@register.tag
+def dlux_page_tools(parser, token):
+    """``{% dlux_page_tools %}...{% enddlux_page_tools %}`` prints its content and notes
+    in ``dlux_page_tools`` which on-demand bundles that content uses
+    (``dlux.lazy_assets.page_tools``), so ``dlux/base.html`` links only those."""
+    nodelist = parser.parse(('enddlux_page_tools',))
+    parser.delete_first_token()
+    return PageToolsNode(nodelist)
+
+
 @register.simple_tag(takes_context=True)
 def dlux_inplace(context):
     """What the page tells ``inplace.js`` (``dlux.inplace``), or ``None``."""

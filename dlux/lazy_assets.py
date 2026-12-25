@@ -8,6 +8,12 @@ scripts run in the order listed here. A bundle with ``css_before_theme`` puts it
 stylesheets at ``<meta name="dlux-lazy-styles">``, ahead of the theme; the others
 go at the end of ``<body>``, after it.
 
+A bundle with ``markers`` is a tool of the page itself: when one of these texts is in
+the body, ``dlux/base.html`` links the bundle's files as any other page asset
+(:func:`page_tools`), and markup that arrives later brings them: the dynamic modal
+waits for them, and with ``on_arrival`` every element matching the ``selector`` does.
+A marker has to be a part of whatever the ``selector`` matches.
+
 A bundle's ``module`` and ``worker`` are ES modules that its own loader imports
 instead of ``DluxAssets``: ``dlux/pdf/js/pdfjs.js`` imports PDF.js from them.
 """
@@ -69,12 +75,50 @@ ASSET_BUNDLES = {
         'css': ('dlux/tutorial/css/main.css',),
         'js': ('dlux/tutorial/js/driver.js', 'dlux/tutorial/js/main.js'),
     },
+    # Date fields. `initDluxDatepickers()` asks for it when a field has no picker yet.
+    'dates': {
+        'selector': '.dlux-datepicker, .flatpickr',
+        'markers': ('dlux-datepicker', 'flatpickr'),
+        'css': ('vanillajs-datepicker/datepicker-bs5.min.css',),
+        'js': ('vanillajs-datepicker/datepicker.min.js',),
+    },
+    # File fields and the picture picker (dlux/forms/assets_scripts.html).
+    'uploads': {
+        'selector': '[data-dlux-file-widget], [data-asset-picker], [data-managed-image-input]',
+        'markers': ('data-dlux-file-widget', 'data-asset-picker', 'data-managed-image-input'),
+        'on_arrival': True,
+        'css': ('dlux/helpers/filefield/css/main.css', 'dlux/helpers/asset_picker/css/main.css'),
+        'js': ('dlux/helpers/filefield/js/main.js', 'dlux/helpers/asset_picker/js/main.js'),
+    },
+    # Search-and-select fields.
+    'lookup': {
+        'selector': '[data-dlux-lookup]',
+        'markers': ('data-dlux-lookup',),
+        'on_arrival': True,
+        'js': ('dlux/lookup/js/lookup.js',),
+    },
+    # The menu of a table row, by right click, long press or its button.
+    'row_menu': {
+        'selector': '[data-dlux-context], [data-dlux-actions], .dlux-row-actions-trigger, .add-subsection-btn',
+        'markers': ('data-dlux-context', 'data-dlux-actions', 'dlux-row-actions-trigger', 'add-subsection-btn'),
+        'on_arrival': True,
+        'css': ('dlux/helpers/context_menu/css/main.css',),
+        'js': ('dlux/helpers/context_menu/js/main.js',),
+    },
     # PDF.js, imported by DluxPdfJs when the PDF viewer or page editor opens a file.
     'pdf': {
         'module': 'dlux/pdf/vendor/pdf.min.js',
         'worker': 'dlux/pdf/vendor/pdf.worker.min.js',
     },
 }
+
+
+def page_tools(html):
+    """The names of the bundles whose markers are in ``html``, each mapped to ``True``."""
+    return {
+        name: True for name, bundle in ASSET_BUNDLES.items()
+        if any(marker in html for marker in bundle.get('markers', ()))
+    }
 
 
 def asset_bundle_urls(static_url):
@@ -90,7 +134,10 @@ def asset_bundle_urls(static_url):
                 entry[key] = static_url(bundle[key])
         if bundle.get('selector'):
             entry['selector'] = bundle['selector']
-        if bundle.get('css_before_theme'):
-            entry['css_before_theme'] = True
+        if bundle.get('markers'):
+            entry['markers'] = list(bundle['markers'])
+        for flag in ('css_before_theme', 'on_arrival'):
+            if bundle.get(flag):
+                entry[flag] = True
         resolved[name] = entry
     return resolved

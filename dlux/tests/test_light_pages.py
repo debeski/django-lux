@@ -82,7 +82,9 @@ class LightPagesTests(TestCase):
     def test_other_pages_of_a_visitor_keep_everything(self):
         html = self._render("{% extends 'dlux/base.html' %}{% block content %}x{% endblock %}", AnonymousUser())
         files = _files(html)
-        self.assertEqual([part for part in SHELL if not any(part in file for file in files)], [])
+        on_demand = ('dlux/helpers/context_menu/', 'dlux/lookup/', 'vanillajs-datepicker/')
+        missing = [part for part in SHELL if not any(part in file for file in files)]
+        self.assertEqual(missing, list(on_demand))
 
     def test_a_page_can_ask_for_everything_again(self):
         html = self._render(

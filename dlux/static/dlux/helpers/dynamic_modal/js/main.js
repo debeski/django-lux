@@ -467,6 +467,8 @@
             loadResponse = response;
             return response.json();
         })
+        // What the content uses is there before it is shown.
+        .then(data => (window.DluxAssets ? window.DluxAssets.forMarkup(data.html).then(() => data) : data))
         .then(data => {
             if (loadToken !== activeLoadToken) return;
             if (data.html) {
@@ -543,24 +545,7 @@
             });
         });
 
-        // Initialize plugins if they exist
-        if (window.Datepicker) {
-            if (typeof window.initDluxDatepickers === 'function') {
-                window.initDluxDatepickers(modalBody);
-            } else {
-                modalBody.querySelectorAll('.dlux-datepicker, .flatpickr').forEach(input => {
-                    if (input.dataset.dluxDatepickerReady === 'true') {
-                        return;
-                    }
-                    input.dataset.dluxDatepickerReady = 'true';
-                    new Datepicker(input, {
-                        format: 'yyyy-mm-dd',
-                        autohide: true,
-                        buttonClass: 'btn',
-                    });
-                });
-            }
-        }
+        if (window.initDluxDatepickers) window.initDluxDatepickers(modalBody);
 
         // Pin the standard action bar to the sticky footer (must run last, after the
         // back/edit/delete listeners are attached so moving the bar keeps them).

@@ -1,12 +1,4 @@
-{% load static %}
 {% load dlux_tags %}
-
-<!-- Dlux Context Menu Resources -->
+{# The row menu. Its script adds the menu itself to the page. #}
 <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/context_menu/css/main.css' %}">
 <script src="{% dlux_static 'dlux/helpers/context_menu/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-
-<!-- 
-    Dlux Context Menu Container
-    Automatically initialized by JS if not present, but valid to include here.
--->
-<div id="dluxContextMenu" class="context-menu dlux-context-menu-hidden"></div>

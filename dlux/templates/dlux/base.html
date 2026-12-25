@@ -131,7 +131,6 @@
     <script src="{% dlux_static 'dlux/personal_columns/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/selector/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/ribbon/js/ribbon.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-    <script src="{% dlux_static 'dlux/lookup/js/lookup.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/wizard/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/navbar/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% endif %}
@@ -149,7 +148,9 @@
 
 </head>
 <body data-dlux-sticky-header="{{ APP_CONFIG.appearance.sticky_table_headers|yesno:'on,off' }}" data-dlux-table-resize="{{ APP_CONFIG.appearance.resizable_table_columns|yesno:'on,off' }}" data-dlux-zebra="{{ APP_CONFIG.appearance.zebra_striping|yesno:'on,off' }}" data-dlux-table-edges="{{ APP_CONFIG.appearance.table_edges|default:'curved' }}" data-dlux-card-edges="{{ APP_CONFIG.appearance.card_edges|default:'curved' }}" data-dlux-sidebar-accent="{{ APP_CONFIG.navigation.sidebar.accent_edge|yesno:'on,off' }}" data-dlux-titlebar-accent="{{ APP_CONFIG.appearance.titlebar.accent_edge|yesno:'on,off' }}" data-dlux-table-accent="{{ APP_CONFIG.appearance.table_accent_edges|yesno:'on,off' }}" data-dlux-form-density="{{ user_preferences.form_density|default:APP_CONFIG.appearance.default_form_density|default:'balanced' }}" data-dlux-modal-size="{{ user_preferences.modal_size|default:APP_CONFIG.appearance.default_modal_size|default:'standard' }}" data-dlux-reveal-show="{{ DLUX_STRINGS.password_show|default:'Show password' }}" data-dlux-reveal-hide="{{ DLUX_STRINGS.password_hide|default:'Hide password' }}">
-
+{# Date fields, uploads, lookups and row menus: what the body uses is linked below, #}
+{# the rest comes when such markup arrives (dlux/lazy_assets.py).                   #}
+{% dlux_page_tools %}
     <!-- Title Bar -->
     {% block titlebar %}
     {% if not hide_titlebar_for_public_index %}
@@ -200,6 +201,7 @@
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="modals">{% endif %}
     {% block page_modals %}{% endblock %}
     {% if DLUX_INPLACE %}</div>{% endif %}
+{% enddlux_page_tools %}
 
     {# Not deferred, and before every other script here: it notes the content above #}
     {# as the server sent it.                                                      #}
@@ -211,20 +213,25 @@
     {# project script there can use them as it loads. Every other framework   #}
     {# script is deferred and runs after them.                                 #}
     <script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    {% if not dlux_light_page %}{% include_once 'dlux/forms/assets_scripts.html' %}{% endif %}
+    {% if DLUX_INPLACE %}<div data-dlux-inplace-region="form-tools">{% endif %}
+    {% include_once 'dlux/forms/assets_scripts.html' %}
+    {% if DLUX_INPLACE %}</div>{% endif %}
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="scripts">{% endif %}
     {% block scripts %}{% endblock %}
     {% if DLUX_INPLACE %}</div>{% endif %}
-    {% if not dlux_light_page %}
+    {% if DLUX_INPLACE %}<div data-dlux-inplace-region="tools">{% endif %}
+    {% if dlux_page_tools.lookup %}
+    <script src="{% dlux_static 'dlux/lookup/js/lookup.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endif %}
+    {% if dlux_page_tools.dates %}
     <link rel="stylesheet" href="{% static 'vanillajs-datepicker/datepicker-bs5.min.css' %}">
     <script src="{% static 'vanillajs-datepicker/datepicker.min.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% endif %}
+    {% if dlux_page_tools.row_menu %}{% include 'dlux/helpers/dlux_context_menu.html' %}{% endif %}
+    {% if DLUX_INPLACE %}</div>{% endif %}
     <script src="{% dlux_static 'dlux/base/js/base_runtime.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 
-    {% if not dlux_light_page %}
-    {% include 'dlux/helpers/dlux_context_menu.html' %}
-    {% include 'dlux/helpers/dynamic_modal.html' %}
-    {% endif %}
+    {% if not dlux_light_page %}{% include 'dlux/helpers/dynamic_modal.html' %}{% endif %}
     {% if DLUX_SHOW_INITIAL_USER_SETUP %}
     {# First-login Initial User Setup: auto-opens the dlux dynamic modal once per user. #}
     <button type="button" class="d-none" aria-hidden="true"
