@@ -99,6 +99,14 @@ that is larger, is not JSON, holds `NaN` or an infinite number, nests too deep t
 parse or is not a settings payload is refused with a translated message, and
 nothing changes.
 
+A file chosen in the wizard fills in every step, a project's own settings step
+included, and replaces what was entered before it, so choose it first. Settings the
+file leaves out keep their defaults. Nothing is saved until setup is finished: every
+step can still be changed, **Remove the file** brings the defaults back, and another
+file replaces the first. A file never holds the mail password; when it needs one, the
+wizard opens on **Email Service** and waits for it. A feature that sends mail and is on
+in the file can be switched off in its own step when mail does not work yet.
+
 System names are stored without bidi embedding, override or isolate controls
 (U+202A–U+202E, U+2066–U+2069) or other control characters, which would reverse or
 hide the text around them in the titlebar and every page title.

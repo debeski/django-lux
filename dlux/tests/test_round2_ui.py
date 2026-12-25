@@ -15,7 +15,6 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from dlux import middleware
-from dlux.forms.system_settings_groups.shared import PreservedValueMixin
 from dlux.models import SystemSettings
 from dlux.system.normalizers import normalize_scanlink_origin, normalize_scanlink_sites
 from dlux.utils.config import normalize_system_names, resolve_system_name
@@ -138,17 +137,6 @@ class SettingsImportFileTests(TestCase):
                 response = self.client.post(reverse('system_settings_import_preview'), {'config_file': upload})
                 self.assertEqual(response.status_code, 400)
                 self.assertFalse(response.json()['ok'])
-
-    def test_the_setup_wizard_reports_a_form_error(self):
-        for name, raw in self.MALFORMED.items():
-            with self.subTest(name=name):
-                errors = []
-                form = SimpleNamespace(
-                    cleaned_data={'settings_import_file': SimpleUploadedFile('setup.json', raw)},
-                    add_error=lambda field, message: errors.append((field, message)),
-                )
-                self.assertEqual(PreservedValueMixin._read_imported_settings(form), {})
-                self.assertEqual([field for field, _ in errors], ['settings_import_file'])
 
 
 class BackupPageTests(SimpleTestCase):

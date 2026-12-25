@@ -862,8 +862,14 @@
   color: var(--dlux-setup-text);
 }
 
+.dlux-import-error {
+  margin: 0.5rem 0;
+  color: var(--dlux-danger-text);
+}
+
 .dlux-import-finish-cta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -873,6 +879,24 @@
   border-radius: 1rem;
   background: rgba(var(--primal-rgb), 0.08);
   color: var(--dlux-setup-text);
+}
+
+.dlux-import-finish-cta__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.dlux-import-finish-cta__file {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.dlux-import-finish-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-inline-start: auto;
 }
 
 .dlux-import-finish-cta small {

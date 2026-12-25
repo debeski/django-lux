@@ -156,7 +156,6 @@ from ..utils import (
     has_section_models,
     normalize_system_settings_import_payload,
     normalize_email_config,
-    normalize_client_ip_config,
     normalize_language_catalog,
     normalize_auth_config,
     normalize_backup_config,
@@ -262,11 +261,6 @@ class SystemSettingsForm(
     )
     settings_import_file = forms.FileField(
         required=False,
-    )
-    settings_import_processed = forms.BooleanField(
-        required=False,
-        initial=False,
-        widget=forms.HiddenInput(),
     )
     default_language = forms.CharField(
         required=True,
@@ -1106,13 +1100,16 @@ class SystemSettingsForm(
 
 
 
-    def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, step=None, **kwargs):
+    def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, step=None,
+                 imported_file=None, **kwargs):
         self._building_settings_form = True
         self.request = request if request is not None else kwargs.pop('request', None)
         self._user = user if user is not None else kwargs.pop('user', None)
         self.mode = mode if mode is not None else kwargs.pop('mode', 'modal')
         # Setup only: a callable returning the Project settings step's markup.
         self.setup_extra_step = setup_extra_step
+        # Setup only: the name of the settings file ``instance`` already carries (None: no file).
+        self.imported_file = imported_file
         instance = kwargs.get('instance')
         if (args and args[0] is not None or kwargs.get('data') is not None) and self.mode != 'setup' and getattr(instance, 'pk', None):
             instance.refresh_from_db()
@@ -1195,7 +1192,7 @@ class SystemSettingsForm(
         self.fields['settings_import_file'].label = s.get('form_sys_import_config', "Import system setup file")
         self.fields['settings_import_file'].help_text = s.get(
             'help_sys_import_config',
-            'Optional: choose a Dlux-exported JSON setup file to populate these settings.',
+            'Optional: choose a Dlux-exported JSON setup file. It fills in every step and replaces what you entered before, so choose it first.',
         )
         self.fields['settings_import_file'].widget = _build_file_widget(
             attrs={
@@ -2378,6 +2375,10 @@ class SystemSettingsForm(
             for locked_name in EMAIL_DEPENDENT_SETTING_FIELDS:
                 locked_field = self.fields.get(locked_name)
                 if locked_field is None:
+                    continue
+                if self.imported_file is not None and getattr(self.instance, locked_name, False):
+                    # The file turned it on. Locked there, a server whose mail does not
+                    # work could neither keep it nor turn it off, and setup never ends.
                     continue
                 locked_field.disabled = True
                 locked_field.dlux_lock_reason = lock_reason
@@ -4003,14 +4004,11 @@ class SystemSettingsForm(
         ]
         if self.mode == 'setup':
             step_1_fields.append(build_file_field('settings_import_file'))
-            step_1_fields.append(Field('settings_import_processed'))
             step_1_fields.append(HTML(
-                "<div class='dlux-import-finish-cta d-none' data-settings-import-finish>"
-                f"<div><strong>{s.get('system_setup_import_finish', 'Finish setup from imported config')}</strong>"
-                f"<small>{s.get('system_setup_import_finish_desc', 'Save the imported setup now, or keep editing first.')}</small></div>"
-                f"<button type='submit' class='btn btn-primary'>{s.get('system_setup_import_finish_button', 'Finish setup')}</button>"
-                "</div>"
+                "<div class='dlux-import-error d-none' role='alert' data-settings-import-error></div>"
             ))
+            if self.imported_file is not None:
+                step_1_fields.append(HTML('{% include "dlux/setup/imported_file.html" %}'))
         step_1_fields.extend([
             HTML(self.system_names_html),
             Field('system_names'),
@@ -4152,259 +4150,6 @@ class SystemSettingsForm(
         field.widget.option_meta.setdefault('relay', {})['description'] = reason
         field.help_text = reason
 
-    def _apply_imported_settings(self, cleaned, imported):
-        if not imported:
-            return
-        # Skip re-applying import if JS already populated the form (user may have edited values)
-        if cleaned.get('settings_import_processed'):
-            return
-        direct_fields = (
-            'system_names',
-            'languages',
-            'tables_config',
-            'translations_override',
-            'home_url',
-            'public_root_url',
-            'default_language',
-            'default_theme',
-            'allowed_themes',
-            'allow_user_theme_override',
-            'theme_picker_location',
-            'allowed_fonts',
-            'default_fonts',
-            'allow_user_font_override',
-            'allow_user_language_override',
-            'default_table_density',
-            'table_edges',
-            'card_edges',
-            'table_accent_edges',
-            'email_2fa',
-            'forgot_password_enabled',
-            'prevent_multiple_active_sessions',
-            'login_lockout_enabled',
-            'login_lockout_threshold',
-            'login_lockout_window_minutes',
-            'login_lockout_duration_minutes',
-            'enforce_strong_passwords',
-            'strong_password_min_length',
-            'client_ip_config',
-            'public_root',
-            'public_root_split_enabled',
-            'public_registration_enabled',
-            'registration_activation_mode',
-            'registration_method',
-            'registration_throttle_enabled',
-            'privacy_policy_url',
-            'terms_url',
-            'privacy_notice_text',
-            'registration_require_consent',
-            'registration_policy_version',
-            'email_config',
-            'notification_config',
-            'search_config',
-            'backup_config',
-        )
-        for field_name in direct_fields:
-            if field_name in imported:
-                cleaned[field_name] = imported[field_name]
-        for policy_key in ('terms_text', 'privacy_policy_text'):
-            if policy_key in imported:
-                texts = normalize_policy_text(imported[policy_key])
-                for key, lang_code, _label, field_name in getattr(self, '_policy_text_lang_fields', []):
-                    if key == policy_key:
-                        cleaned[field_name] = texts.get(lang_code, '')
-                        self._imported_policy_fields.add(field_name)
-
-        extra_config = imported.get('extra_config')
-        if isinstance(extra_config, dict):
-            from ..system.normalizers import normalize_entry_clipboard_config
-            cleaned['entry_clipboard_enabled'] = normalize_entry_clipboard_config(extra_config.get('entry_clipboard'))['enabled']
-        weather = (imported.get('extra_config') or {}).get('weather')
-        if isinstance(weather, dict):
-            from ..system.weather import normalize_weather_config
-            weather = normalize_weather_config(weather)
-            for key in ('enabled', 'placement', 'display', 'units', 'corner', 'default_location'):
-                cleaned['weather_' + key] = weather[key]
-            cleaned['weather_locations'] = json.dumps(weather['locations'])
-        ocr = (imported.get('extra_config') or {}).get('ocr')
-        if isinstance(ocr, dict):
-            from ..ocr import normalize_ocr_config
-            for key, value in normalize_ocr_config(ocr).items():
-                cleaned['ocr_' + key] = value
-
-        email_config = imported.get('email_config')
-        if isinstance(email_config, dict):
-            cleaned['email_config'] = email_config
-            cleaned['email_config_transport'] = email_config.get('transport', 'direct')
-            cleaned['email_config_secret_storage'] = email_config.get('secret_storage', 'env')
-            cleaned['email_config_provider_preset'] = email_config.get('provider_preset', 'custom')
-            cleaned['email_config_host'] = email_config.get('host', '')
-            cleaned['email_config_port'] = email_config.get('port', 587)
-            cleaned['email_config_use_tls'] = bool(email_config.get('use_tls', True))
-            cleaned['email_config_use_ssl'] = bool(email_config.get('use_ssl', False))
-            cleaned['email_config_tls_verify'] = email_config.get('tls_verify', True) is not False
-            cleaned['email_config_tls_verify_shown'] = True
-            cleaned['email_config_username'] = email_config.get('username', '')
-            cleaned['email_config_default_from_email'] = email_config.get('default_from_email', '')
-            cleaned['email_config_failure_recipients'] = '\n'.join(
-                email_config.get('failure_notification_recipients', []) or []
-            )
-            cleaned['email_config_password'] = ''
-
-        client_ip_config = imported.get('client_ip_config')
-        if isinstance(client_ip_config, dict):
-            client_ip_config = normalize_client_ip_config(client_ip_config)
-            cleaned['client_ip_config'] = client_ip_config
-            cleaned['client_ip_mode'] = client_ip_config.get('mode', CLIENT_IP_MODE_X_FORWARDED_FOR)
-            cleaned['client_ip_trusted_proxy_hops'] = client_ip_config.get('trusted_proxy_hops', 1)
-            cleaned['client_ip_custom_header'] = client_ip_config.get('custom_header', '')
-
-        sidebar = imported.get('sidebar_config')
-        if isinstance(sidebar, dict):
-            cleaned['sidebar_config'] = sidebar
-            cleaned['sidebar_enabled'] = bool(sidebar.get('enabled', True))
-            cleaned['sidebar_accent_edge'] = bool(sidebar.get('accent_edge', False))
-            cleaned['sidebar_enable_reorder'] = bool(sidebar.get('enable_reorder', True))
-            cleaned['sidebar_enable_toolbar'] = bool(sidebar.get('show_toolbar', True))
-            cleaned['sidebar_show_icons'] = bool(sidebar.get('show_icons', True))
-            cleaned['sidebar_show_notification_badges'] = bool(
-                sidebar.get('show_notification_badges', True)
-            )
-            cleaned['sidebar_density'] = sidebar.get('density', DEFAULT_SIDEBAR_DENSITY)
-            cleaned['sidebar_allow_user_density'] = bool(sidebar.get('allow_user_density', True))
-            cleaned['sidebar_collapse_mode'] = sidebar.get('collapse_mode', DEFAULT_SIDEBAR_COLLAPSE_MODE)
-            cleaned['sidebar_audience'] = sidebar.get('audience', SIDEBAR_AUDIENCE_EVERYONE)
-            cleaned['sidebar_toggle_icon'] = sidebar.get('toggle_icon', DEFAULT_SIDEBAR_TOGGLE_ICON)
-
-        navbar = imported.get('navbar_config')
-        if isinstance(navbar, dict):
-            from dlux.discovery import sanitize_navbar_config
-
-            navbar = sanitize_navbar_config(navbar)
-            cleaned['navbar_config'] = navbar
-            cleaned['navbar_enabled'] = bool(navbar.get('enabled', False))
-            cleaned['navbar_default_mode'] = navbar.get('default_mode', DEFAULT_NAVBAR_MODE)
-            cleaned['navbar_allow_user_mode_override'] = bool(navbar.get('allow_user_mode_override', True))
-
-        log = imported.get('log_config')
-        if isinstance(log, dict):
-            cleaned['log_config'] = normalize_log_config(log)
-
-        profile = imported.get('profile_config')
-        if isinstance(profile, dict):
-            cleaned['profile_config'] = normalize_profile_config(profile)
-
-        homepage = imported.get('homepage_config')
-        if isinstance(homepage, dict):
-            homepage = normalize_homepage_config(homepage)
-            public = homepage['public']
-            cleaned['homepage_config'] = homepage
-            cleaned['home_url'] = homepage['default_url']
-            cleaned['allow_user_home_url'] = bool(homepage['allow_user_override'])
-            cleaned['public_root'] = bool(public['enabled'])
-            cleaned['public_root_split_enabled'] = bool(public['separate_url'])
-            cleaned['public_root_url'] = public['url']
-            cleaned['public_root_theme'] = public['theme']
-            cleaned['public_root_title'] = public['title']
-            cleaned['public_root_meta_description'] = public['meta_description']
-            cleaned['show_titlebar_on_public'] = bool(public['show_titlebar'])
-            cleaned['show_sidebar_on_public'] = bool(public['show_sidebar'])
-
-        backup = imported.get('backup_config')
-        if isinstance(backup, dict):
-            backup = normalize_backup_config(backup)
-            cleaned['backup_config'] = backup
-            cleaned['backup_scheduled_enabled'] = backup['scheduled_enabled']
-            cleaned['backup_schedule_interval_hours'] = backup['schedule_interval_hours']
-            cleaned['backup_retention_days'] = backup['retention_days']
-            cleaned['backup_max_backups_to_keep'] = backup['max_backups_to_keep']
-            cleaned['backup_auto_export_target'] = backup['auto_export_target']
-            cleaned['backup_stall_timeout_minutes'] = backup['stall_timeout_minutes']
-            cleaned['backup_auto_retry_enabled'] = backup['auto_retry_enabled']
-            cleaned['backup_max_attempts'] = backup['max_attempts']
-            cleaned['backup_retry_delay_minutes'] = backup['retry_delay_minutes']
-            cleaned['backup_incremental_enabled'] = backup['incremental_enabled']
-            cleaned['backup_full_every_days'] = backup['full_every_days']
-            cleaned['backup_max_chain_length'] = backup['max_chain_length']
-
-        titlebar = imported.get('titlebar_config')
-        if isinstance(titlebar, dict):
-            titlebar = normalize_titlebar_config(titlebar)
-            cleaned['titlebar_accent_edge'] = bool(titlebar.get('accent_edge', False))
-            cleaned['titlebar_show_title'] = bool(titlebar.get('show_title', True))
-            cleaned['titlebar_show_logo'] = bool(titlebar.get('show_logo', True))
-            cleaned['titlebar_show_home_button'] = bool(titlebar.get('show_home_button', True))
-            # Legacy titlebar hide flag now maps to the centralized public page
-            # show toggle (inverted). Only seed it when the import didn't already
-            # provide an explicit public page value.
-            if 'show_titlebar_on_public' not in cleaned:
-                cleaned['show_titlebar_on_public'] = not bool(
-                    titlebar.get('hide_on_public_unauthenticated_index', False)
-                )
-            cleaned['titlebar_home_shape'] = titlebar.get('buttons_shape', titlebar.get('home_shape', 'circle'))
-            cleaned['titlebar_user_hub_style'] = titlebar.get('user_hub_style', TITLEBAR_USER_HUB_STYLE_DROPDOWN)
-            cleaned['titlebar_actions_layout'] = titlebar.get('actions_layout', TITLEBAR_ACTIONS_LAYOUT_SCATTERED)
-            cleaned['titlebar_show_language_switcher'] = bool(titlebar.get('show_language_switcher', False))
-            cleaned['titlebar_actions_order'] = normalize_titlebar_actions_order(titlebar.get('actions_order'))
-            cleaned['titlebar_title_align'] = titlebar.get('title_align', 'start')
-            cleaned['titlebar_title_size'] = titlebar.get('title_size', 'md')
-            cleaned['titlebar_height'] = titlebar.get('height', 'balanced')
-            cleaned['titlebar_surface'] = titlebar.get('surface', 'default')
-            cleaned['titlebar_logo_treatment'] = titlebar.get('logo_treatment', 'none')
-            cleaned['titlebar_logo_treatment_shape'] = titlebar.get('logo_treatment_shape', 'soft')
-            if not isinstance(imported.get('search_config'), dict):
-                cleaned['titlebar_global_search_mode'] = titlebar.get('global_search_mode', 'icon')
-                cleaned['titlebar_global_search_include_data'] = bool(titlebar.get('global_search_include_data', False))
-
-        search = imported.get('search_config')
-        if isinstance(search, dict):
-            search = normalize_search_config(search)
-            cleaned['search_config'] = search
-            cleaned['titlebar_global_search_mode'] = (
-                search.get('display_mode', 'icon') if search.get('enabled', True) else 'disabled'
-            )
-            cleaned['titlebar_global_search_include_data'] = bool(search.get('include_data', False))
-
-        notifications = imported.get('notification_config')
-        if isinstance(notifications, dict):
-            notifications = normalize_notification_config(notifications)
-            cleaned['notification_config'] = notifications
-            cleaned['notifications_enabled'] = bool(notifications.get('enabled', True))
-            flash_config = notifications.get('flash', {})
-            drawer_config = notifications.get('drawer', {})
-            bridge_config = notifications.get('bridge', {})
-            email_notification_config = notifications.get('email', {})
-            automatic_config = notifications.get('automatic', {})
-            cleaned['notification_flash_enabled'] = bool(flash_config.get('enabled', True))
-            cleaned['notification_flash_position'] = flash_config.get('position', 'top_center')
-            cleaned['notification_flash_size'] = flash_config.get('size', 'balanced')
-            cleaned['notification_flash_text_size'] = flash_config.get('text_size', 'md')
-            cleaned['notification_flash_style'] = flash_config.get('style', 'panel')
-            cleaned['notification_flash_timeout_ms'] = flash_config.get('timeout_ms', 3200)
-            cleaned['notification_flash_max_visible'] = flash_config.get('max_visible', 3)
-            cleaned['notification_drawer_enabled'] = bool(drawer_config.get('enabled', True))
-            cleaned['notification_badge_enabled'] = bool(drawer_config.get('badge_enabled', True))
-            cleaned['notification_bridge_enabled'] = bool(bridge_config.get('django_messages_enabled', False))
-            cleaned['notification_email_enabled'] = bool(email_notification_config.get('enabled', False))
-            cleaned['notification_email_default'] = bool(email_notification_config.get('default', False))
-            cleaned['notification_auto_crud_enabled'] = bool(automatic_config.get('scoped_model_crud', True))
-            cleaned['notification_auto_create'] = bool(automatic_config.get('create', True))
-            cleaned['notification_auto_update'] = automatic_config.get('update', 'summary')
-            cleaned['notification_auto_delete'] = bool(automatic_config.get('delete', True))
-
-        login = imported.get('login_config')
-        if isinstance(login, dict):
-            cleaned['login_config'] = login
-            cleaned['login_style'] = login.get('style', 'split')
-            cleaned['login_show_logo'] = bool(login.get('show_logo', True))
-            cleaned['login_banner_color'] = login.get('banner_color', '')
-            cleaned['login_logo_treatment'] = login.get('logo_treatment', 'none')
-            cleaned['login_logo_treatment_shape'] = login.get('logo_treatment_shape', 'soft')
-            hero = login.get('hero_message') if isinstance(login.get('hero_message'), dict) else {}
-            for lang_code, _label, field_name in getattr(self, '_login_hero_lang_fields', []):
-                if lang_code in hero:
-                    cleaned[field_name] = hero.get(lang_code, '')
-
     REGISTRATION_SAFEGUARD_FIELDS = ('registration_throttle_enabled', 'honeypot_enabled')
 
     def _collect_policy_text(self, cleaned):
@@ -4419,7 +4164,7 @@ class SystemSettingsForm(
         }
         collected = {key: dict(stored[key]) for key in stored}
         for policy_key, lang_code, _label, field_name in getattr(self, '_policy_text_lang_fields', []):
-            if self.is_bound and field_name not in self.data and field_name not in self._imported_policy_fields:
+            if self.is_bound and field_name not in self.data:
                 continue
             collected[policy_key][lang_code] = str(cleaned.get(field_name) or '').strip()
         for key, texts in collected.items():
@@ -4459,17 +4204,11 @@ class SystemSettingsForm(
         """
         if cleaned.get('public_registration_enabled'):
             return
-        imported = getattr(self, '_imported_settings', None) or {}
         for name in self.REGISTRATION_SAFEGUARD_FIELDS:
-            if name in imported:
-                continue
             cleaned[name] = bool(self.initial.get(name, True))
 
     def clean(self):
         cleaned = super().clean()
-        self._imported_settings = self._read_imported_settings()
-        self._imported_policy_fields = set()
-        self._apply_imported_settings(cleaned, self._imported_settings)
         from .weather import clean_weather
         clean_weather(self, cleaned)
         from .signin import clean_signin
@@ -4730,11 +4469,8 @@ class SystemSettingsForm(
                 getattr(self.instance, 'notification_config', None) or cleaned.get('notification_config')
             )
         else:
-            # Not every stored key has a control; those follow the import or the row.
-            base = normalize_notification_config(
-                self._imported_settings.get('notification_config')
-                or getattr(self.instance, 'notification_config', None)
-            )
+            # Not every stored key has a control; those follow the row.
+            base = normalize_notification_config(getattr(self.instance, 'notification_config', None))
             cleaned['notification_config'] = normalize_notification_config({
                 **base,
                 'enabled': bool(cleaned.get('notifications_enabled', True)),
@@ -4977,19 +4713,6 @@ class SystemSettingsForm(
             'login_config': self.cleaned_data.get('login_config', default_login_config()),
         }, commit=False, preserve_email_secret=True, replace_groups=True, keep_email_verification=True,
             drop_unknown_routes=False)
-        imported = getattr(self, '_imported_settings', {}) or {}
-        imported_assets = {
-            field_name: imported[field_name]
-            for field_name in ('logo', 'favicon', 'login_logo', 'login_background')
-            if imported.get(field_name)
-        }
-        if imported_assets:
-            apply_system_settings_import(
-                instance,
-                imported_assets,
-                mark_configured=False,
-                commit=False,
-            )
         if isinstance(instance.sidebar_config, dict):
             instance.sidebar_config['home_url_name'] = None
 

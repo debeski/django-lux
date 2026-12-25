@@ -162,8 +162,7 @@
 
     function restoreImportedEmailPasswordNotice(form) {
         if (!form) return;
-        const importProcessed = String(getNamedFieldValue(form, 'settings_import_processed') || '').toLowerCase() === 'true';
-        if (!importProcessed) return;
+        if (!form.querySelector('[data-settings-import-loaded]')) return;
         setImportedEmailPasswordNotice(form, setupRequiresEmailPassword(form));
     }
 
@@ -249,9 +248,15 @@
     }
 
     function setImportedSetupFinishVisible(form, visible) {
-        const finish = form && form.querySelector('[data-settings-import-finish]');
-        if (!finish) return;
-        finish.classList.toggle('d-none', !visible);
+        const card = form && form.querySelector('[data-settings-import-loaded]');
+        if (!card) return;
+        const show = (name, shown) => {
+            const part = card.querySelector(`[data-settings-import-${name}]`);
+            if (part) part.classList.toggle('d-none', !shown);
+        };
+        show('finish', visible);
+        show('ready', visible);
+        show('waits', !visible);
     }
 
     function setNamedFieldValue(form, name, value) {
@@ -343,10 +348,7 @@
         if (notice) {
             notice.classList.toggle('d-none', !needsPassword);
         }
-        const importProcessed = String(getNamedFieldValue(form, 'settings_import_processed') || '').toLowerCase() === 'true';
-        if (importProcessed) {
-            setImportedSetupFinishVisible(form, !needsPassword);
-        }
+        setImportedSetupFinishVisible(form, !needsPassword);
     }
 
     function updateSetupStepValidationState(form) {

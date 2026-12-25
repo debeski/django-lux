@@ -221,7 +221,7 @@ class SettingsPersistenceContracts3(_SettingsPersistenceBase):
                     self.assertGreater(len(form.field_steps), 150)
                     self.assertEqual(
                         set(form.fields) - set(form.field_steps),
-                        {'settings_import_file', 'settings_import_processed'},
+                        {'settings_import_file'},
                         'A new settings field must have a section owner before it can be saved safely.',
                     )
                     self.assertTrue(form.is_valid(), form.errors)

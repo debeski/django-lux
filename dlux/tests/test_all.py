@@ -143,6 +143,7 @@ TEST_LABELS = [
     'dlux.tests.test_settings_precedence',
     'dlux.tests.test_settings_sections',
     'dlux.tests.test_setup_js_modules',
+    'dlux.tests.test_setup_import',
     'dlux.tests.test_setup_project_settings',
     'dlux.tests.test_sidebar_discovery',
     'dlux.tests.test_sidebar_toggle_icon',

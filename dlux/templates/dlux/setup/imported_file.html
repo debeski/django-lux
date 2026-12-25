@@ -1,0 +1,13 @@
+{# The first setup was filled from a settings file: name it, finish at once, or drop it. #}
+<div class="dlux-import-finish-cta" data-settings-import-loaded>
+    <div class="dlux-import-finish-cta__text">
+        <strong>{{ DLUX_STRINGS.system_setup_import_finish|default:"Finish setup from imported config" }}</strong>
+        {% if form.imported_file %}<span class="dlux-import-finish-cta__file"><bdi>{{ form.imported_file }}</bdi></span>{% endif %}
+        <small data-settings-import-ready>{{ DLUX_STRINGS.system_setup_import_finish_desc|default:"Save the imported setup now, or keep editing first." }}</small>
+        <small class="d-none" data-settings-import-waits>{{ DLUX_STRINGS.system_setup_import_waits|default:"Enter the SMTP password in the Email Service step to finish. An exported file never contains it." }}</small>
+    </div>
+    <div class="dlux-import-finish-cta__actions">
+        <button type="button" class="btn btn-outline-secondary" data-settings-import-discard>{{ DLUX_STRINGS.system_setup_import_remove|default:"Remove the file" }}</button>
+        <button type="submit" class="btn btn-primary" data-settings-import-finish>{{ DLUX_STRINGS.system_setup_import_finish_button|default:"Finish setup" }}</button>
+    </div>
+</div>

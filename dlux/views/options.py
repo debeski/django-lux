@@ -14,6 +14,7 @@ import sys
 import json
 import logging
 import uuid
+from copy import deepcopy
 from pathlib import Path
 
 import django
@@ -43,6 +44,7 @@ from dlux.translations import get_current_language_code, get_strings
 from dlux.utils import (
     SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_APPLIED,
     SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED,
+    apply_system_settings_import,
     bootstrap_system_settings_config_json,
     export_system_settings_payload,
     get_email_service_status,
@@ -54,6 +56,12 @@ from dlux.utils import (
     normalize_system_names,
 )
 from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
+from dlux.utils.import_export import (
+    SYSTEM_SETTINGS_IMPORT_MAX_BYTES,
+    SettingsImportError,
+    read_system_settings_import,
+    settings_import_error_message,
+)
 from dlux.utils.mail import email_environment_digest, email_test_holds
 
 logger = logging.getLogger(__name__)
@@ -137,8 +145,53 @@ def setup_step_cards(strings):
 
 PROJECT_SETTINGS_STEP_ICON = 'bi-sliders2'
 
+# Session key of the settings file chosen in the first setup: normalized, without
+# secrets, and applied to the unsaved settings each time the wizard is drawn.
+SETUP_IMPORT_KEY = 'dlux_setup_import'
 
-def _setup_project_sections(request, data=None):
+
+def _keep_setup_import(request, upload, instance, strings):
+    """Hold an uploaded settings file for the wizard. Returns the reason it is refused, or ''."""
+    try:
+        if upload.size > SYSTEM_SETTINGS_IMPORT_MAX_BYTES:
+            raise SettingsImportError('too_large')
+        _payload, settings_found = read_system_settings_import(upload.read(SYSTEM_SETTINGS_IMPORT_MAX_BYTES + 1))
+        if not settings_found:
+            raise SettingsImportError('invalid_file')
+        try:
+            _apply_setup_import(deepcopy(instance), settings_found)
+        except (ValueError, TypeError) as exc:
+            raise SettingsImportError('invalid_file') from exc
+    except SettingsImportError as exc:
+        return settings_import_error_message(exc, strings)
+    request.session[SETUP_IMPORT_KEY] = {'settings': settings_found, 'filename': str(upload.name or '')}
+    return ''
+
+
+def _apply_setup_import(instance, settings_found):
+    apply_system_settings_import(instance, settings_found, mark_configured=False, commit=False)
+
+
+def _setup_import_response(request, instance, strings):
+    """Take, replace or drop the wizard's settings file.
+
+    The page asks in the background and loads the wizard again; a plain form post
+    does the same with a redirect.
+    """
+    upload = request.FILES.get('settings_import_file')
+    problem = ''
+    if upload is None:
+        request.session.pop(SETUP_IMPORT_KEY, None)
+    else:
+        problem = _keep_setup_import(request, upload, instance, strings)
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': not problem, 'message': problem}, status=400 if problem else 200)
+    if problem:
+        notify.error(problem, request=request, action='system_setup_import_invalid', category='system')
+    return redirect('system_setup')
+
+
+def _setup_project_sections(request, data=None, extra_config=None):
     """Each registered project settings tile, as a section of the setup wizard.
 
     The tile's own form, built the way its Options modal builds it but with its
@@ -153,6 +206,7 @@ def _setup_project_sections(request, data=None):
         try:
             form = build_app_settings_form(
                 definition, request, data=data, prefix=app_settings_form_prefix(definition['namespace']),
+                extra_config=extra_config,
             )
         except Exception:
             logger.exception(
@@ -200,7 +254,7 @@ def _merge_project_sections(instance, sections):
     for section in sections:
         namespace = section['definition']['namespace']
         try:
-            value = get_app_settings_form_value(section['definition'], section['form'])
+            value = get_app_settings_form_value(section['definition'], section['form'], extra_config=extra_config)
             extra_config = merge_app_system_config(extra_config, namespace, value)
         except AppSystemConfigError as exc:
             section['form'].add_error(None, str(exc))
@@ -1114,6 +1168,7 @@ def system_setup_view(request):
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
     instance = SystemSettings.load()
     if getattr(instance, 'is_configured', False):
+        request.session.pop(SETUP_IMPORT_KEY, None)
         return redirect('options_view')
 
     SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
@@ -1169,8 +1224,16 @@ def system_setup_view(request):
         return render(request, 'dlux/setup/language.html', context)
 
     strings = get_strings(get_current_language_code(request))
+    if request.method == 'POST' and (
+        request.FILES.get('settings_import_file') or 'settings_import_discard' in request.POST
+    ):
+        return _setup_import_response(request, instance, strings)
+    pending_import = request.session.get(SETUP_IMPORT_KEY) or {}
+    if pending_import:
+        _apply_setup_import(instance, pending_import['settings'])
+
     project_sections = _setup_project_sections(
-        request, data=request.POST if request.method == 'POST' else None,
+        request, data=request.POST if request.method == 'POST' else None, extra_config=instance.extra_config,
     )
     project_step = None
     if project_sections:
@@ -1186,6 +1249,7 @@ def system_setup_view(request):
             user=request.user,
             mode='setup',
             setup_extra_step=project_step,
+            imported_file=pending_import.get('filename'),
         )
         form_valid = form.is_valid()
         # Every section validates, not just up to the first failure, so the
@@ -1200,6 +1264,7 @@ def system_setup_view(request):
                 request.session['django_language'] = resolved_language
             request.session.pop('dlux_initial_setup_language', None)
             request.session.pop('dlux_force_language_preview', None)
+            request.session.pop(SETUP_IMPORT_KEY, None)
             return redirect(_configured_home_url())
     else:
         form = SystemSettingsForm(
@@ -1208,6 +1273,7 @@ def system_setup_view(request):
             user=request.user,
             mode='setup',
             setup_extra_step=project_step,
+            imported_file=pending_import.get('filename'),
         )
 
     setup_steps = setup_step_cards(strings)

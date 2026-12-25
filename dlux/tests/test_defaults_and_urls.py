@@ -1410,8 +1410,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         self.assertEqual(html.count('data-asset-picker '), 4)
         self.assertEqual(html.count('data-dlux-file-primary="library"'), 4)
         self.assertIn('data-settings-import-file="true"', html)
-        self.assertIn('data-settings-import-finish', html)
-        self.assertIn('Finish setup from imported config', html)
+        self.assertIn('data-settings-import-error', html)
         self.assertIn('id="id_settings_import_file"', html)
         self.assertIn('id="id_logo"', html)
         self.assertIn('id="id_favicon"', html)
@@ -1427,204 +1426,9 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
                 violations.append(str(template_path.relative_to(templates_root)))
         self.assertEqual(violations, [])
 
-    def test_setup_form_import_file_overrides_posted_setup_values_on_initial_import(self):
-        """On initial import (JS populated, flag not set), import overrides posted defaults."""
-        payload = {
-            'format': 'django-lux.system-settings',
-            'version': 1,
-            'settings': {
-                'system_names': {'en': 'Imported System', 'fr': 'Systeme Importe'},
-                'languages': {'fr': {'name': 'Francais', 'dir': 'ltr', 'flag': 'FR'}},
-                'default_language': 'fr',
-                'default_theme': 'dark',
-                'allowed_themes': ['dark'],
-                'allowed_fonts': ['cairo'],
-                'default_fonts': {'fr': 'cairo'},
-                'allow_user_font_override': False,
-                'translations_override': {'fr': {'app_dlux': 'Systeme'}},
-                'home_url': '/imported/',
-                'public_root': True,
-                'public_root_split_enabled': True,
-                'public_root_url': '/public-imported/',
-                'default_table_density': 'dense',
-                'sidebar_config': {'entries': [], 'density': 'dense', 'collapse_mode': 'hidden'},
-                'titlebar_config': {
-                    'show_title': False,
-                    'hide_on_public_unauthenticated_index': True,
-                    'title_align': 'center',
-                    'logo_treatment': 'halo',
-                    'logo_treatment_shape': 'square',
-                    'user_hub_style': 'titlebar_actions',
-                    'actions_order': ['auth', 'settings', 'home', 'missing'],
-                },
-            },
-        }
-        import_file = SimpleUploadedFile(
-            'dlux-system-settings.json',
-            json.dumps(payload).encode('utf-8'),
-            content_type='application/json',
-        )
-        form = SystemSettingsForm(
-            data={
-                'system_names': '{"en": "Posted"}',
-                'home_url': '/',
-                'default_language': 'en',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': '{}',
-                'translations_override': '{}',
-                'sidebar_config': '{"entries":[]}',
-            },
-            files={'settings_import_file': import_file},
-            instance=SystemSettings(is_configured=False),
-        )
-
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data['system_names']['en'], 'Imported System')
-        self.assertIn('fr', form.cleaned_data['languages'])
-        self.assertEqual(form.cleaned_data['default_language'], 'fr')
-        self.assertEqual(form.cleaned_data['default_theme'], 'dark')
-        self.assertEqual(form.cleaned_data['allowed_fonts'], ['cairo'])
-        self.assertEqual(form.cleaned_data['default_fonts'], {'fr': 'cairo'})
-        self.assertFalse(form.cleaned_data['allow_user_font_override'])
-        self.assertEqual(form.cleaned_data['home_url'], '/imported/')
-        self.assertTrue(form.cleaned_data['public_root_split_enabled'])
-        self.assertEqual(form.cleaned_data['public_root_url'], '/public-imported/')
-        self.assertEqual(form.cleaned_data['sidebar_config']['density'], 'dense')
-        self.assertFalse(form.cleaned_data['titlebar_config']['show_title'])
-        self.assertTrue(form.cleaned_data['titlebar_config']['hide_on_public_unauthenticated_index'])
-        self.assertEqual(form.cleaned_data['titlebar_config']['logo_treatment'], 'halo')
-        self.assertEqual(form.cleaned_data['titlebar_config']['logo_treatment_shape'], 'square')
-        self.assertEqual(form.cleaned_data['titlebar_config']['user_hub_style'], 'titlebar_actions')
-        imported_order = form.cleaned_data['titlebar_config']['actions_order']
-        self.assertEqual(
-            [key for key in imported_order if key in {'auth', 'settings', 'home'}],
-            ['auth', 'settings', 'home'],
-        )
-        self.assertNotIn('missing', form.cleaned_data['titlebar_config']['actions_order'])
-
-    def test_setup_form_import_restores_email_config_and_sidebar_enabled_flag(self):
-        payload = {
-            'format': 'django-lux.system-settings',
-            'version': 1,
-            'settings': {
-                'system_names': {'en': 'Imported System'},
-                'default_language': 'en',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': {'en': {'name': 'English', 'dir': 'ltr', 'flag': 'EN'}},
-                'translations_override': {},
-                'home_url': '/',
-                'email_config': {
-                    'transport': 'direct',
-                    'secret_storage': 'encrypted_db',
-                    'host': 'smtp.example.com',
-                    'port': 587,
-                    'use_tls': True,
-                    'username': 'mailer@example.com',
-                    'default_from_email': 'security@example.com',
-                    'password_configured': True,
-                },
-                'sidebar_config': {
-                    'enabled': False,
-                    'entries': [],
-                    'show_notification_badges': False,
-                    'density': 'dense',
-                },
-            },
-        }
-        import_file = SimpleUploadedFile(
-            'dlux-system-settings.json',
-            json.dumps(payload).encode('utf-8'),
-            content_type='application/json',
-        )
-        form = SystemSettingsForm(
-            data={
-                'system_names': '{"en": "Posted"}',
-                'home_url': '/',
-                'default_language': 'en',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': '{}',
-                'translations_override': '{}',
-                'sidebar_config': '{"entries":[]}',
-            },
-            files={'settings_import_file': import_file},
-            instance=SystemSettings(is_configured=False),
-        )
-
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data['email_config']['transport'], 'direct')
-        self.assertEqual(form.cleaned_data['email_config']['secret_storage'], 'encrypted_db')
-        self.assertEqual(form.cleaned_data['email_config']['host'], 'smtp.example.com')
-        self.assertFalse(form.cleaned_data['email_config']['password_configured'])
-        self.assertFalse(form.cleaned_data['sidebar_config']['enabled'])
-        self.assertTrue(form.cleaned_data['sidebar_enable_toolbar'])
-        self.assertFalse(form.cleaned_data['sidebar_show_notification_badges'])
 
 
 class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
-    def test_setup_form_import_restores_login_config_and_registration_mode(self):
-        payload = {
-            'format': 'django-lux.system-settings',
-            'version': 1,
-            'settings': {
-                'system_names': {'en': 'Imported System', 'ar': 'نظام'},
-                'default_language': 'ar',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': {
-                    'en': {'name': 'English', 'dir': 'ltr', 'flag': 'EN'},
-                    'ar': {'name': 'العربية', 'dir': 'rtl', 'flag': 'AR'},
-                },
-                'translations_override': {},
-                'home_url': '/',
-                'registration_activation_mode': 'verified_pending_approval',
-                'login_config': {
-                    'style': 'fullpage',
-                    'show_logo': False,
-                    'banner_color': '#123456',
-                    'logo_treatment': 'plate',
-                    'logo_treatment_shape': 'circle',
-                    'hero_message': {'en': 'Welcome', 'ar': 'مرحبا'},
-                },
-            },
-        }
-        import_file = SimpleUploadedFile(
-            'dlux-system-settings.json',
-            json.dumps(payload).encode('utf-8'),
-            content_type='application/json',
-        )
-        form = SystemSettingsForm(
-            data={
-                'system_names': '{"en": "Posted"}',
-                'home_url': '/',
-                'default_language': 'en',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': '{}',
-                'translations_override': '{}',
-                'sidebar_config': '{"entries":[]}',
-            },
-            files={'settings_import_file': import_file},
-            instance=SystemSettings(is_configured=False),
-        )
-
-        self.assertTrue(form.is_valid(), form.errors)
-        login_config = form.cleaned_data['login_config']
-        self.assertEqual(login_config['style'], 'fullpage')
-        self.assertFalse(login_config['show_logo'])
-        self.assertEqual(login_config['banner_color'], '#123456')
-        self.assertEqual(login_config['logo_treatment'], 'plate')
-        self.assertEqual(login_config['hero_message'].get('en'), 'Welcome')
-        self.assertEqual(form.cleaned_data['registration_activation_mode'], 'verified_pending_approval')
-        self.assertEqual(form.cleaned_data['default_language'], 'ar')
-
     def test_setup_import_normalizer_accepts_legacy_login_alias(self):
         imported = normalize_system_settings_import_payload({
             'system_names': {'en': 'Legacy System'},
@@ -1675,7 +1479,6 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
     def test_setup_form_processed_import_keeps_client_applied_login_language_and_registration(self):
         form = SystemSettingsForm(
             data={
-                'settings_import_processed': 'true',
                 'system_names': json.dumps({'en': 'Imported System', 'ar': 'نظام'}),
                 'home_url': '/',
                 'default_language': 'ar',
@@ -1722,7 +1525,6 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
     def test_setup_form_processed_import_requires_selected_encrypted_db_smtp_password(self):
         form = SystemSettingsForm(
             data={
-                'settings_import_processed': 'true',
                 'system_names': '{"en": "Imported System"}',
                 'home_url': '/',
                 'default_language': 'en',
@@ -1856,44 +1658,6 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             {'mode': 'route', 'url_name': 'archive:index'},
         )
         self.assertEqual(form.cleaned_data['navbar_config']['hierarchy']['nodes'][0]['labels']['en'], 'Areas')
-
-    def test_setup_form_import_does_not_override_when_processed_flag_set(self):
-        """When import is marked as processed, user edits are preserved and import is skipped."""
-        payload = {
-            'format': 'django-lux.system-settings',
-            'version': 1,
-            'settings': {
-                'system_names': {'en': 'Imported System'},
-                'default_language': 'fr',
-                'default_theme': 'dark',
-            },
-        }
-        import_file = SimpleUploadedFile(
-            'dlux-system-settings.json',
-            json.dumps(payload).encode('utf-8'),
-            content_type='application/json',
-        )
-        form = SystemSettingsForm(
-            data={
-                'system_names': '{"en": "User Edited"}',
-                'default_language': 'en',
-                'default_theme': 'light',
-                'allowed_themes': ['light'],
-                'default_table_density': 'balanced',
-                'languages': '{}',
-                'translations_override': '{}',
-                'sidebar_config': '{"entries":[]}',
-                'settings_import_processed': 'true',
-            },
-            files={'settings_import_file': import_file},
-            instance=SystemSettings(is_configured=False),
-        )
-
-        self.assertTrue(form.is_valid(), form.errors)
-        # User edits should be preserved, not overridden by import
-        self.assertEqual(form.cleaned_data['system_names']['en'], 'User Edited')
-        self.assertEqual(form.cleaned_data['default_language'], 'en')
-        self.assertEqual(form.cleaned_data['default_theme'], 'light')
 
     def test_crispy_setup_render_uses_custom_toggle_markup_for_choice_fields(self):
         form = SystemSettingsForm(
@@ -2832,8 +2596,10 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertNotIn('toolbarToggle.checked = false;', contents)
         self.assertIn('data-public-registration-dependent', contents)
         self.assertIn('function setImportedSetupFinishVisible(form, visible)', contents)
-        self.assertIn("t('system_setup_import_loaded'", contents)
-        self.assertIn("t('system_setup_import_needs_email_password'", contents)
+        # The server draws the wizard from the file; no list of settings lives in the browser.
+        self.assertIn('async function sendSetupImport(form, fields) {', contents)
+        self.assertNotIn('applyImported', contents)
+        self.assertIn("'system_setup_import_needs_email_password'", contents)
         # This line lived only inside syncSetupLanguagePickers, removed with it
         # 2026-08-13 as unreachable. The surviving is-active toggles are keyed
         # off their own data attributes and are asserted where they belong.
@@ -2841,9 +2607,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         # The theme picker's own change binding is asserted by
         # test_system_setup_js_keeps_last_allowed_theme_postable and exercised
         # end to end by tests-e2e/wizard_appearance.test.mjs.
-        self.assertIn("Object.prototype.hasOwnProperty.call(settings, 'registration_activation_mode')", contents)
         self.assertIn("function setupRequiresEmailPassword(form)", contents)
-        self.assertIn("setupRequiresEmailPassword(form) && !emailConfig.encrypted_password", contents)
         self.assertIn("getNamedFieldValue(form, 'email_config_secret_storage') !== 'encrypted_db'", contents)
         # The setup viewport is a plain flow box; it must NOT measure the titlebar
         # height into a CSS var (that measurement shoved the shell up behind the
@@ -2853,34 +2617,18 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("footer.appendChild(actions)", contents)
         self.assertNotIn("getBoundingClientRect().height", contents)
         self.assertNotIn("--dlux-setup-titlebar-offset", contents)
-        self.assertNotIn("emailConfig.password_configured === true", contents)
-        self.assertNotIn("const needsEncryptedDbPassword = emailConfig.secret_storage === 'encrypted_db'", contents)
         self.assertIn('window.__dluxPrepareWizardContainer = function (container) {', contents)
         self.assertIn('scan(document);', contents)
         self.assertLess(contents.index('restoreSetupFormState(root);'), contents.index('finalizeSetupFormStateRestore(root);'))
         self.assertNotIn('dlux-setup-language-switch-pending', contents)
         self.assertNotIn('function setupDefaultLanguageWillSwitch(language) {', contents)
-        self.assertIn("'allow_user_font_override'", contents)
-        self.assertIn('applyImportedFontSettings(form, settings);', contents)
         self.assertIn("hiddenInput.addEventListener('change', () => {", contents)
-        self.assertIn('function applyImportedSidebarSettings(form, sidebar) {', contents)
-        self.assertIn("builder.dispatchEvent(new CustomEvent('dlux:sidebar-config-imported'", contents)
-        self.assertIn("builder.addEventListener('dlux:sidebar-config-imported'", contents)
-        self.assertIn('const sidebarSource = settings.sidebar_config || settings.sidebar;', contents)
-        self.assertIn('const translationOverrides = settings.translations_override || settings.translations;', contents)
-        self.assertIn('const navbarSource = settings.navbar_config || settings.navbar;', contents)
-        self.assertIn('const titlebarSource = settings.titlebar_config || settings.titlebar;', contents)
-        self.assertIn("setNamedFieldValue(form, 'titlebar_user_hub_style', titlebar.user_hub_style === 'titlebar_actions' ? 'titlebar_actions' : 'dropdown');", contents)
-        self.assertIn("writeTitlebarActionsOrder(form, titlebar.actions_order || TITLEBAR_ACTIONS_DEFAULT_ORDER);", contents)
         self.assertIn('function normalizeTitlebarActionsOrder(value) {', contents)
         self.assertIn('function initTitlebarActionsOrderBuilder(form) {', contents)
-        self.assertIn("setNamedFieldValue(form, 'titlebar_logo_treatment', titlebar.logo_treatment || 'none');", contents)
-        self.assertIn("setNamedFieldValue(form, 'titlebar_logo_treatment_shape', titlebar.logo_treatment_shape || 'soft');", contents)
         self.assertIn("setNamedFieldReadonly(form, 'titlebar_logo_treatment_shape', !showPlateShape);", contents)
         self.assertIn("const showPlateShape = showLogo && logoTreatment === 'plate';", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_activation_mode', !enabled)", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_throttle_enabled', !enabled)", contents)
-        self.assertIn("'prevent_multiple_active_sessions'", contents)
         self.assertIn('initClientIpOptions', contents)
         self.assertIn('data-client-ip-mode-input', contents)
         self.assertIn("setNamedFieldDisabled(form, 'client_ip_trusted_proxy_hops', !showHops)", contents)

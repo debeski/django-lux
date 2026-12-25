@@ -229,26 +229,6 @@ class PreservedValueMixin:
             commit=commit,
         )
 
-    def _read_imported_settings(self):
-        uploaded = self.cleaned_data.get('settings_import_file')
-        if not uploaded:
-            return {}
-        from ...translations import get_strings
-        from ...utils.import_export import (
-            SYSTEM_SETTINGS_IMPORT_MAX_BYTES,
-            SettingsImportError,
-            read_system_settings_import,
-            settings_import_error_message,
-        )
-        try:
-            if hasattr(uploaded, 'seek'):
-                uploaded.seek(0)
-            _payload, normalized = read_system_settings_import(uploaded.read(SYSTEM_SETTINGS_IMPORT_MAX_BYTES + 1))
-            return normalized
-        except SettingsImportError as exc:
-            self.add_error('settings_import_file', settings_import_error_message(exc, get_strings()))
-            return {}
-
     def _apply_schema_group_initials(self, storage_field, source, *, hidden_field=True):
         group = get_setting_group(storage_field)
         normalized = group.normalizer(source)

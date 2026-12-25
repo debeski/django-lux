@@ -130,6 +130,11 @@ Export / Import / config.json bootstrap
   → apply_system_settings_import(instance, payload)                 (utils/import_export.py)
       → routes each field onto the instance (flat→group elif chains)
 
+A file chosen in the first setup
+  → system_setup_view keeps the normalized settings in the session  (views/options.py)
+  → apply_system_settings_import(instance, …, commit=False) on every draw and on the final save
+  → SystemSettingsForm(instance)       draws the wizard from that instance; nothing is copied in JavaScript
+
 Read (everywhere)
   → get_system_config()                merges defaults+DLUX_CONFIG+DB              (utils/config.py)
 ```
@@ -507,8 +512,8 @@ for the pattern that catches a whitelist drop.
 ### Catalogue preservation guard
 
 The form derives section ownership from the crispy layout's field names
-and named HTML controls. Every editable field must have an owner; transport
-fields for setup-file import are the only explicit exceptions in the catalogue
+and named HTML controls. Every editable field must have an owner; the file input
+for setup-file import is the only explicit exception in the catalogue
 regression. A builder that emits its transport input only in the active section
 declares that input in `forms/system_settings_groups/ownership.py`.
 

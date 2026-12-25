@@ -705,19 +705,3 @@ class TableStepTests(TestCase):
         self.assertEqual(obj.tables_config['columns'], columns)
         self.assertEqual(obj.default_table_density, 'dense')
 
-    def test_setup_file_import_retains_column_configuration(self):
-        import json
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        from dlux.forms import SystemSettingsForm
-        from dlux.tests.test_accent_edges import _form_data
-
-        columns = {'auth.user': {'hidden': ['email'], 'order': ['username']}}
-        upload = SimpleUploadedFile('settings.json', json.dumps({'tables_config': {'columns': columns}}).encode(), content_type='application/json')
-        form = SystemSettingsForm(
-            data=_form_data(), files={'settings_import_file': upload},
-            instance=SystemSettings.load(), user=self.user, mode='setup',
-        )
-        self.assertTrue(form.is_valid(), form.errors)
-        saved = form.save()
-        saved.refresh_from_db()
-        self.assertEqual(saved.tables_config['columns'], columns)
