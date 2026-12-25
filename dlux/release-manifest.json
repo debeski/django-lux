@@ -1,16 +1,15 @@
 {
   "schema_version": 2,
-  "version": "1.19.4",
+  "version": "1.20.0b1",
   "display": {
-    "summary": "Security fixes for old document files, two-factor sign-in, the password form and picture uploads. The backup codes warning reads as plain text.",
+    "summary": "Saving in a window no longer reloads the page behind it: only the list is drawn again, and you stay where you were. Scheduled, manual and update backups are counted apart, so updates no longer push out the scheduled ones.",
     "highlights": [
-      "Documents: a file left behind by a removed document, or by an earlier upload, no longer opens from its old address.",
-      "Two-factor sign-in: an authenticator app counts only after you confirm it with a code, and the setup shows a new key each time.",
-      "Change password: after five wrong current passwords the form asks you to wait 15 minutes or to sign in again.",
-      "Pictures: a profile picture or logo that would keep the server busy is refused. Phone photos with a second picture in them can become PDF pages.",
-      "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
+      "Lists: after a save in a window only the list behind it is drawn again. The page keeps its place, and open panels stay open.",
+      "Adding several entries in a row: the window stays open with the next empty form, and each new entry shows in the list behind it.",
+      "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the free disk space.",
+      "Backup settings: the interval and incremental backups are greyed out while scheduled backups are off, and the help texts give the allowed numbers."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0b1"
   },
   "requires": {
     "updater_schema": ">=1",

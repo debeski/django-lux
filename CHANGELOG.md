@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.20.0b1
 
 - **Modal Saves Without A Page Load**: a save in the dynamic modal closes it, or opens the next empty form with `save_add_more`, and only the page's DjangoLux tables of the saved model are drawn again (`tables/js/refresh.js`, `DluxTables.refresh()`, `data-dlux-table-model`). The answer of `DynamicModalManagerView` names the model in `saved_model`. The page still loads when it has no such table, when a script may be bound inside it, or when the save changed anything else on the page. `refresh_parent = 'page'` on a form and `Table.Meta.dlux_refresh_in_place = False` ask for that; `dlux:table-refreshed` follows each redraw.
 - **In-place Navigation Core (private, off)**: the mechanism that will switch DjangoLux's own pages without a page load. `dlux/inplace.py` decides which pages take part (none yet), `base/js/inplace.js` swaps the page parts with title, history, focus and scroll, and falls back to a full load whenever anything differs. `DluxDom.component()` in `base/js/lazy.js` starts a script with its markup and ends its timers and listeners with it. Nothing changes while `DLUX_INPLACE_NAVIGATION` is off, which is the default. No migration.
@@ -15,6 +15,7 @@ This file owns the release history for `django-lux`.
 - **Scheduled Backups Keep Their Own Chain**: a scheduled increment continues only a chain that a scheduled backup started, no longer a manual or update full backup (`open_chain_head(trigger=…)`).
 - **Backup Settings Say What They Need**: the interval and "Incremental scheduled backups" are greyed out while scheduled backups are off, and keep their values. The help texts of "New full backup every (days)" and "Increments per chain" give the allowed range, say that 0 is not accepted, and that whichever comes first starts a full backup. A layout greys a field by its switch with `_needs_switch()`.
 - **Editing A Person Writes Only The Edited Fields**: the user forms, the profile form and the preference reset save only the phone, scope, picture or preferences they change, on a locked row, so what another request writes to the same profile at that moment is kept.
+- **Runs With Composer 1.13.0**, unchanged. No migration and no change to the generated stack. Needs Django 5.2, Python 3.12 or later, Composer 1.11.0b1 or later and a project image with DjangoLux 1.17 or later; installs from the Updates card over 1.19 and rolls back to it.
 
 ## v1.19.4
 
