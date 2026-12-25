@@ -550,7 +550,7 @@
        })
        .catch(e => {
            console.error(e);
-           alert('Connection error');
+           alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
            input.disabled = false;
            delete input.dataset.saving;
        });
@@ -562,11 +562,11 @@
          const isLocked = currentTarget.dataset.locked === 'true';
 
          if (isLocked) {
-             alert('Cannot delete this item as it is linked.');
+             alert(window.dluxString('delete_error_related', 'Cannot delete record because it is linked to other items.'));
              return;
          }
 
-         if (!confirm(`Are you sure you want to delete "${subName}"?`)) return;
+         if (!confirm(window.dluxDeleteQuestion(subName))) return;
 
          // Find delete form or create one
          const container = currentTarget.closest('.d-flex');
@@ -605,14 +605,14 @@
                  return;
              }
              if (data.related) {
-                 alert((data.error || 'Cannot delete this item.') + '\n\n' + buildRelatedText(data.related));
+                 alert((data.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.')) + '\n\n' + buildRelatedText(data.related));
              } else {
-                 alert(data.error || 'Cannot delete this item.');
+                 alert(data.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.'));
              }
          })
          .catch(e => {
              console.error(e);
-             alert('Connection error');
+             alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
          });
     }
 
@@ -717,7 +717,7 @@
         })
         .catch(err => {
             console.error(err);
-            alert('Connection Error');
+            alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
             input.disabled = false;
              delete input.dataset.saving;
         });
@@ -786,7 +786,7 @@
 
         const data = e.detail.data;
         if (!data || !data.app || !data.model) return;
-        if (!confirm('Are you sure you want to delete: ' + (data.name || data.id) + '?')) return;
+        if (!confirm(window.dluxDeleteQuestion(data.name))) return;
 
         const url = buildAppUrl(data.app, data.model, 'delete', data.id);
         if (url) {

@@ -469,7 +469,7 @@ def _build_group_preset_row_actions(record):
                 "type": "event",
                 "event": "dlux:group:delete",
                 "textClass": "text-danger",
-                "data": {"url": reverse('delete_group', args=[record.pk])},
+                "data": {"url": reverse('delete_group', args=[record.pk]), "name": record.name},
             },
         ])
     else:
@@ -519,6 +519,6 @@ def _build_scope_row_actions(record):
             "type": "event",
             "event": "dlux:scope:delete",
             "textClass": "text-danger",
-            "data": {"url": reverse('delete_scope', args=[record.pk])},
+            "data": {"url": reverse('delete_scope', args=[record.pk]), "name": record.name},
         },
     ]
