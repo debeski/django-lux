@@ -166,6 +166,9 @@ test('ten round trips leave nothing behind', () => onPage(OPTIONS, async (page, 
   // The first trip loads each page's files.
   await follow(page, REPORTS);
   await follow(page, OPTIONS);
+  // Options fetches the settings editors once the browser is idle, which may be later.
+  await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('[data-dlux-assets-warm]'))
+    .flatMap((element) => element.dataset.dluxAssetsWarm.split(/\s+/)).map(window.DluxAssets.load)));
   const first = await running();
   for (let round = 0; round < 9; round += 1) {
     await follow(page, REPORTS);
