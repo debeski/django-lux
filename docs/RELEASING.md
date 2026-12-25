@@ -413,6 +413,11 @@ walks the published tags and returns the highest version whose manifest forbade 
 inline install (either schema); `validate_image_baseline()` refuses a manifest that
 declares a lower floor, or none at all when one is outstanding.
 
+A release may declare a higher floor than the computed one when it refuses settings
+that older images may hold: `>=1.17.0` keeps `dlux.W201`, an error, away from images
+generated with a script policy it rejects. Keep such a floor in every later manifest;
+`InlineFloorTests` in `test_updater.py` checks the shipped one.
+
 That replaced an authoring convention which had already failed in practice: v1.2.7
 shipped `image_rebuild`, and every release from v1.3.0 to v1.7.1 omitted the floor,
 so a box on a pre-1.2.7 image could be offered a later inline-safe release and skip
