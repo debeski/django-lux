@@ -52,7 +52,8 @@
                 <tr {{ row.attrs.as_html }}>
                     {% for column, cell in row.items %}
                     <td {{ column.attrs.td.as_html }}>
-                        {{ cell }}
+                        {{ cell }}{% if forloop.first and row.record.deleted_at %}
+                        <span class="badge bg-secondary dlux-row-deleted-badge" title="{{ DLUX_STRINGS.label_deleted_at }}: {{ row.record.deleted_at|date:'Y-m-d H:i' }}{% if row.record.deleted_by %} · {{ DLUX_STRINGS.label_deleted_by }}: {{ row.record.deleted_by }}{% endif %}">{{ DLUX_STRINGS.row_deleted|default:'Deleted' }}</span>{% endif %}
                     </td>
                     {% endfor %}
                 </tr>

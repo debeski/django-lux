@@ -755,6 +755,12 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     pointer-events: none;
 }
 
+.dlux-row-deleted-badge {
+    position: relative;
+    z-index: 1;
+    margin-inline-start: 0.4rem;
+}
+
 .dlux-table-shell .sticky-col {
     position: sticky;
     inset-inline-start: 0;
