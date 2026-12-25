@@ -14,6 +14,7 @@ This file owns the release history for `django-lux`.
 - **Backup Limit Per Kind**: "Maximum backups to keep" (`max_backups_to_keep`) counts scheduled, manual and update backups apart, each up to the limit, and a chain still as one. Backups made before updates and full backups made by hand no longer push out the scheduled history. A chain that holds more than one kind counts as scheduled when it has a scheduled member, else as manual. With a limit set, up to three times as many backups can stay, so check the free disk space. The policy line of Backup & Restore names the three kinds.
 - **Scheduled Backups Keep Their Own Chain**: a scheduled increment continues only a chain that a scheduled backup started, no longer a manual or update full backup (`open_chain_head(trigger=…)`).
 - **Backup Settings Say What They Need**: the interval and "Incremental scheduled backups" are greyed out while scheduled backups are off, and keep their values. The help texts of "New full backup every (days)" and "Increments per chain" give the allowed range, say that 0 is not accepted, and that whichever comes first starts a full backup. A layout greys a field by its switch with `_needs_switch()`.
+- **Editing A Person Writes Only The Edited Fields**: the user forms, the profile form and the preference reset save only the phone, scope, picture or preferences they change, on a locked row, so what another request writes to the same profile at that moment is kept.
 
 ## v1.19.4
 
