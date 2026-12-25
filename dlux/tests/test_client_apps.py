@@ -21,6 +21,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import get_resolver, include, path, reverse
@@ -198,6 +199,37 @@ def _shared_view(request):
     return JsonResponse({})
 
 
+@client_api
+def _naming_view(request):
+    """What a project's write code does with the account it is given."""
+    with transaction.atomic():
+        own = User.objects.select_for_update().get(pk=request.user.pk)
+        app = ClientApp.objects.create(name='Made by an app', redirect_uris=[RETURN], created_by=request.user)
+        app.created_by = request.user
+        app.save()
+        rows = ClientApp.objects.filter(created_by=request.user, created_by__in=[request.user]).update(token_days=7)
+    app.refresh_from_db()
+    return JsonResponse({'by': app.created_by.get_username(), 'same': app.created_by == request.user == own, 'rows': rows})
+
+
+@client_api
+def _body_view(request):
+    data = b''.join(iter(lambda: request.read(1024), b''))
+    return JsonResponse({'length': len(data), 'type': request.content_type, 'digest': hashlib.sha256(data).hexdigest()})
+
+
+@client_api
+def _part_view(request):
+    """A file sent in part, as a project's own file view answers."""
+    if request.headers.get('Range') == 'bytes=900-':
+        return HttpResponse('too far', status=416, headers={'Content-Range': 'bytes */10'})
+    if request.headers.get('If-None-Match') == '"a"':
+        return HttpResponse(status=304)
+    return HttpResponse(b'2345', status=206, content_type='application/pdf', headers={
+        'Content-Range': 'bytes 2-5/10', 'Accept-Ranges': 'bytes',
+        'X-Accel-Redirect': '/_dlux_send/a.pdf' if request.headers.get('X-Dlux-Send-From') else ''})
+
+
 async def _async_view(request):
     return JsonResponse({'user': request.user.get_username()})
 
@@ -215,6 +247,9 @@ urlpatterns = [
     path('t/shared-write/', client_api(_shared_view, access='write')),
     path('t/async/', client_api(_async_view)),
     path('t/search/', _search_view),
+    path('t/naming/', _naming_view),
+    path('t/body/', _body_view),
+    path('t/part/', _part_view),
     path('t/write/', _write_view),
     path('t/saving/', _saving_view),
     path('t/session/', _session_view),
@@ -928,6 +963,31 @@ class TokenRequestTests(ClientAppCase):
                 (entry.user, entry.details['via_app'], entry.details['via_app_sign_in']),
                 (self.user, 'Phone', token.key_prefix))
         self.assertIn('name', entries['UPDATE'].details)
+
+    def test_the_account_can_be_named_in_other_rows(self):
+        _, raw = self.sign_in()
+        self.assertEqual(self.call(raw, '/t/naming/', 'post').json(), {'by': 'sara', 'same': True, 'rows': 1})
+        self.assertEqual(ClientApp.objects.get(name='Made by an app').created_by, self.user)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('testpass123'))
+
+    def test_files_in_part_and_bodies_that_are_no_form(self):
+        _, raw = self.sign_in()
+        response = self.call(raw, '/t/part/', HTTP_RANGE='bytes=2-5', HTTP_X_DLUX_SEND_FROM='/app/media')
+        self.assertEqual((response.status_code, response.content), (206, b'2345'))
+        self.assertEqual((response['Content-Range'], response['X-Accel-Redirect']), ('bytes 2-5/10', '/_dlux_send/a.pdf'))
+        head = self.call(raw, '/t/part/', 'head')
+        self.assertEqual((head.status_code, head.content, head['Accept-Ranges']), (206, b'', 'bytes'))
+        self.assertEqual(self.call(raw, '/t/part/', HTTP_IF_NONE_MATCH='"a"').status_code, 304)
+        self.assertEqual(self.call(raw, '/t/part/', HTTP_RANGE='bytes=900-').status_code, 416)
+        body = bytes(range(256)) * 20
+        for method in ('put', 'patch', 'post'):
+            answer = self.call(raw, '/t/body/', method, data=body, content_type='application/octet-stream').json()
+            self.assertEqual(answer, {'length': 5120, 'type': 'application/octet-stream', 'digest': hashlib.sha256(body).hexdigest()})
+
+    def test_a_first_copy_of_many_requests_is_not_slowed(self):
+        _, raw = self.sign_in()
+        self.assertEqual({self.call(raw).status_code for _ in range(400)}, {200})
 
     def test_a_streamed_answer_names_the_app_too(self):
         token, raw = self.sign_in()
