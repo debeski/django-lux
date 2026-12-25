@@ -7,6 +7,7 @@ everything the file is built from, so the URL changes whenever the file does and
 the response can be cached for good.
 """
 
+from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_http_methods
 
@@ -29,6 +30,7 @@ def _served_languages(config):
     return {*languages, default_lang}
 
 
+@login_not_required
 @require_http_methods(["GET", "HEAD"])
 def strings_script(request, lang, version):
     """Anyone may fetch it: every page, the sign-in page included, already

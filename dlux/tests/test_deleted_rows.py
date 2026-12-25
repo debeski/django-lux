@@ -8,8 +8,10 @@ setup_test_environment()
 import django_tables2 as tables
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.template import engines
 from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from dlux.models import SystemSettings
 from dlux.tables import DluxTable
@@ -25,6 +27,12 @@ class DeletedRowsTests(TestCase):
         cls.gone.delete()
 
     def setUp(self):
+        self.show_soft_deleted(True)
+
+    def show_soft_deleted(self, on):
+        settings_obj = SystemSettings.load()
+        settings_obj.layout_config = {**(settings_obj.layout_config or {}), 'show_soft_deleted': on}
+        settings_obj.save()
         cache.clear()
 
     def rows(self, table_class, data=None, lang='en'):
@@ -52,6 +60,24 @@ class DeletedRowsTests(TestCase):
                 self.assertNotIn('row-deleted', kept)
                 self.assertNotIn('dlux-row-deleted-badge', kept_cells)
 
+    def test_who_may_not_see_deletions_gets_no_mark(self):
+        class Own(self.PaperTable):
+            class Meta(self.PaperTable.Meta):
+                row_attrs = {'class': 'mine'}
+
+        deferred = Paper.all_objects.only('title').order_by('title')
+        staff = get_user_model().objects.create_user('clerk', 'clerk@example.com', 'clerk-pass-1', is_staff=True)
+        for user, on in ((staff, True), (self.user, False)):
+            self.show_soft_deleted(on)
+            self.user = user
+            with self.subTest(user=user.username), CaptureQueriesContext(connection) as ran:
+                for attrs, cells in self.rows(Own, data=deferred):
+                    self.assertIn('mine', attrs)
+                    self.assertNotIn('row-deleted', attrs + cells)
+                    self.assertNotIn('eraser', cells)
+                self.assertFalse([q for q in ran if 'deleted_at' in q['sql'].split('FROM')[0] and 'WHERE' in q['sql'] and '"id" =' in q['sql']],
+                                 'no query of its own for a row')
+
     def test_a_class_of_the_projects_own_stays(self):
         class Own(self.PaperTable):
             class Meta(self.PaperTable.Meta):
@@ -77,10 +103,6 @@ class DeletedRowsTests(TestCase):
     def test_the_list_itself_shows_them_only_when_asked(self):
         from dlux import middleware
 
-        settings_obj = SystemSettings.load()
-        settings_obj.layout_config = {**(settings_obj.layout_config or {}), 'show_soft_deleted': True}
-        settings_obj.save()
-        cache.clear()
         middleware._thread_locals.user = self.user
         self.addCleanup(lambda: delattr(middleware._thread_locals, 'user') if hasattr(middleware._thread_locals, 'user') else None)
         rows = self.rows(self.PaperTable, data=Paper.objects.order_by('title'))

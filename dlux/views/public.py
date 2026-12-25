@@ -1,5 +1,6 @@
 """Views for anonymous pages built on ``dlux/public_base.html``."""
 
+from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_http_methods
 
@@ -10,6 +11,7 @@ from ..system.normalizers import normalize_allowed_fonts
 from ..utils import get_system_config
 
 
+@login_not_required
 @require_http_methods(["GET", "HEAD"])
 def font_stylesheet(request, slug):
     """One font System Settings allows, as a same-origin stylesheet.
@@ -36,6 +38,7 @@ def _stylesheet(css, is_current):
     return response
 
 
+@login_not_required
 @require_http_methods(["GET", "HEAD"])
 def joined_stylesheet(request, tokens, signed, version):
     """Some of DjangoLux's stylesheets as one file (``dlux/joined_styles.py``), for anyone, as in ``/static/``."""
@@ -46,6 +49,7 @@ def joined_stylesheet(request, tokens, signed, version):
     return _stylesheet(css, version == digest(css))
 
 
+@login_not_required
 @require_http_methods(["GET", "HEAD"])
 def page_stylesheet(request, version):
     """The registry stylesheet ``base.html`` links (``dlux/page_styles.py``).

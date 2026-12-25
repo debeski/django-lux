@@ -277,8 +277,8 @@ def _resolve_table_refresh_model(table_cls):
 
 
 def _with_deleted_class(own):
-    """A table's row ``class`` with ``row-deleted`` for a soft-deleted record. Superadmins see
-    those in every list while "Show soft-deleted entries" is on."""
+    """A table's row ``class`` with ``row-deleted`` for a soft-deleted record, for a viewer who
+    may see deletions (``soft_deleted_visible``)."""
     from django_tables2.utils import call_with_appropriate
 
     def row_class(record, table):
@@ -634,6 +634,7 @@ def _patch_table_init():
         # DluxTable — including project tables with an explicit Meta.fields that
         # never lists audit columns. Only added for models that actually have the
         # field and where it isn't already a declared column.
+        deletion_ok = False
         try:
             from django.utils import timezone as _tz  # noqa: F401 (import guard)
             from dlux.utils.authorization import audit_fields_visible, soft_deleted_visible
@@ -740,6 +741,7 @@ def _patch_table_init():
         # The footer owns every paging control, so a table without one must not
         # paginate: its later pages would have nothing left to reach them.
         self.dlux_show_footer = show_footer is not False
+        self.dlux_marks_deleted = deletion_ok
 
         if self.dlux_table_enabled:
             try:
@@ -790,7 +792,7 @@ def _patch_table_init():
             except Exception:
                 pass
 
-        if self.dlux_table_enabled:
+        if self.dlux_table_enabled and deletion_ok:
             self.row_attrs = dict(getattr(self, 'row_attrs', None) or {})
             self.row_attrs['class'] = _with_deleted_class(self.row_attrs.get('class', ''))
 

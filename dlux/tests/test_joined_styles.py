@@ -7,6 +7,7 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.templatetags.static import static
@@ -68,8 +69,6 @@ class JoinTests(SimpleTestCase):
 
     def test_it_is_off_while_developing(self):
         with self.settings(DEBUG=True):
-            from django.conf import settings
-
             del settings.DLUX_JOIN_STYLES
             self.assertFalse(joined_styles.is_enabled())
         with self.settings(DLUX_JOIN_STYLES=False):
@@ -126,6 +125,19 @@ class JoinedPageTests(TestCase):
             self.assertEqual(response['Content-Type'], 'text/css; charset=utf-8')
             self.assertEqual(response['Cache-Control'], 'public, max-age=31536000, immutable')
             self.assertNotIn('Set-Cookie', response)
+
+    def test_the_sign_in_page_keeps_its_files_where_everything_needs_a_login(self):
+        """Django's LoginRequiredMiddleware lets the page through; its files come from views of their own."""
+        self.configure()
+        _, html = self.files('login', True)
+        addresses = re.findall(r'(?:src|href)="(/sys/api/(?:styles|strings)/[^"]+)"', html)
+        self.assertGreaterEqual(len(addresses), 3)
+        with override_settings(MIDDLEWARE=[*settings.MIDDLEWARE, 'django.contrib.auth.middleware.LoginRequiredMiddleware']):
+            visitor = self.client_class()  # one that loads this middleware
+            self.assertEqual(visitor.get(reverse('password_reset')).status_code, 302)
+            for address in addresses:
+                with self.subTest(address=address):
+                    self.assertEqual(visitor.get(address).status_code, 200)
 
     def test_an_older_address_is_answered_but_not_kept(self):
         files = (next(iter(stylesheets())), 'ffffff')
