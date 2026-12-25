@@ -152,8 +152,11 @@ class FilesOfTheEarlierReleaseTests(SimpleTestCase):
 
     def test_a_test_run_does_not_look(self):
         """A project's STATIC_ROOT holds whatever was collected last."""
-        with mock.patch.object(static_storage, '_collected', {'yes': None, 'look_at': 0.0}):
-            self.assertTrue(self.url().endswith(f'?v={release_revision()}'))
+        for test_run, ending in ((True, ''), (False, '-early')):
+            with self.subTest(test_run=test_run), \
+                    mock.patch('dlux.utils.settings._is_test_process', lambda: test_run), \
+                    mock.patch.object(static_storage, '_collected', {'yes': None, 'look_at': 0.0}):
+                self.assertTrue(self.url().endswith(f'?v={release_revision()}{ending}'))
 
     def test_a_dry_run_leaves_no_mark(self):
         call_command('collectstatic', '--noinput', '--dry-run', verbosity=0)
