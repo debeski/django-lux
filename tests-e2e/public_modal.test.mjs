@@ -597,8 +597,11 @@ describe('public modal', { concurrency: 1 }, () => {
     await shown(page, 'contents');
     assert.equal(await framed(), false);
     await page.locator(`${DIALOG} a`, { hasText: 'Fees' }).first().click();
+    const before = await page.evaluate(() => window.__frames.length);
     await page.click('[data-dlux-public-modal-close]');
     await closed(page);
+    // The focus goes back at once, and once more when the browser has gone back.
+    await page.waitForFunction((count) => window.__frames.length >= count + 2, before);
     assert.deepEqual(await frames(), [false]);
     await card(page, 'contents').focus();
     await frames();
