@@ -407,7 +407,8 @@
             setProgressTitle(outcome);
             // The heading says how it ended.
             if (progressStatus) {
-                progressStatus.textContent = terminal ? (succeeded ? `${percent}%` : '') : `${label} · ${percent}%`;
+                progressStatus.textContent = terminal ? (succeeded ? `${percent}%` : '')
+                    : `\u2068${label}\u2069 · ${percent}%`;
             }
             // Only the run's own address sends it, to those who may start an update.
             const detail = run.report?.composer_detail;
@@ -415,7 +416,9 @@
                 failureText.textContent = String(detail);
                 failureDetail.hidden = false;
             }
-            if (typeof run.progress_log === 'string') renderProgressLog(run.progress_log);
+            if (typeof run.progress_log === 'string') {
+                renderProgressLog([run.progress_log, ...(run.stage_log || [])].filter(Boolean).join('\n'));
+            }
             modal.show();
         }
 
@@ -1037,13 +1040,13 @@
                 return;
             }
             if (doc?.kind === 'package' && doc.request_token === trackedRunToken) {
-                const lines = Array.isArray(doc.log) ? doc.log : [];
                 render(state, {
                     token: doc.request_token,
                     action: doc.mode === 'rollback' ? 'rollback' : 'apply',
                     status: 'applying',
                     stage: doc.status || 'finishing',
-                    progress_log: [shown.log, ...lines].filter(Boolean).join('\n'),
+                    progress_log: shown.log,
+                    stage_log: Array.isArray(doc.log) ? doc.log : [],
                     active: true,
                 });
                 return;
@@ -1115,8 +1118,7 @@
                 return;
             }
             render(state, run);
-            // The mirror adds Composer's steps to the log as it was before the first of them.
-            if (!run.stage) shown.log = run.progress_log || '';
+            shown.log = run.progress_log || ''; // The mirror has Composer's lines only.
             if (!TERMINAL.has(run.status)) {
                 schedulePoll();
                 return;
@@ -1264,6 +1266,7 @@
         function openReview(action) {
             if (!modal || !state) return;
             currentAction = action;
+            if (failureDetail) failureDetail.hidden = true; // Of an earlier run.
             const isRollback = action === 'rollback';
             const isImage = action === 'image';
             let title = root.dataset.labelUpdateTitle;

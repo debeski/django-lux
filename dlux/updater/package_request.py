@@ -21,7 +21,7 @@ import uuid
 from django.utils import timezone
 
 from . import UpdaterError, shared_files
-from .image_update import _state_dir, read_deploy_status
+from .image_update import STATUS_MAX_BYTES, _state_dir, read_deploy_status
 from .manifest import release_notes
 
 TRIGGER_FILENAME = "package-update-request.json"
@@ -175,10 +175,15 @@ def read_result(token, store=None):
     ``deploy-status.json``, without naming the request.
     """
     try:
-        found = shared_files.load_json(_state_dir(store) / RESULT_FILENAME)
+        found = shared_files.load_json(_state_dir(store) / RESULT_FILENAME, STATUS_MAX_BYTES)
     except (OSError, ValueError):
         return {}
-    return found if isinstance(found, dict) and _is_about(found, token) else {}
+    return {**found, "log": _log_lines(found)} if isinstance(found, dict) and _is_about(found, token) else {}
+
+
+def _log_lines(document):
+    lines = document.get("log")
+    return [str(line) for line in lines] if isinstance(lines, list) else []
 
 
 def composer_stage(token, store=None):
@@ -186,8 +191,7 @@ def composer_stage(token, store=None):
     status = read_deploy_status(store)
     if status.get("kind") != "package" or not _is_about(status, token):
         return "", []
-    lines = status.get("log")
-    return str(status.get("status") or ""), [str(line) for line in lines] if isinstance(lines, list) else []
+    return str(status.get("status") or ""), _log_lines(status)
 
 
 def composer_progress(store=None):

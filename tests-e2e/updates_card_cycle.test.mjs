@@ -303,7 +303,7 @@ describe('an update while the site restarts under the page', () => {
     ] }, WATCH);
     await until('Update completed');
     const seen = await page.evaluate(() => window.__seen);
-    assert.deepEqual(seen.map((text) => text.split(' · ')[0]),
+    assert.deepEqual(seen.map((text) => text.replace(/[\u2068\u2069]/g, '').split(' · ')[0]),
       ['Taking a backup', 'Handing over', 'Preparing', 'Restarting', 'Waiting for the site', 'Finishing', '100%']);
     const percents = seen.map((text) => Number(/(\d+)%/.exec(text)[1]));
     assert.deepEqual(percents, [...percents].sort((a, b) => a - b));
@@ -323,7 +323,7 @@ describe('an update while the site restarts under the page', () => {
       { site: { status: 'rolled_back', active: false, error, report: { composer_detail: 'worker logs:\nW201' } } },
     ] }, WATCH);
     await until('The update failed and was undone');
-    assert.ok((await page.evaluate(() => window.__seen)).some((text) => text.startsWith('Going back · ')));
+    assert.ok((await page.evaluate(() => window.__seen)).some((text) => text.startsWith('\u2068Going back\u2069 · ')));
     await page.waitForFunction(() => window.__calls['/u/state/'] >= 2);
     const end = await look();
     assert.deepEqual([end.status, end.error, end.detail], ['', error, 'worker logs:\nW201']);
@@ -332,6 +332,34 @@ describe('an update while the site restarts under the page', () => {
     assert.doesNotMatch(end.bar, /bg-success/);
     assert.deepEqual(end.toasts, [[error, 'error']]);
     assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('an update that could not be undone never reads as undone, and its log does not stay for the next dialog', async () => {
+    const error = 'web did not start. The previous release was restored but did not become healthy either.';
+    await open('/updater-running', SCRIPT, { state: UPDATER_STATE({ latest_version: '1.10.1', latest_compatible: true, last_checked_at: '2026-09-30T10:00:00Z' }), turns: [...START,
+      { site: { status: 'failed', active: false, error, report: { composer_detail: 'web logs:\nW201' } } },
+    ] }, WATCH);
+    await until('Update failed');
+    await page.waitForFunction(() => window.__calls['/u/state/'] >= 2);
+    assert.deepEqual([(await look()).error, (await look()).detail], [error, 'web logs:\nW201']);
+    await page.locator('[data-dlux-update-dismiss]').click();
+    await page.locator('[data-dlux-update-review]').click();
+    assert.equal((await look()).detail, '');
+    await closePage();
+  });
+
+  test('the first lines of the log stay while the site restarts', async () => {
+    await open('/updater-running', SCRIPT, { state: UPDATER_STATE(), turns: [
+      { site: { stage: 'staging', progress_log: 'Backed up.\nHanded over.', stage_log: ['Staging it'] } },
+      { file: mine({ status: 'restarting' }) }, { file: mine({ status: 'restarting' }) }, { file: mine({ status: 'restarting' }) },
+      { site: { stage: 'verifying_health', progress_log: 'Backed up.\nHanded over.', stage_log: ['Staging it', 'Restarting it', 'Waiting'] } },
+      { site: { status: 'completed', active: false } },
+    ] }, WATCH);
+    const log = () => page.locator('[data-dlux-update-progress-log]').evaluate((el) => Array.from(el.children, (row) => row.textContent));
+    await page.waitForFunction(() => /Restarting/.test(document.querySelector('[data-dlux-update-progress-status]').textContent));
+    assert.deepEqual(await log(), ['Backed up.', 'Handed over.', 'Staging it', 'Restarting it']);
+    await until('Update completed');
     await closePage();
   });
 

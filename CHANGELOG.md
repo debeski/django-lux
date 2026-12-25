@@ -9,7 +9,8 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **An Update Shows Every Step**: the progress of a DjangoLux update names what is happening (the backup, the download, preparing, switching, restarting, waiting for the site, going back) and never goes back. The bar jumped between 52% and 58% because the page fell back to the finished backup whenever the site did not answer. Each step needs Composer 1.13.1; with an older one the card stays at one step until the end (`package_request.composer_stage()`, `serialize_run()["stage"]`).
-- **A Failed Update Says So, And Why**: an update that failed and was undone by itself read "completed" in green. The card now says that the earlier version is running, names the reason Composer gives, and has the services' last log lines behind **What the services reported**, for those who may start an update (`package_request.read_result()`, `report["composer_detail"]`).
+- **A Failed Update Says So, And Why**: an update that failed and was undone by itself read "completed" in green. The card now says that the earlier version is running, names the reason Composer gives, and has the services' last log lines behind **What the services reported**, for those who may start an update (`package_request.read_result()`, `report["composer_detail"]`). An update that could not be undone either (Composer's exit 3) is shown as failed, never as undone.
+- **The Public Update Files Hold Less**: `deploy-status.json` and `deploy-log.txt`, which the proxy serves to anyone during an update, get one line on a failure, without addresses and without what a database error quotes. An older Composer's message brought the services' log lines there.
 
 ## v1.20.0b1
 

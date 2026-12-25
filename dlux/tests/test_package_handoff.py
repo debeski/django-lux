@@ -270,8 +270,11 @@ class HandoffTests(TestCase):
             self._composer_status(step)
             shown = serialize_run(run, include_log=True)
             self.assertEqual(shown["stage"], "restarting")
-            self.assertTrue(shown["progress_log"].endswith("Staging it\nRestarting it"))
-            self.assertNotIn("Staging it", run.progress_log)
+            self.assertEqual(shown["stage_log"], ["Staging it", "Restarting it"])
+            self.assertEqual(shown["progress_log"], run.progress_log)
+            self.assertNotIn("stage_log", serialize_run(run))
+            self._composer_status({**step, "log": {"odd": 1}})
+            self.assertEqual(serialize_run(run, include_log=True)["stage_log"], [])
             self._composer_status({**step, "request_token": "another"})
             self.assertEqual(serialize_run(run)["stage"], "")
             run.is_active = False
@@ -487,6 +490,86 @@ class HandoffCompletionTests(TestCase):
         self.assertNotIn("worker logs:", finished.progress_log, "the log is mirrored to a file anyone can read")
         self.assertIn("composer_detail", serialize_run(finished, include_log=True)["report"])
         self.assertNotIn("composer_detail", serialize_run(finished)["report"])
+
+    def _result(self, run, **over):
+        path = package_request.ack_path(self.store).with_name(package_request.RESULT_FILENAME)
+        path.write_text(json.dumps({"kind": "package", "request_token": run.token, "ok": False, **over}), encoding="utf-8")
+
+    def test_an_update_that_could_not_be_undone_is_a_failure(self):
+        """Exit 3: the earlier release is active, but the site does not run on it either."""
+        Run, _State = self._models()
+        for source in ("result", "status"):
+            with self.subTest(source):
+                run = self._applying_run()
+                self._ack(run.token, 3)
+                outcome = {"rolled_back": True, "critical": True, "message": "It did not become healthy either."}
+                if source == "result":
+                    self._result(run, **outcome)
+                else:
+                    self._result(run, request_token="another")
+                    self._composer_status({"kind": "package", **outcome})
+                finished = self._tick()
+                finished.refresh_from_db()
+                self.assertEqual((finished.status, finished.error), (Run.STATUS_FAILED, "It did not become healthy either."))
+
+    def test_the_steps_are_logged_once_however_long_the_check_takes(self):
+        run = self._applying_run()
+        self._ack(run.token, 0)
+        self._result(run, ok=True, message="It is active.", log=["Staging it", "Restarting it", "It is active."])
+        from dlux.updater.service import UpdateService
+
+        with patch.object(UpdateService, "_verify_handoff", side_effect=[None, None, ""]):
+            self.assertIsNone(self._tick())
+            self.assertIsNone(self._tick())
+            finished = self._tick()
+        finished.refresh_from_db()
+        lines = finished.progress_log.splitlines()
+        self.assertEqual([lines.count(line) for line in ("Staging it", "Restarting it", "It is active.")], [1, 1, 1])
+
+    def test_an_odd_or_a_large_result_cannot_hold_the_worker(self):
+        Run, _State = self._models()
+        for log in ({"a": 1}, 7, "text", None):
+            run = self._applying_run()
+            self._ack(run.token, 1)
+            self._result(run, message="No.", log=log, detail="خطأ في الخدمة " * 2000)
+            finished = self._tick()
+            finished.refresh_from_db()
+            self.assertEqual((finished.status, finished.error), (Run.STATUS_FAILED, "No."))
+            self.assertIn("خطأ", finished.report["composer_detail"])
+
+    def test_an_older_composers_logs_stay_out_of_the_public_files(self):
+        """Before 1.13.1 its message held the services' last lines."""
+        from dlux.updater.image_update import log_path, status_path
+
+        Run, _State = self._models()
+        run = self._applying_run()
+        self._ack(run.token, 1)
+        self._composer_status({"kind": "package", "rolled_back": True, "message": (
+            "Containers failed to become healthy: web (failed)\n\nweb logs:\nTraceback\nhost db.internal refused\n\n"
+            "Next steps:\n- read more Rolled back to 1.19.4.")})
+        finished = self._tick()
+        finished.refresh_from_db()
+        self.assertEqual((finished.status, finished.error), (
+            Run.STATUS_ROLLED_BACK, "Containers failed to become healthy: web (failed). Rolled back to 1.19.4."))
+        self.assertIn("db.internal", finished.report["composer_detail"])
+        for path in (status_path(self.store), log_path(self.store)):
+            self.assertNotIn("db.internal", path.read_text(encoding="utf-8") if path.exists() else "")
+
+    def test_the_public_files_name_no_address_and_no_value(self):
+        from dlux.updater.image_update import log_path, status_path
+
+        run = self._applying_run()
+        self._ack(run.token, 1)
+        said = 'worker did not start: django.db.utils.OperationalError: server at "172.20.0.2" refused user "shop_admin"'
+        self._result(run, message=said, log=["Staging it", said])
+        finished = self._tick()
+        finished.refresh_from_db()
+        self.assertEqual(finished.error, said)
+        for path in (status_path(self.store), log_path(self.store)):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("OperationalError", text)
+            self.assertNotIn("172.20.0.2", text)
+            self.assertNotIn("shop_admin", text)
 
     def test_needs_a_human_is_carried_through(self):
         """Composer's exit 3: the rollback was not healthy either."""

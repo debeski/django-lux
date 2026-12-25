@@ -454,7 +454,7 @@ versions the Options card reports, and finishes the run:
 | exit 0, and the check below passes | completed |
 | exit 0, and the check below fails | failed, naming what is active and what runs |
 | rolled back (from Composer's own result) | rolled back, with Composer's message |
-| exit 3 | failed: the rollback was not healthy either, and the deployment needs an operator |
+| exit 3, whatever the result says | failed: the rollback was not healthy either, and the deployment needs an operator |
 | any other exit | failed, with Composer's message or the exit code |
 
 Composer's result is `state/package-update-result.json`: it names the run's token,
@@ -464,7 +464,12 @@ the run's log and keeps the detail in the run's `report` (`composer_detail`), wh
 only the run's own address sends, to those who may start an update. The card says
 that a failed update was undone, with the reason, and offers the detail to open.
 
-A Composer before 1.13.1 leaves only its `message` in `deploy-status.json`.
+Whatever the worker writes to the two files the proxy serves (`deploy-status.json`,
+`deploy-log.txt`) goes through `_public_text()`: no addresses, and nothing a database
+error quotes.
+
+A Composer before 1.13.1 leaves only its `message` in `deploy-status.json`. When that
+has several lines, the first is the reason and the rest goes to `composer_detail`.
 When Composer fails before that result exists (staging, the attestation check, the
 hand-over to the executor), it marks the run's own record `failed` with the reason
 under `error`; DjangoLux reads that reason when the record names the run's token

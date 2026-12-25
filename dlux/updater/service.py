@@ -807,6 +807,38 @@ ROLLBACK_SCHEMA_WARNING = (
 )
 
 
+#: In a database's own words, quoted parts are names, addresses and values of rows.
+_DATABASE_ERROR_RE = re.compile(r"\bdjango\.db\.|\bpsycopg|\b(?:Operational|Programming|Integrity|Data)Error\b")
+_QUOTED_RE = re.compile(r"\"[^\"]*\"|'[^']*'|(?<=\)=)\([^)]*\)")
+_ADDRESS_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+
+
+def _public_text(text):
+    """``text`` for the files the proxy serves to anyone: no addresses, nothing a database error quotes.
+
+    The same rule as Composer's ``failure_hints.public_line``, which writes these files too.
+    """
+    lines = []
+    for line in str(text or "").splitlines():
+        line = _ADDRESS_RE.sub("[address]", line)
+        lines.append(_QUOTED_RE.sub("[…]", line) if _DATABASE_ERROR_RE.search(line) else line)
+    return "\n".join(lines)
+
+
+def _one_line(message):
+    """``(the message in one line, the whole of it when it had more)``.
+
+    A Composer before 1.13.1 puts the services' logs into the message.
+    """
+    text = str(message or "").strip()
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return text, ""
+    ending = re.search(r"Rolled back to .+\.$", lines[-1])
+    first = lines[0].rstrip(".:")
+    return f"{first}. {ending.group(0)}" if ending else f"{first}.", text
+
+
 def _declares_rollback_compatible(manifest):
     """``True``/``False`` as the manifest declares it, ``None`` when it does not say."""
     if not isinstance(manifest, dict):
@@ -1064,14 +1096,16 @@ def serialize_run(run, *, include_log=False):
         "started_at": run.started_at.isoformat() if run.started_at else None,
         "completed_at": run.completed_at.isoformat() if run.completed_at else None,
     }
-    # While Composer works, its own steps say more than "applying".
-    lines = []
+    if include_log:
+        result["progress_log"] = run.progress_log
+    # While Composer works, its own steps say more than "applying". Its log comes apart,
+    # so the page can put what it reads from the volume in its place.
     if run.is_active and run.status == run.STATUS_APPLYING:
         from .package_request import composer_stage
 
         result["stage"], lines = composer_stage(run.token)
-    if include_log:
-        result["progress_log"] = "\n".join([run.progress_log, *lines]).strip()
+        if include_log:
+            result["stage_log"] = lines
     return result
 
 
@@ -2024,9 +2058,9 @@ class UpdateService:
                 kind="inline",
                 run_token=run.token,
                 action=run.action,
-                error=str(run.error or "")[:1000],
+                error=_public_text(run.error)[:1000],
             )
-            write_deploy_log(self.store, run.progress_log)
+            write_deploy_log(self.store, _public_text(run.progress_log))
         except Exception:
             logger.warning("Failed to mirror inline update progress to the shared volume.", exc_info=True)
 
@@ -2514,20 +2548,22 @@ class UpdateService:
             logger.warning("Could not reconcile state after Composer's update.", exc_info=True)
 
         detail = package_request.read_result(run.token, self.store)
-        for line in (detail.get("log") or [])[:-1]:  # Its last line is the message, added below.
-            run.append_log(line)
+        steps = detail.get("log", [])[:-1]  # Its last line is the message, added below.
         detail = detail or package_request.composer_progress(self.store) or {}
-        message = str(detail.get("message") or "").strip()
+        message, whole = _one_line(detail.get("message"))
+        whole = str(detail.get("detail") or "") or whole
         report = {**(run.report or {}), "composer_exit_code": exit_code}
-        if exit_code and detail.get("detail"):
+        if exit_code and whole:
             # Shown to administrators on the card. It stays out of the run's log, which
             # is mirrored to a file anyone can read while web is down.
-            report["composer_detail"] = _sanitize(detail["detail"], limit=16000)
+            report["composer_detail"] = _sanitize(whole, limit=16000)
 
         if exit_code == 0:
             verdict = self._verify_handoff(run, report)
             if verdict is None:
                 return None
+            for line in steps:
+                run.append_log(line)
             # Whatever Composer did, the active release is not the one whose
             # static files are in the volume.
             report["static_collected"] = self._collect_static_after_handoff(run)
@@ -2543,6 +2579,8 @@ class UpdateService:
 
         # Composer failed or rolled back: whatever is active now still needs its
         # own static files.
+        for line in steps:
+            run.append_log(line)
         report["static_collected"] = self._collect_static_after_handoff(run)
         message = message or package_request.composer_failure(run.token, self.store)
 
@@ -2560,7 +2598,8 @@ class UpdateService:
                 code=exit_code,
             )
 
-        if detail.get("rolled_back"):
+        # With exit 3 the earlier release is active but does not run: nothing was undone.
+        if detail.get("rolled_back") and exit_code != 3 and not detail.get("critical"):
             run.append_log(message)
             self._complete(
                 run, status=Run.STATUS_ROLLED_BACK, report=report, error=message,
