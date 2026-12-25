@@ -75,7 +75,7 @@ test('status text and badges are readable on a card in every theme', async () =>
   const { page, ctx } = await loggedInPage(browser);
   try {
     await assertReadable(page, '/accounts/profile/', () => page.evaluate(async ({ states, tiles, sheets }) => {
-      const base = document.querySelector('link[href*="/dlux/base/css/main.css"]').href.split('base/css/')[0];
+      const base = document.querySelector('script[src*="/dlux/base/js/lazy.js"]').src.split('base/js/')[0];
       const first = document.querySelector('link[rel="stylesheet"]');
       await Promise.all(sheets.map((sheet) => new Promise((resolve, reject) => {
         const link = document.createElement('link');
