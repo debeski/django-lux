@@ -1,12 +1,12 @@
 """System check for a project's Content Security Policy.
 
-Generated projects send a nonce-based ``script-src``. Projects generated before
-keep whatever their settings say, so ``dlux.W201`` names a policy that still lets
-scripts run without a nonce.
+Generated projects send a nonce-based ``script-src``. An older project keeps
+whatever its settings say, so ``dlux.W201`` stops a policy that still lets scripts
+run without a nonce. The id keeps its W: projects silence it by that name.
 """
 
 from django.conf import settings
-from django.core.checks import Tags, Warning, register
+from django.core.checks import Error, Tags, register
 
 WEAK_SCRIPT_SOURCES = ("'unsafe-inline'", "'unsafe-eval'")
 
@@ -15,8 +15,8 @@ HINT = (
     "(from csp.constants import NONCE, SELF). DjangoLux needs neither source. Give "
     'the project\'s own inline <script> tags nonce="{{ request.csp_nonce }}" or move '
     "them to static files, and replace inline on...= handlers and javascript: links "
-    "first. See docs/security-dsrp-1.md, Content Security Policy. This warning "
-    "becomes an error in DjangoLux 1.20.0."
+    "first. See docs/security-dsrp-1.md, Content Security Policy. A project that "
+    'cannot do that yet can start with SILENCED_SYSTEM_CHECKS = ["dlux.W201"].'
 )
 
 
@@ -53,7 +53,7 @@ def check_script_src_nonce_only(app_configs=None, **kwargs):
     if not weak:
         return []
     return [
-        Warning(
+        Error(
             f"{setting} allows {', '.join(weak)}, so injected script can run.",
             hint=HINT,
             id="dlux.W201",
