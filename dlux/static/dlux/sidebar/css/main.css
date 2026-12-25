@@ -326,13 +326,13 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar .list-group-item.active {
-    color: var(--sidebar-active-color) !important;
+    color: var(--sidebar-active-ink, var(--sidebar-active-color)) !important;
     font-weight: 700 !important;
 }
 
 .sidebar .sidebar-root-item.active {
-    background:
-        linear-gradient(90deg, var(--sidebar-root-active-bg) 0, rgba(var(--primal-rgb, 35, 99, 195), 0.04) 38%, transparent 100%) !important;
+    background: var(--sidebar-active-fill,
+        linear-gradient(90deg, var(--sidebar-root-active-bg) 0, rgba(var(--primal-rgb, 35, 99, 195), 0.04) 38%, transparent 100%)) !important;
 }
 
 .sidebar .sidebar-root-item.active::after {
@@ -351,8 +351,8 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar .sidebar-group-item.active {
-    background:
-        linear-gradient(90deg, var(--sidebar-root-active-bg) 0, rgba(var(--primal-rgb, 35, 99, 195), 0.04) 38%, transparent 100%) !important;
+    background: var(--sidebar-active-fill,
+        linear-gradient(90deg, var(--sidebar-root-active-bg) 0, rgba(var(--primal-rgb, 35, 99, 195), 0.04) 38%, transparent 100%)) !important;
 }
 
 .sidebar .sidebar-group-item.active::after {

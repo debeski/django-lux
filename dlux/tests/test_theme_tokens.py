@@ -334,7 +334,7 @@ class OnAccentTokenContrastTests(SimpleTestCase):
     def test_staff_primary_button_text_uses_the_on_accent_token(self):
         css = (STATIC / 'dlux' / 'base' / 'css' / 'buttons.css').read_text(encoding='utf-8')
         block = re.search(r'\n\.btn-primary\s*\{(.*?)\}', css, re.S).group(1)
-        self.assertIn('color: var(--on-primal', block)
+        self.assertIn('color: var(--dlux-btn-primary-ink, var(--on-primal', block)
         self.assertNotIn('color: #fff', block)
 
 
