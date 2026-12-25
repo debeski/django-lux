@@ -188,10 +188,15 @@ class ProfileSessionQueriesTests(TestCase):
             def load(self):
                 return {}
 
+        class Refusing(SessionStore):
+            def _get_session_from_db(self):
+                return None
+
         from dlux.views import profile
 
-        with mock.patch.object(profile, 'import_module', return_value=types.SimpleNamespace(SessionStore=Strict)):
-            self.assertFalse(profile._sessions_live_in_table())
+        for own in (Strict, Refusing):
+            with mock.patch.object(profile, 'import_module', return_value=types.SimpleNamespace(SessionStore=own)):
+                self.assertFalse(profile._sessions_live_in_table())
         with mock.patch.object(profile, 'import_module', return_value=types.SimpleNamespace(SessionStore=SessionStore)):
             self.assertTrue(profile._sessions_live_in_table())
 

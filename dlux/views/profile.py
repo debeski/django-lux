@@ -133,6 +133,7 @@ def _sessions_live_in_table():
         return (
             issubclass(store, DatabaseStore)
             and store.load in (DatabaseStore.load, CachedDatabaseStore.load)
+            and store._get_session_from_db is DatabaseStore._get_session_from_db
             and store.get_model_class() is Session
         )
     except Exception:
