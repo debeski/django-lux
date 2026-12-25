@@ -431,12 +431,30 @@ class WhoMakesOneTests(LinkCodeCase):
         self.assertIn(self.page, self.client.get(reverse('user_profile')).content.decode())
         self.assertEqual(self.client.get(self.page, secure=True).status_code, 200)
 
-    def test_only_over_https(self):
-        for method in (self.client.get, self.client.post):
-            self.assertContains(method(self.page), get_strings()['link_device_insecure'])
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_without_https_the_picture_holds_only_the_address(self):
+        for host in ('192.0.2.20', '192.0.2.20:8080', 'shop.example'):
+            for method in (self.client.get, self.client.post):
+                with self.subTest(host, method=method.__name__), \
+                        patch('dlux.views.client_apps.qr_picture', return_value='UE5H') as picture:
+                    response = method(self.page, headers={'Host': host})
+                    self.assertContains(response, get_strings()['link_device_address_title'])
+                    self.assertContains(response, f'enter http://{host} there')
+                    self.assertNotContains(response, get_strings()['link_device_show'])
+                    picture.assert_called_once_with(f"http://{host}{reverse('client_link')}")
         self.assertFalse(ClientGrant.objects.exists())
         with override_settings(DEBUG=True):
             self.assertContains(self.client.get(self.page), get_strings()['link_device_show'])
+
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_an_address_of_this_computer_is_no_use_to_a_phone(self):
+        for host in ('localhost', 'localhost:8000', 'crm.localhost', '127.0.0.1:81', '[::1]:81'):
+            for secure in (False, True):
+                with self.subTest(host, secure=secure):
+                    response = self.client.post(self.page, {'decision': 'show'}, headers={'Host': host}, secure=secure)
+                    self.assertContains(response, f"Only this computer can open {'https' if secure else 'http'}://{host}.")
+                    self.assertNotContains(response, 'data:image/png')
+        self.assertFalse(ClientGrant.objects.exists())
 
     def test_who_is_not_signed_in(self):
         self.assertIn(reverse('login'), Client().get(self.page).headers['Location'])

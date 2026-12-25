@@ -75,6 +75,14 @@ def free_name(user, app, wanted, *, besides=None):
     return name
 
 
+def person_id(user):
+    """What an app knows the account by: it outlives another name and a restore.
+
+    Not the key alone. After a restore the next account can get the key of one that was made since the backup.
+    """
+    return digest(f'{user.pk}:{int(user.date_joined.timestamp())}')[:32]
+
+
 def sign_in(app, user, details):
     """``user`` signs in to ``app`` on a device: ``(LinkedDevice, raw token)``. The raw token is shown once.
 

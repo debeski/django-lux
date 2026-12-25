@@ -25,7 +25,7 @@ from ..auth.account_notices import strings_for, tell_account
 from ..auth.app_abilities import in_words
 from ..auth.app_requests import refusal, site_address
 from ..auth.password_reset import reset_email_system_name
-from ..auth.return_addresses import return_url
+from ..auth.return_addresses import on_this_computer, return_url
 from ..client_api import abilities, client_api, known
 from ..forms.connections import ConnectedAccountForm
 from ..translations import get_current_language_code, get_strings
@@ -183,6 +183,19 @@ def _code_page(request, state, *, http_status=200, **values):
     return _no_store(render(request, 'registration/link_device.html', context, status=http_status))
 
 
+def _address_page(request):
+    """No code: over plain http everybody on the network could read what the app sends for it.
+
+    The picture holds the site's address only, and the app goes on in the phone's browser.
+    """
+    s, address = get_strings(), site_address(request)
+    if on_this_computer(request.get_host()):
+        return _code_page(request, 'elsewhere', about=s.get('link_device_elsewhere').format(address=address))
+    return _code_page(
+        request, 'address', picture=qr_picture(request.build_absolute_uri(reverse('client_link'))),
+        about=s.get('link_device_address_body').format(address=address))
+
+
 @login_required
 @xframe_options_deny
 @never_cache
@@ -194,8 +207,8 @@ def link_device_view(request):
     if not may_link_device(request.user):
         raise PermissionDenied
     here = reverse('link_device')
-    if not (request.is_secure() or settings.DEBUG):
-        return _code_page(request, 'insecure')
+    if not settings.DEBUG and (not request.is_secure() or on_this_computer(request.get_host())):
+        return _address_page(request)
     form, elsewhere = None, False
     if not identity_check.recently_confirmed(request, LINK_CODE_KEY):
         form, elsewhere = _identity_question(request, 'show')
@@ -337,6 +350,7 @@ def client_account_view(request):
         device.refresh_from_db(fields=['expires_at'])
     return JsonResponse({
         'link_id': str(device.link_id) if device else None,
+        'user_id': linked_devices.person_id(user),
         'username': user.get_username(),
         'full_name': user.get_full_name(),
         'language': get_current_language_code(request),

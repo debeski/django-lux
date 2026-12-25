@@ -152,6 +152,16 @@ for (const [lang, width, theme] of [['en', 1280, 'light'], ['ar', 1280, 'dark'],
       await page.click('button[value="allow"]');
       await page.waitForSelector('.dlux-public-auth-status__icon .bi-check-lg');
       await fits('done');
+      // A site without https: only its address, or nothing if a phone could not open that.
+      await page.goto(`${BASE}/e2e/link-address/192.0.2.20:8080/`);
+      await page.waitForSelector('.dlux-qr');
+      await fits('address');
+      assert.match(await page.innerText('.dlux-public-auth-form'), /http:\/\/192\.0\.2\.20:8080/);
+      assert.equal((await (await fetch(`${BASE}/e2e/link-code/`)).json()).text, 'http://192.0.2.20:8080/accounts/apps/link/');
+      await page.goto(`${BASE}/e2e/link-address/localhost:8080/`);
+      await page.waitForSelector('.bi-pc-display');
+      assert.equal(await page.locator('.dlux-qr').count(), 0);
+      await fits('elsewhere');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   });

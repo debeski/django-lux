@@ -15,7 +15,11 @@ of an app works with every site it is linked to.
 - **A return address** that follows from it. Exactly these are allowed:
   - `com.example.cloud:/signin`, the app's own scheme;
   - `http://127.0.0.1:<port>/signin` or `http://[::1]:<port>/signin`, any port, for a
-    program on the same computer.
+    program on the same computer. Answer that request with a short page that says the
+    person can close it and go back to the app.
+
+  The builds for several systems can share one app ID, and with it one entry in Links.
+  Take another ID for an app that should be given other abilities.
 - **A device ID**: 8 to 64 printable characters without spaces, made at random at the
   first start and kept on that device. With the same one, signing in again continues the
   same linked device. Without one, every sign-in is a new device.
@@ -39,9 +43,17 @@ of an app works with every site it is linked to.
  "dlux_root": "https://shop.example/staff/"}
 ```
 
-`issuer` must be the address the document was read from; if it is not, stop. Remember it
-with the sign-in. The addresses below are relative to `dlux_root`, because a project may
-mount DjangoLux anywhere. The document is public: it answers with and without a token.
+- For an address typed without `https://` or `http://`, try `https`. If only `http`
+  answers, say that others on the same network can read along, and go on when the person
+  agrees. [Such a site](client-apps.md#a-site-without-https) is supported, and phone
+  systems allow plain `http` only when the app's own settings do.
+- For this one request follow a redirect, from `www.shop.example` to `shop.example` for
+  example, but never from `https` to `http`. Follow none with a POST or a token.
+- `issuer` must be the address that answered in the end; if it is not, stop. Show it to
+  the person and remember it with the sign-in.
+
+The addresses below are relative to `dlux_root`, because a project may mount DjangoLux
+anywhere. The document is public: it answers with and without a token.
 
 ## 2. Sign In
 
@@ -82,7 +94,8 @@ https://shop.example/staff/accounts/apps/link/#link=…
 ```
 
 1. Read the part behind `#` as form fields and ignore the ones you do not know. From the
-   rest take only the scheme, name and port, and do step 1 with it.
+   rest take only the scheme, name and port, and do step 1 with it. A code without `link`
+   holds the address and no more: go on in the browser, as above.
 2. Post `link`, `client_id`, `code_challenge` and `code_challenge_method=S256` to
    `accounts/apps/link/`:
 
@@ -97,8 +110,8 @@ https://shop.example/staff/accounts/apps/link/#link=…
 4. Do step 3 with this `code`, every `interval` seconds. While the person has not answered
    the answer is `400 authorization_pending`.
 
-The same request sent again gets the same answer, so a lost answer costs nothing.
-`403 app_not_linked` and `403 app_off` do not use the code up. `400 invalid_grant` means
+The same request to `accounts/apps/link/` sent again gets the same answer, so a lost
+answer costs nothing. `403 app_not_linked` and `403 app_off` do not use the code up. `400 invalid_grant` means
 that the code is over, refused or taken by another device: offer to scan a new one.
 
 ## 3. Get The Token
@@ -116,32 +129,61 @@ needed), `code_verifier`, and what the person should see in the list of devices:
 no `expires_in` and no refresh token: a token lasts while it is used.
 
 A code works once, right or wrong. If it arrives a second time, the sign-in it bought ends,
-since somebody else has the code too.
+since somebody else has the code too. So send one of these requests at a time and switch
+off a library's own retries. If the answer is lost, start again at step 2 with the same
+device ID.
 
-Send `Authorization: Bearer <token>` with each request, and no cookies.
+Send `Authorization: Bearer <token>` with each request, and no cookies. An address that
+the site shows to visitors, such as a public price list, is asked without the token: with
+one it answers `403 forbidden`, unless the project has marked it for apps.
+
+An app built around a web page (Electron, Tauri, Capacitor) calls the site from its native
+part. The proxy refuses a `fetch()` from the app's own page.
 
 ## 4. Who Is Signed In
 
 `GET sys/api/account/`:
 
 ```json
-{"link_id": "6f1c…", "username": "sara", "full_name": "Sara Ali", "language": "ar",
+{"link_id": "6f1c…", "user_id": "b81e…", "username": "sara", "full_name": "Sara Ali", "language": "ar",
  "site_name": "Shop", "abilities": ["shop.stock_read"], "expires_at": "2027-03-25T10:00:00Z",
  "device": {"name": "iPhone", "model": "iPhone 16", "system": "iOS 19", "app_version": "2.1"}}
 ```
 
+`link_id` stands for this device on this site, and `user_id` for the account, also after it
+gets another name or the site is restored. Remember both beside the copy, and compare them
+[after every sign-in](#rules-that-keep-peoples-data-safe).
+
 `expires_at` is the day the sign-in ends if the app is not used, in UTC and without parts
 of a second. It moves on with use, so show it and never decide by it.
 
-Ask it at every start and after a `403 not_given`. Hide what is not in `abilities`; the
-site refuses it in any case.
+Ask it at every start and after a `403 not_given` or `403 forbidden`. Hide what is not in
+`abilities`; the site refuses it in any case. When an ability is gone, erase what the app
+fetched for it. Work not sent yet stays and is shown to the person, as in rule 8 below.
 
 After an update of the app or of the device, post `device_model`, `device_system` and
 `app_version` to `sys/api/device/`. The name belongs to the person.
 
-## 5. Sign Out
+## 5. Notifications
 
-Post `token` to `accounts/apps/revoke/`, then erase the copy. The answer is always `{}`.
+| Request | Does |
+| --- | --- |
+| `GET sys/api/notifications/?limit=20` | The newest, 20 or up to 50, in `items`, and `unread_count`. There are no older pages |
+| `POST sys/api/notifications/<id>/read/` | Marks one as read. `<id>` is the item's `id`, not its `state_id` |
+| `POST sys/api/notifications/read-all/` | Marks all as read, except security notices |
+
+- Of an item use `id`, `title`, `message`, `level`, `category`, `created_at`, `read` and
+  `target_url`. The others may change. `target_url` is a page of the site for the browser,
+  not an address for the app: a path from the root of the site, or empty.
+- A notice with `category` `security`, such as the one about each new sign-in, can be read
+  only on the site. It stays in `unread_count` until then, so do not promise a zero.
+- `"enabled": false` means that the site uses no notifications.
+
+## 6. Sign Out
+
+First send what is not sent yet. What cannot be sent will be lost: say so, and go on only
+after Yes. Then post `token` to `accounts/apps/revoke/` and erase the copy. The answer is
+always `{}`.
 
 ## What The App Does With A Refusal
 
@@ -159,23 +201,41 @@ person's language where the person is known.
 | `403 app_too_old` | asks for an update of the app. Reserved: DjangoLux never sends it by itself |
 | `400 invalid_request`, `400 invalid_grant` and other OAuth codes | starts the sign-in again |
 | `404 not_found` | that record or address is not there, or is not this person's to see |
-| `request_failed`, with the status 405, 413, 416, 422, 500 or another | shows an error; the status says what was wrong with the request |
+| `413`, with or without JSON | the file is too large: never sends the same one again. A request without a file may have 2.5 MB and gets `400 request_failed` above that, so send much unsent work in several |
+| `request_failed`, with the status 405, 416, 422, 500 or another | shows an error; the status says what was wrong with the request |
 | `429 slow_down` | waits as long as `Retry-After` says |
 | `500 not_an_app_answer` | shows an error, never a success |
 | `503 temporarily_unavailable` | tries later |
 
-Rules that keep people's data safe:
+A project's own addresses can refuse with words of their own in `error`.
+
+### Rules That Keep People's Data Safe
 
 1. **Only this JSON counts.** A 401, 403 or 503 without it comes from a proxy or an update
-   page and changes nothing.
+   page and changes nothing. No answer at all changes nothing either: say that the site
+   cannot be reached, and keep the sign-in and everything not sent yet.
 2. Never decide by the device's clock that a sign-in is over.
 3. Ignore a 401 for a token that is no longer the current one.
-4. After `invalid_token` and a new sign-in, fetch a fresh copy before sending unsent work.
-   Send it by itself only if `link_id` is the same as before; otherwise ask the person,
-   because the site was restored from a backup or the device was linked anew.
-5. Keep the device ID and the token together, in the system's key store, and out of phone
+4. After every sign-in ask `sys/api/account/` first, and compare it with what the copy was
+   made with:
+   - **Another `user_id`:** the copy and the unsent work are somebody else's. Never show
+     or send them. Keep them locked for that person, or say that they will be lost and
+     erase them.
+   - **The same `user_id`, another `link_id`:** the site was restored from a backup, or the
+     device was linked anew. Fetch a fresh copy, and ask the person before sending
+     anything.
+   - **Both the same:** go on. Whether unsent work or the fresh copy comes first is up to
+     the project's API.
+5. When the site has another address, the person enters it and signs in there, with the
+   same device ID. The token never goes to an address it did not come from. The same
+   `user_id` shows that it is the same site; go on with rule 4.
+6. Keep the device ID and the token together, in the system's key store, and out of phone
    backups.
-6. When another person signs in on the device, sign the first one out before.
+7. When another person wants to sign in on the device, sign the first one out before. If
+   that sign-in is locked, rule 4 says what happens to its copy.
+8. Give every piece of unsent work a random number and send it along, so that the project
+   can tell a repeat from a second sale. Work that is refused for good is not sent again:
+   keep it and show it to the person.
 
 App stores ask for a way to delete the account (the project's own page), a test site and a
 test account.

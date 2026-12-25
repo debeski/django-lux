@@ -13,6 +13,7 @@ setup_test_environment()
 from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.auth.models import Group
 from django.contrib.sessions.models import Session
@@ -85,6 +86,16 @@ def _saving_view(request):
     request.user.first_name = 'x'
     request.user.save()
     return HttpResponse('saved')
+
+
+@client_api(needs=SIGNED_IN)
+def _password_view(request):
+    return JsonResponse({'right': request.user.check_password(request.POST['password'])})
+
+
+@client_api(needs=SIGNED_IN)
+async def _async_password_view(request):
+    return JsonResponse({'right': await request.user.acheck_password(request.POST['password'])})
 
 
 @client_api(needs=SIGNED_IN)
@@ -381,6 +392,8 @@ urlpatterns = [
     path('t/part/', _part_view),
     path('t/browser/<slug:kind>/', _browser_view),
     path('t/saving/', _saving_view),
+    path('t/password/', _password_view),
+    path('t/password-async/', _async_password_view),
     path('t/session/', _session_view),
     path('t/class/', _ClassView.as_view()),
     path('t/closed/', lambda request: HttpResponse('page')),
@@ -715,6 +728,20 @@ class WhatAnAppMayDoTests(ApiCase):
         for url, status in (('/t/shared/', 403), ('/t/shared-open/', 200), ('/t/shared-note/', 403)):
             self.assertEqual(self.call(raw, url, 'post').status_code, status, url)
         self.assertFalse(hasattr(_shared_view, 'dlux_client_api'))
+
+    @override_settings(PASSWORD_HASHERS=[
+        'django.contrib.auth.hashers.PBKDF2PasswordHasher', 'django.contrib.auth.hashers.MD5PasswordHasher'])
+    def test_a_right_password_with_an_outdated_hash_is_right(self):
+        for url in ('/t/password/', '/t/password-async/'):
+            with self.subTest(url):
+                User.objects.filter(pk=self.user.pk).update(password=make_password('testpass123', hasher='md5'))
+                self.user.refresh_from_db()
+                raw = self.sign_in()[1]
+                for password, right in (('wrong', False), ('testpass123', True), ('testpass123', True)):
+                    self.assertEqual(self.call(raw, url, 'post', data={'password': password}).json(), {'right': right})
+                self.user.refresh_from_db()
+                self.assertTrue(self.user.password.startswith('pbkdf2_'))
+                self.assertIs(self.works(raw), True)
 
     def test_a_limited_account_out_of_a_cache_or_copied_is_limited(self):
         self.may('auth.view_user', 'auth.delete_user')

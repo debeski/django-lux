@@ -332,6 +332,22 @@ class ApprovalSessionTests(ClientAppCase):
             self.client.post(reverse('update_preferences'), {'theme': 'dark'}, headers=image)
             self.assertFalse(self.at_the_desk())
 
+    def test_without_https_a_browser_says_only_what_it_accepts(self):
+        style, page = 'text/css,*/*;q=0.1', 'text/html,application/xhtml+xml,*/*;q=0.8'
+        with self.one_session_each():
+            self.sign_in_on_the_phone()
+            for accept in (style, 'image/avif,image/webp,*/*;q=0.8', '*/*'):
+                self.client.get(reverse('user_profile'), headers={'Accept': accept})
+                self.assertTrue(self.at_the_desk(), accept)
+            self.assertTrue(self.client.session[approval_session.SESSION_KEY])
+            # The header that says it better counts more.
+            self.client.get(reverse('user_profile'), headers={'Accept': style, 'Sec-Fetch-Dest': 'document'})
+            self.assertFalse(self.at_the_desk())
+        with self.one_session_each():
+            self.sign_in_on_the_phone()
+            self.client.get(reverse('user_profile'), headers={'Accept': page})
+            self.assertFalse(self.at_the_desk())
+
     def test_a_piece_sent_on_to_the_sign_in_page_stays_there(self):
         self.sign_in_on_the_phone()
         answer = self.client.get(reverse('user_profile'), headers={'Sec-Fetch-Dest': 'style'}, follow=True)
@@ -731,8 +747,39 @@ class ExchangeTests(ClientAppCase):
         self.assertEqual((device.name, device.model, device.system, device.app_version), ('Sara s phone', 'iPhone 16', 'iOS 19', '2.1'))
         self.assertNotIn(data['access_token'], str(list(LinkedDevice.objects.values())))
         me = self.call(data['access_token'], reverse('client_account')).json()
-        self.assertEqual((me['username'], me['link_id']), ('sara', str(device.link_id)))
+        self.assertEqual((me['username'], me['link_id'], me['user_id']), ('sara', str(device.link_id), linked_devices.person_id(self.user)))
         self.assertIn('Phone on Sara s phone', self.told('app_connected')[0])
+
+    @override_settings(ALLOWED_HOSTS=['192.0.2.20'])
+    def test_a_site_on_its_own_network_without_https(self):
+        """A shop's computer without a domain: linked, allowed and used over plain http."""
+        host = {'HTTP_HOST': '192.0.2.20:8080'}
+        site = self.api.get('/.well-known/oauth-authorization-server', **host).json()
+        self.assertEqual(site['issuer'], 'http://192.0.2.20:8080')
+        self.assertTrue(site['token_endpoint'].startswith('http://192.0.2.20:8080/'))
+        self.client.force_login(self.user)
+        self.client.defaults.update(host)
+        self.api.defaults.update(host)
+        back = self.way_back(self.client.post(self.ask(), {'decision': 'allow', 'listed': ''}))
+        self.assertEqual(back['iss'], site['issuer'])
+        self.assertIs(self.works(self.exchange(back['code']).json()['access_token']), True)
+
+    def test_the_person_stays_the_same_under_another_name_and_never_becomes_another(self):
+        def seen(user):
+            return self.call(self.sign_in(user=user, device_id='shared-phone')[1], reverse('client_account')).json()['user_id']
+
+        first = seen(self.user)
+        self.assertEqual(len(first), 32)
+        self.user.username, self.user.email = 'sara.ali', 'other@example.org'
+        self.user.save()
+        self.assertEqual(seen(self.user), first)
+        self.assertNotEqual(seen(User.objects.create_user('omar', password='testpass123')), first)
+        # After a restore the next account can get the key of one that was made since the backup.
+        key = self.user.pk
+        self.user.delete()
+        again = User(pk=key, username='sara', date_joined=timezone.now() + timedelta(minutes=5))
+        again.save()
+        self.assertNotEqual(seen(again), first)
 
     def test_without_abilities_there_is_no_scope(self):
         code, _ = self.approve()

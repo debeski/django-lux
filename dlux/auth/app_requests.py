@@ -136,6 +136,8 @@ def _limit(user, allowed, person):
             setattr(user, f'a{name}', only_allowed_async(f'a{name}'))
     for name in ('save', 'asave', 'save_base', 'delete', 'adelete'):
         setattr(user, name, _refuse_change)
+    # The right password can store a newer hash of itself, which this object may not.
+    user.check_password, user.acheck_password = person.check_password, person.acheck_password
 
     def reduce(protocol):
         # The functions above cannot be pickled, and a view may cache a record this account saved.

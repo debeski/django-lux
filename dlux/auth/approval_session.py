@@ -33,11 +33,18 @@ def is_one(request):
     return session is not None and bool(session.get(SESSION_KEY))
 
 
+def _is_piece(headers):
+    """Browsers say what they want a file for, but not to a site without https. There, only a page asks for HTML by name."""
+    if 'Sec-Fetch-Dest' in headers:
+        return headers['Sec-Fetch-Dest'] in _PIECES
+    return 'text/html' not in headers.get('Accept', 'text/html')
+
+
 def becomes_ordinary(request):
     """Has this session just opened a page that has nothing to do with the approval?"""
     if not is_one(request) or not request.user.is_authenticated:
         return False
-    piece = request.method in ('GET', 'HEAD') and request.headers.get('Sec-Fetch-Dest') in _PIECES
+    piece = request.method in ('GET', 'HEAD') and _is_piece(request.headers)
     try:
         name = resolve(request.path_info, getattr(request, 'urlconf', None)).url_name
     except Resolver404:

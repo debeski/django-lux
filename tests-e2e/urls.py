@@ -74,6 +74,11 @@ if os.environ.get('DLUX_E2E_LINK_CODE'):
 
     client_apps.qr_picture = picture
 
+    def link_address(request, host):
+        """The page as a site at ``host`` shows it, without https."""
+        request.get_host = lambda: host
+        return client_apps._address_page(request)
+
 if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
     # One of each kind the menu builders tell apart; `urlpatterns` gets them below.
     from django.http import HttpResponse, JsonResponse
@@ -165,6 +170,7 @@ if os.environ.get('DLUX_E2E_LINK_CODE'):
     from django.http import JsonResponse
 
     sample_routes.append(path('e2e/link-code/', lambda request: JsonResponse({'text': ''.join(last_code)})))
+    sample_routes.append(path('e2e/link-address/<str:host>/', link_address))
 
 if os.environ.get('DLUX_E2E_MODAL_SAVES'):
     # A project's list page with modal forms: the scopes, with something beside

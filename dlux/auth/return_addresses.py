@@ -4,7 +4,8 @@ Imports nothing of DjangoLux, so the models can use it.
 """
 
 import re
-from urllib.parse import urlencode
+from ipaddress import ip_address
+from urllib.parse import urlencode, urlsplit
 
 APP_ID_LENGTH = 100
 LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1'})
@@ -12,6 +13,20 @@ LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1'})
 # also keeps out every scheme a browser acts on (javascript, data, blob, file).
 _APP_ID = re.compile(r'[a-z][a-z0-9-]*(\.[a-z0-9-]+)+')
 _SAME_COMPUTER = re.compile(r'http://(127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})/signin')
+
+
+def on_this_computer(host):
+    """Whether ``host``, with or without a port, is a name that every device gives itself."""
+    try:
+        name = (urlsplit(f'//{host}').hostname or '').rstrip('.')
+    except ValueError:
+        return False
+    if name == 'localhost' or name.endswith('.localhost'):
+        return True
+    try:
+        return ip_address(name).is_loopback
+    except ValueError:
+        return False
 
 
 def clean_app_id(value):

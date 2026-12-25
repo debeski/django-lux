@@ -568,6 +568,8 @@ you sure" opens all the same.
   number in the browser session that showed the code; no other session of the same person
   can answer it. The page shows nothing the device said about itself, only the app's name
   from Links.
+- No such code is made without https, except with `DEBUG`: others on the network could read
+  what the app sends for it. The page then shows the site's address and no secret.
 - An onlooker who scans first has the number instead of the owner, who then cannot finish
   and is told to press **Not mine**.
 - **What remains:** somebody who talks a person into showing the code and typing a number

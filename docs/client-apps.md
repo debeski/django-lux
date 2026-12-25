@@ -60,6 +60,10 @@ asks for one; it can still unlink an app and sign devices out.
 **Unlink** signs out every device of the app, and what the app stored on them is erased,
 work not sent yet included. Use the switch to pause an app.
 
+One site can have several apps, such as one for the staff and one for customers, each with
+its own abilities and number of days. One app can also serve both: everybody gets only
+what works for their account.
+
 The site cannot check that an app is what it says it is: an app ID is a public name, not
 a secret. Link an app only when you have just opened it yourself.
 
@@ -93,7 +97,8 @@ password are typed on the phone.
   [approval page](#the-approval-page).
 - Only the app shows the number. If somebody else scanned the code, the person's own app
   has no number, and the page says to press **Not mine**.
-- The page needs https, except with `DEBUG`.
+- The code needs https, except with `DEBUG`. Without it the page shows a code that holds
+  only [the site's address](#a-site-without-https).
 - The phone's own camera cannot link anything: it opens a page that says to scan from
   inside the app.
 
@@ -119,6 +124,37 @@ can link the app now.
 
 Each new sign-in is told to the person in the site and by email.
 
+### A Site Without Https
+
+A shop's own computer often has no domain and answers at a plain `http` address, inside
+its own network only. Linking, allowing an app and using it work there as well, with these
+differences:
+
+- **Others on the same network can read along**, the password and the app's token
+  included, as they can when a browser signs in there. Use it on a network you trust, and
+  https wherever you can.
+- **The site has to know every address people open.** Put them all in `ALLOWED_HOSTS` in
+  `.secrets/.env` and start the site again. Leave `BASE_URL` at `http://localhost` if the
+  computer itself opens the site there: with a private address in it, browsers can sign in
+  at that one address only.
+- **Link a device** shows the site's address as a picture. The app reads it, and the
+  person signs in with the phone's browser.
+- Open that page with the address the phones use. At `localhost` it shows no picture,
+  because only the computer itself can open that address.
+- When the computer gets another address, put it in `ALLOWED_HOSTS` first. Then everybody
+  enters it in the app and signs in again; the device stays the same row. A fixed address,
+  set in the router, saves all of this.
+- None of this needs the internet, if the person confirms with a password or an
+  authenticator app. An emailed code and a sign-in with Google or Apple do need it.
+
+### A Program Around The Site's Own Pages
+
+A window that shows the site's pages, on a till for example, is a browser and not a linked
+app. The person signs in on the usual page, the window has a browser session and no token,
+and it is listed under the browsers. **Prevent multiple active sessions** counts it, and
+does not count a linked phone of the same person beside it. Google and Apple may refuse to
+sign in inside such a window.
+
 ## When A Sign-in Ends
 
 An app is told which of two things happened, because it acts on them:
@@ -136,6 +172,9 @@ who has left. The user form says so beside the switch.
 
 These do not end it:
 
+- **A permission or an ability taken away.** It stops at the next request. An app
+  that follows the [App Guide](client-app-guide.md#4-who-is-signed-in) then erases what it
+  stored for it; to be sure, sign the device out.
 - **Signing out of the browser**, or ending browser sessions on the profile.
 - **Prevent multiple active sessions.** That setting is about browser sessions.
 
@@ -172,6 +211,9 @@ ABILITIES = [
 - The text is `ability_shop_stock_read` in the app's
   [`translations.py`](translation-guide.md), in every language of the site. Write a
   phrase with a verb, "See your files": people read it when they allow the app.
+- An ability works for a person who has **every** permission in it. Somebody who may add and
+  change but not delete has none of an ability that names all three: declare a smaller one
+  beside it.
 - An ability that a later release does not declare any more gives nothing. It stays on the
   app, in case it comes back, until the administrator unticks it.
 
@@ -200,7 +242,8 @@ def opening_hours(request): ...
 **The mark is the check**, for apps and for browsers alike: somebody is signed in who has
 every permission of the ability, and an app must have been given it as well. Without a
 sign-in a browser that opens the address goes to the sign-in page; an app and a page's own
-script get `401 invalid_token`. A view needs
+script get `401 invalid_token`. So never mark a view that visitors use: an app asks it
+without its token. A view needs
 no `login_required` or `permission_required` beside it. Rows are still the view's
 business: scope and row filters work as on a page, in an `async` view and in a streamed
 answer too ([Developer Guide](developer-guide.md#working-with-scopedmodel)).
@@ -225,7 +268,8 @@ answer too ([Developer Guide](developer-guide.md#working-with-scopedmodel)).
 **Answer with JSON or a file.** A redirect or a page would look like a success to an app,
 so it gets `500 not_an_app_answer` instead and the log names the address. An empty answer,
 such as `204`, is fine. A stored HTML file is an answer when it is sent as a file, with
-`Content-Disposition` or `X-Accel-Redirect`.
+`Content-Disposition` or `X-Accel-Redirect`. Refuse with the two fields DjangoLux uses,
+`error` for the app and `error_description` for the person.
 
 These DjangoLux routes are open to every linked app:
 
@@ -241,6 +285,8 @@ The notification routes give an app less than the person sees:
   permission, the scope and the project's row filters count, and one about a deleted
   record stays on the site. It carries no `metadata.details`, the old and new values of a
   change.
+- A notification about no record reaches every linked app of the person, also one without
+  an ability. Leave other people's names and numbers out of its text.
 - An app cannot dismiss or clear notifications, and it cannot mark a security notice as
   read (`403`): that one waits for the person, on the site.
 
@@ -267,7 +313,9 @@ class PushAddress(models.Model):
   first.
 - There is no signal for the end of a sign-in: a row that is gone has ended.
 
-What an app saves is in the activity log like a save on a page, with the app's name. Mark a
+What an app saves is in the activity log like a save on a page, with the app and the device
+by name (`via_app` and `via_app_device` in the details; the sign-out of one device has `app` and
+`device`, an approval only `app`). Those names stay in the log when the device or the account is gone. Mark a
 table that an app writes at every sync with `dlux_logged = False`
 ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 
