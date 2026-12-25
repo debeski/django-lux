@@ -25,6 +25,7 @@ TEST_LABELS = [
     'dlux.tests.test_menu_entries',
     'dlux.tests.test_own_account_changes',
     'dlux.tests.test_accent_edges',
+    'dlux.tests.test_finished_markup',
     'dlux.tests.test_relay',
     'dlux.tests.test_plain_scope_field',
     'dlux.tests.test_deployment_key',

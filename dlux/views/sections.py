@@ -173,7 +173,9 @@ def _declared_section_footer_fields(form):
 def _append_section_form_footer(form, footer_fields, cancel_url, save_label, cancel_label, *, include_actions=True):
     if getattr(form, '_dlux_section_footer_attached', False):
         return
-    from crispy_forms.layout import Div, HTML, Layout
+    from crispy_forms.layout import Div, Layout
+
+    from dlux.utils.markup import FinishedHTML
 
     if getattr(form.helper, 'layout', None) is None:
         form.helper.layout = Layout()
@@ -186,7 +188,7 @@ def _append_section_form_footer(form, footer_fields, cancel_url, save_label, can
         for field_name in footer_fields
     ]
     if include_actions:
-        footer_items.append(HTML(_section_form_actions_html(save_label, cancel_label, cancel_url)))
+        footer_items.append(FinishedHTML(_section_form_actions_html(save_label, cancel_label, cancel_url)))
     if not footer_items:
         return
     form.helper.layout.fields.append(Div(*footer_items, css_class="dlux-section-form-footer"))

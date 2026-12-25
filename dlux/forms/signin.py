@@ -7,7 +7,7 @@ stored secret is removed in place, by its field's trash button
 environment also sets is used while the field here is empty, and each such field
 says so. The environment's values are never shown or stored.
 """
-from crispy_forms.layout import Div, Field, HTML, Row
+from crispy_forms.layout import Div, Field, Row
 from django import forms
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -17,6 +17,7 @@ from ..system.constants import SETUP_STEP_SECURITY
 from ..system.signin import (
     ID_PATTERNS, PROVIDERS, SECRET_KEYS, environment_fallbacks, environment_names, normalize_signin_config,
 )
+from ..utils.markup import FinishedHTML
 from .builders import build_settings_toggle_field
 
 _TEXT_ATTRS = {
@@ -145,7 +146,7 @@ def signin_settings_layout(form, strings):
     }
 
     def problems(provider):
-        return HTML(''.join(
+        return FinishedHTML(''.join(
             f"<p class='small dlux-warning-text mb-2' data-signin-problem='{provider}'><i class='bi bi-exclamation-triangle me-1'></i>"
             f"{escape(problem_text[code].format(name=variable))}</p>"
             for variable, code in environment_problems(provider)
@@ -170,7 +171,7 @@ def signin_settings_layout(form, strings):
         if not stored[provider][SECRET_KEYS[provider]] or form.fields[name].disabled:
             return field(name, css_class)
         url = escape(reverse('signin_secret_remove', args=[provider]))
-        button = HTML(
+        button = FinishedHTML(
             f"<button type='button' class='dlux-secret-remove' data-signin-secret-remove='{url}' "
             f"data-dlux-tooltip='{remove_label}' aria-label='{remove_label}' "
             f"data-remove-label='{remove_label}' data-confirm-label='{confirm_label}' data-failed-label='{failed_label}'>"
@@ -185,7 +186,7 @@ def signin_settings_layout(form, strings):
             f"<p class='small dlux-warning-text mb-1'><i class='bi bi-exclamation-triangle me-1'></i>{escape(warning_text[code])}</p>"
             for code in (redirect_uri_warnings(uri) if uri.startswith('http') else [])
         )
-        return HTML(
+        return FinishedHTML(
             f"<div class='dlux-settings-block' data-signin-redirect>"
             f"<label class='form-label' for='signin_{provider}_redirect_uri'>{label}</label>"
             f"<div class='input-group'>"
@@ -196,9 +197,9 @@ def signin_settings_layout(form, strings):
         )
 
     return Div(
-        HTML(f"<h6 class='fw-bold my-3'>{escape(strings.get('signin_settings_title', 'Sign in with Google and Apple'))}</h6>"),
-        HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_settings_desc', ''))}</p>"),
-        HTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_redirect_from_here', 'The redirect URIs are built from the address this page is open on. Open it on the public address your users sign in on, then copy each one into the provider.'))}</p>"),
+        FinishedHTML(f"<h6 class='fw-bold my-3'>{escape(strings.get('signin_settings_title', 'Sign in with Google and Apple'))}</h6>"),
+        FinishedHTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_settings_desc', ''))}</p>"),
+        FinishedHTML(f"<p class='small text-muted mb-3'>{escape(strings.get('signin_redirect_from_here', 'The redirect URIs are built from the address this page is open on. Open it on the public address your users sign in on, then copy each one into the provider.'))}</p>"),
         # One provider after the other: Google asks for two values and Apple for
         # four, so side by side they left half of the panel empty.
         build_settings_toggle_field(form, 'signin_google_enabled', css_class='col-12'),

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from django import forms
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Field, Div, HTML, Row
+from crispy_forms.layout import HTML, Layout, Field, Div, Row
 from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
@@ -175,6 +175,7 @@ from ..utils import (
 )
 from ..system.normalizers import POLICY_TEXT_MAX_LENGTH, normalize_policy_text
 from ..system.registry import get_setting_group
+from ..utils.markup import FinishedHTML
 from ..widgets import DluxChoiceSelectorWidget
 from .assets import AssetPickerField, AssetSelection
 from .settings_sections import group_step_sections
@@ -4004,13 +4005,13 @@ class SystemSettingsForm(
         ]
         if self.mode == 'setup':
             step_1_fields.append(build_file_field('settings_import_file'))
-            step_1_fields.append(HTML(
+            step_1_fields.append(FinishedHTML(
                 "<div class='dlux-import-error d-none' role='alert' data-settings-import-error></div>"
             ))
             if self.imported_file is not None:
                 step_1_fields.append(HTML('{% include "dlux/setup/imported_file.html" %}'))
         step_1_fields.extend([
-            HTML(self.system_names_html),
+            FinishedHTML(self.system_names_html),
             Field('system_names'),
             Row(
                 Div(build_file_field('logo'), css_class='col-md-6'),
@@ -4776,8 +4777,8 @@ class SystemSettingsForm(
         if 'pdf_editing_enabled' not in self.fields:
             return []
         return [
-            HTML(f"<h6 class='fw-bold my-3'>{strings.get('pdf_options_title', 'PDF tools')}</h6>"),
-            HTML(f"<p class='small text-muted mb-3'>{strings.get('pdf_options_description', 'Disable tools without removing documents or file history.')}</p>"),
+            FinishedHTML(f"<h6 class='fw-bold my-3'>{strings.get('pdf_options_title', 'PDF tools')}</h6>"),
+            FinishedHTML(f"<p class='small text-muted mb-3'>{strings.get('pdf_options_description', 'Disable tools without removing documents or file history.')}</p>"),
             Row(
                 build_settings_toggle_field(self, 'pdf_editing_enabled', css_class='col-12 col-lg-6'),
                 build_settings_toggle_field(self, 'pdf_history_enabled', css_class='col-12 col-lg-6'),

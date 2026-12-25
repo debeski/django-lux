@@ -6,7 +6,7 @@ from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Permission as Permissions
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Field, Div, HTML, Row
+from crispy_forms.layout import Layout, Field, Div, Row
 from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
@@ -21,6 +21,7 @@ from ..utils import (
     user_home_override_enabled,
 )
 from ..utils.images import PictureError, redraw_picture
+from ..utils.markup import FinishedHTML
 from ..widgets import DluxMultipleChoiceSelectorWidget
 
 from ._shared import User, _json_dump
@@ -407,7 +408,7 @@ class CustomUserCreationForm(UserCreationForm):
             Row(Field("username", css_class="form-control")),
             Row(Field("password1", css_class="form-control")),
             Row(Field("password2", css_class="form-control")),
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -427,7 +428,7 @@ class CustomUserCreationForm(UserCreationForm):
             
         step_1_div = Div(*step_1_fields, css_class="wizard-step wizard-step-1")
         
-        step_2_fields = [HTML("<hr>")]
+        step_2_fields = [FinishedHTML("<hr>")]
         if 'groups' in self.fields:
             step_2_fields.append(Field("groups", css_class="col-12"))
         step_2_fields.append(Field("permissions", css_class="col-12"))
@@ -661,7 +662,7 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         
         layout_fields = [
             Row(Field("username", css_class="form-control")),            
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -959,7 +960,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         layout_blocks = [
             build_file_field("profile_picture"),
             Row(Field("username", css_class="form-control")),            
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -971,9 +972,9 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                 css_class="row"
             ),
             *self._own_email_password_row(),
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             FormActions(
-                HTML(
+                FinishedHTML(
                     f"""
                     <button type="submit" class="btn btn-success rounded-pill">
                         <i class="bi bi-save text-light me-1 h4"></i>
@@ -981,7 +982,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                     </button>
                     """
                 ),
-                HTML(
+                FinishedHTML(
                     f"""
                     <button type="button" class="btn btn-danger rounded-pill" data-bs-dismiss="modal">
                         <i class="bi bi-x-circle text-light me-1 h4"></i> {s.get('btn_cancel', 'Cancel')}

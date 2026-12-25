@@ -1,12 +1,13 @@
 """OCR's Extra Features controls and save policy (``extra_config['ocr']``)."""
 
-from crispy_forms.layout import Div, Field, HTML, Row
+from crispy_forms.layout import Div, Field, Row
 from django.urls import reverse
 from django.utils.html import escape
 
 from .. import ocr
 from ..ocr import CONFIG_KEY, MODES, available, normalize_ocr_config
 from ..system.constants import SETUP_STEP_EXTRAS
+from ..utils.markup import FinishedHTML
 from ..widgets import DluxChoiceSelectorWidget, DluxMultipleChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, _boolean_field_checked, build_settings_toggle_field
 
@@ -183,10 +184,10 @@ def ocr_settings_layout(form, strings):
     dependent_class = 'dlux-dependent-settings' + ('' if live else ' is-disabled')
     service_url = Div(Field('ocr_service_url'), css_class='col-12')
     return Div(
-        HTML('<h6 class="fw-bold my-3">' + escape(strings.get('ocr_settings_title', 'OCR text extraction')) + '</h6>'),
+        FinishedHTML('<h6 class="fw-bold my-3">' + escape(strings.get('ocr_settings_title', 'OCR text extraction')) + '</h6>'),
         build_settings_toggle_field(form, 'ocr_enabled', css_class='col-12'),
         Div(
-            HTML(status),
+            FinishedHTML(status),
             *([service_url] if remote_only else []),
             Div(
                 Row(
@@ -211,7 +212,7 @@ def ocr_settings_layout(form, strings):
                 **{'data-ocr-dependent': ''},
             ),
             Field('ocr_current_password'),
-            HTML(
+            FinishedHTML(
                 "<div class='dlux-settings-block'>"
                 f"<button type='button' class='btn btn-outline-primary rounded-pill px-4' data-dynamic-modal='{panel_url}'"
                 f" data-modal-title=\"{escape(strings.get('dlux_ops_panel_title', 'Operations'))}\">"
