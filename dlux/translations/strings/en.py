@@ -476,6 +476,7 @@ STRINGS = {
     'label_updated_by': 'Updated By',
     'label_deleted_at': 'Deleted At',
     'label_deleted_by': 'Deleted By',
+    'row_deleted': 'Deleted',
     'blank_choice_label': '- Select an option -',
     'modal_settings_title': 'Modals',
     'modal_size_compact': 'Compact',

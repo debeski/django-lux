@@ -473,6 +473,7 @@ STRINGS = {
     'label_updated_by': 'آخر تعديل بواسطة',
     'label_deleted_at': 'تاريخ الحذف',
     'label_deleted_by': 'حُذف بواسطة',
+    'row_deleted': 'محذوف',
     'blank_choice_label': '- اختر خياراً -',
     'modal_settings_title': 'النوافذ',
     'modal_size_compact': 'مضغوط',
