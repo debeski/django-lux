@@ -73,8 +73,9 @@ tokens and never the tokens.
   work not sent yet; nothing is erased. The app also learns that its link is a new one, so
   it does not send old work by itself.
 - A device that was signed out after the backup was made stays signed out.
-- A device linked after the backup was made is not in the list any more. Its app is locked
-  too, but the site cannot tell it to erase its copy.
+- A device linked or signed in again after the backup was made is locked too, but the site
+  cannot tell its app to erase the copy any more, not even when it is signed out later: it
+  knows only the sign-in that is in the backup.
 - A portable backup leaves the devices out, and rows of the project that need one, such as
   push addresses. Restoring it removes the devices this site has, without telling their
   apps to erase anything.
@@ -187,8 +188,9 @@ its own token). An increment (`kind=incremental`) continues the newest completed
 member of a chain, its `parent`, and stores only:
 
 - rows whose digest changed. Every row's serialized JSON is hashed (BLAKE2b, 8-byte
-  digest) while it is written, so detection needs no timestamps and covers every
-  model;
+  digest) while it is written, together with the keys of the rows it points at, so
+  detection needs no timestamps and covers every model. The JSON names a role by its
+  name; with the key, a role deleted and made again counts as a change of its members;
 - `deleted/<app>/<model>.json`: primary keys present in the parent and gone now;
 - media whose storage name is not in the parent's index.
 
@@ -440,6 +442,9 @@ it. There are two ways back to that backup:
 - restore it with **Ignore version mismatch**. The backup's rows are loaded into
   the newer schema, which is safe when every release between the backup's and
   this one declares `migrations.rollback_compatible` (see [Releasing](RELEASING.md)).
+  It stops without changing anything when an account made after the update has rows in a
+  table that the older release does not know, such as a linked device. Use the first way
+  then.
 
 ### Restoring a chain
 
@@ -449,10 +454,10 @@ follows `parent_root` → `root` links and refuses a missing, foreign or swapped
 before anything is wiped. Every member must share the base's migration state.
 
 The base loads as a normal restore. Then each increment, in order and in the same
-transaction, upserts its rows (deserialized saves update by primary key) and
-raw-deletes its `deleted/` keys and their implicit many-to-many links. The chain
-commits as a whole or not at all. To restore a chain elsewhere, upload each member
-`.dlb`.
+transaction, raw-deletes its `deleted/` keys and their implicit many-to-many links in
+every model, then upserts its rows (deserialized saves update by primary key), so that a
+new row may carry the unique value of a deleted one. The chain commits as a whole or not
+at all. To restore a chain elsewhere, upload each member `.dlb`.
 
 ## The `.dlb` format
 

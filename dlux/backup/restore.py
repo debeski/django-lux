@@ -279,7 +279,17 @@ def _delete_rows(cursor, model, models_to_restore, pks):
 
 
 def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferred, counts):
-    """Upsert an increment's changed rows and delete the rows gone since its parent."""
+    """Delete the rows gone since the increment's parent, then upsert its changed rows.
+
+    In this order over all models: a row deleted and made again has a new key and the old unique values.
+    """
+    for model in models_to_restore:
+        gone = _deleted_member(zf, model)
+        if gone is not None:
+            pks = [model._meta.pk.to_python(value) for value in json.loads(zf.read(gone))]
+            if pks:
+                with connection.cursor() as cursor:
+                    _delete_rows(cursor, model, models_to_restore, pks)
     for model in models_to_restore:
         member = _zip_data_member(zf, model)
         if member is not None:
@@ -293,12 +303,6 @@ def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferre
                     deferred.append(obj)
                 loaded += 1
             counts[model._meta.label_lower] = counts.get(model._meta.label_lower, 0) + loaded
-        gone = _deleted_member(zf, model)
-        if gone is not None:
-            pks = [model._meta.pk.to_python(value) for value in json.loads(zf.read(gone))]
-            if pks:
-                with connection.cursor() as cursor:
-                    _delete_rows(cursor, model, models_to_restore, pks)
 
 
 def check_restore_keys(metadata, *, old_key="", clear_secrets=False):
@@ -417,9 +421,9 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     not_in_payload = [apps.get_model("dlux", name) for name in ("ReportBackup", "ClientGrant")]
                     not_in_payload += [
                         model for model in reversed(models_about_devices()) if model not in models_to_restore]
+                    _delete_auto_m2m_rows(cursor, [*not_in_payload, *models_to_restore])
                     for model in not_in_payload:
                         cursor.execute(_delete_model_rows_sql(model))
-                    _delete_auto_m2m_rows(cursor, models_to_restore)
                     for model in reversed(models_to_restore):
                         cursor.execute(_delete_model_rows_sql(model))
                 deferred = []
