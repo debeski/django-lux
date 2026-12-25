@@ -178,6 +178,23 @@ class ProfileSessionQueriesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response, [query['sql'] for query in captured if 'django_session' in query['sql'] and query['sql'].startswith('SELECT')]
 
+    def test_an_engine_that_loads_in_its_own_way_is_asked_for_every_session(self):
+        import types
+        from unittest import mock
+
+        from django.contrib.sessions.backends.db import SessionStore
+
+        class Strict(SessionStore):
+            def load(self):
+                return {}
+
+        from dlux.views import profile
+
+        with mock.patch.object(profile, 'import_module', return_value=types.SimpleNamespace(SessionStore=Strict)):
+            self.assertFalse(profile._sessions_live_in_table())
+        with mock.patch.object(profile, 'import_module', return_value=types.SimpleNamespace(SessionStore=SessionStore)):
+            self.assertTrue(profile._sessions_live_in_table())
+
     def test_more_devices_cost_no_more_queries(self):
         for engine in ('django.contrib.sessions.backends.db', 'django.contrib.sessions.backends.cached_db'):
             with self.subTest(engine=engine), self.settings(SESSION_ENGINE=engine):
