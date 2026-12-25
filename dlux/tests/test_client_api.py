@@ -19,7 +19,7 @@ from django.contrib.auth.models import Group
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import models, transaction
+from django.db import connections, models, transaction
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect
 from django.test import Client, SimpleTestCase, override_settings
@@ -971,7 +971,9 @@ class ScopeTests(ApiCase):
             next(pieces)
             if not early:
                 list(pieces)
-            answer.close()
+            # The end of a request closes its connection, which here is the test's own.
+            with patch.object(connections['default'], 'close_if_unusable_or_obsolete'):
+                answer.close()
             note = Paper.all_objects.get(title='sent')
             self.assertEqual((note.scope, note.created_by), (self.user.profile.scope, self.user), early)
             Paper.all_objects.filter(title='sent').hard_delete()
