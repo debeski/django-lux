@@ -812,6 +812,9 @@ ROLLBACK_SCHEMA_WARNING = (
 _DATABASE_ERROR_RE = re.compile(
     r"\bdjango\.db\.|\bpsycopg|\b(?:Operational|Programming|Integrity|Data)Error\b"
     r"|\b(?:FATAL|PANIC|ERROR):  |connection to server at "
+    # The migrator prints "MIGRATE FAILED: " and the bare message; psycopg's classes and the commonest messages.
+    r"|\bFAILED: |[a-z]Violation\b|duplicate key value|violates [a-z -]+ constraint|invalid input syntax"
+    r"|could not create unique index"
 )
 #: A quoted value, also one whose end was cut off; the apostrophe of "isn't" opens none.
 _QUOTED_RE = re.compile(r"\"[^\"]*(?:\"|$)|(?<![A-Za-z]{2})'[^']*(?:'|$)|(?<=\)=)\([^)]*(?:\)|$)")
@@ -819,6 +822,7 @@ _QUOTED_RE = re.compile(r"\"[^\"]*(?:\"|$)|(?<![A-Za-z]{2})'[^']*(?:'|$)|(?<=\)=
 _DATABASE_DETAIL_RE = re.compile(
     r"^(.*?\b(?:(?:DETAIL|CONTEXT|STATEMENT|LINE \d+):(?=\s)|(?:HINT|QUERY):(?=  ))).*"
 )
+_COLOUR_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _ADDRESS_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 
@@ -826,7 +830,7 @@ def _public_text(text):
     """``text`` for the files the proxy serves to anyone: no addresses, nothing a database error quotes."""
     lines = []
     for line in str(text or "").splitlines():
-        line = _DATABASE_DETAIL_RE.sub(r"\1 […]", _ADDRESS_RE.sub("[address]", line))
+        line = _DATABASE_DETAIL_RE.sub(r"\1 […]", _ADDRESS_RE.sub("[address]", _COLOUR_RE.sub("", line)))
         lines.append(_QUOTED_RE.sub("[…]", line) if _DATABASE_ERROR_RE.search(line) else line)
     return "\n".join(lines)
 
