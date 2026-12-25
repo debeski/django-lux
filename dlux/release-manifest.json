@@ -2,12 +2,16 @@
   "schema_version": 2,
   "version": "1.20.0b1",
   "display": {
-    "summary": "On most lists, saving in a window no longer reloads the page: only the list is drawn again, and you stay where you were. Scheduled, manual and update backups are counted apart, so updates no longer push out the scheduled ones.",
+    "summary": "Phone and desktop apps can be linked to the site, and everybody sees and signs out their own devices in the profile. On most lists, saving in a window no longer reloads the page. The password is asked for once in ten minutes, not every time. Uploaded pictures lose their hidden data. Backups are counted apart by kind. Security fixes for filter bars, for the records of your own scope, and for old registration links.",
     "highlights": [
-      "Lists: after a save in a window, most pages draw only their list again. The page then keeps its place, and open panels stay open.",
-      "Adding several entries in a row: the window stays open with the next empty form, and each new entry shows in the list behind it.",
-      "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the free disk space.",
-      "Backup settings: the interval and incremental backups are greyed out while scheduled backups are off, and the help texts give the allowed numbers."
+      "Links, in Options, replaces the Central panel page: link a phone or desktop app to the site, choose what it may do, and see its devices.",
+      "Profile: your devices with an app stand beside your browsers. Rename or sign out each one, or link a new one with a QR code.",
+      "Lists: after a save in a window, most pages draw only their list again. The page keeps its place, and open panels stay open.",
+      "Passwords: once typed, yours is not asked for again for ten minutes. Changing the email connection or a sign-in secret now asks for it.",
+      "Pictures: uploads are stored upright, smaller and without hidden data, such as where they were taken. File cards show the picture.",
+      "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the disk.",
+      "Backup settings: the interval and incremental backups are greyed out while scheduled backups are off, and the help gives the allowed numbers.",
+      "Lists on phones: a long row of categories continues on the next line, and the list's header no longer runs off the screen."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0b1"
   },

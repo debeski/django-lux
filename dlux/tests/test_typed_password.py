@@ -479,6 +479,7 @@ class EveryQuestionCountsTests(Base):
         errors = {}
         form = SimpleNamespace(
             single_step_mode=False, single_step_index=0, instance=SystemSettings.load(), request=request, _user=self.admin,
+            fields={'ocr_enabled': SimpleNamespace(disabled=False)},
             add_error=lambda field, message: errors.setdefault(field, str(message)))
         clean_ocr(form, {'ocr_enabled': True, 'ocr_current_password': typed})
         return HttpResponse(' '.join(errors.values()), content_type='text/plain')

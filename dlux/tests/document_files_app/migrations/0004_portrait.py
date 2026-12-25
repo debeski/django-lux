@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('dlux', '0037_update_skipped_releases'),
-        ('document_files_app', '0001_initial'),
+        ('document_files_app', '0003_groups_and_visits'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

@@ -312,16 +312,17 @@ class EveryPostTests(SettingsBase):
         self.assertFalse(form.is_valid())
         self.assertEqual(form.password_refusal, 'current_password_required')
 
-    def test_a_setup_file_in_the_settings_window(self):
+    def test_a_setup_file_sent_to_the_settings_window_changes_nothing(self):
+        """Only the first setup and the import page read one, and the import page asks."""
         payload = json.dumps({'format': 'django-lux.system-settings', 'settings': {
             'email_config': {'host': GOES, 'enabled': True}, 'forgot_password_enabled': True}}).encode()
         for step in (SETUP_STEP_IDENTITY, SETUP_STEP_EMAIL):
             with self.subTest(step):
                 file = SimpleUploadedFile('c.json', payload, content_type='application/json')
-                self.assertEqual(self.save(step, {'settings_import_file': file}).json()['message'], REQUIRED)
+                self.save(step, {'settings_import_file': file})
                 self.assertEqual((self.host(), self.forgot()), (STAYS, False))
         file = SimpleUploadedFile('c.json', payload, content_type='application/json')
-        self.assertEqual(self.save(None, _form_data(settings_import_file=file, **MAIL)).json()['message'], REQUIRED)
+        self.assertTrue(self.save(None, _form_data(settings_import_file=file, **MAIL)).json()['success'])
         self.assertEqual((self.host(), self.forgot()), (STAYS, False))
 
     def test_the_setup_page_is_closed_once_the_system_is_set_up(self):
