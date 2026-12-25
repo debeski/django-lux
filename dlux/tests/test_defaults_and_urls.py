@@ -2595,9 +2595,9 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('const DEPENDENT_FIELDS = {', contents)
         self.assertNotIn('toolbarToggle.checked = false;', contents)
         self.assertIn('data-public-registration-dependent', contents)
-        self.assertIn('function setImportedSetupFinishVisible(form, visible)', contents)
+        self.assertIn('function syncImportedSetupCard(form)', contents)
         # The server draws the wizard from the file; no list of settings lives in the browser.
-        self.assertIn('async function sendSetupImport(form, fields) {', contents)
+        self.assertIn('async function sendSetupImport(form, name, value) {', contents)
         self.assertNotIn('applyImported', contents)
         self.assertIn("'system_setup_import_needs_email_password'", contents)
         # This line lived only inside syncSetupLanguagePickers, removed with it

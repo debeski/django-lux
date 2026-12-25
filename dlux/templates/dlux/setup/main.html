@@ -21,9 +21,12 @@
 {% block footer %}{% endblock %}
 
 {% block layout %}
+{% include 'dlux/notifications/messages.html' %}
 <div class="dlux-setup-viewport">
+    {# Outside the form, which is inert while a settings file is sent. #}
+    <div class="visually-hidden" role="status" data-settings-import-status></div>
     <div class="card border-0 shadow-sm dlux-setup-page">
-        <form method="post" enctype="multipart/form-data" class="dlux-system-setup-form dlux-form" novalidate>
+        <form method="post" enctype="multipart/form-data" class="dlux-system-setup-form dlux-form" novalidate{% if form.imported %} autocomplete="off"{% endif %}>
             {% csrf_token %}
             <div class="dlux-setup-scroll" data-dlux-setup-scroll>
                 <div class="dlux-setup-intro">

@@ -899,6 +899,41 @@
   margin-inline-start: auto;
 }
 
+.dlux-import-busy {
+  margin: 0.5rem 0;
+  color: var(--dlux-setup-muted);
+}
+
+.dlux-import-finish-cta__secrets {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlux-import-finish-cta__secrets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.dlux-import-finish-cta__secrets button {
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.dlux-import-finish-cta__secrets span {
+  color: var(--dlux-setup-muted);
+  font-size: 0.875em;
+}
+
 .dlux-import-finish-cta small {
   display: block;
   margin-top: 0.2rem;

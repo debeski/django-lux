@@ -1,7 +1,7 @@
 // Functional tests for the wizard's language and translation editing:
 // createLanguageRow, createSystemNameRow, ensureTranslationLanguageColumn,
 // removeTranslationLanguageColumn, readSystemNames, syncTranslationOverrides,
-// applyTranslationOverridesToMatrix, initLanguageFontsEditor and friends.
+// initLanguageFontsEditor and friends.
 //
 // Written BEFORE they move to setup/js/language.js.
 //

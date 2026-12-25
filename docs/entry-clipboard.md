@@ -25,9 +25,9 @@ initialization reads the refreshed settings instance, and its field is disabled
 outside the Extra Features step so unrelated saves keep it.
 
 The flag survives settings export/import and uploaded setup files, through the
-canonical `extra_config` group and its `extra`/`custom` aliases. Importing an
-Extra Features section without the flag resets it to off; an import that does not
-include that group leaves the clipboard control unchanged.
+canonical `extra_config` group and its `extra`/`custom` aliases. An import that does
+not name the flag leaves the clipboard control unchanged; a malformed value turns it
+off.
 
 ## Button and popover
 

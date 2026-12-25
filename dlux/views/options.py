@@ -14,10 +14,12 @@ import sys
 import json
 import logging
 import uuid
+from collections import namedtuple
 from copy import deepcopy
 from pathlib import Path
 
 import django
+from crispy_forms.utils import render_crispy_form
 from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -28,6 +30,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import connection, transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.template.context_processors import csrf
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST, require_http_methods
 from django.utils import timezone
@@ -148,6 +151,15 @@ PROJECT_SETTINGS_STEP_ICON = 'bi-sliders2'
 # Session key of the settings file chosen in the first setup: normalized, without
 # secrets, and applied to the unsaved settings each time the wizard is drawn.
 SETUP_IMPORT_KEY = 'dlux_setup_import'
+# Each language adds a whole column of texts to the wizard.
+SETUP_IMPORT_MAX_LANGUAGES = 30
+
+SetupImport = namedtuple('SetupImport', 'id filename settings')
+
+
+def _held_setup_import(request):
+    held = request.session.get(SETUP_IMPORT_KEY)
+    return SetupImport(**held) if held else None
 
 
 def _keep_setup_import(request, upload, instance, strings):
@@ -158,18 +170,22 @@ def _keep_setup_import(request, upload, instance, strings):
         _payload, settings_found = read_system_settings_import(upload.read(SYSTEM_SETTINGS_IMPORT_MAX_BYTES + 1))
         if not settings_found:
             raise SettingsImportError('invalid_file')
+        if len(settings_found.get('languages') or ()) > SETUP_IMPORT_MAX_LANGUAGES:
+            return strings.get(
+                'system_setup_import_languages', 'The setup wizard takes a settings file with up to {limit} languages.',
+            ).format(limit=SETUP_IMPORT_MAX_LANGUAGES)
+        held = SetupImport(uuid.uuid4().hex, str(upload.name or ''), settings_found)
         try:
-            _apply_setup_import(deepcopy(instance), settings_found)
-        except (ValueError, TypeError) as exc:
+            # A file the wizard cannot show would leave no page to remove it from.
+            form, _sections = _setup_wizard(request, deepcopy(instance), strings, held)
+            render_crispy_form(form, context={**csrf(request), 'request': request, 'DLUX_STRINGS': strings})
+        except Exception as exc:
+            logger.warning('A settings file the setup wizard cannot show was refused.', exc_info=True)
             raise SettingsImportError('invalid_file') from exc
     except SettingsImportError as exc:
         return settings_import_error_message(exc, strings)
-    request.session[SETUP_IMPORT_KEY] = {'settings': settings_found, 'filename': str(upload.name or '')}
+    request.session[SETUP_IMPORT_KEY] = held._asdict()
     return ''
-
-
-def _apply_setup_import(instance, settings_found):
-    apply_system_settings_import(instance, settings_found, mark_configured=False, commit=False)
 
 
 def _setup_import_response(request, instance, strings):
@@ -1159,6 +1175,48 @@ def debug_notifications_view(request):
     return redirect('options_view')
 
 
+def _setup_wizard(request, instance, strings, held=None, *, bound=False):
+    """The wizard's form and its project sections, drawn from ``instance`` and the held settings file."""
+    if held is not None:
+        apply_system_settings_import(instance, held.settings, mark_configured=False, commit=False)
+    sections = _setup_project_sections(request, data=request.POST if bound else None, extra_config=instance.extra_config)
+    project_step = None
+    if sections:
+        def project_step():
+            return _render_project_setup_step(request, sections, strings, SETUP_STEP_COUNT)
+
+    form = import_string('dlux.forms.SystemSettingsForm')(
+        *((request.POST, request.FILES) if bound else ()),
+        instance=instance,
+        request=request,
+        user=request.user,
+        mode='setup',
+        setup_extra_step=project_step,
+        imported=held,
+    )
+    return form, sections
+
+
+def _setup_wizard_is_valid(form, sections):
+    form_valid = form.is_valid()
+    # Every section validates, not just up to the first failure, so the
+    # step shows all of its errors at once.
+    sections_valid = all([section['form'].is_valid() for section in sections])
+    return form_valid and sections_valid and _merge_project_sections(form.instance, sections)
+
+
+def _draw_setup_wizard(request, form, sections, strings):
+    setup_steps = setup_step_cards(strings)
+    if sections:
+        setup_steps.append(_project_setup_step_card(strings, SETUP_STEP_COUNT))
+    return render(request, 'dlux/setup/main.html', {
+        'form': form,
+        'page_title': 'System Setup',
+        'hide_sidebar_toggle': True,
+        'setup_steps': setup_steps,
+    })
+
+
 @login_required
 def system_setup_view(request):
     """Dedicated first-launch setup page for superusers."""
@@ -1170,8 +1228,6 @@ def system_setup_view(request):
     if getattr(instance, 'is_configured', False):
         request.session.pop(SETUP_IMPORT_KEY, None)
         return redirect('options_view')
-
-    SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
 
     if request.method != 'POST':
         strings = get_strings()
@@ -1196,8 +1252,8 @@ def system_setup_view(request):
                     action='system_setup_import_loaded',
                     category='system',
                 )
-                return redirect(_configured_home_url())
-            if bootstrap_status == SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED:
+            if bootstrap_status in (SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_APPLIED, SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED):
+                request.session.pop(SETUP_IMPORT_KEY, None)
                 return redirect(_configured_home_url())
 
     config = get_system_config()
@@ -1228,64 +1284,49 @@ def system_setup_view(request):
         request.FILES.get('settings_import_file') or 'settings_import_discard' in request.POST
     ):
         return _setup_import_response(request, instance, strings)
-    pending_import = request.session.get(SETUP_IMPORT_KEY) or {}
-    if pending_import:
-        _apply_setup_import(instance, pending_import['settings'])
+    held = _held_setup_import(request)
+    shown_import = request.POST.get('settings_import_id', '')
+    if request.method == 'POST' and shown_import != (held.id if held else ''):
+        if shown_import:
+            notify.warning(
+                strings.get(
+                    'system_setup_import_changed',
+                    'The settings file was replaced or removed in another tab. Check the settings, then finish again.',
+                ),
+                request=request, action='system_setup_import_invalid', category='system',
+            )
+            return redirect('system_setup')
+        # The page was drawn before a file was chosen elsewhere, so it holds none of it.
+        held = None
 
-    project_sections = _setup_project_sections(
-        request, data=request.POST if request.method == 'POST' else None, extra_config=instance.extra_config,
-    )
-    project_step = None
-    if project_sections:
-        def project_step():
-            return _render_project_setup_step(request, project_sections, strings, SETUP_STEP_COUNT)
-
-    if request.method == 'POST':
-        form = SystemSettingsForm(
-            request.POST,
-            request.FILES,
-            instance=instance,
-            request=request,
-            user=request.user,
-            mode='setup',
-            setup_extra_step=project_step,
-            imported_file=pending_import.get('filename'),
+    try:
+        form, project_sections = _setup_wizard(request, instance, strings, held, bound=request.method == 'POST')
+        page = None
+        if request.method != 'POST' or not _setup_wizard_is_valid(form, project_sections):
+            page = _draw_setup_wizard(request, form, project_sections, strings)
+    except Exception:
+        if held is None:
+            raise
+        logger.exception('The setup wizard could not be drawn from the settings file, so the file was dropped.')
+        request.session.pop(SETUP_IMPORT_KEY, None)
+        notify.error(
+            strings.get('system_setup_import_unusable', 'The settings file could not be used and was removed. Setup goes on without it.'),
+            request=request, action='system_setup_import_invalid', category='system',
         )
-        form_valid = form.is_valid()
-        # Every section validates, not just up to the first failure, so the
-        # step shows all of its errors at once.
-        sections_valid = all([section['form'].is_valid() for section in project_sections])
-        if form_valid and sections_valid and _merge_project_sections(form.instance, project_sections):
-            form.save()
-            resolved_language = form.cleaned_data.get('default_language') or selected_setup_language
-            saved_languages = normalize_language_catalog(form.cleaned_data.get('languages') or setup_languages)
-            if resolved_language in saved_languages:
-                request.session['lang'] = resolved_language
-                request.session['django_language'] = resolved_language
-            request.session.pop('dlux_initial_setup_language', None)
-            request.session.pop('dlux_force_language_preview', None)
-            request.session.pop(SETUP_IMPORT_KEY, None)
-            return redirect(_configured_home_url())
-    else:
-        form = SystemSettingsForm(
-            instance=instance,
-            request=request,
-            user=request.user,
-            mode='setup',
-            setup_extra_step=project_step,
-            imported_file=pending_import.get('filename'),
-        )
+        return redirect('system_setup')
+    if page is not None:
+        return page
 
-    setup_steps = setup_step_cards(strings)
-    if project_sections:
-        setup_steps.append(_project_setup_step_card(strings, SETUP_STEP_COUNT))
-    context = {
-        'form': form,
-        'page_title': 'System Setup',
-        'hide_sidebar_toggle': True,
-        'setup_steps': setup_steps,
-    }
-    return render(request, 'dlux/setup/main.html', context)
+    form.save()
+    resolved_language = form.cleaned_data.get('default_language') or selected_setup_language
+    saved_languages = normalize_language_catalog(form.cleaned_data.get('languages') or setup_languages)
+    if resolved_language in saved_languages:
+        request.session['lang'] = resolved_language
+        request.session['django_language'] = resolved_language
+    request.session.pop('dlux_initial_setup_language', None)
+    request.session.pop('dlux_force_language_preview', None)
+    request.session.pop(SETUP_IMPORT_KEY, None)
+    return redirect(_configured_home_url())
 
 
 @login_required

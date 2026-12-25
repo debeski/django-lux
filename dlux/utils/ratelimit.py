@@ -32,6 +32,7 @@ from django.http import HttpResponse, JsonResponse
 from django.utils.cache import add_never_cache_headers
 from django.utils.crypto import salted_hmac
 
+from ..system.request_kind import wants_json
 from ..translations import get_current_language_code, get_strings
 from .config import get_client_ip
 
@@ -194,18 +195,11 @@ def count_public_form_post(
     return PublicFormLimitResult(True, None, retry_after)
 
 
-def _wants_json(request):
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        return True
-    accept = request.headers.get('accept', '')
-    return 'application/json' in accept and 'text/html' not in accept
-
-
 def rate_limited_response(request, result):
     """The default 429: the translated message as text, or JSON for script requests."""
     strings = get_strings(get_current_language_code(request))
     message = strings.get(MESSAGE_KEY, 'Too many submissions. Please try again later.')
-    if _wants_json(request):
+    if wants_json(request):
         response = JsonResponse({'status': 'error', 'message': message}, status=429)
     else:
         response = HttpResponse(message, status=429, content_type='text/plain; charset=utf-8')

@@ -113,7 +113,8 @@ def clean_weather(form, cleaned):
         cleaned['weather_locations'] = normalize_locations(json.loads(cleaned.get('weather_locations') or '[]'))
     except (ValueError, TypeError):
         form.add_error('weather_locations', ValidationError(strings['weather_choose_location']))
-    if not cleaned.get('weather_api_key') and not api_key(config):
+    # Locked by the server, the switch only keeps its value, and the key has no field.
+    if not form.fields['weather_enabled'].disabled and not cleaned.get('weather_api_key') and not api_key(config):
         form.add_error('weather_api_key', strings['weather_key_help'])
 
 

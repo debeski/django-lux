@@ -19,6 +19,7 @@ from django.apps import apps
 from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils.functional import cached_property
+from django.utils.html import conditional_escape
 from django.urls import NoReverseMatch, reverse
 from ..system.constants import (
     NONVISUAL_PREVIEW_FIELDS,
@@ -184,7 +185,7 @@ from ..models.assets import DEFAULT_ASSET_NAMESPACE
 from ..fonts import get_font_choices
 
 from ._shared import FONT_CHOICES, THEME_CHOICES, _LEGACY_HOME_URL, _json_dump, logger
-from .builders import EMAIL_DEPENDENT_SETTING_FIELDS, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
+from .builders import EMAIL_DEPENDENT_SETTING_FIELDS, NEEDS_MAIL_IN_SETUP, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
 
 
 from .system_settings_groups.email import EMAIL_CONNECTION_FIELDS, pack_email_config
@@ -1102,15 +1103,15 @@ class SystemSettingsForm(
 
 
     def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, step=None,
-                 imported_file=None, **kwargs):
+                 imported=None, **kwargs):
         self._building_settings_form = True
         self.request = request if request is not None else kwargs.pop('request', None)
         self._user = user if user is not None else kwargs.pop('user', None)
         self.mode = mode if mode is not None else kwargs.pop('mode', 'modal')
         # Setup only: a callable returning the Project settings step's markup.
         self.setup_extra_step = setup_extra_step
-        # Setup only: the name of the settings file ``instance`` already carries (None: no file).
-        self.imported_file = imported_file
+        # Setup only: the settings file ``instance`` already carries (``id``, ``filename`` and ``settings``).
+        self.imported = imported
         instance = kwargs.get('instance')
         if (args and args[0] is not None or kwargs.get('data') is not None) and self.mode != 'setup' and getattr(instance, 'pk', None):
             instance.refresh_from_db()
@@ -1247,7 +1248,9 @@ class SystemSettingsForm(
         })
         self.fields['public_root_theme'].choices = (
             ('', s.get('form_sys_public_root_theme_default', 'Use system default theme')),
-            *[(theme['slug'], theme['label']) for theme in get_theme_options(s, config.get('allowed_themes'))],
+            *[(theme['slug'], theme['label']) for theme in get_theme_options(
+                s, self.instance.allowed_themes if self._file_sets('allowed_themes') else config.get('allowed_themes'),
+            )],
         )
         self.fields['public_root_theme'].label = s.get('form_sys_public_root_theme', 'Public page theme')
         self.fields['public_root_theme'].help_text = s.get(
@@ -2377,9 +2380,11 @@ class SystemSettingsForm(
                 locked_field = self.fields.get(locked_name)
                 if locked_field is None:
                     continue
-                if self.imported_file is not None and getattr(self.instance, locked_name, False):
-                    # The file turned it on. Locked there, a server whose mail does not
-                    # work could neither keep it nor turn it off, and setup never ends.
+                on = getattr(self.instance, locked_name, False) or (
+                    not self._file_sets(locked_name) and config.get(locked_name, False))
+                if on and (self.imported is not None or self.mode == 'setup' and locked_name in NEEDS_MAIL_IN_SETUP):
+                    # Locked in the on position, a server whose mail does not work could
+                    # neither keep it nor turn it off, and setup never ends.
                     continue
                 locked_field.disabled = True
                 locked_field.dlux_lock_reason = lock_reason
@@ -3350,7 +3355,10 @@ class SystemSettingsForm(
             {
                 'public_registration_enabled': (
                     getattr(self.instance, 'public_registration_enabled', False)
-                    or config.get('public_registration_enabled', False)
+                    or (
+                        not self._file_sets('public_registration_enabled')
+                        and config.get('public_registration_enabled', False)
+                    )
                 ),
                 'registration_activation_mode': registration_activation_mode,
                 'registration_method': (
@@ -3489,7 +3497,10 @@ class SystemSettingsForm(
         self.initial['sidebar_toggle_icon'] = normalize_sidebar_toggle_icon(
             initial_sidebar_config.get('toggle_icon')
         )
-        if self.mode == 'setup' and not getattr(self.instance, 'is_configured', False):
+        if (
+            self.mode == 'setup' and not getattr(self.instance, 'is_configured', False)
+            and not self._file_sets('navbar_config')
+        ):
             initial_navbar_config = seed_navbar_config_from_sidebar(
                 initial_navbar_config,
                 initial_sidebar_config,
@@ -3561,7 +3572,7 @@ class SystemSettingsForm(
         self.initial['notification_bridge_enabled'] = bool(bridge_config.get('django_messages_enabled', False))
         self.initial['notification_email_enabled'] = bool(email_notification_config.get('enabled', False))
         self.initial['notification_email_default'] = bool(email_notification_config.get('default', False))
-        if not getattr(self, 'notification_email_available', False):
+        if not getattr(self, 'notification_email_available', False) and not self._file_sets('notification_config'):
             self.initial['notification_email_enabled'] = False
             self.initial['notification_email_default'] = False
         self.initial['notification_auto_crud_enabled'] = bool(automatic_config.get('scoped_model_crud', True))
@@ -4007,8 +4018,11 @@ class SystemSettingsForm(
             step_1_fields.append(build_file_field('settings_import_file'))
             step_1_fields.append(FinishedHTML(
                 "<div class='dlux-import-error d-none' role='alert' data-settings-import-error></div>"
+                "<div class='dlux-import-busy d-none' data-settings-import-busy>"
+                "<span class='spinner-border spinner-border-sm' aria-hidden='true'></span> "
+                f"{conditional_escape(s.get('system_setup_import_loading', 'Loading the file…'))}</div>"
             ))
-            if self.imported_file is not None:
+            if self.imported is not None:
                 step_1_fields.append(HTML('{% include "dlux/setup/imported_file.html" %}'))
         step_1_fields.extend([
             FinishedHTML(self.system_names_html),
@@ -4459,6 +4473,8 @@ class SystemSettingsForm(
             'notification_auto_delete',
         )
         notification_fields_posted = any(field_name in self.data for field_name in notification_split_fields)
+        # Mail that does not work yet clears the mail switches of the window that is saved, no others.
+        keeps_mail_notifications = self._file_sets('notification_config')
         if (
             self.is_bound
             and self.mode != 'setup'
@@ -4469,6 +4485,7 @@ class SystemSettingsForm(
             cleaned['notification_config'] = normalize_notification_config(
                 getattr(self.instance, 'notification_config', None) or cleaned.get('notification_config')
             )
+            keeps_mail_notifications = self.single_step_index != SETUP_STEP_EMAIL
         else:
             # Not every stored key has a control; those follow the row.
             base = normalize_notification_config(getattr(self.instance, 'notification_config', None))
@@ -4518,7 +4535,7 @@ class SystemSettingsForm(
             email_ready = True
         else:
             email_ready = get_email_service_status(email_config=email_config).get('available')
-        if not email_ready:
+        if not email_ready and not keeps_mail_notifications:
             cleaned['notification_email_enabled'] = False
             cleaned['notification_email_default'] = False
             notification_config = cleaned.get('notification_config')
@@ -4531,14 +4548,24 @@ class SystemSettingsForm(
                     },
                 }
                 cleaned['notification_config'] = normalize_notification_config(notification_config)
-        if (cleaned.get('public_registration_enabled') or cleaned.get('email_2fa')) and not email_ready:
-            self.add_error(
-                'email_config',
-                get_strings().get(
-                    'email_required_for_features',
-                    'Public registration and email 2FA need working email delivery. Finish the Email step and send a test email first.',
-                ),
-            )
+        needs_mail = [name for name in NEEDS_MAIL_IN_SETUP if cleaned.get(name)]
+        if needs_mail and not email_ready:
+            if self.mode == 'setup':
+                # On the switches: the wizard has no place for the error of a hidden field.
+                message = get_strings().get(
+                    'email_required_in_setup',
+                    'This needs working email. Fill in the Email Service step, or switch this off for now.',
+                )
+                for name in needs_mail:
+                    self.add_error(name, message)
+            else:
+                self.add_error(
+                    'email_config',
+                    get_strings().get(
+                        'email_required_for_features',
+                        'Public registration and email 2FA need working email delivery. Finish the Email step and send a test email first.',
+                    ),
+                )
         return cleaned
 
 
@@ -4791,6 +4818,32 @@ class SystemSettingsForm(
             ),
         ]
 
+    def _file_sets(self, name):
+        """Whether the setup's settings file holds this setting, so its value stands as it is."""
+        return self.imported is not None and name in self.imported.settings
+
+    def imported_secrets(self):
+        """What a settings file never carries and setup asks for, while the server lets it be typed."""
+        from ..weather import api_key
+        from ..system.weather import normalize_weather_config
+        from .signin import missing_secrets
+
+        s = get_strings()
+        found = [('', 'email_config_password', SETUP_STEP_EMAIL)]
+        found += [(switch, field, SETUP_STEP_SECURITY) for switch, field in missing_secrets(self)]
+        if not api_key(normalize_weather_config((self.instance.extra_config or {}).get('weather'))):
+            found.append(('weather_enabled', 'weather_api_key', SETUP_STEP_EXTRAS))
+        steps = {
+            SETUP_STEP_EMAIL: s.get('system_settings_email', 'Email Service'),
+            SETUP_STEP_SECURITY: s.get('system_settings_security', 'Access & Security'),
+            SETUP_STEP_EXTRAS: s.get('system_settings_extras', 'Extra Features'),
+        }
+        return [
+            {'switch': switch, 'field': field, 'label': self.fields[field].label, 'step': steps[step]}
+            for switch, field, step in found
+            if not self.fields[field].disabled and not (switch and self.fields[switch].disabled)
+        ]
+
     PDF_FIELDS = {
         'pdf_editing_enabled': 'editing_enabled',
         'pdf_history_enabled': 'history_enabled',
@@ -4805,9 +4858,10 @@ class SystemSettingsForm(
             for name in self.PDF_FIELDS:
                 self.fields.pop(name, None)
             return
-        from ..pdf import PDF_UNAVAILABLE, pdf_available
+        from ..pdf import NAMESPACE, PDF_UNAVAILABLE, pdf_available
 
-        features = get_pdf_features()
+        app_config = (self.instance.extra_config or {}).get('app') if self._file_sets('extra_config') else None
+        features = get_pdf_features((app_config or {}).get(NAMESPACE))
         outside_step = self.single_step_mode and self.single_step_index != SETUP_STEP_EXTRAS
         for name, key in self.PDF_FIELDS.items():
             self.initial.setdefault(name, features[key])

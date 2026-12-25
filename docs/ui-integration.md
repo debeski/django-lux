@@ -641,8 +641,9 @@ names prefixed `app__<namespace>-` (non-alphanumerics become `_`) so sections
 cannot clash with each other or with Dlux's fields. A custom `form_class` gets the
 prefix through its `prefix` argument or `**kwargs`; one that accepts neither has
 `form.prefix` set after construction, so markup its `__init__` builds would miss
-it. A tile whose form cannot be built is logged and left out of setup; it stays
-reachable from Options.
+it. It takes its values from `initial` or `current_value`, which hold those of a
+settings file chosen in the wizard, not from the stored settings. A tile whose form
+cannot be built is logged and left out of setup; it stays reachable from Options.
 
 Sections validate with the rest of the wizard, and every section reports its
 errors in the same round. On finish, each value comes from

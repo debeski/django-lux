@@ -72,7 +72,9 @@ def configure_ocr_fields(form, strings):
         label = translate_activity_log_model_name(key, strings)
         choices.append((key, str(model._meta.verbose_name_plural) if label == key else label))
     form.fields['ocr_automatic_models'].choices = choices
-    form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else config['automatic_models']
+    form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else [
+        key for key in config['automatic_models'] if key in models
+    ]
     _bind_choice_selector_widget(form.fields['ocr_automatic_models'], DluxMultipleChoiceSelectorWidget(choices=choices, variant='card', searchable=True))
     form.fields['ocr_automatic_models'].help_text = strings.get('help_sys_ocr_automatic_models', 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available. With every model selected, models added later are included too.')
     form.fields['ocr_background_enabled'].help_text = strings.get('help_sys_ocr_background_enabled', 'Catch up on older files that have no OCR result. Finished and failed files are skipped; manual reads take priority.')
@@ -85,7 +87,11 @@ def configure_ocr_fields(form, strings):
 
 
 def _stored_enabled(form):
-    return normalize_ocr_config((form.instance.extra_config or {}).get(CONFIG_KEY))['enabled']
+    extra = form.instance.extra_config
+    if getattr(form, 'imported', None) is not None:
+        # The row carries the file already; what runs is what the stored one says.
+        extra = type(form.instance)._default_manager.filter(pk=form.instance.pk).values_list('extra_config', flat=True).first()
+    return normalize_ocr_config((extra or {}).get(CONFIG_KEY))['enabled']
 
 
 def clean_ocr(form, cleaned):
@@ -99,7 +105,9 @@ def clean_ocr(form, cleaned):
         return
     if cleaned.get('ocr_service_url') and not valid_service_url(cleaned['ocr_service_url']):
         form.add_error('ocr_service_url', get_strings().get('ocr_service_internal_only', 'Use an internal service name or a private LAN address.'))
-    if 'ocr_enabled' not in cleaned or bool(cleaned.get('ocr_enabled')) == _stored_enabled(form):
+    if 'ocr_enabled' not in cleaned or form.fields['ocr_enabled'].disabled:
+        return
+    if bool(cleaned.get('ocr_enabled')) == _stored_enabled(form):
         return
     strings = get_strings()
     request = getattr(form, 'request', None)

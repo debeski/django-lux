@@ -40,7 +40,7 @@ test('the second batch is exported', () => {
   for (const fn of [
     'humanizeKey', 'normalizeEntry', 'resolveBuilderItemLabel', 'resolveBuilderGroupLabel',
     'availableItemDisplayLabel', 'frameworkDefaultLabels', 'cloneGroupEntry',
-    'extractImportedSettings', 'normalizeSidebarConfig',
+    'normalizeSidebarConfig',
   ]) {
     assert.equal(typeof M[fn], 'function', `${fn} missing`);
   }
@@ -171,28 +171,4 @@ test('cloneGroupEntry re-identifies the copy and detaches its items', () => {
 test('cloneGroupEntry keeps a label the operator set', () => {
   const copy = M.cloneGroupEntry({ kind: 'group', id: 'g', label: 'Admin Tools', items: [] });
   assert.equal(copy.label, 'Admin Tools');
-});
-
-test('extractImportedSettings unwraps the export envelope', () => {
-  const inner = { identity: { display_name: 'X' } };
-  assert.deepEqual(
-    M.extractImportedSettings({ format: 'django-lux.system-settings', settings: inner }),
-    inner,
-  );
-});
-
-test('extractImportedSettings passes a bare settings object straight through', () => {
-  // Hand-written config files have no envelope; rejecting them would make the
-  // import button fail on exactly the files people write by hand.
-  const bare = { identity: { display_name: 'Y' } };
-  assert.deepEqual(M.extractImportedSettings(bare), bare);
-  assert.equal(M.extractImportedSettings(null), null);
-  assert.equal(M.extractImportedSettings('nope'), null);
-});
-
-test('extractImportedSettings ignores a mislabelled envelope', () => {
-  // Right format marker, missing payload: fall through to the object itself
-  // rather than returning undefined.
-  const odd = { format: 'django-lux.system-settings' };
-  assert.deepEqual(M.extractImportedSettings(odd), odd);
 });

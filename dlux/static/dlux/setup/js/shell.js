@@ -164,7 +164,7 @@
                 }
                 const target = event.target;
                 const tagName = target && target.tagName ? target.tagName.toLowerCase() : '';
-                if (tagName === 'textarea') {
+                if (tagName === 'textarea' || (target && target.closest && target.closest('button, a[href], summary'))) {
                     return;
                 }
 

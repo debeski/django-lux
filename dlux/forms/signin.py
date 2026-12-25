@@ -128,6 +128,16 @@ def _redirect_uri(form, provider):
     return redirect_uri(request, provider)
 
 
+def missing_secrets(form):
+    """The switch and the secret field of every sign-in that has no secret stored and none on the server."""
+    stored = _stored(form)
+    from_server = _server_set()
+    return [
+        (f'signin_{provider}_enabled', SECRET_FIELDS[provider]) for provider in PROVIDERS
+        if not stored[provider][SECRET_KEYS[provider]] and SECRET_FIELDS[provider] not in from_server
+    ]
+
+
 def signin_settings_layout(form, strings):
     from ..auth.social import environment_problems
     from ..system.signin import redirect_uri_warnings
@@ -258,7 +268,8 @@ def clean_signin(form, cleaned):
         ('google', 'signin_google_client_secret', stored['google']['encrypted_client_secret']),
         ('apple', 'signin_apple_private_key', stored['apple']['encrypted_private_key']),
     ):
-        if not cleaned.get(f'signin_{provider}_enabled'):
+        # Locked by the server, the switch only keeps its value and nothing can be typed.
+        if not cleaned.get(f'signin_{provider}_enabled') or form.fields[f'signin_{provider}_enabled'].disabled:
             continue
         needed = [f'signin_{provider}_{key}' for key in ID_PATTERNS[provider]]
         if not stored_secret:

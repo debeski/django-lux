@@ -21,6 +21,7 @@ from django.urls import reverse
 
 from dlux import options
 from dlux.models import SystemSettings
+from dlux.system.constants import SETUP_STEP_EXTRAS, SETUP_STEP_IDENTITY, SETUP_STEP_NOTIFICATIONS
 from dlux.tests import test_round2_ui
 from dlux.tests.test_settings_persistence import _leaves, _put
 from dlux.system.registry import iter_setting_groups
@@ -128,6 +129,15 @@ class SetupImportCase(TestCase):
         if response.status_code == 200:
             self.fail(response.context['form'].errors.as_text() or 'the wizard was drawn again')
         self.assertEqual(response.status_code, 302)
+        return self.settings_row()
+
+    def save_step(self, step):
+        """Opens one settings window of a finished setup and saves what it drew."""
+        url = f"{reverse('modal_manager', args=['dlux', 'SystemSettings', self.settings_row().pk])}?step={step}"
+        parser = _WizardFields()
+        parser.feed(self.client.get(url, headers={'X-Requested-With': 'XMLHttpRequest'}).json()['html'])
+        response = self.client.post(url, parser.data, headers={'X-Requested-With': 'XMLHttpRequest'})
+        self.assertTrue(response.json().get('success'), response.content[:2000])
         return self.settings_row()
 
     def import_and_finish(self, settings, **changes):
@@ -288,7 +298,8 @@ class MailTests(SetupImportCase):
         self.assertIn('public_registration_enabled', fields, 'not locked in the on position')
         refused = self.client.post(self.url, fields)
         self.assertEqual(refused.status_code, 200)
-        self.assertIn('email_config', refused.context['form'].errors)
+        self.assertEqual(set(refused.context['form'].errors), {'public_registration_enabled', 'email_2fa'})
+        self.assertContains(refused, "<div class='invalid-feedback d-block'>This needs working email.", count=2)
         saved = self.finish(public_registration_enabled='', email_2fa='')
         self.assertFalse(saved.registration_config['public_registration_enabled'])
         self.assertFalse(saved.auth_config['email_2fa'])
@@ -299,12 +310,290 @@ class MailTests(SetupImportCase):
         form = self.client.get(self.url).context['form']
         self.assertTrue(form.fields['public_registration_enabled'].disabled)
 
+    def test_what_the_project_turned_on_can_be_turned_off(self):
+        no_mail = patch('dlux.forms.system_settings.get_email_service_status', return_value={'available': False, 'reason': 'disabled'})
+        with no_mail, override_settings(DLUX_CONFIG={'public_registration_enabled': True, 'email_2fa': True}):
+            self.start()
+            fields = self.fields()
+            self.assertIn('public_registration_enabled', fields)
+            self.assertEqual(self.client.post(self.url, fields).status_code, 200)
+            saved = self.finish(public_registration_enabled='', email_2fa='')
+        self.assertFalse(saved.registration_config['public_registration_enabled'])
+        self.assertFalse(saved.auth_config['email_2fa'])
+
     def test_a_password_in_the_file_is_neither_kept_nor_used(self):
         file = deepcopy(self.FILE)
         file['email_config']['encrypted_password'] = 'someone-elses-token'
         self.assertTrue(self.choose(file).json()['ok'])
         self.assertNotIn('someone-elses-token', json.dumps(self.client.session[SETUP_IMPORT_KEY]))
         self.assertNotIn('someone-elses-token', self.page())
+
+
+    def test_mail_notifications_of_the_file_wait_for_mail(self):
+        with patch('dlux.forms.system_settings.get_email_service_status', return_value={'available': False, 'reason': 'disabled'}):
+            saved = self.import_and_finish({'notification_config': {'email': {'enabled': True, 'default': True}}})
+            self.assertEqual(saved.notification_config['email'], {'enabled': True, 'default': True})
+            for step, kept in ((SETUP_STEP_IDENTITY, True), (SETUP_STEP_EXTRAS, True), (SETUP_STEP_NOTIFICATIONS, False)):
+                saved = self.save_step(step)
+                self.assertEqual(saved.notification_config['email'], {'enabled': kept, 'default': kept}, step)
+            self.start()
+            self.assertEqual(self.finish().notification_config['email'], {'enabled': False, 'default': False})
+
+
+class WhatThisServerCannotRunTests(SetupImportCase):
+    """A switch the server locks keeps the file's value, and setup can still be finished."""
+
+    SIGNIN = {'signin': {
+        'google': {'enabled': True, 'client_id': '123-abc.apps.googleusercontent.com'},
+        'apple': {'enabled': True, 'client_id': 'com.example.web', 'team_id': 'ABCDE12345', 'key_id': 'ABCDE12345'},
+    }}
+
+    def test_sign_in_with_a_provider(self):
+        for offered in (False, True):
+            with self.subTest(offered=offered), patch('dlux.auth.social.relay_offers', return_value=offered):
+                self.start()
+                self.assertTrue(self.choose({'extra_config': self.SIGNIN}).json()['ok'])
+                page = self.page()
+                for field in ('signin_google_client_secret', 'signin_apple_private_key'):
+                    self.assertEqual(f'data-settings-import-secret="{field}"' in page, offered)
+                if offered:
+                    refused = self.client.post(self.url, self.fields())
+                    self.assertEqual(
+                        set(refused.context['form'].errors), {'signin_google_client_secret', 'signin_apple_private_key'},
+                    )
+                    self.assertFalse(self.finish(signin_google_enabled='', signin_apple_enabled='').extra_config['signin']['google']['enabled'])
+                else:
+                    signin = self.finish().extra_config['signin']
+                    self.assertTrue(signin['google']['enabled'] and signin['apple']['enabled'])
+
+    def test_weather(self):
+        place = {'name': 'Tripoli', 'lat': 32.8872, 'lon': 13.1913}
+        file = {'extra_config': {'weather': {'enabled': True, 'units': 'imperial', 'locations': [place]}}}
+        for offered in (False, True):
+            with self.subTest(offered=offered), patch('dlux.forms.weather.weather_offered', return_value=offered):
+                self.start()
+                self.assertTrue(self.choose(file).json()['ok'])
+                self.assertEqual('data-settings-import-secret="weather_api_key"' in self.page(), offered)
+                if offered:
+                    refused = self.client.post(self.url, self.fields())
+                    self.assertEqual(set(refused.context['form'].errors), {'weather_api_key'})
+                    self.assertFalse(self.finish(weather_enabled='').extra_config['weather']['enabled'])
+                else:
+                    stored = self.finish().extra_config['weather']
+                    self.assertEqual((stored['enabled'], stored['units']), (True, 'imperial'))
+                    self.assertEqual([row['name'] for row in stored['locations']], ['Tripoli'])
+                    # And later, whenever the relay happens to be away.
+                    self.assertEqual(self.save_step(SETUP_STEP_EXTRAS).extra_config['weather'], stored)
+
+    def test_ocr(self):
+        file = {'extra_config': {'ocr': {'enabled': True, 'automatic_models': ['archive.gone'], 'threads': 3}}}
+        with patch('dlux.forms.ocr.available', return_value=False):
+            self.assertTrue(self.choose(file).json()['ok'])
+            saved = self.finish(dlux_locked_fields='ocr_automatic_models').extra_config['ocr']
+            self.assertTrue(saved['enabled'])
+            self.assertEqual(saved['threads'], 3)
+        self.start()
+        with patch('dlux.forms.ocr.available', return_value=True), patch('dlux.ocr.control.request_operation', create=True):
+            self.assertTrue(self.choose(file).json()['ok'])
+            refused = self.client.post(self.url, self.fields())
+            self.assertEqual(set(refused.context['form'].errors), {'ocr_current_password'})
+            self.assertFalse(self.finish(ocr_enabled='').extra_config['ocr']['enabled'])
+
+    def test_ocr_that_runs_already(self):
+        """``dlux_settings unconfigure`` opens the setup again on a server whose ocr service runs."""
+        row = self.settings_row()
+        row.extra_config = {'ocr': {'enabled': True}}
+        row.save()
+        with patch('dlux.forms.ocr.available', return_value=True), patch('dlux.ocr.control.request_service') as asked:
+            for file in (None, {'extra_config': {'ocr': {'enabled': False}}}):
+                with self.subTest(file=file):
+                    if file:
+                        self.assertTrue(self.choose(file).json()['ok'])
+                    refused = self.client.post(self.url, {**self.fields(), 'ocr_enabled': ''})
+                    self.assertEqual(set(refused.context['form'].errors), {'ocr_current_password'})
+            asked.assert_not_called()
+            self.client.post(self.url, {'settings_import_discard': '1'})
+            self.assertTrue(self.finish().extra_config['ocr']['enabled'], 'nothing changed, so nothing is asked')
+
+
+class ProjectDefaultsTests(SetupImportCase):
+    """What the project's DLUX_CONFIG says gives way to the file."""
+
+    @override_settings(DLUX_CONFIG={'public_registration_enabled': True})
+    def test_sign_up_the_file_has_off_is_off(self):
+        self.assertIs(self.import_and_finish({'public_registration_enabled': False}).registration_config['public_registration_enabled'], False)
+        self.start()
+        self.choose({'default_theme': 'dark'})
+        self.assertTrue(self.client.get(self.url).context['form'].initial['public_registration_enabled'])
+
+    @override_settings(DLUX_CONFIG={'allowed_themes': ['light', 'dark']})
+    def test_the_public_pages_theme_may_be_one_only_the_file_allows(self):
+        saved = self.import_and_finish({
+            'allowed_themes': ['light', 'gold'], 'default_theme': 'light',
+            'homepage_config': {'default_url': '/', 'public': {'enabled': True, 'theme': 'gold'}},
+        })
+        self.assertEqual(saved.homepage_config['public']['theme'], 'gold')
+
+    def test_an_empty_navigation_bar_stays_empty(self):
+        saved = self.import_and_finish({
+            'navbar_config': {'enabled': True, 'hierarchy': {'nodes': []}},
+            'sidebar_config': {'enabled': True, 'entries': [{'kind': 'item', 'id': 'options_view', 'url_name': 'options_view'}]},
+        })
+        self.assertTrue(saved.sidebar_config['entries'])
+        self.assertEqual(saved.navbar_config['hierarchy']['nodes'], [])
+
+    def test_the_pdf_tools(self):
+        from dlux import pdf
+
+        with patch.object(pdf, 'pdf_tools_registered', return_value=True):
+            for name, value in {'editing_enabled': False, 'history_enabled': False, 'max_pages': 40, 'max_source_mb': 12}.items():
+                self.start()
+                wanted = {**pdf.DEFAULTS, name: value}
+                saved = self.import_and_finish({'extra_config': {'app': {pdf.NAMESPACE: wanted}}})
+                self.assertEqual({key: saved.extra_config['app'][pdf.NAMESPACE][key] for key in wanted}, wanted)
+
+
+class OlderFilesTests(SetupImportCase):
+    def test_a_login_banner_and_the_way_accounts_are_activated(self):
+        saved = self.import_and_finish({
+            'login_config': {'style': 'fullpage', 'banner_color': '#123456'},
+            'registration_activation_mode': 'verified_pending_approval',
+        })
+        self.assertEqual(saved.login_config['banner_color'], '#123456')
+        self.assertEqual(saved.registration_config['registration_activation_mode'], 'verified_pending_approval')
+
+    def test_a_titlebar_that_hides_on_the_public_page(self):
+        saved = self.import_and_finish({
+            'titlebar_config': {'hide_on_public_unauthenticated_index': True}, 'public_root': True,
+        })
+        self.assertFalse(saved.homepage_config['public']['show_titlebar'])
+
+
+class HeldFileTests(SetupImportCase):
+    """Whatever a file holds, setup stays usable."""
+
+    TEXT = "A{{ request.user.password }}{% x %}{# x #}'\\"
+
+    def test_text_that_looks_like_a_template_is_text(self):
+        text = self.TEXT
+        saved = self.import_and_finish({
+            'system_names': {'en': text}, 'footer_text': text, 'footer_link_text': text,
+            'languages': {'en': {'name': text, 'dir': 'ltr', 'flag': text}},
+            'translations_override': {'en': {'save': text}},
+            'login_config': {'hero_message': {'en': text}},
+            'ribbon_config': {text: {'tabs': text}},
+            'sidebar_config': {'enabled': True, 'nodes': [{'kind': 'group', 'id': 'one', 'label': text, 'labels': {'en': text}}]},
+        })
+        self.assertEqual(saved.system_names['en'], text)
+        self.assertEqual(saved.languages['en']['name'], text)
+        self.assertEqual(saved.translations_override['en']['save'], text)
+
+    def test_a_character_no_page_can_show_is_refused(self):
+        for raw in (b'{"system_names": {"en": "Office \\ud83d"}}', b'{"system_names": {"en": "Office \\u0000"}}',
+                    b'{"translations_override": {"en": {"\\udc00": "x"}}}'):
+            response = self.choose(raw)
+            self.assertEqual(response.status_code, 400, raw)
+            self.assertIn('cannot be shown', response.json()['message'])
+        self.assertTrue(self.choose({'system_names': {'en': 'Office \U0001f600'}}).json()['ok'])
+
+    def test_a_value_of_the_wrong_kind_never_locks_the_wizard(self):
+        for value in ([], {}, 7, 'nowhere'):
+            self.start()
+            self.choose({'theme_picker_location': value, 'default_theme': 'dark'})
+            self.assertEqual(self.finish().default_theme, 'dark', value)
+
+    def test_a_file_the_wizard_cannot_draw_is_refused(self):
+        with patch('dlux.views.options.render_crispy_form', side_effect=RuntimeError('drawn')), self.assertLogs('dlux.views.options', 'WARNING'):
+            response = self.choose({'default_theme': 'dark'})
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn(SETUP_IMPORT_KEY, self.client.session)
+
+    def test_a_held_file_that_cannot_be_drawn_any_more_is_dropped(self):
+        self.choose({'default_theme': 'dark'})
+        for method in ('get', 'post'):
+            cache.clear()
+            session = self.client.session
+            held = session[SETUP_IMPORT_KEY]
+            with patch('dlux.views.options.apply_system_settings_import', side_effect=RuntimeError('drawn')), \
+                    self.assertLogs('dlux.views.options', 'ERROR'):
+                response = getattr(self.client, method)(self.url, {'settings_import_id': held['id']}, follow=True)
+            self.assertRedirects(response, self.url)
+            self.assertRegex(response.content.decode(), r'(?s)dlux-flash-container.*could not be used and was removed')
+            self.assertNotIn(SETUP_IMPORT_KEY, self.client.session)
+            self.assertNotIn('data-settings-import-loaded', self.page())
+            session = self.client.session
+            session[SETUP_IMPORT_KEY] = held
+            session.save()
+
+    def test_without_a_file_an_error_is_not_hidden(self):
+        with patch('dlux.views.options._draw_setup_wizard', side_effect=RuntimeError('drawn')), self.assertRaises(RuntimeError):
+            self.client.get(self.url)
+
+    def test_too_many_languages(self):
+        names = {f'l{chr(97 + index // 26)}{chr(97 + index % 26)}': {'name': 'x', 'dir': 'ltr'} for index in range(40)}
+        response = self.choose({'languages': names})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('30', response.json()['message'])
+
+
+class MessagesTests(SetupImportCase):
+    def test_a_config_json_that_cannot_be_read_is_named_on_either_setup_page(self):
+        for chosen in (True, False):
+            cache.clear()
+            session = self.client.session
+            if not chosen:
+                session.pop('dlux_initial_setup_language')
+                session.save()
+            with patch('dlux.views.options.bootstrap_system_settings_config_json', side_effect=ValueError('broken')), \
+                    self.assertLogs('dlux.views.options', 'WARNING'):
+                page = self.client.get(self.url).content.decode()
+            self.assertRegex(page, r'(?s)dlux-flash-container.*config\.json could not be loaded', chosen)
+
+
+class TwoTabsTests(SetupImportCase):
+    def test_a_page_drawn_before_the_file_was_chosen_saves_what_it_showed(self):
+        before = self.fields()
+        self.choose({'default_theme': 'dark', 'backup_config': {'max_backups_to_keep': 9}})
+        self.assertEqual(self.client.post(self.url, before).status_code, 302)
+        saved = self.settings_row()
+        self.assertTrue(saved.is_configured)
+        self.assertNotEqual(saved.default_theme, 'dark')
+        self.assertNotEqual(saved.backup_config['max_backups_to_keep'], 9)
+        self.assertNotIn(SETUP_IMPORT_KEY, self.client.session)
+
+    def test_a_page_of_another_file_is_asked_to_look_again(self):
+        self.choose({'default_theme': 'dark'})
+        first = self.fields()
+        self.choose({'default_theme': 'gold'}, 'second.json')
+        response = self.client.post(self.url, first, follow=True)
+        self.assertRedirects(response, self.url)
+        self.assertRegex(response.content.decode(), r'(?s)dlux-flash-container.*replaced or removed in another tab')
+        self.assertFalse(self.settings_row().is_configured)
+        self.client.post(self.url, {'settings_import_discard': '1'})
+        self.assertRedirects(self.client.post(self.url, first), self.url)
+        self.assertFalse(self.settings_row().is_configured)
+
+    def test_setup_finished_by_config_json_forgets_the_file(self):
+        self.choose({'default_theme': 'dark'})
+        for status in ('applied', 'configured'):
+            from dlux.views import options as views
+
+            value = getattr(views, f'SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_{status.upper()}')
+            session = self.client.session
+            session[SETUP_IMPORT_KEY] = {'id': 'x', 'filename': 'a', 'settings': {}}
+            session.save()
+            with patch.object(views, 'bootstrap_system_settings_config_json', return_value=(value, None, None)):
+                self.assertEqual(self.client.get(self.url).status_code, 302)
+            self.assertNotIn(SETUP_IMPORT_KEY, self.client.session)
+
+
+class BackgroundRequestTests(SetupImportCase):
+    def test_a_background_request_is_not_answered_with_the_wizard(self):
+        for headers in ({'Accept': 'application/json'}, {'X-Requested-With': 'XMLHttpRequest'}):
+            response = self.client.get(reverse('weather_current'), headers=headers)
+            self.assertEqual((response.status_code, response.json()['error']), (409, 'setup_required'))
+            self.assertEqual(response.json()['message'], 'This works after setup is finished.')
+        self.assertRedirects(self.client.get(reverse('options_view'), headers={'Accept': 'text/html,*/*'}), self.url)
 
 
 class ChoosingAFileTests(SetupImportCase):

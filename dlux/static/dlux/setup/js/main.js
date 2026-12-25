@@ -154,6 +154,11 @@
             if (!state || state.surface !== expectedSurface || !state.values || typeof state.values !== 'object') {
                 return;
             }
+            if ((state.values.settings_import_id || '') !== (getNamedFieldValue(form, 'settings_import_id') || '')) {
+                // Typed in the wizard of another settings file, or of none.
+                forgetSetupFormState(form);
+                return;
+            }
 
             applySetupFormStateValues(form, state.values);
             form.__dluxPendingSetupState = state;
@@ -185,10 +190,20 @@
                 applySystemSettingsPreview(form);
                 forgetSetupFormState(form);
                 delete form.__dluxPendingSetupState;
+                // Putting the values back is no edit: what the server refused still stands.
+                form.querySelectorAll('.wizard-step').forEach((step) => delete step.dataset.dluxStepUserEdited);
+                openFirstRefusedStep(form);
             });
         });
     }
 
+
+    function openFirstRefusedStep(form) {
+        updateSetupStepValidationState(form);
+        const refused = Array.from(form.querySelectorAll('.wizard-step')).findIndex(stepHasRenderedServerError);
+        const navItem = form.querySelector(`[data-dlux-wizard-step-target="${refused}"]`);
+        if (navItem) navItem.click();
+    }
 
     function rehydrateSetupLanguageEditors(form) {
         if (!form || !form.querySelector('[data-language-catalog-editor]')) {
@@ -1853,6 +1868,11 @@
 
 
 
+    // The file input itself is clipped away; its drop zone shows the focus and opens on Enter.
+    function importDropZone(input) {
+        return input.closest('[data-dlux-file-widget]')?.querySelector('[data-dlux-file-drop]') || input;
+    }
+
     // The first setup's settings file. The server reads it, holds it and draws the
     // whole wizard from it (`system_setup_view`), so no list of settings lives here.
     function initSystemSetupImportFile(root) {
@@ -1864,23 +1884,40 @@
                 input.addEventListener('change', () => {
                     const file = input.files && input.files[0];
                     if (!file) return;
-                    sendSetupImport(form, { settings_import_file: file }).catch((error) => {
+                    sendSetupImport(form, 'settings_import_file', file).catch((error) => {
                         showSetupImportError(form, error.message);
                         // The refused file must not go out with the finished form.
                         input.value = '';
                         input.dispatchEvent(new Event('change', { bubbles: true }));
+                        importDropZone(input).focus();
                     });
                 });
             }
             const discard = form.querySelector('[data-settings-import-discard]');
             if (discard) {
                 discard.addEventListener('click', () => {
-                    sendSetupImport(form, { settings_import_discard: '1' })
-                        .catch((error) => showSetupImportError(form, error.message));
+                    sendSetupImport(form, 'settings_import_discard', '1').catch((error) => {
+                        showSetupImportError(form, error.message);
+                        discard.focus();
+                    });
                 });
             }
+            form.querySelectorAll('[data-settings-import-open]').forEach((button) => {
+                button.addEventListener('click', () => openSetupField(form, button.dataset.settingsImportOpen));
+            });
             syncSetupCustomValidation(form);
+            welcomeSetupImport(form, input);
         });
+    }
+
+    function openSetupField(form, name) {
+        const field = getNamedFieldInputs(form, name)[0];
+        const step = field && field.closest('.wizard-step');
+        const index = Array.from(form.querySelectorAll('.wizard-step')).indexOf(step);
+        const navItem = form.querySelector(`[data-dlux-wizard-step-target="${index}"]`);
+        if (!navItem) return;
+        navItem.click();
+        window.setTimeout(() => field.focus(), 0);
     }
 
     function showSetupImportError(form, message) {
@@ -1890,11 +1927,23 @@
         box.classList.toggle('d-none', !message);
     }
 
-    async function sendSetupImport(form, fields) {
+    // What is typed or pressed before the wizard is drawn again belongs to the one
+    // without the file, so the form takes nothing meanwhile.
+    function setSetupImportBusy(form, busy) {
+        form.inert = busy;
+        const note = form.querySelector('[data-settings-import-busy]');
+        if (note) note.classList.toggle('d-none', !busy);
+        const status = document.querySelector('[data-settings-import-status]');
+        if (status) status.textContent = busy ? t('system_setup_import_loading', 'Loading the file…') : '';
+    }
+
+    const SETUP_IMPORT_SENT = 'dlux.setupImportSent';
+
+    async function sendSetupImport(form, name, value) {
         const body = new FormData();
-        Object.entries(fields).forEach(([name, value]) => body.append(name, value));
+        body.append(name, value);
         showSetupImportError(form, '');
-        form.setAttribute('aria-busy', 'true');
+        setSetupImportBusy(form, true);
         try {
             const response = await fetch(window.location.href, {
                 method: 'POST',
@@ -1905,17 +1954,49 @@
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             }).catch(() => null);
-            const answer = response ? await response.json().catch(() => null) : null;
-            if (!answer || !answer.ok) {
-                throw new Error((answer && answer.message)
-                    || t('system_setup_import_failed', 'The file could not be loaded. Check the connection and try again.'));
+            if (!response) {
+                throw new Error(t('system_setup_import_failed', 'The file could not be loaded. Check the connection and try again.'));
             }
-        } finally {
-            form.removeAttribute('aria-busy');
+            // Signed out, or setup was finished elsewhere: the server says where to go.
+            if (!response.redirected) {
+                const answer = await response.json().catch(() => null);
+                if (!answer || !answer.ok) {
+                    throw new Error((answer && answer.message)
+                        || t('system_setup_import_reload', 'The file could not be loaded. Reload the page and try again.'));
+                }
+                try {
+                    sessionStorage.setItem(SETUP_IMPORT_SENT, JSON.stringify([name, getNamedFieldValue(form, 'settings_import_id') || '']));
+                } catch (err) { /* storage is blocked: only the greeting is lost */ }
+            }
+        } catch (error) {
+            setSetupImportBusy(form, false);
+            throw error;
         }
-        // What was typed before belongs to the wizard as it was, not to the new one.
-        forgetSetupFormState(form);
         window.location.replace(window.location.pathname + window.location.search);
+    }
+
+    // The page was drawn again for a file: say how that went and put the focus there.
+    function welcomeSetupImport(form, input) {
+        let sent = null;
+        try {
+            sent = parseJson(sessionStorage.getItem(SETUP_IMPORT_SENT), null);
+            sessionStorage.removeItem(SETUP_IMPORT_SENT);
+        } catch (err) { return; }
+        if (!sent) return;
+        const [name, before] = sent;
+        const card = form.querySelector('[data-settings-import-loaded]');
+        // Every file the server keeps has an id of its own.
+        if (name === 'settings_import_file' && (!card || getNamedFieldValue(form, 'settings_import_id') === before)) {
+            showSetupImportError(form, t(
+                'system_setup_import_not_kept',
+                'The server did not keep the file, so setup goes on without it. Try a smaller file, or import it from Options after setup.'
+            ));
+        }
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+            const refused = form.querySelector('.wizard-step.dlux-setup-step-has-error');
+            const target = refused ? firstInvalidControlInStep(refused) : card || (input && importDropZone(input));
+            if (target) target.focus();
+        }));
     }
 
 

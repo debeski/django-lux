@@ -143,6 +143,8 @@ EMAIL_DEPENDENT_SETTING_FIELDS = (
     'notification_email_enabled',
     'notification_email_default',
 )
+# Switched on without working mail, these stop the first setup from ending.
+NEEDS_MAIL_IN_SETUP = ('public_registration_enabled', 'email_2fa')
 
 
 def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *, fill_height=True):
