@@ -78,6 +78,7 @@ if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
 else:
     sample_routes = []
 
+INPLACE_SLUGS = ()
 if os.environ.get('DLUX_E2E_INPLACE'):
     # Pages for the in-place mechanism, which no DjangoLux page uses yet.
     from pathlib import Path
@@ -110,10 +111,16 @@ if os.environ.get('DLUX_E2E_INPLACE'):
         sample_routes.append(path(f'inplace/{slug}/', inplace_page(slug), name=f'e2e_inplace_{slug}'))
         if slug != 'plain':
             inplace.READY_PAGES[f'e2e_inplace_{slug}'] = 'e2e/inplace.html'
+    if os.environ.get('DLUX_E2E_MODAL_SAVES'):
+        inplace.READY_PAGES['e2e_modal_saves'] = 'e2e/modal_saves.html'
 
 if os.environ.get('DLUX_E2E_MODAL_SAVES'):
     # A project's list page with modal forms: the scopes, with something beside
-    # the table that a save may change (`?with=count`, `button`, `canvas`).
+    # the table that a save may change (`?with=count`, `canvas`, `attribute`, `gone`,
+    # `data`), a table of another model (`people`), or changed by a script of its own
+    # (`scripted`).
+    import django_tables2 as tables
+    from django.contrib.auth import get_user_model
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render
     from django_tables2 import RequestConfig
@@ -123,12 +130,24 @@ if os.environ.get('DLUX_E2E_MODAL_SAVES'):
     from dlux.tables import ScopeTable
     from dlux.views import DynamicModalManagerView
 
+    class PeopleTable(tables.Table):
+        class Meta:
+            model = get_user_model()
+            fields = ('username', 'email')
+
     @login_required
     def modal_saves_page(request):
         table = ScopeTable(Scope.objects.order_by('pk'), request=request)
         RequestConfig(request).configure(table)
+        people = PeopleTable(get_user_model().objects.order_by('pk'), request=request) if request.GET.get('with') == 'people' else None
         return render(request, 'e2e/modal_saves.html', {
+            'people': people,
             'table': table, 'beside': request.GET.get('with', ''), 'count': Scope.objects.count(),
+            'ids': ','.join(map(str, Scope.objects.order_by('pk').values_list('pk', flat=True))),
+            'saved_beside': Scope.objects.filter(name='Beside gone').exists(),
+            'slugs': INPLACE_SLUGS,
+            **({'navbar': {'enabled': True}, 'dlux_navbar_crumbs': [{'label': f'{Scope.objects.count()} in all'}]}
+               if request.GET.get('with') == 'crumb' else {}),
         })
 
     class ScopeModal(DynamicModalManagerView):

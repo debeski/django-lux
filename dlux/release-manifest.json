@@ -2,9 +2,9 @@
   "schema_version": 2,
   "version": "1.20.0b1",
   "display": {
-    "summary": "Saving in a window no longer reloads the page behind it: only the list is drawn again, and you stay where you were. Scheduled, manual and update backups are counted apart, so updates no longer push out the scheduled ones.",
+    "summary": "On most lists, saving in a window no longer reloads the page: only the list is drawn again, and you stay where you were. Scheduled, manual and update backups are counted apart, so updates no longer push out the scheduled ones.",
     "highlights": [
-      "Lists: after a save in a window only the list behind it is drawn again. The page keeps its place, and open panels stay open.",
+      "Lists: after a save in a window, most pages draw only their list again. The page then keeps its place, and open panels stay open.",
       "Adding several entries in a row: the window stays open with the next empty form, and each new entry shows in the list behind it.",
       "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the free disk space.",
       "Backup settings: the interval and incremental backups are greyed out while scheduled backups are off, and the help texts give the allowed numbers."

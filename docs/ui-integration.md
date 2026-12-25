@@ -103,20 +103,42 @@ puts its tables of that model in place and shows the notices the save left.
 
 The page is loaded again instead, and `save_add_more` reopens the form after it, when:
 
-- the page has no DjangoLux table of that model, or it has a `<canvas>`;
+- the page has no DjangoLux table of that model, or `#mainContent` has a `<canvas>`;
 - the table holds a button, field, form or link without an address of its own. A page
   script may have been bound to it. A `[data-dynamic-modal]` trigger and the row menu
   button do not count;
-- anything else on the page changed with the save: a total, a filter's choices,
-  another table, `json_script` data;
+- the server sends anything else on the page differently after the save: a total, a
+  filter's choices, an attribute (`data-values="…"`, `disabled`), another table,
+  `json_script` data;
 - the save changed the viewer's own account, or System Settings;
 - the page cannot be asked for again.
 
-The comparison reads texts and JSON data, not attributes. A page that shows the
-saved data in an attribute (`data-values="…"`) has to ask for the page load:
+The comparison is between two answers of the server for the same address, so what a
+script changed after the content was loaded does not count. A script that changes it
+while it is still loading (inline in the `content` block, or in the head without
+`defer`) does count, and every save then loads the page: put it in the `scripts` block
+or give it `defer`. A value that differs in every answer, such as the time of day, has
+the same effect.
 
-- `refresh_parent = 'page'` on the form always loads the page;
+It covers `#mainContent`, navbar included, the modals of `page_modals`, and the inline
+scripts and `json_script` data of the `content` and `scripts` blocks. Left out are the
+notices, `<noscript>`, the columns button of a table, CSRF tokens and nonces. Inline
+scripts and data of the `scripts` block are read from the page as it stands: a script
+that removes or rewrites its own data tag, or adds one to the body, makes every save
+load the page.
+
+The sidebar, the titlebar, the footer, the head (`extra_head`) and anything else in
+`page_modals` are not compared. A page that shows the saved data there asks for the page
+load itself:
+
+- `refresh_parent = 'page'` on the form loads the page whenever the save would show on
+  it. A manager modal (`manager=True`) and a form opened deeper in a stacked modal still
+  go back to their own list;
 - `dlux_refresh_in_place = False` in `Table.Meta` keeps that table out.
+
+A page that replaces the `layout` block keeps this only while its table is inside
+`#mainContent`. `base.html` loads `refresh.js` after the content and not deferred: it
+notes the content before other scripts change it.
 
 A script that prepares table rows as the page loads listens for
 `dlux:table-refreshed`, which bubbles from each new `.dlux-table-shell`

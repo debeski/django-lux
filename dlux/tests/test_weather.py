@@ -203,6 +203,21 @@ class WeatherTests(TestCase):
         names = lambda markup: set(re.findall(r'name="(weather-[0-9a-f]+-location)"', markup))
         self.assertTrue(names(html) and names(html).isdisjoint(names(second)), 'each widget groups its own radios')
 
+    def test_a_page_asked_for_again_names_its_widgets_the_same(self):
+        config = self.enable()
+
+        def drawn(path):
+            request = RequestFactory().get(path)
+            request.user = self.admin
+            template = Template('{% load dlux_weather %}{% weather_widget %}{% weather_widget variant="card" %}')
+            return re.findall(r'id="(weather-[0-9a-f]+)"', template.render(Context({'request': request})))
+
+        with patch('dlux.weather.get_weather_config', return_value=config):
+            first, again, other = drawn('/a/'), drawn('/a/'), drawn('/b/')
+        self.assertEqual(len(set(first)), 2)
+        self.assertEqual(first, again)
+        self.assertTrue(set(first).isdisjoint(other))
+
     def test_shell_slots_render_only_the_chosen_placement(self):
         config = self.enable()
         request = RequestFactory().get('/')

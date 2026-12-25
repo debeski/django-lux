@@ -2,10 +2,22 @@
 {% load render_table from django_tables2 %}
 {% block title %}Modal saves{% endblock %}
 {% block content %}
-<h1>Scopes</h1>
+<h1 data-e2e-slug="table">Scopes</h1>
 <button type="button" id="add" data-dynamic-modal="{% url 'e2e_modal_saves_add' %}" data-modal-title="Add">Add</button>
 <button type="button" id="edit" data-dynamic-modal="{% url 'e2e_modal_saves_edit' 1 %}" data-modal-title="Edit">Edit</button>
 {% if beside == 'count' %}<p id="count">{{ count }} scopes</p>{% endif %}
 {% if beside == 'canvas' %}<canvas width="10" height="10"></canvas>{% endif %}
-{% render_table table %}
+{% if beside == 'gone' and not saved_beside %}<p id="gone">Nothing beside it yet</p>{% endif %}
+<div id="ids"{% if beside == 'attribute' %} data-record-ids="{{ ids }}"{% endif %}>{% render_table table %}</div>
+{% if people %}{% render_table people %}{% endif %}
+{% endblock %}
+{% block footer %}{% if slugs %}{% include 'e2e/inplace_links.html' %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% if beside == 'data' %}{{ ids|json_script:"record-ids" }}{% endif %}
+{% if beside == 'scripted' %}<script nonce="{{ request.csp_nonce }}">
+document.querySelector('h1').textContent = 'Changed by a script';
+document.querySelector('#ids').dataset.ready = 'yes';
+document.querySelector('#edit').removeAttribute('data-modal-title');
+</script>{% endif %}
 {% endblock %}

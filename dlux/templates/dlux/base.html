@@ -104,7 +104,6 @@
     <script src="{% dlux_static 'dlux/titlebar/js/action_rail.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/users/js/user_report.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/tables/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-    <script src="{% dlux_static 'dlux/tables/js/refresh.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/column_strip/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/personal_columns/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     <script src="{% dlux_static 'dlux/helpers/selector/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
@@ -177,6 +176,10 @@
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="modals">{% endif %}
     {% block page_modals %}{% endblock %}
     {% if DLUX_INPLACE %}</div>{% endif %}
+
+    {# Not deferred, and before every other script here: it notes the content above #}
+    {# as the server sent it.                                                      #}
+    <script src="{% dlux_static 'dlux/tables/js/refresh.js' %}" nonce="{{ request.csp_nonce }}" data-dlux-table-refresh></script>
 
     {% include_if_exists 'dlux/includes/custom_scripts.html' %}
 

@@ -11,6 +11,7 @@ from dlux.tests.harness import setup_test_environment
 setup_test_environment()
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models.signals import pre_save
 from django.test import TestCase
@@ -19,7 +20,8 @@ from PIL import Image
 
 from dlux.forms import CustomUserChangeForm, CustomUserCreationForm, UserProfileEditForm
 from dlux.middleware import _thread_locals
-from dlux.models import Profile
+from dlux.models import Profile, SystemSettings
+from dlux.utils.config import normalize_profile_config
 
 User = get_user_model()
 MEANWHILE = {'backup_codes': ['left'], 'is_totp_2fa_enabled': True, 'is_configured': True}
@@ -86,6 +88,36 @@ class ProfileSaveTests(TestCase):
                 self.assertEqual(profile.preferences, {'theme': 'dark', 'admin_home_url': '/sys/options/'})
                 self.assert_kept()
         self.stored().profile_picture.delete(save=False)
+
+    def test_a_field_left_as_it_was_keeps_what_another_request_stored(self):
+        settings = SystemSettings.load()
+        settings.profile_config = normalize_profile_config({'allow_user_home_url': True})
+        settings.is_configured = True
+        settings.save()
+        SystemSettings.clear_cache()
+        self.addCleanup(cache.clear)
+        for form_class in (CustomUserChangeForm, UserProfileEditForm):
+            with self.subTest(form=form_class.__name__):
+                Profile.all_objects.filter(user=self.user).update(phone='0911111111', preferences={'admin_home_url': '/sys/options/'})
+                user = User.objects.get(pk=self.user.pk)
+                kwargs = {'user': self.admin} if form_class is CustomUserChangeForm else {}
+                form = form_class(self.details(first_name='Q', phone='0911111111', assigned_home_url='/sys/options/'), instance=user, **kwargs)
+                self.assertTrue(form.is_valid(), form.errors)
+                Profile.all_objects.filter(user=self.user).update(phone='0999999999', preferences={'admin_home_url': '/sys/users/'})
+                form.save()
+                self.assertEqual(User.objects.get(pk=self.user.pk).first_name, 'Q')
+                self.assertEqual(self.stored().phone, '0999999999')
+                self.assertEqual(self.stored().preferences, {'admin_home_url': '/sys/users/'})
+
+    def test_a_cleared_field_is_cleared(self):
+        for form_class in (CustomUserChangeForm, UserProfileEditForm):
+            with self.subTest(form=form_class.__name__):
+                Profile.all_objects.filter(user=self.user).update(phone='0911111111')
+                kwargs = {'user': self.admin} if form_class is CustomUserChangeForm else {}
+                form = form_class(self.details(phone=''), instance=User.objects.get(pk=self.user.pk), **kwargs)
+                self.assertTrue(form.is_valid(), form.errors)
+                form.save()
+                self.assertFalse(self.stored().phone)
 
     def test_a_new_person_gets_every_field_of_the_form(self):
         form = CustomUserCreationForm({

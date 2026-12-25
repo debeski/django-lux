@@ -265,6 +265,7 @@
                 throw new Error('The page can no longer be left in place.');
             }
             scrolled.set(entry, mainOf(document).scrollTop);
+            if (window.DluxTables) window.DluxTables.remember(next);
             putIn(next);
             styles.apply();
             entry = moved || newEntry();

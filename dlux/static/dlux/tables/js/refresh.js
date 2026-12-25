@@ -6,10 +6,13 @@
  * new table then announces itself with a bubbling `dlux:table-refreshed`.
  *
  * It resolves to false when only a page load shows the save correctly: no such
- * table, a control inside one that a script may have been bound to, or anything
- * else on the page that the save changed (a total, a filter's choices, another
- * table, a chart). The caller then reloads, and notices already taken from the
- * server are kept for that load.
+ * table, a control inside one that a script may have been bound to, a chart, or
+ * anything else the server sends differently after the save (a total, a filter's
+ * choices, an attribute, another table, data for a script). The caller then
+ * reloads, and notices already taken from the server are kept for that load.
+ *
+ * base.html loads this file straight after the page's content and not deferred: it
+ * notes that content as the server sent it, before other scripts change it.
  */
 (function () {
     'use strict';
@@ -19,19 +22,28 @@
     const TIMEOUT_MS = 15000;
     const NOTICES_KEY = 'dlux.keptNotices';
     const NOTICES = '.dlux-flash-container, .dlux-page-alert-container';
-    // Parts of the page that scripts rewrite, or that are compared on their own.
-    const APART = `${NOTICES}, .modal, [data-dlux-navbar], noscript, style, template`;
+    const COLUMNS = '[data-personal-columns-launch]';
+    // Not compared: the notices, a table's columns button (its address is signed with
+    // the time), and what is parsed in two ways.
+    const APART = `${NOTICES}, ${COLUMNS}, noscript`;
+    const TABLES = '.dlux-table-shell[data-dlux-table-model]';
+    const OWN_TAG = 'script[data-dlux-table-refresh]';
+    // Django masks its CSRF token anew in every answer. (A SHA-256 is as long, in hex.)
+    const CSRF_TOKEN = /\b(?![0-9a-f]{64}\b)[A-Za-z0-9]{64}\b/g;
     // Row and header controls DjangoLux handles from the document. Any other
     // control may have a listener of its own, which a new table would not have.
     const CONTROLS = 'button, input, select, textarea, form, a:not([href]), a[href^="#"], [data-bs-toggle], [contenteditable]';
     const HANDLED = '.dlux-row-actions-trigger, [data-dynamic-modal]';
+
+    /** The page's content as the server sent it, by the model whose tables are left out. */
+    let sent = new Map();
 
     function mainOf(doc) {
         return doc.getElementById('mainContent');
     }
 
     function tablesOf(main, model) {
-        return Array.from(main.querySelectorAll('.dlux-table-shell[data-dlux-table-model]'))
+        return Array.from(main.querySelectorAll(TABLES))
             .filter((shell) => shell.dataset.dluxTableModel === model && !shell.closest('.modal'));
     }
 
@@ -41,39 +53,59 @@
             && Array.from(table.querySelectorAll(CONTROLS)).every((control) => control.matches(HANDLED));
     }
 
-    /** The texts and JSON data under `root` in order, without the elements `skip` names. */
-    function textsOf(root, skip) {
-        const texts = [];
-        (function walk(node) {
-            node.childNodes.forEach((child) => {
-                if (child.nodeType === Node.TEXT_NODE) {
-                    const text = child.nodeValue.replace(/\s+/g, ' ').trim();
-                    if (text) texts.push(text);
-                } else if (child.nodeType === Node.ELEMENT_NODE && !skip(child)
-                    && !(child.localName === 'script' && !/json$/.test(child.type))) {
-                    walk(child);
-                }
+    /** Every element, attribute and text under `node`, except the elements in `tables`. */
+    function write(node, tables, parts) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = node.nodeValue.replace(/\s+/g, ' ').trim();
+            if (text) parts.push(text);
+        } else if (node.nodeType === Node.ELEMENT_NODE && !node.matches(APART)) {
+            parts.push(`<${node.localName}>`);
+            if (tables.includes(node)) return;
+            Array.from(node.attributes).forEach(({ name, value }) => {
+                if (name !== 'nonce') parts.push(`${name}=${value}`);
             });
-        }(root));
-        return texts;
+            (node.localName === 'template' ? node.content : node).childNodes
+                .forEach((child) => write(child, tables, parts));
+        }
     }
 
-    /** Whether the save changed nothing outside `shells`: every text the server
-     *  sends is on the page, in the same order. Scripts may have added others. */
-    function restUnchanged(main, shells, nextMain, nextShells) {
-        const skipping = (tables) => (element) => tables.includes(element) || element.matches(APART);
-        const shown = textsOf(main, skipping(shells));
-        let at = 0;
-        const inOrder = textsOf(nextMain, skipping(nextShells)).every((text) => {
-            at = shown.indexOf(text, at) + 1;
-            return at > 0;
+    function follows(element, other) {
+        return !!(other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+
+    /** The content of `doc` up to this file's tag: the main part and the modals beside it. */
+    function contentOf(doc, model) {
+        const main = mainOf(doc);
+        const own = doc.querySelector(OWN_TAG);
+        const parts = [];
+        write(main, tablesOf(main, model), parts);
+        doc.querySelectorAll('.modal').forEach((modal) => {
+            if (!main.contains(modal) && follows(own, modal)) write(modal, [], parts);
         });
-        if (!inOrder) return false;
-        // A script may have moved a modal to the end of the body.
-        const nothing = () => false;
-        const inModals = new Set(Array.from(document.querySelectorAll('.modal')).flatMap((modal) => textsOf(modal, nothing)));
-        return Array.from(nextMain.querySelectorAll('.modal'))
-            .every((modal) => textsOf(modal, nothing).every((text) => inModals.has(text)));
+        return parts.join('\n').replace(CSRF_TOKEN, '');
+    }
+
+    /** What the page hands its scripts after that content: JSON data and inline scripts,
+     *  without those of the form in the dynamic modal. */
+    function scriptDataOf(doc) {
+        const own = doc.querySelector(OWN_TAG);
+        return Array.from(doc.querySelectorAll('body script:not([src])'))
+            .filter((script) => follows(script, own) && !script.closest('#universalDynamicModal'))
+            .map((script) => script.textContent).join('\n').replace(CSRF_TOKEN, '');
+    }
+
+    /** Take `doc` as the page now shown. Its scripts must not have changed it yet. */
+    function remember(doc) {
+        const main = mainOf(doc);
+        const models = main && doc.querySelector(OWN_TAG)
+            ? Array.from(main.querySelectorAll(TABLES), (shell) => shell.dataset.dluxTableModel) : [];
+        sent = new Map(Array.from(new Set(models), (model) => [model, contentOf(doc, model)]));
+    }
+
+    /** Whether the server sends the same page as before, but for the tables of `model`. */
+    function restUnchanged(next, model) {
+        return !!next.querySelector(OWN_TAG) && sent.get(model) === contentOf(next, model)
+            && scriptDataOf(document) === scriptDataOf(next);
     }
 
     function showNotices(notices) {
@@ -84,6 +116,16 @@
         const navbar = main.querySelector(':scope > [data-dlux-navbar]');
         if (navbar) navbar.after(added);
         else main.prepend(added);
+    }
+
+    /** The tables that stay get the new addresses of their columns buttons: one lasts an hour. */
+    function renewColumnsButtons(next) {
+        const fresh = new Map(Array.from(next.querySelectorAll(COLUMNS),
+            (button) => [button.dataset.personalColumnsLaunch, button.dataset.dynamicModal]));
+        document.querySelectorAll(COLUMNS).forEach((button) => {
+            const address = fresh.get(button.dataset.personalColumnsLaunch);
+            if (address) button.dataset.dynamicModal = address;
+        });
     }
 
     function keepNotices(notices) {
@@ -140,7 +182,7 @@
             if (nextShells.length !== shells.length || !nextShells.every(replaceable)
                 || !shells.every((shell) => shell.isConnected)
                 || next.documentElement.getAttribute('data-dlux') !== document.documentElement.getAttribute('data-dlux')
-                || !restUnchanged(main, shells, nextMain, nextShells)) return false;
+                || !restUnchanged(next, model)) return false;
             shells.forEach((shell, index) => {
                 const added = document.importNode(nextShells[index], true);
                 const scrolled = shell.querySelector('.dlux-table-scroll')?.scrollLeft || 0;
@@ -149,7 +191,9 @@
                 if (scroller && scrolled) scroller.scrollLeft = scrolled;
                 added.dispatchEvent(new CustomEvent('dlux:table-refreshed', { bubbles: true, detail: { model } }));
             });
+            renewColumnsButtons(next);
             showNotices(notices);
+            remember(next);
             done = true;
             return true;
         } catch (_error) {
@@ -162,8 +206,9 @@
         }
     }
 
-    window.DluxTables = { refresh };
+    window.DluxTables = { refresh, remember };
 
+    remember(document);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showKeptNotices);
     else showKeptNotices();
 }());

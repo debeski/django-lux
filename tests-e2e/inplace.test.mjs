@@ -12,7 +12,7 @@ let server;
 let browser;
 
 before(async () => {
-  server = await startServer({ environment: { DLUX_E2E_INPLACE: '1' } });
+  server = await startServer({ environment: { DLUX_E2E_INPLACE: '1', DLUX_E2E_MODAL_SAVES: '1' } });
   browser = await chromium.launch();
 }, { timeout: 120000 });
 
@@ -179,4 +179,19 @@ test('a link opened in a new tab is left to the browser', () => onPage('a', asyn
   ]);
   await tab.waitForSelector('[data-e2e-slug="b"]');
   assert.equal(await page.getAttribute('[data-e2e-slug]', 'data-e2e-slug'), 'a');
+}));
+
+test('a table reached in place is redrawn after a save', () => onPage('a', async (page, errors) => {
+  await follow(page, 'table');
+  for (const name of ['Reached one', 'Reached two']) {
+    await page.click('#add');
+    await page.fill('#universalDynamicModal.show form [name="name"]', name);
+    await page.click('#universalDynamicModal [type="submit"]');
+    await page.waitForFunction((text) => document.querySelector('#mainContent .dlux-data-table')?.textContent.includes(text), name);
+    await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    assert.equal(await kept(page), true);
+  }
+  await follow(page, 'b');
+  assert.equal(await kept(page), true);
+  assert.deepEqual(errors, []);
 }));

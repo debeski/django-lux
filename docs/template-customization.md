@@ -12,9 +12,10 @@ for dynamic-modal forms.
 
 Bootstrap and the form-field scripts (`dlux/forms/assets_scripts.html`: file
 widget, asset picker, ScanLink) load without `defer`, just before `{% block
-scripts %}`, so a project script there can use `bootstrap` as it loads. Every
-other framework script is `defer` and runs in document order once the page is
-parsed, after every non-deferred script. Project scripts that use `Datepicker` or
+scripts %}`, so a project script there can use `bootstrap` as it loads. The script
+that [shows a save on the page](ui-integration.md#showing-a-save-on-the-page) loads
+before them, straight after the content. Every other framework script is `defer` and
+runs in document order once the page is parsed, after every non-deferred script. Project scripts that use `Datepicker` or
 another `Dlux*` global load with `defer` too, or run their code from
 `DOMContentLoaded`.
 Settings editors, the guided tour and PDF.js load on demand

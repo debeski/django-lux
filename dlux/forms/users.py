@@ -710,8 +710,10 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         return user
 
     def _fill_profile(self, profile):
-        fields = ['phone']
-        profile.phone = self.cleaned_data.get('phone')
+        fields = []
+        if 'phone' in self.changed_data:
+            profile.phone = self.cleaned_data.get('phone')
+            fields.append('phone')
         user_scope = get_user_scope(self.user_context)
         if self.user_context and not self.user_context.is_superuser and user_scope:
             profile.scope = user_scope
@@ -719,7 +721,7 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         elif 'scope' in self.changed_data:
             profile.scope = self.cleaned_data.get('scope')
             fields.append('scope')
-        if 'assigned_home_url' in self.fields:
+        if 'assigned_home_url' in self.changed_data:
             prefs = dict(profile.preferences) if isinstance(profile.preferences, dict) else {}
             assigned = self.cleaned_data.get('assigned_home_url') or ''
             if assigned:
@@ -1019,9 +1021,10 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         return user
 
     def _fill_profile(self, profile):
-        profile.phone = self.cleaned_data.get('phone')
-        if 'profile_picture' not in self.changed_data:
-            return ['phone']
-        # False when the photo was cleared.
-        profile.profile_picture = self.cleaned_data.get('profile_picture') or None
-        return ['phone', 'profile_picture']
+        fields = [name for name in ('phone', 'profile_picture') if name in self.changed_data]
+        if 'phone' in fields:
+            profile.phone = self.cleaned_data.get('phone')
+        if 'profile_picture' in fields:
+            # False when the photo was cleared.
+            profile.profile_picture = self.cleaned_data.get('profile_picture') or None
+        return fields
