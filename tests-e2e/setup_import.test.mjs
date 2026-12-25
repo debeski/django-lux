@@ -278,9 +278,12 @@ describe('a settings file in the first setup', { concurrency: 1 }, () => {
     assert.equal(await notice.isVisible(), false);
     await page.click('[data-dlux-wizard-step-target="0"]');
     await page.locator(FINISH).click();
-    // The file turned OCR on: its service starts with the operator's own password.
-    await page.locator('[data-dlux-confirm-modal].show [data-dlux-confirm-password]').fill(CREDENTIALS.password);
-    await page.locator('[data-dlux-confirm-modal].show [data-dlux-confirm-submit]').click();
+    // The file turned OCR on, which starts its service: the operator confirms. They typed
+    // their password at the sign-in just now, so it is not asked for again.
+    const confirm = page.locator('[data-dlux-confirm-modal].show');
+    await confirm.locator('[data-dlux-confirm-submit]').waitFor({ state: 'visible' });
+    assert.equal(await confirm.locator('[data-dlux-confirm-password]').isVisible(), false);
+    await confirm.locator('[data-dlux-confirm-submit]').click();
     await page.waitForURL((url) => !url.pathname.includes('/sys/setup/'), { timeout: 20000 });
     const stored = storedSettings();
     assert.equal(stored.is_configured, 'true');

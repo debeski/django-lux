@@ -12,6 +12,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils.html import escape
+from django.utils.translation import override
 
 import dlux
 from dlux.forms import SystemSettingsForm
@@ -58,7 +59,8 @@ class LayoutPieceTests(SimpleTestCase):
             self.assertNotIn('<b>', html)
 
     def test_switch_draws_its_texts_and_its_errors(self):
-        html = render_crispy_form(SwitchForm({}))
+        with override('en'):
+            html = render_crispy_form(SwitchForm({}))
         self.assertEqual(html.count(MIXED), 3)
         self.assertIn("<div class='invalid-feedback d-block'>This field is required.</div>", html)
         self.assertNotIn('field errors', render_crispy_form(SwitchForm()))

@@ -15,7 +15,7 @@
                 .then((data) => {
                     if (!data || (data.link.pending && !data.link.queue_error)) return;
                     const tab = document.querySelector('[data-dlux-links] [data-dlux-modal-nav] a[aria-current="page"]');
-                    if (tab && element.isConnected) tab.click();
+                    if (tab && element.closest('.modal.show')) tab.click();
                 })
                 .catch(() => {});
         });

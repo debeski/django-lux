@@ -221,6 +221,21 @@ for (const [lang, width] of [['en', 1280], ['ar', 390]]) {
       assert.ok(!(await page.content()).includes('longsecret'));
       await page.waitForRequest((request) => request.url().endsWith('/sys/api/control-panel/status/'));
       await page.screenshot({ path: `${SHOTS}links-panel-wait-${lang}-${width}.png` });
+      // Pairing ends: an open window goes on by itself, a closed one stays closed.
+      const STATUS = '**/sys/api/control-panel/status/';
+      let ended = true;
+      await page.route(STATUS, (route) => (ended ? route.fulfill({ json: { link: { pending: false } } }) : route.continue()));
+      await page.waitForRequest(/\/sys\/links\/\?part=panel/);
+      ended = false;
+      await page.waitForSelector('[data-dlux-pairing-wait]', { state: 'attached' });
+      await page.click('#universalDynamicModal .btn-close');
+      await page.waitForSelector('#universalDynamicModal', { state: 'hidden' });
+      ended = true;
+      await page.waitForResponse(STATUS);
+      await page.waitForTimeout(500);
+      assert.equal(await page.isVisible('#universalDynamicModal'), false);
+      await page.unroute(STATUS);
+      await page.goto(`${BASE}/sys/control-panel/`);
       await page.click(`${FOOTER} [name="cancel"]`);
       await page.waitForSelector('[name="pairing_token"]');
       assert.equal(await page.locator('[data-dlux-pairing-wait]').count(), 0);
