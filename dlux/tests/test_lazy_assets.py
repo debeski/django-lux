@@ -116,7 +116,7 @@ class PageShellTests(SimpleTestCase):
                 continue
             with self.subTest(tag=tag):
                 self.assertIn(' defer', tag)
-        for name in ('dlux/helpers/dlux_context_menu.html', 'dlux/pdf/assets.html'):
+        for name in ('dlux/pdf/assets.html',):
             for tag in _script_tags(_template(name)):
                 with self.subTest(template=name, tag=tag):
                     self.assertIn(' defer', tag)
@@ -249,6 +249,12 @@ class PageToolsTests(TestCase):
         self.assertLess(html.index('vanillajs-datepicker/datepicker.min.js?'), html.index('dlux/base/js/base_runtime.js'))
         # A project script may use the file fields as it loads.
         self.assertLess(html.index('src="/static/dlux/helpers/filefield/js/main.js'), html.index('id="own"'))
+
+    def test_a_stylesheet_of_a_tool_is_in_no_part_that_is_switched_in_place(self):
+        base = _template('dlux/base.html')
+        region = base.split('data-dlux-inplace-region="tools"', 1)[1].split('</div>', 1)[0]
+        self.assertIn('context_menu/js/main.js', region)
+        self.assertNotIn('stylesheet', region)
 
     def test_a_template_of_a_project_that_includes_the_form_scripts_gets_them(self):
         from django.template.loader import render_to_string
