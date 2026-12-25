@@ -805,6 +805,10 @@ body.dlux-modal-stacked-open .modal-backdrop:last-of-type {
     outline: none;
 }
 
+html[data-dlux-inplace-place] #mainContent {
+    overflow-anchor: none;
+}
+
 html[data-dlux-inplace-busy]::after {
     content: "";
     position: fixed;

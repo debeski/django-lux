@@ -162,7 +162,14 @@
         }
     }
 
-    window.DluxTables = { refresh };
+    window.DluxTables = {
+        refresh,
+        /** Show the notices of a fetched page after the load that follows. */
+        keepNotices(doc) {
+            const main = mainOf(doc);
+            keepNotices(main && main.querySelector(NOTICES));
+        },
+    };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showKeptNotices);
     else showKeptNotices();

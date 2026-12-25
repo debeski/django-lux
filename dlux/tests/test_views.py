@@ -3059,7 +3059,7 @@ class TwoFactorSecurityViewTests(TestCase):
                  'identity': {'display_name': 'Configured Portal'}
              }):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3096,7 +3096,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=DatabaseError('too long')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3123,7 +3123,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=RuntimeError('missing crypto backend')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3149,7 +3149,7 @@ class TwoFactorSecurityViewTests(TestCase):
         with patch('dlux.views.twofa.pyotp', fake_pyotp), \
              patch('dlux.views.twofa.qrcode', SimpleNamespace(make=lambda uri: None)):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -4776,7 +4776,7 @@ class StackedModalManagerTests(TestCase):
         response = DynamicModalManagerView.as_view(model=Permission, manager=True)(request)
         rows = re.findall(r'data-dlux-actions="([^"]*)"', json.loads(response.content)['html'])
         self.assertTrue(rows)
-        view, _divider, edit, _delete = json.loads(html_module.unescape(rows[0]))
+        view, _divider, edit = json.loads(html_module.unescape(rows[0]))  # these tables are not deleted from here
         self.assertEqual([view['event'], edit['event']], ['dlux:dynamic_modal:open'] * 2)
         self.assertRegex(view['data']['url'], r'^/people/manage/\?id=\d+&action=view$')
         self.assertRegex(edit['data']['url'], r'^/people/manage/\?id=\d+$')

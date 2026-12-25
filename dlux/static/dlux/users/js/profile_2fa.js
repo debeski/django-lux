@@ -140,37 +140,53 @@ function initiate2FASetup(btn) {
     
     // Logic split for TOTP vs Email/Phone
     if (method === 'totp') {
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': csrfToken,
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(parseJsonResponse)
-        .then(data => {
-            if (data.status === 'success') {
+        const start = (currentPassword) => {
+            setButtonLoading(btn, true);
+            return fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: `current_password=${encodeURIComponent(currentPassword)}`
+            })
+            .then(parseJsonResponse)
+            .then(data => {
+                if (data.status !== 'success') {
+                    throw new Error(data.message || 'Error generating QR');
+                }
                 // Show QR Code
                 const qrContainer = document.getElementById('totp-qr-container');
                 const instructionText = document.getElementById('otp-instruction');
-                
+
                 qrContainer.innerHTML = `<img src="data:image/png;base64,${data.qr_code}" class="img-fluid rounded border p-2 mb-3">`;
                 qrContainer.classList.remove('d-none');
                 instructionText.textContent = form.dataset.transScanInstruction || 'Scan this QR code with your authenticator app';
-                
+
                 // Set form method hidden input
                 document.getElementById('otpMethodInput').value = 'totp';
-                
+
                 showModal();
-            } else {
-                alert(data.message || 'Error generating QR');
+                return true;
+            })
+            .finally(() => setButtonLoading(btn, false));
+        };
+        if (btn.dataset.confirmMsg) {
+            // Another method is on already: its codes would open the account too.
+            setButtonLoading(btn, false);
+            showConfirmation({ message: btn.dataset.confirmMsg, requirePassword: true, onConfirm: start });
+            return;
+        }
+        start('').catch(err => {
+            if (err.status === 400) {
+                // Another method came on after this page was drawn, so the password is needed.
+                showConfirmation({ message: err.message, requirePassword: true, onConfirm: start });
+                return;
             }
-        })
-        .catch(err => {
             console.error("Error fetching TOTP setup:", err);
             alert(err.message || 'Error generating QR');
-        })
-        .finally(() => setButtonLoading(btn, false));
+        });
     } else if (method === 'email') {
         pendingEmailSetup = { btn, url, method, csrfToken };
         const confirmSection = document.getElementById('email2faConfirm');
@@ -352,10 +368,10 @@ function parseJsonResponse(response) {
         try {
             data = text ? JSON.parse(text) : {};
         } catch (err) {
-            throw new Error('Server returned an unexpected response.');
+            throw new SyntaxError('Server returned an unexpected response.');
         }
         if (!response.ok) {
-            throw new Error(data.message || 'Request failed.');
+            throw Object.assign(new Error(data.message || 'Request failed.'), { status: response.status });
         }
         return data;
     });
@@ -478,6 +494,7 @@ function showConfirmation(message, onConfirm) {
         description: config.description != null ? config.description : config.message,
         confirmLabel: config.confirmLabel,
         requirePassword: config.requirePassword,
+        allowRecent: config.allowRecent,
         danger: config.danger,
         icon: config.icon,
         onConfirm: config.onConfirm,
@@ -581,6 +598,7 @@ function confirmSessionRevoke(form) {
     showConfirmation({
         message: confirmMsg,
         requirePassword: true,
+        allowRecent: true,
         onConfirm: function(currentPassword) {
             const body = new URLSearchParams(new FormData(form));
             body.set('current_password', currentPassword);

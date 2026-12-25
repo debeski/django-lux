@@ -25,9 +25,9 @@ or contract — not consent**. You generally should *not* gate audit logging or
 brute-force protection behind an opt-in checkbox. What you *do* owe is
 **transparency**: a privacy notice telling users what is collected and why.
 DjangoLux's cookies are all **essential** (session, CSRF, signed device-trust,
-presence), which typically do not require a cookie-consent banner. Consent mainly
-matters if you add optional/marketing/analytics processing on top — which
-DjangoLux does not do.
+presence, and a ten-minute note that the password was typed), which typically do
+not require a cookie-consent banner. Consent mainly matters if you add
+optional/marketing/analytics processing on top — which DjangoLux does not do.
 
 ## Personal data DjangoLux stores
 

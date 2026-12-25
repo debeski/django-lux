@@ -428,7 +428,7 @@ async function updateScenario(secure, health, failed = false, latest = '0.7.5') 
         querySelector: (selector) => nodes.get(selector), isConnected: true,
     };
     const document = {
-        readyState: 'complete', querySelectorAll: () => [card],
+        readyState: 'complete', querySelectorAll: () => [card], addEventListener() {},
         createElement: () => ({ setAttribute() {} }),
     };
     runtime(updatePath, async (url) => {
@@ -475,7 +475,7 @@ for (const [installed, latest, expected] of [
     let linked = false;
     const clicks = [];
     const document = {
-        readyState: 'complete', querySelectorAll: () => [card],
+        readyState: 'complete', querySelectorAll: () => [card], addEventListener() {},
         createElement: () => ({ setAttribute() {}, addEventListener(type, handler) { clicks.push(handler); } }),
     };
     const DluxScan = { messagesFor: () => ({ linking: 'Choose Allow' }), link: async () => { linked = true; } };

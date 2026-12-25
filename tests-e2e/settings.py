@@ -25,7 +25,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': str(BASE_DIR / 'state' / 'harness.sqlite3'),
-        # A page's requests write side by side; without this SQLite refuses one of them at once.
+        # A page's requests write side by side, and a settings preview loads while a save runs.
+        # SQLite refuses the second writer at once unless each takes its turn from the start.
         'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 30},
     },
 }

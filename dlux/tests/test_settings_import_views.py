@@ -16,6 +16,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from dlux.models import SystemSettings, SystemSettingsSnapshot
+from dlux.tests.harness import password_typed
 from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
 from dlux.utils import export_system_settings_payload
 from dlux.views.options import _record_email_verification
@@ -206,6 +207,7 @@ class SettingsImportViewTests(TestCase):
     # --- what a revert must bring back ------------------------------------
     def _import(self, values, *keys):
         self.client.force_login(self.admin)
+        password_typed(self.client)
         self.assertEqual(self.client.post(self.preview_url, {'config_file': _upload(values)}).status_code, 200)
         return self.client.post(self.apply_url, {'apply': list(keys)})
 

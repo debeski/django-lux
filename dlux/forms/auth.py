@@ -194,18 +194,12 @@ class CustomPasswordChangeForm(DluxPasswordMustChangeMixin, PasswordChangeForm):
         self.helper.layout = Layout(*layout_fields)
 
     def clean_old_password(self):
-        from dlux.auth.identity_check import may_try_password, password_was_right
+        from ..guards import own_password_message, own_password_refusal
+        from ..middleware import get_current_request
 
-        if not may_try_password(self.user):
-            raise ValidationError(
-                get_strings().get(
-                    'identity_too_many_tries',
-                    'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again with your password.',
-                ),
-                code='too_many_tries',
-            )
-        old_password = super().clean_old_password()
-        password_was_right(self.user)
+        old_password = self.cleaned_data['old_password']
+        if refusal := own_password_refusal(get_current_request(), old_password, self.user):
+            raise ValidationError(own_password_message(refusal), code=refusal)
         return old_password
 
     def _provider_choice(self, strings):

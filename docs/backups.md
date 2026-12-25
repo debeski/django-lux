@@ -323,7 +323,7 @@ backup, as its header names it.
 
 ## Restore
 
-Restore is superuser-only. It asks for the current password and an explicit
+Restore is superuser-only. It asks for the current password, every time, and an explicit
 confirmation that this system's data will be replaced. The source is a backup in the
 history, or a `.dlb` file in the backup folder: one uploaded through the page (saved
 as `uploaded-<timestamp>-<token>.dlb`) or one copied there by hand, which the page lists.

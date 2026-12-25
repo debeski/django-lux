@@ -51,7 +51,8 @@ document.addEventListener('change', function (event) {
         const panels = new Set();
         document.querySelectorAll('button.dlux-ribbon-toggle[data-bs-target]').forEach(function (toggle) {
             const panel = document.querySelector(toggle.getAttribute('data-bs-target'));
-            if (panel && panel.id) {
+            if (panel && panel.id && !panel.dataset.dluxRibbonBound) {
+                panel.dataset.dluxRibbonBound = 'true';
                 panels.add(panel);
             }
         });
@@ -77,6 +78,8 @@ document.addEventListener('change', function (event) {
         });
     }
 
+    // A page switched in place (base/js/inplace.js) brings its own ribbon.
+    document.addEventListener('dlux:page-content-loaded', init);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

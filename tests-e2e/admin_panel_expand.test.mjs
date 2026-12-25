@@ -42,6 +42,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
             aria-label="Show details and settings"><i class="bi bi-chevron-down"></i></button>
   </section>
 </div>
+<script src="/dlux/base/js/lazy.js"></script>
 <script src="/dlux/system/js/options.js"></script>
 </body></html>`;
 

@@ -570,7 +570,8 @@
 
     // Show a save on the page behind the modal: its tables of the saved model are
     // redrawn in place (tables/js/refresh.js), then `stay` runs. When the page has
-    // none, or shows more of the record than they do, it loads again instead.
+    // none, or shows more of the record than they do, it is shown anew: in place where
+    // base/js/inplace.js runs, with a page load otherwise.
     function showSaved(model, token, stay, beforeReload) {
         const redraw = model && window.DluxTables ? window.DluxTables.refresh(model) : Promise.resolve(false);
         redraw.then(redrawn => {
@@ -581,6 +582,12 @@
             }
             // Meanwhile the viewer opened something else in the modal: leave it be.
             if (!current && modalEl.classList.contains('show')) return;
+            // Closing the first setup of a profile records it as skipped.
+            if (current && !beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
+                modalEl.addEventListener('hidden.bs.modal', () => window.DluxInplace.refresh(), { once: true });
+                stay();
+                return;
+            }
             if (current && beforeReload) beforeReload();
             window.location.reload();
         });
@@ -643,15 +650,18 @@
         const fetchUrl = new URL(actionUrl, window.location.origin);
 
         let submitResponse = null;
-        fetch(fetchUrl, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(res => res.text().then(text => {
+        const send = password => {
+            if (password) formData.set('current_password', password);
+            return fetch(fetchUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(readAnswer);
+        };
+        const readAnswer = res => res.text().then(text => {
             submitResponse = res;
             let data = null;
             try {
@@ -666,9 +676,13 @@
                 data.error = `Request failed with HTTP ${res.status}.`;
             }
             return data;
-        }))
+        });
+        // Some saves need the current password; the form stays as it was typed meanwhile.
+        const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
+        (whenAsked ? whenAsked(send) : send(''))
         .then(data => {
-            if (submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
+            if (!data && window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+            if (!data || submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
             if (data.success) {
                 // A save that goes on elsewhere on this site.
                 const next = typeof data.redirect_url === 'string' ? new URL(data.redirect_url, window.location.href) : null;

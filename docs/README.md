@@ -51,7 +51,8 @@ map.
 Rules for operators:
 
 - Interface visibility never replaces backend authorization. Changes are POST-only,
-  and security-sensitive ones also ask for the current password.
+  and security-sensitive ones also ask for the current password, some of them
+  [once in ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for).
 - Take a full backup before a data reset or a restore.
 - Run `composer check` before changing a generated Compose stack.
 - Configure the proxy and client-IP policy before relying on lockout, rate limits or

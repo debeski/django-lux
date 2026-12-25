@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
-from dlux.tests.harness import expect_logs, setup_test_environment
+from dlux.tests.harness import expect_logs, password_typed, setup_test_environment
 
 setup_test_environment()
 
@@ -22,7 +22,7 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.urls import reverse
 from django.utils.html import escape
 
-from dlux.auth import social
+from dlux.auth import social, typed_password
 from dlux.forms import SystemSettingsForm
 from dlux.models import PublicRegistration, SocialIdentity, SystemSettings
 from dlux.system.constants import (
@@ -794,6 +794,7 @@ class SettingsTests(TestCase):
     def form(self, data, step=SETUP_STEP_SECURITY):
         request = RequestFactory().get('/?step=' + str(step))
         request.user = self.admin
+        request.session = {typed_password.SESSION_KEY: {'user': self.admin.pk, 'at': time.time()}}
         return SystemSettingsForm(data={**self.BASE, **data}, instance=SystemSettings.load(), request=request)
 
     def save(self, data, step=SETUP_STEP_SECURITY):
@@ -1037,6 +1038,7 @@ class SettingsTests(TestCase):
     def remove(self, provider, user=None):
         client = Client()
         client.force_login(user or self.admin)
+        password_typed(client)
         return client.post(reverse('signin_secret_remove', args=[provider]))
 
     def test_a_trash_icon_follows_each_saved_secret_field(self):

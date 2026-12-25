@@ -561,6 +561,10 @@ class DluxMiddleware:
                     }, status=400)
                 raise
 
+            from .auth.typed_password import attach_cookie
+
+            attach_cookie(response, request)
+
             root_redirect = self._root_redirect(request, response)
             if root_redirect is not None:
                 from .auth.session_history import attach_presence_cookie

@@ -143,6 +143,11 @@ def clear_registry():
     _SETTINGS_GROUP_REGISTRY.clear()
 
 
+def has_cards():
+    """Whether any app put a card of its own on the Options page."""
+    return bool(_REGISTRY)
+
+
 def get_visible_cards(request):
     """Cards the requesting user may see, sorted by (order, id).
 

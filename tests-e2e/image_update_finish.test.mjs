@@ -61,7 +61,7 @@ const UPDATER = `
 </div>`;
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="csrf-token" content="tok"></head>
-<body>${UPDATER}<script src="/dlux/helpers/loading_button/js/main.js"></script><script src="/dlux/system/js/updater.js"></script></body></html>`;
+<body>${UPDATER}<script src="/dlux/base/js/lazy.js"></script><script src="/dlux/helpers/loading_button/js/main.js"></script><script src="/dlux/system/js/updater.js"></script></body></html>`;
 
 const STATE = (over = {}) => ({
   active_version: '1.11.0b2', latest_version: '1.11.0b2', latest_compatible: false, last_checked_at: '2026-10-06T10:00:00Z',

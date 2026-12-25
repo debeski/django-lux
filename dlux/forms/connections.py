@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 
-from ..auth import identity_check
+from ..auth import identity_check, typed_password
 from ..translations import get_strings
 
 
@@ -14,13 +14,13 @@ class ConnectedAccountForm(forms.Form):
 
     An account without a password has confirmed itself on the ``confirm_identity`` page before.
     ``check_code`` is ``views.twofa.check_identity_code``, handed in so that forms import no view.
-    ``count_tries`` allows a few wrong passwords, then none for a while.
+    ``allow_recent`` leaves the password out for ten minutes after it was typed.
     """
 
-    def __init__(self, *args, request, check_code, new_password=False, count_tries=False, **kwargs):
+    def __init__(self, *args, request, check_code, new_password=False, allow_recent=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.request, self.user, self.check_code = request, request.user, check_code
-        self.count_tries = count_tries
+        self.allow_recent = allow_recent
         s = self.strings = get_strings()
         if new_password:
             for name, label, help_text in (
@@ -31,7 +31,10 @@ class ConnectedAccountForm(forms.Form):
                     strip=False, label=s.get(label), help_text=help_text,
                     widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
                 )
-        if self.user.has_usable_password():
+        # A page drawn before the password was typed elsewhere may still send one: that is checked.
+        typed = self.data.get(self.add_prefix('current_password'))
+        if self.user.has_usable_password() and (
+                typed or not (allow_recent and typed_password.typed_lately(request))):
             self.fields['current_password'] = forms.CharField(
                 strip=False, label=s.get('current_password'),
                 widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
@@ -47,8 +50,7 @@ class ConnectedAccountForm(forms.Form):
             field.widget.attrs['class'] = 'form-control'
 
     def clean(self):
-        from ..guards import check_own_password
-        from ..utils import log_audit_event
+        from ..guards import own_password_message, own_password_refusal
 
         cleaned, s = super().clean(), self.strings
         if self.errors:
@@ -62,15 +64,12 @@ class ConnectedAccountForm(forms.Form):
                 except ValidationError as exc:
                     self.add_error('new_password1', exc)
         if 'current_password' in self.fields:
-            if self.count_tries and not identity_check.may_try_password(self.user):
-                self.add_error('current_password', ValidationError(s.get('identity_too_many_tries')))
-            elif not check_own_password(self.request, cleaned['current_password']):
-                log_audit_event(self.request, 'permission_denied', 'PERMISSION_DENIED', instance=self.user, model_name='password')
-                self.add_error('current_password', ValidationError(s.get('current_password_incorrect')))
-            elif self.count_tries:
-                identity_check.password_was_right(self.user)
+            if refusal := own_password_refusal(self.request, cleaned['current_password']):
+                self.add_error('current_password', ValidationError(own_password_message(refusal), code=refusal))
         # Last, and only when the rest is right: a code works once.
         if self.asks_code and not self.errors and not self.check_code(
                 self.request, cleaned['code'], second_factor=True):
             self.add_error('code', ValidationError(s.get('2fa_invalid_code')))
+        if self.errors and self.allow_recent and 'current_password' not in self.errors:
+            self.fields.pop('current_password', None)
         return cleaned

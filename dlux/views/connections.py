@@ -54,6 +54,11 @@ def _modal(request, context):
     return JsonResponse({'html': html})
 
 
+def _posted(request):
+    # Nothing left to ask is still an answer: an empty post must not read as opening the dialog.
+    return request.POST if request.method == 'POST' else None
+
+
 def _confirm_first(request):
     if identity_check.confirmation_state(request) == identity_check.NEEDED:
         return _modal(request, {'confirm_needed': True})
@@ -69,7 +74,7 @@ def connect_account_view(request, provider):
         raise Http404
     if needed := _confirm_first(request):
         return needed
-    form = ConnectedAccountForm(request.POST or None, request=request, check_code=check_identity_code)
+    form = ConnectedAccountForm(_posted(request), request=request, check_code=check_identity_code)
     context = {'form': form, 'connecting': True, 'provider': provider, 'provider_name': provider_label(provider),
                'action': request.path}
     if request.method == 'POST' and form.is_valid():
@@ -104,7 +109,8 @@ def disconnect_account_view(request, pk):
         return needed
     needs_password = not social.has_another_way_in(request.user, without=link)
     form = ConnectedAccountForm(
-        request.POST or None, request=request, check_code=check_identity_code, new_password=needs_password)
+        _posted(request), request=request, check_code=check_identity_code, new_password=needs_password,
+        allow_recent=True)
     if request.method == 'POST' and form.is_valid():
         user, name = request.user, link.get_provider_display()
         # Both or neither: the account never loses its only way in halfway.
@@ -135,7 +141,7 @@ def remove_user_account_view(request, user_pk, pk):
     """A superuser disconnects somebody else's account, with their own password."""
     if not request.user.is_superuser or user_pk == request.user.pk:
         raise PermissionDenied
-    if failure := require_current_password(request):
+    if failure := require_current_password(request, allow_recent=True):
         return failure
     target = get_object_or_404(get_user_model(), pk=user_pk)
     link = get_object_or_404(social.connected_accounts(target), pk=pk)

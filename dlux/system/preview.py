@@ -158,6 +158,7 @@ def build_system_draft(request, data, *, mode='', step=None):
     if mode == 'setup':
         kwargs['mode'] = 'setup'
     form = SystemSettingsForm(**kwargs)
+    form.is_preview = True
     if not form.is_valid():
         raise DraftInvalid(_form_errors(form))
     draft = form.save(commit=False)

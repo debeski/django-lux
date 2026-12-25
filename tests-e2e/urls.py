@@ -78,8 +78,11 @@ if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
 else:
     sample_routes = []
 
+if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
+    settings.DLUX_INPLACE_NAVIGATION = True
+
 if os.environ.get('DLUX_E2E_INPLACE'):
-    # Pages for the in-place mechanism, which no DjangoLux page uses yet.
+    # Sample pages for the in-place mechanism.
     from pathlib import Path
 
     from django.contrib.auth.decorators import login_required
@@ -118,7 +121,7 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
     from django.core.cache import cache
     from django.http import HttpResponse
 
-    from dlux.auth import identity_check
+    from dlux.auth import identity_check, typed_password
 
     def old_session(request):
         type(request.user.profile).objects.filter(user=request.user).update(is_email_2fa_enabled='code' in request.GET)
@@ -127,6 +130,7 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
             request.user.save()
             update_session_auth_hash(request, request.user)
         request.session[identity_check.SIGNED_IN_KEY] = {'user': request.user.pk, 'at': 0}
+        request.session.pop(typed_password.SESSION_KEY, None)
         cache.clear()  # the pause between two emailed codes
         return HttpResponse('')
 
@@ -205,6 +209,16 @@ def project_scripts(request):
     return render(request, 'e2e/project_scripts.html')
 
 
+def password_earlier(request):
+    """The password was typed more than ten minutes ago; the browser's own note of it stays."""
+    from django.http import HttpResponse
+
+    from dlux.auth import typed_password
+
+    request.session.pop(typed_password.SESSION_KEY, None)
+    return HttpResponse('')
+
+
 def record_manager(request):
     """A stacked manager modal over an auto-built table."""
     from django.contrib.contenttypes.models import ContentType
@@ -212,7 +226,13 @@ def record_manager(request):
     return DynamicModalManagerView.as_view(model=ContentType, manager=True)(request)
 
 
-urlpatterns = [path('e2e-project-scripts/', project_scripts), path('e2e-records/manage/', record_manager), *sample_routes, path('', include('dlux.urls'))]
+urlpatterns = [
+    path('e2e-project-scripts/', project_scripts),
+    path('e2e/password-earlier/', password_earlier),
+    path('e2e-records/manage/', record_manager),
+    *sample_routes,
+    path('', include('dlux.urls')),
+]
 if os.environ.get('DLUX_E2E_WEATHER'):
     from django.contrib.auth.decorators import login_required
     from django.shortcuts import render

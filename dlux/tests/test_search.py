@@ -403,7 +403,7 @@ class SearchActivationWiringTests(TestCase):
         # hidden card, which is what "goes to Options but not the tab" was.
         self.assertIn('optionsTabs.activate(index)', options_js)
         # A second result while already on Options only changes the hash.
-        self.assertIn("window.addEventListener('hashchange', focusHashCard)", options_js)
+        self.assertIn("window.addEventListener('hashchange', focusHashCard", options_js)
 
 
 class OptionCardVisibilityTests(TestCase):

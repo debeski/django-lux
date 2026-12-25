@@ -40,8 +40,9 @@ answers.
 
 While Enable OCR is off, every other option in the section is greyed out, with a
 tooltip naming the switch, and keeps its saved value; turning the switch on makes
-them editable at once. The current password and the Operations panel button stay
-available, since turning OCR on needs them.
+them editable at once. The Operations panel button stays available. Saving a changed
+switch asks for the current password, unless it was
+[typed in the last ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for).
 
 Enable OCR is disabled, with a note, when the project image does not include the OCR
 engine (no `django-lux[ocr]` extra) and OCR is served from the default

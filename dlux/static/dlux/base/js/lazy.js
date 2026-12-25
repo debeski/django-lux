@@ -264,7 +264,7 @@
 
     // Pages that open settings editors (Options) fetch them once the page is idle,
     // so the first editor opens as quickly as it did when they loaded up front.
-    window.addEventListener('load', () => {
+    function warmUp() {
         const warm = Array.from(document.querySelectorAll('[data-dlux-assets-warm]'))
             .flatMap((element) => element.dataset.dluxAssetsWarm.split(/\s+/))
             .filter((name) => name && bundles[name]);
@@ -275,7 +275,9 @@
         } else {
             setTimeout(start, 200);
         }
-    });
+    }
+    window.addEventListener('load', warmUp);
+    document.addEventListener('dlux:page-content-loaded', warmUp);
 
     // The guided tour loads with its first click.
     document.addEventListener('click', (event) => {

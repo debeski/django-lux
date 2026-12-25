@@ -31,7 +31,7 @@ from django.utils.http import urlencode
 from django.views import View
 
 from dlux import access
-from dlux.auth import client_apps, identity_check, return_addresses
+from dlux.auth import client_apps, identity_check, return_addresses, typed_password
 from dlux.auth.app_permissions import permissions_in_words
 from dlux.client_api import client_access, client_api
 from dlux.models import (
@@ -327,9 +327,10 @@ class ClientAppCase(TestCase):
         return f"{reverse('client_authorize')}?{urlencode({k: v for k, v in values.items() if v is not None})}"
 
     def later(self, **values):
-        """The signed-in browser's session, ``values`` changed; it began too long ago to count as a fresh sign-in."""
+        """The signed-in browser's session, ``values`` changed; it began, and last saw the password, too long ago."""
         session = self.client.session
         session[identity_check.SIGNED_IN_KEY] = {'user': self.user.pk, 'at': 0}
+        session.pop(typed_password.SESSION_KEY, None)
         session.update(values)
         session.save()
 
@@ -539,7 +540,8 @@ class WhoIsThereTests(ClientAppCase):
         with patch('dlux.views.twofa.trust_get_trusted_device_for_login', return_value=trusted):
             browser.post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
         self.assertEqual(browser.session['_auth_user_id'], str(self.user.pk))
-        self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['current_password', 'code'])
+        # The password was typed for that sign-in; the code was not.
+        self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['code'])
 
     def test_trusting_the_browser_at_a_full_sign_in_leaves_it_fresh(self):
         self.user.profile.is_email_2fa_enabled = True
@@ -555,11 +557,12 @@ class WhoIsThereTests(ClientAppCase):
         browser.post(reverse('logout'))
         browser.post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
         self.assertEqual(browser.session['_auth_user_id'], str(self.user.pk))
-        self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['current_password', 'code'])
+        # The password was typed for that sign-in; the code was not.
+        self.assertEqual(list(browser.get(self.ask()).context['form'].fields), ['code'])
 
     def test_wrong_passwords_run_out(self):
         self.later()
-        for _ in range(identity_check.PASSWORD_TRIES):
+        for _ in range(typed_password.TRIES):
             self.assertContains(self.allow(current_password='wrong-pass'), 'Current password is incorrect', status_code=400)
         response = self.allow(current_password='testpass123')
         self.assertAsks(response, 'current_password')
@@ -573,7 +576,7 @@ class WhoIsThereTests(ClientAppCase):
     def test_a_right_password_starts_the_count_anew(self):
         self.later()
         for _ in range(2):
-            for _ in range(identity_check.PASSWORD_TRIES - 1):
+            for _ in range(typed_password.TRIES - 1):
                 self.allow(current_password='wrong-pass')
             self.assertContains(self.allow(current_password='testpass123'), 'data-dlux-client-return')
 
@@ -651,10 +654,11 @@ class WhoIsThereTests(ClientAppCase):
         self.assertContains(response, reverse('send_identity_code'))
         self.assertContains(response, 'connected_accounts.js')
         with patch('dlux.views.client_apps.check_identity_code', return_value=False) as check:
-            self.assertAsks(self.allow(current_password='testpass123', code='111111'), 'current_password', 'code')
+            # The password was right, so only the code is asked for again.
+            self.assertAsks(self.allow(current_password='testpass123', code='111111'), 'code')
             check.assert_called_once()
         with patch('dlux.views.client_apps.check_identity_code', return_value=True) as check:
-            self.assertContains(self.allow(current_password='testpass123', code='111111'), 'data-dlux-client-return')
+            self.assertContains(self.allow(code='111111'), 'data-dlux-client-return')
             check.assert_called_once()
 
     def test_an_account_without_a_password_confirms_on_its_page_and_comes_back(self):

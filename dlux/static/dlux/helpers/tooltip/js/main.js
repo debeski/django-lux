@@ -226,6 +226,11 @@
         tooltipFrame = window.requestAnimationFrame(positionTooltip);
     }
 
+    // The tooltip's target went with the page that was switched in place.
+    document.addEventListener('dlux:page-content-loaded', () => {
+        if (tooltipTarget && !tooltipTarget.isConnected) hideTooltip();
+    });
+
     function hideTooltip() {
         window.cancelAnimationFrame(tooltipFrame);
         tooltipTarget = null;
