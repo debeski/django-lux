@@ -2,10 +2,17 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+import uuid
+from functools import partial
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import Client, TestCase
+from django.test.utils import isolate_apps
 from django.urls import reverse
 
+from dlux import signals
 from dlux.models import ActivityLog, SystemSettings
 
 User = get_user_model()
@@ -55,6 +62,34 @@ class ActivityLogTabCountTests(TestCase):
         counts = {tab.key: tab.count for tab in response.context['ribbon'].tabs}
         self.assertEqual(counts.get('user'), 4)
         self.assertEqual(counts.get('system'), 2)
+
+
+class KeysTheLogCannotHoldTests(TestCase):
+    @isolate_apps('dlux')
+    def test_rows_with_other_keys_are_logged_without_one(self):
+        class Lettered(models.Model):
+            id = models.CharField(max_length=40, primary_key=True)
+
+            class Meta:
+                app_label = 'dlux'
+
+        class Unique(models.Model):
+            id = models.UUIDField(primary_key=True)
+
+            class Meta:
+                app_label = 'dlux'
+
+        user = User.objects.create_user('sara', 'sara@example.org', 'pw')
+        rows = [Lettered(id='a-1'), Lettered(id='7'), Lettered(id=str(2 ** 31)), Unique(id=uuid.uuid4())]
+        for write in (partial(signals.log_save, created=True), signals.log_delete):
+            ActivityLog.objects.all().delete()
+            with patch.object(signals, 'get_current_user', return_value=user), \
+                    patch.object(signals, '_model_event_allowed_fast', return_value=True), \
+                    patch.object(signals, 'is_model_logging_enabled', return_value=True):
+                for row in rows:
+                    write(type(row), row)
+            found = ActivityLog.objects.order_by('pk').values_list('object_id', flat=True)
+            self.assertEqual([None, 7, None, None], list(found))
 
 
 class ActivityLogRibbonTests(TestCase):

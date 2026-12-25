@@ -29,13 +29,14 @@
         });
         let payload = null;
         try { payload = await response.json(); } catch (_error) { payload = null; }
-        if (!response.ok || !payload || payload.ok === false) {
-            throw new Error((payload && (payload.error || payload.message)) || `Request failed (${response.status})`);
+        if (!payload) { throw new SyntaxError(`Request failed (${response.status})`); }
+        if (!response.ok || payload.ok === false) {
+            throw new Error(payload.error || payload.message || `Request failed (${response.status})`);
         }
         return payload;
     }
 
-    function init(root) {
+    function init(root, scope) {
         const labels = root.dataset;
         const canManage = root.dataset.canManage === 'true';
         const statusEl = root.querySelector('[data-dlux-ops-status]');
@@ -213,7 +214,7 @@
 
         function schedulePoll(delay = 2000) {
             window.clearTimeout(pollTimer);
-            pollTimer = window.setTimeout(refresh, delay);
+            pollTimer = window.setTimeout(() => { if (!scope.signal.aborted) refresh(); }, delay);
         }
 
         async function run(operation, extra) {
@@ -236,10 +237,10 @@
                 description: labels.labelAgentUpdateNote || '',
                 confirmLabel: labels.labelAgentUpdate || 'Update',
                 requirePassword: true,
+                allowRecent: true,
                 icon: 'bi-arrow-down-circle',
-                onConfirm: (password, { showError }) => run('agent-update', { current_password: password })
-                    .then(() => true)
-                    .catch((exc) => { stopSpinner(); showError(exc.message); return false; }),
+                onConfirm: (password) => run('agent-update', { current_password: password })
+                    .catch((exc) => { stopSpinner(); throw exc; }),
             });
         });
 
@@ -247,7 +248,7 @@
     }
 
     function boot() {
-        document.querySelectorAll('[data-dlux-ops]').forEach(init);
+        window.DluxDom.component('[data-dlux-ops]', init);
     }
 
     if (document.readyState === 'loading') {

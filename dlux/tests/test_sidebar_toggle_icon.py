@@ -260,7 +260,6 @@ class SidebarToggleIconAssetTests(SimpleTestCase):
         self.assertIn('window.DluxIconPicker.init(root);', setup_js)
         # The icon must round-trip into the serialized sidebar config.
         self.assertIn("nextConfig.toggle_icon = getNamedFieldValue(form, 'sidebar_toggle_icon')", setup_js)
-        self.assertIn("setNamedFieldValue(form, 'sidebar_toggle_icon', sidebar.toggle_icon", setup_js)
 
     def test_picker_template_binds_to_the_field(self):
         html = _render_picker()

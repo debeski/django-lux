@@ -76,8 +76,8 @@ close, and call `event.detail.proceed()` when the user leaves. A project view
 with unsaved state of its own can do the same.
 
 Save behavior follows the modal surface. A successful form-only modal
-(`DynamicModalManagerView.as_view(show_table=False)`) closes through a parent-page
-refresh, so the originating list immediately includes the created or edited row.
+(`DynamicModalManagerView.as_view(show_table=False)`) closes, and the page behind it
+shows the created or edited row (see [Showing a save on the page](#showing-a-save-on-the-page)).
 A combined manager modal keeps its shell open and reloads its own table, and so
 does a stacked manager (`manager=True`) at any depth — a modal that has navigated
 past the surface it was opened on returns to that surface instead of reloading the
@@ -88,10 +88,68 @@ its errors, and the scripts that markup carries run again as they did on first l
 
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
-submitter in the POST, recognizes that key as succession mode, refreshes the parent
-list, and reopens a fresh create form. A form may also set `add_more = True` while
-binding. Succession mode always outranks `refresh_parent`, including an explicit
+submitter in the POST, recognizes that key as succession mode, shows the new row in
+the parent list, and opens a fresh create form. A form may also set `add_more = True`
+while binding. Succession mode always outranks `refresh_parent`, including an explicit
 `refresh_parent = True`; a normal Save still follows the surface default above.
+
+A modal view that answers a save itself may return `show_url` (and `show_title`) beside
+`success: true` to continue at another view of the same window, for example the list
+behind a form. That view becomes the window's base, without **Back**.
+
+### Showing a save on the page
+
+A save that has to show on the page behind the modal redraws the page's DjangoLux
+tables of the saved model and leaves the rest of the page as it is: scroll position,
+open panels, project scripts. The modal's answer names the model (`saved_model`,
+`app.model`), and `tables/js/refresh.js` asks for the page at its current address,
+puts its tables of that model in place and shows the notices the save left.
+
+The page is loaded again instead, and `save_add_more` reopens the form after it, when:
+
+- the page has no DjangoLux table of that model, or `#mainContent` has a `<canvas>`;
+- the table holds a button, field, form or link without an address of its own. A page
+  script may have been bound to it. A `[data-dynamic-modal]` trigger and the row menu
+  button do not count;
+- the server sends anything else on the page differently after the save: a total, a
+  filter's choices, an attribute (`data-values="…"`, `disabled`), another table,
+  `json_script` data;
+- the save changed the viewer's own account, or System Settings;
+- the page cannot be asked for again.
+
+The comparison is between two answers of the server for the same address, so what a
+script changed after the content was loaded does not count. A script that changes it
+while it is still loading (inline in the `content` block, or in the head without
+`defer`) does count, and every save then loads the page: put it in the `scripts` block
+or give it `defer`. A value that differs in every answer, such as the time of day, has
+the same effect.
+
+It covers `#mainContent`, navbar included, the modals of `page_modals`, and the inline
+scripts and `json_script` data of the `content` and `scripts` blocks. Left out are the
+notices, `<noscript>`, the columns button of a table, CSRF tokens and nonces. Inline
+scripts and data of the `scripts` block are read from the page as it stands: a script
+that removes or rewrites its own data tag, or adds one to the body, makes every save
+load the page.
+
+The sidebar, the titlebar, the footer, the head (`extra_head`) and anything else in
+`page_modals` are not compared. A page that shows the saved data there asks for the page
+load itself:
+
+- `refresh_parent = 'page'` on the form loads the page whenever the save would show on
+  it. A manager modal (`manager=True`) and a form opened deeper in a stacked modal still
+  go back to their own list;
+- `dlux_refresh_in_place = False` in `Table.Meta` keeps that table out.
+
+A page that replaces the `layout` block keeps this only while its table is inside
+`#mainContent`. `base.html` loads `refresh.js` after the content and not deferred: it
+notes the content before other scripts change it.
+
+A script that prepares table rows as the page loads listens for
+`dlux:table-refreshed`, which bubbles from each new `.dlux-table-shell`
+(`event.detail.model` names the model). A project view that answers the modal itself
+may add `saved_model` beside `refresh_parent` or `add_more`; without it the page is
+loaded. Page code can call `DluxTables.refresh('app.model')` after its own save: it
+resolves to `false` when the page has to be loaded.
 
 With Entry clipboard enabled in Extra Features, eligible text fields support
 manual snippets through an accessible clipboard-icon popover button beside the
@@ -536,6 +594,26 @@ text-secondary-emphasis`, on any page: light in the bright themes, a tint of the
 colour in the dark ones. Put no fixed light fill such as `#fff` behind a text that
 follows the theme.
 
+#### Text in a form layout
+
+Crispy compiles what `HTML`, `Hidden`, `Submit`, `Button`, `Fieldset` and `Alert` are
+given as a Django template. Use them for text written in the code. A name, label,
+translation or value that was typed, stored or sent by the browser goes into the pieces
+of `dlux.utils.markup`, which draw it as it is:
+
+```python
+from django.utils.html import format_html
+from dlux.utils.markup import FinishedHTML, PlainHidden
+
+Layout(
+    FinishedHTML(format_html("<p class='small text-muted'>{}</p>", branch.name)),
+    PlainHidden("branch", request.GET.get("branch", "")),
+)
+```
+
+`FinishedHTML` escapes nothing, so build its markup with `format_html()`. `PlainHidden`
+and `PlainSubmit` escape their value.
+
 ### Grouping several settings into one tile
 
 A project with several small settings surfaces can show them as one tile instead
@@ -621,8 +699,9 @@ names prefixed `app__<namespace>-` (non-alphanumerics become `_`) so sections
 cannot clash with each other or with Dlux's fields. A custom `form_class` gets the
 prefix through its `prefix` argument or `**kwargs`; one that accepts neither has
 `form.prefix` set after construction, so markup its `__init__` builds would miss
-it. A tile whose form cannot be built is logged and left out of setup; it stays
-reachable from Options.
+it. It takes its values from `initial` or `current_value`, which hold those of a
+settings file chosen in the wizard, not from the stored settings. A tile whose form
+cannot be built is logged and left out of setup; it stays reachable from Options.
 
 Sections validate with the rest of the wizard, and every section reports its
 errors in the same round. On finish, each value comes from
@@ -883,6 +962,94 @@ instance, and `dlux.patches` writes it immediately before the form's own object.
 Validating a form must never write, or a form failing a later rule leaves a
 record behind.
 
+## Picture fields
+
+A plain `ImageField` or `FileField` stores what it is given: a phone's photo with the place
+it was taken, often on its side and several megabytes large. A form can ask for clean
+pictures:
+
+```python
+from dlux.forms import apply_picture_field, build_file_field
+
+class PersonForm(forms.ModelForm):
+    class Meta:
+        model = Person
+        fields = ['name', 'photo']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['photo'].label = 'Photo'
+        apply_picture_field(self, 'photo', max_edge=1600)
+```
+
+The stored picture is upright, at most `max_edge` pixels long (default `1600`, `0` shrinks
+nothing) and without the place, the camera and other hidden data. It keeps its format, as
+[managed images](managed-assets.md#uploaded-pictures-are-cleaned) do. The field gets the
+file card with the picture on it, and the browser shrinks a large JPEG before sending it.
+Place it with `build_file_field('photo')`.
+
+- Call it in `__init__`, and after `apply_document_file_fields()` when the form uses both.
+  The card reads the field's label when it is drawn.
+- A `DluxFileInput` the form already has, a subclass of its own too, stays with its label,
+  its `accept` and its Scan button. Any other widget is replaced.
+- JPEG, PNG, WebP, GIF and ICO files can be cleaned, within the
+  [limits of managed images](managed-assets.md#uploaded-pictures-are-cleaned). Another
+  picture, such as TIFF, HEIC or a camera's raw file, is refused, because what it hides
+  cannot be taken out.
+- The field's validators and `clean_photo()` see the cleaned picture, which may be larger than
+  the file somebody chose. The size of that file is `uploaded_size` on it.
+- It is for a field that takes one file. A widget for several is refused when the form is
+  built.
+- On a `FileField` that also takes other files, a PDF for example, a picture is recognised by
+  its name or its content. Everything else is stored as it came, a video or a PDF with the
+  data it holds.
+- A picture that is already stored is not touched by a save that brings no new one, nor when
+  the field is `disabled`.
+- For a form without a model, declare `dlux.forms.PictureField(max_edge=1600)`.
+- `DluxFileInput(picture_edge=1600)` alone only shows the picture and shrinks it in the
+  browser. It cleans nothing.
+
+A form DjangoLux makes for a model (the record windows, a section without a form of its
+own) stores an `ImageField` as it came. It looks at the file the same careful way first and
+refuses one that cannot be read; formats beyond JPEG, PNG, WebP, GIF, ICO, AVIF, BMP, JPEG
+2000, PSD and TIFF are not taken. A field class of your own is left alone.
+
+For a picture that several records share, use
+[`ManagedAssetField`](managed-assets.md#using-an-asset-field-in-a-project) instead: it cleans
+by itself.
+
+### Keeping the original
+
+When the upload itself has to be kept, name a second field for it:
+
+```python
+from dlux.models import original_picture_upload_to
+
+class Person(ScopedModel):
+    photo = models.ImageField(upload_to='people/', blank=True)
+    photo_original = models.FileField(upload_to=original_picture_upload_to, blank=True)
+```
+
+```python
+apply_picture_field(self, 'photo', original='photo_original')
+```
+
+`photo_original` then holds the file as it came, and is set and cleared together with `photo`.
+A replaced file stays on disk. Leave `photo_original` out of the form's `fields`. The
+browser sends the photo unshrunk.
+
+`original_picture_upload_to` writes to `dlux/assets/private/originals/`, which `/media/`
+refuses to everyone, so only a view of the project can hand the file out. `fetch_file()`
+includes it only when it is asked for by name (`file_type='photo_original'`), and the
+automatic table, the generic record details and the reports archive leave it out. A backup
+holds it, or a restore would lose it.
+
+Another folder has to be given as text and listed in `DLUX_APP_ONLY_MEDIA`, or the form
+refuses it when it is built: what a function of your own answers is not known at that point.
+Those helpers know only the built-in folder, so they include files from another one.
+A folder outside `MEDIA_ROOT` is accepted as it is: who may read it is for the project to
+settle.
+
 ## Inspector Shell
 
 Use the Dlux inspector shell for builder-style editors that need a selected
@@ -1052,6 +1219,9 @@ shell, density handling, pagination, empty state, and row-action contract.
 - set `dlux_per_page` (with a single `dlux_per_page_options` value the footer
   shows no page-size picker);
 - disable actions with `dlux_actions = False`;
+- have the page loaded after a modal save, instead of redrawing the table in place,
+  with `dlux_refresh_in_place = False` (see
+  [Showing a save on the page](#showing-a-save-on-the-page));
 - drop the footer toolbar with `dlux_show_footer = False`, which also stops
   pagination, so every row renders.
 
@@ -1218,6 +1388,10 @@ names another permission. `dlux_notification_visible_to()` is an additional row-
 restriction, not a permission grant. A delivery rule may set `to` from `actor`,
 `watchers`, `related`, `staff`, `users`, and `broadcast`; automatic sources still
 remove the actor unless that rule explicitly sets `include_actor: true`.
+
+`any_scope=True` with `recipients=[…]` delivers to the people named whatever their scope.
+Use it only for a notice about their own account. With `obj`, the view permission and
+`dlux_notification_visible_to()` still count.
 
 System Settings store `notification_config` with:
 

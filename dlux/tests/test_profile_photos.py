@@ -116,12 +116,33 @@ class ProfilePhotoTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors['profile_picture'], [get_strings()['msg_picture_unreadable']])
 
+    def test_the_form_opens_only_what_draws_the_photo(self):
+        opened, real = [], Image.open
+
+        def spy(file, *args, **kwargs):
+            opened.append(file.getvalue())
+            return real(file, *args, **kwargs)
+
+        photo = _photo(orientation=6)
+        self.assertIn(XMP, photo)
+        with patch('PIL.Image.open', side_effect=spy):
+            form = self._form(profile_picture=SimpleUploadedFile('IMG_1.jpg', photo, content_type='image/jpeg'))
+            self.assertTrue(form.is_valid(), form.errors)
+        self.assertTrue(opened)
+        for seen in opened:
+            self.assertNotIn(XMP, seen)
+            self.assertNotIn(b'Exif', seen)
+        self.assertEqual(form.cleaned_data['profile_picture'].image.format, 'WEBP')
+
     def test_a_picture_with_too_many_pixels_is_refused_by_the_form(self):
         with patch('dlux.utils.images.MAX_DECODED_PIXELS', 10_000):
             png, jpeg = (self._form(profile_picture=SimpleUploadedFile(f'big.{fmt}', _photo(fmt), content_type=f'image/{fmt}'))
                          for fmt in ('PNG', 'JPEG'))
-            self.assertEqual(png.errors.get('profile_picture'), [get_strings()['msg_picture_unreadable']])
+            self.assertEqual(png.errors.get('profile_picture'), [get_strings()['msg_picture_too_large']])
             self.assertNotIn('profile_picture', jpeg.errors)
+
+    def test_the_card_shows_the_photo_and_the_browser_shrinks_it(self):
+        self.assertIn('data-dlux-picture-edge="600"', str(self._form()['profile_picture']))
 
     def test_clearing_the_photo_removes_it_and_keeps_the_file(self):
         _image, _raw, name = self._upload(_photo(), 'me.jpg')

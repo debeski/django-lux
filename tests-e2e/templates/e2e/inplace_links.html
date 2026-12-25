@@ -1,0 +1,6 @@
+<nav data-dlux-inplace-links>
+  {% for name in slugs %}<a href="/inplace/{{ name }}/" data-e2e-link="{{ name }}"{% if name == slug %} class="active" aria-current="page"{% endif %}>{{ name }}</a> {% endfor %}
+  <a href="/inplace/b/#end-of-page" data-e2e-link="b-end">b, end</a>
+  <a href="/modal-saves/" data-e2e-link="table">table</a>
+  {% if slug == 'menu' %}<a href="/accounts/profile/">Extra</a>{% endif %}
+</nav>

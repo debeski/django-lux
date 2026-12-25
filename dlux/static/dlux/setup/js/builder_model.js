@@ -358,14 +358,6 @@
         };
     }
 
-    function extractImportedSettings(payload) {
-        if (!payload || typeof payload !== 'object') return null;
-        if (payload.format === 'django-lux.system-settings' && payload.settings && typeof payload.settings === 'object') {
-            return payload.settings;
-        }
-        return payload;
-    }
-
     function frameworkDefaultLabels(entry, discovered) {
         const labels = new Set();
         const candidates = [
@@ -545,7 +537,6 @@
         topLevelItems,
         availableItemDisplayLabel,
         cloneGroupEntry,
-        extractImportedSettings,
         frameworkDefaultLabels,
         humanizeKey,
         normalizeEntry,

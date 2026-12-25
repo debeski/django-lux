@@ -130,6 +130,11 @@ Export / Import / config.json bootstrap
   → apply_system_settings_import(instance, payload)                 (utils/import_export.py)
       → routes each field onto the instance (flat→group elif chains)
 
+A file chosen in the first setup
+  → system_setup_view keeps the normalized settings in the session  (views/options.py)
+  → apply_system_settings_import(instance, …, commit=False) on every draw and on the final save
+  → SystemSettingsForm(instance)       draws the wizard from that instance; nothing is copied in JavaScript
+
 Read (everywhere)
   → get_system_config()                merges defaults+DLUX_CONFIG+DB              (utils/config.py)
 ```
@@ -308,6 +313,12 @@ review too. Only a storage field that no single control renders needs an entry i
 them, so an admin can see what enabling the step will restore. A dimmed dependent
 also carries a `data-dlux-tooltip` naming the control that enables it
 (`setDependentFieldEnabled()` in `setup/js/dom.js`).
+
+For a field that needs one switch, build its `Div` as
+`Div(Field('<field>'), **self._needs_switch('<switch field>', '<css classes>'))`
+(`system_settings_groups/layout.py`). The server draws the first state and
+`initSwitchDependents()` in `setup/js/dom.js` follows the switch; no script of its own is
+needed.
 
 Variant switches (email transport, client-IP mode, login style) still hide their
 inapplicable fields — they are not on/off dependencies. The cross-step public page
@@ -507,8 +518,8 @@ for the pattern that catches a whitelist drop.
 ### Catalogue preservation guard
 
 The form derives section ownership from the crispy layout's field names
-and named HTML controls. Every editable field must have an owner; transport
-fields for setup-file import are the only explicit exceptions in the catalogue
+and named HTML controls. Every editable field must have an owner; the file input
+for setup-file import is the only explicit exception in the catalogue
 regression. A builder that emits its transport input only in the active section
 declares that input in `forms/system_settings_groups/ownership.py`.
 

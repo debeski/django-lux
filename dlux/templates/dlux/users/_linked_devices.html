@@ -1,0 +1,28 @@
+{# A person's linked devices: on their profile, and on their record for whoever manages the account. #}
+<div class="profile-session-list" data-dlux-linked-devices>
+    {% for device in devices %}
+    <div class="profile-session-row" data-dlux-linked-device="{{ device.pk }}">
+        <div class="profile-session-icon"><i class="bi bi-phone" aria-hidden="true"></i></div>
+        <div class="profile-session-main">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <strong class="text-break"><bdi>{{ device.name }}</bdi></strong>
+                <span class="text-break"><bdi>{{ device.app.name }}{% if device.app_version %} {{ device.app_version }}{% endif %}</bdi></span>
+                {% include "dlux/links/_device_badge.html" %}
+            </div>
+            {% include "dlux/links/_device_meta.html" with meta_class="profile-session-meta" %}
+        </div>
+        {% if can_end %}
+        <div class="profile-session-action d-flex flex-wrap gap-2">
+            {% if not for_manager %}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-dynamic-modal="{% url 'linked_device_rename' device.pk %}" data-modal-title="{{ DLUX_STRINGS.linked_device_rename }}">{{ DLUX_STRINGS.linked_device_rename }}</button>
+            {% endif %}
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill"{% if for_manager %} data-dlux-modal-within{% endif %} data-dynamic-modal="{% url 'linked_device_sign_out' device.pk %}{% if for_manager %}?from=user{% endif %}" data-modal-title="{{ DLUX_STRINGS.linked_device_sign_out }}">
+                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.linked_device_sign_out }}
+            </button>
+        </div>
+        {% endif %}
+    </div>
+    {% empty %}
+    <p class="small text-muted mb-0">{{ DLUX_STRINGS.linked_devices_empty }}</p>
+    {% endfor %}
+</div>

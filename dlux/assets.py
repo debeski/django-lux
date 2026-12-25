@@ -16,9 +16,11 @@ FONT_EXTENSIONS = {'.woff2'}
 INSTALLER_EXTENSIONS = {'.exe'}
 FONT_SLUG_RE = re.compile(r'^[a-z][a-z0-9_-]{0,49}$')
 FONT_FAMILY_RE = re.compile(r'^\w[\w .-]{0,99}$')
+#: Fills a 4K screen, and an A4 sheet at 300 dots per inch.
+DEFAULT_IMAGE_EDGE = 3840
 
 
-def _max_bytes(kind):
+def asset_max_bytes(kind):
     # Installers are whole desktop applications, so they need a far larger
     # ceiling than an image or a webfont.
     limits = {
@@ -31,6 +33,15 @@ def _max_bytes(kind):
     except (TypeError, ValueError):
         limit_mb = default_mb
     return limit_mb * 1024 * 1024
+
+
+def asset_image_edge():
+    """The longest side a stored image may have, in pixels; 0 when nothing is shrunk."""
+    edge = getattr(settings, 'DLUX_ASSET_MAX_IMAGE_EDGE', DEFAULT_IMAGE_EDGE)
+    try:
+        return max(0, int(edge))
+    except (TypeError, ValueError):
+        return DEFAULT_IMAGE_EDGE
 
 
 def _checksum(upload):
@@ -51,7 +62,8 @@ def validate_asset_upload(upload, kind):
     size = int(getattr(upload, 'size', 0) or 0)
     if size <= 0:
         raise ValidationError("The uploaded file is empty.")
-    if size > _max_bytes(kind):
+    # A cleaned picture may be larger than the file somebody chose, whose size the limit is for.
+    if (getattr(upload, 'uploaded_size', 0) or size) > asset_max_bytes(kind):
         raise ValidationError("The uploaded asset exceeds the configured size limit.")
 
     suffix = Path(str(getattr(upload, 'name', '') or '')).suffix.lower()
@@ -106,7 +118,8 @@ def validate_asset_upload(upload, kind):
         metadata['mime_type'] = 'application/vnd.microsoft.portable-executable'
         return metadata
 
-    from .utils.images import READ_ERRORS, open_picture
+    from .translations import get_strings
+    from .utils.images import READ_ERRORS, PictureTooLargeError, open_picture, refused_picture
 
     try:
         upload.seek(0)
@@ -115,11 +128,40 @@ def validate_asset_upload(upload, kind):
             metadata['width'], metadata['height'] = image.size
             metadata['mime_type'] = Image.MIME.get(image.format, metadata['mime_type'] or 'application/octet-stream')
             image.verify()
+    except PictureTooLargeError as exc:
+        raise refused_picture(exc, get_strings()) from exc
     except READ_ERRORS as exc:
         upload.seek(0)
         raise ValidationError("The uploaded file is not a valid image.") from exc
     upload.seek(0)
     return metadata
+
+
+def _checked_and_cleaned(upload, kind):
+    """``(what to store, its metadata)`` for an upload; `ValidationError` when it is refused."""
+    from .translations import get_strings
+    from .utils.images import CleanPicture, PictureError, clean_picture, refused_picture
+
+    metadata = validate_asset_upload(upload, kind)
+    if kind != 'image' or isinstance(upload, CleanPicture):
+        return upload, metadata
+
+    try:
+        cleaned = clean_picture(upload, asset_image_edge())
+    except PictureError as exc:
+        raise refused_picture(exc, get_strings()) from exc
+    return cleaned, validate_asset_upload(cleaned, kind)
+
+
+def clean_asset_upload(upload, kind):
+    """The upload as it will be stored, or `ValidationError` when it is refused.
+
+    An image keeps its format and loses what is not the picture: it is turned
+    upright, shrunk to ``DLUX_ASSET_MAX_IMAGE_EDGE`` and stripped of the place, the
+    camera and other hidden data. A font or an installer is only checked. A form
+    calls this while it validates, so a picture that cannot be read is a field error.
+    """
+    return _checked_and_cleaned(upload, kind)[0]
 
 
 def _asset_title(upload, title=''):
@@ -135,11 +177,12 @@ def create_managed_asset(upload, *, kind, user=None, title='', namespace=''):
     De-duplication is keyed on ``(namespace, checksum)``, never on the checksum
     alone. Matching globally would hand one pool's row — title and all — to a
     caller who uploaded the same bytes into another, which turns the storage
-    saving into a way of learning what is in a pool you cannot see.
+    saving into a way of learning what is in a pool you cannot see. The checksum
+    is that of the stored file, so an image is cleaned before it is looked up.
     """
     from .models.assets import default_namespace_for_kind
 
-    metadata = validate_asset_upload(upload, kind)
+    upload, metadata = _checked_and_cleaned(upload, kind)
     namespace = str(namespace or '') or default_namespace_for_kind(kind)
     Asset = apps.get_model('dlux', 'ManagedAsset')
     existing = Asset.objects.filter(
@@ -169,7 +212,8 @@ def adopt_stored_asset(field_file, *, user=None, title='', namespace=''):
 
     This is the migration path off a plain ``ImageField``: the bytes are not
     copied, the existing stored name becomes the asset's file, and the record
-    starts pointing at the asset instead.
+    starts pointing at the asset instead. A stored file is never rewritten, so
+    this one keeps what it holds.
     """
     stored_name = str(getattr(field_file, 'name', '') or '').strip()
     storage = getattr(field_file, 'storage', None)

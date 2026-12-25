@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import ProtectedError
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -40,6 +40,7 @@ from ..utils import (
     _build_generic_filter_class,
     set_field_attrs,
     has_submit_button,
+    is_framework_table,
     user_has_model_permission,
     user_has_section_manage_permission,
     user_has_section_view_permission,
@@ -173,7 +174,9 @@ def _declared_section_footer_fields(form):
 def _append_section_form_footer(form, footer_fields, cancel_url, save_label, cancel_label, *, include_actions=True):
     if getattr(form, '_dlux_section_footer_attached', False):
         return
-    from crispy_forms.layout import Div, HTML, Layout
+    from crispy_forms.layout import Div, Layout
+
+    from dlux.utils.markup import FinishedHTML
 
     if getattr(form.helper, 'layout', None) is None:
         form.helper.layout = Layout()
@@ -186,7 +189,7 @@ def _append_section_form_footer(form, footer_fields, cancel_url, save_label, can
         for field_name in footer_fields
     ]
     if include_actions:
-        footer_items.append(HTML(_section_form_actions_html(save_label, cancel_label, cancel_url)))
+        footer_items.append(FinishedHTML(_section_form_actions_html(save_label, cancel_label, cancel_url)))
     if not footer_items:
         return
     form.helper.layout.fields.append(Div(*footer_items, css_class="dlux-section-form-footer"))
@@ -1135,6 +1138,21 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         _, show_table, _ = self._resolve_modal_surface(model)
         return not show_table
 
+    def _saved_model_key(self, model, obj, form):
+        """The model whose tables may be redrawn without a page load, or ``''``.
+
+        A form that needs the whole page again sets ``refresh_parent = 'page'``.
+        Someone editing their own account does too: their name and what they may
+        see are all over the page.
+        """
+        from ..patches import model_refresh_key
+
+        target_user = self._resolve_target_user(model, obj)
+        if (getattr(form, 'refresh_parent', None) == 'page' or self._is_system_settings_model(model)
+                or (target_user is not None and target_user.pk == self.request.user.pk)):
+            return ''
+        return model_refresh_key(model)
+
     def _should_add_more_after_save(self, form):
         """Whether to reopen a fresh form after a successful save.
 
@@ -1150,11 +1168,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         return bool(getattr(form, 'add_more', False) or str(explicit or '').strip())
 
     def _is_user_model(self, model):
-        return bool(
-            model
-            and model._meta.app_label == User._meta.app_label
-            and model._meta.model_name == User._meta.model_name
-        )
+        return bool(model and issubclass(model, User))
 
     def _is_profile_model(self, model):
         return bool(
@@ -1212,6 +1226,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
     def _guard_model_access(self, model, instance=None, *, show_table=False, show_form=False, action=None):
         if self._is_undeclared_account_surface(model, show_form=show_form):
+            return False
+        # A view that names its model has decided what it shows, and one that names its form
+        # or template has as far as that goes.
+        if not (self.model or (self.form_class if show_form else self.template_name)) and is_framework_table(model):
             return False
         mutating = bool(show_form) or action in {'add', 'change', 'delete'}
         special_access = self._has_special_modal_access(model, instance=instance, mutating=mutating)
@@ -1325,6 +1343,20 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
     def _is_system_settings_model(self, model):
         return bool(model and model._meta.app_label == 'dlux' and model.__name__ == 'SystemSettings')
 
+    @staticmethod
+    def _ask_for_password(form):
+        """Not the form again: it would come back without the secrets typed into it."""
+        from ..forms.settings_password import password_question
+
+        return password_question(form.password_refusal, status=200)
+
+    def _get_record(self, model, pk):
+        """The record the window is about; System Settings has one row, whatever the address says."""
+        rows = _scope_filtered_modal_queryset(model, self.request.user)
+        if self._is_system_settings_model(model):
+            return rows.first()
+        return get_object_or_404(rows, pk=pk) if pk and pk != 'new' else None
+
     def _get_wizard_initial_step(self, model):
         if not self._is_system_settings_model(model):
             return None
@@ -1345,9 +1377,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Model not found'}, status=404)
 
         pk = kwargs.get('pk') or request.GET.get('id')
-        instance = None
-        if pk and pk != 'new':
-            instance = get_object_or_404(_scope_filtered_modal_queryset(model, request.user), pk=pk)
+        instance = self._get_record(model, pk)
 
         action, show_table, show_form = self._resolve_modal_surface(model)
         if not self._guard_model_access(model, instance=instance, show_table=show_table, show_form=show_form, action=action):
@@ -1444,10 +1474,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         if not model:
             return JsonResponse({'error': 'Model not found'}, status=404)
 
-        instance = None
-        pk = kwargs.get('pk') or request.GET.get('id')
-        if pk and pk != 'new':
-            instance = get_object_or_404(_scope_filtered_modal_queryset(model, request.user), pk=pk)
+        instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
 
         if not self._guard_model_access(model, instance=instance, show_form=True):
             return JsonResponse({'error': 'Permission denied'}, status=403)
@@ -1493,6 +1520,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                         form.save_m2m()
                     if previous_files:
                         record_document_file_uploads(obj, previous_files, user=request.user)
+            except ValidationError:
+                if not getattr(form, 'password_refusal', ''):
+                    raise
+                return self._ask_for_password(form)
             except ValueError as exc:
                 if not previous_files:
                     raise
@@ -1503,8 +1534,12 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 'success': True,
                 'refresh_parent': self._should_refresh_parent_after_save(model, form),
                 'add_more': self._should_add_more_after_save(form),
+                'saved_model': self._saved_model_key(model, obj, form),
             })
         
+        if getattr(form, 'password_refusal', ''):
+            return self._ask_for_password(form)
+
         context = {
             'model': model,
             'form': form,
@@ -1559,14 +1594,12 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         if not model_class or not pk:
             return JsonResponse({'error': 'Missing parameters'}, status=400)
         if (
-            (
-                model_class._meta.app_label == User._meta.app_label
-                and model_class._meta.model_name == User._meta.model_name
-            )
+            issubclass(model_class, User)
             or (
                 model_class._meta.app_label == 'dlux'
                 and model_class._meta.model_name == 'systemsettings'
             )
+            or (not self.model and is_framework_table(model_class))
         ):
             return JsonResponse({'error': 'Permission denied'}, status=403)
         if getattr(model_class, 'is_section', False):

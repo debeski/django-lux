@@ -76,9 +76,9 @@ Three behaviours worth knowing, all discovered by writing these:
 
 - State lives in **sessionStorage**, not localStorage — session-scoped on
   purpose, so it survives a reload but not a new tab.
-- It is written on **submit and settings-import only**, not on keystrokes or
-  step changes. A step change records the index in a dataset attribute, nothing
-  more.
+- It is written on **submit only**, not on keystrokes or step changes. A step
+  change records the index in a dataset attribute, nothing more. A settings file
+  is held by the server, so choosing one drops the copy.
 - Dlux switches render the real `<input>` at 0x0 behind a styled control, so
   Playwright cannot click them. `setToggle()` sets `checked` and dispatches a
   bubbling `change`, which is what a real click produces and what the wizard's

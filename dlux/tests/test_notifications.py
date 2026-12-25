@@ -316,6 +316,26 @@ class NotificationPipelineTests(TestCase):
             [allowed.pk],
         )
 
+    def test_any_scope_leaves_the_other_checks_in_place(self):
+        scope_settings = ScopeSettings.load()
+        scope_settings.is_enabled = True
+        scope_settings.save(update_fields=['is_enabled'])
+        near, far = Scope.objects.create(name='Near'), Scope.objects.create(name='Far')
+        allowed, not_allowed = self._user_with_permission('allowed'), User.objects.create_user('not-allowed')
+        for user in (allowed, not_allowed):
+            user.profile.scope = far
+            user.profile.save(update_fields=['scope'])
+
+        def told(message, **options):
+            before = set(DluxNotificationState.objects.values_list('pk', flat=True))
+            notify(message, obj=near, scope=near, recipients=[allowed, not_allowed], to=[], **options)
+            return list(DluxNotificationState.objects.exclude(pk__in=before).values_list('user__username', flat=True))
+
+        self.assertEqual(told('one'), [])
+        self.assertEqual(told('two', any_scope=True), ['allowed'])
+        with patch.object(Scope, 'dlux_notification_visible_to', lambda record, **kwargs: False, create=True):
+            self.assertEqual(told('three', any_scope=True), [])
+
     def test_automatic_crud_rejects_cross_scope_watcher(self):
         scope_settings = ScopeSettings.load()
         scope_settings.is_enabled = True

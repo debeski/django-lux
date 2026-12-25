@@ -41,12 +41,26 @@ def main():
         username=USERNAME, email='visual@example.com', password=PASSWORD,
     )
 
+    # An app that signs in through the browser (client_app.test.mjs).
+    from dlux.models import ClientApp
+
+    ClientApp.objects.create(
+        name='Phone app', app_id='com.example.phone', abilities=['document_files_app.papers_read', 'document_files_app.own_notes'])
+
     # `DluxMiddleware` bounces every request to the setup wizard until this is
     # set, and `system_setup_view` redirects away from the wizard once it is —
     # so the two shoot phases need opposite values and cannot share a database.
     configured = '--unconfigured' not in sys.argv
     s = SystemSettings.load()
     s.is_configured = configured
+    if '--sidebar-folder' in sys.argv:
+        s.sidebar_config = {**(s.sidebar_config or {}), 'enabled': True, 'entries': [
+            {'kind': 'group', 'id': 'e2e-people', 'label': 'People', 'items': [
+                {'kind': 'item', 'id': 'manage_users', 'url_name': 'manage_users'},
+                {'kind': 'item', 'id': 'options_view', 'url_name': 'options_view'},
+            ]},
+            {'kind': 'item', 'id': 'reports_overview', 'url_name': 'reports_overview'},
+        ]}
     if '--display-name-email' in sys.argv:
         email = dict(s.email_config or {})
         email.update({
@@ -127,6 +141,9 @@ def main():
     if '--captcha' in sys.argv:
         s.auth_config = {**(s.auth_config or {}), 'captcha_enabled': True}
     s.extra_config = extra
+    if '--public-titlebar' in sys.argv:
+        s.homepage_config = {**(s.homepage_config or {}), 'public': {
+            'enabled': True, 'title': 'Citizen Services', 'show_titlebar': True}}
     if '--every-option' in sys.argv:
         every_option(s)
     if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
@@ -156,7 +173,7 @@ def every_option(s):
     s.theme_picker_location = 'disabled'
     s.homepage_config = {**(s.homepage_config or {}), 'public': {
         'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-        'meta_description': 'Who we are', 'show_titlebar': True, 'show_sidebar': True,
+        'meta_description': 'Who we are', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
     }}
     s.notification_config = {
         'enabled': True,
@@ -192,6 +209,10 @@ def every_option(s):
         'honeypot_enabled': False, 'registration_require_consent': True, 'terms_url': 'https://example.com/terms',
     }
     s.client_ip_config = {'mode': 'x_forwarded_for', 'trusted_proxy_hops': 3}
+    s.backup_config = {
+        **(s.backup_config or {}), 'scheduled_enabled': True, 'schedule_interval_hours': 12, 'incremental_enabled': True,
+        'full_every_days': 10, 'max_chain_length': 30,
+    }
     email = normalize_email_config({
         'enabled': True, 'transport': 'relay', 'secret_storage': 'encrypted_db', 'provider_preset': 'custom',
         'host': 'mail.example.com', 'port': 2525, 'use_tls': True, 'tls_verify': False, 'timeout': 45,

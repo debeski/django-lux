@@ -3,7 +3,6 @@ setup_test_environment()
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
 from django.test import RequestFactory, TestCase
 
@@ -89,21 +88,13 @@ class EntryClipboardSettingsTests(TestCase):
         self.assertTrue(self.record.extra_config['scanlink']['enabled'])
         self.assertTrue(self.record.extra_config['app']['crm']['keep'])
 
-    def test_export_import_and_uploaded_file_round_trip(self):
-        import json
+    def test_export_import_round_trip(self):
         from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
         self.save_step(True)
         payload = export_system_settings_payload(self.record)
         self.assertTrue(payload['settings']['extra_config']['entry_clipboard']['enabled'])
         self.save_step(False)
         apply_system_settings_import(self.record, payload)
-        self.record.refresh_from_db()
-        self.assertTrue(self.record.extra_config['entry_clipboard']['enabled'])
-        self.save_step(False)
-        upload = SimpleUploadedFile('config.json', json.dumps(payload).encode(), content_type='application/json')
-        form = SystemSettingsForm(data={**BASE, 'default_table_density': 'balanced'}, files={'settings_import_file': upload}, instance=self.record, mode='setup')
-        self.assertTrue(form.is_valid(), form.errors)
-        form.save()
         self.record.refresh_from_db()
         self.assertTrue(self.record.extra_config['entry_clipboard']['enabled'])
 

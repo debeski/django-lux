@@ -20,7 +20,7 @@ User = get_user_model()
 
 def _act_as(test, user):
     _thread_locals.user = user
-    test.addCleanup(_thread_locals.__dict__.pop, 'user', None)
+    test.addCleanup(setattr, _thread_locals, 'user', None)
 
 
 class ScopedQuerySetTests(TestCase):
@@ -50,7 +50,7 @@ class ScopedQuerySetTests(TestCase):
         self.assertEqual(self.AL.all_objects.get(pk=self.rows[0].pk).deleted_at, first)
 
     def test_bulk_delete_without_a_user_leaves_deleted_by_empty(self):
-        _thread_locals.__dict__.pop('user', None)
+        _thread_locals.user = None
         self.AL.all_objects.all().delete()
         self.assertFalse(self.AL.all_objects.filter(deleted_by__isnull=False).exists())
         self.assertEqual(self.AL.all_objects.filter(deleted_at__isnull=False).count(), 3)
@@ -85,7 +85,7 @@ class _HistoryHelpers:
         try:
             self.AL.all_objects.create(action='T', model_name='x', category='user')
         finally:
-            _thread_locals.__dict__.pop('user', None)
+            _thread_locals.user = None
 
 
 class UserHistoryTests(_HistoryHelpers, TestCase):

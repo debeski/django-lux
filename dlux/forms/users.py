@@ -2,15 +2,14 @@
 
 from types import SimpleNamespace
 from django import forms
-from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Permission as Permissions
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Field, Div, HTML, Row
+from crispy_forms.layout import Layout, Field, Div, Row
 from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import UploadedFile
 from django.apps import apps
+from django.db import transaction
 from ..system.constants import ADMIN_HOME_URL_PREFERENCE
 from ..translations import get_strings
 from ..utils import (
@@ -20,16 +19,29 @@ from ..utils import (
     is_scope_enabled,
     user_home_override_enabled,
 )
-from ..utils.images import PictureError, redraw_picture
+from ..utils.markup import FinishedHTML
 from ..widgets import DluxMultipleChoiceSelectorWidget
 
 from ._shared import User, _json_dump
 from .auth import _apply_autocomplete_attrs
 from .builders import _bind_choice_selector_widget, _build_file_widget, _landing_page_choices, _build_submit_actions, _build_wizard_actions, build_file_field
+from .pictures import ProfilePictureField
 from .permissions import (
     GroupedPermissionWidget, _apply_assignable_permission_filter, _extract_permission_codenames,
     get_assignable_permissions_queryset, keep_hidden_permissions,
 )
+
+
+def _edit_profile(user, edit):
+    """Change the user's profile on its locked row, and write only the fields ``edit`` returns.
+
+    A full save would also write back whatever another request changed meanwhile.
+    """
+    Profile = apps.get_model('dlux', 'Profile')
+    with transaction.atomic():
+        profile, _created = Profile.all_objects.get_or_create(user=user)
+        profile = Profile.all_objects.select_for_update().get(pk=profile.pk)
+        profile.save(update_fields=[*edit(profile), 'updated_by', 'updated_at'])
 
 
 class ProfileImageWidget(forms.ClearableFileInput):
@@ -407,7 +419,7 @@ class CustomUserCreationForm(UserCreationForm):
             Row(Field("username", css_class="form-control")),
             Row(Field("password1", css_class="form-control")),
             Row(Field("password2", css_class="form-control")),
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -427,7 +439,7 @@ class CustomUserCreationForm(UserCreationForm):
             
         step_1_div = Div(*step_1_fields, css_class="wizard-step wizard-step-1")
         
-        step_2_fields = [HTML("<hr>")]
+        step_2_fields = [FinishedHTML("<hr>")]
         if 'groups' in self.fields:
             step_2_fields.append(Field("groups", css_class="col-12"))
         step_2_fields.append(Field("permissions", css_class="col-12"))
@@ -464,24 +476,7 @@ class CustomUserCreationForm(UserCreationForm):
             
             user.user_permissions.set(keep_hidden_permissions(self, user.user_permissions.all(), permissions))
             
-            # Save Profile fields
-            Profile = apps.get_model('dlux', 'Profile')
-            # Check if profile already exists (via signal) or create it
-            profile, created = Profile.all_objects.get_or_create(user=user)
-            profile.phone = self.cleaned_data.get('phone')
-            user_scope = get_user_scope(self.user_context)
-            if self.user_context and not self.user_context.is_superuser and user_scope:
-                profile.scope = user_scope
-            elif self.cleaned_data.get('scope'):
-                profile.scope = self.cleaned_data.get('scope')
-            # If empty scope, we do not overwrite since signal may have auto-assigned one
-            preferences = dict(profile.preferences or {})
-            if self.cleaned_data.get('force_password_change'):
-                preferences['force_password_change'] = True
-            else:
-                preferences.pop('force_password_change', None)
-            profile.preferences = preferences
-            profile.save()
+            _edit_profile(user, self._fill_profile)
 
             # Sync any selected permission presets (live group membership + audit).
             if 'groups' in self.fields:
@@ -494,6 +489,22 @@ class CustomUserCreationForm(UserCreationForm):
                 )
 
         return user
+
+    def _fill_profile(self, profile):
+        profile.phone = self.cleaned_data.get('phone')
+        user_scope = get_user_scope(self.user_context)
+        if self.user_context and not self.user_context.is_superuser and user_scope:
+            profile.scope = user_scope
+        elif self.cleaned_data.get('scope'):
+            profile.scope = self.cleaned_data.get('scope')
+        # If empty scope, we do not overwrite since signal may have auto-assigned one
+        preferences = dict(profile.preferences or {})
+        if self.cleaned_data.get('force_password_change'):
+            preferences['force_password_change'] = True
+        else:
+            preferences.pop('force_password_change', None)
+        profile.preferences = preferences
+        return ['phone', 'scope', 'preferences']
 
 
 class OwnEmailNeedsPasswordMixin:
@@ -532,25 +543,14 @@ class OwnEmailNeedsPasswordMixin:
         cleaned_data = super().clean()
         if 'current_password' not in self.fields or 'email' not in self.changed_data:
             return cleaned_data
-        s = get_strings()
-        password = self.cleaned_data.get('current_password')
-        if not password:
-            self.add_error('current_password', ValidationError(
-                s.get('current_password_required', "Please enter your current password."),
-                code='current_password_required',
-            ))
-        # hashers.check_password without a setter: a match must not re-hash (and
-        # save) the stored password, which would sign this session out.
-        elif not check_password(password, self.instance.password):
-            from ..middleware import get_current_request
-            from ..utils import log_audit_event
+        from ..guards import own_password_message, own_password_refusal
+        from ..middleware import get_current_request
 
-            log_audit_event(get_current_request(), 'permission_denied', "PERMISSION_DENIED",
-                            instance=self.instance, model_name="password")
-            self.add_error('current_password', ValidationError(
-                s.get('current_password_incorrect', "Current password is incorrect."),
-                code='current_password_incorrect',
-            ))
+        # Asked every time. A match must not re-hash and save the account halfway through its own form.
+        refusal = own_password_refusal(
+            get_current_request(), self.cleaned_data.get('current_password'), self.instance, rehash=False)
+        if refusal:
+            self.add_error('current_password', ValidationError(own_password_message(refusal), code=refusal))
         return cleaned_data
 
 
@@ -594,6 +594,8 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         self.fields["username"].help_text = s.get('help_username', "Username must be unique. 150 characters or fewer. Letters, digits and @/./+/-/_ only.")
         self.fields["email"].help_text = s.get('help_email', "Enter a valid email address (optional).")
         self.fields["is_active"].help_text = s.get('help_is_active', "Designates whether this user should be treated as active.")
+        if user_instance and user_instance.pk and (devices := user_instance.dlux_linked_devices.count()):
+            self.fields["is_active"].help_text += ' ' + s.get('help_is_active_devices').format(count=devices)
         self.fields["phone"].help_text = s.get('help_phone', "Enter a valid phone number (optional).")
         self.fields["scope"].help_text = ""
 
@@ -661,7 +663,7 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         
         layout_fields = [
             Row(Field("username", css_class="form-control")),            
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -693,28 +695,32 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         user = super().save(commit=False)
         if commit:
             user.save()
-            
-            # Save Profile fields
-            Profile = apps.get_model('dlux', 'Profile')
-            profile, created = Profile.all_objects.get_or_create(user=user)
-            profile.phone = self.cleaned_data.get('phone')
-            user_scope = get_user_scope(self.user_context)
-            if self.user_context and not self.user_context.is_superuser and user_scope:
-                profile.scope = user_scope
-            else:
-                if 'scope' in self.changed_data:
-                    profile.scope = self.cleaned_data.get('scope')
-            if 'assigned_home_url' in self.fields:
-                prefs = dict(profile.preferences) if isinstance(profile.preferences, dict) else {}
-                assigned = self.cleaned_data.get('assigned_home_url') or ''
-                if assigned:
-                    prefs[ADMIN_HOME_URL_PREFERENCE] = assigned
-                else:
-                    prefs.pop(ADMIN_HOME_URL_PREFERENCE, None)
-                profile.preferences = prefs
-            profile.save()
-            
+            _edit_profile(user, self._fill_profile)
+
         return user
+
+    def _fill_profile(self, profile):
+        fields = []
+        if 'phone' in self.changed_data:
+            profile.phone = self.cleaned_data.get('phone')
+            fields.append('phone')
+        user_scope = get_user_scope(self.user_context)
+        if self.user_context and not self.user_context.is_superuser and user_scope:
+            profile.scope = user_scope
+            fields.append('scope')
+        elif 'scope' in self.changed_data:
+            profile.scope = self.cleaned_data.get('scope')
+            fields.append('scope')
+        if 'assigned_home_url' in self.changed_data:
+            prefs = dict(profile.preferences) if isinstance(profile.preferences, dict) else {}
+            assigned = self.cleaned_data.get('assigned_home_url') or ''
+            if assigned:
+                prefs[ADMIN_HOME_URL_PREFERENCE] = assigned
+            else:
+                prefs.pop(ADMIN_HOME_URL_PREFERENCE, None)
+            profile.preferences = prefs
+            fields.append('preferences')
+        return fields
 
 
 class CustomUserPermissionsForm(UserChangeForm):
@@ -887,20 +893,6 @@ class UserModalForm:
         return form
 
 
-class ProfilePictureField(forms.ImageField):
-    """Redraws a new photo before anything else opens it, so Django never reads the file as it came."""
-
-    def to_python(self, data):
-        upload = forms.FileField.to_python(self, data)
-        if not isinstance(upload, UploadedFile):
-            return super().to_python(data)
-        try:
-            redrawn = redraw_picture(upload, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
-        except PictureError as error:
-            raise ValidationError(self.error_messages['invalid_image'], code='invalid_image') from error
-        return super().to_python(redrawn)
-
-
 class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
@@ -937,6 +929,8 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.fields['profile_picture'].widget = _build_file_widget(
             attrs={'accept': 'image/*'},
             field_label=self.fields['profile_picture'].label,
+            # Twice the stored size leaves enough detail for the server's own redraw.
+            picture_edge=2 * apps.get_model('dlux', 'Profile').PICTURE_EDGE,
         )
 
         
@@ -959,7 +953,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         layout_blocks = [
             build_file_field("profile_picture"),
             Row(Field("username", css_class="form-control")),            
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             Row(
                 Div(Field("first_name", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
@@ -971,9 +965,9 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                 css_class="row"
             ),
             *self._own_email_password_row(),
-            HTML("<hr>"),
+            FinishedHTML("<hr>"),
             FormActions(
-                HTML(
+                FinishedHTML(
                     f"""
                     <button type="submit" class="btn btn-success rounded-pill">
                         <i class="bi bi-save text-light me-1 h4"></i>
@@ -981,7 +975,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                     </button>
                     """
                 ),
-                HTML(
+                FinishedHTML(
                     f"""
                     <button type="button" class="btn btn-danger rounded-pill" data-bs-dismiss="modal">
                         <i class="bi bi-x-circle text-light me-1 h4"></i> {s.get('btn_cancel', 'Cancel')}
@@ -1000,14 +994,15 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         user = super().save(commit=False)
         if commit:
             user.save()
-            
-            Profile = apps.get_model('dlux', 'Profile')
-            profile, created = Profile.all_objects.get_or_create(user=user)
-            
-            profile.phone = self.cleaned_data.get('phone')
-            if 'profile_picture' in self.changed_data:
-                # False when the photo was cleared.
-                profile.profile_picture = self.cleaned_data.get('profile_picture') or None
-            profile.save()
-            
+            _edit_profile(user, self._fill_profile)
+
         return user
+
+    def _fill_profile(self, profile):
+        fields = [name for name in ('phone', 'profile_picture') if name in self.changed_data]
+        if 'phone' in fields:
+            profile.phone = self.cleaned_data.get('phone')
+        if 'profile_picture' in fields:
+            # False when the photo was cleared.
+            profile.profile_picture = self.cleaned_data.get('profile_picture') or None
+        return fields

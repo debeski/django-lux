@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from ..translations import get_strings
 from ..utils import get_system_config
+from . import approval_session
 from .session_history import (
     attach_presence_cookie,
     flag_sessions_revoked,
@@ -210,6 +211,9 @@ def enforce_single_active_session(request, user):
     # known key we'd delete *every* session for the user, including this just-logged-in
     # one, signing the user out of the device they're actively using.
     if not keep_session_key:
+        return 0
+    if approval_session.is_one(request):
+        # The browser of a phone that is being linked: it is over after the answer.
         return 0
     return terminate_other_user_sessions(user, keep_session_key=keep_session_key)
 

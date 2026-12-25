@@ -85,7 +85,7 @@ first**, default 0.
 
 | Work | Priority |
 |---|---|
-| Mail (`dlux.tasks.send_mail`, `dlux.tasks.send_notification_emails`) | 50 |
+| Mail (`dlux.tasks.send_mail`, `dlux.tasks.send_notification_emails`) and account notices (`dlux.tasks.tell_app_abilities`) | 50 |
 | Run OCR (manual), unprioritised tasks | 0 |
 | Automatic OCR on save | -6 |
 | OCR backfill, background scan | -9 |

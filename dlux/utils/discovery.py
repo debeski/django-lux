@@ -58,6 +58,7 @@ except ImportError:
 # ── intra-package imports (shared + feature deps) ──
 from .common import is_scope_enabled
 from .crud import _build_generic_filter_class, _build_generic_table_class
+from .image_fields import check_image_fields
 
 
 def _remove_crispy_layout_field(layout_object, field_name):
@@ -407,6 +408,7 @@ def resolve_form_class_for_model(model):
         # Model Forms - Method removes unmanaged request kwargs before Django form init and ensures 2-row textareas.
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
+            check_image_fields(self, get_strings)
             for field in self.fields.values():
                 if isinstance(field.widget, forms.Textarea):
                     if field.widget.attrs.get('rows') in (None, 10, '10'):

@@ -118,6 +118,17 @@ Behavior to remember:
 - When `ScopeSettings.auto_create_user_scope` is enabled, new users automatically
   receive their own dedicated scope
 
+The scope and the actor come from the request being answered. That holds in an `async`
+view, in code it runs with `sync_to_async`, and while a streamed answer is written
+(`StreamingHttpResponse`). `async` code that cannot tell the scope, for example after it
+loaded the account anew, stops with `SynchronousOnlyOperation` instead of showing the rows
+of another one.
+
+A thread started by the view and a background job have no request: `objects` returns the
+rows of every scope there, so filter by scope yourself. An asyncio task (`create_task`,
+`gather`) keeps the person and the request of the view that started it. Start one that
+outlives the answer with `asyncio.create_task(work(), context=contextvars.Context())`.
+
 A model that does not inherit from `ScopedModel` may use the name `scope` for a field of
 its own, such as a token's `"read"`/`"write"`. Only a relation to `dlux.Scope` is treated
 as the record's scope: anything else is logged with the actor's scope, like a model
@@ -357,6 +368,9 @@ Django widget or generic Bootstrap structure:
   layouts, use `build_file_field()` so the file card, validation output, drag/drop
   behavior, toolbar, and translations stay intact. Do not write a raw
   `<input type="file">` in a Dlux-owned template.
+- `apply_picture_field()` or `PictureField` from `dlux.forms` when a file field takes photos:
+  stored upright, small and without hidden data. See
+  [Picture fields](ui-integration.md#picture-fields).
 - `DluxLookupField` from `dlux.forms` when a ForeignKey has more rows than a dropdown
   should hold, or when readers would otherwise create a second record for one that
   already exists. It renders a box you type into, reuses an exact name, refuses a near
@@ -520,6 +534,48 @@ must inspect `document.scrollingElement`, scroll `#mainContent` to its end, then
 wheel once more and confirm the document remains at zero and the sidebar stays
 under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
 
+### In-place navigation (internal)
+
+`DLUX_INPLACE_NAVIGATION = True` lets DjangoLux switch between some of its own pages
+without a page load: Options and Reports. It is a private trial, off by default, and
+neither the setting nor the names below are an interface for projects.
+
+- `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
+  template and every template it extends are DjangoLux's own and the project adds no
+  `custom_head.html` or `custom_scripts.html`. Options also needs a project without
+  [Options cards](ui-integration.md#options-page-cards) of its own.
+- `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
+  pages. It fetches the page as it is and replaces `#mainContent` and the
+  `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
+  After Back or Forward the place stays put while the page fills in, until the visitor
+  acts.
+  The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+- `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
+  instead of a page load on these pages. The system name, logo, icon and footer text
+  (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
+  `#mainContent`, the page loads.
+- Anything uncertain is a full load of the same address: a redirect, an error, inline
+  script, a different version, language, user, menu or setting, an open window, or a
+  listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
+  with the replaced elements in `detail.parts`.
+- A script on such a page starts with its markup and ends with it:
+
+```js
+window.DluxDom.component('[data-my-panel]', (element, scope) => {
+    scope.every(5000, () => refresh(element));
+    document.addEventListener('visibilitychange', update, { signal: scope.signal });
+    return () => chart.destroy();
+});
+```
+
+`scope.every()` and `scope.after()` stop, `scope.signal` aborts and the returned function
+runs once the element is gone from the document, whether a page, a modal or a region
+took it away. A shared script that prepares markup at `DOMContentLoaded` prepares
+`detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
+(open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
+`READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
+as after a load, and nothing left running after leaving it.
+
 ## The list page
 
 `dlux/list_page.html` is the framework's arrangement of a records screen: the
@@ -626,7 +682,9 @@ Rows address the manager's own surfaces because the view sets
 its own `get_dlux_row_actions` can read it too rather than pointing at a
 record route that would navigate the page underneath. Delete actions also carry
 `data.delete_url` for `/sys/modals/delete/<app>/<model>/<pk>/`, which keeps
-modal-manager deletes independent from any CRUD listener on the page behind it.
+modal-manager deletes independent from any CRUD listener on the page behind it. That
+address does not delete accounts or DjangoLux's and Django's own tables: a manager over
+one of those needs a delete view of its own.
 
 Back is the framework's Back control: `btn btn-outline-secondary rounded-pill
 dlux-back-link` with `bi bi-arrow-left`. Author a back arrow pointing left, as the
@@ -728,6 +786,9 @@ Notes:
 - The element is physically moved out of the modal body, so any custom JS for those
   buttons should use document-level event delegation rather than querying the modal
   body after load.
+- A button there that opens another modal view replaces the window's base, so there is
+  no way back. Give it `data-dlux-modal-within` to keep **Back**, as for a trigger in
+  the body.
 - Nothing is pinned when the body also carries a records list (`data-dlux-modal-list`,
   which the combined form+table template sets and a custom modal template can set
   itself): in the footer the form's Save would read as the submit for the table above
@@ -803,6 +864,14 @@ class Note(models.Model):
 
 The log then keeps the event, the user and the names of the changed fields, with
 masked values, and names the record by its number only.
+
+A table that is only bookkeeping, such as how far a phone has read, is not logged at all.
+The Logging step does not offer it, and data search leaves it out:
+
+```python
+class SyncPosition(models.Model):
+    dlux_logged = False
+```
 
 ## Translation and Scope Behavior
 

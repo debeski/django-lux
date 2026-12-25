@@ -257,6 +257,7 @@ class NewLayoutAndPublicPageKeysTests(SimpleTestCase):
         self.assertEqual(cfg['public_root_theme'], '')
         self.assertEqual(cfg['public_root_title'], '')
         self.assertEqual(cfg['public_root_meta_description'], '')
+        self.assertEqual(cfg['public_root_modal_size'], 'standard')
         self.assertFalse(cfg['show_titlebar_on_public'])
         self.assertFalse(cfg['show_sidebar_on_public'])
 
@@ -300,6 +301,7 @@ class NewLayoutAndPublicPageKeysTests(SimpleTestCase):
             'public_root_theme',
             'public_root_title',
             'public_root_meta_description',
+            'public_root_modal_size',
             'show_titlebar_on_public',
             'show_sidebar_on_public',
             'honeypot_enabled',

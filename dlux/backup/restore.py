@@ -21,7 +21,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from ._shared import _dlux_version, _log_system_action, _storage_free_bytes, get_current_migration_state, logger
-from .config import _is_user_model, get_system_backup_models, get_system_backup_storage_prefix
+from .config import _is_user_model, get_system_backup_models, get_system_backup_storage_prefix, models_about_devices
 from .chain import resolve_chain_paths, verify_chain_members
 from .crypto import decrypt_dlb_to_tempfile, read_dlb_metadata
 from .keys import (
@@ -279,7 +279,17 @@ def _delete_rows(cursor, model, models_to_restore, pks):
 
 
 def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferred, counts):
-    """Upsert an increment's changed rows and delete the rows gone since its parent."""
+    """Delete the rows gone since the increment's parent, then upsert its changed rows.
+
+    In this order over all models: a row deleted and made again has a new key and the old unique values.
+    """
+    for model in models_to_restore:
+        gone = _deleted_member(zf, model)
+        if gone is not None:
+            pks = [model._meta.pk.to_python(value) for value in json.loads(zf.read(gone))]
+            if pks:
+                with connection.cursor() as cursor:
+                    _delete_rows(cursor, model, models_to_restore, pks)
     for model in models_to_restore:
         member = _zip_data_member(zf, model)
         if member is not None:
@@ -293,12 +303,6 @@ def _apply_increment(zf, models_to_restore, current_superuser_passwords, deferre
                     deferred.append(obj)
                 loaded += 1
             counts[model._meta.label_lower] = counts.get(model._meta.label_lower, 0) + loaded
-        gone = _deleted_member(zf, model)
-        if gone is not None:
-            pks = [model._meta.pk.to_python(value) for value in json.loads(zf.read(gone))]
-            if pks:
-                with connection.cursor() as cursor:
-                    _delete_rows(cursor, model, models_to_restore, pks)
 
 
 def check_restore_keys(metadata, *, old_key="", clear_secrets=False):
@@ -386,6 +390,7 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
     commits as a whole or not at all. ``after_load`` runs inside it too, once
     every row is in place.
     """
+    from ..auth.linked_devices import after_restore as lock_restored_devices
     from ..signals import suspend_dlux_signals
     from ..utils.backup_progress import NullRestoreReporter
     from ..translations import get_strings
@@ -411,11 +416,14 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     stage=stage,
                 )
                 with connection.cursor() as cursor:
-                    # ReportBackup rows FK to users (which are being replaced) but are
+                    # These rows FK to users (which are being replaced) but are
                     # excluded from the payload — clear them so no dangling refs remain.
-                    ReportBackup = apps.get_model("dlux", "ReportBackup")
-                    cursor.execute(f"DELETE FROM {connection.ops.quote_name(ReportBackup._meta.db_table)}")
-                    _delete_auto_m2m_rows(cursor, models_to_restore)
+                    not_in_payload = [apps.get_model("dlux", name) for name in ("ReportBackup", "ClientGrant")]
+                    not_in_payload += [
+                        model for model in reversed(models_about_devices()) if model not in models_to_restore]
+                    _delete_auto_m2m_rows(cursor, [*not_in_payload, *models_to_restore])
+                    for model in not_in_payload:
+                        cursor.execute(_delete_model_rows_sql(model))
                     for model in reversed(models_to_restore):
                         cursor.execute(_delete_model_rows_sql(model))
                 deferred = []
@@ -465,6 +473,7 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     obj.save_deferred_fields()
                 if partial:
                     _reconcile_kept_references(models_to_restore)
+                lock_restored_devices()
                 if after_load is not None:
                     after_load()
                 table_names = [model._meta.db_table for model in models_to_restore]

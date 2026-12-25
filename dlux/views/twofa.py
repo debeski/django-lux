@@ -29,7 +29,7 @@ from django.db import DatabaseError
 from django.http import JsonResponse
 from django.shortcuts import redirect, render, resolve_url
 from django.utils import timezone
-from django.utils.crypto import constant_time_compare
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -39,6 +39,7 @@ from ..links import home_address, page_address
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
+from ..auth import identity_check
 from ..auth.trust import (
     TRUSTED_DEVICE_COOKIE_NAME,
     TRUSTED_DEVICE_COOKIE_SALT,
@@ -75,6 +76,7 @@ PRE_2FA_NEXT_URL_SESSION_KEY = 'pre_2fa_next_url'
 PRE_2FA_DEFAULT_REDIRECT_SESSION_KEY = 'pre_2fa_default_redirect'
 PRE_2FA_STARTED_AT_SESSION_KEY = 'pre_2fa_started_at'
 PRE_2FA_FAILURES_SESSION_KEY = 'pre_2fa_failures'
+TOTP_SETUP_SESSION_KEY = 'dlux_totp_setup'
 
 # Hard window to complete 2FA after the password step succeeds. The pre-2FA
 # session state is abandoned once this elapses, so a half-finished challenge
@@ -383,6 +385,9 @@ def _device_label(user_agent):
 
 
 def _sync_session_device_metadata(request, trusted_device=None):
+    """After a sign-in. ``trusted_device`` stood in for the second factor, which nobody has shown."""
+    if trusted_device is not None:
+        identity_check.forget_sign_in(request)
     return sync_session_device_metadata(request, trusted_device=trusted_device)
 
 
@@ -600,6 +605,9 @@ def check_identity_code(request, raw_code, *, second_factor):
         valid = bool(totp_secret) and _verify_totp_code(user, pyotp.TOTP(totp_secret), code)
     if not valid and (not second_factor or profile.is_email_2fa_enabled):
         valid = verify_otp_logic(user, code, intent=IDENTITY_INTENT)[0]
+        if valid:
+            # Whoever has just used a code may be asked for another at once.
+            cache.delete(_otp_cooldown_key(user, IDENTITY_INTENT))
     if not valid and second_factor:
         valid = _consume_backup_code(profile, code)
     if valid:
@@ -714,9 +722,14 @@ def verify_otp_view(request, intent='login'):
 
         if intent == 'enable_totp' or (intent == 'login' and method == 'totp'):
             totp_secret = get_profile_totp_secret(user.profile)
-            # A setup that was never finished leaves a key behind, which signs nobody in.
-            counts = intent != 'login' or user.profile.is_totp_2fa_enabled
-            if pyotp and totp_secret and counts:
+            if intent == 'login':
+                # A setup that was never finished leaves a key behind, which signs nobody in.
+                offered = user.profile.is_totp_2fa_enabled
+            else:
+                # Beside another method only the key that setup_totp gave this session after its question.
+                offered = not user.profile.is_2fa_enabled or constant_time_compare(
+                    request.session.get(TOTP_SETUP_SESSION_KEY) or '', _totp_setup_mark(totp_secret))
+            if pyotp and totp_secret and offered:
                 is_valid = _verify_totp_code(user, pyotp.TOTP(totp_secret), code)
         elif intent == 'login' and method == 'backup_code':
             is_valid = _consume_backup_code(user.profile, code)
@@ -768,6 +781,8 @@ def verify_otp_view(request, intent='login'):
                     user.profile.email_verified_at = timezone.now()
             elif intent == 'enable_phone':
                 user.profile.is_phone_2fa_enabled = True
+            elif intent == 'enable_totp':
+                request.session.pop(TOTP_SETUP_SESSION_KEY, None)
 
             if intent == 'enable_email' and hasattr(user.profile, 'email_verified_at'):
                 user.profile.save(update_fields=['is_email_2fa_enabled', 'email_verified_at'])
@@ -824,6 +839,17 @@ def verify_otp_view(request, intent='login'):
     })
 
 
+def _totp_setup_mark(raw_secret):
+    return salted_hmac('dlux.totp.setup', raw_secret or '').hexdigest()
+
+
+def qr_picture(text):
+    """A QR code of ``text``: a PNG in base64, for a ``data:`` address."""
+    buffered = BytesIO()
+    qrcode.make(text).save(buffered, format='PNG')
+    return base64.b64encode(buffered.getvalue()).decode()
+
+
 # 2FA Setup — Generates TOTP secret and QR code for authenticator apps
 @login_required
 @require_POST
@@ -836,6 +862,11 @@ def setup_totp(request):
     if profile.is_totp_2fa_enabled:
         # The live seed is never shown again; disable TOTP (password required) to re-enrol.
         return JsonResponse({'status': 'error', 'message': get_strings().get('err_already_enabled')}, status=409)
+    beside_another = profile.is_2fa_enabled
+    if beside_another:
+        # Once confirmed, its codes open the account like those of the method in use.
+        if failure_response := require_current_password(request, allow_confirmed=True):
+            return failure_response
     # Always a new key: an unfinished setup may have shown the last one to somebody else.
     raw_secret = pyotp.random_base32()
     try:
@@ -855,6 +886,8 @@ def setup_totp(request):
     if stored is None:
         # Another request confirmed its key in the meantime, and that one stays.
         return JsonResponse({'status': 'error', 'message': get_strings().get('err_already_enabled')}, status=409)
+    if beside_another:
+        request.session[TOTP_SETUP_SESSION_KEY] = _totp_setup_mark(raw_secret)
 
     try:
         account_name = str(request.user.email or request.user.get_username() or '').strip()
@@ -863,10 +896,7 @@ def setup_totp(request):
             issuer_name=_resolve_totp_issuer_name()
         )
 
-        img = qrcode.make(totp_uri)
-        buffered = BytesIO()
-        img.save(buffered, format='PNG')
-        img_str = base64.b64encode(buffered.getvalue()).decode()
+        img_str = qr_picture(totp_uri)
     except Exception:
         logger.exception("Failed to generate TOTP setup payload for user pk=%s", request.user.pk)
         return JsonResponse({

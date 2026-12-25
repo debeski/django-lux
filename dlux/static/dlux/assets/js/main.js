@@ -142,10 +142,40 @@
 
     document.addEventListener('change', function (event) {
         const input = event.target.closest('[data-managed-image-input]');
-        if (!input || !input.files.length || !input.form) return;
-        const submitter = document.querySelector(`[data-managed-image-upload-trigger][form="${input.form.id}"]`)
-            || input.form.querySelector('[data-managed-image-upload-trigger]');
-        input.form.requestSubmit(submitter || undefined);
+        const form = input && input.form;
+        if (!form || !input.files.length) return;
+        const submitter = document.querySelector(`[data-managed-image-upload-trigger][form="${form.id}"]`)
+            || form.querySelector('[data-managed-image-upload-trigger]');
+        // Busy from here on: a second choice would take the place of the files being shrunk.
+        const busy = submitter && window.DluxLoadingButton
+            ? window.DluxLoadingButton.start(submitter, { keepText: true }) : null;
+        input.inert = true;
+        const shrunk = window.dluxShrinkChosenPhotos ? window.dluxShrinkChosenPhotos(input) : Promise.resolve();
+        shrunk.finally(function () {
+            if (busy) busy.stop();
+            input.inert = false;
+            if ((submitter || form).getClientRects().length) {
+                form.requestSubmit(submitter || undefined);
+                return;
+            }
+            // The window was closed or shows another tab: the chosen files are still sent.
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok || !data.success) throw new Error(data.error || s('asset_upload_failed', 'The file could not be uploaded.'));
+                    document.dispatchEvent(new CustomEvent('dlux:managed-assets-uploaded', { detail: { assets: data.assets || [] } }));
+                    // Somebody who came back to the list sees them there.
+                    const list = document.querySelector('.modal.show [data-managed-image-input]');
+                    if (!list || list.form.action !== form.action) return;
+                    document.querySelector('.modal.show [data-dlux-modal-nav] a[aria-current="page"], .modal.show [data-dlux-modal-nav] a.active')?.click();
+                });
+            }).catch(function (error) {
+                window.alert(error.message);
+            });
+        });
     });
 
     document.addEventListener('keydown', function (event) {

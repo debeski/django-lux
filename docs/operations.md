@@ -38,10 +38,13 @@ password?** on the login page, or sets one on the server with
 `./start.sh run -m web changepassword <username>`.
 
 Administrators can use the Admin panel command rail for bulk forced password change
-and destructive data reset. Both require the current password. Reset data excludes
+and destructive data reset. Both require the
+[current password](security-dsrp-1.md#when-the-current-password-is-asked-for), data reset at every run. Reset data excludes
 System Settings, updater state, permission groups, superusers, and any model whose
 rows are only a line of another record (an invoice's items go with the invoice).
-Take a full system backup before using data reset.
+Take a full system backup before using data reset. Clearing users or linked apps signs
+their [devices](client-apps.md#when-a-sign-in-ends) out, and the apps on them erase their
+copies.
 
 Reset data runs in one of two modes:
 
@@ -234,7 +237,8 @@ services, and `composer check --fix` only after reviewing its planned changes.
 recovery boundaries.
 
 Start and Stop apply to services approved by `COMPOSER_AGENT_RESTART_SERVICES`. Both
-require a superuser, a CSRF-protected POST, the current password and an audit event.
+require a superuser, a CSRF-protected POST, the
+[current password](security-dsrp-1.md#when-the-current-password-is-asked-for) and an audit event.
 Composer and its executor independently enforce the allowlist, protected labels and
 current state. `web`, `worker`, a project's own `celery` and beat services, the
 standard proxy names, data stores and Composer services remain protected so a later

@@ -16,6 +16,7 @@ import unicodedata
 from django import forms
 from django.apps import apps
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages
 from django.db import models as dj_models
 from django.db.models import ManyToManyRel, Q
@@ -56,6 +57,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
+from ..framework_tables import is_framework_table
 from .common import get_user_scope, has_dlux_scope, is_scope_enabled
 from .crud import _build_generic_filter_class, _build_generic_table_class
 from .discovery import _import_by_convention, _resolve_model_class, resolve_form_class_for_model
@@ -82,6 +84,9 @@ def _is_child_model(model, app_name=None):
     A model is considered a child if:
     - It has a ManyToManyRel (is the target of a M2M from another model)
     - It doesn't have its own table classmethod (won't be displayed standalone)
+
+    Accounts and the framework's own tables never are: a section may link to them,
+    but they have their own pages.
     """
     meta = model._meta
     
@@ -94,7 +99,8 @@ def _is_child_model(model, app_name=None):
     # Check if model lacks table classmethod (not meant for standalone display)
     lacks_table = not hasattr(model, 'get_table_class_path') and not hasattr(model, 'get_table_class')
     
-    return has_m2m_rel and lacks_table
+    return (has_m2m_rel and lacks_table
+            and not issubclass(model, get_user_model()) and not is_framework_table(model))
 
 # Sections - Function discovers configured section models and optional children.
 def discover_section_models(app_name=None, include_children=False):

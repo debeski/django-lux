@@ -25,15 +25,16 @@ or contract — not consent**. You generally should *not* gate audit logging or
 brute-force protection behind an opt-in checkbox. What you *do* owe is
 **transparency**: a privacy notice telling users what is collected and why.
 DjangoLux's cookies are all **essential** (session, CSRF, signed device-trust,
-presence), which typically do not require a cookie-consent banner. Consent mainly
-matters if you add optional/marketing/analytics processing on top — which
-DjangoLux does not do.
+presence, and a ten-minute note that the password was typed), which typically do
+not require a cookie-consent banner. Consent mainly matters if you add
+optional/marketing/analytics processing on top — which DjangoLux does not do.
 
 ## Personal data DjangoLux stores
 
 | Area | Model / store | Data |
 | --- | --- | --- |
 | **Profile** | `Profile` | Phone number, profile picture (redrawn on upload: no location, camera or other hidden data), per-user preferences, 2FA flags, encrypted TOTP secret, hashed backup codes, email-verification timestamp |
+| **Managed images** | `ManagedAsset` | Logos, backgrounds and the pictures of project records; name, checksum and the user who uploaded it. An upload loses its location, camera and other hidden data before it is stored; a file adopted from a project's field keeps what it holds. A project's own file fields store what they are given unless the form [asks for clean pictures](ui-integration.md#picture-fields), and one that keeps the original beside it holds that data on purpose |
 | **Activity / audit log** | `ActivityLog` | Actor (user), action, category (user/system/audit), model + object identity, document number, **IP address**, timestamps. Sensitive field values are masked; audit rows are append-only |
 | **Known devices** | `UserKnownDevice` | Per-user device history keyed by a **signed, hashed** first-party device cookie — device label, **IP address list**, **user-agent list**, first/last seen |
 | **Trusted devices (2FA)** | `TrustedDevice` | Hashed device token, session key, device label, **IP address**, **user agent**, expiry (30-day 2FA trust) |
@@ -43,6 +44,8 @@ DjangoLux does not do.
 | **2FA limits** | Django cache (not the DB) | Per-IP and per-account wrong-code counters and the last accepted TOTP time step per account; expire within minutes |
 | **Public form limits** | Django cache (not the DB) | Per-form POST counters keyed by a `SECRET_KEY`-keyed HMAC of the client address (IPv6: its /64), never the address itself; expire a few seconds after their window ends |
 | **Google and Apple sign-in** | `SocialIdentity` | Provider, the account's subject identifier, the email at linking, whether it was an Apple private relay address, last use (only when a user signs in that way) |
+| **Linked devices** | `LinkedDevice`, `ClientGrant` | On which device a person uses which app: the device's name, model and system and the app's version, as the app sent them, a random device ID, since when, last use, and digests of the token and of one-time codes, never the values. No IP address. Deleted when the device is signed out |
+| **Signed-out devices** | `SignedOutToken` | The digest of a token that was ended on purpose, and when. Names neither person nor device; kept for good, so that a device which comes back online erases its copy |
 | **Public registration** | `PublicRegistration` | Email, hashed verification token, **IP address**, **user agent**, sign-up method, consent time and policy version, activation/approval metadata (only when public registration is enabled) |
 | **Notifications** | `DluxNotification` | User-facing event content and target metadata, delivered only through per-recipient state after scope and view-permission checks |
 
@@ -66,7 +69,10 @@ itself configurable in step 4, **Access & Security**, of
   changed field names and the record's number
   ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - **Trusted devices** expire after 30 days; users can revoke device trust and
-  individual sessions from their Profile → Signed-in Devices card.
+  individual sessions from their Profile → Signed-in devices card.
+- **Linked devices** stay until they are signed out. A device that was not used for the
+  app's number of days must sign in again and keeps its row, so that it can still be
+  signed out.
 - **Login-lockout** counters live only in the cache and expire automatically.
 - **Public form limit** counters live only in the cache and expire a few seconds
   after their window ends (one hour unless the form sets another).

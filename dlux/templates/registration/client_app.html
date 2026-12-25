@@ -1,0 +1,91 @@
+{% extends 'registration/public_auth_base.html' %}
+{% load dlux_tags %}
+{% block title %}{{ DLUX_STRINGS.client_title }}{% endblock %}
+{% block public_auth_page_class %}{% if status == 'ask' %}dlux-public-auth-page--register{% else %}dlux-public-auth-page--state{% endif %}{% endblock %}
+
+{% block public_auth_panel %}
+{% if status == 'ask' %}
+<div class="dlux-public-auth-header">
+    <div class="dlux-public-auth-icon"><i class="bi bi-phone" aria-hidden="true"></i></div>
+    <h1>{% if by_code %}{{ DLUX_STRINGS.link_device_ask_title }}{% else %}{{ DLUX_STRINGS.client_ask_title }}{% endif %}</h1>
+    <p><bdi class="fw-bold">{{ app.name }}</bdi> {% if by_code %}{{ DLUX_STRINGS.link_device_ask_body }}{% else %}{{ DLUX_STRINGS.client_ask_body }}{% endif %} <bdi class="fw-bold">{{ request.user.get_username }}</bdi></p>
+</div>
+<div class="dlux-client-app text-start">
+    <h2 class="h6">{{ DLUX_STRINGS.client_may_title }}</h2>
+    <ul class="dlux-client-app__list">
+        <li>{{ DLUX_STRINGS.client_may_write }}</li>
+        {% for ability in abilities %}
+        <li>{{ ability.label }}</li>
+        {% endfor %}
+    </ul>
+    {% if more_later %}<p class="small">{{ DLUX_STRINGS.client_may_later }}</p>{% endif %}
+    {% if request.user.is_superuser %}<p class="small">{{ DLUX_STRINGS.client_superuser }}</p>{% endif %}
+    <p class="small">{{ DLUX_STRINGS.client_may_not }}</p>
+    <p class="small">{{ stays }}</p>
+    <p class="small fw-semibold">{{ not_checked }}</p>
+</div>
+<form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields"{% if not by_code %} data-dlux-idle-return="{{ here }}"{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="listed" value="{{ listed }}">
+    {% if confirm_url %}
+    <p class="small">{{ DLUX_STRINGS.client_confirm_first }}</p>
+    <a class="w-100 btn btn-lg" id="submit" href="{{ confirm_url }}">{{ DLUX_STRINGS.identity_confirm_title }}</a>
+    {% else %}
+    {% include 'registration/_identity_question.html' %}
+    {% if by_code %}
+    <div class="mb-3">
+        <label for="id_number">{{ DLUX_STRINGS.link_device_number }}</label>
+        <input type="text" name="number" id="id_number" class="login-input{% if wrong_number %} is-invalid{% endif %}" inputmode="numeric" autocomplete="off" maxlength="4" dir="ltr" required autofocus aria-describedby="number-help">
+        {% if wrong_number %}<div class="invalid-feedback d-block" role="alert">{{ DLUX_STRINGS.link_device_wrong_number }}</div>{% endif %}
+        <p class="small mt-2 mb-0" id="number-help">{{ DLUX_STRINGS.link_device_number_help }}</p>
+    </div>
+    {% endif %}
+    <button type="submit" name="decision" value="allow" class="w-100 btn btn-lg" id="submit">{% if by_code %}{{ DLUX_STRINGS.links_link }}{% else %}{{ DLUX_STRINGS.client_allow }}{% endif %}</button>
+    {% endif %}
+    <button type="submit" name="decision" value="deny" class="w-100 btn btn-outline-secondary mt-2">{% if by_code %}{{ DLUX_STRINGS.link_device_not_mine }}{% else %}{{ DLUX_STRINGS.client_deny }}{% endif %}</button>
+    {% if not by_code %}<button type="submit" name="decision" value="other" class="w-100 btn btn-link mt-1" formnovalidate>{{ DLUX_STRINGS.client_other_account }}</button>{% endif %}
+</form>
+{% else %}
+<div class="dlux-public-auth-status">
+    {% if status == 'allowed' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.client_allowed_title }}</h1>
+    <p>{{ DLUX_STRINGS.client_allowed_body }}</p>
+    {% elif status == 'denied' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-x-lg" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.client_denied_title }}</h1>
+    <p>{{ DLUX_STRINGS.client_denied_body }}</p>
+    {% else %}
+    <div class="dlux-public-auth-status__icon dlux-public-auth-status__icon--danger"><i class="bi bi-shield-x" aria-hidden="true"></i></div>
+    <h1>{% if error_code == 'not_linked' %}{{ DLUX_STRINGS.client_not_linked_title }}{% else %}{{ DLUX_STRINGS.client_error_title }}{% endif %}</h1>
+    {% if may_link %}
+    <p><bdi class="fw-bold" dir="ltr">{{ app_id }}</bdi></p>
+    <p>{{ DLUX_STRINGS.client_link_app_note }}</p>
+    {% else %}
+    <p>{% if error_code == 'not_linked' %}{{ DLUX_STRINGS.client_error_not_linked }}{% elif error_code == 'app_off' %}{{ DLUX_STRINGS.client_error_app_off }}{% elif error_code == 'invalid_redirect_uri' %}{{ DLUX_STRINGS.client_error_address }}{% else %}{{ DLUX_STRINGS.client_error_request }}{% endif %}</p>
+    {% endif %}
+    {% endif %}
+    {% if may_link %}
+    <form method="post" action="{{ here }}" class="dlux-public-auth-fields">
+        {% csrf_token %}
+        <button type="submit" name="decision" value="link" class="w-100 btn btn-lg mt-3" id="submit">{{ DLUX_STRINGS.client_link_app }}</button>
+        <button type="submit" name="decision" value="other" class="w-100 btn btn-link mt-1">{{ DLUX_STRINGS.client_other_account }}</button>
+    </form>
+    {% elif return_url %}
+    <a class="w-100 btn btn-lg mt-3" id="submit" href="{{ return_url }}" rel="noreferrer"{% if status != 'error' %} data-dlux-client-return{% endif %}>{{ DLUX_STRINGS.client_back_to_app }}</a>
+    {% else %}
+    <a class="w-100 btn btn-lg mt-3" id="submit" href="/">{{ DLUX_STRINGS.client_back_to_site }}</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+{% if form.can_email_code %}
+<script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% if return_url and status != 'error' %}
+<script src="{% dlux_static 'dlux/auth/js/client_app.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% endblock %}

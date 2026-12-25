@@ -6,6 +6,7 @@ matching server-side guard or switching a feature off would silently wipe the
 configuration the admin is only parking.
 """
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -21,7 +22,7 @@ from dlux import ocr
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
 from dlux.system.constants import (
-    SETUP_STEP_EXTRAS, SETUP_STEP_HOMEPAGE, SETUP_STEP_LOGIN, SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS,
+    SETUP_STEP_BACKUPS, SETUP_STEP_EXTRAS, SETUP_STEP_HOMEPAGE, SETUP_STEP_LOGIN, SETUP_STEP_NAVBAR, SETUP_STEP_NOTIFICATIONS,
     SETUP_STEP_SECURITY, SETUP_STEP_SIDEBAR,
 )
 
@@ -142,6 +143,17 @@ class DependentSectionMarkupTests(TestCase):
         self.assertNotIn('dlux-email-config-section d-none', html)
 
 
+    def test_what_needs_the_backup_schedule_renders_disabled_while_it_is_off(self):
+        for on in (False, True):
+            with self.subTest(on=on):
+                html = self._render(SystemSettings(is_configured=True, backup_config={'scheduled_enabled': on}))
+                greyed = re.findall(r'<div([^>]*data-settings-needs-switch="backup_scheduled_enabled"[^>]*)>', html)
+                self.assertEqual(len(greyed), 2)
+                for attributes in greyed:
+                    self.assertEqual('is-disabled' in attributes, not on)
+                    self.assertIn(f'aria-disabled="{"false" if on else "true"}"', attributes)
+
+
 class DependentSettingsPreservedOnDisableTests(TestCase):
     """The point of the pattern: an off switch parks settings, never erases them."""
 
@@ -233,16 +245,36 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
         self.assertEqual(stored['retention']['default_expiry_days'], 90)
         self.assertFalse(stored['flash']['enabled'])
 
+    def test_turning_scheduled_backups_off_keeps_the_interval_and_the_increments(self):
+        stored = {'scheduled_enabled': True, 'schedule_interval_hours': 12, 'incremental_enabled': True,
+                  'full_every_days': 10, 'max_chain_length': 30, 'max_backups_to_keep': 5}
+        instance = SystemSettings(is_configured=True, backup_config=dict(stored))
+        posted = {'backup_full_every_days': '11', 'backup_max_chain_length': '30', 'backup_max_backups_to_keep': '5'}
+
+        saved = self._save(SETUP_STEP_BACKUPS, posted, instance,
+                           locked=('backup_schedule_interval_hours', 'backup_incremental_enabled')).backup_config
+
+        self.assertEqual({key: saved[key] for key in stored},
+                         {**stored, 'scheduled_enabled': False, 'full_every_days': 11})
+
+    def test_increments_can_be_switched_off_while_the_schedule_is_on(self):
+        instance = SystemSettings(is_configured=True, backup_config={'scheduled_enabled': True, 'incremental_enabled': True})
+
+        saved = self._save(SETUP_STEP_BACKUPS, {'backup_scheduled_enabled': 'on'}, instance)
+
+        self.assertFalse(saved.backup_config['incremental_enabled'])
+
     def test_turning_the_public_page_off_keeps_its_options(self):
         public = {
             'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-            'meta_description': 'About us', 'show_titlebar': True, 'show_sidebar': True,
+            'meta_description': 'About us', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
         }
         instance = SystemSettings(is_configured=True, homepage_config={'default_url': '/', 'public': dict(public)})
 
         saved = self._save(SETUP_STEP_HOMEPAGE, {}, instance, locked=(
             'public_root_split_enabled', 'public_root_url', 'public_root_url_discovered', 'public_root_theme',
-            'public_root_title', 'public_root_meta_description', 'show_titlebar_on_public', 'show_sidebar_on_public',
+            'public_root_title', 'public_root_meta_description', 'public_root_modal_size', 'show_titlebar_on_public',
+            'show_sidebar_on_public',
         ))
 
         self.assertEqual(saved.homepage_config['public'], {**public, 'enabled': False})

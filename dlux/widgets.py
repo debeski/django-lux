@@ -8,10 +8,15 @@ from django.utils.safestring import mark_safe
 class DluxFileInput(forms.ClearableFileInput):
     template_name = 'dlux/forms/file_input.html'
 
-    def __init__(self, attrs=None, *, field_label='', show_scan=False):
+    def __init__(self, attrs=None, *, field_label='', show_scan=False, picture_edge=None):
+        """``picture_edge`` shows the picture on the card, and lets the browser shrink a
+        photo to that many pixels before it is sent (``0``: only show it). It cleans
+        nothing by itself: ``dlux.forms.PictureField`` or ``apply_picture_field`` does."""
         self.field_label = field_label
         self.show_scan = show_scan
         widget_attrs = dict(attrs or {})
+        if picture_edge is not None:
+            widget_attrs['data-dlux-picture-edge'] = picture_edge
         existing_class = str(widget_attrs.get('class', '') or '').strip()
         widget_attrs['class'] = f"{existing_class} dlux-file-input".strip()
         super().__init__(attrs=widget_attrs)
@@ -42,6 +47,7 @@ class DluxFileInput(forms.ClearableFileInput):
         data['current_meta'] = string('current_meta', 'Current file on this record.')
         data['selected_meta'] = string('selected_meta', 'Ready to save with this form.')
         data['too_large_template'] = string('too_large', 'File exceeds the maximum allowed size ({limit} MB).')
+        data['preparing_text'] = string('preparing', 'The photo is being prepared. Try again in a moment.')
         data['open_action'] = string('open_action', 'Open file')
         data['upload_action'] = string('upload_action', 'Upload file')
         data['clear_action'] = string('clear_action', 'Clear file')

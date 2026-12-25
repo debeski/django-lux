@@ -37,7 +37,9 @@ def weather_widget(context, variant='compact', location='', placement=''):
     if selected not in [item['id'] for item in config['locations']]:
         return ''
     variant = variant if variant in VARIANTS else 'compact'
-    uid = 'weather-' + uuid.uuid4().hex
+    # The same in every answer for this address, so a page can be compared with a newer one.
+    request._dlux_weather_widgets = number = getattr(request, '_dlux_weather_widgets', 0) + 1
+    uid = 'weather-' + uuid.uuid5(uuid.NAMESPACE_URL, f'{request.path}#{number}').hex
     # Radios group by name across the page, so every widget gets its own.
     selector = DluxChoiceSelectorWidget(
         choices=[(item['id'], item['name']) for item in config['locations']], variant='chip',

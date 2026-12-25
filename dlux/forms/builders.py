@@ -3,12 +3,13 @@ See docs/developer-guide.md; these are the sanctioned way to build settings
 toggles, email controls, file fields and modal/wizard action bars."""
 
 import json
-from crispy_forms.layout import Field, Div, HTML
+from crispy_forms.layout import Field, Div
 from crispy_forms.bootstrap import FormActions
 from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 from ..translations import get_current_language_code
 from ..utils import normalize_titlebar_actions_order
+from ..utils.markup import ERRORS_SLOT, FinishedHTML
 from ..widgets import DluxFileInput
 
 
@@ -33,7 +34,7 @@ def _wrap_modal_action_buttons(*buttons):
     direction = _get_ui_direction()
     button_html = ''.join(buttons)
     return FormActions(
-        HTML(
+        FinishedHTML(
             f"""
             <div class="d-flex flex-wrap justify-content-end gap-2 dlux-modal-form-actions" dir="{direction}">
                 {button_html}
@@ -103,8 +104,8 @@ def _landing_page_choices(options, current, empty_label):
     return choices
 
 
-def _build_file_widget(field_label="", show_scan=False, attrs=None):
-    return DluxFileInput(attrs=attrs, field_label=field_label, show_scan=show_scan)
+def _build_file_widget(field_label="", show_scan=False, attrs=None, picture_edge=None):
+    return DluxFileInput(attrs=attrs, field_label=field_label, show_scan=show_scan, picture_edge=picture_edge)
 
 
 def build_file_field(field_name, css_class=None):
@@ -142,6 +143,8 @@ EMAIL_DEPENDENT_SETTING_FIELDS = (
     'notification_email_enabled',
     'notification_email_default',
 )
+# Switched on without working mail, these stop the first setup from ending.
+NEEDS_MAIL_IN_SETUP = ('public_registration_enabled', 'email_2fa')
 
 
 def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *, fill_height=True):
@@ -171,9 +174,7 @@ def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *,
         f"<div class='dlux-settings-toggle-field__content flex-grow-1'>"
         f"<div class='dlux-settings-toggle-field__label fw-semibold'>{label}</div>"
         f"{help_html}"
-        # Built before validation, so the errors are read when crispy renders.
-        f"{{% for error in form.{field_name}.errors %}}"
-        f"<div class='invalid-feedback d-block'>{{{{ error }}}}</div>{{% endfor %}}"
+        f"{ERRORS_SLOT}"
         f"</div>"
         f"<div class='dlux-settings-toggle-field__control form-switch'>"
         f"<input class='form-check-input dlux-settings-toggle-field__input' type='checkbox' id='{conditional_escape(bound_field.auto_id)}' "
@@ -181,9 +182,10 @@ def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *,
         f"</div>"
         f"</div>"
     )
+    toggle = FinishedHTML(wrapper_html, errors_of=field_name)
     if css_class:
-        return Div(HTML(wrapper_html), css_class=css_class, **(attrs or {}))
-    return HTML(wrapper_html)
+        return Div(toggle, css_class=css_class, **(attrs or {}))
+    return toggle
 
 
 def build_email_test_control(form, send_url, button_label, strings=None):
@@ -215,7 +217,7 @@ def build_email_test_control(form, send_url, button_label, strings=None):
     )
     described_by = f" aria-describedby='{help_id}'" if help_text else ""
     return Div(
-        HTML(
+        FinishedHTML(
             f"<label class='form-label' for='{input_id}'>{label}</label>"
             f"<div class='input-group dlux-email-test-group'>"
             f"<input type='email' id='{input_id}' class='form-control glass-input' dir='ltr' "
@@ -380,8 +382,8 @@ def build_email_toggle_field(form, field_name, css_class=None, attrs=None, fill=
         f"</div>"
     )
     if css_class:
-        return Div(HTML(wrapper_html), css_class=css_class, **(attrs or {}))
-    return HTML(wrapper_html)
+        return Div(FinishedHTML(wrapper_html), css_class=css_class, **(attrs or {}))
+    return FinishedHTML(wrapper_html)
 
 
 _TITLEBAR_ACTION_META = {

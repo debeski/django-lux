@@ -3,9 +3,8 @@
  * The wizard mirrors the form into sessionStorage under
  * `dlux.systemSetupState:<surface>` so a rejected submit does not lose whatever
  * the operator already typed. Session-scoped on purpose: it survives a reload,
- * not a new tab. Written on submit, on settings-import and when the titlebar
- * buttons are reordered — a step change merely records the index in a dataset
- * attribute.
+ * not a new tab. Written on submit and when the titlebar buttons are reordered —
+ * a step change merely records the index in a dataset attribute.
  *
  * The first-run wizard restores it on any load. A settings step in the dialog
  * restores it only onto the form the server refused (`data-dlux-refused`): any

@@ -164,7 +164,7 @@
                 }
                 const target = event.target;
                 const tagName = target && target.tagName ? target.tagName.toLowerCase() : '';
-                if (tagName === 'textarea') {
+                if (tagName === 'textarea' || (target && target.closest && target.closest('button, a[href], summary'))) {
                     return;
                 }
 
@@ -269,13 +269,6 @@
         return window.getComputedStyle(element).display !== 'none' && window.getComputedStyle(element).visibility !== 'hidden';
     }
 
-    function setJsonField(form, name, value) {
-        const field = form.querySelector(`[name="${name}"]`);
-        if (!field) return;
-        field.value = JSON.stringify(value || {});
-        field.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
     function setNamedFieldReadonly(form, name, isReadonly) {
         const inputs = getNamedFieldInputs(form, name);
         if (!inputs.length) {
@@ -328,7 +321,6 @@
         initSystemSetupEnterBehavior,
         initSystemSetupStepValidation,
         isElementVisible,
-        setJsonField,
         setNamedFieldReadonly,
         syncTitlebarActionsBuilderVisibility
     });

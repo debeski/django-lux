@@ -143,6 +143,11 @@ def clear_registry():
     _SETTINGS_GROUP_REGISTRY.clear()
 
 
+def has_cards():
+    """Whether any app put a card of its own on the Options page."""
+    return bool(_REGISTRY)
+
+
 def get_visible_cards(request):
     """Cards the requesting user may see, sorted by (order, id).
 
@@ -642,11 +647,24 @@ def _custom_form_kwargs(form_class, *, data, initial, request, namespace, curren
     return base
 
 
-def build_app_settings_form(definition, request, data=None, prefix=None):
-    """The tile's form. ``prefix`` namespaces its field names (the setup wizard)."""
+def _current_app_value(definition, extra_config=None):
+    """The namespace's value as ``extra_config`` has it (settings not saved yet), else as stored."""
+    from .system.constants import SYSTEM_APP_CONFIG_NAMESPACE
     from .utils import get_app_system_config
 
-    current_value = get_app_system_config(definition['namespace'], definition['defaults'])
+    app_bag = extra_config.get(SYSTEM_APP_CONFIG_NAMESPACE) if isinstance(extra_config, dict) else None
+    if isinstance(app_bag, dict) and definition['namespace'] in app_bag:
+        return app_bag[definition['namespace']]
+    return get_app_system_config(definition['namespace'], definition['defaults'])
+
+
+def build_app_settings_form(definition, request, data=None, prefix=None, extra_config=None):
+    """The tile's form. ``prefix`` namespaces its field names (the setup wizard).
+
+    ``extra_config`` stands in for the stored one: the setup wizard passes the one
+    of an imported settings file that is not saved yet.
+    """
+    current_value = _current_app_value(definition, extra_config)
     initial = current_value if isinstance(current_value, dict) else {}
     from .forms.settings_sections import prepare_settings_form
 
@@ -681,10 +699,8 @@ def build_app_settings_form(definition, request, data=None, prefix=None):
     return prepare_settings_form(form)
 
 
-def get_app_settings_form_value(definition, form):
-    from .utils import get_app_system_config
-
-    current_value = get_app_system_config(definition['namespace'], definition['defaults'])
+def get_app_settings_form_value(definition, form, extra_config=None):
+    current_value = _current_app_value(definition, extra_config)
     if hasattr(form, 'to_app_config') and callable(form.to_app_config):
         return form.to_app_config(current_value)
     value = dict(current_value) if isinstance(current_value, dict) else {}

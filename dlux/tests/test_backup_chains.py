@@ -157,6 +157,25 @@ class ChainRestoreTests(ChainTestCase):
             ),
         }
 
+    def test_a_role_made_again_keeps_its_members(self):
+        sara, omar = (User.objects.create_user(name, password='x') for name in ('sara', 'omar'))
+        cashiers, clerks = (Group.objects.create(name=name) for name in ('Cashiers', 'Clerks'))
+        sara.groups.add(cashiers)
+        omar.groups.add(clerks)
+        self._full()
+        cashiers.delete()
+        sara.groups.add(Group.objects.create(name='Cashiers'))
+        # And one under a name that another had.
+        clerks.name = 'Old clerks'
+        clerks.save()
+        omar.groups.set([Group.objects.create(name='Clerks')])
+        increment, before = self._increment(), self._state()
+        sara.groups.clear()
+        restore = self._restore(increment)
+        self.assertEqual(restore.status, 'completed', restore.error)
+        self.assertEqual(self._state(), before)
+        self.assertEqual(before['memberships'], [('omar', 'Clerks'), ('sara', 'Cashiers')])
+
     def test_restoring_any_member_reproduces_that_point(self):
         alice = User.objects.create_user('alice', password='x')
         editors = Group.objects.create(name='editors')
@@ -392,6 +411,89 @@ class ChainPolicyTests(ChainTestCase):
         apply_backup_retention(protected_pk=new_base.pk)
         self.assertEqual(list(self.SystemBackup.objects.values_list('pk', flat=True)), [new_base.pk])
         self.assertFalse(any(default_storage.exists(path) for path in files))
+
+    def _kept(self):
+        return set(self.SystemBackup.objects.values_list('pk', flat=True))
+
+    def test_update_and_manual_backups_leave_the_scheduled_chains(self):
+        self._config(max_backups_to_keep=2)
+        scheduled = []
+        for _ in range(2):
+            scheduled += [self._full(trigger='scheduled'), self._increment()]
+        others = [self._full(media_included=False, trigger=trigger) for trigger in ('update', 'manual') for _ in range(4)]
+
+        self.assertEqual(self._kept(), {backup.pk for backup in (*scheduled, *others[2:4], *others[6:8])})
+
+    def test_a_third_scheduled_chain_removes_the_oldest_one_whole(self):
+        self._config(max_backups_to_keep=2)
+        oldest = [self._full(trigger='scheduled'), self._increment()]
+        manual = self._full(media_included=False)
+        kept = [manual, self._full(trigger='scheduled'), self._full(trigger='scheduled')]
+
+        self.assertEqual(self._kept(), {backup.pk for backup in kept})
+        self.assertFalse(any(default_storage.exists(backup.file_path) for backup in oldest))
+
+    def test_a_chain_with_a_scheduled_member_counts_as_scheduled(self):
+        self._config(max_backups_to_keep=1)
+        base = self._full(trigger='update')
+        head, _reason = open_chain_head()
+        increment = incremental_backup_row(head, requested_by='system', trigger='scheduled')
+        run_system_backup(increment.pk)
+        update = self._full(media_included=False, trigger='update')
+        self.assertEqual(self._kept(), {base.pk, increment.pk, update.pk})
+
+        scheduled = self._full(trigger='scheduled')
+        self.assertEqual(self._kept(), {update.pk, scheduled.pk})
+
+    def test_a_manual_increment_on_an_update_backup_counts_as_manual(self):
+        self._config(max_backups_to_keep=1)
+        update = self._full(media_included=False, trigger='update')
+        increment = self._increment()
+        newer = self._full(media_included=False, trigger='update')
+        self.assertEqual((increment.chain_id, increment.sequence), (update.token, 1))
+        self.assertEqual(self._kept(), {update.pk, increment.pk, newer.pk})
+
+        manual = self._full(media_included=False)
+        self.assertEqual(self._kept(), {newer.pk, manual.pk})
+
+    def test_age_still_counts_for_every_kind(self):
+        self._config(retention_days=10)
+        old = [self._full(media_included=False, trigger=trigger) for trigger in ('scheduled', 'update', 'manual')]
+        self.SystemBackup.objects.update(created_at=timezone.now() - timedelta(days=11))
+        newest = self._full(media_included=False)
+        self.assertEqual(len(old), 3)
+        self.assertEqual(self._kept(), {newest.pk})
+
+    def test_scheduled_runs_keep_to_their_own_chain(self):
+        self._config(scheduled_enabled=True, schedule_interval_hours=1, incremental_enabled=True)
+        first = run_scheduled_system_backup()
+        for trigger in ('update', 'manual'):
+            self._full(trigger=trigger)
+        self.SystemBackup.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        second = run_scheduled_system_backup()
+        self.assertEqual((second.kind, second.status, second.parent_id), ('incremental', 'completed', first.pk))
+
+    def test_a_manual_chain_with_scheduled_increments_is_not_continued(self):
+        self._config(scheduled_enabled=True, schedule_interval_hours=1, incremental_enabled=True)
+        manual = self._full()
+        increment = incremental_backup_row(manual, requested_by='system', trigger='scheduled')
+        run_system_backup(increment.pk)
+        self.SystemBackup.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        self.assertEqual(open_chain_head()[0], increment)
+        self.assertEqual(run_scheduled_system_backup().kind, 'full')
+
+    def test_a_scheduled_run_goes_on_after_a_manual_increment_on_its_chain(self):
+        self._config(scheduled_enabled=True, schedule_interval_hours=1, incremental_enabled=True)
+        run_scheduled_system_backup()
+        manual = self._increment()
+        self.SystemBackup.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        run = run_scheduled_system_backup()
+        self.assertEqual((run.kind, run.parent_id, run.sequence), ('incremental', manual.pk, 2))
+
+    def test_a_first_scheduled_run_starts_a_chain_of_its_own(self):
+        self._config(scheduled_enabled=True, schedule_interval_hours=1, incremental_enabled=True)
+        self._full()
+        self.assertEqual(run_scheduled_system_backup().kind, 'full')
 
 
 class ChainViewTests(ChainTestCase):

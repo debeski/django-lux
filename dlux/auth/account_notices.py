@@ -6,13 +6,21 @@ messages that show an owner what somebody else did.
 
 import logging
 import time
+from types import SimpleNamespace
 
 from django.urls import reverse
 
 logger = logging.getLogger('dlux')
 
 
-def tell_account(user, key, *, addresses=(), **values):
+def strings_for(user):
+    """The texts in the reader's language, for a notice that somebody else's request causes."""
+    from ..translations import get_current_language_code, get_strings
+
+    return get_strings(get_current_language_code(SimpleNamespace(user=user)))
+
+
+def tell_account(user, key, *, addresses=(), strings=None, **values):
     """Send ``account_notice_<key>_title`` and ``_message`` to ``user``, and to ``addresses`` (default: the account's)."""
     from ..notifications import notify
     from ..translations import get_strings
@@ -20,12 +28,13 @@ def tell_account(user, key, *, addresses=(), **values):
     from .password_reset import reset_email_system_name
 
     try:
-        strings = get_strings()
+        strings = strings or get_strings()
         title = strings.get(f'account_notice_{key}_title')
         message = strings.get(f'account_notice_{key}_message').format(**values)
         notify.warning(
             message, title=title, category='security', action=f'account_{key}',
-            recipients=[user], to=[], persist=True, flash=False, email=False, include_actor=True,
+            # Also when an administrator of another scope did it.
+            recipients=[user], any_scope=True, to=[], persist=True, flash=False, email=False, include_actor=True,
             target_url=reverse('user_profile'),
             event_key=f'account_{key}:{user.pk}:{time.time()}',
         )

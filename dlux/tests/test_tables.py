@@ -13,11 +13,23 @@ from django.template import Context, Template
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
+from dlux.models import Scope
 from dlux.system.constants import DEFAULT_TABLE_PAGE_SIZE
 from dlux.tables import DluxTable, UserTable
 from dlux.utils import _build_generic_table_class
 
 User = get_user_model()
+
+
+class PageLoadTable(tables.Table):
+    class Meta:
+        model = User
+        fields = ('username',)
+        dlux_refresh_in_place = False
+
+
+class ModelessTable(tables.Table):
+    username = tables.Column()
 
 
 class AutoCapturedHostTable(tables.Table):
@@ -60,6 +72,12 @@ class FixedPageSizeTable(DluxTable):
         model = User
         fields = ('username',)
         dlux_per_page = 50
+
+
+class ScopeTable(DluxTable):
+    class Meta(DluxTable.Meta):
+        model = Scope
+        fields = ('name',)
 
 
 class ActionlessTable(DluxTable):
@@ -291,33 +309,35 @@ class TableRenderingTests(TestCase):
     def test_manager_tables_point_their_rows_at_the_managers_own_surfaces(self):
         from dlux.row_actions import build_default_actions
 
-        table = AutoCapturedHostTable(User.objects.filter(pk=self.user.pk), request=self._request())
-        table.dlux_modal_manager_url = '/sys/modals/people/'
-        actions = build_default_actions(table, self.user)
+        scope = Scope.objects.create(name='North')
+        table = ScopeTable(Scope.objects.filter(pk=scope.pk), request=self._request())
+        table.dlux_modal_manager_url = '/sys/modals/places/'
+        actions = build_default_actions(table, scope)
 
         by_label = {action.get('label'): action for action in actions if action.get('label')}
         self.assertEqual(by_label['view_label']['event'], 'dlux:dynamic_modal:open')
         self.assertEqual(
             by_label['view_label']['data']['url'],
-            f'/sys/modals/people/?id={self.user.pk}&action=view',
+            f'/sys/modals/places/?id={scope.pk}&action=view',
         )
         self.assertEqual(by_label['edit_label']['event'], 'dlux:dynamic_modal:open')
-        self.assertEqual(by_label['edit_label']['data']['url'], f'/sys/modals/people/?id={self.user.pk}')
+        self.assertEqual(by_label['edit_label']['data']['url'], f'/sys/modals/places/?id={scope.pk}')
         self.assertEqual(by_label['delete_label']['event'], 'dlux:record:delete')
         self.assertEqual(
             by_label['delete_label']['data']['delete_url'],
-            reverse('modal_delete', args=['auth', 'User', self.user.pk]),
+            reverse('modal_delete', args=['dlux', 'Scope', scope.pk]),
         )
 
     def test_a_dlux_table_builds_the_same_default_actions_as_any_other(self):
         from dlux.row_actions import build_default_actions
 
-        table = FixedPageSizeTable(User.objects.filter(pk=self.user.pk), request=self._request())
-        for manager_url in ('', '/sys/modals/people/'):
+        scope = Scope.objects.create(name='North')
+        table = ScopeTable(Scope.objects.filter(pk=scope.pk), request=self._request())
+        for manager_url in ('', '/sys/modals/places/'):
             with self.subTest(manager_url=manager_url):
                 table.dlux_modal_manager_url = manager_url
-                actions = table.get_dlux_base_actions(self.user)
-                self.assertEqual(actions, build_default_actions(table, self.user))
+                actions = table.get_dlux_base_actions(scope)
+                self.assertEqual(actions, build_default_actions(table, scope))
                 self.assertEqual(
                     [action.get('event') for action in actions],
                     ['dlux:dynamic_modal:open', None, 'dlux:dynamic_modal:open', 'dlux:record:delete'] if manager_url
@@ -340,19 +360,29 @@ class TableRenderingTests(TestCase):
             'app': 'auth', 'model': 'person', 'id': self.user.pk, 'name': f'No. {self.user.pk}'})
 
     def test_section_manager_base_actions_opt_into_section_permissions(self):
-        table = FixedPageSizeTable(User.objects.filter(pk=self.user.pk), request=self._request())
-        table.dlux_modal_manager_url = '/sys/modals/people/'
+        scope = Scope.objects.create(name='North')
+        table = ScopeTable(Scope.objects.filter(pk=scope.pk), request=self._request())
+        table.dlux_modal_manager_url = '/sys/modals/places/'
         table.dlux_section_actions = True
 
-        actions = table.get_dlux_base_actions(self.user)
+        actions = table.get_dlux_base_actions(scope)
         by_label = {action.get('label'): action for action in actions if action.get('label')}
 
         self.assertTrue(by_label['edit_label']['section_action'])
         self.assertTrue(by_label['delete_label']['section_action'])
         self.assertEqual(
             by_label['delete_label']['data']['delete_url'],
-            reverse('modal_delete', args=['auth', 'User', self.user.pk]),
+            reverse('modal_delete', args=['dlux', 'Scope', scope.pk]),
         )
+
+    def test_no_delete_is_offered_where_the_window_refuses_it(self):
+        from dlux.row_actions import build_default_actions
+
+        table = AutoCapturedHostTable(User.objects.filter(pk=self.user.pk), request=self._request())
+        table.dlux_modal_manager_url = '/sys/modals/people/'
+        labels = [action.get('label') for action in build_default_actions(table, self.user) if action.get('label')]
+
+        self.assertEqual(labels, ['view_label', 'edit_label'])
 
     def test_rows_outside_a_manager_keep_the_record_events(self):
         from dlux.row_actions import build_default_actions
@@ -462,6 +492,12 @@ class TableRenderingTests(TestCase):
         table = FixedPageSizeTable(User.objects.order_by('username'), request=self._request('per_page=10'))
 
         self.assertEqual(table.dlux_per_page, 50)
+
+    def test_a_table_names_the_model_whose_saves_redraw_it(self):
+        request = self._request()
+        for table_class, model in ((AutoCapturedHostTable, 'auth.user'), (PageLoadTable, ''), (ModelessTable, '')):
+            with self.subTest(table=table_class.__name__):
+                self.assertEqual(table_class([], request=request).dlux_refresh_model, model)
 
     def test_default_actions_are_auto_wired_for_superuser(self):
         request = self._request(user=self.superuser)

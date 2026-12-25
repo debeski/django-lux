@@ -328,7 +328,11 @@
         }
 
         function onHidden() {
-            document.body.classList.remove('dlux-modal-stacked-open');
+            // The password question may be opening while this prompt closes: it has the
+            // class from the start, `show` only once its backdrop is there.
+            if (!document.querySelector('.dlux-modal-stacked:not([data-dlux-unsaved-modal])')) {
+                document.body.classList.remove('dlux-modal-stacked-open');
+            }
             // Bootstrap strips `modal-open` when any modal hides, including this
             // one closing over a modal that is staying put — restore it so the
             // page underneath does not start scrolling behind the settings modal.
@@ -398,6 +402,14 @@
         });
     }
 
+    const beforeSubmit = new WeakMap();
+
+    /** The submit was called off and the form is still there: what was typed counts as unsaved again. */
+    function submitCalledOff(form) {
+        const baseline = beforeSubmit.get(form);
+        if (baseline !== undefined) form.dataset.dluxUnsavedBaseline = baseline;
+    }
+
     function scanGuards(root) {
         guardedForms(root || document).forEach((form) => {
             if (form.dataset.dluxUnsavedBound === 'true') {
@@ -411,7 +423,10 @@
             }
             // A submitted form is no longer dirty; the page or modal is about to
             // be replaced by the server's response either way.
-            form.addEventListener('submit', () => baselineForm(form));
+            form.addEventListener('submit', () => {
+                beforeSubmit.set(form, form.dataset.dluxUnsavedBaseline);
+                baselineForm(form);
+            });
         });
 
         // Snapshot after the current task and one paint, so the setup form's own
@@ -432,6 +447,7 @@
         skipPrompt: shouldSkipPrompt,
         scan: scanGuards,
         baseline: baselineForm,
+        submitCalledOff: submitCalledOff,
         isDirty: isDirty,
         serialize: serializeForm,
     };

@@ -115,6 +115,23 @@
         });
     }
 
+    // Greys out every `data-settings-needs-switch="<field>"` while that switch is off.
+    function initSwitchDependents(root) {
+        const forms = root.matches && root.matches('form.dlux-system-setup-form')
+            ? [root]
+            : Array.from(root.querySelectorAll('form.dlux-system-setup-form'));
+        forms.forEach((form) => {
+            const sync = () => form.querySelectorAll('[data-settings-needs-switch]').forEach((field) => {
+                const toggle = getNamedFieldInputs(form, field.dataset.settingsNeedsSwitch)[0];
+                if (toggle) setDependentFieldEnabled(field, toggle.checked, dependentReason(toggle));
+            });
+            sync();
+            if (form.dataset.switchDependentsBound === 'true') return;
+            form.dataset.switchDependentsBound = 'true';
+            form.addEventListener('change', sync);
+        });
+    }
+
     // A disabled control posts nothing, exactly like an unchecked box. Naming the
     // disabled ones lets a refused save show their stored values instead of blanks.
     const LOCKED_FIELDS_KEY = 'dlux_locked_fields';
@@ -162,8 +179,7 @@
 
     function restoreImportedEmailPasswordNotice(form) {
         if (!form) return;
-        const importProcessed = String(getNamedFieldValue(form, 'settings_import_processed') || '').toLowerCase() === 'true';
-        if (!importProcessed) return;
+        if (!form.querySelector('[data-settings-import-loaded]')) return;
         setImportedEmailPasswordNotice(form, setupRequiresEmailPassword(form));
     }
 
@@ -240,7 +256,6 @@
                     passwordField.classList.remove('is-invalid');
                     const current = form.querySelector('[data-import-email-password-notice]');
                     if (current) current.classList.add('d-none');
-                    setImportedSetupFinishVisible(form, true);
                     updateSetupStepValidationState(form);
                 });
             }
@@ -248,10 +263,28 @@
         updateSetupStepValidationState(form);
     }
 
-    function setImportedSetupFinishVisible(form, visible) {
-        const finish = form && form.querySelector('[data-settings-import-finish]');
-        if (!finish) return;
-        finish.classList.toggle('d-none', !visible);
+    // The card of a settings file names every secret that is still to be typed, and
+    // offers to finish once none is left.
+    function syncImportedSetupCard(form) {
+        const card = form && form.querySelector('[data-settings-import-loaded]');
+        if (!card) return;
+        let waits = false;
+        card.querySelectorAll('[data-settings-import-secret]').forEach((item) => {
+            const field = item.dataset.settingsImportSecret;
+            const missing = field === 'email_config_password'
+                ? setupRequiresEmailPassword(form)
+                : Boolean(getNamedFieldInputs(form, item.dataset.switch)[0]?.checked)
+                    && !String(getNamedFieldValue(form, field) || '').trim();
+            item.classList.toggle('d-none', !missing);
+            waits = waits || missing;
+        });
+        const show = (name, shown) => {
+            const part = card.querySelector(`[data-settings-import-${name}]`);
+            if (part) part.classList.toggle('d-none', !shown);
+        };
+        show('finish', !waits);
+        show('ready', !waits);
+        show('waits', waits);
     }
 
     function setNamedFieldValue(form, name, value) {
@@ -343,10 +376,7 @@
         if (notice) {
             notice.classList.toggle('d-none', !needsPassword);
         }
-        const importProcessed = String(getNamedFieldValue(form, 'settings_import_processed') || '').toLowerCase() === 'true';
-        if (importProcessed) {
-            setImportedSetupFinishVisible(form, !needsPassword);
-        }
+        syncImportedSetupCard(form);
     }
 
     function updateSetupStepValidationState(form) {
@@ -393,6 +423,7 @@
         applyDependentTooltip,
         dependentReason,
         setDependentFieldEnabled,
+        initSwitchDependents,
         getSetupStepControls,
         isElementHiddenInsideStep,
         restoreImportedEmailPasswordNotice,
@@ -400,11 +431,11 @@
         setCheckboxField,
         setDependentSectionEnabled,
         setImportedEmailPasswordNotice,
-        setImportedSetupFinishVisible,
         setNamedFieldValue,
         setupRequiresEmailPassword,
         stepHasRenderedServerError,
         stepHasValidationError,
+        syncImportedSetupCard,
         syncSetupCustomValidation,
         updateSetupStepValidationState
     });

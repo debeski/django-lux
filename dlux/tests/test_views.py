@@ -91,8 +91,8 @@ class GeneralViewsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-admin-command-launcher')
-        self.assertContains(response, 'data-control-panel-open')
-        self.assertContains(response, reverse('control_panel'), count=1)
+        self.assertContains(response, 'data-dlux-links-open')
+        self.assertContains(response, f'data-dynamic-modal="{reverse("manage_links")}"', count=1)
         self.assertContains(response, 'data-force-pass-change-open')
         self.assertContains(response, reverse('dlux_force_pass_change_all'))
         self.assertNotContains(response, 'dlux-admin-tile--control-link')
@@ -778,6 +778,7 @@ class GeneralViewsTests(TestCase):
         payload = json.loads(response.content)
         self.assertTrue(payload['success'])
         self.assertFalse(payload['refresh_parent'])
+        self.assertEqual(payload['saved_model'], 'dlux.scope')
         self.assertTrue(Scope.objects.filter(name='NoDupScope').exists())
         self.assertEqual(safe_log.call_count, 1)
 
@@ -796,6 +797,24 @@ class GeneralViewsTests(TestCase):
                 Scope, SimpleNamespace(refresh_parent=False)
             )
         )
+
+    def test_a_save_that_changes_more_than_a_table_names_no_model(self):
+        from dlux.models import SystemSettings
+        from dlux.views import DynamicModalManagerView
+
+        view = DynamicModalManagerView()
+        view.request = SimpleNamespace(GET={}, user=self.user)
+        plain = SimpleNamespace()
+        user_model = get_user_model()
+        other = user_model(pk=self.user.pk + 1)
+
+        self.assertEqual(view._saved_model_key(user_model, other, plain), 'auth.user')
+        self.assertEqual(view._saved_model_key(user_model, self.user, plain), '')
+        self.assertEqual(view._saved_model_key(apps.get_model('dlux', 'Profile'), SimpleNamespace(user=self.user), plain), '')
+        self.assertEqual(view._saved_model_key(SystemSettings, SimpleNamespace(), plain), '')
+        whole_page = SimpleNamespace(refresh_parent='page')
+        self.assertEqual(view._saved_model_key(Scope, SimpleNamespace(), whole_page), '')
+        self.assertTrue(view._should_refresh_parent_after_save(Scope, whole_page))
 
     def test_save_add_more_overrides_form_only_parent_refresh(self):
         from dlux.views import DynamicModalManagerView
@@ -3040,7 +3059,7 @@ class TwoFactorSecurityViewTests(TestCase):
                  'identity': {'display_name': 'Configured Portal'}
              }):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3077,7 +3096,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=DatabaseError('too long')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3104,7 +3123,7 @@ class TwoFactorSecurityViewTests(TestCase):
              patch('dlux.views.twofa.qrcode'), \
              patch('dlux.views.twofa.set_profile_totp_state', side_effect=RuntimeError('missing crypto backend')):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -3130,7 +3149,7 @@ class TwoFactorSecurityViewTests(TestCase):
         with patch('dlux.views.twofa.pyotp', fake_pyotp), \
              patch('dlux.views.twofa.qrcode', SimpleNamespace(make=lambda uri: None)):
             response = self.client.post(
-                reverse('setup_totp'),
+                reverse('setup_totp'), {'current_password': 'twofapass123'},
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',
             )
 
@@ -4757,7 +4776,7 @@ class StackedModalManagerTests(TestCase):
         response = DynamicModalManagerView.as_view(model=Permission, manager=True)(request)
         rows = re.findall(r'data-dlux-actions="([^"]*)"', json.loads(response.content)['html'])
         self.assertTrue(rows)
-        view, _divider, edit, _delete = json.loads(html_module.unescape(rows[0]))
+        view, _divider, edit = json.loads(html_module.unescape(rows[0]))  # these tables are not deleted from here
         self.assertEqual([view['event'], edit['event']], ['dlux:dynamic_modal:open'] * 2)
         self.assertRegex(view['data']['url'], r'^/people/manage/\?id=\d+&action=view$')
         self.assertRegex(edit['data']['url'], r'^/people/manage/\?id=\d+$')

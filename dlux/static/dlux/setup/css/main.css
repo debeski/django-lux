@@ -862,8 +862,14 @@
   color: var(--dlux-setup-text);
 }
 
+.dlux-import-error {
+  margin: 0.5rem 0;
+  color: var(--dlux-danger-text);
+}
+
 .dlux-import-finish-cta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -873,6 +879,59 @@
   border-radius: 1rem;
   background: rgba(var(--primal-rgb), 0.08);
   color: var(--dlux-setup-text);
+}
+
+.dlux-import-finish-cta__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.dlux-import-finish-cta__file {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.dlux-import-finish-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.dlux-import-busy {
+  margin: 0.5rem 0;
+  color: var(--dlux-setup-muted);
+}
+
+.dlux-import-finish-cta__secrets {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlux-import-finish-cta__secrets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.dlux-import-finish-cta__secrets button {
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.dlux-import-finish-cta__secrets span {
+  color: var(--dlux-setup-muted);
+  font-size: 0.875em;
 }
 
 .dlux-import-finish-cta small {

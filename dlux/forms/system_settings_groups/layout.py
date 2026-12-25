@@ -3,7 +3,7 @@
 Mixed into SystemSettingsForm; see dlux/forms/system_settings.py.
 """
 
-from crispy_forms.layout import Layout, Field, Div, HTML, Row
+from crispy_forms.layout import Layout, Field, Div, Row
 from crispy_forms.bootstrap import FormActions
 from django.urls import NoReverseMatch, reverse
 from ...system.constants import (
@@ -130,6 +130,7 @@ from ...utils import (
 )
 from django.urls import reverse
 from django.utils.html import conditional_escape
+from ...utils.markup import FinishedHTML
 from ..builders import EMAIL_DEPENDENT_SETTING_FIELDS, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_effective_panel, build_email_relay_certificate_warning, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
 
 
@@ -206,11 +207,11 @@ class LayoutMixin:
         announcing itself as step 18 while rendering fourteenth.
         """
         if self.mode != 'setup':
-            return HTML('')
+            return FinishedHTML('')
         number = SETUP_STEP_INDEX[slug] + 1
         label = strings.get(f'system_settings_{slug}', fallback)
         label = f"{strings.get('system_setup_step_prefix', 'Step')} {number}: {label}"
-        return HTML(
+        return FinishedHTML(
             f"<div class='dlux-setup-step-badge mb-3'>"
             f"<span class='badge rounded-pill text-bg-primary'>{label}</span>"
             f"</div>"
@@ -236,6 +237,15 @@ class LayoutMixin:
         elif not self.single_step_mode and index > 0:
             classes.append('d-none')
         return ' '.join(classes)
+
+    def _needs_switch(self, switch, css_class):
+        """What a ``Div`` needs to be greyed out while ``switch`` is off: `initSwitchDependents()` in setup/js/dom.js."""
+        on = bool(self.initial.get(switch, False))
+        return {
+            'css_class': f"{css_class} dlux-dependent-settings{'' if on else ' is-disabled'}",
+            'data_settings_needs_switch': switch,
+            'aria_disabled': 'false' if on else 'true',
+        }
 
     def _auth_number(self, field_name, group, switch, default):
         """A sign-in protection number, shown while its own switch is on."""
@@ -274,13 +284,13 @@ class LayoutMixin:
         in explicitly, so moving it changes nothing about how it is built.
         """
         return Layout(
-                    HTML(
+                    FinishedHTML(
                         f"<div class='dlux-system-settings-shell mode-{self.mode}'>"
                     ),
                     Div(
                         *step_1_fields,
                         # Footer lives in Identity — it's branding/credit copy for every page.
-                        HTML(f"<hr class='my-4'><h6 class='fw-bold my-3'>{s.get('footer_settings_title', 'Footer')}</h6>"),
+                        FinishedHTML(f"<hr class='my-4'><h6 class='fw-bold my-3'>{s.get('footer_settings_title', 'Footer')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'footer_enabled', css_class='col-12'),
                             css_class='g-3 mb-3',
@@ -303,21 +313,21 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'allow_user_language_override', css_class='col-lg-12'),
                             css_class='mb-3',
                         ),
-                        HTML(self.language_catalog_html),
-                        HTML(self.translation_matrix_html),
+                        FinishedHTML(self.language_catalog_html),
+                        FinishedHTML(self.translation_matrix_html),
                         Field('languages'),
                         Field('translations_override'),
                         css_class=self._step_css_class(SETUP_STEP_LANGUAGES),
                     ),
                     Div(
                         self._step_badge(s, 'email', 'Email'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_delivery_settings_title', 'Email Delivery')}</h6>"),
-                        HTML(f"<p class='small text-muted mb-3'>{s.get('email_step_intro', '')}</p>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('email_delivery_settings_title', 'Email Delivery')}</h6>"),
+                        FinishedHTML(f"<p class='small text-muted mb-3'>{s.get('email_step_intro', '')}</p>"),
                         Row(
                             build_settings_toggle_field(self, 'email_config_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='dlux-dependent-settings dlux-email-config-section"
                             f"{'' if self.initial.get('email_config_enabled', False) else ' is-disabled'}' "
                             f"aria-disabled='{'false' if self.initial.get('email_config_enabled', False) else 'true'}' "
@@ -331,7 +341,7 @@ class LayoutMixin:
                             Div(Field('email_config_secret_storage'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             "<div class='dlux-email-provider-fields"
                             f"{'' if self._email_storage_initial() == 'encrypted_db' else ' d-none'}' "
                             "data-email-provider-fields>"
@@ -340,13 +350,13 @@ class LayoutMixin:
                             Div(Field('email_config_provider_preset'), css_class='col-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_connection_settings_title', 'Provider Server')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('email_connection_settings_title', 'Provider Server')}</h6>"),
                         Row(
                             build_email_toggle_field(self, 'email_config_use_tls', css_class='col-12 col-lg-6'),
                             build_email_toggle_field(self, 'email_config_use_ssl', css_class='col-12 col-lg-6'),
                             Div(
                                 build_email_toggle_field(self, 'email_config_tls_verify', fill='flex-grow-1'),
-                                HTML("<input type='hidden' name='email_config_tls_verify_shown' value='1'>"),
+                                FinishedHTML("<input type='hidden' name='email_config_tls_verify_shown' value='1'>"),
                                 _Prerendered(lambda: self._relay_certificate_warning_html(s)),
                                 css_class='col-12 dlux-email-tls-verify-column' + (
                                     '' if (self.initial.get('email_config_transport') or 'direct') == 'relay'
@@ -365,20 +375,20 @@ class LayoutMixin:
                             Div(Field('email_config_password'), css_class=email_password_field_class),
                             css_class='g-3 mb-3',
                         ),
-                        HTML("</div>"),
+                        FinishedHTML("</div>"),
                         _Prerendered(lambda: self._email_effective_panels_html(s)),
                         Row(
                             Div(Field('email_config_timeout'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_sender_settings_title', 'Sender & Alerts')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('email_sender_settings_title', 'Sender & Alerts')}</h6>"),
                         Row(
                             Div(Field('email_config_default_from_email'), css_class='col-12 col-lg-6'),
                             Div(Field('email_config_failure_recipients'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
                         Field('email_config'),
-                        HTML(
+                        FinishedHTML(
                             "<div class='dlux-settings-block'>"
                             "<div class='d-flex flex-wrap align-items-center justify-content-between gap-2'>"
                             "<span class='dlux-email-status small text-muted'>"
@@ -399,12 +409,12 @@ class LayoutMixin:
                             s.get('email_send_test_button', 'Send test email'),
                             strings=s,
                         ),
-                        HTML("</div>"),
+                        FinishedHTML("</div>"),
                         css_class=self._step_css_class(SETUP_STEP_EMAIL),
                     ),
                     Div(
                         self._step_badge(s, 'security', 'Access & Security'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('access_security_settings_title', s.get('system_settings_security', 'Access & Security'))}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('access_security_settings_title', s.get('system_settings_security', 'Access & Security'))}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'email_2fa', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'forgot_password_enabled', css_class='col-lg-6'),
@@ -425,7 +435,7 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'captcha_enabled', css_class='col-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('email_codes_settings_title', 'Emailed codes')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('email_codes_settings_title', 'Emailed codes')}</h6>"),
                         Row(
                             Div(Field('email_code_lifetime_minutes', css_class='form-control'), css_class='col-12 col-lg-4'),
                             Div(Field('email_code_max_attempts', css_class='form-control'), css_class='col-12 col-lg-4'),
@@ -433,8 +443,8 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Field('auth_config'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('client_ip_settings_title')}</h6>"),
-                        HTML(
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('client_ip_settings_title')}</h6>"),
+                        FinishedHTML(
                             f"<p class='small text-muted mb-3'>"
                             f"{s.get('client_ip_settings_desc')}"
                             f"</p>"
@@ -465,7 +475,7 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Field('client_ip_config'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('public_registration_settings_title', 'Public Registration')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('public_registration_settings_title', 'Public Registration')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'public_registration_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
@@ -521,8 +531,8 @@ class LayoutMixin:
                         self._signin_settings_layout(s),
                         # Privacy links + notice apply to BOTH the sign-in and sign-up
                         # pages, so they are shown regardless of the registration toggle.
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('privacy_settings_title', 'Privacy & Consent')}</h6>"),
-                        HTML(f"<p class='small text-muted mb-3'>{s.get('privacy_settings_desc', 'Point users to your own privacy policy and terms. DjangoLux does not supply legal text — see the Data &amp; Privacy documentation for what personal data it stores.')}</p>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('privacy_settings_title', 'Privacy & Consent')}</h6>"),
+                        FinishedHTML(f"<p class='small text-muted mb-3'>{s.get('privacy_settings_desc', 'Point users to your own privacy policy and terms. DjangoLux does not supply legal text — see the Data &amp; Privacy documentation for what personal data it stores.')}</p>"),
                         Row(
                             Div(Field('privacy_policy_url'), css_class='col-lg-6'),
                             Div(Field('terms_url'), css_class='col-lg-6'),
@@ -532,7 +542,7 @@ class LayoutMixin:
                         ),
                         *[
                             Div(
-                                HTML(
+                                FinishedHTML(
                                     f"<h6 class='fw-bold mt-3 mb-2'>{s.get(title_key, title_default)}</h6>"
                                     f"<p class='small text-muted mb-3'>{s.get('help_sys_policy_text', 'Paste the policy here to have DjangoLux show it on its own page; the URL above is then not used. Supports Markdown: **bold**, *italic*, # Heading, [link](url), lists.')}</p>"
                                 ),
@@ -570,14 +580,14 @@ class LayoutMixin:
                             ),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(self.theme_picker_html),
+                        FinishedHTML(self.theme_picker_html),
                         Field('default_theme'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('typography_settings_title', 'Typography Settings')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('typography_settings_title', 'Typography Settings')}</h6>"),
                         build_settings_toggle_field(self, 'allow_user_font_override', css_class='col-12'),
-                        HTML(self.font_picker_html),
-                        HTML(self.language_fonts_editor_html),
+                        FinishedHTML(self.font_picker_html),
+                        FinishedHTML(self.language_fonts_editor_html),
                         Field('default_fonts'),
-                        HTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('edges_settings_title', 'Surfaces & Edges')}</span>{self._preview_eye(s, 'sample_table')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('edges_settings_title', 'Surfaces & Edges')}</span>{self._preview_eye(s, 'sample_table')}</h6>"),
                         Row(
                             Div(Field('table_edges'), css_class='col-12 col-lg-6'),
                             Div(Field('card_edges'), css_class='col-12 col-lg-6'),
@@ -587,7 +597,7 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'titlebar', 'Titlebar'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('titlebar_settings_title', 'Titlebar Settings')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('titlebar_settings_title', 'Titlebar Settings')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'titlebar_show_title', css_class='col-lg-6'),
                             build_settings_toggle_field(self, 'titlebar_show_logo', css_class='col-lg-6'),
@@ -636,7 +646,7 @@ class LayoutMixin:
                             ),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(self.titlebar_actions_order_html),
+                        FinishedHTML(self.titlebar_actions_order_html),
                         Field('titlebar_actions_order'),
                         css_class=self._step_css_class(SETUP_STEP_TITLEBAR),
                     ),
@@ -646,14 +656,14 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'sidebar_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='alert alert-warning small dlux-settings-block{' d-none' if self.initial.get('sidebar_enabled', True) else ''}' "
                             f"data-sidebar-disabled-note>"
                             f"{s.get('sidebar_disabled_navigation_note', 'Disabling the sidebar can leave the app without built-in navigation. You will need to rely on dashboards and modals, or add your own back buttons and navigation entries in forms, lists, and dashboards. As of v2.2.0, Dynamic Sections Manager is only available through the sidebar, so add a dashboard button or custom entry if you need access. This warning will be updated if a built-in workaround is added later.')}"
                             f"</div>"
                         ),
-                        HTML("<div class='dlux-sidebar-dependent-settings' data-sidebar-dependent>"),
-                        HTML(
+                        FinishedHTML("<div class='dlux-sidebar-dependent-settings' data-sidebar-dependent>"),
+                        FinishedHTML(
                             f"<div class='d-none' data-sidebar-tooling-state "
                             f"data-sections-manager-available=\"{'true' if self.sidebar_sections_manager_available else 'false'}\"></div>"
                         ),
@@ -667,7 +677,7 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'sidebar_show_notification_badges', css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='alert alert-warning small dlux-settings-block{' d-none' if self.initial.get('sidebar_enable_toolbar', True) and self.initial.get('sidebar_show_sections_manager', True) else ''}' "
                             f"data-sidebar-toolbar-note>"
                             f"{s.get('sidebar_toolbar_disable_note', 'Disabling the sidebar toolbar also removes the only built-in shortcut to Dynamic Sections Manager. If you still want UI access, enable system items in the sidebar builder and add Section Management to your sidebar.')}"
@@ -679,24 +689,24 @@ class LayoutMixin:
                             Div(Field('sidebar_collapse_mode'), css_class='col-lg-6'),
                         ),
                         Row(
-                            Div(HTML(self.sidebar_toggle_icon_html), css_class='col-lg-12'),
+                            Div(FinishedHTML(self.sidebar_toggle_icon_html), css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(self.sidebar_builder_html),
-                        HTML("</div>"),
+                        FinishedHTML(self.sidebar_builder_html),
+                        FinishedHTML("</div>"),
                         Field('sidebar_config'),
                         Field('sidebar_toggle_icon'),
                         css_class=self._step_css_class(SETUP_STEP_SIDEBAR),
                     ),
                     Div(
                         self._step_badge(s, 'navbar', 'Navbar'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('navbar_settings_title', '')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('navbar_settings_title', '')}</h6>"),
 
                         Row(
                             build_settings_toggle_field(self, 'navbar_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='dlux-dependent-settings dlux-navbar-dependent-settings"
                             f"{'' if self.initial.get('navbar_enabled', False) else ' is-disabled'}' "
                             f"aria-disabled='{'false' if self.initial.get('navbar_enabled', False) else 'true'}' "
@@ -707,14 +717,14 @@ class LayoutMixin:
                             css_class='g-3 mb-3',
                         ),
                         Field('navbar_default_mode'),
-                        HTML(self.navbar_builder_html),
-                        HTML("</div>"),
+                        FinishedHTML(self.navbar_builder_html),
+                        FinishedHTML("</div>"),
                         Field('navbar_config'),
                         css_class=self._step_css_class(SETUP_STEP_NAVBAR),
                     ),
                     Div(
                         self._step_badge(s, 'ribbon', 'Ribbon'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('ribbon_settings_title', 'List Page Ribbon')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('ribbon_settings_title', 'List Page Ribbon')}</h6>"),
                         # Disabled by ribbon_settings.js under `compact`, which
                         # is a single row and so has no title to show.
                         Row(
@@ -729,14 +739,14 @@ class LayoutMixin:
                             Div(Field('ribbon_nesting'), css_class='col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('ribbon_tabs_settings_title', 'Tab Strips')}</h6>"),
-                        HTML(self.ribbon_builder_html),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('ribbon_tabs_settings_title', 'Tab Strips')}</h6>"),
+                        FinishedHTML(self.ribbon_builder_html),
                         Field('ribbon_config'),
                         css_class=self._step_css_class(SETUP_STEP_RIBBON),
                     ),
                     Div(
                         self._step_badge(s, 'tables', 'Tables'),
-                        HTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('settings_tables', 'Tables')}</span>{self._preview_eye(s, 'sample_table')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('settings_tables', 'Tables')}</span>{self._preview_eye(s, 'sample_table')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'table_accent_edges', css_class='col-12 col-lg-6'),
                             build_settings_toggle_field(self, 'sticky_table_headers', css_class='col-12 col-lg-6'),
@@ -752,22 +762,22 @@ class LayoutMixin:
                             css_class='mb-3'
                         ),
                         Field('tables_config'),
-                        HTML(self.table_columns_builder_html),
+                        FinishedHTML(self.table_columns_builder_html),
                         css_class=self._step_css_class(SETUP_STEP_TABLES),
                     ),
                     Div(
                         self._step_badge(s, 'layout', 'Layout'),
-                        HTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('forms_settings_title', 'Forms')}</span>{self._preview_eye(s, 'sample_form')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('forms_settings_title', 'Forms')}</span>{self._preview_eye(s, 'sample_form')}</h6>"),
                         Row(
                             Div(Field('default_form_density'), css_class='col'),
                             css_class='mb-3'
                         ),
-                        HTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('modal_settings_title', 'Modals')}</span>{self._preview_eye(s, 'sample_modal')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3 dlux-settings-section-title'><span>{s.get('modal_settings_title', 'Modals')}</span>{self._preview_eye(s, 'sample_modal')}</h6>"),
                         Row(
                             Div(Field('default_modal_size'), css_class='col'),
                             css_class='mb-3'
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('options_page_settings_title', 'Options Page')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('options_page_settings_title', 'Options Page')}</h6>"),
                         Row(
                             Div(Field('options_style'), css_class='col'),
                             css_class='mb-3'
@@ -776,7 +786,7 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'homepage', 'Homepage'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('root_home_settings_title', 'Home & Public Page Destinations')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('root_home_settings_title', 'Home & Public Page Destinations')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'allow_user_home_url', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
@@ -814,7 +824,7 @@ class LayoutMixin:
                                     aria_disabled='false' if self.initial.get('public_root_split_enabled', False) else 'true',
                                 ),
                             ),
-                            HTML(f"<h6 class='fw-bold my-3'>{s.get('public_root_identity_settings_title', 'Public Page Identity')}</h6>"),
+                            FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('public_root_identity_settings_title', 'Public Page Identity')}</h6>"),
                             Row(
                                 build_settings_toggle_field(self, 'show_titlebar_on_public', css_class='col-lg-6'),
                                 build_settings_toggle_field(self, 'show_sidebar_on_public', css_class='col-lg-6'),
@@ -829,6 +839,10 @@ class LayoutMixin:
                                 Div(Field('public_root_meta_description', dir='auto'), css_class='col-lg-6'),
                                 css_class='g-3 mb-3',
                             ),
+                            Row(
+                                Div(Field('public_root_modal_size'), css_class='col'),
+                                css_class='g-3 mb-3',
+                            ),
                             css_class=f"dlux-public-page-dependent dlux-dependent-settings{'' if self.initial.get('public_root', False) else ' is-disabled'}",
                             data_public_page_dependent='true',
                             aria_disabled='false' if self.initial.get('public_root', False) else 'true',
@@ -838,8 +852,8 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'login_page', 'Login Page'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('login_page_settings_title', 'Login Page Settings')}</h6>"),
-                        HTML(f"<p class='small text-muted mb-3'>{s.get('login_page_settings_desc', 'Choose the login page layout and customise the side banner and logo treatment.')}</p>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('login_page_settings_title', 'Login Page Settings')}</h6>"),
+                        FinishedHTML(f"<p class='small text-muted mb-3'>{s.get('login_page_settings_desc', 'Choose the login page layout and customise the side banner and logo treatment.')}</p>"),
                         Row(
                             build_settings_toggle_field(self, 'login_show_logo', css_class='col-12'),
                             css_class='g-3 mb-3',
@@ -873,7 +887,7 @@ class LayoutMixin:
                         ),
                         # Hero message textareas — one column per language
                         Div(
-                            HTML(
+                            FinishedHTML(
                                 f"<h6 class='fw-bold mt-3 mb-2'>{s.get('form_sys_login_hero_message', 'Hero Message')}</h6>"
                                 f"<p class='small text-muted mb-3'>{s.get('help_sys_login_hero_message', 'Text shown on the start half. Supports Markdown: **bold**, *italic*, # Heading, [link](url), lists.')}</p>"
                             ),
@@ -904,8 +918,8 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'profile', 'Profile Page'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('profile_settings_title', 'Profile Page & Onboarding')}</h6>"),
-                        HTML(self.profile_builder_html),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('profile_settings_title', 'Profile Page & Onboarding')}</h6>"),
+                        FinishedHTML(self.profile_builder_html),
                         Field('profile_config'),
                         css_class=self._step_css_class(SETUP_STEP_PROFILE),
                     ),
@@ -929,12 +943,12 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'notifications', 'Notifications'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('notification_settings_title', 'Notifications')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('notification_settings_title', 'Notifications')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'notifications_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='dlux-dependent-settings dlux-notifications-dependent-settings"
                             f"{'' if self.initial.get('notifications_enabled', True) else ' is-disabled'}' "
                             f"aria-disabled='{'false' if self.initial.get('notifications_enabled', True) else 'true'}' "
@@ -976,37 +990,38 @@ class LayoutMixin:
                             Div(Field('notification_flash_max_visible'), css_class='col-12 col-lg-6'),
                             css_class='g-3 mb-3',
                         ),
-                        HTML("</div>"),
+                        FinishedHTML("</div>"),
                         Field('notification_config'),
                         css_class=self._step_css_class(SETUP_STEP_NOTIFICATIONS),
                     ),
                     Div(
                         self._step_badge(s, 'logging', 'Logging'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('log_settings_title', 'Activity Logging')}</h6>"),
-                        HTML(self.log_builder_html),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('log_settings_title', 'Activity Logging')}</h6>"),
+                        FinishedHTML(self.log_builder_html),
                         Field('log_config'),
                         css_class=self._step_css_class(SETUP_STEP_LOGGING),
                     ),
                     Div(
                         self._step_badge(s, 'backups', 'Backups'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_title', 'System Backup Policy')}</h6>"),
-                        HTML(f"<div class='alert alert-info'>{s.get('backup_settings_update_notice', 'Inline updates and rollbacks always create and verify a full system backup before maintenance. An update is stopped if that backup fails.')}</div>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_title', 'System Backup Policy')}</h6>"),
+                        FinishedHTML(f"<div class='alert alert-info'>{s.get('backup_settings_update_notice', 'Inline updates and rollbacks always create and verify a full system backup before maintenance. An update is stopped if that backup fails.')}</div>"),
                         Row(
                             build_settings_toggle_field(self, 'backup_scheduled_enabled', css_class='col-12 col-lg-6'),
-                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), css_class='col-12 col-lg-6'),
+                            Div(Field('backup_schedule_interval_hours', css_class='form-control'), **self._needs_switch('backup_scheduled_enabled', 'col-12 col-lg-6')),
                             Div(Field('backup_retention_days', css_class='form-control'), css_class='col-12 col-lg-6'),
                             Div(Field('backup_max_backups_to_keep', css_class='form-control'), css_class='col-12 col-lg-6'),
                             css_class='g-3',
                         ),
                         Field('backup_auto_export_target', css_class='form-control font-monospace', dir='ltr'),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_incremental_title', 'Incremental Backups')}</h6>"),
-                        build_settings_toggle_field(self, 'backup_incremental_enabled', css_class='col-12'),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_incremental_title', 'Incremental Backups')}</h6>"),
+                        # The two numbers below count for manual incremental backups too, so they stay open.
+                        Div(build_settings_toggle_field(self, 'backup_incremental_enabled'), **self._needs_switch('backup_scheduled_enabled', 'col-12')),
                         Row(
                             Div(Field('backup_full_every_days', css_class='form-control'), css_class='col-12 col-lg-6'),
                             Div(Field('backup_max_chain_length', css_class='form-control'), css_class='col-12 col-lg-6'),
                             css_class='g-3',
                         ),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_recovery_title', 'Interrupted Backup Recovery')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('backup_settings_recovery_title', 'Interrupted Backup Recovery')}</h6>"),
                         Row(
                             build_settings_toggle_field(self, 'backup_auto_retry_enabled', css_class='col-12 col-lg-6'),
                             Div(Field('backup_stall_timeout_minutes', css_class='form-control'), css_class='col-12 col-lg-6'),
@@ -1019,14 +1034,14 @@ class LayoutMixin:
                     ),
                     Div(
                         self._step_badge(s, 'extras', 'Extra Features'),
-                        HTML(f"<div class='alert alert-info'>{s.get('extras_settings_intro', 'Optional integrations that stay switched off until a deployment needs them. Each one is inert while disabled.')}</div>"),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('entry_clipboard_title', 'Entry clipboard')}</h6>"),
+                        FinishedHTML(f"<div class='alert alert-info'>{s.get('extras_settings_intro', 'Optional integrations that stay switched off until a deployment needs them. Each one is inert while disabled.')}</div>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('entry_clipboard_title', 'Entry clipboard')}</h6>"),
                         build_settings_toggle_field(self, 'entry_clipboard_enabled', css_class='col-12'),
                         *self._pdf_settings_layout(s),
-                        HTML(f"<h6 class='fw-bold my-3'>{s.get('scanlink_settings_title', 'ScanLink Scanning')}</h6>"),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('scanlink_settings_title', 'ScanLink Scanning')}</h6>"),
                         build_settings_toggle_field(self, 'scanlink_enabled', css_class='col-12'),
                         Div(Field('scanlink_sites', dir='ltr'), css_class='col-12'),
-                        HTML(
+                        FinishedHTML(
                             f"<div class='dlux-settings-block'>"
                             f"<button type='button' class='btn btn-outline-primary rounded-pill px-4'"
                             f" data-dynamic-modal='{reverse('scanlink_releases_modal')}'"
@@ -1043,7 +1058,7 @@ class LayoutMixin:
                     ),
                     *self._setup_extra_steps(),
                     FormActions(
-                        HTML(
+                        FinishedHTML(
                             f"<div class='d-flex flex-wrap justify-content-end align-items-center gap-2 mt-4 dlux-setup-wizard-actions' dir='{_get_ui_direction()}'>"
                             f"{self._preview_button(s)}"
                             f"<button type='submit' name='submit' class='btn btn-primary px-5 rounded-pill fw-bold dlux-btn-submit'>"
@@ -1051,7 +1066,7 @@ class LayoutMixin:
                             f"</div>"
                         )
                     ) if self.single_step_mode else FormActions(
-                        HTML(
+                        FinishedHTML(
                             f"<div class='d-flex flex-wrap justify-content-end align-items-center gap-2 mt-4 dlux-setup-wizard-actions' dir='{_get_ui_direction()}'>"
                             f"<button type='button' class='btn btn-outline-secondary rounded-pill px-4 dlux-btn-prev'>"
                             f"{s.get('btn_prev', 'Previous')}</button>"
@@ -1063,5 +1078,5 @@ class LayoutMixin:
                             f"</div>"
                         )
                     ),
-                    HTML("</div>")
+                    FinishedHTML("</div>")
                 )

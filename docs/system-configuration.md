@@ -95,9 +95,30 @@ step before it saves. Setup export/import is intended for reusable development
 and staging configuration: it exports settings JSON, not uploaded logo/favicon
 binaries or host-specific email verification state. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file
-that is larger, is not JSON, holds `NaN` or an infinite number, nests too deep to
-parse or is not a settings payload is refused with a translated message, and
-nothing changes.
+that is larger, is not JSON, holds `NaN`, an infinite number or a character no page
+can show (NUL, half of a surrogate pair), nests too deep to parse or is not a settings
+payload is refused with a translated message, and nothing changes.
+
+A file chosen in the wizard fills in every step, a project's own settings step
+included, and replaces what was entered before it, so choose it first. Settings the
+file leaves out keep their defaults. Nothing is saved until setup is finished: every
+step can still be changed, **Remove the file** brings the defaults back, and another
+file replaces the first. The wizard also refuses a file with more than 30 languages,
+and one it cannot draw its steps from.
+
+A file never holds a secret: the mail password, the Google client secret, the Apple
+private key and the weather key. The card that names the file lists the ones the
+file's settings need, each with a button that opens its step, and offers **Finish
+setup** once they are typed or their feature is switched off. When the mail password
+is among them, the wizard opens on **Email Service**. A file that turns OCR on starts
+its service, so finishing asks for your own password. A feature that sends mail and is
+on in the file can be switched off in its own step when mail does not work yet; one
+this server cannot run is greyed out and keeps the file's value.
+
+The file belongs to your session, not to a browser tab. A tab that was opened before
+the file was chosen saves what it shows, without the file. A tab that shows a file
+which was since replaced or removed in another tab saves nothing: it is drawn again,
+with a notice, so the settings can be checked first.
 
 System names are stored without bidi embedding, override or isolate controls
 (U+202A–U+202E, U+2066–U+2069) or other control characters, which would reverse or
@@ -281,6 +302,11 @@ never saved. The **Email service** status line above follows both buttons, so it
 at once what a passed or failed test changed. A successful send verifies the exact
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
+
+Saving or applying such a change [asks for your current
+password](security-dsrp-1.md#when-the-current-password-is-asked-for) once in ten
+minutes, and so does switching **Forgot password?** on or off. What was typed into
+the step stays while the question is open.
 
 With provider settings from the environment, the test vouches for the provider the
 environment named at the time: host, port, encryption, user, certificate check and

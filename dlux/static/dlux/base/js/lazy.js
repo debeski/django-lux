@@ -11,6 +11,14 @@
  * `selector` that is added to the document later, from a single observer that
  * filters by selector instead of each script rescanning the whole document.
  *
+ * DluxDom.component(selector, start) runs `start(element, scope)` once for each
+ * matching element, on the page now or added later, and ends it when the element
+ * leaves the document: `scope.signal` aborts, the timers made with `scope.every()`
+ * and `scope.after()` stop, and the function `start` returned is called. A script
+ * that registers its timers, polls and document listeners on the scope can sit in
+ * a page, modal or region that is replaced without a page load. Moving an element
+ * inside the document does not restart it.
+ *
  * DluxDom.runScripts(root, response) runs the <script> tags that fetched markup
  * put into `root`. A script that carries the nonce of the response it came in
  * runs with this page's nonce; any other keeps its own, so a nonce-only policy
@@ -114,15 +122,24 @@
         return Promise.all(wanted.map(load)).then(() => undefined);
     }
 
+    /** Whether `url` is a file of a bundle. */
+    function bundled(url) {
+        const path = pathOf(url);
+        return Object.values(bundles).some((bundle) => [...(bundle.css || []), ...(bundle.js || [])]
+            .some((file) => pathOf(file) === path));
+    }
+
     /** Names of the bundles `root` needs that have not finished loading. */
     function missing(root) {
         const scope = root || document;
         return Object.keys(bundles).filter((name) => !ready.has(name) && needs(scope, bundles[name].selector));
     }
 
-    window.DluxAssets = { load, ensure, missing };
+    window.DluxAssets = { load, ensure, missing, bundled, script: (url) => inject(url, 'js') };
 
     const watchers = [];
+    // element -> Map(component -> function that ends it)
+    const running = new Map();
     let combined = '';
     let observer = null;
 
@@ -141,6 +158,7 @@
         combined = watchers.map((watcher) => watcher.selector).join(', ');
         if (!observer && typeof MutationObserver === 'function') {
             observer = new MutationObserver((records) => {
+                if (running.size && records.some((record) => record.removedNodes.length)) stopRemoved();
                 records.forEach((record) => {
                     record.addedNodes.forEach((node) => {
                         if (node.nodeType === 1) deliver(node);
@@ -149,6 +167,55 @@
             });
             observer.observe(document.documentElement, { childList: true, subtree: true });
         }
+    }
+
+    function startComponent(component, element) {
+        if (!element.isConnected) return;
+        const own = running.get(element) || new Map();
+        if (own.has(component)) return;
+        const controller = new AbortController();
+        const timers = [];
+        // An answer that arrives after the end starts no new timer.
+        const timer = (start) => (ms, callback) => {
+            if (!controller.signal.aborted) timers.push(start.call(window, callback, ms));
+        };
+        const scope = {
+            signal: controller.signal,
+            every: timer(window.setInterval),
+            after: timer(window.setTimeout),
+        };
+        let cleanup = null;
+        own.set(component, () => {
+            controller.abort();
+            timers.forEach((id) => window.clearTimeout(id));
+            if (typeof cleanup === 'function') cleanup();
+        });
+        running.set(element, own);
+        try {
+            cleanup = component.start(element, scope);
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function stopRemoved() {
+        Array.from(running).forEach(([element, own]) => {
+            if (element.isConnected) return;
+            running.delete(element);
+            own.forEach((stop) => {
+                try {
+                    stop();
+                } catch (error) {
+                    console.error(error);
+                }
+            });
+        });
+    }
+
+    function component(selector, start) {
+        const entry = { start };
+        onAdded(selector, (element) => startComponent(entry, element));
+        document.querySelectorAll(selector).forEach((element) => startComponent(entry, element));
     }
 
     function responseNonce(response) {
@@ -180,7 +247,7 @@
         });
     }
 
-    window.DluxDom = { onAdded, runScripts };
+    window.DluxDom = { onAdded, component, runScripts, executable };
 
     function scanPage() {
         ensure(document).catch(() => {});
@@ -197,7 +264,7 @@
 
     // Pages that open settings editors (Options) fetch them once the page is idle,
     // so the first editor opens as quickly as it did when they loaded up front.
-    window.addEventListener('load', () => {
+    function warmUp() {
         const warm = Array.from(document.querySelectorAll('[data-dlux-assets-warm]'))
             .flatMap((element) => element.dataset.dluxAssetsWarm.split(/\s+/))
             .filter((name) => name && bundles[name]);
@@ -208,7 +275,9 @@
         } else {
             setTimeout(start, 200);
         }
-    });
+    }
+    window.addEventListener('load', warmUp);
+    document.addEventListener('dlux:page-content-loaded', warmUp);
 
     // The guided tour loads with its first click.
     document.addEventListener('click', (event) => {

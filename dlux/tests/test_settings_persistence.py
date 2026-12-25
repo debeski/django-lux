@@ -1,5 +1,6 @@
 """Catalogue-wide contracts for section edits, import patches and settings writers."""
 
+import time
 from copy import deepcopy
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 
+from dlux.auth import typed_password
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
 from dlux.options import write_app_system_config, write_app_system_configs
@@ -111,7 +113,7 @@ class _SettingsPersistenceBase(TestCase):
     def form(self, obj, step, data):
         request = self.factory.post(f'/sys/settings/?step={step}', data)
         request.user = self.user
-        request.session = {}
+        request.session = {typed_password.SESSION_KEY: {'user': self.user.pk, 'at': time.time()}}
         return SystemSettingsForm(request.POST, instance=obj, request=request, user=self.user)
 
 
@@ -221,7 +223,7 @@ class SettingsPersistenceContracts3(_SettingsPersistenceBase):
                     self.assertGreater(len(form.field_steps), 150)
                     self.assertEqual(
                         set(form.fields) - set(form.field_steps),
-                        {'settings_import_file', 'settings_import_processed'},
+                        {'settings_import_file'},
                         'A new settings field must have a section owner before it can be saved safely.',
                     )
                     self.assertTrue(form.is_valid(), form.errors)

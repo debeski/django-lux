@@ -24,6 +24,7 @@ from django.views.generic.detail import DetailView
 # Project imports
 from ..links import home_address, page_address
 from ..forms import DluxAuthenticationForm
+from ..auth import typed_password
 from ..notifications import notify
 from ..utils import (
     can_manage_target_user,
@@ -49,7 +50,9 @@ from ..utils import (
 from ..reports.users import build_user_report, build_user_report_xlsx
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
+from ..models import LinkedDevice
 from .connections import connected_accounts_context
+from .links import device_rows, may_end_devices_of
 
 
 logger = logging.getLogger('dlux')
@@ -115,11 +118,11 @@ class CustomLoginView(LoginView):
         """
         Intercept login. If 2FA enabled, redirect to OTP verification.
         """
-        from ..auth.identity_check import password_was_right
         from ..auth.login_throttle import clear_failed_logins
         clear_failed_logins(self.request, self.request.POST.get('username', ''))
         user = form.get_user()
-        password_was_right(user)
+        # The session is kept through the second factor and login(), with this moment in it.
+        typed_password.mark_typed(self.request, user)
 
         # Check if 2FA is enabled for this user's profile
         if hasattr(user, 'profile') and user.profile.is_2fa_enabled:
@@ -409,6 +412,7 @@ class UserListView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, FilterV
         context["users"] = user_filter.qs
         context["scope_enabled"] = scope_enabled
         context["auto_scope_enabled"] = auto_scope_enabled
+        context["show_linked_devices"] = LinkedDevice.objects.exists()
         
         # Disabling scopes is only safe if no users are currently assigned to any scope
         can_toggle_scope = True
@@ -544,6 +548,8 @@ class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context['target_user_management_tier'] = get_user_management_tier_state_for_user(user)
         context['connected_accounts'] = connected_accounts_context(user)['links']
         context['can_remove_accounts'] = self.request.user.is_superuser and user.pk != self.request.user.pk
+        context['linked_devices'] = device_rows(LinkedDevice.objects.filter(user=user))
+        context['can_end_devices'] = may_end_devices_of(self.request.user, user)
         return context
 
     def render_to_response(self, context, **response_kwargs):

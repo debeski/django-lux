@@ -36,6 +36,7 @@ const SWITCHES = [
   ['extras', 'weather_enabled', null, ['extra_config.weather.enabled']],
   ['extras', 'ocr_enabled', null, ['extra_config.ocr.enabled']],
   ['email', 'email_config_enabled', null, ['email_config.enabled']],
+  ['backups', 'backup_scheduled_enabled', null, ['backup_config.scheduled_enabled']],
 ];
 
 let server, browser;
@@ -57,7 +58,10 @@ async function save(page, what) {
   await page.click(`${MODAL} .dlux-btn-submit`);
   const confirm = page.locator('[data-dlux-confirm-modal].show');
   if (what === 'ocr_enabled') {
-    await confirm.locator('[data-dlux-confirm-password]').fill(CREDENTIALS.password);
+    await confirm.waitFor();
+    // Asked for only once ten minutes have passed since the sign-in.
+    const password = confirm.locator('[data-dlux-confirm-password]');
+    if (await password.isVisible()) await password.fill(CREDENTIALS.password);
     await confirm.locator('[data-dlux-confirm-submit]').click();
   }
   const status = (await answer).status();
@@ -83,8 +87,6 @@ async function set(page, name, choice, on) {
 
 // The weather widget has no relay behind it here and answers 503.
 const unexpected = (errors) => errors.filter((error) => !error.includes('status of 503'));
-// The live preview cannot draw a flipped OCR switch: that one needs the password.
-const NO_PREVIEW = 'console: Failed to load resource: the server responded with a status of 400 (Bad Request)';
 const changed = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => a[key] !== b[key]).sort();
 
 async function saveEveryStep(page) {
@@ -131,7 +133,7 @@ describe('greyed settings keep their values', { concurrency: 1 }, () => {
       last = now;
     }
     assert.deepEqual(lost, {});
-    assert.deepEqual(unexpected(errors), [NO_PREVIEW]);
+    assert.deepEqual(unexpected(errors), []);
     await ctx.close();
   });
 
@@ -151,7 +153,7 @@ describe('greyed settings keep their values', { concurrency: 1 }, () => {
     }
     const end = storedSettings();
     assert.deepEqual(changed(start, end).map((key) => `${key}: ${start[key]} -> ${end[key]}`), []);
-    assert.deepEqual(unexpected(errors), [NO_PREVIEW]);
+    assert.deepEqual(unexpected(errors), []);
     await ctx.close();
   });
 });

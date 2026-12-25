@@ -79,6 +79,12 @@ SYSTEM_ROUTE_META = {
         'permissions': ['is_superuser'],
         'group_key': 'dlux',
     },
+    'manage_links': {
+        'label_key': 'links_title',
+        'icon': 'bi-link-45deg',
+        'permissions': ['is_superuser'],
+        'group_key': 'dlux',
+    },
     'manage_scopes': {
         'label_key': 'tut_users_scopes_title',
         'icon': 'bi-diagram-2',

@@ -1,16 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.19.4",
+  "version": "1.20.0b1",
   "display": {
-    "summary": "Security fixes for old document files, two-factor sign-in, the password form and picture uploads. The backup codes warning reads as plain text.",
+    "summary": "Phone and desktop apps can be linked to the site, and everybody sees and signs out their own devices in the profile. On most lists, saving in a window no longer reloads the page. The password is asked for once in ten minutes, not every time. Uploaded pictures lose their hidden data. Backups are counted apart by kind. Security fixes for filter bars, for the records of your own scope, and for old registration links.",
     "highlights": [
-      "Documents: a file left behind by a removed document, or by an earlier upload, no longer opens from its old address.",
-      "Two-factor sign-in: an authenticator app counts only after you confirm it with a code, and the setup shows a new key each time.",
-      "Change password: after five wrong current passwords the form asks you to wait 15 minutes or to sign in again.",
-      "Pictures: a profile picture or logo that would keep the server busy is refused. Phone photos with a second picture in them can become PDF pages.",
-      "Two-factor sign-in: the warning beside new backup codes no longer shows stray tags."
+      "Links, in Options, replaces the Central panel page: link a phone or desktop app to the site, choose what it may do, and see its devices.",
+      "Profile: your devices with an app stand beside your browsers. Rename or sign out each one, or link a new one with a QR code.",
+      "Lists: after a save in a window, most pages draw only their list again. The page keeps its place, and open panels stay open.",
+      "Passwords: once typed, yours is not asked for again for ten minutes. Changing the email connection or a sign-in secret now asks for it.",
+      "Pictures: uploads are stored upright, smaller and without hidden data, such as where they were taken. File cards show the picture.",
+      "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the disk.",
+      "Backup settings: the interval and incremental backups are greyed out while scheduled backups are off, and the help gives the allowed numbers.",
+      "Lists on phones: a long row of categories continues on the next line, and the list's header no longer runs off the screen."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.19.4"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0b1"
   },
   "requires": {
     "updater_schema": ">=1",

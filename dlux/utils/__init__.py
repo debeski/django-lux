@@ -193,6 +193,7 @@ from .twofactor import (
     is_encrypted_totp_secret,
     set_profile_totp_state,
 )
+from ..framework_tables import is_framework_table
 from .authorization import (
     audit_fields_visible,
     soft_deleted_visible,
@@ -420,6 +421,7 @@ __all__ = [
     "normalize_homepage_config",
     "normalize_language_config",
     "normalize_layout_config",
+    "is_framework_table",
     "normalize_language_catalog",
     "normalize_log_config",
     "normalize_login_config",

@@ -232,7 +232,21 @@ class SystemSettings(SingletonModel):
     public_root_config = models.JSONField(default=default_public_root_config, blank=True, verbose_name="Public Page Configuration")
     homepage_config = models.JSONField(
         default=default_homepage_config,
-        db_default=default_homepage_config(),
+        # The column default of migration 0016. A newer key is filled in on reading, not here.
+        db_default={
+            'default_url': '/accounts/profile/',
+            'allow_user_override': False,
+            'public': {
+                'enabled': False,
+                'separate_url': False,
+                'url': '',
+                'theme': '',
+                'title': '',
+                'meta_description': '',
+                'show_titlebar': False,
+                'show_sidebar': False,
+            },
+        },
         blank=True,
         verbose_name="Homepage Configuration",
     )

@@ -6,6 +6,7 @@ import secrets
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.db import transaction
@@ -797,6 +798,11 @@ def system_restore_start_view(request):
     if not dispatch_system_restore(restore, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets):
         run_system_restore(restore.pk, passphrase=passphrase, old_key=old_key, clear_secrets=clear_secrets)
         restore.refresh_from_db()
+        if restore.status == SystemRestore.STATUS_COMPLETED:
+            # It ended every session, this one too: there is none left to save into, and
+            # the id behind it may be somebody else's in the restored data.
+            request.session.flush()
+            request.user = AnonymousUser()
     return redirect(f"{reverse('system_backup_page')}?restore={restore.token}")
 
 

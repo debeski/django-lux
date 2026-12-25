@@ -72,6 +72,7 @@ from .files import (  # noqa: F401
     FileText,
     FileVersion,
     file_version_upload_to,
+    original_picture_upload_to,
 )
 from .notifications import (  # noqa: F401
     DluxNotification,
@@ -88,6 +89,12 @@ from .users import (  # noqa: F401
     UserKnownDevice,
     UserPresenceSession,
     apply_public_registration_defaults,
+)
+from .client_apps import (  # noqa: F401
+    ClientApp,
+    ClientGrant,
+    LinkedDevice,
+    SignedOutToken,
 )
 from .backup import (  # noqa: F401
     ReportBackup,
@@ -117,6 +124,10 @@ from .activity import (  # noqa: F401
 
 __all__ = [
     'ActivityLog',
+    'ClientApp',
+    'ClientGrant',
+    'LinkedDevice',
+    'SignedOutToken',
     'DluxControlLinkRequest',
     'DluxJob',
     'DluxImageUpdate',
@@ -187,4 +198,5 @@ __all__ = [
     'generate_report_backup_token',
     'logger',
     'managed_asset_upload_to',
+    'original_picture_upload_to',
 ]

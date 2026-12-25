@@ -220,7 +220,7 @@ still control access.
 Opening the builder or inspecting a header does not rewrite the JSON or dirty the
 form. Edits keep unrelated table preferences, other models' overlays and stale
 column names; only an explicit model reset removes that model's stale preferences.
-First-launch file imports refresh the header strip and inspector immediately.
+A settings file chosen in the first setup is drawn into the builder like stored settings.
 
 Hiding and showing a column keeps its position. Reverting labels, icons, sorting or
 ordering to the form's opening configuration restores the original JSON carrier,

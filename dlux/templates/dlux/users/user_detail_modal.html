@@ -113,6 +113,13 @@
         </ul>
     {% endif %}
 
+    {% if linked_devices %}
+        <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2">
+            <i class="bi bi-phone me-1" aria-hidden="true"></i> {{ DLUX_STRINGS.linked_devices_title }}
+        </h6>
+        <div class="mb-4">{% include "dlux/users/_linked_devices.html" with devices=linked_devices can_end=can_end_devices for_manager=True %}</div>
+    {% endif %}
+
     {% if can_view_activity_logs %}
         <!-- Activity Timeline -->
         <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2">

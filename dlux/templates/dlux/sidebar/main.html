@@ -29,7 +29,7 @@
      data-sidebar-show-icons="{% if sidebar.show_icons %}true{% else %}false{% endif %}"
      data-sidebar-collapse-mode="{{ sidebar.collapse_mode|default:'icons' }}"
      data-sidebar-allow-user-density="{% if sidebar.allow_user_density %}true{% else %}false{% endif %}">
-    <div class="sidebar-items-wrapper">
+    <div class="sidebar-items-wrapper" data-dlux-inplace-links>
         <div class="list-group flex-shrink-0">
             {% block items %}
         

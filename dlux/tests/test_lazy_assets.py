@@ -88,7 +88,7 @@ class PageShellTests(SimpleTestCase):
         anchor = base.index('<meta name="dlux-lazy-styles">')
         self.assertLess(anchor, base.index('DLUX_ACTIVE_THEME.css_path'))
 
-    def test_framework_scripts_are_deferred_except_bootstrap_and_form_assets(self):
+    def test_framework_scripts_are_deferred_except_the_few_that_must_not_wait(self):
         base = _template('dlux/base.html')
         tags = _script_tags(base)
         # The strings script blocks on purpose: base_head.js reads it.
@@ -100,8 +100,17 @@ class PageShellTests(SimpleTestCase):
         bootstrap = [tag for tag in tags if 'bootstrap.bundle.min.js' in tag]
         self.assertEqual(len(bootstrap), 1)
         self.assertNotIn(' defer', bootstrap[0])
+        # It notes the content before any other script can change it.
+        refresh = [tag for tag in tags if 'dlux/tables/js/refresh.js' in tag]
+        self.assertEqual(len(refresh), 1)
+        self.assertNotIn(' defer', refresh[0])
+        self.assertIn('data-dlux-table-refresh', refresh[0])
+        place = base.index('dlux/tables/js/refresh.js')
+        self.assertLess(base.index('{% block page_modals %}'), place)
+        self.assertLess(place, base.index('dlux/includes/custom_scripts.html'))
+        self.assertLess(place, base.index('bootstrap.bundle.min.js'))
         for tag in tags[2:]:
-            if tag in bootstrap:
+            if tag in bootstrap + refresh:
                 continue
             with self.subTest(tag=tag):
                 self.assertIn(' defer', tag)

@@ -97,7 +97,7 @@ class ResetPermanentModeTests(TestCase):
         self.su = User.objects.create_superuser('root', 'r@x.com', 'pw')
         from dlux.middleware import _thread_locals
         _thread_locals.user = self.su
-        self.addCleanup(_thread_locals.__dict__.pop, 'user', None)
+        self.addCleanup(setattr, _thread_locals, 'user', None)
         self.AL = apps.get_model('dlux.ActivityLog')
 
     def _rows(self, live=2, trashed=3):
@@ -175,7 +175,7 @@ class ResetExecutionTests(TestCase):
         su = User.objects.create_superuser('root', 'r@x.com', 'pw')
         from dlux.middleware import _thread_locals
         _thread_locals.user = su
-        self.addCleanup(_thread_locals.__dict__.pop, 'user', None)
+        self.addCleanup(setattr, _thread_locals, 'user', None)
         AL = apps.get_model('dlux.ActivityLog')
         for _ in range(3):
             AL.all_objects.create(action='T', model_name='x', category='user')
@@ -216,14 +216,14 @@ class ResetEndpointTests(TestCase):
         c.force_login(user)
         return c
 
-    def test_preview_requires_superuser_and_password(self):
+    def test_preview_requires_superuser_and_execute_the_password(self):
         # non-superuser
         self.assertEqual(self._client(self.joe).post('/sys/admin/data-reset/preview/', {'current_password': 'pw'}, **AJAX).status_code, 403)
-        # wrong password
-        r = self._client(self.su).post('/sys/admin/data-reset/preview/', {'current_password': 'nope'}, **AJAX)
-        self.assertEqual(r.status_code, 400)
-        # correct
-        r2 = self._client(self.su).post('/sys/admin/data-reset/preview/', {'current_password': 'pw12345!'}, **AJAX)
+        # the run asks, the list does not
+        for data in ({'current_password': 'nope'}, {}):
+            r = self._client(self.su).post('/sys/admin/data-reset/execute/', {'models': ['dlux.activitylog'], **data}, **AJAX)
+            self.assertEqual(r.status_code, 400)
+        r2 = self._client(self.su).post('/sys/admin/data-reset/preview/', **AJAX)
         self.assertEqual(r2.status_code, 200)
         self.assertTrue(r2.json()['models'])
 

@@ -229,10 +229,9 @@ class OwnPasswordGuessTests(AccountCase):
 
     def test_wrong_passwords_are_counted_and_logged(self):
         for _ in range(5):
-            self.assertEqual([e.code for e in self.errors('not-it-123', NEW)['old_password']], ['password_incorrect'])
-        # The log keeps one of several equal entries within two seconds.
-        self.assertTrue(ActivityLog.objects.filter(action='PERMISSION_DENIED', created_by=self.person).exists())
-        self.assertEqual([e.code for e in self.errors(OLD, NEW)['old_password']], ['too_many_tries'])
+            self.assertEqual([e.code for e in self.errors('not-it-123', NEW)['old_password']], ['current_password_incorrect'])
+        self.assertEqual(ActivityLog.objects.filter(action='PERMISSION_DENIED', created_by=self.person).count(), 5)
+        self.assertEqual([e.code for e in self.errors(OLD, NEW)['old_password']], ['identity_too_many_tries'])
         self.assertTrue(User.objects.get(pk=self.person.pk).check_password(OLD))
         cache.clear()
         self.assertEqual(self.post(OLD, NEW).status_code, 302)
@@ -255,15 +254,15 @@ class OwnPasswordGuessTests(AccountCase):
 
     def test_the_tries_last_as_long_in_every_cache(self):
         from django.core.cache.backends.filebased import FileBasedCache
-        from dlux.auth import identity_check
+        from dlux.auth import typed_password
 
-        with TemporaryDirectory() as folder, patch.object(
-                identity_check, 'caches', {'default': FileBasedCache(folder, {})}):
+        with TemporaryDirectory() as folder, patch.multiple(
+                typed_password, cache=(files := FileBasedCache(folder, {})), caches={'default': files}):
             for _ in range(6):
-                allowed = identity_check.may_try_password(self.person)
+                allowed = typed_password.may_try(self.person)
             self.assertFalse(allowed)
             with patch('time.time', return_value=time.time() + 800):
-                self.assertFalse(identity_check.may_try_password(self.person))
+                self.assertFalse(typed_password.may_try(self.person))
 
     def test_one_person_does_not_use_up_the_tries_of_another(self):
         for _ in range(6):

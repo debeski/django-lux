@@ -171,6 +171,16 @@ from .connections import (
     remove_user_account_view,
     send_identity_code_view,
 )
+from .client_apps import (
+    client_account_view,
+    client_authorize_view,
+    client_device_view,
+    client_link_view,
+    client_revoke_view,
+    client_token_view,
+    link_device_answer_view,
+    link_device_view,
+)
 from .social import (
     social_callback_view,
     social_continue_view,
@@ -204,12 +214,18 @@ from .updater import (
     dlux_update_state_view,
 )
 
-# Control Panel pairing tile
-from .control_link import (
+# Links: linked apps, their devices, and pairing with a central panel
+from .links import (
+    client_app_delete_view,
+    client_app_form_view,
+    client_app_sign_out_view,
     control_panel_cancel_view,
     control_panel_connect_view,
     control_panel_page,
     control_panel_status_view,
+    linked_device_rename_view,
+    linked_device_sign_out_view,
+    links_view,
 )
 
 from .assets import (

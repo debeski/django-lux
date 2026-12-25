@@ -18,7 +18,7 @@ from PIL import Image, ImageCms, ImageOps, features
 from dlux.assets import validate_asset_upload
 from dlux.files import to_pdf_bytes
 from dlux.forms.users import ProfilePictureField
-from dlux.utils.images import PictureError, redraw_picture
+from dlux.utils.images import PictureError, open_picture, redraw_picture
 
 try:
     import pypdf
@@ -225,6 +225,61 @@ class PictureReaderTests(SimpleTestCase):
         with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
             _photo(photo + cells)
 
+    @skipUnless(features.check('avif'), 'Pillow was built without AVIF')
+    def test_an_avif_counts_as_large_as_the_pictures_in_it(self):
+        whole, clear = _saved(_image(), 'AVIF'), _saved(_image(mode='RGBA'), 'AVIF')
+        size = struct.pack('>II', 80, 60)
+        self.assertIn(size, whole)
+        smaller = whole.replace(size, struct.pack('>II', 8, 6))
+        for data, pixels in ((whole, 4800), (smaller, 4800), (clear, 9600)):
+            with self.subTest(pixels=pixels), patch('dlux.utils.image_parts.MAX_AVIF_PIXELS', pixels - 1):
+                with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(PictureError):
+                    _photo(data)
+            with patch('dlux.utils.image_parts.MAX_AVIF_PIXELS', pixels):
+                self.assertTrue(open_picture(data))
+
+    @skipUnless(features.check('avif'), 'Pillow was built without AVIF')
+    def test_a_moving_avif_gives_its_still_picture(self):
+        red, blue = Image.new('RGB', (80, 60), (200, 30, 30)), Image.new('RGB', (80, 60), (30, 30, 200))
+        moving = _saved(red, 'AVIF', save_all=True, append_images=[blue, blue])
+        self.assertEqual(Image.open(io.BytesIO(moving)).n_frames, 3)
+        image, parts = open_picture(moving)
+        self.assertEqual(getattr(image, 'n_frames', 1), 1)
+        self.assertIn(b'moov', moving)
+        self.assertNotIn(b'moov', parts.drawn)
+        self.assertGreater(_photo(moving).convert('RGB').getpixel((40, 30))[0], 150)
+
+    @skipUnless(features.check('avif'), 'Pillow was built without AVIF')
+    def test_an_avif_that_lists_its_pictures_oddly_is_refused_unopened(self):
+        photo = _saved(_image(), 'AVIF')
+        start = photo.index(b'meta') - 4
+        meta = photo[start:start + struct.unpack_from('>I', photo, start)[0]]
+        places = meta.index(b'iloc') + 4
+        # One entry with 65,535 pieces, for which the list needs no byte.
+        endless = meta[:places + 4] + struct.pack('>HHHHH', 0, 1, 1, 0, 65_535) + meta[places + 14:]
+        for reason, data in {
+            'lists its pictures twice': photo + meta,
+            'iloc': photo.replace(b'iloc', b'free'),
+            'too many pieces': photo.replace(meta, endless),
+            'too many parts': photo + struct.pack('>I4s', 8, b'free') * 2001,
+        }.items():
+            with self.subTest(reason), patch('PIL.Image.open', side_effect=Reached):
+                with self.assertRaisesMessage(PictureError, reason):
+                    _photo(data)
+
+    def test_a_png_of_very_many_parts_is_refused_unopened(self):
+        photo = _saved(_image(), 'PNG')
+        at = photo.index(b'IDAT') - 4
+        for name, (entry, refusal) in ENTRIES.items():
+            for number, refused in ((10, False), (200, True)):
+                data = photo[:at] + _png_chunk(b'IDAT', b'') * number + photo[at:]
+                with self.subTest(name, number=number), patch('dlux.utils.image_parts.MAX_PNG_CHUNKS', 100):
+                    if refused:
+                        with patch('PIL.Image.open', side_effect=Reached), self.assertRaises(refusal):
+                            entry(data)
+                    else:
+                        self.assertTrue(entry(data))
+
     def test_a_tag_of_very_many_fractions_is_refused_unopened(self):
         for number, refused in ((10, False), (1001, True)):
             data = self._tiff(extra=[(282, 5, number, 8)]) + bytes(8 * 1001)
@@ -259,7 +314,7 @@ class PictureReaderTests(SimpleTestCase):
     @skipUnless(pypdf, 'pypdf is not installed')
     def test_a_page_made_in_bands_has_every_pixel(self):
         for mode in ('1', 'L', 'P', 'RGB', 'RGBA', 'LA', 'CMYK', 'I;16'):
-            image = Image.effect_noise((1003, 2501), 90)
+            noise = image = Image.effect_noise((1003, 2501), 90)
             image = image.point(lambda value: value * 200, 'I').convert('I;16') if mode == 'I;16' else image.convert(mode)
             if mode in ('RGBA', 'LA'):
                 image.putalpha(Image.linear_gradient('L').resize(image.size))
@@ -268,6 +323,8 @@ class PictureReaderTests(SimpleTestCase):
             elif mode in ('RGBA', 'LA'):
                 expected = Image.new('RGB', image.size, 'white')
                 expected.paste(image.convert('RGBA'), mask=image.getchannel('A'))
+            elif mode == 'I;16':
+                expected = noise.point(lambda value: value * 200 // 257)
             else:
                 expected = image.convert('RGB')
             stored = pypdf.PdfReader(io.BytesIO(to_pdf_bytes(_saved(image, 'TIFF'), 'scan.tif'))).pages[0]
@@ -316,10 +373,13 @@ class PictureReaderTests(SimpleTestCase):
             return found, found['/Resources']['/XObject']['/Im0'].get_object()
 
         exif = _exif(6)
-        exif[0x011A], exif[0x0128] = 200.0, 2
+        exif[0x011A], exif[0x0128], exif[0x010F] = 200.0, 2, 'Some camera'
         turned = _saved(_image((400, 200)), 'JPEG', exif=exif)
         found, stored = page(turned)
-        self.assertEqual((found.rotation, float(found.mediabox.width), stored._data), (90, 144, turned))
+        self.assertEqual((found.rotation, float(found.mediabox.width)), (90, 144))
+        self.assertEqual(stored._data, open_picture(turned)[1].drawn)
+        self.assertEqual((b'Some camera' in turned, b'Some camera' in stored._data), (True, False))
+        self.assertTrue(stored._data[-2000:] == turned[-2000:])
         exif[0x011A] = 0.0
         found, _stored = page(_saved(_image((300, 150)), 'JPEG', exif=exif))
         self.assertEqual(float(found.mediabox.width), 144)  # 150 dots per inch, as for any image that gives no usable number

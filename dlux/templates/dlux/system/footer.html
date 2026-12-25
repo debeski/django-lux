@@ -18,7 +18,7 @@
 {#   5. Otherwise a default "© <year> <system name>" line.                      #}
 {% include_if_exists 'dlux/includes/custom_footer.html' as custom_footer %}
 {% if custom_footer or APP_CONFIG.appearance.footer_enabled %}
-<footer class="dlux-footer" role="contentinfo">
+<footer class="dlux-footer" role="contentinfo"{% if DLUX_INPLACE and not custom_footer %} data-dlux-inplace-label="footer"{% endif %}>
     {% if custom_footer %}{{ custom_footer }}{% else %}<span class="dlux-footer__text">{% if APP_CONFIG.appearance.footer_text %}{{ APP_CONFIG.appearance.footer_text }}{% elif DLUX_STRINGS.footer_text %}{{ DLUX_STRINGS.footer_text }}{% else %}&copy; {% now "Y" %} {{ APP_CONFIG.identity.display_name|default:"DjangoLux" }}{% endif %}</span>{% if APP_CONFIG.appearance.footer_link_url %}<a class="dlux-footer__link" href="{{ APP_CONFIG.appearance.footer_link_url }}">{{ APP_CONFIG.appearance.footer_link_text|default:APP_CONFIG.appearance.footer_link_url }}</a>{% endif %}{% endif %}
 </footer>
 {% endif %}

@@ -1,0 +1,69 @@
+{# Links, part Central panel: pairing through the resident Composer agent. #}
+{% load dlux_tags %}
+<link rel="stylesheet" href="{% dlux_static 'dlux/panel/css/main.css' %}">
+{% with status=link.connection_status waiting=link.pending %}
+<div class="dlux-link-panel-head">
+    <p class="small text-muted mb-0">{{ DLUX_STRINGS.control_link_tile_desc }}</p>
+    <span class="dlux-control-state dlux-control-state--{% if status == 'connected' or status == 'pending' %}{{ status }}{% else %}offline{% endif %}" data-control-link-badge>
+        <span class="dlux-control-state-dot"></span>
+        {% if status == 'connected' %}{{ DLUX_STRINGS.control_link_connected }}{% elif status == 'pending' %}{{ DLUX_STRINGS.control_link_pending }}{% elif status == 'disconnected' %}{{ DLUX_STRINGS.control_link_disconnected_badge }}{% else %}{{ DLUX_STRINGS.control_link_not_connected }}{% endif %}
+    </span>
+</div>
+
+{% if status == 'disconnected' %}
+{% dlux_alert level="warning" class="dlux-control-notice" attrs="data-control-link-disconnected" %}
+    <i class="bi bi-plug-fill" aria-hidden="true"></i>
+    <span>
+        {% if link.revoked %}<strong>{{ DLUX_STRINGS.control_link_revoked_title }}</strong> {{ DLUX_STRINGS.control_link_revoked_note }}
+        {% else %}<strong>{{ DLUX_STRINGS.control_link_disconnected_title }}</strong> {{ DLUX_STRINGS.control_link_disconnected_note }}{% endif %}
+        <bdi dir="ltr" class="text-break">{{ link.control_url }}</bdi>
+    </span>
+{% enddlux_alert %}
+{% endif %}
+
+{% if link.queue_error %}
+{% dlux_alert level="danger" class="dlux-control-notice" %}
+    <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+    <span><strong>{{ DLUX_STRINGS.control_link_queue_failed }}</strong> <span class="text-break">{{ link.queue_error }}</span></span>
+{% enddlux_alert %}
+{% elif waiting %}
+{% dlux_alert level="warning" class="dlux-control-notice" role="status" attrs="data-control-link-pending" %}
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    <span>{{ DLUX_STRINGS.control_link_pending_note }}</span>
+{% enddlux_alert %}
+<span hidden data-dlux-pairing-wait="{% url 'control_panel_status' %}"></span>
+{% elif link.last_enroll.state == "error" %}
+{% dlux_alert level="danger" class="dlux-control-notice" %}
+    <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+    <span><strong>{{ DLUX_STRINGS.control_link_failed }}</strong> <span class="text-break">{{ link.last_enroll.error|default:"-" }}</span></span>
+{% enddlux_alert %}
+{% endif %}
+
+<form method="post" action="{% url 'control_panel_connect' %}" class="dlux-form" novalidate data-dlux-pairing-form>
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger small" role="alert" data-autoclose="false">{{ error }}</div>{% endfor %}
+    {% if not waiting or link.queue_error %}
+    <h6 class="mb-1">{% if link.enrolled %}{{ DLUX_STRINGS.control_link_repair_title }}{% else %}{{ DLUX_STRINGS.control_link_connect_title }}{% endif %}</h6>
+    {% if link.enrolled %}<p class="small text-muted">{{ DLUX_STRINGS.control_link_repair_hint }}</p>{% endif %}
+    {% for field in form %}{% include "dlux/links/_field.html" %}{% endfor %}
+    {% endif %}
+    <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
+        {% if waiting %}<button type="submit" class="btn btn-outline-secondary rounded-pill" name="cancel" value="1">{{ DLUX_STRINGS.control_link_cancel }}</button>{% endif %}
+        {% if not waiting or link.queue_error %}<button type="submit" class="btn btn-primary rounded-pill"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.control_link_submit }}</button>{% endif %}
+    </div>
+</form>
+
+<h6 class="mt-4 mb-3">{{ DLUX_STRINGS.control_link_connection_title }}</h6>
+<dl class="dlux-control-details">
+    {% if link.enrolled %}
+    <div><dt>{{ DLUX_STRINGS.control_link_url_label }}</dt><dd class="text-break"><bdi dir="ltr">{{ link.control_url|default:"—" }}</bdi></dd></div>
+    <div><dt>{{ DLUX_STRINGS.control_link_agent_id }}</dt><dd class="text-break"><bdi dir="ltr">{{ link.agent_id|default:"—" }}</bdi></dd></div>
+    <div><dt>{{ DLUX_STRINGS.control_link_enrolled_at }}</dt><dd><bdi dir="ltr">{{ link.enrolled_at|default:"—" }}</bdi></dd></div>
+    <div><dt>{{ DLUX_STRINGS.control_link_last_contact }}</dt><dd><bdi dir="ltr">{{ link.last_contact_at|default:"—" }}</bdi></dd></div>
+    {% else %}
+    <div><dt>{{ DLUX_STRINGS.control_link_transport_label }}</dt><dd><i class="bi bi-lock-fill" aria-hidden="true"></i> {{ DLUX_STRINGS.control_link_transport_value }}</dd></div>
+    <div><dt>{{ DLUX_STRINGS.control_link_credential_label }}</dt><dd><i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i> {{ DLUX_STRINGS.control_link_credential_value }}</dd></div>
+    {% endif %}
+    <div><dt>{{ DLUX_STRINGS.control_link_agent_version }}</dt><dd><bdi dir="ltr">{{ link.composer_version|default:"—" }}</bdi></dd></div>
+</dl>
+{% endwith %}

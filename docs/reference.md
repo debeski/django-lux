@@ -311,7 +311,8 @@ shipped pages call are left out; `dlux/urls.py` has every route.
   until a password change succeeds, which clears the marker; the new password must
   differ from the old one. Initial User Setup waits until then.
 - `/sys/admin/force-password-change-all/` is a POST-only superuser endpoint behind
-  the Options Admin panel. It requires the current password and sets the same marker
+  the Options Admin panel. It requires the
+  [current password](security-dsrp-1.md#when-the-current-password-is-asked-for) and sets the same marker
   on every non-superuser, keeping their other preferences. It writes 500 profiles per
   `bulk_update`, so its query count does not grow per user.
 - `/sys/logs/` and `/sys/logs/<int:pk>/details/` require `dlux.view_activitylog` or
@@ -342,12 +343,14 @@ Report and backup routes are described with their features in
 - backup codes are stored hashed in `Profile.backup_codes`
 - login 2FA redirects validate `next` against allowed hosts before redirecting
 - destructive profile-side 2FA actions such as disable, backup-code regeneration, and
-  session revocation require the current-password guard on the backend
+  session revocation require the current-password guard on the backend; the first two and
+  trusting the current browser [ask every time](security-dsrp-1.md#when-the-current-password-is-asked-for)
 - Profile can trust the current browser after current-password confirmation; untrusted
   sessions cannot revoke trusted sessions
 - when `prevent_multiple_active_sessions` is enabled, each newly authenticated session
   revokes every other active session for that user; the older browser is redirected to
-  the session-ended page on its next request
+  the session-ended page on its next request. Apps signed in for that user are not
+  sessions and stay signed in ([Linked Devices](client-apps.md#when-a-sign-in-ends))
 - when `prevent_multiple_active_sessions` is disabled, successful logins do not revoke
   another browser's database- or cache-backed session; changing the system setting
   takes effect through normalized runtime config without a restart
@@ -357,6 +360,33 @@ Report and backup routes are described with their features in
   not block authenticator setup
 
 ### API Endpoints
+
+#### Apps
+
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/accounts/apps/authorize/` | `GET`, `POST` | The page where a person allows an app to sign in |
+| `/accounts/apps/token/` | `POST` | Exchange a one-time code for a token |
+| `/accounts/apps/revoke/` | `POST` | End the app's own sign-in |
+| `/accounts/apps/link/` | `POST` | Exchange a scanned QR code for a code and a number. `GET` is for a phone's own camera: a page that says to scan inside the app |
+| `/.well-known/oauth-authorization-server` | `GET` | At the root of the site, wherever `dlux.urls` is mounted: where the addresses above are. A project's own route there wins |
+| `/sys/api/account/` | `GET` | Who is signed in, on which device, and what works for them |
+| `/sys/api/device/` | `POST` | The app reports its version, the device's model and system |
+
+What an app sends and gets is in the [App Guide](client-app-guide.md), the routes it may
+call in [Linked Apps And Devices](client-apps.md#marking-a-view).
+
+The Links window and what it saves (dynamic modal views, superusers only), and a
+person's own devices:
+
+| Route | Purpose |
+| --- | --- |
+| `/sys/links/` | `manage_links`: `?part=apps`, `add`, `panel` or `devices` with `&app=<pk>`; in the address bar it opens Options with the window |
+| `/sys/links/apps/add/`, `/sys/links/apps/<pk>/`, `…/<pk>/delete/` | Link, change and unlink an app |
+| `/sys/links/apps/<pk>/sign-out/` | Sign out every device of an app |
+| `/accounts/devices/<pk>/sign-out/` | Sign out a device: one's own, or one of an account the caller may change |
+| `/accounts/devices/<pk>/rename/` | Give one's own device another name |
+| `/accounts/profile/link-device/` | Plain pages: [link a device by QR code](client-apps.md#linking-a-device-by-qr-code) |
 
 #### Autofill
 
@@ -499,11 +529,16 @@ never stored here; see
     "theme": "",
     "title": "",
     "meta_description": "",
+    "modal_size": "standard",
     "show_titlebar": false,
     "show_sidebar": false
   }
 }
 ```
+
+`public.modal_size` (`compact`, `standard` or `wide`; legacy flat key
+`public_root_modal_size`) sets the width of the public modal
+(`dlux/public/modal.html`) on wide screens.
 
 New code uses `homepage_config` and `search_config`, or their accepted aliases
 (`homepage`/`public_homepage`, `search`/`global_search`). Until 2.0 the legacy
@@ -827,7 +862,8 @@ theme/typography/layout/language configs) and **not** per-user prefs (those live
 `Profile.preferences`):
 
 - `show_completion_widget`, `show_session_device_cards`, `show_activity_feed` — gate the
-  matching profile-page sections. The profile activity feed shows at most the latest five
+  matching profile-page sections; `show_session_device_cards` hides the list of browsers,
+  and [linked devices](client-apps.md#linked-devices) are always shown. The profile activity feed shows at most the latest five
   project activity entries and latest five system interaction entries. Their System Settings
   controls share an auto-fitting row and wrap as the available width narrows.
 - `security_nudges` — `off` / `subtle` / `persistent` (account-health prompt for missing 2FA).
@@ -940,6 +976,8 @@ Supported table Meta overrides:
 - `dlux_per_page = 20` to force a fixed default page size for one table
 - `dlux_per_page_options = (10, 20, 50, 100)` to override the built-in page-size choices
 - `dlux_actions = False` to disable default Dlux row actions
+- `dlux_refresh_in_place = False` to load the page after a modal save instead of
+  redrawing the table ([Showing a save on the page](ui-integration.md#showing-a-save-on-the-page))
 - `dlux_show_footer = False` to drop the footer toolbar (page-size, density switcher,
   record summary, pagination); such a table renders unpaginated, since nothing would
   be left to reach page two
@@ -995,9 +1033,14 @@ The system records several action families out of the box, including:
 
 | Helper | Purpose |
 | --- | --- |
-| `require_current_password(request, allow_confirmed=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
-| `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it; use it for any other check of the request's own password. |
+| `require_current_password(request, allow_confirmed=False, allow_recent=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_recent=True` lets a script's request through without a password when it was typed in this session in the last ten minutes; see [When the current password is asked for](security-dsrp-1.md#when-the-current-password-is-asked-for). `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
+| `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it. It counts and remembers nothing. |
+| `own_password_refusal(request, raw_password, user=None, allow_recent=False, rehash=True)` | For a form that checks the current password itself: why it is refused, as a text key, or `''`. Counts and logs wrong ones, and starts the ten minutes after a right one. `own_password_message(refusal)` is its translated text. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
+| `client_api(view=None, needs=…, reads=False)` | Decorator from `dlux.client_api`: opens the view to linked apps and is its permission check, for apps and browsers. `needs` names one or several abilities, or `client_api.SIGNED_IN`; `reads=True` lets a search use `POST`. Goes on top. See [Linked Apps And Devices](client-apps.md#marking-a-view). |
+| `client_api.may(request, name)` | Inside a view: may this request use the ability `name`, too? For a browser and an app. |
+| `Ability(name, permissions=[…], writes=False)` | From `dlux.client_api`: one thing an administrator can let an app do, listed in a Django app's `app_abilities.py`. See [Abilities](client-apps.md#abilities). |
+| `LinkedDevice.objects.signed_in()` | From `dlux.models`: the devices whose sign-in works now. Ask it before anything is sent to a device. |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
 | `count_public_form_post(request, bucket, per_address=5, total=300, window=3600)` | Counts one POST against the same limits and returns `PublicFormLimitResult(allowed, limit, retry_after)`, for views that decide their own refusal. `rate_limited_response(request, result)` builds the default 429. |
 
@@ -1012,6 +1055,17 @@ def my_sensitive_view(request):
         return failure_response
     # continue mutation
 ```
+
+From a page, `window.dluxConfirmPassword({ title, description, confirmLabel, danger,
+requirePassword: true, onConfirm(password, { showError }) })` opens the shared window and
+posts what `onConfirm` sends. With `allowRecent: true` it leaves the field out while the
+password was typed lately and hands `onConfirm` an empty string; give it only for a view
+that passes `allow_recent=True`.
+
+For a request that needs the password only sometimes, `dluxConfirmPassword.whenAsked(send)`
+calls `send('')` first. When the answer carries `confirm_password: { title, description }`
+the window opens and `send(password)` runs again. It resolves with the parsed answer, or
+with `null` when the window was closed.
 
 Typical TOTP state persistence usage:
 
@@ -1042,6 +1096,9 @@ def complaint(request):
 | Helper | Purpose |
 | --- | --- |
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
+| `{% block nav %}` in `dlux/public_base.html` | Links and buttons for the public header, in a row while they fit and behind a menu button when they do not. Script: `dlux/public/js/public_nav.js`, loaded only when the block has content. See [Template Customization](template-customization.md#header-links). |
+| `{% include "dlux/public/modal.html" %}` | The public modal for pages on `dlux/public_base.html`, included once in the `scripts` block of the list page and of the item page. Links marked `data-dlux-public-modal` open their page's `data-dlux-public-modal-body` fragment in a dialog (title from `data-dlux-public-modal-title` or the fragment's `<h1>`); width from `homepage_config.public.modal_size`. Script: `dlux/public/js/public_modal.js`. See [Template Customization](template-customization.md#public-modal). |
+| `apply_picture_field(form, 'field_name', max_edge=1600, original='')` | Make a file field store pictures upright, small and without hidden data, and show them on the file card. `PictureField` is the same for a form without a model. See [UI Integration](ui-integration.md#picture-fields). |
 | `build_settings_toggle_field(form, 'field_name', css_class='...')` | Render the shared setup/System Settings toggle-card control for boolean fields. |
 | `settings_section(title, *items)` | A titled panel for a project settings form's layout, to split a long tile into several panels. See [UI Integration](ui-integration.md#how-a-settings-tile-looks). |
 | `DluxLookupField(queryset=..., create={...})` | Turn a ForeignKey into a search-and-add box: type a name, reuse an exact match, get warned about a near miss, add what is genuinely new. See [UI Integration](ui-integration.md#search-and-add-fields). |
@@ -1069,6 +1126,7 @@ def complaint(request):
 | `restrict_user_rows(actor, model, queryset)` | Limits a generic read of `auth.User` / `dlux.Profile` rows to the actor's manageable users plus itself; other models pass through |
 | `restrict_log_rows(actor, model, queryset)` | Limits a read of `dlux.ActivityLog` rows to what the log page lists for the actor: superusers' own actions for superusers only, the audit category as `can_view_audit_log()` says; other models pass through |
 | `can_view_audit_log(user)` | `True` for superusers and Global Staff: who sees the audit category of the activity log |
+| `visible_rows(user, model, queryset=None)` (`dlux.utils.users`) | The rows of a model that a generic read may show: `restrict_user_rows()`, `restrict_log_rows()`, scope, then the project's row filters. The model's `view` permission is the caller's to check |
 | `target_outranks_actor(actor, target)` | `True` when the target holds a permission (direct or through groups, active or not) that the actor lacks, or is a superuser the actor is not |
 | `get_visible_group_presets(user)` | Preset Groups (auth.Group + GroupProfile) a user may see/assign: global + own-scope for scoped staff, all for superuser/Global Staff |
 | `can_manage_group_preset(actor, group)` | `True` if actor may CRUD/manage-membership on a preset (global presets are superuser/Global-Staff only; scoped staff manage own-scope presets) |
@@ -1081,13 +1139,14 @@ def complaint(request):
 | `collect_related_objects(instance, ignore_relations=None)` | Inspect reverse and related objects for reporting or delete warnings; `ignore_relations` names internal accessors to skip |
 | `has_related_records()` | Fast relation check before destructive actions |
 | `setup_filter_helper()` | Normalize filter UI and clear-button behavior |
+| `dlux.utils.markup`: `FinishedHTML`, `PlainHidden`, `PlainSubmit` | Crispy layout pieces that draw their text as it is. See [UI Integration](ui-integration.md#text-in-a-form-layout) |
 | `arabic_search_q(term, fields)` | Variant-aware Arabic `icontains`: one OR'd `Q` over `fields` matching every common spelling of `term` (alef/hamza forms, ي/ى/ئ, ة/ه, ق/غ, و/ؤ, Farsi ی/ک, Arabic-Indic digits, ignoring diacritics/tatweel/hamza) via `__iregex` — stored values need no migration |
 | `arabic_search_pattern(term)` | The underlying regex builder (confusable letters become character classes); reusable for custom lookups |
 | `normalize_arabic(value)` | Fold a string to one canonical Arabic spelling (for Python-side comparison, dedup keys, or a stored shadow column); `ARABIC_EQUIVALENCE_GROUPS` is the overridable default fold table (`groups=` kwarg on all three) |
 | `set_field_attrs()` | Apply DjangoLux-friendly widget classes and affordances to a form, including the shared datepicker hook (`.dlux-datepicker`; `.flatpickr` is still accepted) |
 | `translate_choices()` | Translate choice lists using the system translation engine |
 | `log_user_action()` | Create consistent audit log entries |
-| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances |
+| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances. A picture's [kept original](ui-integration.md#keeping-the-original) only by its field name |
 | `fetch_excel()` | Export queryset data to Excel with hidden system/file columns |
 | `dlux.utils.spreadsheets.append_text_safe_row()` | Append an openpyxl row whose strings stay text cells, never formulas |
 
@@ -1099,6 +1158,7 @@ def complaint(request):
 | `dlux.access.unregister_modal_queryset_filter(fn)` | Remove a filter (tests). |
 | `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
+| `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |
 
 See [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 
@@ -1173,6 +1233,14 @@ See [Task Runner](task-runner.md).
   your own account in the user manager, needs `current_password`
 - `/sys/modals/manager/…` and any `DynamicModalManagerView` without its own `form_class`
   refuse the `User` and `Profile` models
+- the address opens records only: DjangoLux's and Django's own tables (jobs, backups,
+  sessions, groups, sign-ins; `dlux.utils.is_framework_table()`) are refused there and in
+  `modal_delete`, for superusers too. Scopes, sections and System Settings open. A
+  `DynamicModalManagerView` that names its `model`, or its `form_class` (`template_name`
+  for a view without a form), decides for itself, but its rows of those tables offer no
+  Delete, because `modal_delete` still refuses them
+- a section that links to accounts or to one of those tables offers them as choices, not as
+  a subsection to edit
 - dedicated user-management modals follow the same staff/scope/superuser rules as
   `dlux/views/users.py`
 - changing another user — editing (including `is_active`), the permissions modal,
@@ -1238,7 +1306,7 @@ Internal tokens are resolved by `user_matches_permission_token()` in
 Two conventions, so the name tells you what a thing is:
 
 - **URL names are `manage_<plural>`** — `manage_users`, `manage_scopes`,
-  `manage_groups`, `manage_sections`, `manage_assets`.
+  `manage_groups`, `manage_sections`, `manage_assets`, `manage_links`.
 - **Template names say whether it is a page or a fragment.**
   `manage_<plural>.html` is a full page that extends a base;
   `_<noun>_manager.html` is an embeddable partial rendered into a modal, and
@@ -1300,6 +1368,7 @@ These features are documented in their own guides:
 | Global search | [UI Integration](ui-integration.md#global-search) |
 | Unsaved-changes guard and dismissible dialogs | [UI Integration](ui-integration.md#unsaved-changes-guard) |
 | Search-and-add (lookup) fields | [UI Integration](ui-integration.md#search-and-add-fields) |
+| Picture fields that clean their uploads | [UI Integration](ui-integration.md#picture-fields) |
 | Alert auto-close and the Lux signature | [UI Integration](ui-integration.md#alert-auto-close) |
 | Assisted entry and sticky forms | [Template Customization](template-customization.md#assisted-entry) |
 | Entry clipboard | [Entry Clipboard](entry-clipboard.md) |

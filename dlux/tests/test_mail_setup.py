@@ -1,7 +1,7 @@
 """Email setup through the environment: encryption from the port, the read-only
 Email step, the relay timeout, and failures that name their hop and step."""
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import password_typed, setup_test_environment
 
 setup_test_environment()
 
@@ -414,6 +414,7 @@ class EnvStorageApplyTests(_IsolatedSettingsTestCase):
         get_user_model().objects.create_superuser(username='mail-admin', email='m@e.com', password='adminpass123')
         self.client = Client()
         self.client.login(username='mail-admin', password='adminpass123')
+        password_typed(self.client)
 
     def _apply(self, data):
         return self.client.post(reverse('email_config_apply'), data)

@@ -17,6 +17,7 @@ from django.apps import apps
 from django.contrib.messages import get_messages
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -64,6 +65,8 @@ class NotificationEvent:
     expires_at: object | None = None
     event_key: str = ''
     include_actor: bool | None = None
+    # The people named in ``recipients`` get it whatever their scope: it is about themselves.
+    any_scope: bool = False
 
 
 def _normalize_level(level):
@@ -313,17 +316,18 @@ def _scope_allows_recipient(user, scope, obj=None):
 
 
 def _view_permission_for_object(obj):
+    """The permission that lets somebody hear about ``obj``, a record or its model."""
     meta = getattr(obj, '_meta', None)
     if meta is None:
         return ''
-    policy = getattr(obj.__class__, 'dlux_notify', None)
+    policy = getattr(obj if isinstance(obj, type) else obj.__class__, 'dlux_notify', None)
     if isinstance(policy, dict) and policy.get('view_permission'):
         return str(policy['view_permission']).strip()
     return f'{meta.app_label}.view_{meta.model_name}'
 
 
-def _recipient_can_view_event(user, event, scope):
-    if not _scope_allows_recipient(user, scope, event.obj):
+def _recipient_can_view_event(user, event, scope, any_scope=False):
+    if not any_scope and not _scope_allows_recipient(user, scope, event.obj):
         return False
     obj = event.obj
     if obj is None or getattr(user, 'is_superuser', False):
@@ -482,12 +486,13 @@ def _resolve_recipients(event, delivery, scope, obj_meta):
 
     actor_id = getattr(actor, 'pk', None)
     include_actor = bool(delivery.get('include_actor'))
+    named = {user.pk for user in _coerce_user_list(event.recipients)} if event.any_scope else set()
     unique = []
     for pk, user in users.items():
         if actor_id == pk and not include_actor:
             continue
         direct_actor = actor_id == pk and 'actor' in origins.get(pk, set())
-        if not direct_actor and not _recipient_can_view_event(user, event, scope):
+        if not direct_actor and not _recipient_can_view_event(user, event, scope, any_scope=pk in named):
             continue
         unique.append(user)
     return unique
@@ -808,6 +813,7 @@ def _notify(
     expires_at=None,
     event_key='',
     include_actor=None,
+    any_scope=False,
     source='manual',
     **options,
 ):
@@ -844,6 +850,7 @@ def _notify(
         expires_at=expires_at,
         event_key=event_key,
         include_actor=include_actor,
+        any_scope=any_scope,
     )
     return emit_notification_event(event)
 
@@ -974,9 +981,60 @@ def notify_model_event(instance, action, *, details=None, activity_log=None, req
     )
 
 
+def _readable_sources(user, model_key, object_ids):
+    """Which of ``object_ids``, records of the model ``model_key``, may ``user`` read now?
+
+    The same rows as the details route gives: permission, scope and the project's row filters.
+    """
+    from .utils.users import visible_rows
+
+    try:
+        model = apps.get_model(model_key)
+    except (LookupError, ValueError):
+        return []
+    permission = _view_permission_for_object(model)
+    if not permission or not user.has_perm(permission):
+        return []
+    # No number means a record that was deleted before its notice: nobody can say who could read it.
+    stored = {}
+    for text in filter(None, object_ids):
+        try:
+            # A notice keeps the number as the record was given it: a UUID in capitals, for one.
+            stored.setdefault(model._meta.pk.to_python(text), []).append(text)
+        except (ValidationError, ValueError, TypeError):
+            pass
+    rows = visible_rows(user, model).filter(pk__in=list(stored)).values_list('pk', flat=True)
+    return [text for pk in rows for text in stored.get(pk, ())]
+
+
+def states_for_request(request):
+    """The notifications of the request's person, without those they dismissed.
+
+    An app signed in for the person (``request.dlux_client``) gets only what is about
+    records it can read itself at this moment, and what is about no record: security and
+    system notices.
+    """
+    states = apps.get_model('dlux', 'DluxNotificationState').objects.select_related('notification').filter(
+        user=request.user, dismissed_at__isnull=True)
+    if not hasattr(request, 'dlux_client'):
+        return states
+    sources = {}
+    for key, pk in states.exclude(notification__source_model_key='').order_by().values_list(
+            'notification__source_model_key', 'notification__source_object_id').distinct():
+        sources.setdefault(key, set()).add(pk)
+    allowed = Q(notification__source_model_key='')
+    for key, pks in sources.items():
+        allowed |= Q(notification__source_model_key=key,
+                     notification__source_object_id__in=_readable_sources(request.user, key, pks))
+    return states.filter(allowed)
+
+
 def serialize_notification_state(state, request=None):
     notification = state.notification
     metadata = notification.metadata or {}
+    if hasattr(request, 'dlux_client'):
+        # The old and new values of a change: an app reads the record instead.
+        metadata = {name: value for name, value in metadata.items() if name != 'details'}
     return {
         'id': notification.pk,
         'state_id': state.pk,
@@ -1022,12 +1080,8 @@ def get_notification_context(request, limit=None):
             'section_counts': {},
             'config': config,
         }
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
     now = timezone.now()
-    qs = DluxNotificationState.objects.select_related('notification').filter(
-        user=user,
-        dismissed_at__isnull=True,
-    ).filter(
+    qs = states_for_request(request).filter(
         Q(notification__expires_at__isnull=True) | Q(notification__expires_at__gt=now)
     ).order_by('-notification__created_at')
     unread_qs = qs.filter(read_at__isnull=True)
@@ -1064,9 +1118,11 @@ def get_notification_context(request, limit=None):
     }
 
 
-def mark_notification_read(user, notification_id):
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
-    state = DluxNotificationState.objects.select_related('notification').get(
+def mark_notification_read(user, notification_id, states=None):
+    """Mark one of the user's notifications as read; ``states`` narrows the choice (``states_for_request()``)."""
+    if states is None:
+        states = apps.get_model('dlux', 'DluxNotificationState').objects.select_related('notification')
+    state = states.get(
         notification_id=notification_id,
         user=user,
     )
@@ -1094,10 +1150,12 @@ def dismiss_notification(user, notification_id):
     return state
 
 
-def mark_all_notifications_read(user):
-    DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
+def mark_all_notifications_read(user, states=None):
+    """Mark the user's notifications as read; ``states`` narrows them (``states_for_request()``)."""
+    if states is None:
+        states = apps.get_model('dlux', 'DluxNotificationState').objects
     now = timezone.now()
-    return DluxNotificationState.objects.filter(
+    return states.filter(
         user=user,
         read_at__isnull=True,
         dismissed_at__isnull=True,

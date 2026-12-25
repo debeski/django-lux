@@ -48,6 +48,9 @@ from ..utils import (
     resolve_user_theme_preference,
 )
 from ..translations import get_strings
+from ..models import ClientApp, LinkedDevice
+from .client_apps import may_link_device
+from .links import device_rows
 from ..auth.identity_check import confirmation_state
 from .connections import connected_accounts_context
 from .twofa import get_2fa_config
@@ -316,11 +319,17 @@ def user_profile(request):
                     category='security',
                     metadata={'message_key': 'msg_providers_unlinked'},
                 )
+            if LinkedDevice.objects.filter(user=user).exists():
+                notify.info(
+                    s.get('msg_devices_sign_in_again'),
+                    request=request,
+                    action='devices_sign_in_again',
+                    category='security',
+                    metadata={'message_key': 'msg_devices_sign_in_again'},
+                )
             return redirect('user_profile')
         else:
             logger.warning("Password change validation failed for user pk=%s", user.pk)
-            if password_form.has_error('old_password', 'password_incorrect'):
-                log_audit_event(request, 'permission_denied', 'PERMISSION_DENIED', instance=user, model_name='password')
 
     # --- Profile Stats & Activity ---
     UserActivityLog = apps.get_model('dlux', 'ActivityLog')
@@ -407,6 +416,7 @@ def user_profile(request):
 
     profile_config = get_system_config().get('profile_config') or {}
 
+    can_link_device = may_link_device(user)
     context = {
         'profile_config': profile_config,
         'profile_show_completion': profile_config.get('show_completion_widget', True),
@@ -436,6 +446,10 @@ def user_profile(request):
             request.session.get_expiry_date(),
         ),
         'connected_accounts': connected_accounts_context(user),
+        # Without a linked app there is nothing to say about devices.
+        'show_linked_devices': can_link_device or ClientApp.objects.exists(),
+        'can_link_device': can_link_device,
+        'linked_devices': device_rows(LinkedDevice.objects.filter(user=user)),
         'identity_state': confirmation_state(request),
     }
 
@@ -445,7 +459,7 @@ def user_profile(request):
 @login_required
 @require_POST
 def revoke_profile_session(request, session_key):
-    if failure_response := require_current_password(request, allow_confirmed=True):
+    if failure_response := require_current_password(request, allow_confirmed=True, allow_recent=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'

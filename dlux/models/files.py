@@ -1,12 +1,15 @@
 """File history and file text: earlier versions of document files, and their OCR text."""
 
 import os
+import re
+import uuid
 
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from ..system.media_folders import ORIGINAL_PICTURES
 from .base import ScopedModel
 
 
@@ -17,6 +20,19 @@ def file_version_upload_to(instance, filename):
     label = f'{instance.content_type.app_label}_{instance.content_type.model}' if instance.content_type_id else 'unknown'
     name = get_valid_filename(os.path.basename(filename)) or 'file.pdf'
     return f'dlux/file_history/{label}/{instance.object_id}/{instance.field_name}/v{instance.version_number}_{name}'
+
+
+def original_picture_upload_to(instance, filename):
+    """``dlux/assets/private/originals/<app>.<model>/<random name>``, a folder the proxy refuses to everyone.
+
+    For the field that keeps a picture as it was uploaded; see
+    ``dlux.forms.apply_picture_field(original=…)``. At most 100 characters, what a
+    ``FileField`` holds unless told otherwise.
+    """
+    suffix = os.path.splitext(os.path.basename(filename))[1].lower()
+    if not re.fullmatch(r'\.[a-z0-9]{1,4}', suffix):
+        suffix = ''
+    return f'{ORIGINAL_PICTURES}{instance._meta.label_lower[:32]}/{uuid.uuid4().hex}{suffix}'
 
 
 class FileVersion(ScopedModel):

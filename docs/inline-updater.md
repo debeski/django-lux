@@ -729,7 +729,9 @@ when reconcile clears the mark.
 
 The Composer agent row has one icon that checks, a second that appears only when
 the channel publishes a newer Composer, and a tick when it does not. Updating the
-agent confirms with the current password through the shared password prompt.
+agent confirms with the current password through the shared password prompt. Here and in
+the tables below, the password is asked for
+[once in ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for).
 
 The release channel and the check interval are not among the rows. They are set
 once and then left alone, and a slider beside the rows is easy to nudge by
@@ -895,7 +897,7 @@ steps, but only one button each:
 1. The check returns the findings *and* what `check --fix` would change: a unified
    diff per file, writing nothing, plus a SHA-256 digest of the files Composer
    read. The repair icon appears only if that found something.
-2. **Apply repairs** re-verifies the administrator's current password, and the
+2. **Apply repairs** asks for the administrator's current password, and the
    request carries that digest, taken from the check's own result and never from
    the browser. Composer refuses the apply when the files no longer hash to it, so
    the change that lands is the change that was shown. Applying without a check is
@@ -1000,7 +1002,7 @@ boundary.
 | `/sys/api/dlux-update/image/` | `POST` | Superuser and `current_password`, CSRF-protected, audited. Queues an image update; `backup_mode` as for apply. |
 | `/sys/api/dlux-update/runtime-health/` | signed `GET` | Active-version probe. Answers only a request whose `X-Dlux-Updater-Probe` header carries the HMAC of `SECRET_KEY`; any other request gets 404. |
 | `/sys/api/dlux-ops/state/` | `GET` | Superuser. The deployment rows' state: available operations, the newest run, the last deployment check, the Composer agent's version against its channel, and `composer_behind`. |
-| `/sys/api/dlux-ops/run/` | `POST` | Superuser, CSRF-protected, audited. One named operation (`operation`; `service` and `lines` where it takes them). The write operations also re-verify `current_password`, and `check-fix-apply` may only apply what the last check showed. |
+| `/sys/api/dlux-ops/run/` | `POST` | Superuser, CSRF-protected, audited. One named operation (`operation`; `service` and `lines` where it takes them). The write operations also need `current_password`, and `check-fix-apply` may only apply what the last check showed. |
 | `/sys/operations/` | `GET` | Superuser. The Operations panel, rendered into the admin-rail dynamic modal; independent of the inline-update switch. Every action goes through `/sys/api/dlux-ops/run/`. |
 
 In the updater state, `state.latest_manifest` holds the offered release's notes

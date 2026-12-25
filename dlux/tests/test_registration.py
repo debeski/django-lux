@@ -3,6 +3,7 @@ from dlux.tests.harness import setup_test_environment
 setup_test_environment()
 
 import re
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -10,8 +11,10 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from dlux.system.constants import REGISTRATION_ACTIVATION_PENDING_APPROVAL
+from dlux.signals import public_user_activated
 from dlux.models import GroupProfile, PublicRegistration, Scope, ScopeSettings, SystemSettings
 
 
@@ -209,6 +212,41 @@ class PublicRegistrationTests(RegistrationFlowMixin, TestCase):
         self.assertFalse(user.profile.preferences.get('force_password_change', False))
         assigned_names = set(user.groups.values_list('name', flat=True))
         self.assertEqual(assigned_names, {'Global Public', 'Scoped Public'})
+
+    def test_an_old_link_leaves_an_account_alone_that_an_administrator_switched_on(self):
+        office = Scope.objects.create(name='Head office')
+        Scope.objects.create(name='Citizens', is_public_registration_default=True)
+        GroupProfile.objects.create(group=Group.objects.create(name='Public'), is_public_registration_default=True)
+        told = []
+        public_user_activated.connect(lambda **kwargs: told.append(kwargs), weak=False, dispatch_uid='told')
+        self.addCleanup(public_user_activated.disconnect, dispatch_uid='told')
+        for mode, expired in (
+            ('auto_login_after_verify', False), ('auto_login_after_verify', True), (REGISTRATION_ACTIVATION_PENDING_APPROVAL, False),
+            (REGISTRATION_ACTIVATION_PENDING_APPROVAL, True),
+        ):
+            with self.subTest(mode=mode, expired=expired):
+                self._enable_registration(mode)
+                user = User.objects.create_user(f'nour-{mode}-{expired}', f'{mode}-{expired}@example.com', 'testpass123', is_active=False)
+                registration, token = PublicRegistration.create_for_user(user=user, email=user.email, activation_mode=mode)
+                User.objects.filter(pk=user.pk).update(is_active=True)
+                user.groups.add(Group.objects.create(name=f'Staff {mode} {expired}'))
+                user.profile.scope = office
+                user.profile.save()
+                if expired:
+                    PublicRegistration.objects.filter(pk=registration.pk).update(expires_at=timezone.now() - timedelta(days=1))
+                client = Client()
+                response = client.get(reverse('register_verify', args=[token]))
+                self.assertEqual(response.status_code, 400 if expired else 200)
+                # The link lets nobody in who has an account in use.
+                self.assertNotIn('_auth_user_id', client.session)
+                user.refresh_from_db()
+                registration.refresh_from_db()
+                self.assertTrue(user.is_active)
+                self.assertEqual((registration.status, registration.token_hash), ('activated', ''))
+                user.profile.refresh_from_db()
+                self.assertEqual(user.profile.scope, office)
+                self.assertEqual([group.name for group in user.groups.all()], [f'Staff {mode} {expired}'])
+        self.assertEqual(told, [])
 
     def test_verified_pending_approval_keeps_user_inactive_until_superuser_post_approval(self):
         self._enable_registration(REGISTRATION_ACTIVATION_PENDING_APPROVAL)

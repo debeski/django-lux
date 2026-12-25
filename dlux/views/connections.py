@@ -12,6 +12,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
@@ -24,7 +25,7 @@ from ..translations import get_strings
 from ..utils import log_audit_event
 from .registration import _public_auth_context
 from .social import _error, _no_store, _provider_or_404, provider_label
-from .twofa import check_identity_code, send_identity_code
+from .twofa import IDENTITY_INTENT, _otp_cooldown_remaining, check_identity_code, send_identity_code
 
 
 def connected_accounts_context(user):
@@ -53,6 +54,11 @@ def _modal(request, context):
     return JsonResponse({'html': html})
 
 
+def _posted(request):
+    # Nothing left to ask is still an answer: an empty post must not read as opening the dialog.
+    return request.POST if request.method == 'POST' else None
+
+
 def _confirm_first(request):
     if identity_check.confirmation_state(request) == identity_check.NEEDED:
         return _modal(request, {'confirm_needed': True})
@@ -68,7 +74,7 @@ def connect_account_view(request, provider):
         raise Http404
     if needed := _confirm_first(request):
         return needed
-    form = ConnectedAccountForm(request.POST or None, request=request, check_code=check_identity_code)
+    form = ConnectedAccountForm(_posted(request), request=request, check_code=check_identity_code)
     context = {'form': form, 'connecting': True, 'provider': provider, 'provider_name': provider_label(provider),
                'action': request.path}
     if request.method == 'POST' and form.is_valid():
@@ -103,7 +109,8 @@ def disconnect_account_view(request, pk):
         return needed
     needs_password = not social.has_another_way_in(request.user, without=link)
     form = ConnectedAccountForm(
-        request.POST or None, request=request, check_code=check_identity_code, new_password=needs_password)
+        _posted(request), request=request, check_code=check_identity_code, new_password=needs_password,
+        allow_recent=True)
     if request.method == 'POST' and form.is_valid():
         user, name = request.user, link.get_provider_display()
         # Both or neither: the account never loses its only way in halfway.
@@ -134,7 +141,7 @@ def remove_user_account_view(request, user_pk, pk):
     """A superuser disconnects somebody else's account, with their own password."""
     if not request.user.is_superuser or user_pk == request.user.pk:
         raise PermissionDenied
-    if failure := require_current_password(request):
+    if failure := require_current_password(request, allow_recent=True):
         return failure
     target = get_object_or_404(get_user_model(), pk=user_pk)
     link = get_object_or_404(social.connected_accounts(target), pk=pk)
@@ -147,35 +154,59 @@ def remove_user_account_view(request, user_pk, pk):
 
 # --- confirming that it is you (an account without a password) ---------------
 
+def _next_page(address):
+    """The page that sent somebody here to confirm, if it is one of this site's; else ``''``."""
+    address = str(address or '')
+    return address if address.startswith('/') and url_has_allowed_host_and_scheme(address, allowed_hosts=None) else ''
+
+
 def _confirm_providers(user):
     mine = set(social.connected_accounts(user).values_list('provider', flat=True))
     return [name for name in social.available_providers() if name in mine]
 
 
+def _send_code(request, strings):
+    """``(sent, seconds until the next one, what to tell the person)``."""
+    # A failed send sets the wait too, so only one that was there before is a reason.
+    too_soon = _otp_cooldown_remaining(request.user, IDENTITY_INTENT)
+    sent, wait = send_identity_code(request)
+    if sent:
+        text = strings.get('msg_code_sent')
+    elif too_soon:
+        text = strings.get('2fa_email_resend_wait').format(seconds=wait)
+    else:
+        text = strings.get('err_unable_send_code')
+    return sent, wait, text
+
+
 @login_required
 @never_cache
 def confirm_identity_view(request):
-    """For an account without a password: an emailed code, or a fresh Google or Apple sign-in."""
+    """For an account without a password: an emailed code, or a fresh Google or Apple sign-in.
+
+    ``?next=`` is the page to go on to; the profile without one.
+    """
+    next_page = _next_page(request.GET.get('next'))
     if identity_check.confirmation_state(request) != identity_check.NEEDED:
-        return redirect('user_profile')
+        return redirect(next_page or 'user_profile')
     context = _public_auth_context(request)
     strings, status = context['DLUX_STRINGS'], 200
     if request.method == 'POST':
         if request.POST.get('send'):
-            sent, _wait = send_identity_code(request)
-            context['code_status'] = strings.get('msg_code_sent' if sent else 'err_unable_send_code')
+            context['code_status'] = _send_code(request, strings)[2]
         elif identity_check.can_email_code(request.user) and check_identity_code(
                 request, request.POST.get('code'), second_factor=False):
             identity_check.mark_confirmed(request)
             notify.success(strings.get('identity_confirmed'), request=request, action='identity_confirmed',
                            category='security', persist=False)
-            return redirect('user_profile')
+            return redirect(next_page or 'user_profile')
         else:
             context['code_error'], status = strings.get('email_code_invalid'), 400
     context.update(
         can_email_code=identity_check.can_email_code(request.user),
         confirm_email=request.user.email,
         confirm_providers=_confirm_providers(request.user),
+        next_page=next_page,
     )
     return _no_store(render(request, 'registration/confirm_identity.html', context, status=status))
 
@@ -188,7 +219,7 @@ def confirm_with_provider_view(request, provider):
         raise Http404
     if not social.start_allowed(request):
         return _error(request, provider, 'throttled', status=429)
-    url = social.begin(request, provider, purpose=social.CONFIRM)
+    url = social.begin(request, provider, next_url=_next_page(request.POST.get('next')), purpose=social.CONFIRM)
     context = _public_auth_context(request)
     context.update(status='redirect', provider=provider, provider_url=url)
     return _no_store(render(request, 'registration/social.html', context))
@@ -200,10 +231,7 @@ def send_identity_code_view(request):
     """Email the code that the connect and disconnect dialogs ask for."""
     if not identity_check.second_factor_on(request.user) or not request.user.profile.is_email_2fa_enabled:
         raise Http404
-    sent, wait = send_identity_code(request)
-    strings = get_strings()
+    sent, wait, text = _send_code(request, get_strings())
     return JsonResponse({
-        'status': 'success' if sent else 'error',
-        'message': strings.get('msg_code_sent' if sent else 'err_unable_send_code'),
-        'cooldown_seconds': wait,
+        'status': 'success' if sent else 'error', 'message': text, 'cooldown_seconds': wait,
     }, status=200 if sent else 400)

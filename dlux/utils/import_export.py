@@ -42,6 +42,7 @@ from ..system.constants import (
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_VALUES,
     TABLE_DENSITY_VALUES,
+    THEME_PICKER_LOCATION_VALUES,
     TITLEBAR_ALIGN_VALUES,
     TITLEBAR_HEIGHT_VALUES,
     TITLEBAR_HOME_SHAPE_VALUES,
@@ -213,7 +214,7 @@ SYSTEM_SETTINGS_IMPORT_MAX_BYTES = 2 * 1024 * 1024
 
 class SettingsImportError(ValueError):
     """An uploaded settings file that cannot be imported. ``code`` names the
-    translated message: ``too_large``, ``invalid_json`` or ``invalid_file``."""
+    translated message: ``too_large``, ``invalid_json``, ``broken_text`` or ``invalid_file``."""
 
     def __init__(self, code):
         super().__init__(code)
@@ -231,12 +232,27 @@ def _refuse_constant(name):
     raise ValueError(f'{name} is not JSON')
 
 
+def _refuse_broken_text(payload):
+    """Half of an emoji and NUL are valid JSON that no page and no PostgreSQL column can hold."""
+    waiting = [payload]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, dict):
+            waiting.extend(item)
+            waiting.extend(item.values())
+        elif isinstance(item, list):
+            waiting.extend(item)
+        elif isinstance(item, str) and ('\0' in item or any('\ud800' <= char <= '\udfff' for char in item)):
+            raise SettingsImportError('broken_text')
+
+
 def read_system_settings_import(raw):
     """Parse and normalize an uploaded settings file (bytes or text).
 
     Raises ``SettingsImportError`` for every file it cannot import: too large,
     not UTF-8 JSON (a UTF-8 byte-order mark is allowed), NaN or infinite numbers,
-    nesting deep enough to exhaust the parser, or not a settings payload.
+    nesting deep enough to exhaust the parser, a character no page can show, or not
+    a settings payload.
     """
     if isinstance(raw, str):
         raw = raw.encode('utf-8')
@@ -251,6 +267,7 @@ def read_system_settings_import(raw):
         )
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise SettingsImportError('invalid_json') from exc
+    _refuse_broken_text(payload)
     try:
         return payload, normalize_system_settings_import_payload(payload)
     except (ValueError, TypeError, OverflowError, RecursionError) as exc:
@@ -261,6 +278,7 @@ def settings_import_error_message(error, strings):
     return {
         'too_large': strings.get('settings_import_too_large', 'That file is too large to be a settings export.'),
         'invalid_json': strings.get('settings_import_invalid_json', 'That file is not valid JSON.'),
+        'broken_text': strings.get('settings_import_broken_text', 'That file holds a character that cannot be shown, such as half of an emoji.'),
     }.get(error.code) or strings.get('settings_import_invalid_file', 'That file is not a settings export.')
 
 
@@ -301,7 +319,7 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
         public_keys = {
             'public_root', 'public_root_split_enabled', 'public_root_url',
             'public_root_theme', 'public_root_title', 'public_root_meta_description',
-            'show_titlebar_on_public', 'show_sidebar_on_public',
+            'public_root_modal_size', 'show_titlebar_on_public', 'show_sidebar_on_public',
         }
         allowed_legacy_keys = set(original_keys)
         if 'public_root_config' in original_keys:
@@ -390,6 +408,8 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
         )
     if 'default_theme' in normalized and not is_valid_theme(normalized['default_theme']):
         normalized.pop('default_theme', None)
+    if 'theme_picker_location' in normalized and str(normalized['theme_picker_location']) not in THEME_PICKER_LOCATION_VALUES:
+        normalized.pop('theme_picker_location', None)
     if 'default_table_density' in normalized and normalized['default_table_density'] not in TABLE_DENSITY_VALUES:
         normalized.pop('default_table_density', None)
     if 'default_language' in normalized:

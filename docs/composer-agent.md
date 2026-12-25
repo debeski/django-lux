@@ -86,8 +86,10 @@ key.
 
 ### Pairing with a control panel
 
-Pair from the superuser **Control Panel** page (`/sys/control-panel/`, linked from
-the admin panel's actions rail) after first boot:
+Pair from **Admin panel → Links → Central panel** after first boot. The part is shown
+to superusers while the resident agent's `agent-status.json` exists; without it there is
+nothing to pair, and a pairing request is refused. `/sys/control-panel/` opens the window
+at this part.
 
 1. Enter the control panel's base URL and the one-use pairing token it issued.
    The URL must be `https://`; `http://` is accepted only for `localhost`,
@@ -96,20 +98,20 @@ the admin panel's actions rail) after first boot:
    (`DluxControlLinkRequest`). The worker publishes it as `enroll-request.json` on
    its next tick and deletes the row, so the token is at rest in the database for
    at most one tick. A request the worker cannot publish keeps its row, with the
-   token cleared and the error shown on the page.
+   token cleared and the error shown in the window.
 3. The agent redeems the token with the control plane once per request, keeps the
    credentials it receives, and records the outcome in `agent-status.json`
    (`last_enroll`: operation id, state, error, time). An agent that is already
    enrolled, and not revoked, adopts the URL and reports success without
    redeeming anything.
-4. On success the worker removes the published request. A failed attempt stays on
-   the page until the operator retries or cancels; **Cancel**
+4. On success the worker removes the published request. A failed attempt stays
+   shown until the operator retries or cancels; **Cancel**
    (`/sys/control-panel/cancel/`) clears a pending request.
 
-The page shows one of four states: *unconfigured*, *pending*, *connected*, or
+The window shows one of four states: *unconfigured*, *pending*, *connected*, or
 *disconnected* (a control URL is on record but the agent is not enrolled, or the
 control plane revoked it). When a connection the worker has seen drops, every
-active superuser gets one notification linking to the page. The superuser-only
+active superuser gets one notification that opens it. The superuser-only
 `/sys/api/control-panel/status/` returns the same state as JSON.
 
 Headless deployments may enroll from the environment instead; the scaffold passes

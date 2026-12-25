@@ -1,0 +1,118 @@
+/* The Links window (Options > admin rail): rows of apps and of their devices. */
+.dlux-link-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.dlux-link-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.85rem;
+    align-items: center;
+    padding: 0.85rem;
+    border: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.14);
+    border-radius: var(--dlux-card-edge-shape, 14px);
+    background: rgba(var(--primal-rgb, 35, 99, 195), 0.04);
+}
+
+.dlux-link-row.is-off .dlux-link-icon {
+    opacity: 0.55;
+}
+
+.dlux-link-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.9rem;
+    background: rgba(var(--primal-rgb, 35, 99, 195), 0.1);
+    color: var(--dlux-accent-text, var(--primal));
+}
+
+.dlux-link-main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dlux-link-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.85rem;
+    margin-top: 0.22rem;
+    color: var(--htitle);
+    font-size: 0.84rem;
+}
+
+.dlux-link-action {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.dlux-link-empty {
+    margin: 0;
+    padding: 1.5rem 0.85rem;
+    border: 1px dashed rgba(var(--primal-rgb, 35, 99, 195), 0.22);
+    border-radius: var(--dlux-card-edge-shape, 14px);
+    color: var(--htitle);
+    text-align: center;
+}
+
+.dlux-link-filter,
+.dlux-link-panel-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.dlux-link-panel-head {
+    justify-content: space-between;
+}
+
+.dlux-link-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-inline-start: 0.2rem;
+}
+
+.dlux-link-switch .form-check-input {
+    flex: none;
+    margin: 0;
+}
+
+.dlux-link-switch .form-check-label {
+    font-size: 0.95rem;
+}
+
+.dlux-link-ability {
+    margin-bottom: 0.7rem;
+}
+
+.dlux-link-ability .form-check-label {
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+/* Permission names read left to right and still begin where the label does. */
+.dlux-link-ability [dir="ltr"] {
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+[dir="rtl"] .dlux-link-ability .form-text[dir="ltr"] {
+    text-align: right;
+}
+
+@media (max-width: 575.98px) {
+    .dlux-link-row {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .dlux-link-action {
+        grid-column: 1 / -1;
+    }
+}

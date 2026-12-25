@@ -326,9 +326,11 @@
 
     // A trigger inside the open modal navigates *deeper* — a manager's list to one
     // of its records — so it must not become the surface Back and a save return to.
-    // Only a trigger on the page behind the modal opens a new base.
+    // Only a trigger on the page behind the modal opens a new base. One moved into
+    // the pinned footer says so itself, with data-dlux-modal-within.
     function isInModalTrigger(trigger) {
-        return !!(trigger && modalBody.contains(trigger));
+        return !!(trigger && (modalBody.contains(trigger)
+            || (footer && footer.contains(trigger) && trigger.hasAttribute('data-dlux-modal-within'))));
     }
 
     // 1. Listen for clicks on buttons with data-dynamic-modal attribute
@@ -566,6 +568,57 @@
         window.DluxEntryClipboard?.init(modalBody);
     }
 
+    // Show a save on the page behind the modal: its tables of the saved model are
+    // redrawn in place (tables/js/refresh.js), then `stay` runs. When the page has
+    // none, or shows more of the record than they do, it is shown anew: in place where
+    // base/js/inplace.js runs, with a page load otherwise.
+    function showSaved(model, token, stay, beforeReload) {
+        const redraw = model && window.DluxTables ? window.DluxTables.refresh(model) : Promise.resolve(false);
+        redraw.then(redrawn => {
+            const current = token === activeLoadToken;
+            if (redrawn) {
+                if (current) stay();
+                return;
+            }
+            // Meanwhile the viewer opened something else in the modal: leave it be.
+            if (!current && modalEl.classList.contains('show')) return;
+            // Closing the first setup of a profile records it as skipped.
+            if (current && !beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
+                modalEl.addEventListener('hidden.bs.modal', () => window.DluxInplace.refresh(), { once: true });
+                stay();
+                return;
+            }
+            if (current && beforeReload) beforeReload();
+            window.location.reload();
+        });
+    }
+
+    // Close the modal after its save. What was typed is stored, so the unsaved-changes
+    // guard is told to let it go.
+    function closeSaved(model) {
+        let asked = false;
+        const onHide = () => { asked = true; };
+        modalEl.addEventListener('hide.bs.modal', onHide, { capture: true, once: true });
+        modalEl.dataset.dluxUnsavedRelease = 'true';
+        dynamicModal.hide();
+        delete modalEl.dataset.dluxUnsavedRelease;
+        if (!asked) {
+            // Bootstrap ignores hide() while the modal is still opening, or closing already.
+            modalEl.removeEventListener('hide.bs.modal', onHide, { capture: true });
+            if (modalEl.classList.contains('show')) {
+                modalEl.addEventListener('shown.bs.modal', () => closeSaved(model), { once: true });
+            }
+            return;
+        }
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            const table = Array.from(document.querySelectorAll('[data-dlux-table-model]'))
+                .find(shell => shell.dataset.dluxTableModel === model);
+            if (!table || (document.activeElement && document.activeElement !== document.body)) return;
+            table.tabIndex = -1;
+            table.focus({ preventScroll: true });
+        }, { once: true });
+    }
+
     // 4. Form Submission Logic
     function submitForm(form, submitter) {
         const submittedAction = submitter && submitter.name && !submitter.disabled
@@ -597,15 +650,18 @@
         const fetchUrl = new URL(actionUrl, window.location.origin);
 
         let submitResponse = null;
-        fetch(fetchUrl, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(res => res.text().then(text => {
+        const send = password => {
+            if (password) formData.set('current_password', password);
+            return fetch(fetchUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(readAnswer);
+        };
+        const readAnswer = res => res.text().then(text => {
             submitResponse = res;
             let data = null;
             try {
@@ -620,15 +676,27 @@
                 data.error = `Request failed with HTTP ${res.status}.`;
             }
             return data;
-        }))
+        });
+        // Some saves need the current password; the form stays as it was typed meanwhile.
+        const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
+        (whenAsked ? whenAsked(send) : send(''))
         .then(data => {
-            if (submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
+            if (!data && window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+            if (!data || submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
             if (data.success) {
                 // A save that goes on elsewhere on this site.
                 const next = typeof data.redirect_url === 'string' ? new URL(data.redirect_url, window.location.href) : null;
                 if (next && next.origin === window.location.origin) {
                     clearModalState();
                     window.location.assign(next.href);
+                    return;
+                }
+                // A save that goes on at another view of the same window.
+                if (typeof data.show_url === 'string') {
+                    navStack = [];
+                    currentBaseUrl = data.show_url;
+                    if (data.show_title && titleText) titleText.textContent = data.show_title;
+                    openModalAndLoad(currentBaseUrl);
                     return;
                 }
                 if (Array.isArray(data.assets) && data.assets.length) {
@@ -638,11 +706,10 @@
                 }
                 if (data.add_more) {
                     if (data.add_more_url) currentBaseUrl = data.add_more_url;
-                    // "Save and add more": reload the page so the parent table reflects
-                    // the new record (preserving the current URL/query), then reopen this
-                    // modal with a fresh form via the persisted modal state.
-                    persistModalState();
-                    window.location.reload();
+                    // "Save and add more": show the new record in the page's table, then
+                    // a fresh form. A page that has to load again (preserving the current
+                    // URL/query) reopens this modal from the persisted modal state.
+                    showSaved(data.saved_model, submitLoadToken, () => openModalAndLoad(currentBaseUrl), persistModalState);
                     return;
                 }
                 // A save made deeper in a stacked modal returns to the surface the
@@ -650,7 +717,10 @@
                 // reached from that list, and the list is what has to be redrawn.
                 if (data.refresh_parent && (data.close_modal || currentLoadedUrl === currentBaseUrl)) {
                     clearModalState();
-                    window.location.reload();
+                    showSaved(data.saved_model, submitLoadToken, () => {
+                        releaseSubmit();
+                        closeSaved(data.saved_model);
+                    });
                     return;
                 }
                 if (data.reload_current) {
