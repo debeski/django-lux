@@ -130,6 +130,9 @@ class ActivityLog(ScopedModel):
             # Anonymous events (failed sign-ins, wrong 2FA codes) differ only by the
             # attempted account and the sender; keep one row per pair, not per window.
             duplicate = duplicate.filter(number=number, ip_address=ip_address)
+        elif object_id is None:
+            # Rows whose key the log cannot hold differ by their text.
+            duplicate = duplicate.filter(number=number)
 
         if duplicate.exists():
             return None

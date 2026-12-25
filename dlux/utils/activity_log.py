@@ -449,6 +449,15 @@ def with_client_app(details, request=None):
 
 
 # Activity Log - Function creates normalized audit entries for user actions.
+def loggable_id(key):
+    """A row's key as the log can hold it, or ``None``. ``int()`` takes a UUID, too: a number far too long."""
+    try:
+        number = int(key)
+    except (TypeError, ValueError):
+        return None
+    return number if -(2 ** 31) <= number < 2 ** 31 else None
+
+
 def log_user_action(request, action, instance=None, model_name=None, details=None, number=None, object_id=None, model_key=None, category=None):
     """
     Centralized activity logging. All manual ActivityLog creation should go through here.
@@ -485,13 +494,7 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         resolved_name = instance._meta.verbose_name if instance else None
         resolved_key = model_key or (instance._meta.label_lower if instance else None)
 
-    resolved_object_id = object_id if object_id is not None else (instance.pk if instance else None)
-    try:
-        resolved_object_id = int(resolved_object_id) if resolved_object_id is not None else None
-        if resolved_object_id is not None and not -(2 ** 31) <= resolved_object_id < 2 ** 31:
-            resolved_object_id = None
-    except (TypeError, ValueError):
-        resolved_object_id = None
+    resolved_object_id = loggable_id(object_id if object_id is not None else (instance.pk if instance else None))
 
     return ActivityLog.safe_log(
         user=user,

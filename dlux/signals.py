@@ -28,6 +28,7 @@ from .utils.activity_log import (
     LOG_IDENTITY_MODEL_KEY,
     get_active_log_config,
     is_model_logging_enabled,
+    loggable_id,
     logs_field_values,
     resolve_log_category,
     with_client_app,
@@ -236,11 +237,7 @@ def log_save(sender, instance, created, **kwargs):
     else:
         model_name = instance._meta.verbose_name
         model_key = instance._meta.label_lower
-        try:
-            candidate_id = int(instance.pk) if instance.pk is not None else None
-            obj_id = candidate_id if candidate_id is not None and -(2 ** 31) <= candidate_id < 2 ** 31 else None
-        except (ValueError, TypeError):
-            obj_id = None
+        obj_id = loggable_id(instance.pk)
 
     # Capture initial state for creations (User/Profile)
     if is_user_entry and created:
@@ -359,10 +356,7 @@ def log_delete(sender, instance, **kwargs):
     else:
         model_name = instance._meta.verbose_name
         model_key = instance._meta.label_lower
-        try:
-            obj_id = int(instance.pk) if instance.pk is not None else None
-        except (ValueError, TypeError):
-            obj_id = None
+        obj_id = loggable_id(instance.pk)
 
     # Grouping for delete: collapse the unified identity deletion within a rolling window.
     if is_user_entry:
