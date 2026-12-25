@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Form Layouts Draw Text As Text**: a name, label or translation that holds braces or tag-like characters shows as it was typed. DjangoLux's form layouts use `FinishedHTML`, `PlainHidden` and `PlainSubmit` (`dlux/utils/markup.py`) for everything that is not a template written in the code, and projects can use them too (`docs/ui-integration.md`). `test_finished_markup` refuses a crispy `HTML()` or `Hidden()` that is given anything else.
+
 ## v1.19.4
 
 - **Stable 1.19.4**: Promote the published and accepted 1.19.4b1, four security fixes and one text: left-over files of removed documents stay private; an authenticator key counts at the sign-in only once it is confirmed; the change password form takes five wrong current passwords in 15 minutes; a small picture cannot keep the server busy, and ordinary scans become PDF pages faster; the backup codes warning shows no tags.
