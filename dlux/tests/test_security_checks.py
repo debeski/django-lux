@@ -1,15 +1,17 @@
-"""The generated CSP is nonce-only, and older projects are told to follow.
+"""The generated CSP is nonce-only, and older projects have to follow.
 
-New projects send ``script-src 'self' 'nonce-…'``. A project generated before
-keeps its own settings, so system check ``dlux.W201`` warns while its policy
-still allows ``'unsafe-inline'`` or ``'unsafe-eval'``.
+New projects send ``script-src 'self' 'nonce-…'``. An older project keeps its own
+settings, so system check ``dlux.W201`` is an error while its policy still allows
+``'unsafe-inline'`` or ``'unsafe-eval'``.
 """
 import re
+from io import StringIO
 
 from django.core import checks
-from django.test import SimpleTestCase, override_settings
+from django.core.management import call_command
+from django.core.management.base import SystemCheckError
+from django.test import SimpleTestCase, TestCase, override_settings
 
-import dlux
 from dlux.scaffold._shared import TEMPLATES_ROOT
 from dlux.security_checks import check_script_src_nonce_only
 
@@ -29,13 +31,14 @@ class ScriptSrcCheckTests(SimpleTestCase):
         return [message.id for message in check_script_src_nonce_only()]
 
     @override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": [SELF, UNSAFE_INLINE, UNSAFE_EVAL]}))
-    def test_the_old_generated_policy_warns(self):
-        [warning] = check_script_src_nonce_only()
-        self.assertEqual(warning.id, "dlux.W201")
-        self.assertIsInstance(warning, checks.Warning)
-        self.assertIn('CONTENT_SECURITY_POLICY["DIRECTIVES"]["script-src"]', warning.msg)
-        self.assertIn("'unsafe-inline', 'unsafe-eval'", warning.msg)
-        self.assertIn("[SELF, NONCE]", warning.hint)
+    def test_the_old_generated_policy_is_an_error(self):
+        [error] = check_script_src_nonce_only()
+        self.assertEqual(error.id, "dlux.W201")
+        self.assertIsInstance(error, checks.Error)
+        self.assertIn('CONTENT_SECURITY_POLICY["DIRECTIVES"]["script-src"]', error.msg)
+        self.assertIn("'unsafe-inline', 'unsafe-eval'", error.msg)
+        self.assertIn("[SELF, NONCE]", error.hint)
+        self.assertIn('SILENCED_SYSTEM_CHECKS = ["dlux.W201"]', error.hint)
 
     @override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": [SELF, NONCE]}))
     def test_a_nonce_only_policy_passes(self):
@@ -43,21 +46,21 @@ class ScriptSrcCheckTests(SimpleTestCase):
 
     @override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": f"{SELF} {UNSAFE_EVAL}"}))
     def test_a_string_value_is_read_too(self):
-        [warning] = check_script_src_nonce_only()
-        self.assertIn("'unsafe-eval'", warning.msg)
-        self.assertNotIn("'unsafe-inline'", warning.msg)
+        [error] = check_script_src_nonce_only()
+        self.assertIn("'unsafe-eval'", error.msg)
+        self.assertNotIn("'unsafe-inline'", error.msg)
 
     @override_settings(CONTENT_SECURITY_POLICY={"DIRECTIVES": {"default-src": [SELF, UNSAFE_INLINE]}})
     def test_default_src_counts_when_script_src_is_missing(self):
-        [warning] = check_script_src_nonce_only()
-        self.assertIn('["default-src"]', warning.msg)
+        [error] = check_script_src_nonce_only()
+        self.assertIn('["default-src"]', error.msg)
 
     @override_settings(CONTENT_SECURITY_POLICY=None, CSP_SCRIPT_SRC=(SELF, UNSAFE_INLINE))
     def test_django_csp_3_settings_are_read(self):
-        [warning] = check_script_src_nonce_only()
-        self.assertIn("CSP_SCRIPT_SRC", warning.msg)
+        [error] = check_script_src_nonce_only()
+        self.assertIn("CSP_SCRIPT_SRC", error.msg)
 
-    def test_no_policy_no_warning(self):
+    def test_no_policy_no_error(self):
         self.assertEqual(self.ids(), [])
 
     @override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": [SELF, UNSAFE_INLINE]}))
@@ -66,17 +69,17 @@ class ScriptSrcCheckTests(SimpleTestCase):
         self.assertIn("dlux.W201", ids)
 
 
-class CountdownTests(SimpleTestCase):
-    """docs/deprecation-countdown.md: W201 becomes an error in 1.20.0."""
+@override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": [SELF, UNSAFE_INLINE]}))
+class ManagementCommandTests(TestCase):
+    def test_a_weak_policy_stops_the_command(self):
+        with self.assertRaisesMessage(SystemCheckError, "dlux.W201"):
+            call_command("check", stdout=StringIO(), stderr=StringIO())
 
-    def test_w201_is_a_warning_before_1_20_0(self):
-        version = tuple(int(part) for part in re.match(r"(\d+)\.(\d+)", dlux.__version__).groups())
-        if version >= (1, 20):
-            self.fail("1.20.0: turn dlux.W201 into an error and update the deprecation countdown")
-        with override_settings(CONTENT_SECURITY_POLICY=policy(**{"script-src": [SELF, UNSAFE_INLINE]})):
-            [message] = check_script_src_nonce_only()
-        self.assertIsInstance(message, checks.Warning)
-        self.assertIn("becomes an error in DjangoLux 1.20.0", message.hint)
+    @override_settings(SILENCED_SYSTEM_CHECKS=["dlux.W201"])
+    def test_silencing_the_id_lets_it_run(self):
+        out = StringIO()
+        call_command("check", stdout=out, stderr=out)
+        self.assertNotIn("unsafe-inline", out.getvalue())
 
 
 class GeneratedPolicyTests(SimpleTestCase):
