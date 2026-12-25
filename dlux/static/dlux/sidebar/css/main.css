@@ -428,10 +428,13 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
 }
 
 .sidebar .list-group-item:hover i,
-.sidebar .list-group-item.active i,
 .sidebar .accordion-button:hover i,
 .sidebar.collapsed .accordion-button.has-active-child i {
     color: var(--sidebar-active-color);
+}
+
+.sidebar .list-group-item.active i {
+    color: var(--sidebar-active-ink, var(--sidebar-active-color));
 }
 
 .sidebar .accordion-button {
