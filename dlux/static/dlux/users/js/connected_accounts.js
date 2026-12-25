@@ -16,6 +16,8 @@
             },
             body: body || ''
         }).then(function (response) {
+            // The session ended: the page itself leads to the sign-in, so wait for that.
+            if (response.redirected) { window.location.reload(); return new Promise(function () {}); }
             return response.json().catch(function () { return {}; }).then(function (data) {
                 data.ok = response.ok;
                 return data;
@@ -41,11 +43,12 @@
                 description: remove.getAttribute('data-confirm-msg'),
                 confirmLabel: remove.textContent.trim(),
                 requirePassword: true,
+                allowRecent: true,
                 danger: true,
                 onConfirm: function (password) {
                     return post(remove.getAttribute('data-dlux-remove-account'), new URLSearchParams({ current_password: password }).toString())
                         .then(function (data) {
-                            if (!data.ok) { throw new Error(data.message || ''); }
+                            if (!data.ok || data.status !== 'success') { throw new Error(data.message || ''); }
                             remove.closest('[data-dlux-account-row]').remove();
                             return true;
                         });

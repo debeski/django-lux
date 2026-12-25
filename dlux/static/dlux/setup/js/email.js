@@ -81,22 +81,26 @@
             // for Email, so other steps keep their stored values and only
             // email_config is written.
             const body = new URLSearchParams(new FormData(form));
+            const send = (password) => {
+                if (password) body.set('current_password', password);
+                return fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfInput.value,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    credentials: 'same-origin',
+                    body: body.toString(),
+                }).then((response) => response.json());
+            };
             setBusy(true);
             show(true, '');
 
-            fetch(url, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': csrfInput.value,
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                credentials: 'same-origin',
-                body: body.toString(),
-            })
-                .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
-                .then(({ ok, data }) => {
-                    show(Boolean(ok && data && data.ok), (data && data.message) || '');
+            window.dluxConfirmPassword.whenAsked(send)
+                .then((data) => {
+                    if (!data) return;
+                    show(Boolean(data.ok), data.message || '');
                     showServiceReason(form, data);
                 })
                 .catch(() => {

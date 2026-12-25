@@ -58,6 +58,7 @@
         updateAccessibilityUI(savedModes);
     };
 
+    document.addEventListener('dlux:page-content-loaded', initAccessibilityUI);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAccessibilityUI);
     } else {

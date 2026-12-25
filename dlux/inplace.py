@@ -7,8 +7,11 @@ here is an interface for projects.
 ``READY_PAGES``. Their scripts start and stop with their markup
 (``DluxDom.component()``); a page whose scripts run once at load cannot be left
 in place, because nothing would undo their timers and listeners. So a page also
-loses the mark when a project replaced its template, or adds its own scripts to
-every page.
+loses the mark when a project replaced its template, adds its own scripts to every
+page, or puts its own cards on Options.
+
+A page is ready when the shared scripts that prepare its markup at load do the same
+for ``dlux:page-content-loaded``.
 """
 from pathlib import Path
 
@@ -18,8 +21,13 @@ from django.template.loader import get_template
 from django.template.loader_tags import ExtendsNode
 from django.urls import NoReverseMatch, reverse
 
+from .options import has_cards
+
 # URL name -> the template its view renders. Pages without URL arguments only.
-READY_PAGES = {}
+READY_PAGES = {
+    'options_view': 'dlux/system/options.html',
+    'reports_overview': 'dlux/reports/overview.html',
+}
 
 TEMPLATE_ROOTS = [Path(__file__).resolve().parent / 'templates']
 PROJECT_INCLUDES = ('dlux/includes/custom_head.html', 'dlux/includes/custom_scripts.html')
@@ -73,7 +81,7 @@ def page_state(context):
         return None
     paths = {}
     for url_name, template_name in READY_PAGES.items():
-        if not _is_ours(template_name):
+        if not _is_ours(template_name) or (url_name == 'options_view' and has_cards()):
             continue
         try:
             paths[url_name] = reverse(url_name)

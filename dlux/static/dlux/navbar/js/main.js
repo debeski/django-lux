@@ -152,6 +152,11 @@
 
     window.setNavbarMode = setNavbarMode;
 
+    // A page switched in place (base/js/inplace.js) brings its own navbar.
+    document.addEventListener('dlux:page-content-loaded', () => {
+        document.querySelectorAll('[data-dlux-navbar]').forEach(initNavbar);
+    });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('[data-dlux-navbar]').forEach(initNavbar);

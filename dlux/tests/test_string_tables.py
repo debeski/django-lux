@@ -23,7 +23,7 @@ class OneTablePerRequestTests(TestCase):
         request.session = SessionStore()
         request.session["lang"] = lang
         _thread_locals.request = request
-        self.addCleanup(lambda: _thread_locals.__dict__.pop("request", None))
+        self.addCleanup(lambda: hasattr(_thread_locals, "request") and delattr(_thread_locals, "request"))
         return request
 
     def test_a_request_builds_each_language_once(self):

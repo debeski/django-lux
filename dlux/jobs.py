@@ -89,6 +89,13 @@ def send_notification_emails(state_ids):
     deliver_notification_emails(state_ids)
 
 
+@task(name="dlux.tasks.tell_app_abilities", priority=MAIL_PRIORITY, queue_name=MAIL_QUEUE)
+def tell_app_abilities(app_pk, names):
+    from .auth.app_abilities import tell_of_new
+
+    tell_of_new(app_pk, names)
+
+
 @task(name="dlux.tasks.run_scheduled_system_backup")
 def run_scheduled_system_backup():
     from .backup import run_scheduled_system_backup as run

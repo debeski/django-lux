@@ -136,6 +136,10 @@ class FormBaseTemplateTests(SimpleTestCase):
 
 
 class StaticCompatTests(SimpleTestCase):
+    def test_the_control_card_styles_stay_for_project_pages(self):
+        css = (PACKAGE / 'static' / 'dlux' / 'panel' / 'css' / 'main.css').read_text(encoding='utf-8')
+        self.assertIn('.dlux-control-card', css)
+
     def test_shimmed_static_paths_exist_and_point_at_the_new_file(self):
         for old, new in STATIC_SHIMS.items():
             with self.subTest(shim=old):

@@ -1,4 +1,5 @@
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -33,10 +34,61 @@ def keep_session_after_rehash(request, user, previous_hash):
         update_session_auth_hash(request, user)
 
 
+_REFUSALS = {
+    'current_password_required': 'Please enter your current password.',
+    'current_password_incorrect': 'Current password is incorrect.',
+    'identity_too_many_tries': 'Too many wrong passwords. Wait 15 minutes, or sign out and sign in again with your password.',
+}
+
+
+def own_password_refusal(request, raw_password, user=None, *, allow_recent=False, rehash=True):
+    """Why the typed password of the signed-in person is not accepted: a text key, or ``''``.
+
+    Every question for it ends here. Wrong tries are counted and logged; a right one is
+    remembered in the session for ten minutes (``dlux.auth.typed_password``), and with
+    ``allow_recent`` nothing has to be typed in that time. ``rehash=False`` leaves the
+    stored password as it is.
+    """
+    from .auth import typed_password
+
+    user = user if user is not None else request.user
+    here = request is not None and getattr(getattr(request, 'user', None), 'pk', None) == user.pk
+    if not raw_password:
+        recent = allow_recent and here and typed_password.typed_lately(request)
+        return '' if recent else 'current_password_required'
+    if not (attempt := typed_password.may_try(user)):
+        return 'identity_too_many_tries'
+    if check_own_password(request, raw_password, user) if rehash else check_password(raw_password, user.password):
+        if here:
+            typed_password.mark_typed(request, user)
+        else:
+            typed_password.was_right(user)
+        return ''
+    try:
+        from .utils import log_audit_event
+
+        # The number keeps quick tries apart: the log drops an equal entry within two seconds.
+        log_audit_event(request, 'permission_denied', 'PERMISSION_DENIED', instance=user, model_name='password',
+                        details={'attempt': attempt})
+    except Exception:
+        pass
+    return 'current_password_incorrect'
+
+
+def own_password_message(refusal):
+    return get_strings().get(refusal, _REFUSALS[refusal])
+
+
 def require_current_password(request, redirect_name='user_profile', field_name='current_password',
-                             allow_confirmed=False):
+                             allow_confirmed=False, allow_recent=False):
     """
     Enforce current-password confirmation for a POST action.
+
+    ``allow_recent`` lets a script's request through without a password when the person
+    typed it in this session within the last ten minutes. Leave it out for an action that
+    gives lasting access or cannot be undone. The page still asks "are you sure"
+    (``dluxConfirmPassword`` with ``allowRecent``); a plain form post has skipped that, so
+    it always needs the password.
 
     ``allow_confirmed`` lets an account that has no password through once it has
     confirmed itself another way (``dlux.auth.identity_check``). It is for a
@@ -62,36 +114,11 @@ def require_current_password(request, redirect_name='user_profile', field_name='
             }, status=400)
         return redirect('confirm_identity')
 
-    if not current_password:
-        message = s.get('current_password_required', 'Please enter your current password.')
-        if is_ajax:
-            return JsonResponse({'status': 'error', 'message': message}, status=400)
-        notify.error(
-            message,
-            request=request,
-            action='current_password_required',
-            category='security',
-            metadata={'message_key': 'current_password_required'},
-        )
-        return redirect(redirect_name)
-
-    if not check_own_password(request, current_password):
-        message = s.get('current_password_incorrect', 'Current password is incorrect.')
-        try:
-            from .utils import log_audit_event
-            log_audit_event(request, 'permission_denied', "PERMISSION_DENIED",
-                            instance=request.user, model_name="password")
-        except Exception:
-            pass
-        if is_ajax:
-            return JsonResponse({'status': 'error', 'message': message}, status=400)
-        notify.error(
-            message,
-            request=request,
-            action='current_password_incorrect',
-            category='security',
-            metadata={'message_key': 'current_password_incorrect'},
-        )
-        return redirect(redirect_name)
-
-    return None
+    refusal = own_password_refusal(request, current_password, allow_recent=allow_recent and is_ajax)
+    if not refusal:
+        return None
+    message = own_password_message(refusal)
+    if is_ajax:
+        return JsonResponse({'status': 'error', 'message': message}, status=400)
+    notify.error(message, request=request, action=refusal, category='security', metadata={'message_key': refusal})
+    return redirect(redirect_name)

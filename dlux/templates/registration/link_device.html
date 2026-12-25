@@ -1,0 +1,95 @@
+{% extends 'registration/public_auth_base.html' %}
+{% load dlux_tags %}
+{% block title %}{{ DLUX_STRINGS.link_device }}{% endblock %}
+{% block public_auth_page_class %}{% if state == 'start' or state == 'code' or state == 'address' %}dlux-public-auth-page--register{% else %}dlux-public-auth-page--state{% endif %}{% endblock %}
+
+{% block public_auth_panel %}
+{% if state == 'start' %}
+<div class="dlux-public-auth-header">
+    <div class="dlux-public-auth-icon"><i class="bi bi-qr-code" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device }}</h1>
+    <p>{{ who }}</p>
+</div>
+<form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields">
+    {% csrf_token %}
+    {% if confirm_url %}
+    <p class="small">{{ DLUX_STRINGS.client_confirm_first }}</p>
+    <a class="w-100 btn btn-lg" id="submit" href="{{ confirm_url }}">{{ DLUX_STRINGS.identity_confirm_title }}</a>
+    {% else %}
+    {% include 'registration/_identity_question.html' %}
+    <button type="submit" name="decision" value="show" class="w-100 btn btn-lg" id="submit">{{ DLUX_STRINGS.link_device_show }}</button>
+    {% endif %}
+</form>
+<p class="small mt-3 mb-0">{{ DLUX_STRINGS.link_device_warning }}</p>
+<a class="w-100 btn btn-link mt-2" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+{% elif state == 'code' %}
+<div class="dlux-public-auth-header">
+    <h1>{{ DLUX_STRINGS.link_device_code_title }}</h1>
+    <p>{{ DLUX_STRINGS.link_device_code_body }}</p>
+</div>
+<div class="dlux-link-code" data-dlux-link-wait="{{ answer_url }}" data-seconds="{{ seconds }}" data-every="{{ every }}">
+    <p class="small dlux-link-code__here">{{ by_hand }}</p>
+    <img class="dlux-qr" src="data:image/png;base64,{{ picture }}" alt="{{ DLUX_STRINGS.link_device_picture }}">
+    <a class="w-100 btn btn-lg mt-3" id="submit" href="{{ answer_url }}">{{ DLUX_STRINGS.link_device_has_number }}</a>
+</div>
+<p class="small mt-3 mb-0">{{ DLUX_STRINGS.link_device_warning }}</p>
+<a class="w-100 btn btn-link mt-2" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+{% elif state == 'address' %}
+<div class="dlux-public-auth-header">
+    <h1>{{ DLUX_STRINGS.link_device_address_title }}</h1>
+    <p>{{ about }}</p>
+</div>
+<div class="dlux-link-code">
+    <img class="dlux-qr" src="data:image/png;base64,{{ picture }}" alt="{{ DLUX_STRINGS.link_device_picture }}">
+</div>
+<a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+{% else %}
+<div class="dlux-public-auth-status">
+    {% if state == 'allowed' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.client_allowed_title }}</h1>
+    <p>{{ DLUX_STRINGS.client_allowed_body }}</p>
+    {% elif state == 'open' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-qr-code" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device_not_scanned }}</h1>
+    {% elif state == 'refused' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-x-lg" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device_refused_title }}</h1>
+    <p>{{ DLUX_STRINGS.link_device_refused_body }}</p>
+    {% elif state == 'elsewhere' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-pc-display" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device }}</h1>
+    <p>{{ about }}</p>
+    {% elif state == 'camera' %}
+    <div class="dlux-public-auth-status__icon"><i class="bi bi-phone" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device_camera_title }}</h1>
+    <p data-dlux-link-camera>{{ DLUX_STRINGS.link_device_camera_body }}</p>
+    {% else %}
+    <div class="dlux-public-auth-status__icon dlux-public-auth-status__icon--danger"><i class="bi bi-clock-history" aria-hidden="true"></i></div>
+    <h1>{{ DLUX_STRINGS.link_device_over }}</h1>
+    {% endif %}
+    {% if state == 'open' %}
+    <a class="w-100 btn btn-lg mt-3" id="submit" href="{{ here }}">{{ DLUX_STRINGS.link_device_look_again }}</a>
+    {% endif %}
+    {% if state == 'open' or state == 'refused' or state == 'over' %}
+    <form method="post" action="{% url 'link_device' %}">
+        {% csrf_token %}
+        <button type="submit" name="decision" value="show" class="w-100 btn {% if state == 'open' %}btn-outline-secondary mt-2{% else %}btn-lg mt-3{% endif %}"{% if state != 'open' %} id="submit"{% endif %}>{{ DLUX_STRINGS.link_device_new_code }}</button>
+    </form>
+    {% endif %}
+    {% if state != 'camera' %}
+    <a class="w-100 btn {% if state == 'allowed' or state == 'elsewhere' %}btn-lg mt-3{% else %}btn-link mt-1{% endif %}"{% if state == 'allowed' or state == 'elsewhere' %} id="submit"{% endif %} href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+{% if form.can_email_code %}
+<script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% if state == 'code' or state == 'camera' %}
+<script src="{% dlux_static 'dlux/auth/js/link_device.js' %}" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% endblock %}

@@ -33,12 +33,16 @@
         // signed-out page keeps it, for a session that ended during the setup, and so
         // does a preview frame, which shares the storage of the form around it.
         if (clipboardUser && window === window.top) {
-            try {
-                const prefix = 'dlux.systemSetupState:';
-                for (const key of Object.keys(sessionStorage)) {
-                    if (key.startsWith(prefix) && key.slice(prefix.length).split('?')[0] !== window.location.pathname) sessionStorage.removeItem(key);
-                }
-            } catch (_) {}
+            const forgetSettingsForms = function () {
+                try {
+                    const prefix = 'dlux.systemSetupState:';
+                    for (const key of Object.keys(sessionStorage)) {
+                        if (key.startsWith(prefix) && key.slice(prefix.length).split('?')[0] !== window.location.pathname) sessionStorage.removeItem(key);
+                    }
+                } catch (_) {}
+            };
+            forgetSettingsForms();
+            document.addEventListener('dlux:page-content-loaded', forgetSettingsForms);
         }
         window.addEventListener('pageshow', event => {
             if (!event.persisted) return;

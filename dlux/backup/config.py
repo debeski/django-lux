@@ -16,6 +16,9 @@ _SYSTEM_BACKUP_EXCLUDED = {
     "dlux.systemrestore",
     "dlux.dluxupdatestate",
     "dlux.dluxupdaterun",
+    # Codes of apps live for minutes; what was signed out stays signed out after a restore.
+    "dlux.clientgrant",
+    "dlux.signedouttoken",
     # The task queue: a restore runs as one of its rows, so it must never
     # replace the table it is recorded in, and queued work is not data.
     "dlux.dluxtaskrun",
@@ -45,6 +48,7 @@ SYSTEM_DATA_MODELS = frozenset({
     "dlux.userknowndevice",
     "dlux.userpresencesession",
     "dlux.publicregistration",
+    "dlux.clientapp",
     "dlux.dluximageupdate",
     "dlux.dluxcontrollinkrequest",
     "dlux.dluxopsrun",
@@ -115,9 +119,25 @@ def _dependency_sorted(models_list):
     return ordered
 
 
+def models_about_devices():
+    """``LinkedDevice`` and every model whose rows need one, however far away: they belong to this
+    site's sign-ins, so a portable backup never carries them."""
+    from ..models.client_apps import relations_to
+
+    found = [apps.get_model("dlux", "LinkedDevice")]
+    for target in found:
+        for relation in relations_to(target):
+            field = relation.field
+            if not (field.many_to_many or field.null) and relation.related_model not in found:
+                found.append(relation.related_model)
+    return found
+
+
 def _system_data_exclusions(candidates):
     """System-data models that no kept model references, so dropping them is safe."""
     dropped = {model for model in candidates if model._meta.label_lower in SYSTEM_DATA_MODELS}
+    about_devices = set(models_about_devices())
+    dropped |= about_devices & set(candidates)
     changed = True
     while changed:
         changed = False
@@ -127,7 +147,7 @@ def _system_data_exclusions(candidates):
             fields = list(model._meta.concrete_fields) + list(model._meta.many_to_many)
             for field in fields:
                 related = getattr(field, "related_model", None)
-                if field.is_relation and related in dropped:
+                if field.is_relation and related in dropped and related not in about_devices:
                     dropped.discard(related)
                     changed = True
     return dropped

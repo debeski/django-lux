@@ -1,0 +1,2 @@
+{% if device.problem == 'app_off' %}<span class="badge text-bg-secondary">{{ DLUX_STRINGS.linked_device_app_off }}</span>
+{% elif device.problem %}<span class="badge text-bg-warning">{{ DLUX_STRINGS.linked_device_again }}</span>{% endif %}

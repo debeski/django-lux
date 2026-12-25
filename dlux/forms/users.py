@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 from django import forms
-from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Permission as Permissions
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from crispy_forms.helper import FormHelper
@@ -544,25 +543,14 @@ class OwnEmailNeedsPasswordMixin:
         cleaned_data = super().clean()
         if 'current_password' not in self.fields or 'email' not in self.changed_data:
             return cleaned_data
-        s = get_strings()
-        password = self.cleaned_data.get('current_password')
-        if not password:
-            self.add_error('current_password', ValidationError(
-                s.get('current_password_required', "Please enter your current password."),
-                code='current_password_required',
-            ))
-        # hashers.check_password without a setter: a match must not re-hash (and
-        # save) the stored password, which would sign this session out.
-        elif not check_password(password, self.instance.password):
-            from ..middleware import get_current_request
-            from ..utils import log_audit_event
+        from ..guards import own_password_message, own_password_refusal
+        from ..middleware import get_current_request
 
-            log_audit_event(get_current_request(), 'permission_denied', "PERMISSION_DENIED",
-                            instance=self.instance, model_name="password")
-            self.add_error('current_password', ValidationError(
-                s.get('current_password_incorrect', "Current password is incorrect."),
-                code='current_password_incorrect',
-            ))
+        # Asked every time. A match must not re-hash and save the account halfway through its own form.
+        refusal = own_password_refusal(
+            get_current_request(), self.cleaned_data.get('current_password'), self.instance, rehash=False)
+        if refusal:
+            self.add_error('current_password', ValidationError(own_password_message(refusal), code=refusal))
         return cleaned_data
 
 
@@ -606,6 +594,8 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         self.fields["username"].help_text = s.get('help_username', "Username must be unique. 150 characters or fewer. Letters, digits and @/./+/-/_ only.")
         self.fields["email"].help_text = s.get('help_email', "Enter a valid email address (optional).")
         self.fields["is_active"].help_text = s.get('help_is_active', "Designates whether this user should be treated as active.")
+        if user_instance and user_instance.pk and (devices := user_instance.dlux_linked_devices.count()):
+            self.fields["is_active"].help_text += ' ' + s.get('help_is_active_devices').format(count=devices)
         self.fields["phone"].help_text = s.get('help_phone', "Enter a valid phone number (optional).")
         self.fields["scope"].help_text = ""
 

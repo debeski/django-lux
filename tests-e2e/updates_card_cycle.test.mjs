@@ -59,7 +59,7 @@ const UPDATER = `
   <div data-dlux-update-review-panel>
     <span data-dlux-update-target></span><span data-dlux-update-baked hidden></span>
     <div data-dlux-update-summary></div><div data-dlux-update-compatibility></div><div data-dlux-update-schema-note class="d-none"></div><div data-dlux-update-maintenance></div>
-    <input type="password" name="current_password">
+    <div data-dlux-update-password-wrap><input type="password" name="current_password" required></div>
   </div>
   <div data-dlux-update-progress-panel hidden>
     <span data-dlux-update-progress-status></span>
@@ -110,8 +110,8 @@ const page_html = (body, scripts) => `<!doctype html><html><head><meta charset="
 <body>${body}${scripts.map((s) => `<script src="${s}"></script>`).join('')}</body></html>`;
 
 const PAGES = {
-  '/updater': page_html(UPDATER, ['/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/release_notes.js', '/dlux/system/js/updater.js']),
-  '/ops': page_html(OPS, ['/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/ops.js']),
+  '/updater': page_html(UPDATER, ['/dlux/base/js/lazy.js', '/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/release_notes.js', '/dlux/system/js/updater.js']),
+  '/ops': page_html(OPS, ['/dlux/base/js/lazy.js', '/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/ops.js']),
 };
 
 const OPERATIONS = [
@@ -568,6 +568,48 @@ async function applyUpdate(outcome) {
     && window.__server.run && !window.__server.run.active, null, { timeout: 15000 });
   return errors;
 }
+
+describe('the review dialog and a password typed a moment ago', () => {
+  const field = () => page.locator('[data-dlux-update-password-wrap]');
+  const submit = () => page.locator('[data-dlux-update-submit]').click();
+
+  test('nothing is asked, and nothing is sent', async () => {
+    const errors = await open('/updater', REVIEW_SCRIPT, { state: OFFER({}), outcome: 'completed' },
+      "window.dluxConfirmPassword = { typedLately: () => true };");
+    await page.locator('[data-dlux-update-review]').click();
+    assert.equal(await field().isVisible(), false);
+    await submit();
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-progress-panel]').hidden);
+    assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('a refusal brings the field back, and it must be filled in', async () => {
+    const REFUSES = REVIEW_SCRIPT.replace("if (url === '/u/apply') {",
+      "if (url === '/u/apply' && !s.asked) { s.asked = true; return { __status: 400, status: 'error', message: 'Please enter your current password.' }; }\n  if (url === '/u/apply') {");
+    await open('/updater', REFUSES, { state: OFFER({}), outcome: 'completed' },
+      "window.dluxConfirmPassword = { typedLately: () => true };");
+    await page.locator('[data-dlux-update-review]').click();
+    await submit();
+    await field().waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-dlux-update-error]').textContent(), 'Please enter your current password.');
+    assert.equal(await page.evaluate(() => document.activeElement?.name), 'current_password');
+    await submit();
+    assert.equal(await page.evaluate(() => Boolean(window.__server.run)), false, 'an empty field is not sent');
+    await page.locator('input[name="current_password"]').fill('pw');
+    await submit();
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-progress-panel]').hidden);
+    await closePage();
+  });
+
+  test('without the note the field is there from the start', async () => {
+    await open('/updater', REVIEW_SCRIPT, { state: OFFER({}), outcome: 'completed' },
+      "window.dluxConfirmPassword = { typedLately: () => false };");
+    await page.locator('[data-dlux-update-review]').click();
+    assert.equal(await field().isVisible(), true);
+    await closePage();
+  });
+});
 
 describe('closing the dialog after an inline update', () => {
   test('Finish reloads the page, so every row and asset shows the new release', async () => {

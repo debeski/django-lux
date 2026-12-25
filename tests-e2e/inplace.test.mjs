@@ -1,6 +1,6 @@
-// In-place navigation (dlux/base/js/inplace.js), on sample pages: no DjangoLux
-// page is marked as ready yet. `window.e2eKept` tells a switch in place from a
-// full load, which would lose it.
+// In-place navigation (dlux/base/js/inplace.js), on sample pages
+// (inplace_pages.test.mjs has DjangoLux's own). `window.e2eKept` tells a switch in
+// place from a full load, which would lose it.
 //
 // Run:  node --test --test-concurrency=1 'tests-e2e/*.test.mjs'
 

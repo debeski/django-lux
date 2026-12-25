@@ -1,0 +1,7 @@
+{# One linked device's small print: in the Links window, on the profile and on a user's record. #}
+{% load dlux_tags %}
+<div class="{{ meta_class|default:'dlux-link-meta' }}">
+    {% if device.model or device.system %}<span><i class="bi bi-info-circle me-1" aria-hidden="true"></i><bdi>{{ device.model }}</bdi>{% if device.model and device.system %} · {% endif %}<bdi>{{ device.system }}</bdi></span>{% endif %}
+    <span><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.linked_device_since }} <bdi dir="ltr">{{ device.linked_at|date:"Y-m-d" }}</bdi></span>
+    <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{{ device.used_text }}</span>
+</div>

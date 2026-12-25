@@ -244,7 +244,8 @@
                                             <span class="btn-label">{{ DLUX_STRINGS.2fa_disable }}</span>
                                         </button>
                                     {% else %}
-                                        <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="totp" data-url="{% url 'setup_totp' %}">
+                                        <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="totp" data-url="{% url 'setup_totp' %}"
+                                                {% if user.profile.is_2fa_enabled %}data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_add_totp }}"{% endif %}>
                                             <span class="btn-label">{{ DLUX_STRINGS.enable }}</span>
                                         </button>
                                     {% endif %}
@@ -287,8 +288,8 @@
                     </div>
                     {% endif %}
 
-                    {% if profile_show_devices %}
-                    <!-- Signed-in Devices -->
+                    {% if profile_show_devices or show_linked_devices %}
+                    <!-- Signed-in devices: browsers, and the devices linked to an app -->
                     <div class="glass-card mb-4 p-3">
                         <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-3">
                             <div class="d-flex align-items-center">
@@ -297,12 +298,14 @@
                                 </div>
                                 <div>
                                     <h5 class="mb-0">{{ DLUX_STRINGS.signed_in_devices }}</h5>
-                                    <p class="small mb-0 text-muted">{{ DLUX_STRINGS.signed_in_devices_desc }}</p>
+                                    {% if profile_show_devices %}<p class="small mb-0 text-muted">{{ DLUX_STRINGS.signed_in_devices_desc }}</p>{% endif %}
                                 </div>
                             </div>
-                            <span class="badge bg-light text-dark border ms-sm-auto">{{ active_sessions|length }} {{ DLUX_STRINGS.active_sessions }}</span>
+                            {% if profile_show_devices %}<span class="badge bg-light text-dark border ms-sm-auto">{{ active_sessions|length }} {{ DLUX_STRINGS.active_sessions }}</span>{% endif %}
                         </div>
 
+                        {% if profile_show_devices %}
+                        {% if show_linked_devices %}<h6 class="mb-2">{{ DLUX_STRINGS.linked_devices_browsers }}</h6>{% endif %}
                         <div class="profile-session-list">
                             {% for session in active_sessions %}
                                 <div class="profile-session-row{% if session.is_current %} is-current{% endif %}">
@@ -380,6 +383,21 @@
                                 </div>
                             {% endfor %}
                         </div>
+                        {% endif %}
+                        {% if show_linked_devices %}
+                        <section id="linked-devices"{% if profile_show_devices %} class="mt-4"{% endif %}>
+                            <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
+                                <div class="me-auto">
+                                    <h6 class="mb-1">{{ DLUX_STRINGS.linked_devices_title }}</h6>
+                                    <p class="small text-muted mb-0">{{ DLUX_STRINGS.linked_devices_desc }}</p>
+                                </div>
+                                {% if can_link_device %}
+                                <a class="btn btn-sm btn-primary rounded-pill ms-auto" href="{% url 'link_device' %}"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.link_device }}</a>
+                                {% endif %}
+                            </div>
+                            {% include "dlux/users/_linked_devices.html" with devices=linked_devices can_end=True %}
+                        </section>
+                        {% endif %}
                     </div>
 
                     {% endif %}

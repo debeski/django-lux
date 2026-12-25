@@ -75,7 +75,7 @@
     <link rel="stylesheet" href="{% dlux_static 'dlux/titlebar/css/user_hub.css' %}">
     {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% dlux_static 'dlux/system/css/session_timeout.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/search/css/main.css' %}">{% endif %}
-    <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}">
+    <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="icon"{% endif %}>
     <!-- <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192x192.png' %}">
     <link rel="icon" type="image/png" sizes="512x512" href="{% static 'icons/icon-512x512.png' %}"> -->
     <meta name="csrf-token" content="{{ csrf_token }}">

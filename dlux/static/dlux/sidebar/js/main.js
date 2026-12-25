@@ -130,6 +130,9 @@ window.bindAppPrefControls = function (root) {
 document.addEventListener('DOMContentLoaded', function () {
     window.bindAppPrefControls(document);
 });
+document.addEventListener('dlux:page-content-loaded', function () {
+    window.bindAppPrefControls(document);
+});
 
 document.addEventListener("DOMContentLoaded", function () {
     const sidebar = document.getElementById("sidebar");
@@ -313,6 +316,24 @@ document.addEventListener("DOMContentLoaded", function () {
                 btn.classList.remove('collapsed');
                 btn.setAttribute('aria-expanded', 'true');
             }
+        }
+    });
+
+    // A page switched in place (base/js/inplace.js) leaves the menu as it is; a page
+    // load would show the folder of the current page, and close the menu on a phone.
+    document.addEventListener('dlux:page-content-loaded', function () {
+        document.querySelectorAll('.sidebar .accordion-button').forEach(function (button) {
+            const folder = document.querySelector(button.getAttribute('data-bs-target'));
+            const current = !!folder && !!folder.querySelector('.list-group-item.active');
+            button.classList.toggle('has-active-child', current);
+            if (current) {
+                folder.classList.add('show');
+                button.classList.remove('collapsed');
+                button.setAttribute('aria-expanded', 'true');
+            }
+        });
+        if (isMobileViewport()) {
+            applyCollapsedState(true);
         }
     });
 

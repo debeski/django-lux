@@ -370,12 +370,16 @@ class PublicRegistration(models.Model):
     def is_expired(self):
         return timezone.now() >= self.expires_at
 
+    # Every way to register makes the account inactive. One that is active by now was switched on by
+    # an administrator who did not wait for the mail: its link closes the registration, nothing else.
+
     def mark_expired(self):
         if self.status == REGISTRATION_STATUS_PENDING_EMAIL:
-            self.status = REGISTRATION_STATUS_EXPIRED
+            if not self.user.is_active:
+                self.status = REGISTRATION_STATUS_EXPIRED
+            else:
+                self.claim_activation()
             self.token_hash = ''
-            self.user.is_active = False
-            self.user.save(update_fields=['is_active'])
             self.save(update_fields=['status', 'token_hash', 'updated_at'])
 
     def mark_verified(self, request=None):
@@ -383,11 +387,12 @@ class PublicRegistration(models.Model):
             self.verified_at = timezone.now()
             self.token_hash = ''
             update_fields = ['verified_at', 'token_hash', 'updated_at']
-            if self.activation_mode != REGISTRATION_ACTIVATION_AUTO_LOGIN:
+            in_use = self.user.is_active
+            if in_use:
+                self.claim_activation()
+            elif self.activation_mode != REGISTRATION_ACTIVATION_AUTO_LOGIN:
                 self.status = REGISTRATION_STATUS_PENDING_APPROVAL
                 update_fields.append('status')
-                self.user.is_active = False
-                self.user.save(update_fields=['is_active'])
             self.save(update_fields=update_fields)
 
             profile = getattr(self.user, 'profile', None)
@@ -395,7 +400,7 @@ class PublicRegistration(models.Model):
                 profile.email_verified_at = self.verified_at
                 profile.save(update_fields=['email_verified_at'])
 
-            if self.activation_mode == REGISTRATION_ACTIVATION_AUTO_LOGIN:
+            if self.activation_mode == REGISTRATION_ACTIVATION_AUTO_LOGIN and not in_use:
                 self.activate(request=request)
 
     def approve(self, actor, request=None):

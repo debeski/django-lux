@@ -84,12 +84,9 @@ describe('Reset data', () => {
     try {
       await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.querySelector('[data-data-reset-open]').click());
-      await page.locator('[data-dlux-confirm-modal].show [data-dlux-confirm-password]').fill(CREDENTIALS.password);
-      await page.locator('[data-dlux-confirm-modal].show [data-dlux-confirm-submit]').click();
       const modal = page.locator('[data-data-reset-modal].show');
       await modal.waitFor({ state: 'visible' });
-      // The password prompt fades out over the reset dialog as it opens.
-      await page.locator('[data-dlux-confirm-modal]').waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('[data-dlux-confirm-modal].show').count(), 0, 'the list asks for nothing');
       const choice = modal.locator('input[type="checkbox"][data-model]:not([disabled])').first();
       await choice.check({ force: true });
 
@@ -103,11 +100,27 @@ describe('Reset data', () => {
         polls += 1;
         return route.fulfill({ json: polls < 2
           ? { status: 'running', progress_percent: 50, progress_message: 'Clearing papers...' }
+          : polls === 2 ? { status: 'failed', error: 'It broke.' }
           : { status: 'completed', progress_percent: 100, result: { status: 'success', message: 'Data reset complete: 3 row(s) cleared.' } } });
       });
       await modal.locator('[data-data-reset-execute]').click();
+      const prompt = page.locator('[data-dlux-confirm-modal].show');
+      // Just signed in with the password, and asked for it all the same.
+      await prompt.locator('[data-dlux-confirm-password]').fill(CREDENTIALS.password);
+      await prompt.locator('[data-dlux-confirm-submit]').click();
+      await page.locator('[data-dlux-confirm-modal]').waitFor({ state: 'hidden' });
       const result = modal.locator('[data-data-reset-result]');
+      const run = modal.locator('[data-data-reset-execute]');
       await page.waitForFunction(() => (document.querySelector('[data-data-reset-result]').textContent || '').includes('Clearing papers... 50%'));
+      // Another choice does not offer a second run beside this one.
+      await modal.locator('[data-data-reset-select-all]').click();
+      assert.equal(await run.isDisabled(), true);
+      await page.waitForFunction(() => (document.querySelector('[data-data-reset-result]').textContent || '').includes('It broke.'));
+      assert.equal(await run.isDisabled(), false);
+      assert.equal(await run.locator('.spinner-border').count(), 0);
+      await run.click();
+      await prompt.locator('[data-dlux-confirm-password]').fill(CREDENTIALS.password);
+      await prompt.locator('[data-dlux-confirm-submit]').click();
       await page.waitForFunction(() => (document.querySelector('[data-data-reset-result]').textContent || '').includes('Data reset complete: 3 row(s) cleared.'));
       assert.match(await result.getAttribute('class'), /alert-success/);
       assert.ok(executed && executed.includes('current_password='), 'the password is sent with the reset');

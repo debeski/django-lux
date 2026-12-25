@@ -330,8 +330,7 @@ def dlux_ops_run_view(request):
 
 
 def _password_guard(request):
-    failure = require_current_password(request, field_name="current_password")
-    return failure
+    return require_current_password(request, allow_recent=True)
 
 
 @login_required

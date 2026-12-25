@@ -1,0 +1,55 @@
+{# Links: link an app, or change what it may do. #}
+{% load dlux_tags %}
+<link rel="stylesheet" href="{% dlux_static 'dlux/links/css/main.css' %}">
+<form method="post" action="{{ action }}" class="dlux-form" novalidate data-dlux-unsaved-guard data-dlux-client-app-form{% if form.is_bound %} data-dlux-refused{% endif %}>
+    {% csrf_token %}
+    {% if app_that_asked %}
+    {% dlux_alert level="info" attrs="data-dlux-app-that-asked" %}
+        <i class="bi bi-phone" aria-hidden="true"></i> <span>{{ app_asks }}</span>
+    {% enddlux_alert %}
+    {% endif %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger small" role="alert" data-autoclose="false">{{ error }}</div>{% endfor %}
+    {% include "dlux/links/_field.html" with field=form.app_id %}
+    {% include "dlux/links/_field.html" with field=form.name %}
+    <fieldset class="mb-4">
+        <legend class="h6 mb-1">{{ form.abilities.label }}</legend>
+        <p class="form-text mt-0">{{ form.abilities.help_text }}</p>
+        {% for row in form.ability_rows %}
+        <div class="form-check dlux-link-ability">
+            <input class="form-check-input" type="checkbox" name="abilities" value="{{ row.name }}" id="ability-{{ forloop.counter }}"{% if row.ticked %} checked{% endif %} aria-describedby="ability-{{ forloop.counter }}-takes">
+            <label class="form-check-label" for="ability-{{ forloop.counter }}">{{ row.label }}</label>
+            {% if row.writes %}<span class="badge text-bg-warning">{{ DLUX_STRINGS.links_ability_writes }}</span>{% endif %}
+            {% if row.asked %}<span class="badge text-bg-info">{{ DLUX_STRINGS.links_ability_asked }}</span>{% endif %}
+            <div class="form-text mt-0" id="ability-{{ forloop.counter }}-takes" dir="ltr">{{ row.takes }}</div>
+        </div>
+        {% empty %}
+        <p class="dlux-link-empty">{{ DLUX_STRINGS.links_abilities_none }}</p>
+        {% endfor %}
+        {% if form.gone_rows %}
+        <p class="form-text mb-1">{{ DLUX_STRINGS.links_abilities_gone }}</p>
+        {% for row in form.gone_rows %}
+        <div class="form-check dlux-link-ability">
+            <input class="form-check-input" type="checkbox" name="abilities" value="{{ row.name }}" id="ability-gone-{{ forloop.counter }}"{% if row.ticked %} checked{% endif %}>
+            <label class="form-check-label" for="ability-gone-{{ forloop.counter }}"><code dir="ltr">{{ row.name }}</code></label>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% for error in form.abilities.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </fieldset>
+    {% include "dlux/links/_field.html" with field=form.idle_days %}
+    <div class="form-check form-switch dlux-link-switch mb-1">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+    </div>
+    <div class="form-text mb-4" id="{{ form.is_active.auto_id }}_helptext">{{ form.is_active.help_text }}{% if device_count %} {{ DLUX_STRINGS.links_devices }}: {{ device_count }}{% endif %}</div>
+    <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
+        {% if app %}
+        <button type="button" class="btn btn-outline-danger rounded-pill me-auto" data-dlux-modal-within data-dynamic-modal="{% url 'client_app_delete' app.pk %}">
+            <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.links_unlink }}
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-secondary rounded-pill dynamic-back-btn" data-dlux-back-url="{% url 'manage_links' %}">{{ DLUX_STRINGS.cancel }}</button>
+        <button type="submit" class="btn btn-primary rounded-pill">{% if app %}{{ DLUX_STRINGS.save }}{% else %}{{ DLUX_STRINGS.links_link }}{% endif %}</button>
+    </div>
+</form>
+<script src="{% dlux_static 'dlux/links/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>

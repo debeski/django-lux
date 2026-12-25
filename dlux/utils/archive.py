@@ -50,9 +50,10 @@ class _CursorlessJSONSerializer(JsonSerializer):
     """
 
     natural_key_cache = None
-    # ``row_observer(pk, text) -> bool`` sees each record's exact JSON and says
-    # whether to write it; incremental backups digest every row this way and
-    # keep only the ones that changed.
+    # ``row_observer(pk, text) -> bool`` sees each record's exact JSON, with the
+    # keys behind its relations after it, and says whether to write it;
+    # incremental backups digest every row this way and keep only the ones that
+    # changed.
     row_observer = None
     _written = False
 
@@ -66,12 +67,21 @@ class _CursorlessJSONSerializer(JsonSerializer):
         dump = self.get_dump_object(obj)
         text = json.dumps(dump, **self.json_kwargs)
         self._current = None
-        if not self.row_observer(dump.get("pk"), text):
+        if not self.row_observer(dump.get("pk"), text + self._relation_keys(obj)):
             return
         if self._written:
             self.stream.write(", ")
         self.stream.write(text)
         self._written = True
+
+    def _relation_keys(self, obj):
+        """The JSON names a role by its name. One deleted and made again is another row, and its members changed."""
+        meta = obj._meta
+        keys = [str(getattr(obj, field.attname)) for field in meta.concrete_fields if field.is_relation]
+        for field in meta.many_to_many:
+            if field.remote_field.through._meta.auto_created:
+                keys.append(sorted(str(value.pk) for value in getattr(obj, field.name).all()))
+        return json.dumps(keys) if keys else ""
 
     def _cached_natural_key(self, model, key, loader):
         cache = self.natural_key_cache
@@ -311,8 +321,8 @@ def stream_model_into_zip(
     ``natural_key_cache`` is a dict shared across the models of one run, so a
     user referenced by every audited table is resolved once, not once per row.
 
-    ``row_observer(pk, text) -> bool`` receives every record's serialized JSON
-    and decides whether it is written; the manifest count is then the number
+    ``row_observer(pk, text) -> bool`` receives every record's serialized JSON,
+    with the keys behind its relations after it, and decides whether it is written; the manifest count is then the number
     written. ``file_filter(storage_name) -> bool`` decides whether a media file
     is copied. Incremental backups use both to keep only what changed.
 

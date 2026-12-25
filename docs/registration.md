@@ -139,7 +139,9 @@ Every path activates through
 (the same as `registration.activate(request=None)`).
 It claims `PublicRegistration.activated_at` with one conditional update, so a
 second call (a double-clicked link, a repeated approval) returns `False` and
-sends nothing. Receivers run inside the activation transaction: an exception in a
+sends nothing. When an administrator has switched the account on in the meantime, its
+link closes the registration, changes nothing on the account and signs nobody in: the page
+says to sign in. Receivers run inside the activation transaction: an exception in a
 receiver rolls the activation back and reaches the caller.
 
 ## Required Email Setup

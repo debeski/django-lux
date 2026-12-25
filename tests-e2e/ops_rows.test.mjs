@@ -38,6 +38,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="csrf-
   <div data-dlux-ops-composer-notice hidden></div>
   <div data-dlux-ops-status hidden></div>
 </div>
+<script src="/dlux/base/js/lazy.js"></script>
 <script src="/dlux/system/js/ops.js"></script>
 </body></html>`;
 
@@ -57,7 +58,8 @@ async function load(state) {
     window.__confirms = [];
     window.dluxConfirmPassword = (config) => {
       window.__confirms.push(config.title);
-      return config.onConfirm('pw-root-1234', { showError: () => {} });
+      return Promise.resolve(config.onConfirm('pw-root-1234', { showError: (text) => { window.__confirmError = text; } }))
+        .catch((error) => { window.__rejected = [error.name, error.message]; });
     };
     const respond = (body) => Promise.resolve({
       ok: true, status: 200, json: () => Promise.resolve(body),
@@ -68,6 +70,10 @@ async function load(state) {
         const body = {};
         (options.body || new FormData()).forEach((value, key) => { body[key] = value; });
         window.__posted.push(body);
+        if (window.__runFailure === 'network') return Promise.reject(new TypeError('Failed to fetch'));
+        if (window.__runFailure) {
+          return Promise.resolve({ ok: false, status: 502, json: () => Promise.reject(new SyntaxError('not JSON')) });
+        }
         return respond({ ok: true, run: { operation: body.operation, status: 'running', active: true } });
       }
       return respond(window.__state);
@@ -161,6 +167,18 @@ describe('the resident Composer row', () => {
       { operation: 'agent-update', current_password: 'pw-root-1234' });
     assert.deepEqual(await page.evaluate(() => window.__confirms), ['Update resident Composer']);
   });
+
+  for (const [failure, expected] of [['network', 'TypeError'], ['page', 'SyntaxError']]) {
+    test(`an update without an answer is handed to the window as such (${failure})`, async () => {
+      await load({ operations: OPERATIONS, run: null, composer_version: '1.5.2',
+        resident: { version: '1.5.2', published_version: '1.6.0', channel: 'stable', checked: true, update_available: true } });
+      await page.evaluate((kind) => { window.__runFailure = kind; }, failure);
+      await amber('agent-update').click();
+      await page.waitForFunction(() => window.__rejected);
+      assert.equal(await page.evaluate(() => window.__rejected[0]), expected);
+      assert.equal(await page.evaluate(() => window.__confirmError), undefined);
+    });
+  }
 
   test('checking needs no password', async () => {
     await load({ operations: OPERATIONS, run: null, composer_version: '1.5.2',

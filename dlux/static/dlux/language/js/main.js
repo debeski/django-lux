@@ -131,6 +131,7 @@
         });
     }
 
+    document.addEventListener('dlux:page-content-loaded', updateLanguageUI);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', updateLanguageUI);
     } else {

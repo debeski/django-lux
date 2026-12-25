@@ -282,6 +282,10 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
     # Connecting and disconnecting write their own audit rows.
     'dlux.socialidentity',
     'dlux.removedsocialidentity',
+    # An app's approval and its end write their own audit rows.
+    'dlux.clientgrant',
+    'dlux.linkeddevice',
+    'dlux.signedouttoken',
     'dlux.userknowndevice',
     'dlux.userpresencesession',
     'dlux.dluxnotification',
@@ -301,8 +305,9 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
 # Activity Log - Function: is this model eligible to be logged / shown in the settings grid?
 def is_model_loggable(model_key, app_label=None):
     """False for the correctness floor, dlux operational/identity/self/dummy models, Django
-    framework apps, and health-check/test models — i.e. anything that never produces
-    meaningful, user-relevant activity. The synthetic identity key is always loggable."""
+    framework apps, health-check/test models and a project's model with ``dlux_logged = False``
+    — i.e. anything that never produces meaningful, user-relevant activity. The synthetic
+    identity key is always loggable."""
     key = str(model_key or '').strip().lower()
     if not key:
         return False
@@ -315,7 +320,10 @@ def is_model_loggable(model_key, app_label=None):
         return False
     if key.rsplit('.', 1)[-1] in LOG_NEVER_LOGGED_MODEL_NAMES:
         return False
-    return True
+    try:
+        return getattr(apps.get_model(key), 'dlux_logged', True) is not False
+    except (LookupError, ValueError):
+        return True
 
 
 # Activity Log - Function decides whether a model CRUD event should be logged per log_config.
@@ -427,7 +435,33 @@ def log_audit_event(request, event_key, action, *, instance=None, model_name=Non
     )
 
 
+# Activity Log - Function names the app that a logged change came from.
+def with_client_app(details, request=None):
+    """A copy of ``details`` for the log that also names the app the request came from, if one did.
+
+    ``request`` helps where the current one is unknown: another thread, a streamed answer.
+
+    Only the log gets the copy: the same ``details`` feed notifications, where two
+    more keys would read as two more changed fields.
+    """
+    from ..middleware import get_current_request
+
+    client = getattr(request, 'dlux_client', None) or getattr(get_current_request(), 'dlux_client', None)
+    if client is None:
+        return details
+    return {**(details or {}), 'via_app': client.app.name, 'via_app_device': client.device.name}
+
+
 # Activity Log - Function creates normalized audit entries for user actions.
+def loggable_id(key):
+    """A row's key as the log can hold it, or ``None``. ``int()`` takes a UUID, too: a number far too long."""
+    try:
+        number = int(key)
+    except (TypeError, ValueError):
+        return None
+    return number if -(2 ** 31) <= number < 2 ** 31 else None
+
+
 def log_user_action(request, action, instance=None, model_name=None, details=None, number=None, object_id=None, model_key=None, category=None):
     """
     Centralized activity logging. All manual ActivityLog creation should go through here.
@@ -464,13 +498,7 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         resolved_name = instance._meta.verbose_name if instance else None
         resolved_key = model_key or (instance._meta.label_lower if instance else None)
 
-    resolved_object_id = object_id if object_id is not None else (instance.pk if instance else None)
-    try:
-        resolved_object_id = int(resolved_object_id) if resolved_object_id is not None else None
-        if resolved_object_id is not None and not -(2 ** 31) <= resolved_object_id < 2 ** 31:
-            resolved_object_id = None
-    except (TypeError, ValueError):
-        resolved_object_id = None
+    resolved_object_id = loggable_id(object_id if object_id is not None else (instance.pk if instance else None))
 
     return ActivityLog.safe_log(
         user=user,
@@ -479,7 +507,7 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         model_key=resolved_key,
         object_id=resolved_object_id,
         number=number or (getattr(instance, 'number', '') if instance is not None and logs_field_values(type(instance)) else None),
-        details=details,
+        details=with_client_app(details, request),
         # No request: a management command or a shell changed the account.
         ip_address=get_client_ip(request) if request else None,
         user_agent=request.META.get("HTTP_USER_AGENT", "") if request else "",

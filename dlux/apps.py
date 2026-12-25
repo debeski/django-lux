@@ -113,10 +113,11 @@ class DluxConfig(AppConfig):
         post_migrate.connect(_scrub_logged_settings_secrets, sender=self, dispatch_uid='dlux.scrub_logged_settings_secrets')
         post_migrate.connect(_record_mail_environment, sender=self, dispatch_uid='dlux.record_mail_environment')
         post_migrate.connect(_forget_rolled_back_sessions, sender=self, dispatch_uid='dlux.forget_rolled_back_sessions')
-        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files.
+        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files, linked apps.
         import dlux.taskrunner.checks  # noqa: F401
         import dlux.security_checks  # noqa: F401
         import dlux.files.checks  # noqa: F401
+        import dlux.client_api_checks  # noqa: F401
 
         # Auto-inject scope handling into ModelForm / FilterSet / Table
         from dlux.patches import apply_scoped_patches, apply_global_translation_patches

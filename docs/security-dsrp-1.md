@@ -130,7 +130,8 @@ authorization decision.
   framework for all user-facing copy and challenge messages.
 - Inline updater state is readable only to superusers/Global Staff; check/apply/
   rollback mutations are superuser-only CSRF-protected POSTs, and apply/rollback
-  also require the existing current-password guard and emit audit events.
+  also require the [current-password guard](#when-the-current-password-is-asked-for) and
+  emit audit events.
 
 ## Content Security Policy
 
@@ -366,6 +367,9 @@ fallbacks when runtime configuration cannot be resolved.
   policy). On expiry the user is logged out and routed to the session-ended
   interstitial with an `idle_timeout` / `session_timeout` reason. Timestamps are
   middleware-managed on the session; the idle clock write is throttled to ~30s.
+- **Sensitive actions need the current password.** Some ask for it once in ten minutes,
+  the others every time; see
+  [When the current password is asked for](#when-the-current-password-is-asked-for).
 - **Your own email and password need the current password.** The account's email
   receives password resets and is what a Google or Apple sign-in is matched on, so an
   open session alone must not change it. The profile form and the user manager ask for
@@ -376,29 +380,34 @@ fallbacks when runtime configuration cannot be resolved.
   email; an administrator can. The user manager's password reset, which never asks for
   the current password, refuses the signed-in user's own account: that one changes on
   the profile page. That form takes five wrong current passwords in 15 minutes
-  (`identity_check.may_try_password()`, a count of its own that does not touch the
-  sign-in lock and starts again when the password is typed at the sign-in; like that lock
-  it needs Redis or another cache that counts in one step), writes the same audit row,
-  and says nothing about the new password until the current one is right.
+  (`dlux.auth.typed_password`, a count of its own that does not touch the sign-in lock
+  and starts again when the password is typed at the sign-in; like that lock it needs
+  Redis or another cache that counts in one step), writes the same audit row, and says
+  nothing about the new password until the current one is right.
 - **Accounts never open in the generic editor.** `DynamicModalManagerView` refuses
   `User` and `Profile` unless the view names its own `form_class` (or, for a surface
   without a form, its own `template_name`), because an auto-built form carries every
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
+- **Neither do the framework's own tables.** Jobs, backups, sessions, groups, sign-ins and
+  the like open on their own pages, with the checks those pages make, and never by name in
+  the generic window or its delete (`is_framework_table()`). The record readers of the API
+  do not read sessions.
 - **A new password can end provider sign-in.** The profile form asks; every other way
   of setting a password does it. See
   [Connected accounts](social-signin.md#connected-accounts).
-- **Connected accounts need more than an open session.** Connecting and disconnecting
-  Google or Apple ask for the current password and, when two-factor is on, a fresh code,
-  in a trusted browser too. The provider flow is tied to the user who started it. A
+- **Connected accounts need more than an open session.** Connecting Google or Apple asks
+  for the current password every time, disconnecting unless it was
+  [typed lately](#when-the-current-password-is-asked-for); with two-factor on both ask for
+  a fresh code, in a trusted browser too. The provider flow is tied to the user who started it. A
   disconnected account is remembered and refused, whatever its email, and links end when
   an ordinary user becomes staff. The owner is told of each change, and of a new email at
   the old address as well.
 - **Accounts without a password confirm another way.** `/accounts/confirm/` takes an
   emailed code or a sign-in at a provider already connected to the account, and lasts ten
   minutes in that session. Only a person's own sign-in settings accept it
-  (`require_current_password(allow_confirmed=True)`); administration always asks for a
-  password.
+  (`require_current_password(allow_confirmed=True)`). Administration is not among them:
+  it takes a password, typed for that action or within the last ten minutes.
 - **Password-change session revocation.** While multiple active sessions are
   allowed, the authenticated user's profile password form can retain its newly
   rotated current session and revoke every other recorded session. The control is
@@ -438,7 +447,8 @@ The first v1 policy is intentionally narrow:
   once per user even under repeated or concurrent requests.
 - Bulk password-change enforcement is an admin-panel command, not a setting. The
   `/sys/admin/force-password-change-all/` POST endpoint is superuser-only,
-  requires the acting user's current password, skips all superusers, and reuses
+  requires the acting user's [current password](#when-the-current-password-is-asked-for),
+  skips all superusers, and reuses
   the existing `Profile.preferences["force_password_change"]` marker enforced by
   `DluxMiddleware`.
 - Default public-registration scope/group assignment is owned by the Scopes and
@@ -476,6 +486,126 @@ public users:
   and are never stored, shown, logged or exported. A bad value in use switches that
   sign-in off. A staff account with the Access & Security step can therefore replace
   a server-set value by typing one; the page names the variable it replaces.
+
+## When The Current Password Is Asked For
+
+An open browser is not proof of who sits at it, so sensitive actions ask for the current
+password. Somebody who typed it correctly in the last ten minutes, on the sign-in page or
+at one of these questions, is not asked again in that session. The window that asks "are
+you sure" opens all the same.
+
+| Action | Password |
+| --- | --- |
+| Signing out another device, disconnecting your own Google or Apple account, or somebody else's as a superuser | Once in ten minutes |
+| Updates, image updates and rollbacks, stack operations, the OCR switch, forcing password changes | Once in ten minutes |
+| Changing the email settings, **Forgot password?** or a stored Google or Apple secret, wherever it is done | Once in ten minutes, and without a window in between |
+| [Allowing an app](client-apps.md#the-approval-page) to sign in, showing the QR code that links a device | Not within ten minutes of a full sign-in of any kind, otherwise once in ten minutes |
+| Signing out a linked device, unlinking an app | Once in ten minutes |
+| Linking an app in Links, giving it another ability, changing its ID | Every time |
+| Restoring a backup, running a data reset | Every time |
+| Changing your own password or email address | Every time |
+| Connecting a Google or Apple account | Every time |
+| Turning a two-factor method off, new backup codes, trusting this browser | Every time |
+
+- The ten minutes run from the last time it was typed; leaving it out does not make them
+  longer. They belong to one session and one account, and end at sign-out.
+- A sign-in with Google, Apple or an emailed code does not start them: at an open browser
+  it can finish without anybody typing anything. An account without a password
+  [confirms another way](#rate-limiting--session-controls).
+- They never stand in for the second factor: where an action asks for a two-factor code,
+  it asks every time. Only allowing an app or a device skips it, right after a full sign-in
+  ([App Sign-in Boundary](#app-sign-in-boundary)).
+- A password that is sent is always checked, within the ten minutes too. After five wrong
+  ones an account is refused for 15 minutes, or until its next sign-in with the password.
+  All the questions share that count, which is apart from the sign-in's own lock. Each
+  wrong one writes a `PERMISSION_DENIED` audit row.
+- For the settings in the table the check follows the value and not the page: the settings
+  window, **Apply email settings**, the trash icon of a secret, a settings import and its
+  undo all ask (`dlux/forms/settings_password.py`). Of the email settings it covers what a
+  [test email](system-configuration.md#email-delivery) verifies: delivery path, provider
+  settings source, host, port, TLS/SSL, certificate check, credentials and sender. The
+  other settings, first-launch setup and a preview do not ask, and neither do management
+  commands.
+- `require_current_password()` asks every time unless a view passes `allow_recent=True`.
+  Pass it only where the action can be undone and opens no lasting way in, and only for a
+  view that its page calls from a script: a plain form post has not passed the "are you
+  sure" window, so it always needs the password.
+- The `dlux_password_typed` cookie (ten minutes, readable by scripts, value `1`) only
+  tells the page that it may leave the field out. The mark that counts is in the session,
+  and a page that guessed wrong shows the field with the server's answer.
+
+## App Sign-in Boundary
+
+[A linked app](client-apps.md) gets a token to act for one person on one device:
+
+**The way in**
+
+- Approval is a CSRF-protected POST by a signed-in person on a page that refuses to be
+  framed, and it is asked every time. The request is checked again on the POST, and an
+  ability added while the page was open brings the page back.
+- An open session is not enough to approve: the person signed in to that same session
+  within the last ten minutes, or types the password (and a two-factor code), as for
+  connecting a Google or Apple account. Every full sign-in counts, one with an emailed
+  code or at Google or Apple too; a trusted browser that skipped the second factor does
+  not, and is asked for the code. A [password typed lately](#when-the-current-password-is-asked-for)
+  is not asked for again, a code always is.
+- A return address is the app's own scheme or `/signin` on `127.0.0.1` or `[::1]`, and
+  follows from the app ID. An unknown app or address never gets a link back.
+- PKCE `S256` is required, and every answer names the site (`iss`). A code lives five
+  minutes and is spent by its first use, right or wrong; a second use ends the sign-in it
+  bought.
+- Codes and tokens are 32 random bytes, stored as SHA-256 digests. The log and reports
+  leave them out.
+- An app ID is a public name. The site cannot prove which program uses it, and the
+  approval page says so.
+
+**A device linked by QR code**
+
+- The secret is only in the picture, behind the `#` of an address, so no server log holds
+  it. It works once, for two minutes, and of two devices that send it at the same moment
+  one wins.
+- The scanning app gets a code that buys nothing yet, and a number. The person types that
+  number in the browser session that showed the code; no other session of the same person
+  can answer it. The page shows nothing the device said about itself, only the app's name
+  from Links.
+- No such code is made without https, except with `DEBUG`: others on the network could read
+  what the app sends for it. The page then shows the site's address and no secret.
+- An onlooker who scans first has the number instead of the owner, who then cannot finish
+  and is told to press **Not mine**.
+- **What remains:** somebody who talks a person into showing the code and typing a number
+  read out to them, on the telephone for example. No number stops that. Both pages say
+  that nobody from the site will ever ask for either, what the app may do is shown, and
+  the person is told of the new sign-in.
+
+**What a token is worth**
+
+- It is accepted only on views marked with `client_api`; every other route answers `403`.
+  The mark names an [ability](client-apps.md#abilities) and checks it for browsers and
+  apps; a subclass does not inherit it.
+- The request's user is not a superuser and holds only the permissions that both the
+  person and the app's abilities have. That object cannot be saved, and a copy of it is
+  the same.
+- Notifications about records the app cannot read (permission, scope and row filters) are
+  left out, and it cannot put away or mark as read a security notice.
+- What an app changes is logged with the app's name and the device.
+- The request has no session. CSRF checks are skipped only for a valid token, and a
+  token together with a session cookie is refused.
+- Wrong codes are limited per address and app, wrong tokens per address. A valid one is
+  never held back by them.
+
+**The end**
+
+- A new password, a new role (staff or superuser), a restore or a code used twice lock
+  every device concerned; codes still waiting end. Each sign-in carries a digest of the
+  stored password hash, so a password written past Django's signals ends it too.
+- Signing out a device on purpose, switching off its account or unlinking its app deletes
+  the row and tells the app to erase its copy. The digest of such a token is kept for good,
+  also through a restore, so a device that comes back after months still erases.
+- That order reaches a device only when the app asks. A device that stays offline keeps
+  its copy: encrypting it is the app's work.
+- Only a superuser links an app or gives it abilities. A person signs out their own
+  devices; those of others take a superuser, or `auth.change_user` for an account the
+  caller may manage. All of it is a CSRF-protected POST that asks first, and is logged.
 
 ## Optional SSO Extensions
 

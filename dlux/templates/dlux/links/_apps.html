@@ -1,0 +1,32 @@
+{# Links, part Linked apps: the programs people may sign in to with their account here. #}
+{% load dlux_tags %}
+<p class="small text-muted">{{ DLUX_STRINGS.links_apps_intro }}</p>
+<div class="dlux-link-list">
+    {% for app in apps %}
+    <article class="dlux-link-row{% if not app.is_active %} is-off{% endif %}" data-dlux-link-app="{{ app.pk }}">
+        <span class="dlux-link-icon"><i class="bi bi-phone" aria-hidden="true"></i></span>
+        <div class="dlux-link-main">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <strong><bdi>{{ app.name }}</bdi></strong>
+                {% if not app.is_active %}<span class="badge text-bg-secondary">{{ DLUX_STRINGS.links_app_off }}</span>{% endif %}
+            </div>
+            <div class="dlux-link-meta">
+                <code dir="ltr">{{ app.app_id }}</code>
+                <a href="{% url 'manage_links' %}?part=devices&amp;app={{ app.pk }}" data-dlux-modal-nav><i class="bi bi-phone me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.links_devices }}: {{ app.device_count }}</a>
+            </div>
+        </div>
+        <div class="dlux-link-action">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-dynamic-modal="{% url 'client_app_edit' app.pk %}" data-modal-title="{{ app.name }}">
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.btn_edit }}
+            </button>
+        </div>
+    </article>
+    {% empty %}
+    <p class="dlux-link-empty">{{ DLUX_STRINGS.links_apps_empty }}</p>
+    {% endfor %}
+</div>
+<div class="d-flex justify-content-end gap-2" data-dlux-modal-footer>
+    <button type="button" class="btn btn-primary rounded-pill" data-dlux-modal-within data-dynamic-modal="{% url 'client_app_add' %}" data-modal-title="{{ DLUX_STRINGS.links_add_app }}">
+        <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.links_add_app }}
+    </button>
+</div>

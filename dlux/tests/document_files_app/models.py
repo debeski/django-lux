@@ -1,6 +1,6 @@
-"""Fixture models for document-file tests: a document and a project-owned legacy history table."""
+"""Fixture models: a document, a project-owned legacy history table, and rows that hang on a linked device."""
 
-from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
@@ -63,6 +63,45 @@ class LegacyFileText(ScopedModel):
     error = models.TextField(blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class PushAddress(models.Model):
+    """Where a linked device hears from the site: nothing without the device."""
+    dlux_logged = False
+
+    device = models.ForeignKey('dlux.LinkedDevice', on_delete=models.CASCADE, related_name='+')
+    address = models.CharField(max_length=100)
+    groups = models.ManyToManyField('auth.Group', related_name='+')
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class DeviceVisit(models.Model):
+    """What a device was used for: the record it is about knows it the other way round."""
+    device = models.ForeignKey('dlux.LinkedDevice', on_delete=models.CASCADE, related_name='+')
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    record = GenericForeignKey('content_type', 'object_id')
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class VisitedPlace(models.Model):
+    name = models.CharField(max_length=100)
+    visits = GenericRelation(DeviceVisit)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class PushTopic(models.Model):
+    push_address = models.ForeignKey(PushAddress, on_delete=models.CASCADE, related_name='topics')
+    name = models.CharField(max_length=100)
 
     class Meta:
         app_label = 'document_files_app'

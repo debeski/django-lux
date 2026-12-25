@@ -390,6 +390,7 @@ def default_log_config():
                 'session_revoke': True,
                 'trusted_device_change': True,
                 'connected_account_change': True,
+                'client_app_change': True,
                 'email_change': True,
                 'permission_denied': True,
                 'dlux_update_check': True,

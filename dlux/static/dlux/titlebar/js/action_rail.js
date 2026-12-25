@@ -317,6 +317,11 @@
             }
         });
 
+        // Its links may switch the page in place (base/js/inplace.js).
+        document.addEventListener('dlux:page-content-loaded', function () {
+            rail.setOpen(false);
+        });
+
         // The rail and the user hub both hang off the same corner of the titlebar,
         // so opening one closes the other.
         document.addEventListener('dlux:user-hub-toggled', function (event) {

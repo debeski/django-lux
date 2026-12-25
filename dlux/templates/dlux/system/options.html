@@ -51,14 +51,16 @@
                                     <i class="bi bi-images"></i>
                                     <span>{{ DLUX_STRINGS.asset_manager_title|default:'Asset Manager' }}</span>
                                 </button>
-                                <a class="dlux-admin-command-chip"
-                                   href="{% url 'control_panel' %}"
-                                   data-control-panel-open
-                                   data-dlux-tooltip="{{ DLUX_STRINGS.control_link_tile_desc|default:'Pair this app with your central control panel.' }}"
-                                   aria-label="{{ DLUX_STRINGS.control_link_title|default:'Control Panel' }}">
-                                    <i class="bi bi-diagram-3"></i>
-                                    <span>{{ DLUX_STRINGS.control_link_title|default:'Control Panel' }}</span>
-                                </a>
+                                <button class="dlux-admin-command-chip"
+                                   type="button"
+                                   data-dlux-links-open
+                                   data-dynamic-modal="{% url 'manage_links' %}"
+                                   data-modal-title="{{ DLUX_STRINGS.links_title }}"
+                                   data-dlux-tooltip="{{ DLUX_STRINGS.links_desc }}"
+                                   aria-label="{{ DLUX_STRINGS.links_title }}">
+                                    <i class="bi bi-link-45deg"></i>
+                                    <span>{{ DLUX_STRINGS.links_title }}</span>
+                                </button>
                                 <button class="dlux-admin-command-chip dlux-admin-command-chip--danger"
                                         type="button"
                                         data-force-pass-change-open
@@ -77,8 +79,7 @@
                                         data-preview-url="{% url 'dlux_data_reset_preview' %}"
                                         data-execute-url="{% url 'dlux_data_reset_execute' %}"
                                         data-title="{{ DLUX_STRINGS.data_reset_title|default:'Reset data' }}"
-                                        data-description="{{ DLUX_STRINGS.data_reset_password_prompt|default:'Enter your current password to choose which data to clear.' }}"
-                                        data-confirm-label="{{ DLUX_STRINGS.data_reset_continue|default:'Continue' }}"
+                                        data-description="{{ DLUX_STRINGS.data_reset_password_prompt|default:'The selected data is cleared as soon as you confirm.' }}"
                                         data-dlux-tooltip="{{ DLUX_STRINGS.data_reset_desc|default:'Clear row data from selected models (scoped models are soft-deleted).' }}"
                                         aria-label="{{ DLUX_STRINGS.data_reset_title|default:'Reset data' }}">
                                     <i class="bi bi-trash3-fill"></i>
@@ -783,8 +784,10 @@
                                 <option value="full">{{ DLUX_STRINGS.dlux_update_backup_full|default:'Full — database + media (slower)' }}</option>
                                 <option value="skip">{{ DLUX_STRINGS.dlux_update_backup_skip|default:'Skip — no backup (fastest, not recommended)' }}</option>
                             </select>
-                            <label class="form-label" for="dluxUpdateCurrentPassword">{{ DLUX_STRINGS.current_password|default:'Current password' }}</label>
-                            <input type="password" class="form-control" id="dluxUpdateCurrentPassword" name="current_password" autocomplete="off" data-1p-ignore data-lpignore="true" required>
+                            <div data-dlux-update-password-wrap>
+                                <label class="form-label" for="dluxUpdateCurrentPassword">{{ DLUX_STRINGS.current_password|default:'Current password' }}</label>
+                                <input type="password" class="form-control" id="dluxUpdateCurrentPassword" name="current_password" autocomplete="off" data-1p-ignore data-lpignore="true" required>
+                            </div>
                         </div>
                         <div data-dlux-update-progress-panel hidden aria-live="polite">
                             <div class="d-flex justify-content-between gap-3 mb-2">

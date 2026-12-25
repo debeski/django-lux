@@ -1,0 +1,21 @@
+{# The password and the second factor, before an app is let in. #}
+{% if form.fields %}
+<p class="small">{{ DLUX_STRINGS.client_confirm_first }}</p>
+<input type="text" class="visually-hidden" name="account" value="{{ request.user.get_username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+{% for field in form %}
+<div class="mb-3">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+    {% if field.errors %}<div id="{{ field.auto_id }}_error">{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+    {% if field.help_text %}<p class="small mt-2 mb-0" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+    {% if field.name == 'code' and form.can_email_code %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-dlux-send-identity-code="{% url 'send_identity_code' %}">
+            <i class="bi bi-envelope me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.connected_code_send }}
+        </button>
+        <span class="small" role="status" data-dlux-identity-code-status></span>
+    </div>
+    {% endif %}
+</div>
+{% endfor %}
+{% endif %}

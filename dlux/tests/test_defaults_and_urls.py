@@ -3014,7 +3014,6 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
             '#sysbackup-table-body',
             '[data-dlux-wizard-step-nav]',
             '.profile-session-list',
-            '.dlux-control-card--form',
         ):
             self.assertIn(selector, contents)
         self.assertIn('return resolveSteps(candidates);', contents)

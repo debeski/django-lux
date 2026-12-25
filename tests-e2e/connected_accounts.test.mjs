@@ -40,6 +40,7 @@ async function signIn(page) {
   await page.fill('[name="username"]', CREDENTIALS.username);
   await page.fill('[name="password"]', CREDENTIALS.password);
   await Promise.all([page.waitForURL((url) => !url.pathname.includes('/login/')), page.click('button[type="submit"]')]);
+  await page.goto(`${BASE}/e2e/password-earlier/`);
 }
 
 async function language(page, wanted) {
@@ -130,31 +131,54 @@ test('an account without a password confirms with Google, then trusts its device
   } finally { await ctx.close(); }
 });
 
+/** The user details of the member with a connected account; a row's menu opens the same dialog. */
+async function openDetails(page) {
+  await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
+  const address = await page.evaluate(async () => {
+    for (let pk = 1; pk < 10; pk += 1) {
+      const response = await fetch(`/sys/users/${pk}/modal/`);
+      if (response.ok && (await response.text()).includes('nopass@example.com')) return `/sys/users/${pk}/modal/`;
+    }
+    return '';
+  });
+  await page.evaluate((url) => {
+    const button = document.createElement('button');
+    button.id = 'open-details';
+    button.textContent = 'Details';
+    button.setAttribute('data-dynamic-modal', url);
+    document.querySelector('.page-title, h1, h2, main').append(button);
+  }, address);
+  await page.click('#open-details');
+  await page.waitForSelector(`${MODAL} [data-dlux-remove-account]`, { state: 'visible' });
+  await page.waitForTimeout(400);
+}
+
+test('disconnecting after the session ended leads to the sign-in', async () => {
+  const { ctx, page, errors } = await open('x@example.com');
+  try {
+    await signIn(page);
+    await openDetails(page);
+    await ctx.clearCookies({ name: 'sessionid' });
+    await page.locator('[data-dlux-remove-account]').click();
+    await page.waitForSelector('[data-dlux-confirm-modal].show');
+    await page.waitForTimeout(400);
+    await page.click('[data-dlux-confirm-submit]');
+    await page.waitForURL('**/accounts/login/**');
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
 test('a superuser disconnects a member\'s account from the user details', async () => {
   const { ctx, page, errors } = await open('x@example.com');
   try {
     await signIn(page);
-    await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
-    const address = await page.evaluate(async () => {
-      for (let pk = 1; pk < 10; pk += 1) {
-        const response = await fetch(`/sys/users/${pk}/modal/`);
-        if (response.ok && (await response.text()).includes('nopass@example.com')) return `/sys/users/${pk}/modal/`;
-      }
-      return '';
-    });
-    // The row's menu opens the same dialog.
-    await page.evaluate((url) => {
-      const button = document.createElement('button');
-      button.id = 'open-details';
-      button.textContent = 'Details';
-      button.setAttribute('data-dynamic-modal', url);
-      document.querySelector('.page-title, h1, h2, main').append(button);
-    }, address);
-    await page.click('#open-details');
-    await page.waitForSelector(`${MODAL} [data-dlux-remove-account]`, { state: 'visible' });
-    await page.waitForTimeout(400);
+    await openDetails(page);
     await page.screenshot({ path: `${SHOTS}user-details-accounts.png` });
     await page.locator('[data-dlux-remove-account]').click();
+    // The browser still thinks nothing will be asked; the server knows better.
+    await page.click('[data-dlux-confirm-submit]');
+    await page.waitForSelector('[data-dlux-confirm-password]', { state: 'visible' });
+    assert.equal(await page.locator('[data-dlux-account-row]').count(), 1);
     await page.fill('[data-dlux-confirm-password]', CREDENTIALS.password);
     const [answer] = await Promise.all([page.waitForResponse('**/remove/'), page.click('[data-dlux-confirm-submit]')]);
     assert.equal(answer.status(), 200, await answer.text().catch(() => ''));

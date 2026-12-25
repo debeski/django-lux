@@ -51,7 +51,8 @@ map.
 Rules for operators:
 
 - Interface visibility never replaces backend authorization. Changes are POST-only,
-  and security-sensitive ones also ask for the current password.
+  and security-sensitive ones also ask for the current password, some of them
+  [once in ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for).
 - Take a full backup before a data reset or a restore.
 - Run `composer check` before changing a generated Compose stack.
 - Configure the proxy and client-IP policy before relying on lockout, rate limits or
@@ -74,6 +75,10 @@ Rules for operators:
 - [Document Files](document-files.md): `register_document_file()`, the file card,
   viewer, page editor and file history.
 - [PDF Toolkit](pdf-toolkit.md): the optional `pdf` extra.
+- [Linked Apps And Devices](client-apps.md): linking a phone or desktop app to the site,
+  people's own devices, abilities, and opening views to apps.
+- [App Guide](client-app-guide.md): for whoever builds an app that works with DjangoLux
+  sites.
 - [Entry Clipboard](entry-clipboard.md): reusable text snippets in entry forms.
 - [Weather](weather.md): the optional weather widget and card.
 

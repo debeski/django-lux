@@ -19,6 +19,17 @@ from dlux.updater.service import UpdateService
 User = get_user_model()
 
 
+def _agent_store(temp_dir, **status):
+    """A runtime with a resident agent: its status file is what shows one is there."""
+    store = RuntimeStore(temp_dir).ensure()
+    agent = store.state_dir / "agent"
+    agent.mkdir(parents=True, exist_ok=True)
+    (agent / "agent-status.json").write_text(json.dumps({
+        "schema_version": 1, "enrolled": False, "composer_version": "1.13.0", **status,
+    }), encoding="utf-8")
+    return store
+
+
 class ControlLinkTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser("admin", "admin@example.com", "pw12345!x")
@@ -32,30 +43,73 @@ class ControlLinkTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("control_panel")).status_code, 403)
 
-    def test_page_renders_native_layout_fields_and_polling_contract(self):
-        self.client.force_login(self.admin)
-        with tempfile.TemporaryDirectory() as temp_dir, override_settings(
-            DLUX_UPDATE_RUNTIME_ROOT=temp_dir
-        ):
-            RuntimeStore(temp_dir).ensure()
-            response = self.client.get(reverse("control_panel"))
-
+    def panel(self):
+        """The Central panel part, as the modal loads it."""
+        response = self.client.get(
+            reverse("manage_links"), {"part": "panel"}, headers={"X-Requested-With": "XMLHttpRequest"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "dlux/panel/css/main.css")
-        self.assertContains(response, 'class="dlux-form dlux-control-form"')
-        self.assertContains(response, "data-control-link")
-        self.assertContains(response, "data-control-link-badge")
-        self.assertContains(response, "dlux-control-card--status")
-        self.assertContains(response, "HTTPS required")
+        return response.json()["html"]
+
+    def test_the_old_page_opens_options_with_the_window(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("control_panel"))
+        self.assertRedirects(
+            response, reverse("options_view") + "#dlux-links-panel", fetch_redirect_response=False)
+
+    def test_the_part_shows_the_form_and_the_state(self):
+        self.client.force_login(self.admin)
+        with tempfile.TemporaryDirectory() as temp_dir, override_settings(DLUX_UPDATE_RUNTIME_ROOT=temp_dir):
+            _agent_store(temp_dir)
+            html = self.panel()
+        for part in ("dlux/panel/css/main.css", "data-dlux-pairing-form", "data-control-link-badge", "HTTPS required", "1.13.0"):
+            self.assertIn(part, html)
+        self.assertNotIn("data-dlux-pairing-wait", html)
+
+    def test_without_an_agent_the_part_is_hidden_and_pairing_refused(self):
+        self.client.force_login(self.admin)
+        with tempfile.TemporaryDirectory() as temp_dir, override_settings(DLUX_UPDATE_RUNTIME_ROOT=temp_dir):
+            RuntimeStore(temp_dir).ensure()
+            html = self.panel()
+            self.assertNotIn("data-dlux-pairing-form", html)
+            self.assertNotIn("part=panel", html)
+            self.assertIn("no running Composer agent", html)
+            response = self.client.post(reverse("control_panel_connect"), {
+                "control_url": "https://panel.example.org", "pairing_token": "abcd.longsecret",
+            }, headers={"X-Requested-With": "XMLHttpRequest"})
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(DluxControlLinkRequest.objects.exists())
+
+    def test_the_modal_gets_json_and_a_refused_form_never_repeats_the_token(self):
+        self.client.force_login(self.admin)
+        ajax = {"X-Requested-With": "XMLHttpRequest"}
+        with tempfile.TemporaryDirectory() as temp_dir, override_settings(DLUX_UPDATE_RUNTIME_ROOT=temp_dir):
+            _agent_store(temp_dir)
+            for url, token in (("http://panel.example.org", "abcd.longsecret"), ("https://panel.example.org", ""),
+                               ("https://[bad", "abcd.longsecret"), ("ftp://panel.example.org", "abcd.longsecret")):
+                with self.subTest(url):
+                    response = self.client.post(
+                        reverse("control_panel_connect"), {"control_url": url, "pairing_token": token}, headers=ajax)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn("invalid-feedback", response.json()["html"])
+                    self.assertNotIn("abcd.longsecret", response.json()["html"])
+            response = self.client.post(reverse("control_panel_connect"), {
+                "control_url": "https://panel.example.org", "pairing_token": "abcd.longsecret"}, headers=ajax)
+            self.assertEqual(response.json()["show_url"], reverse("manage_links") + "?part=panel")
+            html = self.panel()
+            self.assertIn("data-dlux-pairing-wait", html)
+            self.assertNotIn("abcd.longsecret", html)
+            self.assertNotIn('name="pairing_token"', html)
+            response = self.client.post(reverse("control_panel_connect"), {"cancel": "1"}, headers=ajax)
+            self.assertTrue(response.json()["success"])
+            self.assertEqual(DluxControlLinkRequest.objects.get().action, DluxControlLinkRequest.ACTION_CANCEL)
+            self.assertNotIn("data-dlux-pairing-wait", self.panel())
 
     def test_pairing_is_queued_by_web_then_published_by_the_worker(self):
         self.client.force_login(self.admin)
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
-            store = RuntimeStore(temp_dir).ensure()
-
-            self.assertEqual(self.client.get(reverse("control_panel")).status_code, 200)
+            store = _agent_store(temp_dir)
 
             resp = self.client.post(reverse("control_panel_connect"), {
                 "control_url": "https://panel.example.org",
@@ -73,10 +127,7 @@ class ControlLinkTests(TestCase):
             status = self.client.get(reverse("control_panel_status")).json()["link"]
             self.assertTrue(status["pending"])
             self.assertEqual(status["pending_operation_id"], str(row.operation_id))
-            self.assertContains(
-                self.client.get(reverse("control_panel")),
-                "data-control-link-pending",
-            )
+            self.assertIn("data-control-link-pending", self.panel())
 
             # The worker publishes it and consumes the row.
             self.assertEqual(UpdateService(store=store).tick_control_link(), 1)
@@ -111,7 +162,7 @@ class ControlLinkTests(TestCase):
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
-            store = RuntimeStore(temp_dir).ensure()
+            store = _agent_store(temp_dir)
             read_only = stat.S_IRUSR | stat.S_IXUSR
             os.chmod(store.state_dir, read_only)
             os.chmod(store.root, read_only)
@@ -151,7 +202,7 @@ class ControlLinkTests(TestCase):
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
-            store = RuntimeStore(temp_dir).ensure()
+            store = _agent_store(temp_dir)
             response = self.client.post(reverse("control_panel_connect"), {
                 "control_url": "http://panel.example.org",
                 "pairing_token": "abcd.longsecret",
@@ -169,7 +220,7 @@ class ControlLinkTests(TestCase):
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
-            RuntimeStore(temp_dir).ensure()
+            _agent_store(temp_dir)
             response = self.client.post(reverse("control_panel_connect"), {
                 "control_url": "https://panel.example.org",
                 "pairing_token": "abcd.longsecret",
@@ -187,7 +238,7 @@ class ControlLinkTests(TestCase):
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
-            store = RuntimeStore(temp_dir).ensure()
+            store = _agent_store(temp_dir)
             control_link.write_enroll_request(store, "https://panel.example.org", "abcd.longsecret")
             self.assertIsNotNone(control_link.read_enroll_request(store))
 
@@ -206,6 +257,7 @@ class ControlLinkTests(TestCase):
         with tempfile.TemporaryDirectory() as temp_dir, override_settings(
             DLUX_UPDATE_RUNTIME_ROOT=temp_dir
         ):
+            _agent_store(temp_dir)
             for token in ("first.secret", "second.secret"):
                 self.client.post(reverse("control_panel_connect"), {
                     "control_url": "https://panel.example.org",

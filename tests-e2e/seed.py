@@ -41,12 +41,26 @@ def main():
         username=USERNAME, email='visual@example.com', password=PASSWORD,
     )
 
+    # An app that signs in through the browser (client_app.test.mjs).
+    from dlux.models import ClientApp
+
+    ClientApp.objects.create(
+        name='Phone app', app_id='com.example.phone', abilities=['document_files_app.papers_read', 'document_files_app.own_notes'])
+
     # `DluxMiddleware` bounces every request to the setup wizard until this is
     # set, and `system_setup_view` redirects away from the wizard once it is —
     # so the two shoot phases need opposite values and cannot share a database.
     configured = '--unconfigured' not in sys.argv
     s = SystemSettings.load()
     s.is_configured = configured
+    if '--sidebar-folder' in sys.argv:
+        s.sidebar_config = {**(s.sidebar_config or {}), 'enabled': True, 'entries': [
+            {'kind': 'group', 'id': 'e2e-people', 'label': 'People', 'items': [
+                {'kind': 'item', 'id': 'manage_users', 'url_name': 'manage_users'},
+                {'kind': 'item', 'id': 'options_view', 'url_name': 'options_view'},
+            ]},
+            {'kind': 'item', 'id': 'reports_overview', 'url_name': 'reports_overview'},
+        ]}
     if '--display-name-email' in sys.argv:
         email = dict(s.email_config or {})
         email.update({

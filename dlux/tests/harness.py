@@ -12,6 +12,17 @@ def setup_test_environment():
         django.setup()
 
 
+def password_typed(client):
+    """The person signed in to ``client`` typed the password just now, so settings that ask for it are saved."""
+    import time
+
+    from dlux.auth import typed_password
+
+    session = client.session
+    session[typed_password.SESSION_KEY] = {'user': int(session['_auth_user_id']), 'at': time.time()}
+    session.save()
+
+
 def expect_logs(*loggers):
     """Decorate a test that triggers a failure on purpose.
 

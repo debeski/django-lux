@@ -34,6 +34,12 @@ tags and helpers are in the [Reference](reference.md).
   the code exchange through the Composer relay. Its secrets can come from the server's
   environment. People connect and disconnect theirs on the profile. See
   [Sign in with Google and Apple](social-signin.md).
+- **Linked apps:** a superuser links a phone or desktop app to the site without a code
+  change and ticks what it may do; it works as the person who signs in, and never does
+  more than they may. See [Linked Apps And Devices](client-apps.md).
+- **Linked devices:** people see the phones and computers on which they use an app, name
+  them, sign them out, and link a new one by scanning a QR code. A signed-out app erases
+  its copy. See [Linked Devices](client-apps.md#linked-devices).
 - **Public form limits:** per-address and global POST limits for anonymous public
   forms. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls).
 - **Nonce-only script policy:** generated projects allow scripts only from the site

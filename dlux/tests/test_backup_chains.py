@@ -157,6 +157,25 @@ class ChainRestoreTests(ChainTestCase):
             ),
         }
 
+    def test_a_role_made_again_keeps_its_members(self):
+        sara, omar = (User.objects.create_user(name, password='x') for name in ('sara', 'omar'))
+        cashiers, clerks = (Group.objects.create(name=name) for name in ('Cashiers', 'Clerks'))
+        sara.groups.add(cashiers)
+        omar.groups.add(clerks)
+        self._full()
+        cashiers.delete()
+        sara.groups.add(Group.objects.create(name='Cashiers'))
+        # And one under a name that another had.
+        clerks.name = 'Old clerks'
+        clerks.save()
+        omar.groups.set([Group.objects.create(name='Clerks')])
+        increment, before = self._increment(), self._state()
+        sara.groups.clear()
+        restore = self._restore(increment)
+        self.assertEqual(restore.status, 'completed', restore.error)
+        self.assertEqual(self._state(), before)
+        self.assertEqual(before['memberships'], [('omar', 'Clerks'), ('sara', 'Cashiers')])
+
     def test_restoring_any_member_reproduces_that_point(self):
         alice = User.objects.create_user('alice', password='x')
         editors = Group.objects.create(name='editors')

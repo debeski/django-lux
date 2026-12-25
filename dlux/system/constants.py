@@ -6,6 +6,9 @@ DEFAULT_HOME_URL = '/accounts/profile/'
 #: project mounts `dlux.urls`.
 MEDIA_ACCESS_URI = '/sys/files/media-access/'
 
+#: Where an app that has only the site's address looks first (RFC 8414). Answered at the root too.
+APP_METADATA_URI = '/.well-known/oauth-authorization-server'
+
 # ── route discovery ──────────────────────────────────────────────────────────
 # Discovery walks the URLconf once and classifies every named route. It excludes
 # nothing on its own; each consuming feature (sidebar, Nav Bar, search, landing

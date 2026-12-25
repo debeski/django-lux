@@ -12,10 +12,15 @@ from django.urls import reverse
 from dlux.models import ActivityLog, GroupMembership, Scope, ScopeSettings, SystemSettings
 from dlux.reports.export import _entry_export_queryset
 from dlux.utils import restrict_log_rows
+from dlux.views import DynamicModalManagerView
 
 
 class ActivityLogRowTests(TestCase):
     def setUp(self):
+        # The record window opens the log only for a view that names it, and then by the same rule.
+        named = mock.patch.object(DynamicModalManagerView, 'model', ActivityLog)
+        named.start()
+        self.addCleanup(named.stop)
         row = SystemSettings.load()
         row.is_configured = True
         row.save()
@@ -143,6 +148,11 @@ class ActivityLogRowTests(TestCase):
 
         rows = restrict_log_rows(self.clerk, ProjectLog, ProjectLog.objects.filter(pk__in=[r.pk for r in self.rows.values()]))
         self.assertEqual({row.pk for row in rows}, {self.rows[('sara', 'user')].pk})
+
+    def test_the_record_window_does_not_open_the_log_by_its_address(self):
+        with mock.patch.object(DynamicModalManagerView, 'model', None):
+            for user in (self.root, self.clerk):
+                self.assertEqual(self.seen(user, self.addresses['record window']), set())
 
     def test_a_record_window_without_a_record_is_not_found(self):
         address = reverse('modal_manager', args=['dlux', 'ActivityLog', 'new']) + '?action=view'

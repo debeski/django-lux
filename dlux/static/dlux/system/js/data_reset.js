@@ -1,12 +1,12 @@
 /*
  * Data-reset admin command (DSRP-1: external asset, no inline JS).
  *
- * Flow: launcher chip → global confirm-password prompt (window.dluxConfirmPassword)
- * → POST the password to the preview endpoint → open the selection modal populated
- * with the discovered models (row counts, scoped/media badges) → the operator picks
- * models + a delete-media toggle → the Reset button re-sends the password to the
- * execute endpoint. Scoped models are soft-deleted server-side; the rest are
- * permanently removed. Superusers and system settings are never listed.
+ * Flow: launcher chip → the selection modal, filled by the preview endpoint with the
+ * discovered models (row counts, scoped/media badges) → the operator picks models + a
+ * delete-media toggle → the Reset button asks for the password, every time, in the
+ * shared prompt (window.dluxConfirmPassword) and posts to the execute endpoint. Scoped
+ * models are soft-deleted server-side; the rest are permanently removed. Superusers and
+ * system settings are never listed.
  *
  * The permanent switch turns the whole run into a hard delete — every badge
  * flips, the counts grow by each model's recycle bin, and the Reset button stays
@@ -36,7 +36,8 @@
     function init() {
         var chip = document.querySelector('[data-data-reset-open]');
         var modalEl = document.querySelector('[data-data-reset-modal]');
-        if (!chip || !modalEl || !window.bootstrap) { return; }
+        if (!chip || !modalEl || !window.bootstrap || chip.dataset.dataResetBound === 'true') { return; }
+        chip.dataset.dataResetBound = 'true';
 
         var listEl = modalEl.querySelector('[data-data-reset-list]');
         var mediaEl = modalEl.querySelector('[data-data-reset-media]');
@@ -51,12 +52,11 @@
         var modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
 
         var executeUrl = chip.getAttribute('data-execute-url');
-        var password = '';   // held only while the selection modal is open
         var softLabel = executeBtn.innerHTML;
         var rows = [];       // [{model, cb, count, kind}] — repainted per mode
+        var running = false; // a reset is under way: no second one beside it
 
         modalEl.addEventListener('hidden.bs.modal', function () {
-            password = '';
             // The dangerous mode never survives a close: reopening starts safe.
             if (permanentEl) { permanentEl.checked = false; }
             if (confirmEl) { confirmEl.value = ''; }
@@ -79,7 +79,7 @@
         }
         function refreshExecuteState() {
             var any = checkboxes().some(function (cb) { return cb.checked; });
-            executeBtn.disabled = !any || !confirmOk();
+            executeBtn.disabled = running || !any || !confirmOk();
         }
 
         /* Repaint everything the mode changes: the warning panel, the per-row
@@ -120,6 +120,7 @@
             resultEl.classList.add('d-none');
             resultEl.innerHTML = '';
             if (!models.length) {
+                refreshExecuteState();
                 listEl.textContent = s('data_reset_empty', 'No models available to reset.');
                 return;
             }
@@ -161,28 +162,31 @@
             applyMode();   // paints counts and badges for the current mode
         }
 
-        function openPrompt() {
-            if (typeof window.dluxConfirmPassword !== 'function') { return; }
-            window.dluxConfirmPassword({
-                title: chip.getAttribute('data-title'),
-                description: chip.getAttribute('data-description'),
-                confirmLabel: chip.getAttribute('data-confirm-label'),
-                icon: 'bi-trash3-fill',
-                danger: true,
-                requirePassword: true,
-                onConfirm: function (pw, ctx) {
-                    return post(chip.getAttribute('data-preview-url'), new URLSearchParams({ current_password: pw }))
-                        .then(function (res) {
-                            if (!res.ok || res.data.status !== 'success') {
-                                throw new Error(res.data.message || s('data_reset_preview_failed', 'Unable to load models.'));
-                            }
-                            password = pw;
-                            renderList(res.data.models || []);
-                            modal.show();
-                            return true;   // close the password prompt
-                        });
-                },
-            });
+        var loads = 0;
+        function open() {
+            var load = loads += 1;
+            renderList([]);
+            // Counting the rows of every model can take a while.
+            listEl.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>';
+            listEl.append(s('loading', 'Loading...'));
+            modal.show();
+            post(chip.getAttribute('data-preview-url'), new URLSearchParams())
+                .catch(function () { return { ok: false, data: {} }; })
+                .then(function (res) {
+                    if (load !== loads) { return; }   // opened again meanwhile
+                    var loaded = res.ok && res.data.status === 'success';
+                    renderList(loaded ? res.data.models || [] : []);
+                    if (!loaded) {
+                        listEl.textContent = '';
+                        showResult('danger', res.data.message || s('data_reset_preview_failed', 'Unable to load models.'));
+                    }
+                });
+        }
+
+        function showResult(kind, text) {
+            resultEl.className = 'mt-3 alert alert-' + kind;
+            resultEl.setAttribute('data-autoclose', 'false');
+            resultEl.textContent = text;
         }
 
         // With a task worker the reset runs there; poll until it reports the outcome.
@@ -197,11 +201,8 @@
                         .then(function (job) {
                             if (job.status === 'completed') { resolve(job.result || {}); return; }
                             if (job.status === 'failed') { reject(new Error(job.error || s('data_reset_failed', 'Data reset failed.'))); return; }
-                            resultEl.className = 'mt-3 alert alert-info';
-                            resultEl.setAttribute('data-autoclose', 'false');
-                            resultEl.textContent = (job.progress_message || s('data_reset_running', 'Resetting data...'))
-                                + (job.progress_percent ? ' ' + job.progress_percent + '%' : '');
-                            resultEl.classList.remove('d-none');
+                            showResult('info', (job.progress_message || s('data_reset_running', 'Resetting data...'))
+                                + (job.progress_percent ? ' ' + job.progress_percent + '%' : ''));
                             window.setTimeout(tick, 1500);
                         })
                         .catch(reject);
@@ -212,48 +213,54 @@
 
         function execute() {
             var selected = checkboxes().filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.getAttribute('data-model'); });
-            if (!selected.length || !password) { return; }
-            if (!confirmOk()) { return; }
+            if (!selected.length || !confirmOk() || typeof window.dluxConfirmPassword !== 'function') { return; }
             var body = new URLSearchParams();
-            body.set('current_password', password);
             body.set('delete_media', mediaEl && mediaEl.checked ? '1' : '0');
             body.set('mode', isPermanent() ? 'permanent' : 'soft');
             if (isPermanent()) { body.set('confirm_permanent', confirmEl.value.trim()); }
             selected.forEach(function (key) { body.append('models', key); });
 
-            executeBtn.disabled = true;
-            var original = executeBtn.innerHTML;
+            window.dluxConfirmPassword({
+                title: chip.getAttribute('data-title'),
+                description: chip.getAttribute('data-description'),
+                confirmLabel: executeBtn.textContent.trim(),
+                icon: 'bi-trash3-fill',
+                danger: true,
+                requirePassword: true,
+                onConfirm: function (password) {
+                    body.set('current_password', password);
+                    return post(executeUrl, body).then(function (res) {
+                        var queued = res.data.status === 'queued' && res.data.job;
+                        if (!res.ok || !(queued || res.data.status === 'success')) {
+                            throw new Error(res.data.message || s('data_reset_failed', 'Data reset failed.'));
+                        }
+                        // The prompt closes at this answer; the rest is told in the dialog under it.
+                        follow(queued ? waitForJob(res.data.job.status_url) : Promise.resolve(res.data));
+                        return true;
+                    });
+                },
+            });
+        }
+
+        function follow(outcome) {
+            executeBtn.disabled = running = true;
             var label = executeBtn.textContent.trim();
             executeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>';
             executeBtn.append(label);
 
-            post(executeUrl, body).then(function (res) {
-                if (res.ok && res.data.status === 'queued' && res.data.job) {
-                    return waitForJob(res.data.job.status_url);
-                }
-                return res.data && res.ok ? res.data : Promise.reject(new Error((res.data && res.data.message) || s('data_reset_failed', 'Data reset failed.')));
-            }).then(function (data) {
-                if (!data || data.status !== 'success') {
-                    throw new Error((data && data.message) || s('data_reset_failed', 'Data reset failed.'));
-                }
-                var res = { data: data };
-                resultEl.className = 'mt-3 alert alert-success';
-                resultEl.setAttribute('data-autoclose', 'false');
-                resultEl.textContent = res.data.message || '';
-                resultEl.classList.remove('d-none');
-                if (window.showToast && res.data.message) { window.showToast(res.data.message); }
+            outcome.then(function (data) {
+                if (data.status !== 'success') { throw new Error(data.message); }
+                showResult('success', data.message || '');
+                if (window.showToast && data.message) { window.showToast(data.message); }
                 window.setTimeout(function () { window.location.reload(); }, 1500);
             }).catch(function (err) {
-                resultEl.className = 'mt-3 alert alert-danger';
-                resultEl.setAttribute('data-autoclose', 'false');
-                resultEl.textContent = (err && err.message) || s('data_reset_failed', 'Data reset failed.');
-                resultEl.classList.remove('d-none');
-                executeBtn.disabled = false;
-                executeBtn.innerHTML = original;
+                showResult('danger', (err && err.message) || s('data_reset_failed', 'Data reset failed.'));
+                running = false;
+                applyMode();
             });
         }
 
-        chip.addEventListener('click', openPrompt);
+        chip.addEventListener('click', open);
         executeBtn.addEventListener('click', execute);
         if (permanentEl) { permanentEl.addEventListener('change', applyMode); }
         if (confirmEl) { confirmEl.addEventListener('input', refreshExecuteState); }
@@ -261,6 +268,7 @@
         if (selectNone) { selectNone.addEventListener('click', function () { checkboxes().forEach(function (cb) { cb.checked = false; }); refreshExecuteState(); }); }
     }
 
+    document.addEventListener('dlux:page-content-loaded', init);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

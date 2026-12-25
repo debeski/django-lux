@@ -282,6 +282,11 @@ at once what a passed or failed test changed. A successful send verifies the exa
 connection fingerprint; changing delivery path, provider settings source, host,
 port, TLS/SSL, certificate check, credentials, or sender requires another test.
 
+Saving or applying such a change [asks for your current
+password](security-dsrp-1.md#when-the-current-password-is-asked-for) once in ten
+minutes, and so does switching **Forgot password?** on or off. What was typed into
+the step stays while the question is open.
+
 With provider settings from the environment, the test vouches for the provider the
 environment named at the time: host, port, encryption, user, certificate check and
 sender. After a change to one of them in `.secrets/.env`, the email service card

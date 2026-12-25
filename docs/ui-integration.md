@@ -93,6 +93,10 @@ the parent list, and opens a fresh create form. A form may also set `add_more = 
 while binding. Succession mode always outranks `refresh_parent`, including an explicit
 `refresh_parent = True`; a normal Save still follows the surface default above.
 
+A modal view that answers a save itself may return `show_url` (and `show_title`) beside
+`success: true` to continue at another view of the same window, for example the list
+behind a form. That view becomes the window's base, without **Back**.
+
 ### Showing a save on the page
 
 A save that has to show on the page behind the modal redraws the page's DjangoLux
@@ -1275,6 +1279,10 @@ names another permission. `dlux_notification_visible_to()` is an additional row-
 restriction, not a permission grant. A delivery rule may set `to` from `actor`,
 `watchers`, `related`, `staff`, `users`, and `broadcast`; automatic sources still
 remove the actor unless that rule explicitly sets `include_actor: true`.
+
+`any_scope=True` with `recipients=[…]` delivers to the people named whatever their scope.
+Use it only for a notice about their own account. With `obj`, the view permission and
+`dlux_notification_visible_to()` still count.
 
 System Settings store `notification_config` with:
 

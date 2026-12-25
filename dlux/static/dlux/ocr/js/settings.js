@@ -3,6 +3,8 @@
     const confirmed = new WeakSet();
     const gated = new WeakSet();
 
+    function refused(wrapper) { return Boolean(wrapper?.querySelector('.invalid-feedback, .errorlist')); }
+
     // Everything below Enable OCR waits on it: greyed out with the shared
     // dependent tooltip naming the switch, and live again as soon as it is on.
     // Without the OCR engine the switch is locked as well, and the tooltip says why.
@@ -31,7 +33,7 @@
             if (field) {
                 field.value = '';
                 const wrapper = field.closest('.mb-3');
-                if (wrapper) wrapper.hidden = !wrapper.querySelector('.invalid-feedback, .errorlist');
+                if (wrapper) wrapper.hidden = !refused(wrapper);
             }
         });
     }
@@ -51,10 +53,13 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         const submitter = event.submitter;
+        const wrapper = password.closest('.mb-3');
         window.dluxConfirmPassword({
             title: panel.dataset.ocrConfirmTitle,
             description: panel.dataset.ocrConfirmDescription,
             requirePassword: true,
+            // Not after the server has refused to save without it.
+            allowRecent: Boolean(wrapper) && !refused(wrapper),
             icon: 'bi-file-text',
             onConfirm(value) {
                 password.value = value;
