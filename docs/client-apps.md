@@ -193,7 +193,9 @@ def opening_hours(request): ...
 ```
 
 **The mark is the check**, for apps and for browsers alike: somebody is signed in who has
-every permission of the ability, and an app must have been given it as well. A view needs
+every permission of the ability, and an app must have been given it as well. Without a
+sign-in a browser that opens the address goes to the sign-in page; an app and a page's own
+script get `401 invalid_token`. A view needs
 no `login_required` or `permission_required` beside it. Rows are still the view's
 business: scope and row filters work as on a page.
 

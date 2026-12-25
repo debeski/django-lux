@@ -158,7 +158,10 @@ def _answer_to(request, mark):
         # Not at the top: it needs the account model, and a models.py may import this module.
         from django.contrib.auth.views import redirect_to_login
 
-        return redirect_to_login(request.get_full_path())
+        answer = redirect_to_login(request.get_full_path())
+        # The middleware sends it only to something that shows pages (``app_requests.without_sign_in()``).
+        answer.dlux_not_signed_in = True
+        return answer
     if reason:
         raise PermissionDenied
     return None

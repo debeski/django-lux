@@ -459,7 +459,7 @@ class WhatAnAppMayDoTests(ApiCase):
         self.assertTrue(self.client.get('/t/people/').json()['may_write'])
 
     def test_the_mark_checks_browsers_too(self):
-        response = self.client.get('/t/people/')
+        response = self.client.get('/t/people/', headers={'Accept': 'text/html'})
         self.assertRedirects(response, f"{reverse('login')}?next=/t/people/", fetch_redirect_response=False)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get('/t/people/').status_code, 403)
@@ -545,6 +545,13 @@ class WhatAnAppMayDoTests(ApiCase):
         self.assertEqual(marked, {
             'client_account', 'client_device', 'notifications_list', 'notification_mark_read', 'notifications_read_all'})
 
+    def test_without_a_token_an_app_gets_no_page(self):
+        for url in ('/t/open/', '/t/class/', '/t/async/', reverse('client_account')):
+            for headers in ({}, {'Accept': '*/*'}, {'Accept': 'application/json'}, {'Authorization': 'Bearer '}):
+                self.assertRefused(Client().get(url, headers=headers), 401, 'invalid_token')
+            page = Client().get(url, headers={'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8'})
+            self.assertRedirects(page, f"{reverse('login')}?next={url}", fetch_redirect_response=False)
+
     def test_classes_and_async_views_take_part(self):
         self.give('people_read')
         self.may('auth.view_user')
@@ -556,7 +563,7 @@ class WhatAnAppMayDoTests(ApiCase):
         for url in ('/t/async/', '/t/async-class/'):
             self.assertRefused(self.call(raw, url), 403, 'forbidden')
             self.assertEqual(self.client.get(url).status_code, 403)
-            self.assertEqual(Client().get(url).status_code, 302)
+            self.assertEqual(Client().get(url, headers={'Accept': 'text/html,*/*'}).status_code, 302)
 
     def test_a_mark_leaves_the_checks_of_a_subclass_alone(self):
         self.client.force_login(self.user)

@@ -236,6 +236,21 @@ def _unauthorized(code, message_key):
     return refusal(code, 401, message_key, headers={'WWW-Authenticate': 'Bearer error="invalid_token"'})
 
 
+def _not_signed_in():
+    return _unauthorized(SIGN_IN_AGAIN, 'client_error_token')
+
+
+def without_sign_in(request, response):
+    """The answer of a view for apps that was called without a token, by nobody signed in.
+
+    A browser that opens the address goes to the sign-in page. An app that lost its token, or a
+    page's script, would follow the way there and take the page for an answer.
+    """
+    if getattr(response, 'dlux_not_signed_in', False) and 'text/html' not in request.headers.get('Accept', ''):
+        return _not_signed_in()
+    return response
+
+
 def _token_refused(request, problem):
     """Three answers an app must tell apart: erase the copy, lock it, or just wait."""
     if problem == APP_OFF:
@@ -247,7 +262,7 @@ def _token_refused(request, problem):
     result = count_public_form_post(request, 'client_token_wrong', per_address=60, total=None, window=300)
     if not result.allowed:
         return refusal('slow_down', 429, 'client_error_slow_down', headers={'Retry-After': str(result.retry_after)})
-    return _unauthorized(SIGN_IN_AGAIN, 'client_error_token')
+    return _not_signed_in()
 
 
 def open_request(request):

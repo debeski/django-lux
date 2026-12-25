@@ -147,7 +147,7 @@ person's language where the person is known.
 | Answer | The app |
 | --- | --- |
 | `401 signed_out` | **erases** its copy |
-| `401 invalid_token` | **locks** its copy, keeps work not sent yet and asks for a sign-in |
+| `401 invalid_token`, also when no token was sent | **locks** its copy, keeps work not sent yet and asks for a sign-in |
 | `403 app_off` | keeps everything and tries later |
 | `403 not_given`, with `ability` | says which ability the administrator can tick |
 | `403 forbidden` | this person may not do that, or the address is not for apps |

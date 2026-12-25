@@ -583,6 +583,7 @@ class DluxMiddleware:
 
             from .auth.typed_password import attach_cookie
 
+            response = app_requests.without_sign_in(request, response)
             attach_cookie(response, request)
 
             root_redirect = self._root_redirect(request, response)
