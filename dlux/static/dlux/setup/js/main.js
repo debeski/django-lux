@@ -27,7 +27,6 @@
         topLevelItems,
         availableItemDisplayLabel,
         cloneGroupEntry,
-        extractImportedSettings,
         frameworkDefaultLabels,
         humanizeKey,
         normalizeEntry,
@@ -56,7 +55,6 @@
         readSetupWizardCurrentStep,
         rememberSetupWizardStep,
         resolveSetupStateSurface,
-        applyTranslationOverridesToMatrix,
         createLanguageRow,
         createSystemNameRow,
         currentSetupLanguageCode,
@@ -73,7 +71,6 @@
         initSystemSetupEnterBehavior,
         initSystemSetupStepValidation,
         isElementVisible,
-        setJsonField,
         setNamedFieldReadonly,
         syncTitlebarActionsBuilderVisibility
     } = window.DluxSetup;
@@ -103,12 +100,8 @@
         isElementHiddenInsideStep,
         restoreImportedEmailPasswordNotice,
         setBuilderSectionEnabled,
-        setCheckboxField,
         setDependentSectionEnabled,
-        setImportedEmailPasswordNotice,
-        setImportedSetupFinishVisible,
         setNamedFieldValue,
-        setupRequiresEmailPassword,
         stepHasRenderedServerError,
         stepHasValidationError,
         syncSetupCustomValidation,
@@ -162,6 +155,11 @@
             if (!state || state.surface !== expectedSurface || !state.values || typeof state.values !== 'object') {
                 return;
             }
+            if ((state.values.settings_import_id || '') !== (getNamedFieldValue(form, 'settings_import_id') || '')) {
+                // Typed in the wizard of another settings file, or of none.
+                forgetSetupFormState(form);
+                return;
+            }
 
             applySetupFormStateValues(form, state.values);
             form.__dluxPendingSetupState = state;
@@ -193,10 +191,20 @@
                 applySystemSettingsPreview(form);
                 forgetSetupFormState(form);
                 delete form.__dluxPendingSetupState;
+                // Putting the values back is no edit: what the server refused still stands.
+                form.querySelectorAll('.wizard-step').forEach((step) => delete step.dataset.dluxStepUserEdited);
+                openFirstRefusedStep(form);
             });
         });
     }
 
+
+    function openFirstRefusedStep(form) {
+        updateSetupStepValidationState(form);
+        const refused = Array.from(form.querySelectorAll('.wizard-step')).findIndex(stepHasRenderedServerError);
+        const navItem = form.querySelector(`[data-dlux-wizard-step-target="${refused}"]`);
+        if (navItem) navItem.click();
+    }
 
     function rehydrateSetupLanguageEditors(form) {
         if (!form || !form.querySelector('[data-language-catalog-editor]')) {
@@ -1564,10 +1572,6 @@
             loadExternalConfig(parseJson(hiddenInput.value || '{}', {}));
         });
 
-        builder.addEventListener('dlux:sidebar-config-imported', (event) => {
-            loadExternalConfig(event.detail && event.detail.config);
-        });
-
         renderAll();
     }
 
@@ -1865,279 +1869,136 @@
 
 
 
-    function applyImportedFontSettings(form, settings) {
-        if (!form || !settings || typeof settings !== 'object') return;
-
-        if (Array.isArray(settings.allowed_fonts)) {
-            form.querySelectorAll('[data-setup-font-allowed]').forEach((field) => {
-                const slug = field.getAttribute('data-setup-font-allowed') || field.value;
-                field.checked = settings.allowed_fonts.includes(slug);
-                field.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-        }
-
-        const defaultFonts = settings.default_fonts && typeof settings.default_fonts === 'object' ? settings.default_fonts : null;
-        if (defaultFonts) {
-            setJsonField(form, 'default_fonts', defaultFonts);
-            form.querySelectorAll('.dlux-lang-font-select').forEach((select) => {
-                const lang = normalizeLanguageCode(select.getAttribute('data-lang'));
-                if (lang && Object.prototype.hasOwnProperty.call(defaultFonts, lang)) {
-                    select.value = defaultFonts[lang] || select.value;
-                    select.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            });
-        }
+    // The file input itself is clipped away; its drop zone shows the focus and opens on Enter.
+    function importDropZone(input) {
+        return input.closest('[data-dlux-file-widget]')?.querySelector('[data-dlux-file-drop]') || input;
     }
 
-    function applyImportedSidebarSettings(form, sidebar) {
-        if (!form || !sidebar || typeof sidebar !== 'object') return;
-        const raw = JSON.stringify(sidebar || {});
-        const hiddenInput = form.querySelector('input[name="sidebar_config"]');
-        if (hiddenInput) {
-            hiddenInput.value = raw;
-        }
-        form.querySelectorAll('.dlux-sidebar-config-data').forEach((node) => {
-            node.value = raw;
-        });
-        form.querySelectorAll('[data-sidebar-builder]').forEach((builder) => {
-            builder.dispatchEvent(new CustomEvent('dlux:sidebar-config-imported', {
-                detail: { config: sidebar }
-            }));
-        });
-        if (hiddenInput) {
-            hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    }
-
-    function applyImportedSetupSettings(form, payload) {
-        const importedSettings = extractImportedSettings(payload);
-        if (!form || !importedSettings) return false;
-        const settings = { ...importedSettings };
-        const tableFlags = ['table_accent_edges', 'sticky_table_headers', 'resizable_table_columns',
-            'zebra_striping', 'show_audit_fields', 'show_soft_deleted'];
-        const tables = settings.tables_config || settings.tables;
-        if (tables && typeof tables === 'object' && !Array.isArray(tables)) {
-            setJsonField(form, 'tables_config', tables);
-            ['default_table_density', 'row_actions_style', ...tableFlags].forEach(name => {
-                if (!Object.prototype.hasOwnProperty.call(settings, name) && Object.prototype.hasOwnProperty.call(tables, name)) {
-                    settings[name] = tables[name];
-                }
-            });
-        }
-        tableFlags.forEach(name => {
-            if (typeof settings[name] === 'string') settings[name] = ['1', 'true', 'yes', 'on'].includes(settings[name].trim().toLowerCase());
-        });
-
-        const weather = settings.extra_config && settings.extra_config.weather;
-        const clipboardExtraKey = ['extra_config', 'extra', 'custom'].find(key => Object.prototype.hasOwnProperty.call(settings, key));
-        if (clipboardExtraKey) {
-            const clipboard = settings[clipboardExtraKey]?.entry_clipboard;
-            const enabled = clipboard?.enabled;
-            setCheckboxField(form, 'entry_clipboard_enabled', typeof enabled === 'string'
-                ? ['1', 'true', 'yes', 'on'].includes(enabled.trim().toLowerCase()) : Boolean(enabled));
-        }
-        if (weather && typeof weather === 'object') {
-            setCheckboxField(form, 'weather_enabled', weather.enabled === true);
-            ['placement', 'display', 'units', 'corner', 'default_location'].forEach(key => {
-                if (weather[key] !== undefined) setNamedFieldValue(form, 'weather_' + key, weather[key]);
-            });
-            setNamedFieldValue(form, 'weather_locations', JSON.stringify(weather.locations || []));
-            form.querySelector('[name="weather_enabled"]')?.dispatchEvent(new Event('change', { bubbles: true }));
-            form.querySelector('[name="weather_locations"]')?.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-
-        const languages = settings.languages && typeof settings.languages === 'object' ? settings.languages : null;
-        const systemNames = settings.system_names && typeof settings.system_names === 'object' ? settings.system_names : {};
-        if (languages) {
-            rebuildLanguageCatalog(form, languages, systemNames, settings.default_language || getNamedFieldValue(form, 'default_language') || 'en');
-        } else if (Object.keys(systemNames).length) {
-            Object.entries(systemNames).forEach(([rawCode, value]) => {
-                const code = normalizeLanguageCode(rawCode);
-                const row = ensureSystemNameRow(form, code, code, value);
-                const input = row && row.querySelector('[data-system-name-input]');
-                if (input) input.value = value || '';
-            });
-        }
-
-            if (settings.system_names) setJsonField(form, 'system_names', settings.system_names);
-            if (settings.languages) setJsonField(form, 'languages', settings.languages);
-            const translationOverrides = settings.translations_override || settings.translations;
-            if (translationOverrides && typeof translationOverrides === 'object') {
-                setJsonField(form, 'translations_override', translationOverrides);
-                applyTranslationOverridesToMatrix(form, translationOverrides);
-            }
-
-        ['home_url', 'public_root_url', 'default_language', 'default_theme', 'default_table_density', 'row_actions_style', 'default_form_density', 'default_modal_size', 'public_root_theme', 'public_root_title', 'public_root_meta_description', 'public_root_modal_size'].forEach((name) => {
-            if (Object.prototype.hasOwnProperty.call(settings, name)) {
-                setNamedFieldValue(form, name, settings[name]);
-                getNamedFieldInputs(form, name).forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
-            }
-        });
-
-        ['allow_user_theme_override', 'allow_user_font_override', 'allow_user_language_override', 'email_2fa', 'prevent_multiple_active_sessions', 'public_root', 'public_root_split_enabled', 'show_titlebar_on_public', 'show_sidebar_on_public', 'public_registration_enabled', 'registration_throttle_enabled', 'honeypot_enabled', ...tableFlags, 'footer_enabled'].forEach((name) => {
-            if (Object.prototype.hasOwnProperty.call(settings, name)) {
-                setCheckboxField(form, name, settings[name]);
-            }
-        });
-
-        if (Object.prototype.hasOwnProperty.call(settings, 'registration_activation_mode')) {
-            setNamedFieldValue(form, 'registration_activation_mode', settings.registration_activation_mode);
-            getNamedFieldInputs(form, 'registration_activation_mode').forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
-        }
-
-        const emailConfig = settings.email_config && typeof settings.email_config === 'object' ? settings.email_config : null;
-        if (emailConfig) {
-            setJsonField(form, 'email_config', emailConfig);
-            setNamedFieldValue(form, 'email_config_transport', emailConfig.transport || 'direct');
-            setNamedFieldValue(form, 'email_config_secret_storage', emailConfig.secret_storage || 'env');
-            getNamedFieldInputs(form, 'email_config_secret_storage').forEach((field) => field.dispatchEvent(new Event('change', { bubbles: true })));
-            setNamedFieldValue(form, 'email_config_host', emailConfig.host || '');
-            setNamedFieldValue(form, 'email_config_port', emailConfig.port || '587');
-            setCheckboxField(form, 'email_config_use_tls', emailConfig.use_tls !== false);
-            setCheckboxField(form, 'email_config_use_ssl', emailConfig.use_ssl === true);
-            setCheckboxField(form, 'email_config_tls_verify', emailConfig.tls_verify !== false);
-            setNamedFieldValue(form, 'email_config_username', emailConfig.username || '');
-            setNamedFieldValue(form, 'email_config_default_from_email', emailConfig.default_from_email || '');
-            // Only require re-entering the redacted SMTP password when the server actually
-            // would (email feature on + encrypted-DB + username) — otherwise a valid config
-            // must still offer "Finish setup".
-            setImportedEmailPasswordNotice(
-                form,
-                setupRequiresEmailPassword(form) && !emailConfig.encrypted_password
-            );
-        } else {
-            setImportedEmailPasswordNotice(form, false);
-        }
-
-        if (Array.isArray(settings.allowed_themes)) {
-            form.querySelectorAll('[data-setup-theme-allowed]').forEach((field) => {
-                field.checked = settings.allowed_themes.includes(field.value);
-                field.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-        }
-
-        applyImportedFontSettings(form, settings);
-
-        const sidebarSource = settings.sidebar_config || settings.sidebar;
-        const sidebar = sidebarSource && typeof sidebarSource === 'object' ? sidebarSource : null;
-        if (sidebar) {
-            applyImportedSidebarSettings(form, sidebar);
-            setCheckboxField(form, 'sidebar_enabled', sidebar.enabled !== false);
-            setCheckboxField(form, 'sidebar_accent_edge', sidebar.accent_edge === true);
-            setCheckboxField(form, 'sidebar_enable_reorder', sidebar.enable_reorder !== false);
-            setCheckboxField(form, 'sidebar_enable_toolbar', sidebar.show_toolbar !== false);
-            setCheckboxField(form, 'sidebar_show_sections_manager', sidebar.show_sections_manager !== false);
-            setCheckboxField(form, 'sidebar_show_icons', sidebar.show_icons !== false);
-            setCheckboxField(form, 'sidebar_show_notification_badges', sidebar.show_notification_badges !== false);
-            setCheckboxField(form, 'sidebar_allow_user_density', sidebar.allow_user_density !== false);
-            setNamedFieldValue(form, 'sidebar_density', sidebar.density || 'balanced');
-            setNamedFieldValue(form, 'sidebar_collapse_mode', sidebar.collapse_mode || 'icons');
-            setNamedFieldValue(form, 'sidebar_audience', sidebar.audience || 'everyone');
-            setNamedFieldValue(form, 'sidebar_toggle_icon', sidebar.toggle_icon || 'bi-list');
-        }
-
-        const navbarSource = settings.navbar_config || settings.navbar;
-        const navbar = navbarSource && typeof navbarSource === 'object' ? navbarSource : null;
-        if (navbar) {
-            setJsonField(form, 'navbar_config', navbar);
-            setCheckboxField(form, 'navbar_enabled', navbar.enabled === true);
-            setCheckboxField(form, 'navbar_allow_user_mode_override', navbar.allow_user_mode_override !== false);
-            setNamedFieldValue(form, 'navbar_default_mode', navbar.default_mode === 'history' ? 'history' : 'hierarchy');
-            getNamedFieldInputs(form, 'navbar_default_mode').forEach((field) => {
-                field.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-        }
-
-        const titlebarSource = settings.titlebar_config || settings.titlebar;
-        const titlebar = titlebarSource && typeof titlebarSource === 'object' ? titlebarSource : null;
-        if (titlebar) {
-            setCheckboxField(form, 'titlebar_accent_edge', titlebar.accent_edge === true);
-            setCheckboxField(form, 'titlebar_show_title', titlebar.show_title !== false);
-            setCheckboxField(form, 'titlebar_show_logo', titlebar.show_logo !== false);
-            setCheckboxField(form, 'titlebar_show_home_button', titlebar.show_home_button !== false);
-            setNamedFieldValue(form, 'titlebar_home_shape', titlebar.buttons_shape || titlebar.home_shape || 'circle');
-            setNamedFieldValue(form, 'titlebar_user_hub_style', titlebar.user_hub_style === 'titlebar_actions' ? 'titlebar_actions' : 'dropdown');
-            writeTitlebarActionsOrder(form, titlebar.actions_order || TITLEBAR_ACTIONS_DEFAULT_ORDER);
-            setNamedFieldValue(form, 'titlebar_title_align', titlebar.title_align || 'start');
-            setNamedFieldValue(form, 'titlebar_title_size', titlebar.title_size || 'md');
-            setNamedFieldValue(form, 'titlebar_height', titlebar.height || 'balanced');
-            setNamedFieldValue(form, 'titlebar_surface', titlebar.surface || 'default');
-            setNamedFieldValue(form, 'titlebar_logo_treatment', titlebar.logo_treatment || 'none');
-            setNamedFieldValue(form, 'titlebar_logo_treatment_shape', titlebar.logo_treatment_shape || 'soft');
-        }
-
-        const loginSource = settings.login_config || settings.login;
-        const login = loginSource && typeof loginSource === 'object' ? loginSource : null;
-        if (login) {
-            setJsonField(form, 'login_config', login);
-            setNamedFieldValue(form, 'login_style', login.style || 'split');
-            setCheckboxField(form, 'login_show_logo', login.show_logo !== false);
-            setNamedFieldValue(form, 'login_banner_color', login.banner_color || '');
-            setNamedFieldValue(form, 'login_logo_treatment', login.logo_treatment || 'none');
-            setNamedFieldValue(form, 'login_logo_treatment_shape', login.logo_treatment_shape || 'soft');
-            const hero = login.hero_message && typeof login.hero_message === 'object' ? login.hero_message : {};
-            Object.entries(hero).forEach(([rawCode, message]) => {
-                const code = normalizeLanguageCode(rawCode);
-                if (code) {
-                    setNamedFieldValue(form, `login_hero_message_${code}`, message || '');
-                }
-            });
-        }
-
-        syncLanguageCatalog(form);
-        syncTranslationOverrides(form);
-        applySystemSettingsPreview(form);
-        persistSetupFormState(form);
-        return true;
-    }
-
+    // The first setup's settings file. The server reads it, holds it and draws the
+    // whole wizard from it (`system_setup_view`), so no list of settings lives here.
     function initSystemSetupImportFile(root) {
-        root.querySelectorAll('form.dlux-system-setup-form [data-settings-import-file]').forEach((input) => {
-            if (input.dataset.importBound === 'true') return;
-            input.dataset.importBound = 'true';
-            input.addEventListener('change', () => {
-                const form = input.closest('form');
-                const file = input.files && input.files[0];
-                if (!form || !file) {
-                    if (form) setImportedSetupFinishVisible(form, false);
-                    return;
-                }
-                setImportedSetupFinishVisible(form, false);
-                const reader = new FileReader();
-                reader.onload = () => {
-                    try {
-                        const payload = JSON.parse(reader.result || '{}');
-                        if (!applyImportedSetupSettings(form, payload)) {
-                            throw new Error('Invalid setup file');
-                        }
-                        // Mark import as processed so server doesn't re-apply and override user edits
-                        const processedFlag = form.querySelector('input[name="settings_import_processed"]');
-                        if (processedFlag) {
-                            processedFlag.value = 'true';
-                        }
-                        const needsEmailPassword = form.dataset.importNeedsEmailPassword === 'true';
-                        // Don't offer "finish" yet if the redacted SMTP password must be re-entered.
-                        setImportedSetupFinishVisible(form, !needsEmailPassword);
-                        persistSetupFormState(form);
-                        if (typeof showToast === 'function') {
-                            showToast(needsEmailPassword
-                                ? t('system_setup_import_needs_email_password', 'The SMTP password is never included in an exported setup file for security. Re-enter it below to finish setup.')
-                                : t('system_setup_import_loaded', 'System setup file imported.'));
-                        }
-                    } catch (error) {
-                        setImportedSetupFinishVisible(form, false);
-                        if (typeof showToast === 'function') {
-                            showToast(t('system_setup_import_invalid', 'Invalid system setup file.'));
-                        }
-                    }
-                };
-                reader.readAsText(file);
+        root.querySelectorAll('form.dlux-system-setup-form').forEach((form) => {
+            if (form.dataset.importBound === 'true') return;
+            form.dataset.importBound = 'true';
+            const input = form.querySelector('[data-settings-import-file]');
+            if (input) {
+                input.addEventListener('change', () => {
+                    const file = input.files && input.files[0];
+                    if (!file) return;
+                    sendSetupImport(form, 'settings_import_file', file).catch((error) => {
+                        showSetupImportError(form, error.message);
+                        // The refused file must not go out with the finished form.
+                        input.value = '';
+                        input.dispatchEvent(new Event('change', { bubbles: true }));
+                        importDropZone(input).focus();
+                    });
+                });
+            }
+            const discard = form.querySelector('[data-settings-import-discard]');
+            if (discard) {
+                discard.addEventListener('click', () => {
+                    sendSetupImport(form, 'settings_import_discard', '1').catch((error) => {
+                        showSetupImportError(form, error.message);
+                        discard.focus();
+                    });
+                });
+            }
+            form.querySelectorAll('[data-settings-import-open]').forEach((button) => {
+                button.addEventListener('click', () => openSetupField(form, button.dataset.settingsImportOpen));
             });
+            syncSetupCustomValidation(form);
+            welcomeSetupImport(form, input);
         });
     }
 
+    function openSetupField(form, name) {
+        const field = getNamedFieldInputs(form, name)[0];
+        const step = field && field.closest('.wizard-step');
+        const index = Array.from(form.querySelectorAll('.wizard-step')).indexOf(step);
+        const navItem = form.querySelector(`[data-dlux-wizard-step-target="${index}"]`);
+        if (!navItem) return;
+        navItem.click();
+        window.setTimeout(() => field.focus(), 0);
+    }
 
+    function showSetupImportError(form, message) {
+        const box = form.querySelector('[data-settings-import-error]');
+        if (!box) return;
+        box.textContent = message;
+        box.classList.toggle('d-none', !message);
+    }
 
+    // What is typed or pressed before the wizard is drawn again belongs to the one
+    // without the file, so the form takes nothing meanwhile.
+    function setSetupImportBusy(form, busy) {
+        form.inert = busy;
+        const note = form.querySelector('[data-settings-import-busy]');
+        if (note) note.classList.toggle('d-none', !busy);
+        const status = document.querySelector('[data-settings-import-status]');
+        if (status) status.textContent = busy ? t('system_setup_import_loading', 'Loading the file…') : '';
+    }
+
+    const SETUP_IMPORT_SENT = 'dlux.setupImportSent';
+
+    async function sendSetupImport(form, name, value) {
+        const body = new FormData();
+        body.append(name, value);
+        showSetupImportError(form, '');
+        setSetupImportBusy(form, true);
+        try {
+            const response = await fetch(window.location.href, {
+                method: 'POST',
+                body,
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRFToken': getNamedFieldValue(form, 'csrfmiddlewaretoken'),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            }).catch(() => null);
+            if (!response) {
+                throw new Error(t('system_setup_import_failed', 'The file could not be loaded. Check the connection and try again.'));
+            }
+            // Signed out, or setup was finished elsewhere: the server says where to go.
+            if (!response.redirected) {
+                const answer = await response.json().catch(() => null);
+                if (!answer || !answer.ok) {
+                    throw new Error((answer && answer.message)
+                        || t('system_setup_import_reload', 'The file could not be loaded. Reload the page and try again.'));
+                }
+                try {
+                    sessionStorage.setItem(SETUP_IMPORT_SENT, JSON.stringify([name, getNamedFieldValue(form, 'settings_import_id') || '']));
+                } catch (err) { /* storage is blocked: only the greeting is lost */ }
+            }
+        } catch (error) {
+            setSetupImportBusy(form, false);
+            throw error;
+        }
+        window.location.replace(window.location.pathname + window.location.search);
+    }
+
+    // The page was drawn again for a file: say how that went and put the focus there.
+    function welcomeSetupImport(form, input) {
+        let sent = null;
+        try {
+            sent = parseJson(sessionStorage.getItem(SETUP_IMPORT_SENT), null);
+            sessionStorage.removeItem(SETUP_IMPORT_SENT);
+        } catch (err) { return; }
+        if (!sent) return;
+        const [name, before] = sent;
+        const card = form.querySelector('[data-settings-import-loaded]');
+        // Every file the server keeps has an id of its own.
+        if (name === 'settings_import_file' && (!card || getNamedFieldValue(form, 'settings_import_id') === before)) {
+            showSetupImportError(form, t(
+                'system_setup_import_not_kept',
+                'The server did not keep the file, so setup goes on without it. Try a smaller file, or import it from Options after setup.'
+            ));
+        }
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+            const refused = form.querySelector('.wizard-step.dlux-setup-step-has-error');
+            const target = refused ? firstInvalidControlInStep(refused) : card || (input && importDropZone(input));
+            if (target) target.focus();
+        }));
+    }
 
 
     // One dependent field (rather than a whole section): same contract as

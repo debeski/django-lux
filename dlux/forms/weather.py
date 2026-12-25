@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 
 from ..system.constants import SETUP_STEP_EXTRAS
 from ..system.weather import normalize_locations, normalize_weather_config
+from ..utils.markup import FinishedHTML
 from ..weather_relay import weather_offered
 from ..widgets import DluxChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, build_settings_toggle_field
@@ -71,7 +72,7 @@ def configure_weather_fields(form, strings):
 
 def weather_settings_layout(form, strings):
     return Div(
-        HTML('<h6 class="fw-bold my-3">' + strings.get('weather_title', 'Weather') + '</h6>'),
+        FinishedHTML('<h6 class="fw-bold my-3">' + strings.get('weather_title', 'Weather') + '</h6>'),
         build_settings_toggle_field(form, 'weather_enabled', css_class='col-12'),
         Div(
             Row(
@@ -90,7 +91,7 @@ def weather_settings_layout(form, strings):
             # shows: without this a rejected list reloaded the modal silently.
             HTML("{% if form.weather_locations.errors %}<div class='alert alert-danger dlux-settings-block' data-autoclose='false'>"
                  "{{ form.weather_locations.errors|join:' ' }}</div>{% endif %}"),
-            HTML(render_to_string('dlux/weather/settings.html', {'DLUX_STRINGS': strings})),
+            FinishedHTML(render_to_string('dlux/weather/settings.html', {'DLUX_STRINGS': strings})),
             **{'data-weather-dependent': ''},
         ),
         **{'data-weather-settings': ''},
@@ -112,7 +113,8 @@ def clean_weather(form, cleaned):
         cleaned['weather_locations'] = normalize_locations(json.loads(cleaned.get('weather_locations') or '[]'))
     except (ValueError, TypeError):
         form.add_error('weather_locations', ValidationError(strings['weather_choose_location']))
-    if not cleaned.get('weather_api_key') and not api_key(config):
+    # Locked by the server, the switch only keeps its value, and the key has no field.
+    if not form.fields['weather_enabled'].disabled and not cleaned.get('weather_api_key') and not api_key(config):
         form.add_error('weather_api_key', strings['weather_key_help'])
 
 

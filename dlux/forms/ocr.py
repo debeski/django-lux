@@ -1,12 +1,13 @@
 """OCR's Extra Features controls and save policy (``extra_config['ocr']``)."""
 
-from crispy_forms.layout import Div, Field, HTML, Row
+from crispy_forms.layout import Div, Field, Row
 from django.urls import reverse
 from django.utils.html import escape
 
 from .. import ocr
 from ..ocr import CONFIG_KEY, MODES, available, normalize_ocr_config
 from ..system.constants import SETUP_STEP_EXTRAS
+from ..utils.markup import FinishedHTML
 from ..widgets import DluxChoiceSelectorWidget, DluxMultipleChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, _boolean_field_checked, build_settings_toggle_field
 
@@ -71,7 +72,9 @@ def configure_ocr_fields(form, strings):
         label = translate_activity_log_model_name(key, strings)
         choices.append((key, str(model._meta.verbose_name_plural) if label == key else label))
     form.fields['ocr_automatic_models'].choices = choices
-    form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else config['automatic_models']
+    form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else [
+        key for key in config['automatic_models'] if key in models
+    ]
     _bind_choice_selector_widget(form.fields['ocr_automatic_models'], DluxMultipleChoiceSelectorWidget(choices=choices, variant='card', searchable=True))
     form.fields['ocr_automatic_models'].help_text = strings.get('help_sys_ocr_automatic_models', 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available. With every model selected, models added later are included too.')
     form.fields['ocr_background_enabled'].help_text = strings.get('help_sys_ocr_background_enabled', 'Catch up on older files that have no OCR result. Finished and failed files are skipped; manual reads take priority.')
@@ -84,7 +87,11 @@ def configure_ocr_fields(form, strings):
 
 
 def _stored_enabled(form):
-    return normalize_ocr_config((form.instance.extra_config or {}).get(CONFIG_KEY))['enabled']
+    extra = form.instance.extra_config
+    if getattr(form, 'imported', None) is not None:
+        # The row carries the file already; what runs is what the stored one says.
+        extra = type(form.instance)._default_manager.filter(pk=form.instance.pk).values_list('extra_config', flat=True).first()
+    return normalize_ocr_config((extra or {}).get(CONFIG_KEY))['enabled']
 
 
 def clean_ocr(form, cleaned):
@@ -98,7 +105,9 @@ def clean_ocr(form, cleaned):
         return
     if cleaned.get('ocr_service_url') and not valid_service_url(cleaned['ocr_service_url']):
         form.add_error('ocr_service_url', get_strings().get('ocr_service_internal_only', 'Use an internal service name or a private LAN address.'))
-    if 'ocr_enabled' not in cleaned or bool(cleaned.get('ocr_enabled')) == _stored_enabled(form):
+    if 'ocr_enabled' not in cleaned or form.fields['ocr_enabled'].disabled:
+        return
+    if bool(cleaned.get('ocr_enabled')) == _stored_enabled(form):
         return
     strings = get_strings()
     request = getattr(form, 'request', None)
@@ -176,10 +185,10 @@ def ocr_settings_layout(form, strings):
     dependent_class = 'dlux-dependent-settings' + ('' if live else ' is-disabled')
     service_url = Div(Field('ocr_service_url'), css_class='col-12')
     return Div(
-        HTML('<h6 class="fw-bold my-3">' + escape(strings.get('ocr_settings_title', 'OCR text extraction')) + '</h6>'),
+        FinishedHTML('<h6 class="fw-bold my-3">' + escape(strings.get('ocr_settings_title', 'OCR text extraction')) + '</h6>'),
         build_settings_toggle_field(form, 'ocr_enabled', css_class='col-12'),
         Div(
-            HTML(status),
+            FinishedHTML(status),
             *([service_url] if remote_only else []),
             Div(
                 Row(
@@ -204,7 +213,7 @@ def ocr_settings_layout(form, strings):
                 **{'data-ocr-dependent': ''},
             ),
             Field('ocr_current_password'),
-            HTML(
+            FinishedHTML(
                 "<div class='dlux-settings-block'>"
                 f"<button type='button' class='btn btn-outline-primary rounded-pill px-4' data-dynamic-modal='{panel_url}'"
                 f" data-modal-title=\"{escape(strings.get('dlux_ops_panel_title', 'Operations'))}\">"

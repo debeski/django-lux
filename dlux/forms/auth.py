@@ -4,11 +4,12 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.hashers import check_password
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Layout, Field, Div, Submit
+from crispy_forms.layout import Layout, Field, Div
 from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from ..translations import get_strings
 from ..utils import get_system_config
+from ..utils.markup import PlainSubmit
 
 from ._shared import User
 from .builders import build_settings_toggle_field
@@ -95,7 +96,7 @@ class ResetPasswordForm(DluxPasswordMustChangeMixin, SetPasswordForm):
                 Field('new_password2', css_class='col-md-12'),
                 css_class='row'
             ),
-            Submit('submit', s.get('btn_change_password', 'Change Password'), css_class='btn btn-danger rounded-pill'),
+            PlainSubmit('submit', s.get('btn_change_password', 'Change Password'), css_class='btn btn-danger rounded-pill'),
         )
 
     def save(self, commit=True):
@@ -108,8 +109,7 @@ class ResetPasswordForm(DluxPasswordMustChangeMixin, SetPasswordForm):
 class _ConnectedProviders:
     """The connected accounts, listed under the choice to disconnect them.
 
-    Kept out of the toggle's help text: crispy compiles that as a template, and an
-    address is something a stranger can write.
+    A block of its own, because the toggle's help text is one plain line.
     """
 
     def render(self, form, context, **kwargs):

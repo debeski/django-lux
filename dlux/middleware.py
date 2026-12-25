@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import NoReverseMatch, Resolver404, get_script_prefix, resolve, reverse
 
 from .system.constants import APP_METADATA_URI, DEFAULT_HOME_URL, MEDIA_ACCESS_URI
+from .system.request_kind import wants_json
 from .fonts import clear_font_cache
 
 _NOTHING = {}
@@ -217,6 +218,15 @@ class DluxMiddleware:
         user = getattr(request, 'user', None)
         if user and getattr(user, 'is_authenticated', False):
             if bool(getattr(user, 'is_superuser', False)):
+                if wants_json(request):
+                    # A page's background request: following it into the wizard would draw all of
+                    # it, and save the session as it was over what the operator does meanwhile.
+                    from .translations import get_strings
+
+                    return JsonResponse({
+                        'ok': False, 'error': 'setup_required',
+                        'message': get_strings().get('setup_required', 'This works after setup is finished.'),
+                    }, status=409)
                 return redirect('system_setup')
             if hasattr(request, 'session'):
                 logout(request)

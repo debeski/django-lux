@@ -640,7 +640,9 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
     Aligns fields dynamically using Bootstrap 5 flexbox and appends a filter button.
     """
     from crispy_forms.helper import FormHelper
-    from crispy_forms.layout import Layout, Div, Field, HTML, Hidden, Row
+    from crispy_forms.layout import Layout, Div, Field
+
+    from .markup import FinishedHTML, PlainHidden
     
     helper = FormHelper()
     helper.form_method = 'get'
@@ -656,7 +658,7 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
         for key in preserve_keys:
             if key in request.GET:
                 val = request.GET.get(key)
-                layout_hidden.append(Hidden(key, val))
+                layout_hidden.append(PlainHidden(key, val))
 
     # Dynamically build layout based on fields
     fields = list(filter_instance.form.fields.keys())
@@ -691,7 +693,7 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
     
     divs.append(
         Div(
-            HTML(btn_html),
+            FinishedHTML(btn_html),
             css_class='col-sm-12 col-md-2 col-lg-auto'
         )
     )

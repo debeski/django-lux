@@ -1,0 +1,26 @@
+{# The first setup was filled from a settings file: name it, finish at once, or drop it. #}
+<div class="dlux-import-finish-cta" data-settings-import-loaded role="group" tabindex="-1" aria-labelledby="dlux-import-title" aria-describedby="dlux-import-file">
+    <input type="hidden" name="settings_import_id" value="{{ form.imported.id }}">
+    <div class="dlux-import-finish-cta__text">
+        <strong id="dlux-import-title">{{ DLUX_STRINGS.system_setup_import_finish|default:"Finish setup from imported config" }}</strong>
+        {% if form.imported.filename %}<span class="dlux-import-finish-cta__file" id="dlux-import-file"><bdi>{{ form.imported.filename }}</bdi></span>{% endif %}
+        <small data-settings-import-ready>{{ DLUX_STRINGS.system_setup_import_finish_desc|default:"Save the imported setup now, or keep editing first." }}</small>
+        {% with secrets=form.imported_secrets %}{% if secrets %}
+        <div class="d-none" data-settings-import-waits>
+            <small>{{ DLUX_STRINGS.system_setup_import_waits|default:"An exported file never contains secrets. Enter these to finish:" }}</small>
+            <ul class="dlux-import-finish-cta__secrets">
+                {% for secret in secrets %}
+                <li data-settings-import-secret="{{ secret.field }}" data-switch="{{ secret.switch }}">
+                    <button type="button" data-settings-import-open="{{ secret.field }}">{{ secret.label }}</button>
+                    <span>{{ secret.step }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}{% endwith %}
+    </div>
+    <div class="dlux-import-finish-cta__actions">
+        <button type="button" class="btn btn-outline-secondary" data-settings-import-discard>{{ DLUX_STRINGS.system_setup_import_remove|default:"Remove the file" }}</button>
+        <button type="submit" class="btn btn-primary" data-settings-import-finish>{{ DLUX_STRINGS.system_setup_import_finish_button|default:"Finish setup" }}</button>
+    </div>
+</div>

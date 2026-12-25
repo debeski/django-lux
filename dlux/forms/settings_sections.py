@@ -14,6 +14,8 @@ import re
 from crispy_forms.layout import HTML, Div, Row
 from django.utils.html import format_html
 
+from ..utils.markup import FinishedHTML
+
 SECTION_CLASS = 'dlux-settings-section'
 ROWS_CLASS = 'dlux-settings-rows'
 
@@ -108,7 +110,7 @@ def group_settings_sections(items):
             heading = _HEADING.match(html) if html is not None else None
             if heading:
                 close()
-                section = [HTML(heading.group(1)) if heading.group(1) != html else item]
+                section = [FinishedHTML(heading.group(1)) if heading.group(1) != html else item]
                 depth = max(balance, 0)
                 continue
             if _is_section_block(item):

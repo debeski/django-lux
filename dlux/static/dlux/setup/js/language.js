@@ -19,24 +19,6 @@
     } = root.DluxSetupDom;
     const { normalizeLanguageCode } = root.DluxSetupModel;
 
-    function applyTranslationOverridesToMatrix(form, overrides) {
-        if (!form || !overrides || typeof overrides !== 'object') return;
-        Object.entries(overrides).forEach(([rawLang, values]) => {
-            const lang = normalizeLanguageCode(rawLang);
-            if (!lang || !values || typeof values !== 'object') return;
-            Object.entries(values).forEach(([key, value]) => {
-                const input = Array.from(form.querySelectorAll(`[data-translation-input][data-lang="${lang}"]`)).find((candidate) => {
-                    return candidate.dataset.key === String(key);
-                });
-                if (input) {
-                    input.value = value || '';
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            });
-        });
-        syncTranslationOverrides(form);
-    }
-
     function createLanguageRow(code, name, dir, flag) {
         const row = document.createElement('div');
         row.className = 'dlux-language-row';
@@ -239,7 +221,6 @@
     }
 
     root.DluxSetup = Object.assign(root.DluxSetup || {}, {
-        applyTranslationOverridesToMatrix,
         createLanguageRow,
         createSystemNameRow,
         currentSetupLanguageCode,

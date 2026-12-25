@@ -8,10 +8,12 @@ PDF_UNAVAILABLE = (
 )
 
 
-def get_pdf_features():
+def get_pdf_features(config=None):
+    """The saved PDF tool settings, or those of ``config``, within their limits."""
     from dlux.utils import get_app_system_config
 
-    config = get_app_system_config(NAMESPACE, {})
+    if config is None:
+        config = get_app_system_config(NAMESPACE, {})
     if not isinstance(config, dict):
         config = {}
     result = {key: config.get(key, DEFAULTS[key]) is True for key in ('editing_enabled', 'history_enabled')}

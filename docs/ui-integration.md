@@ -594,6 +594,26 @@ text-secondary-emphasis`, on any page: light in the bright themes, a tint of the
 colour in the dark ones. Put no fixed light fill such as `#fff` behind a text that
 follows the theme.
 
+#### Text in a form layout
+
+Crispy compiles what `HTML`, `Hidden`, `Submit`, `Button`, `Fieldset` and `Alert` are
+given as a Django template. Use them for text written in the code. A name, label,
+translation or value that was typed, stored or sent by the browser goes into the pieces
+of `dlux.utils.markup`, which draw it as it is:
+
+```python
+from django.utils.html import format_html
+from dlux.utils.markup import FinishedHTML, PlainHidden
+
+Layout(
+    FinishedHTML(format_html("<p class='small text-muted'>{}</p>", branch.name)),
+    PlainHidden("branch", request.GET.get("branch", "")),
+)
+```
+
+`FinishedHTML` escapes nothing, so build its markup with `format_html()`. `PlainHidden`
+and `PlainSubmit` escape their value.
+
 ### Grouping several settings into one tile
 
 A project with several small settings surfaces can show them as one tile instead
@@ -679,8 +699,9 @@ names prefixed `app__<namespace>-` (non-alphanumerics become `_`) so sections
 cannot clash with each other or with Dlux's fields. A custom `form_class` gets the
 prefix through its `prefix` argument or `**kwargs`; one that accepts neither has
 `form.prefix` set after construction, so markup its `__init__` builds would miss
-it. A tile whose form cannot be built is logged and left out of setup; it stays
-reachable from Options.
+it. It takes its values from `initial` or `current_value`, which hold those of a
+settings file chosen in the wizard, not from the stored settings. A tile whose form
+cannot be built is logged and left out of setup; it stays reachable from Options.
 
 Sections validate with the rest of the wizard, and every section reports its
 errors in the same round. On finish, each value comes from

@@ -577,10 +577,12 @@ class ServiceSwitchTests(OCRTestCase):
         self.request.session = SessionStore()
 
     def form(self, enabled, password=''):
+        from django.forms import BooleanField
+
         from dlux.forms.ocr import clean_ocr
 
         errors = {}
-        form = type('Form', (), {'single_step_mode': False, 'single_step_index': 0, 'instance': SystemSettings.load(),
+        form = type('Form', (), {'mode': 'modal', 'fields': {'ocr_enabled': BooleanField()}, 'single_step_mode': False, 'single_step_index': 0, 'instance': SystemSettings.load(),
                                  'request': self.request, '_user': self.admin,
                                  'add_error': lambda self_, field, message: errors.setdefault(field, message)})()
         clean_ocr(form, {'ocr_enabled': enabled, 'ocr_current_password': password})
