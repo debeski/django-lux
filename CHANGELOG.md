@@ -16,6 +16,7 @@ This file owns the release history for `django-lux`.
 - **Backup Settings Say What They Need**: the interval and "Incremental scheduled backups" are greyed out while scheduled backups are off, and keep their values. The help texts of "New full backup every (days)" and "Increments per chain" give the allowed range, say that 0 is not accepted, and that whichever comes first starts a full backup. A layout greys a field by its switch with `_needs_switch()`.
 - **Editing A Person Writes Only The Edited Fields**: the user forms, the profile form and the preference reset save only the phone, scope, picture or preferences they change, on a locked row, so what another request writes to the same profile at that moment is kept.
 - **Runs With Composer 1.13.0**, unchanged. No migration and no change to the generated stack. Needs Django 5.2, Python 3.12 or later, Composer 1.11.0b1 or later and a project image with DjangoLux 1.17 or later; installs from the Updates card over 1.19 and rolls back to it.
+- **List Headers Fit Narrow Screens**: a ribbon with a long row of categories (an `axis` strip) no longer widens the whole header past the edge of its card. The categories continue on the next line, and so do the buttons of the compact layout. The keyboard's focus line on a category is drawn whole.
 
 ## v1.19.4
 
