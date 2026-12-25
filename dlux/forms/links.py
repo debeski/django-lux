@@ -1,84 +1,91 @@
-"""The forms of the Links window: an app that people sign in to, and pairing with a central panel."""
+"""The forms of the Links window: linking an app, and pairing with a central panel."""
 
 from urllib.parse import urlsplit
 
 from django import forms
+from django.db import transaction
 
-from ..auth.return_addresses import LOOPBACK_HOSTS, ReturnAddressError, clean_redirect_uri
-from ..models import ClientApp
+from ..auth.app_abilities import give, in_words
+from ..auth.linked_devices import clean_text, days_changed
+from ..auth.return_addresses import LOOPBACK_HOSTS, clean_app_id
+from ..client_api import abilities as declared_abilities
+from ..models import ClientApp, LinkedDevice
 from ..translations import get_strings
-from .permissions import (
-    GroupedPermissionWidget, _apply_permission_visibility, get_assignable_permissions_queryset, keep_hidden_permissions,
-)
-
-MAX_TOKEN_DAYS = 3650
-
-
-class ReturnAddressesField(forms.CharField):
-    """One address per line, kept as a list."""
-
-    widget = forms.Textarea
-
-    def prepare_value(self, value):
-        return '\n'.join(value) if isinstance(value, (list, tuple)) else value
-
-    def clean(self, value):
-        strings, addresses = get_strings(), []
-        for line in super().clean(value).splitlines():
-            if not line.strip():
-                continue
-            try:
-                addresses.append(clean_redirect_uri(line))
-            except ReturnAddressError as exc:
-                raise forms.ValidationError(f"{line.strip()[:80]}: {strings.get(f'links_uri_{exc.reason}')}") from exc
-        return list(dict.fromkeys(addresses))
 
 
 class ClientAppForm(forms.ModelForm):
-    redirect_uris = ReturnAddressesField()
-    token_days = forms.IntegerField(min_value=1, max_value=MAX_TOKEN_DAYS, initial=90)
-    permissions = forms.ModelMultipleChoiceField(
-        queryset=get_assignable_permissions_queryset(), required=False, widget=GroupedPermissionWidget)
+    """``asked`` marks what the app itself asked for: it is not ticked, the superuser decides."""
+
+    idle_days = forms.IntegerField(min_value=1, max_value=LinkedDevice.LONGEST_DAYS, initial=90)
+    abilities = forms.MultipleChoiceField(required=False, widget=forms.CheckboxSelectMultiple)
 
     class Meta:
         model = ClientApp
-        fields = ['name', 'redirect_uris', 'access', 'token_days', 'is_active', 'permissions']
+        fields = ['app_id', 'name', 'idle_days', 'is_active']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, asked=(), **kwargs):
         super().__init__(*args, **kwargs)
-        s = get_strings()
+        s = self.strings = get_strings()
         for name in self.fields:
             self.fields[name].label = s.get(f'links_app_{name}')
             self.fields[name].help_text = s.get(f'links_app_{name}_help')
         self.fields['name'].error_messages['unique'] = s.get('links_app_name_taken')
-        self.fields['access'].choices = [
-            (ClientApp.ACCESS_READ, s.get('links_access_read')), (ClientApp.ACCESS_WRITE, s.get('links_access_write'))]
-        self.fields['redirect_uris'].widget.attrs.update(
-            rows=3, dir='ltr', spellcheck='false', autocapitalize='off', placeholder='com.example.app:/signin')
-        for name in ('name', 'redirect_uris', 'token_days'):
+        self.fields['app_id'].error_messages['unique'] = s.get('links_app_id_taken')
+        self.fields['app_id'].widget.attrs.update(
+            dir='ltr', spellcheck='false', autocapitalize='off', autocomplete='off', placeholder='com.example.app')
+        for name in ('name', 'app_id', 'idle_days'):
             self.fields[name].widget.attrs['class'] = 'form-control'
-        self.fields['access'].widget.attrs['class'] = 'form-select'
         self.fields['is_active'].widget.attrs.update({'class': 'form-check-input', 'role': 'switch'})
-        # What the app already has stays on the list, even if it is not offered to users.
-        field = self.fields['permissions']
-        self.had = list(self.instance.permissions.all()) if self.instance.pk else []
-        offered = get_assignable_permissions_queryset().values('pk')
-        field.queryset = field.queryset.model.objects.filter(pk__in=offered) | field.queryset.model.objects.filter(
-            pk__in=[permission.pk for permission in self.had])
-        field.widget.translations = s
-        field.widget._filtered_queryset = field.queryset
-        _apply_permission_visibility(self)
+        if self.instance.pk and self.instance.devices.exists():
+            # The devices know the app by it, and return addresses follow from it.
+            self.fields['app_id'].disabled = True
+            self.fields['app_id'].help_text = s.get('links_app_id_fixed')
+        here = in_words(declared_abilities().values(), s)
+        self.had = set(self.instance.abilities or ())
+        gone = sorted(self.had - {line['name'] for line in here})
+        self.fields['abilities'].choices = [(line['name'], line['label']) for line in here] + [(name, name) for name in gone]
+        self.fields['abilities'].initial = sorted(self.had)
+        ticked = set(self['abilities'].value() or ())
+        self.ability_rows = [
+            {**line, 'asked': line['name'] in asked, 'ticked': line['name'] in ticked} for line in here]
+        self.gone_rows = [{'name': name, 'ticked': name in ticked} for name in gone]
 
-    def clean_permissions(self):
-        return keep_hidden_permissions(self, self.had, self.cleaned_data['permissions'])
+    def clean_app_id(self):
+        try:
+            return clean_app_id(self.cleaned_data['app_id'])
+        except ValueError:
+            raise forms.ValidationError(self.strings.get('links_app_id_wrong')) from None
 
-    def permission_changes(self):
-        """The names added and removed, for the log."""
-        def names(permissions):
-            return {f'{item.content_type.app_label}.{item.codename}' for item in permissions}
+    def adds_abilities(self):
+        return bool(set(self.cleaned_data['abilities']) - self.had)
 
-        before, after = names(self.had), names(self.cleaned_data['permissions'])
-        return sorted(after - before), sorted(before - after)
+    def save(self):
+        """``(app, added, taken away)``."""
+        with transaction.atomic():
+            app = super().save()
+            if 'idle_days' in self.changed_data:
+                days_changed(app)
+            added, taken = give(app, self.cleaned_data['abilities'])
+        return app, added, taken
+
+
+class DeviceNameForm(forms.Form):
+    name = forms.CharField(max_length=80)
+
+    def __init__(self, *args, device, **kwargs):
+        super().__init__(*args, initial={'name': device.name}, **kwargs)
+        s = self.strings = get_strings()
+        self.device = device
+        self.fields['name'].label = s.get('linked_device_name')
+        self.fields['name'].help_text = s.get('linked_device_name_help')
+        self.fields['name'].widget.attrs['class'] = 'form-control'
+
+    def clean_name(self):
+        name = clean_text(self.cleaned_data['name'], 80)
+        others = LinkedDevice.objects.filter(user=self.device.user, app=self.device.app).exclude(pk=self.device.pk)
+        if name.casefold() in {other.casefold() for other in others.values_list('name', flat=True)}:
+            raise forms.ValidationError(self.strings.get('linked_device_name_taken'))
+        return name
 
 
 class PairingForm(forms.Form):

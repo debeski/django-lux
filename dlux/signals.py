@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from django.dispatch import receiver
-from django.db.models.signals import m2m_changed, post_save, post_delete, pre_save
+from django.db.models.signals import post_save, post_delete, pre_delete, pre_save
 from django.utils.timezone import now
 from django.apps import apps
 from django.conf import settings
@@ -487,11 +487,11 @@ def act_on_account_change(sender, instance, created, raw=False, **kwargs):
                             instance=instance, model_name='connected account')
             tell_account(instance, 'promoted')
     if any(getattr(instance, role) and not before[role] for role in ('is_staff', 'is_superuser')):
-        from .auth.client_apps import end_sign_ins
+        from .auth.linked_devices import lock_everyone
 
-        ended = end_sign_ins(user=instance)
+        ended = lock_everyone(instance)
         if ended:
-            log_audit_event(get_current_request(), 'client_app_change', 'APP_SIGN_OUT', instance=instance,
+            log_audit_event(get_current_request(), 'client_app_change', 'APP_LOCK', instance=instance,
                             model_name='app signin', details={'reason': 'new role', 'count': ended})
             tell_account(instance, 'apps_ended')
 
@@ -517,16 +517,17 @@ def unlink_providers_on_password_change(sender, instance, created, raw=False, up
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, **kwargs):
-    """A new password, a password turned off, or an account switched off ends the apps signed in to it."""
+    """An account switched off signs its linked devices out. A new password, or a password turned
+    off, makes each of them sign in again."""
     before, instance._dlux_password_before = getattr(instance, '_dlux_password_before', None), None
     if vars(instance).get('_password') is not None:
         instance._dlux_password_stored = True
     if created or raw:
         return
-    from .auth.client_apps import end_sign_ins, keep_sign_ins
+    from .auth.linked_devices import keep_everyone, lock_everyone, sign_out_everyone
 
     if not instance.is_active:
-        end_sign_ins(user=instance)
+        sign_out_everyone(user=instance)
     elif before is not None and before != instance.password:
         # check_password() stores an old password with a newer hasher, and sets `_password` to
         # None for that. Every save() after set_password() leaves None too, so an object that
@@ -536,23 +537,15 @@ def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, *
                 and not getattr(instance, '_dlux_password_stored', False)
                 or not is_password_usable(before) and not is_password_usable(instance.password))
         instance._dlux_password_stored = True
-        keep_sign_ins(instance, before) if same else end_sign_ins(user=instance)
+        keep_everyone(instance, before) if same else lock_everyone(instance)
 
 
-@receiver(m2m_changed, sender='dlux.ClientApp_permissions')
-def tell_people_what_their_app_may_do_now(sender, instance, action, pk_set, **kwargs):
-    if action == 'post_add' and pk_set:
-        from .auth.app_permissions import tell_of_new_permissions
+@receiver(pre_delete, sender='dlux.LinkedDevice')
+def remember_a_deleted_device(sender, instance, **kwargs):
+    """Also for an account or an app that is deleted: the app on the device still erases its copy."""
+    from .auth.linked_devices import remember_signed_out
 
-        tell_of_new_permissions(instance, pk_set)
-
-
-@receiver(post_save, sender='dlux.ClientApp')
-def end_sign_ins_of_a_switched_off_app(sender, instance, created, raw=False, **kwargs):
-    if not created and not raw and not instance.is_active:
-        from .auth.client_apps import end_sign_ins
-
-        end_sign_ins(app=instance)
+    remember_signed_out(instance)
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)

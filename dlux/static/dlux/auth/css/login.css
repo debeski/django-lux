@@ -879,6 +879,25 @@ input.is-invalid:focus {
     padding-inline-start: 1.6rem;
 }
 
+/* A code for the app to scan. The white edge belongs to it: a camera needs it in every theme. */
+.dlux-link-code {
+    text-align: center;
+}
+
+.dlux-link-code .dlux-qr {
+    background: #fff;
+    border-radius: 0.75rem;
+    height: auto;
+    image-rendering: pixelated;
+    max-width: 100%;
+    width: min(16rem, 70vw);
+}
+
+.dlux-link-code__here {
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
 /* Registration consent checkbox — reset the broad login `input` rule (width:100%
    / height:45px) that would otherwise stretch it into a full-width bar, and
    draw the tick as a `::before` that `background` resets cannot wipe. */

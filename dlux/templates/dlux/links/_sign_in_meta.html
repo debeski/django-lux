@@ -1,7 +1,0 @@
-{# One app sign-in's small print, in the Links window and on the profile. #}
-<div class="{{ meta_class|default:'dlux-link-meta' }}">
-    <span><i class="bi {% if token.access == 'write' and token.app.access == 'write' %}bi-pencil{% else %}bi-eye{% endif %} me-1" aria-hidden="true"></i>{% if token.access == 'write' and token.app.access == 'write' %}{{ DLUX_STRINGS.links_access_write }}{% else %}{{ DLUX_STRINGS.links_access_read }}{% endif %}</span>
-    <span><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.links_since }} <bdi dir="ltr">{{ token.created_at|date:"Y-m-d" }}</bdi></span>
-    <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{% if token.last_used_at %}{{ DLUX_STRINGS.links_last_used }} <bdi dir="ltr">{{ token.last_used_at|date:"Y-m-d H:i" }}</bdi>{% else %}{{ DLUX_STRINGS.links_never_used }}{% endif %}</span>
-    <span><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.links_until }} <bdi dir="ltr">{{ token.expires_at|date:"Y-m-d" }}</bdi></span>
-</div>

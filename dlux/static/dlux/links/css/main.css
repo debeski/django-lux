@@ -1,4 +1,4 @@
-/* The Links window (Options > admin rail): rows of apps and of their sign-ins. */
+/* The Links window (Options > admin rail): rows of apps and of their devices. */
 .dlux-link-list {
     display: flex;
     flex-direction: column;
@@ -45,22 +45,6 @@
     font-size: 0.84rem;
 }
 
-.dlux-link-id {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.1rem 0.5rem;
-    margin-top: 0.22rem;
-}
-
-.dlux-link-id code {
-    overflow-wrap: anywhere;
-}
-
-.dlux-link-id .btn {
-    padding: 0 0.35rem;
-}
-
 .dlux-link-action {
     display: flex;
     justify-content: flex-end;
@@ -102,6 +86,25 @@
 
 .dlux-link-switch .form-check-label {
     font-size: 0.95rem;
+}
+
+.dlux-link-ability {
+    margin-bottom: 0.7rem;
+}
+
+.dlux-link-ability .form-check-label {
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+/* Permission names read left to right and still begin where the label does. */
+.dlux-link-ability [dir="ltr"] {
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+[dir="rtl"] .dlux-link-ability .form-text[dir="ltr"] {
+    text-align: right;
 }
 
 @media (max-width: 575.98px) {

@@ -499,7 +499,9 @@ you sure" opens all the same.
 | Signing out another device, disconnecting your own Google or Apple account, or somebody else's as a superuser | Once in ten minutes |
 | Updates, image updates and rollbacks, stack operations, the OCR switch, forcing password changes | Once in ten minutes |
 | Changing the email settings, **Forgot password?** or a stored Google or Apple secret, wherever it is done | Once in ten minutes, and without a window in between |
-| [Allowing an app](client-apps.md#signing-in) to sign in | Not within ten minutes of a full sign-in of any kind, otherwise once in ten minutes |
+| [Allowing an app](client-apps.md#the-approval-page) to sign in, showing the QR code that links a device | Not within ten minutes of a full sign-in of any kind, otherwise once in ten minutes |
+| Signing out a linked device, unlinking an app | Once in ten minutes |
+| Linking an app in Links, giving it another ability, changing its ID | Every time |
 | Restoring a backup, running a data reset | Every time |
 | Changing your own password or email address | Every time |
 | Connecting a Google or Apple account | Every time |
@@ -511,7 +513,7 @@ you sure" opens all the same.
   it can finish without anybody typing anything. An account without a password
   [confirms another way](#rate-limiting--session-controls).
 - They never stand in for the second factor: where an action asks for a two-factor code,
-  it asks every time. Only allowing an app skips it, right after a full sign-in
+  it asks every time. Only allowing an app or a device skips it, right after a full sign-in
   ([App Sign-in Boundary](#app-sign-in-boundary)).
 - A password that is sent is always checked, within the ten minutes too. After five wrong
   ones an account is refused for 15 minutes, or until its next sign-in with the password.
@@ -534,43 +536,74 @@ you sure" opens all the same.
 
 ## App Sign-in Boundary
 
-[App sign-in](client-apps.md) gives a program a token to act for one user:
+[A linked app](client-apps.md) gets a token to act for one person on one device:
+
+**The way in**
 
 - Approval is a CSRF-protected POST by a signed-in person on a page that refuses to be
-  framed, and it is asked every time. The request is checked again on the POST.
+  framed, and it is asked every time. The request is checked again on the POST, and an
+  ability added while the page was open brings the page back.
 - An open session is not enough to approve: the person signed in to that same session
   within the last ten minutes, or types the password (and a two-factor code), as for
   connecting a Google or Apple account. Every full sign-in counts, one with an emailed
   code or at Google or Apple too; a trusted browser that skipped the second factor does
   not, and is asked for the code. A [password typed lately](#when-the-current-password-is-asked-for)
   is not asked for again, a code always is.
-- What the app may do is shown before it is allowed: a permission added while the page
-  was open brings the page back.
-- Return addresses are compared exactly with the app's list; only the port of
-  `127.0.0.1` and `[::1]` is free. An unknown app or address never gets a link back.
-- PKCE `S256` is required. A code lives five minutes and is spent by its first use,
-  right or wrong; a second use ends the sign-in it bought.
-- Codes and tokens are 32 random bytes, stored as SHA-256 digests. The log, backups
-  and reports leave them out.
-- A token is accepted only on views marked with `client_api`; every other route answers
-  `403`. The mark never replaces the view's own permission check, and a subclass does not
-  inherit it.
+- A return address is the app's own scheme or `/signin` on `127.0.0.1` or `[::1]`, and
+  follows from the app ID. An unknown app or address never gets a link back.
+- PKCE `S256` is required, and every answer names the site (`iss`). A code lives five
+  minutes and is spent by its first use, right or wrong; a second use ends the sign-in it
+  bought.
+- Codes and tokens are 32 random bytes, stored as SHA-256 digests. The log and reports
+  leave them out.
+- An app ID is a public name. The site cannot prove which program uses it, and the
+  approval page says so.
+
+**A device linked by QR code**
+
+- The secret is only in the picture, behind the `#` of an address, so no server log holds
+  it. It works once, for two minutes, and of two devices that send it at the same moment
+  one wins.
+- The scanning app gets a code that buys nothing yet, and a number. The person types that
+  number in the browser session that showed the code; no other session of the same person
+  can answer it. The page shows nothing the device said about itself, only the app's name
+  from Links.
+- An onlooker who scans first has the number instead of the owner, who then cannot finish
+  and is told to press **Not mine**.
+- **What remains:** somebody who talks a person into showing the code and typing a number
+  read out to them, on the telephone for example. No number stops that. Both pages say
+  that nobody from the site will ever ask for either, what the app may do is shown, and
+  the person is told of the new sign-in.
+
+**What a token is worth**
+
+- It is accepted only on views marked with `client_api`; every other route answers `403`.
+  The mark names an [ability](client-apps.md#abilities) and checks it for browsers and
+  apps; a subclass does not inherit it.
+- The request's user is not a superuser and holds only the permissions that both the
+  person and the app's abilities have. That object cannot be saved, and a copy of it is
+  the same.
 - Notifications about records the app cannot read (permission, scope and row filters) are
   left out, and it cannot put away or mark as read a security notice.
-- What an app changes is logged with the app's name and the start of its token.
-- The request's user is not a superuser and holds only the permissions that both the
-  person and the app have. That object cannot be saved, and a copy of it is the same.
+- What an app changes is logged with the app's name and the device.
 - The request has no session. CSRF checks are skipped only for a valid token, and a
   token together with a session cookie is refused.
 - Wrong codes are limited per address and app, wrong tokens per address. A valid one is
   never held back by them.
-- A new password, a new role (staff or superuser), or switching off the account or the
-  app ends the sign-ins, and any code still waiting. Each carries a digest of the stored
-  password hash, so a password written past Django's signals ends it too. Permissions added to an app reach
-  its sign-ins at once, and their people are told.
-- Only a superuser registers an app or gives it permissions, and sees or ends other
-  people's sign-ins; a person ends their own. Every ending asks first, is a CSRF-protected
-  POST and is logged, as is a change to an app's permissions.
+
+**The end**
+
+- A new password, a new role (staff or superuser), a restore or a code used twice lock
+  every device concerned; codes still waiting end. Each sign-in carries a digest of the
+  stored password hash, so a password written past Django's signals ends it too.
+- Signing out a device on purpose, switching off its account or unlinking its app deletes
+  the row and tells the app to erase its copy. The digest of such a token is kept for good,
+  also through a restore, so a device that comes back after months still erases.
+- That order reaches a device only when the app asks. A device that stays offline keeps
+  its copy: encrypting it is the app's work.
+- Only a superuser links an app or gives it abilities. A person signs out their own
+  devices; those of others take a superuser, or `auth.change_user` for an account the
+  caller may manage. All of it is a CSRF-protected POST that asks first, and is logged.
 
 ## Optional SSO Extensions
 

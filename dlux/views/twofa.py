@@ -843,6 +843,13 @@ def _totp_setup_mark(raw_secret):
     return salted_hmac('dlux.totp.setup', raw_secret or '').hexdigest()
 
 
+def qr_picture(text):
+    """A QR code of ``text``: a PNG in base64, for a ``data:`` address."""
+    buffered = BytesIO()
+    qrcode.make(text).save(buffered, format='PNG')
+    return base64.b64encode(buffered.getvalue()).decode()
+
+
 # 2FA Setup — Generates TOTP secret and QR code for authenticator apps
 @login_required
 @require_POST
@@ -889,10 +896,7 @@ def setup_totp(request):
             issuer_name=_resolve_totp_issuer_name()
         )
 
-        img = qrcode.make(totp_uri)
-        buffered = BytesIO()
-        img.save(buffered, format='PNG')
-        img_str = base64.b64encode(buffered.getvalue()).decode()
+        img_str = qr_picture(totp_uri)
     except Exception:
         logger.exception("Failed to generate TOTP setup payload for user pk=%s", request.user.pk)
         return JsonResponse({

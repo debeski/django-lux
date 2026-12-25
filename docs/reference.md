@@ -350,7 +350,7 @@ Report and backup routes are described with their features in
 - when `prevent_multiple_active_sessions` is enabled, each newly authenticated session
   revokes every other active session for that user; the older browser is redirected to
   the session-ended page on its next request. Apps signed in for that user are not
-  sessions and stay signed in ([App Sign-in](client-apps.md#when-a-sign-in-ends))
+  sessions and stay signed in ([Linked Devices](client-apps.md#when-a-sign-in-ends))
 - when `prevent_multiple_active_sessions` is disabled, successful logins do not revoke
   another browser's database- or cache-backed session; changing the system setting
   takes effect through normalized runtime config without a restart
@@ -368,20 +368,25 @@ Report and backup routes are described with their features in
 | `/accounts/apps/authorize/` | `GET`, `POST` | The page where a person allows an app to sign in |
 | `/accounts/apps/token/` | `POST` | Exchange a one-time code for a token |
 | `/accounts/apps/revoke/` | `POST` | End the app's own sign-in |
-| `/sys/api/account/` | `GET` | Who is signed in and what this sign-in may do |
+| `/accounts/apps/link/` | `POST` | Exchange a scanned QR code for a code and a number. `GET` is for a phone's own camera: a page that says to scan inside the app |
+| `/.well-known/oauth-authorization-server` | `GET` | At the root of the site, wherever `dlux.urls` is mounted: where the addresses above are. A project's own route there wins |
+| `/sys/api/account/` | `GET` | Who is signed in, on which device, and what works for them |
+| `/sys/api/device/` | `POST` | The app reports its version, the device's model and system |
 
-The flow, the refusals and the routes an app may call are in
-[App Sign-in](client-apps.md).
+What an app sends and gets is in the [App Guide](client-app-guide.md), the routes it may
+call in [Linked Apps And Devices](client-apps.md#marking-a-view).
 
-The Links window and what it saves (dynamic modal views, superusers only except the
-last):
+The Links window and what it saves (dynamic modal views, superusers only), and a
+person's own devices:
 
 | Route | Purpose |
 | --- | --- |
-| `/sys/links/` | `manage_links`: `?part=apps`, `signins` or `panel`; in the address bar it opens Options with the window |
-| `/sys/links/apps/add/`, `/sys/links/apps/<pk>/`, `…/<pk>/delete/` | Register, change and delete an app |
-| `/sys/links/sign-ins/end/` | End `?signin=<pk>`, or all of `?app=<pk>` or `?user=<pk>` |
-| `/accounts/profile/apps/<pk>/end/` | End one's own app sign-in |
+| `/sys/links/` | `manage_links`: `?part=apps`, `add`, `panel` or `devices` with `&app=<pk>`; in the address bar it opens Options with the window |
+| `/sys/links/apps/add/`, `/sys/links/apps/<pk>/`, `…/<pk>/delete/` | Link, change and unlink an app |
+| `/sys/links/apps/<pk>/sign-out/` | Sign out every device of an app |
+| `/accounts/devices/<pk>/sign-out/` | Sign out a device: one's own, or one of an account the caller may change |
+| `/accounts/devices/<pk>/rename/` | Give one's own device another name |
+| `/accounts/profile/link-device/` | Plain pages: [link a device by QR code](client-apps.md#linking-a-device-by-qr-code) |
 
 #### Autofill
 
@@ -852,7 +857,8 @@ theme/typography/layout/language configs) and **not** per-user prefs (those live
 `Profile.preferences`):
 
 - `show_completion_widget`, `show_session_device_cards`, `show_activity_feed` — gate the
-  matching profile-page sections. The profile activity feed shows at most the latest five
+  matching profile-page sections; `show_session_device_cards` hides the list of browsers,
+  and [linked devices](client-apps.md#linked-devices) are always shown. The profile activity feed shows at most the latest five
   project activity entries and latest five system interaction entries. Their System Settings
   controls share an auto-fitting row and wrap as the available width narrows.
 - `security_nudges` — `off` / `subtle` / `persistent` (account-health prompt for missing 2FA).
@@ -1026,7 +1032,10 @@ The system records several action families out of the box, including:
 | `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it. It counts and remembers nothing. |
 | `own_password_refusal(request, raw_password, user=None, allow_recent=False, rehash=True)` | For a form that checks the current password itself: why it is refused, as a text key, or `''`. Counts and logs wrong ones, and starts the ten minutes after a right one. `own_password_message(refusal)` is its translated text. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
-| `client_api(view=None, access='method')` | Decorator from `dlux.client_api`: lets an app's token call the view, `access='read'` or `'write'` fixing what it needs. Goes on top; the view keeps its own checks. See [App Sign-in](client-apps.md#marking-a-view). |
+| `client_api(view=None, needs=…, reads=False)` | Decorator from `dlux.client_api`: opens the view to linked apps and is its permission check, for apps and browsers. `needs` names one or several abilities, or `client_api.SIGNED_IN`; `reads=True` lets a search use `POST`. Goes on top. See [Linked Apps And Devices](client-apps.md#marking-a-view). |
+| `client_api.may(request, name)` | Inside a view: may this request use the ability `name`, too? For a browser and an app. |
+| `Ability(name, permissions=[…], writes=False)` | From `dlux.client_api`: one thing an administrator can let an app do, listed in a Django app's `app_abilities.py`. See [Abilities](client-apps.md#abilities). |
+| `LinkedDevice.objects.signed_in()` | From `dlux.models`: the devices whose sign-in works now. Ask it before anything is sent to a device. |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
 | `count_public_form_post(request, bucket, per_address=5, total=300, window=3600)` | Counts one POST against the same limits and returns `PublicFormLimitResult(allowed, limit, retry_after)`, for views that decide their own refusal. `rate_limited_response(request, result)` builds the default 429. |
 

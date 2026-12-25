@@ -3953,10 +3953,10 @@ class SystemSettingsForm(
                     },
                     {
                         'key': 'show_session_device_cards',
-                        'label': s.get('profile_show_devices', 'Show session/device cards'),
+                        'label': s.get('profile_show_devices', 'Show the list of browsers'),
                         'help': s.get(
                             'profile_show_devices_help',
-                            'Lets users review their active sessions and known devices, and sign other sessions out.',
+                            'Lets people see where they are signed in and sign other browsers out. Linked devices are always shown.',
                         ),
                     },
                     {

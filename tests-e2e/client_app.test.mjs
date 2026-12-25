@@ -17,18 +17,18 @@ before(async () => {
   server = await startServer({ configured: true, environment: { DLUX_E2E_OLD_SESSION: '1', DLUX_E2E_EMAIL_2FA: '1' } });
   browser = await chromium.launch();
   app = http.createServer((request, response) => {
-    if (request.url.startsWith('/back')) arrivals.push(new URL(request.url, back));
+    if (request.url.startsWith('/signin')) arrivals.push(new URL(request.url, back));
     response.setHeader('Content-Type', 'text/html');
     response.end('<p id="arrived">The app</p>');
   });
   await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
-  back = `http://127.0.0.1:${app.address().port}/back`;
+  back = `http://127.0.0.1:${app.address().port}/signin`;
 }, { timeout: 120000 });
 after(async () => { if (browser) await browser.close(); if (server) await server.stop(); if (app) app.close(); });
 
 const verifier = randomBytes(40).toString('hex');
 const ask = (changes = {}) => `${BASE}/accounts/apps/authorize/?${new URLSearchParams({
-  response_type: 'code', client_id: 'e2e-phone-app', redirect_uri: back, state: 'st&1', scope: 'write',
+  response_type: 'code', client_id: 'com.example.phone', redirect_uri: back, state: 'st&1',
   code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...changes,
 })}`;
 const post = (path, body, headers = {}) => fetch(`${BASE}${path}`, { method: 'POST', body: new URLSearchParams(body), headers });
@@ -60,21 +60,58 @@ test('sign in, allow, and the app has a token that works until it signs out', as
     await page.click('button[value="allow"]');
     await page.waitForSelector('#arrived');
     assert.equal(arrivals[0].searchParams.get('state'), 'st&1');
+    assert.equal(arrivals[0].searchParams.get('iss'), BASE);
     const answer = await post('/accounts/apps/token/', {
       grant_type: 'authorization_code', code: arrivals[0].searchParams.get('code'),
-      client_id: 'e2e-phone-app', redirect_uri: back, code_verifier: verifier,
+      client_id: 'com.example.phone', redirect_uri: back, code_verifier: verifier, device_name: 'Pixel 12',
     });
     assert.equal(answer.status, 200);
     const token = (await answer.json()).access_token;
     const auth = { Authorization: `Bearer ${token}` };
     const me = await (await fetch(`${BASE}/sys/api/account/`, { headers: auth })).json();
-    assert.deepEqual([me.username, me.permissions.length], [CREDENTIALS.username, 4]);
+    assert.deepEqual([me.username, me.device.name], [CREDENTIALS.username, 'Pixel 12']);
+    assert.deepEqual(me.abilities, ['document_files_app.papers_read', 'document_files_app.own_notes']);
+    // The browser was only for this: its session is over.
+    await page.goto(`${BASE}/accounts/profile/`);
+    assert.match(page.url(), /\/accounts\/login\//);
     assert.equal((await post('/sys/api/notifications/read-all/', {}, auth)).status, 200);
     assert.equal((await fetch(`${BASE}/sys/options/`, { headers: auth, redirect: 'manual' })).status, 403);
     assert.equal((await post('/accounts/apps/revoke/', { token })).status, 200);
     assert.equal((await fetch(`${BASE}/sys/api/account/`, { headers: auth })).status, 401);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
+});
+
+test('one session per person: allowing an app leaves the one at the desk alone', async () => {
+  const desk = await open(), phone = await open({ width: 390, height: 844 });
+  try {
+    await desk.page.goto(`${BASE}/accounts/login/`);
+    await signIn(desk.page);
+    await desk.page.goto(`${BASE}/e2e/one-session/?on`);
+    // The approval page loads everything it loads in a browser, and is left open for a moment.
+    await phone.page.goto(ask());
+    await signIn(phone.page);
+    await phone.page.waitForSelector('button[value="allow"]');
+    await phone.page.waitForLoadState('networkidle');
+    await phone.page.reload({ waitUntil: 'networkidle' });
+    await desk.page.goto(`${BASE}/accounts/profile/`);
+    assert.match(desk.page.url(), /\/accounts\/profile\//);
+    arrivals.length = 0;
+    await phone.page.click('button[value="allow"]');
+    await phone.page.waitForSelector('#arrived');
+    assert.ok(arrivals[0].searchParams.get('code'));
+    await desk.page.reload();
+    assert.match(desk.page.url(), /\/accounts\/profile\//);
+    // Opened for something else, the phone's browser is a session like any other.
+    await phone.page.goto(ask());
+    await signIn(phone.page);
+    await phone.page.waitForSelector('button[value="allow"]');
+    await phone.page.goto(`${BASE}/accounts/profile/`);
+    await desk.page.reload();
+    assert.doesNotMatch(desk.page.url(), /\/accounts\/profile\//);
+    await phone.page.goto(`${BASE}/e2e/one-session/`);
+    assert.deepEqual([...desk.errors, ...phone.errors], []);
+  } finally { await desk.ctx.close(); await phone.ctx.close(); }
 });
 
 test('refusing goes back without a code; a foreign address gets no way back', async () => {
@@ -88,7 +125,34 @@ test('refusing goes back without a code; a foreign address gets no way back', as
     assert.equal(arrivals[0].searchParams.get('error'), 'access_denied');
     assert.equal(arrivals[0].searchParams.get('code'), null);
     await page.goto(ask({ redirect_uri: 'https://evil.example/' }));
+    await signIn(page);
+    await page.waitForSelector('.dlux-public-auth-status__icon--danger');
     assert.ok(!(await page.content()).includes('evil.example'));
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('an app nobody has linked: the administrator links it from the same page', async () => {
+  const { ctx, page, errors } = await open();
+  try {
+    await page.goto(ask({ client_id: 'com.example.new', redirect_uri: 'com.example.new:/signin', scope: 'document_files_app.papers_write x' }));
+    await signIn(page);
+    assert.match(await page.innerText('.dlux-public-auth-form'), /not linked yet[\s\S]*com\.example\.new/);
+    await page.click('button[value="link"]');
+    const form = page.locator('[data-dlux-client-app-form]');
+    await form.waitFor();
+    assert.equal(await page.inputValue('[name="app_id"]'), 'com.example.new');
+    assert.match(await page.innerText('[data-dlux-app-that-asked]'), /com\.example\.new/);
+    const asked = form.locator('.dlux-link-ability', { hasText: 'the app asks for this' });
+    assert.match(await asked.innerText(), /Add papers and change them/);
+    assert.equal(await form.locator('[name="abilities"]:checked').count(), 0);
+    await page.fill('[name="name"]', 'New app');
+    await page.click('#universalDynamicModalFooter [type="submit"]');
+    // Linking asks for the password every time, also a moment after signing in.
+    await page.waitForSelector('[data-dlux-confirm-modal].show');
+    await page.fill('[data-dlux-confirm-password]', CREDENTIALS.password);
+    await page.click('[data-dlux-confirm-submit]');
+    await page.locator('[data-dlux-link-app]', { hasText: 'New app' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -139,7 +203,7 @@ for (const [lang, width] of [['en', 1280], ['ar', 1280], ['ar', 390], ['en', 390
       assert.equal(await page.getAttribute('html', 'dir'), lang === 'ar' ? 'rtl' : 'ltr');
       assert.ok(await fits(page));
       assert.ok(await page.isVisible('button[value="allow"]'));
-      if (lang === 'ar') assert.ok(!/Allow|account name|Days until/.test(await page.innerText('.dlux-public-auth-form')));
+      if (lang === 'ar') assert.ok(!/Allow|account name|papers|stays signed/.test(await page.innerText('.dlux-public-auth-form')));
       await page.screenshot({ path: `${SHOTS}client-app-${lang}-${width}.png` });
       await page.goto(`${BASE}/e2e/old-session/?code`);
       for (const theme of ['light', 'dark']) {

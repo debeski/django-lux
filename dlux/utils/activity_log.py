@@ -284,7 +284,8 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
     'dlux.removedsocialidentity',
     # An app's approval and its end write their own audit rows.
     'dlux.clientgrant',
-    'dlux.clienttoken',
+    'dlux.linkeddevice',
+    'dlux.signedouttoken',
     'dlux.userknowndevice',
     'dlux.userpresencesession',
     'dlux.dluxnotification',
@@ -444,7 +445,7 @@ def with_client_app(details, request=None):
     client = getattr(request, 'dlux_client', None) or getattr(get_current_request(), 'dlux_client', None)
     if client is None:
         return details
-    return {**(details or {}), 'via_app': client.app.name, 'via_app_sign_in': client.token.key_prefix}
+    return {**(details or {}), 'via_app': client.app.name, 'via_app_device': client.device.name}
 
 
 # Activity Log - Function creates normalized audit entries for user actions.

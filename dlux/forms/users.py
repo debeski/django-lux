@@ -582,6 +582,8 @@ class CustomUserChangeForm(OwnEmailNeedsPasswordMixin, UserChangeForm):
         self.fields["username"].help_text = s.get('help_username', "Username must be unique. 150 characters or fewer. Letters, digits and @/./+/-/_ only.")
         self.fields["email"].help_text = s.get('help_email', "Enter a valid email address (optional).")
         self.fields["is_active"].help_text = s.get('help_is_active', "Designates whether this user should be treated as active.")
+        if user_instance and user_instance.pk and (devices := user_instance.dlux_linked_devices.count()):
+            self.fields["is_active"].help_text += ' ' + s.get('help_is_active_devices').format(count=devices)
         self.fields["phone"].help_text = s.get('help_phone', "Enter a valid phone number (optional).")
         self.fields["scope"].help_text = ""
 

@@ -8,7 +8,7 @@
     <div class="alert alert-secondary small" role="status" data-autoclose="false">{{ DLUX_STRINGS.links_no_agent }}</div>
     {% endif %}
     {% if part == 'apps' %}{% include "dlux/links/_apps.html" %}
-    {% elif part == 'signins' %}{% include "dlux/links/_sign_ins.html" %}
+    {% elif part == 'devices' %}{% include "dlux/links/_devices.html" %}
     {% else %}{% include "dlux/links/_panel.html" %}{% endif %}
 </div>
 <script src="{% dlux_static 'dlux/links/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>

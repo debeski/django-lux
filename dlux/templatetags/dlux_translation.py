@@ -122,7 +122,7 @@ def _changes_to_show(details):
     """The details without what a download's own line shows: of those only the app it came through."""
     if 'filename' not in details:
         return details.items()
-    return [(name, details[name]) for name in ('via_app', 'via_app_sign_in') if name in details]
+    return [(name, details[name]) for name in ('via_app', 'via_app_device') if name in details]
 
 
 def _format_detail_label(field_name):

@@ -1,227 +1,263 @@
-# App Sign-in
+# Linked Apps And Devices
 
-A program other than the browser, such as a phone app or a desktop helper, can work
-with the site as one of its users. It never sees the password: it opens the site in
-the browser, the person signs in there as always (two-factor, Google and Apple
-included) and allows the app, and the app gets a token of its own.
+An app on a phone or a computer can work with the site as one of its users. It never
+sees the password: the person signs in on the site's own page and allows the app, or
+scans a code with it. Two things belong to that, and they are kept apart:
 
-## What an app may do
+- **Linked apps** are the administrator's. A superuser links an app to the site, once,
+  without a code change, and says what it may do.
+- **Linked devices** are the person's. Each phone or computer on which somebody is
+  signed in to a linked app is a row on their own profile, beside their browsers.
 
-- **Never more than the person.** Permissions, scope, row filters and the account's
-  own state are checked on every request, as for a page.
-- **Never more than the app was given.** Each app has a list of permissions. A
-  permission counts only when both the person and the app have it. An app starts with
-  none.
-- **What the list says now.** A permission added to an app later works for the sign-ins
-  it already has, at once, and so does one the person is given later, if the app's list
-  has it. Everybody signed in to the app is told, in the site and by email, what was
-  added to its list. A permission taken away stops at the next request.
-- **Never as a superuser.** For an app, a superuser is an ordinary user with the
-  permissions on the app's list, bound to the person's own scope. With
-  `dlux.manage_scopes` on the list the app reads users of every scope and, of scoped
-  records, those without a scope.
+This page is for administrators and for projects that open views to apps. Whoever
+builds the app needs the [App Guide](client-app-guide.md).
+
+## What An App May Do
+
+- **Never more than the person.** Permissions, scope, row filters and the account's own
+  state are checked on every request, as for a page.
+- **Never more than the app was given.** The project declares
+  [abilities](#abilities), such as "See the papers", and the administrator ticks the ones
+  the app gets. An app starts with none: it sees the account name and the notifications.
+- **What Links says now.** An ability ticked later works on linked devices at once, and
+  their people are told, in the site and by email. One taken away stops at the next
+  request.
+- **Never as a superuser.** For an app, a superuser is an ordinary person who has the
+  permissions of the app's abilities, bound to their own scope. The approval page says so.
 - **Only on views marked for apps.** Pages, the admin panel, System Settings, password
-  and two-factor changes and the list of app sign-ins refuse a token with `403`.
-- **Read, or read and write.** The person's approval names one of the two. A read-only
-  sign-in may send only `GET`, `HEAD` and `OPTIONS`, unless a view says otherwise.
+  and two-factor changes and the lists of devices refuse an app with `403`.
 
-A user on the staff tier stays staff for an app: a view that asks only for
-`is_staff` is open to it when marked. Ask for a permission instead.
+A user on the staff tier stays staff for an app: a view that asks only for `is_staff` is
+open to it when marked. Ask for a permission instead.
 
-## Registering an app
+## Linking An App
 
-A superuser registers it in **Admin panel → Links → Apps → Add app**. The app's
-developer gives you the return address and needs the client ID the list shows.
+The usual way starts in the app:
+
+1. Open the app, enter the site's address and sign in as a superuser.
+2. The site says that the app is not linked yet. Press **Link this app**.
+3. **Links** opens with the app's ID filled in and a mark on every ability the app asks
+   for. Nothing is ticked: tick what it should have, give it a name and press **Link**.
+4. Go back to the app and sign in again.
+
+Anybody else reads that the administrator has to link the app first. The filled-in form
+is kept for ten minutes. An app can also be linked by hand in **Admin panel → Links →
+Linked apps → Link an app**.
 
 | Field | Meaning |
 | --- | --- |
-| Name | Shown to the person on the approval page |
-| Return addresses | Where the approval may return to, one per line, compared exactly |
-| Access | Read, or read and write: the most the app may ask for |
-| A sign-in lasts | How many days, 90 by default |
-| People can sign in to this app | Switching it off ends all its sign-ins |
-| What the app may do | The permissions the app may use, none by default |
+| App ID | The app's own name, a reversed domain name such as `com.example.cloud`. Its developer gives it to you. It cannot be changed while a device is linked |
+| Name | People see it when they allow the app and in their list of devices |
+| What the app may do | The abilities the project declares. A mark shows the ones that change data |
+| Days without use | After that the person signs in again, 90 by default and 365 at most. Everybody signs in again once a year |
+| People can use this app | Switching it off pauses the app. Devices keep everything and go on when it is switched on again |
 
-The client ID is made by DjangoLux. It is public, not a secret, and never changes.
-A permission a user cannot be given (`auth.view_user` for example) is not offered; one
-that code gave the app stays on it.
+Linking an app, giving it another ability and changing its ID ask for the current
+password every time. Taking an ability away, renaming and switching off do not.
 
-A return address is one of:
+**Unlink** signs out every device of the app, and what the app stored on them is erased,
+work not sent yet included. Use the switch to pause an app.
 
-- `https://…`;
-- the app's own scheme, a reversed domain name (`com.example.field:/signin`);
-- `http://127.0.0.1/…` or `http://[::1]/…` for a program on the same computer. Its
-  port may differ each time; the rest may not.
+The site cannot check that an app is what it says it is: an app ID is a public name, not
+a secret. Link an app only when you have just opened it yourself.
 
-Everything else is refused: other `http` addresses, `localhost`, one-word schemes, a
-fragment, a user name in the address.
+## Linked Devices
 
-There is no client secret, since an app on somebody's phone cannot keep one. PKCE
-takes its place.
+A person's profile lists them under **Signed-in devices → Linked devices**, with the
+app, its version, the device, since when it is linked and when it was last used. The
+person can give a device another name and sign it out.
 
-A project that ships its own app can register it in code instead:
+An administrator reaches the same rows in two places:
+
+- **Links → Linked apps → Linked devices** of an app, with **Sign out everyone**;
+- the person's record under **Users**. A superuser can sign out a device there, and so
+  can whoever has `auth.change_user` and may manage that account, so that a manager can
+  act when a phone is lost.
+
+Signing out a device ends its token at once. The app erases what it stored as soon as
+the device is online. A browser on the same phone may still be signed in: it is in the
+list of browsers.
+
+One person can have 20 devices in one app; after that the one used longest ago goes.
+
+### Linking A Device By QR Code
+
+**Link a device** on the profile shows a QR code. The person scans it with the app,
+reads a number in the app and types it on the page where the code is. No address and no
+password are typed on the phone.
+
+- The button is there when a linked app is switched on, and always for a superuser.
+- The code works once, for two minutes. It asks who is there like the
+  [approval page](#the-approval-page).
+- Only the app shows the number. If somebody else scanned the code, the person's own app
+  has no number, and the page says to press **Not mine**.
+- The page needs https, except with `DEBUG`.
+- The phone's own camera cannot link anything: it opens a page that says to scan from
+  inside the app.
+
+This way opens no browser session on the phone. It suits a site that allows one browser
+session per person, although the approval page does not end the one at the desk either.
+
+### The Approval Page
+
+It names the app, the account and everything the app can do for this person now, and
+every sign-in asks again. An open browser session is not enough: unless they signed in to
+it within the last ten minutes, the person types their password, and a two-factor code if
+they use one. A sign-in in a trusted browser, which skips that code, does not count, and a
+password [typed lately](security-dsrp-1.md#when-the-current-password-is-asked-for) leaves
+only the code to ask for. An account without a password confirms with an emailed code or
+at Google or Apple first.
+
+**Use another account** ends the browser session and comes back to the same question. A
+browser session that was begun only to allow an app ends with the answer, and does not
+count for **Prevent multiple active sessions**. If the person opens another page with it
+first, it is an ordinary one.
+
+Each new sign-in is told to the person in the site and by email.
+
+## When A Sign-in Ends
+
+An app is told which of two things happened, because it acts on them:
+
+| What happens | On the device |
+| --- | --- |
+| Signed out by the person or an administrator, everyone signed out, the app unlinked, the account switched off or deleted | The app **erases** its copy, work not sent yet included |
+| A new password, however it was changed, or password sign-in turned off; the account becomes staff or a superuser; too long without use; one year over; any restore of a backup | The app **locks** its copy and keeps unsent work until the person signs in again |
+| The app is switched off | Nothing: it goes on when it is switched on again |
+
+The device list says **Must sign in again** or **App switched off for now**.
+
+Switching an account off signs its devices out for good, since this is mostly somebody
+who has left. The user form says so beside the switch.
+
+These do not end it:
+
+- **Signing out of the browser**, or ending browser sessions on the profile.
+- **Prevent multiple active sessions.** That setting is about browser sessions.
+
+A release before 1.20 knows no linked devices. A password changed while the site was
+rolled back to one still ends them after the next update. A new role given in that time
+does not: sign out the devices of those people yourself.
+
+What a backup holds of them is in
+[Data Backups](backups.md#linked-devices).
+
+Linking, a change to an app's abilities, approvals and sign-outs are in the audit log.
+
+## Abilities
+
+The administrator never sees permission names to choose from. The project says once, in
+words, what an app can be given. Each Django app of the project may have a file
+`app_abilities.py`:
 
 ```python
-from django.contrib.auth.models import Permission
-from dlux.models import ClientApp
+from dlux.client_api import Ability
 
-app = ClientApp(name="Field app", redirect_uris=["com.example.field:/signin"], access="write")
-app.full_clean()
-app.save()
-app.permissions.set(Permission.objects.filter(codename="view_invoice"))
+ABILITIES = [
+    Ability("stock_read", permissions=["shop.view_product"]),
+    Ability("stock_count", permissions=["shop.add_count", "shop.change_count"], writes=True),
+    Ability("own_book", permissions=[]),
+]
 ```
 
-## Seeing and ending sign-ins
+- The full name has the Django app in front: `shop.stock_read`. **A released name never
+  changes**: linked apps have it stored.
+- `permissions` is always written. `[]` is for something every account may do.
+- `writes=True` says that it changes data.
+- The text is `ability_shop_stock_read` in the app's
+  [`translations.py`](translation-guide.md), in every language of the site. Write a
+  phrase with a verb, "See your files": people read it when they allow the app.
+- An ability that a later release does not declare any more gives nothing. It stays on the
+  app, in case it comes back, until the administrator unticks it.
 
-- **A superuser** sees every app sign-in in **Links → App sign-ins**: the person, the
-  app and its device name, read or write, since when, last use and end date. Choose a
-  person's name, or the number beside an app, to see only theirs, and end one or all of
-  them.
-- **Everybody** sees their own under **App sign-ins** on the profile and can end them.
-  The card shows only when there is one.
+`manage.py check` reports a file that cannot be read (`dlux.E301`), a view that names an
+unknown ability (`dlux.E302`) and an ability without a text (`dlux.W303`).
 
-An ended sign-in stops at the app's next request. Tokens are never shown, and none is
-issued by hand: each one comes from its person's approval.
-
-## Signing in
-
-The flow is the OAuth 2.0 authorization code grant with PKCE, so ordinary client
-libraries work.
-
-1. The app makes a random `code_verifier` (43 to 128 characters) and opens this in
-   the system browser, never in a web view of its own:
-
-   ```text
-   /accounts/apps/authorize/?response_type=code&client_id=…&redirect_uri=…
-       &code_challenge=…&code_challenge_method=S256&state=…&scope=read
-   ```
-
-   `code_challenge` is the base64url SHA-256 of the verifier; only `S256` is
-   accepted. `scope` is `read` (the default) or `write`.
-2. The person signs in if needed and sees the app's name, what it may do and how long
-   for. The page asks every time. An open browser session is not enough: unless they
-   signed in to it within the last ten minutes, they type their password, and a
-   two-factor code if they use one. A sign-in in a trusted browser, which skips that
-   code, does not count, and a password
-   [typed lately](security-dsrp-1.md#when-the-current-password-is-asked-for)
-   leaves only the code to ask for. An account without a password confirms with an
-   emailed code or at Google or Apple first.
-3. The page returns to the app's address with `code` and `state`, or with `error`
-   (`access_denied`, `invalid_request`, `invalid_scope`, `unsupported_response_type`).
-   An unknown app or return address ends on an error page and never leads back.
-   `state` comes back as it was sent. Keep the whole address the app opens under 2048
-   characters: a longer one is lost while the person signs in.
-4. Within five minutes the app sends a form post to `/accounts/apps/token/`:
-   `grant_type=authorization_code`, `code`, `client_id`, the same `redirect_uri`,
-   `code_verifier` and, if it likes, a `device_name` to tell sign-ins apart. The
-   answer has `access_token`, `token_type`, `expires_in` and `scope`.
-5. It sends `Authorization: Bearer <token>` with each request and no cookies.
-6. To sign out it posts `token` to `/accounts/apps/revoke/`. The answer is always
-   `{}`.
-
-A code works once, right or wrong. If it arrives a second time, the sign-in it bought
-ends, since somebody else has the code too.
-
-There is no refresh token: when a sign-in ends, the app asks again.
-
-## Marking a view
+## Marking A View
 
 ```python
 from dlux.client_api import client_api
 
 
-@client_api
-@login_required
-@permission_required("billing.view_invoice", raise_exception=True)
-def invoices(request):
-    return JsonResponse({"invoices": [...]})
+@client_api(needs="shop.stock_read")
+def products(request):
+    return JsonResponse({"products": [...]})
+
+
+@client_api(needs=("shop.stock_read", "shop.stock_count"))
+def counts(request): ...
+
+
+@client_api(needs=client_api.SIGNED_IN)
+def opening_hours(request): ...
 ```
 
+**The mark is the check**, for apps and for browsers alike: somebody is signed in who has
+every permission of the ability, and an app must have been given it as well. A view needs
+no `login_required` or `permission_required` beside it. Rows are still the view's
+business: scope and row filters work as on a page.
+
+- A `GET`, `HEAD` or `OPTIONS` takes the abilities that only read, or the writing ones if
+  the view names no other. Any other method takes those that write. A view marked with a
+  reading ability alone refuses a `POST`; `reads=True` lets a search use one.
+- `SIGNED_IN` is for every linked app and every account.
+- `client_api.may(request, "shop.stock_count")` answers inside a view, for a browser and
+  an app, when one address holds several things.
 - `client_api` goes on top, so that it marks the view the route calls. It also takes a
   class-based view, and leaves that class's subclasses closed: each is marked by itself.
-- In a URL list, `client_api(view)` opens that route only; the view stays closed where
-  another route calls it without the mark.
-- By default a `GET` needs read access and other methods write access.
-  `@client_api(access="read")` lets a read-only app post too, for a search for
-  example; `access="write"` always asks for write access.
-- The mark opens the view to apps and nothing more. Keep the permission checks.
-- `request.user` is the person, limited as described above. Saving that object is
-  refused, because it carries less than the account has; change other rows as usual.
-  Do not load the user again by its key (`User.objects.get(pk=request.user.pk)`): that
-  one is not limited. A copy, or one out of a cache, stays limited.
-- `request.dlux_client` is the sign-in (`.app`, `.token`); it is missing for a browser.
+  In a URL list, `client_api(view, needs=…)` opens that route only.
+- `request.user` is the person, limited to the permissions of the app's abilities. Saving
+  that object is refused, because it carries less than the account has; change other rows
+  as usual. Do not load the user again by its key (`User.objects.get(pk=request.user.pk)`):
+  that one is not limited.
+- `request.dlux_client` is the sign-in (`.app`, `.device`); it is missing for a browser.
 - `request.session` is empty and is never stored.
 
-These DjangoLux routes are marked:
+**Answer with JSON or a file.** A redirect or a page would look like a success to an app,
+so it gets `500 not_an_app_answer` instead and the log names the address. A stored HTML
+file is an answer when it is sent as a file, with `Content-Disposition` or
+`X-Accel-Redirect`.
 
-| Route | Access |
+These DjangoLux routes are open to every linked app:
+
+| Route | Does |
 | --- | --- |
-| `/sys/api/account/` | read |
-| `/sys/api/last-entry/…`, `/sys/api/details/…` | read |
-| `/sys/api/notifications/` | read |
-| `/sys/api/notifications/…/read/`, `read-all/` | write |
-
-`/sys/api/account/` tells the app who is signed in: `username`, `full_name`,
-`permissions`, `access` and `expires_at`.
+| `/sys/api/account/` | Who is signed in, on which device, and what works for them now |
+| `/sys/api/device/` | The app reports its version after an update |
+| `/sys/api/notifications/`, `…/read/`, `read-all/` | Reads notifications and marks them as read |
 
 The notification routes give an app less than the person sees:
 
 - A notification about a record comes only while the app can read that record: the
   permission, the scope and the project's row filters count, and one about a deleted
-  record stays on the site. It carries no `metadata.details`, the old and new values of
-  a change.
+  record stays on the site. It carries no `metadata.details`, the old and new values of a
+  change.
 - An app cannot dismiss or clear notifications, and it cannot mark a security notice as
   read (`403`): that one waits for the person, on the site.
 
-## Refusals
+### Rows That Belong To A Device
 
-An app always gets JSON, `{"error": …, "error_description": …}`, never a page or a
-redirect to the sign-in form. The description is in the person's language where the
-person is known.
+A project may point at `dlux.LinkedDevice` from rows that mean nothing without the
+device, such as a push address or a sync position:
 
-| Status | `error` | Reason |
-| --- | --- | --- |
-| `400` | `invalid_request` | The request also has a browser's session cookie |
-| `400` | `invalid_grant` and other OAuth codes | The code could not be exchanged |
-| `401` | `invalid_token` | Unknown, ended or expired token: sign in again |
-| `403` | `forbidden` | The route is not for apps, or a permission is missing |
-| `403` | `insufficient_scope` | A read-only sign-in tried to write |
-| `403` | `password_change_required` | The person must change the password on the site first |
-| `429` | `slow_down` | Too many wrong tries; see `Retry-After` |
-| `503` | `temporarily_unavailable` | The site is not set up yet |
+```python
+class PushAddress(models.Model):
+    device = models.ForeignKey("dlux.LinkedDevice", on_delete=models.CASCADE)
+    address = models.CharField(max_length=500)
+```
 
-An `Authorization` header with any other token is left to the project's own code:
-DjangoLux acts only on tokens that start with `dluxt_`.
-
-## When a sign-in ends
-
-- the app signs out, or its days are over;
-- the person or a superuser ends it;
-- the person's password changes, however it was changed, or is turned off. A sign-in
-  carries a digest of the stored password hash, so one written by SQL counts too;
-- the person becomes staff or a superuser;
-- the person's account is switched off or deleted;
-- the app is switched off or deleted;
-- a full backup is restored: like browser sessions, app sign-ins are not in backups;
-- the same person signs in to the same app a twenty-first time: the oldest one goes.
-
-These do not end it:
-
-- **Signing out of the browser**, or ending browser sessions on the profile.
-- **Prevent multiple active sessions.** That setting is about browser sessions. A person
-  who signs in somewhere else stays signed in to their apps.
-
-A release before 1.20 knows no app sign-ins. A password changed while the site was rolled
-back to one still ends them after the next update. A new role given in that time does not:
-end the app sign-ins of those people yourself (**Links → App sign-ins**).
-
-Each new sign-in is told to the person in the site and by email. Approvals, sign-outs
-and changes to an app's permissions are in the audit log.
+- The key is required and `CASCADE`, so that the row goes with the device. A system check
+  (`dlux.E304`) refuses every other kind, also on rows that hang on such a row.
+- **A sale or a count keeps the device's name as text.** `CASCADE` would delete it when
+  the device is signed out.
+- Before anything is sent to a device, ask `LinkedDevice.objects.signed_in()` for the
+  devices whose sign-in works at this moment. A device that must sign in again keeps its
+  row, and nothing may be sent to it.
+- There is no signal for the end of a sign-in: a row that is gone has ended.
 
 ## Limits
 
-A web page on another domain cannot use this: the generated proxy refuses its calls,
-and DjangoLux sends no cross-origin headers.
+A web page on another domain cannot use this: the generated proxy refuses its calls, and
+DjangoLux sends no cross-origin headers.
 
-The security rules behind the flow are in
-[DSRP-1](security-dsrp-1.md#app-sign-in-boundary).
+The security rules behind the flow are in [DSRP-1](security-dsrp-1.md#app-sign-in-boundary).

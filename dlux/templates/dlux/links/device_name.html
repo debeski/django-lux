@@ -1,0 +1,9 @@
+{# A person gives one of their linked devices another name. #}
+<form method="post" action="{{ action }}" class="dlux-form" novalidate data-dlux-device-name>
+    {% csrf_token %}
+    {% include "dlux/links/_field.html" with field=form.name %}
+    <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
+        <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">{{ DLUX_STRINGS.cancel }}</button>
+        <button type="submit" class="btn btn-primary rounded-pill">{{ DLUX_STRINGS.save }}</button>
+    </div>
+</form>

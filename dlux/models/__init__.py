@@ -92,7 +92,8 @@ from .users import (  # noqa: F401
 from .client_apps import (  # noqa: F401
     ClientApp,
     ClientGrant,
-    ClientToken,
+    LinkedDevice,
+    SignedOutToken,
 )
 from .backup import (  # noqa: F401
     ReportBackup,
@@ -124,7 +125,8 @@ __all__ = [
     'ActivityLog',
     'ClientApp',
     'ClientGrant',
-    'ClientToken',
+    'LinkedDevice',
+    'SignedOutToken',
     'DluxControlLinkRequest',
     'DluxJob',
     'DluxImageUpdate',

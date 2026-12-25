@@ -1,5 +1,5 @@
-// The Links window, opened from the admin rail: register an app, change it, see and
-// end its sign-ins, and the card on the profile. English and Arabic, computer and phone.
+// The Links window, opened from the admin rail: link an app, change it, see and sign
+// out its devices, and the rows on the profile. English and Arabic, computer and phone.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +9,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { CREDENTIALS } from './routes.mjs';
 
 const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
 const BODY = '#universalDynamicModalBody', FOOTER = '#universalDynamicModalFooter', TITLE = '#dynamicModalTitleText';
-const BACK = 'http://127.0.0.1/back';
+const APP = 'com.example.phone', BACK = `${APP}:/signin`;
 // Composer's agent shows that it runs by this file.
 const RUNTIME = mkdtempSync(path.join(tmpdir(), 'dlux-links-'));
 const AGENT = path.join(RUNTIME, 'state', 'agent', 'agent-status.json');
@@ -44,58 +45,74 @@ async function openLinks(page) {
   await page.waitForSelector(`${BODY} [data-dlux-links]`);
 }
 
-// A sign-in, made the way an app makes one.
-async function signInAnApp(page, device) {
+// A device linked the way an app does it. The approval runs in a browser session of its
+// own, which ends with it.
+async function linkADevice(name) {
   const verifier = randomBytes(40).toString('hex');
   const query = new URLSearchParams({
-    response_type: 'code', client_id: 'e2e-phone-app', redirect_uri: BACK, state: 's', scope: 'write',
+    response_type: 'code', client_id: APP, redirect_uri: BACK, state: 's',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
   });
+  const { ctx, page } = await loggedInPage(browser);
+  await page.waitForSelector('meta[name="csrf-token"]', { state: 'attached' });
   const code = await page.evaluate(async (url) => {
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
-    const listed = /name="listed" value="([^"]*)"/.exec(await (await fetch(url)).text())[1];
+    const asked = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/html');
+    const listed = asked.querySelector('[name="listed"]').value;
     const answer = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: new URLSearchParams({ decision: 'allow', listed }) });
     return /[?&]code=([^&"]+)/.exec(await answer.text())[1];
   }, `/accounts/apps/authorize/?${query}`);
+  await ctx.close();
   const answer = await fetch(`${BASE}/accounts/apps/token/`, { method: 'POST', body: new URLSearchParams({
-    grant_type: 'authorization_code', code, client_id: 'e2e-phone-app', redirect_uri: BACK, code_verifier: verifier, device_name: device,
+    grant_type: 'authorization_code', code, client_id: APP, redirect_uri: BACK, code_verifier: verifier,
+    device_name: name, device_model: 'Pixel 12 Pro', device_system: 'Android 18', app_version: '1.4.0',
   }) });
   assert.equal(answer.status, 200);
   const { access_token: token } = await answer.json();
   return () => fetch(`${BASE}/sys/api/account/`, { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.status);
 }
 
-test('register an app, correct a refused address, change it and delete it', async () => {
+async function typePassword(page) {
+  await page.waitForSelector('[data-dlux-confirm-modal].show');
+  await page.fill('[data-dlux-confirm-password]', CREDENTIALS.password);
+  await page.click('[data-dlux-confirm-submit]');
+}
+
+test('link an app, correct a refused ID, change it and unlink it', async () => {
   const { ctx, page, errors } = await open();
   try {
     await openLinks(page);
     assert.equal(await page.innerText(TITLE), 'Links');
     await page.click(`${FOOTER} button`);
     await page.waitForSelector('[data-dlux-client-app-form]');
-    assert.equal(await page.innerText(TITLE), 'Add app');
+    assert.equal(await page.innerText(TITLE), 'Link an app');
     await page.fill('[name="name"]', 'Field app');
-    await page.fill('[name="redirect_uris"]', 'myapp:/back');
+    await page.fill('[name="app_id"]', 'field');
     await page.click(`${FOOTER} [type="submit"]`);
     await page.waitForSelector(`${BODY} .invalid-feedback`);
-    assert.match(await page.innerText(`${BODY} .invalid-feedback`), /com\.example\.app/);
+    assert.match(await page.innerText(`${BODY} .invalid-feedback`), /com\.example\.cloud/);
     assert.equal(await page.inputValue('[name="name"]'), 'Field app');
-    await page.fill('[name="redirect_uris"]', 'com.example.field:/signin');
-    await page.click('.permissions-card-header .toggle-icon');
-    await page.click('.permission-checkbox >> nth=0');
+    await page.fill('[name="app_id"]', 'com.example.field');
+    await page.check('[name="abilities"][value="document_files_app.papers_read"]');
     await page.click(`${FOOTER} [type="submit"]`);
+    await typePassword(page);
     const row = page.locator('[data-dlux-link-app]', { hasText: 'Field app' });
     await row.waitFor();
     assert.equal(await page.innerText(TITLE), 'Links');
-    assert.match(await row.innerText(), /Permissions: 1/);
-    // Copying the client ID.
-    await row.locator('[data-dlux-copy]').click();
-    await row.locator('.bi-check-lg').waitFor();
-    // Edit, back out with Cancel, edit again, delete.
+    assert.match(await row.innerText(), /com\.example\.field/);
+    // Edit, back out with Cancel, edit again: fewer abilities asks nothing.
     await row.locator('[data-dynamic-modal]').click();
     await page.waitForSelector('[data-dlux-client-app-form]');
     await page.click(`${FOOTER} .dynamic-back-btn`);
     await row.waitFor();
     assert.equal(await page.innerText(TITLE), 'Links');
+    await row.locator('[data-dynamic-modal]').click();
+    await page.waitForSelector('[data-dlux-client-app-form]');
+    await page.uncheck('[name="abilities"][value="document_files_app.papers_read"]');
+    await page.click(`${FOOTER} [type="submit"]`);
+    await row.waitFor();
+    assert.equal(await page.locator('[data-dlux-confirm-modal].show').count(), 0);
+    // Unlink, first called off.
     await row.locator('[data-dynamic-modal]').click();
     await page.waitForSelector('[data-dlux-client-app-form]');
     await page.click(`${FOOTER} .btn-outline-danger`);
@@ -107,42 +124,54 @@ test('register an app, correct a refused address, change it and delete it', asyn
     await page.click(`${FOOTER} [type="submit"]`);
     await page.waitForSelector('[data-dlux-link-app]');
     assert.equal(await row.count(), 0);
-    // The browser reports the refused address itself; nothing else may go wrong.
-    assert.deepEqual(errors.filter((error) => !/status of 400/.test(error)), []);
-    assert.equal(errors.length, 1);
+    // The browser reports the refused answers itself; nothing else may go wrong.
+    assert.deepEqual(errors.filter((error) => !/status of 40[03]/.test(error)), []);
   } finally { await ctx.close(); }
 });
 
-test('sign-ins are listed, filtered and ended, by an administrator and by their owner', async () => {
+test('devices are listed, renamed and signed out, by an administrator and by their owner', async () => {
+  const works = [await linkADevice('Pixel 12'), await linkADevice('Tablet'), await linkADevice('Old phone')];
+  const states = async () => Promise.all(works.map((status) => status()));
+  assert.deepEqual(await states(), [200, 200, 200]);
   const { ctx, page, errors } = await open();
   try {
-    const works = [await signInAnApp(page, 'Pixel 12'), await signInAnApp(page, 'Tablet'), await signInAnApp(page, 'Old phone')];
-    assert.deepEqual(await Promise.all(works.map((status) => status())), [200, 200, 200]);
     await openLinks(page);
     await page.click('[data-dlux-link-app] a[data-dlux-modal-nav]');
-    await page.waitForSelector('[data-dlux-link-sign-in]');
-    assert.equal(await page.locator('[data-dlux-link-sign-in]').count(), 3);
-    await page.locator('[data-dlux-link-sign-in]', { hasText: 'Tablet' }).locator('button').click();
+    const rows = page.locator(`${BODY} [data-dlux-linked-device]`);
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 3);
+    await rows.filter({ hasText: 'Tablet' }).locator('button').click();
     await page.waitForSelector('[data-dlux-links-confirm]');
     await page.click(`${FOOTER} [type="submit"]`);
-    await page.waitForSelector('[data-dlux-link-sign-in]');
-    assert.equal(await page.locator('[data-dlux-link-sign-in]').count(), 2);
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 2);
     assert.ok(await page.isVisible('.dlux-link-filter'));
     assert.equal(await page.innerText(TITLE), 'Links');
-    assert.deepEqual(await Promise.all(works.map((status) => status())), [200, 401, 200]);
+    assert.deepEqual(await states(), [200, 401, 200]);
 
     await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
-    const mine = page.locator('[data-dlux-app-sign-ins] .profile-session-row');
+    const mine = page.locator('[data-dlux-linked-devices] [data-dlux-linked-device]');
     assert.equal(await mine.count(), 2);
-    await mine.filter({ hasText: 'Pixel 12' }).locator('button').click();
+    const pixel = mine.filter({ hasText: 'Pixel 12' }).filter({ hasNotText: 'Old phone' });
+    await pixel.locator('[data-dynamic-modal*="name"]').click();
+    await page.waitForSelector('[data-dlux-device-name]');
+    await page.fill('[data-dlux-device-name] [name="name"]', 'Work phone');
+    await Promise.all([page.waitForEvent('load'), page.click(`${FOOTER} [type="submit"]`)]);
+    const renamed = mine.filter({ hasText: 'Work phone' });
+    await renamed.waitFor();
+    await renamed.locator('[data-dynamic-modal*="sign-out"]').click();
     await page.waitForSelector('[data-dlux-links-confirm]');
     await Promise.all([page.waitForEvent('load'), page.click(`${FOOTER} [type="submit"]`)]);
-    await page.waitForSelector('[data-dlux-app-sign-ins]');
+    await page.waitForSelector('[data-dlux-linked-devices]');
     assert.equal(await mine.count(), 1);
-    assert.deepEqual(await Promise.all(works.map((status) => status())), [401, 401, 200]);
+    assert.deepEqual(await states(), [401, 401, 200]);
 
-    // The rest at once.
+    // The rest at once. The ID stays as it is while a device uses it.
     await openLinks(page);
+    await page.click('[data-dlux-link-app] [data-dynamic-modal]');
+    await page.waitForSelector('[data-dlux-client-app-form]');
+    assert.ok(!(await page.isEditable('[name="app_id"]')));
+    await page.click(`${FOOTER} .dynamic-back-btn`);
     await page.click('[data-dlux-link-app] a[data-dlux-modal-nav]');
     await page.click('.dlux-link-filter button');
     await page.waitForSelector('[data-dlux-links-confirm]');
@@ -207,7 +236,7 @@ for (const [lang, width] of [['en', 1280], ['ar', 1280], ['ar', 390], ['en', 390
   test(`the window fits (${lang}, ${width}px)`, async () => {
     const { ctx, page, errors } = await open({ lang, width });
     try {
-      const works = await signInAnApp(page, 'Pixel 12');
+      const works = await linkADevice('Pixel 12');
       await openLinks(page);
       assert.equal(await page.getAttribute('html', 'dir'), lang === 'ar' ? 'rtl' : 'ltr');
       const fits = async (what) => {
@@ -216,20 +245,20 @@ for (const [lang, width] of [['en', 1280], ['ar', 1280], ['ar', 390], ['en', 390
           return body.scrollWidth - body.clientWidth;
         }, BODY);
         assert.ok(over <= 1, `${what} is ${over}px too wide`);
-        if (lang === 'ar') assert.ok(!/Permissions|Read|Client ID|Sign|Return|Last/.test(await page.innerText(BODY)), what);
+        if (lang === 'ar') assert.ok(!/Permissions|Read |See |Devices|Sign|Return|Last/.test(await page.innerText(BODY)), what);
         await page.waitForTimeout(350);
         await page.screenshot({ path: `${SHOTS}links-${what}-${lang}-${width}.png` });
       };
       await fits('apps');
       await page.click('[data-dlux-link-app] a[data-dlux-modal-nav]');
-      await page.waitForSelector('[data-dlux-link-sign-in]');
-      await fits('signins');
+      await page.waitForSelector('[data-dlux-linked-device]');
+      await fits('devices');
       await page.goto(`${BASE}/sys/options/#dlux-links`);
       await page.click('[data-dlux-link-app] [data-dynamic-modal]');
       await page.waitForSelector('[data-dlux-client-app-form]');
       await fits('form');
       await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
-      await page.locator('[data-dlux-app-sign-ins]').scrollIntoViewIfNeeded();
+      await page.locator('[data-dlux-linked-devices]').scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SHOTS}links-profile-${lang}-${width}.png` });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the profile fits');
       assert.equal(await works(), 200);

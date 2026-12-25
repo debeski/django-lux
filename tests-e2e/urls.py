@@ -62,6 +62,18 @@ if os.environ.get('DLUX_E2E_EMAIL_2FA'):
     twofa.queue_dlux_mail = lambda *args, **kwargs: True
     twofa._generate_email_otp_code = lambda: '123456'
 
+if os.environ.get('DLUX_E2E_LINK_CODE'):
+    # What the last QR code holds: these tests have no camera.
+    from dlux.views import client_apps
+
+    real_picture, last_code = client_apps.qr_picture, []
+
+    def picture(text):
+        last_code[:] = [text]
+        return real_picture(text)
+
+    client_apps.qr_picture = picture
+
 if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
     # One of each kind the menu builders tell apart; `urlpatterns` gets them below.
     from django.http import HttpResponse, JsonResponse
@@ -136,6 +148,21 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
 
     identity_check.can_email_code = lambda user: True
     sample_routes.append(path('e2e/old-session/', old_session))
+
+    def one_session(request):
+        from dlux.models import SystemSettings
+
+        settings_row = SystemSettings.load()
+        settings_row.prevent_multiple_active_sessions = 'on' in request.GET
+        settings_row.save()
+        return HttpResponse('')
+
+    sample_routes.append(path('e2e/one-session/', one_session))
+
+if os.environ.get('DLUX_E2E_LINK_CODE'):
+    from django.http import JsonResponse
+
+    sample_routes.append(path('e2e/link-code/', lambda request: JsonResponse({'text': ''.join(last_code)})))
 
 if os.environ.get('DLUX_E2E_MODAL_SAVES'):
     # A project's list page with modal forms: the scopes, with something beside

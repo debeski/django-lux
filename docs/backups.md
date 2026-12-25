@@ -26,6 +26,8 @@ These are never included:
 - backup bookkeeping: `dlux.systembackup`, `dlux.systemrestore` and
   `dlux.reportbackup`;
 - updater state and runs: `dlux.dluxupdatestate` and `dlux.dluxupdaterun`;
+- one-time codes of apps and the list of signed-out devices: `dlux.clientgrant` and
+  `dlux.signedouttoken`;
 - the notifications that report backup progress;
 - any model listed in [`exclude_models`](#policy-backup_config).
 
@@ -55,11 +57,27 @@ listed in `dlux.backup.SYSTEM_DATA_MODELS`:
 - managed font families and variants, and ScanLink releases;
 - notifications, their states, rules and watches;
 - profiles, trusted devices, known devices and presence sessions;
+- [linked devices](#linked-devices) and every project row that belongs to one;
 - public registrations, image updates, control-link requests, Operations runs and
   the activity log.
 
 Users, groups, scopes, group access and managed assets stay in, because project rows
 reference them. A listed model that a kept model still references is kept as well.
+
+### Linked devices
+
+A full backup holds the [linked apps and devices](client-apps.md), with digests of their
+tokens and never the tokens.
+
+- **After a restore every device must sign in again.** Its app locks its copy and keeps
+  work not sent yet; nothing is erased. The app also learns that its link is a new one, so
+  it does not send old work by itself.
+- A device that was signed out after the backup was made stays signed out.
+- A device linked after the backup was made is not in the list any more. Its app is locked
+  too, but the site cannot tell it to erase its copy.
+- A portable backup leaves the devices out, and rows of the project that need one, such as
+  push addresses. Restoring it removes the devices this site has, without telling their
+  apps to erase anything.
 
 ### Consistency and speed
 

@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, Resolver404, get_script_prefix, resolve, reverse
 
-from .system.constants import DEFAULT_HOME_URL, MEDIA_ACCESS_URI
+from .system.constants import APP_METADATA_URI, DEFAULT_HOME_URL, MEDIA_ACCESS_URI
 from .fonts import clear_font_cache
 
 _thread_locals = threading.local()
@@ -455,7 +455,16 @@ class DluxMiddleware:
             pass
 
     @staticmethod
-    def _route_media_access(request):
+    def _is_routed(uri):
+        """Does the project's own URLconf answer this address?"""
+        try:
+            resolve(uri)
+        except Resolver404:
+            return False
+        return True
+
+    @classmethod
+    def _route_media_access(cls, request):
         """The generated proxy asks ``MEDIA_ACCESS_URI`` (stack schema 4), but a
         project may mount ``dlux.urls`` under a prefix (``/staff/``). Route that
         request to the mounted view, through the same checks as a direct one.
@@ -463,11 +472,8 @@ class DluxMiddleware:
         route) is left alone."""
         if request.path_info != MEDIA_ACCESS_URI:
             return
-        try:
-            resolve(MEDIA_ACCESS_URI)
+        if cls._is_routed(MEDIA_ACCESS_URI):
             return
-        except Resolver404:
-            pass
         try:
             mounted = reverse('dlux_media_access')
         except NoReverseMatch:
@@ -476,18 +482,29 @@ class DluxMiddleware:
         request.path = mounted
         request.path_info = '/' + mounted[len(prefix):] if mounted.startswith(prefix) else mounted
 
-    def _client_app_response(self, request, client_apps):
-        """A request from an app (``dlux.auth.client_apps``): JSON answers, no session,
+    @staticmethod
+    def _leave_the_approval(request):
+        """A session that began only to let an app in opens another page: "one session for each
+        person", put off until now, applies."""
+        from .auth import approval_session
+
+        if approval_session.becomes_ordinary(request):
+            from .auth.trust import enforce_single_active_session
+
+            enforce_single_active_session(request, request.user)
+
+    def _client_app_response(self, request, app_requests):
+        """A request from an app (``dlux.auth.app_requests``): JSON answers, no session,
         and none of the redirects and cookies meant for a browser."""
         try:
-            refused = client_apps.open_request(request)
+            refused = app_requests.open_request(request)
             _thread_locals.user = request.user
             _thread_locals.request = request
             clear_font_cache()
             if refused is not None:
                 return refused
             self._activate_display_language(request)
-            return client_apps.finish_response(request, self.get_response(request))
+            return app_requests.finish_response(request, self.get_response(request))
         finally:
             for name in ('user', 'request'):
                 if hasattr(_thread_locals, name):
@@ -496,10 +513,12 @@ class DluxMiddleware:
     def __call__(self, request):
         self._route_media_access(request)
 
-        from .auth import client_apps
+        from .auth import app_requests
 
-        if client_apps.concerns(request):
-            return self._client_app_response(request, client_apps)
+        if app_requests.concerns(request):
+            return self._client_app_response(request, app_requests)
+        if request.path_info == APP_METADATA_URI and not self._is_routed(APP_METADATA_URI):
+            return app_requests.metadata(request)
 
         _thread_locals.user = getattr(request, 'user', None)
         _thread_locals.request = request
@@ -538,6 +557,7 @@ class DluxMiddleware:
                 return timeout_redirect
 
             self._apply_session_cookie_policy(request)
+            self._leave_the_approval(request)
 
             setup_redirect = self._setup_redirect_response(request)
             if setup_redirect is not None:

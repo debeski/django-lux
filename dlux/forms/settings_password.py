@@ -76,8 +76,11 @@ def clean_settings_password(form, cleaned):
         form.add_error(None, own_password_message(form.password_refusal))
 
 
-def password_question(refusal, status=400):
-    """The answer that makes the page ask and send again (``dluxConfirmPassword.whenAsked``)."""
+def password_question(refusal, status=400, about='settings_password'):
+    """The answer that makes the page ask and send again (``dluxConfirmPassword.whenAsked``).
+
+    ``about`` names the texts of the question, ``<about>_title`` and ``<about>_desc``.
+    """
     strings = get_strings()
     message = own_password_message(refusal)
     return JsonResponse({
@@ -86,9 +89,9 @@ def password_question(refusal, status=400):
         'error': message,
         'message': message,
         'confirm_password': {
-            'title': strings.get('settings_password_title', 'Confirm with your password'),
+            'title': strings.get(f'{about}_title', 'Confirm with your password'),
             'description': strings.get(
-                'settings_password_desc',
+                f'{about}_desc',
                 'This changes the email settings, "Forgot password?" or a sign-in secret, so it needs your current password.'),
         },
     }, status=status)

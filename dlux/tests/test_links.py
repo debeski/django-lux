@@ -1,37 +1,40 @@
-"""The Links window: apps, their sign-ins, and the card on the profile."""
+"""The Links window, and a person's linked devices on the profile and on their record."""
+
+import time
+from datetime import timedelta
 
 from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
-from datetime import timedelta
-
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.core.cache import cache
-from django.db.models import Q
-from django.test import Client, TestCase, override_settings
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from dlux.access import register_permission_visibility_filter, unregister_permission_visibility_filter
-from dlux.auth import client_apps
-from dlux.models import ActivityLog, ClientApp, ClientGrant, ClientToken
+from dlux.auth import linked_devices, typed_password
+from dlux.models import ActivityLog, ClientApp, DluxNotification, LinkedDevice, SignedOutToken
+from dlux.tests.client_app_case import APP_ID, ClientAppCase, User
 from dlux.translations import get_strings
 
-User = get_user_model()
-RETURN = 'com.example.app:/signin'
 AJAX = {'X-Requested-With': 'XMLHttpRequest'}
+PASSWORD = 'testpass123'
 
 
-@override_settings(DLUX_CONFIG={'is_configured': True})
-class LinksCase(TestCase):
+class LinksCase(ClientAppCase):
     def setUp(self):
-        cache.clear()
-        self.admin = User.objects.create_superuser('root', 'root@example.org', 'testpass123')
-        self.user = User.objects.create_user('sara', 'sara@example.org', 'testpass123')
-        self.app = ClientApp.objects.create(name='Phone <b>', redirect_uris=[RETURN], access='write')
+        super().setUp()
+        self.admin = User.objects.create_superuser('root', 'root@example.org', PASSWORD)
+        ClientApp.objects.filter(pk=self.app.pk).update(name='Phone <b>')
+        self.app.refresh_from_db()
         self.client.force_login(self.admin)
+        # The password was typed a moment ago.
+        self.typed()
+
+    def typed(self, minutes=0, user=None):
+        session = self.client.session
+        session[typed_password.SESSION_KEY] = {'user': (user or self.admin).pk, 'at': time.time() - minutes * 60}
+        session.save()
 
     def html(self, name='manage_links', args=(), status=200, **params):
         response = self.client.get(reverse(name, args=args), params, headers=AJAX)
@@ -41,87 +44,119 @@ class LinksCase(TestCase):
     def post(self, name, args=(), data=None, query=''):
         return self.client.post(reverse(name, args=args) + query, data or {}, headers=AJAX)
 
-    def sign_in(self, user=None, app=None, **changes):
-        token, raw = client_apps.issue_token(app or self.app, user or self.user, 'write', device_name='Pixel <i>')
-        if changes:
-            ClientToken.objects.filter(pk=token.pk).update(**changes)
-        return token, raw
+    def device_of(self, user=None, **details):
+        return self.sign_in(user, **{'device_name': 'Pixel <i>', **details})
 
     def values(self, **changes):
-        return {'name': 'Field app', 'redirect_uris': f'{RETURN}\n\nhttps://app.example.org/back\n{RETURN}',
-                'access': 'read', 'token_days': '30', 'is_active': 'on', **changes}
+        return {'app_id': 'com.example.field', 'name': 'Field app', 'idle_days': '30', 'is_active': 'on',
+                'current_password': PASSWORD, **changes}
+
+    def assertAsks(self, response, about, description=None):
+        """The answer that makes the window ask for the password and send again."""
+        answer = response.json()
+        self.assertEqual((response.status_code, answer.get('confirm_password', {}).get('title')), (
+            400 if response.status_code == 400 else 403, get_strings()[f'{about}_title']), answer)
+
+    def shown(self, html):
+        return {device.pk for device in LinkedDevice.objects.all() if f'data-dlux-linked-device="{device.pk}"' in html}
 
 
 class WhoMayTests(LinksCase):
     def test_only_a_superuser(self):
-        token, raw = self.sign_in()
-        staff = User.objects.create_user('staff', password='testpass123', is_staff=True)
+        self.device_of()
+        staff = User.objects.create_user('staff', password=PASSWORD, is_staff=True)
         staff.user_permissions.set(Permission.objects.filter(content_type__app_label='dlux'))
         self.client.force_login(staff)
-        for name, args, query in (
-            ('manage_links', (), ''), ('client_app_add', (), ''), ('client_app_edit', (self.app.pk,), ''),
-            ('client_app_delete', (self.app.pk,), ''), ('end_app_sign_ins', (), f'?signin={token.pk}'),
-            ('end_app_sign_ins', (), f'?app={self.app.pk}'),
+        for name, args in (
+            ('manage_links', ()), ('client_app_add', ()), ('client_app_edit', (self.app.pk,)), ('client_app_delete', (self.app.pk,)),
+            ('client_app_sign_out', (self.app.pk,)),
         ):
-            url = reverse(name, args=args) + query
+            url = reverse(name, args=args)
             with self.subTest(url):
                 self.assertEqual(self.client.get(url, headers=AJAX).status_code, 403)
                 self.assertIn(self.client.post(url, self.values(), headers=AJAX).status_code, (403, 405))
-        self.assertEqual((ClientApp.objects.count(), ClientToken.objects.count()), (1, 1))
+        self.assertEqual((ClientApp.objects.count(), LinkedDevice.objects.count()), (1, 1))
         self.client.logout()
         self.assertEqual(self.client.get(reverse('manage_links')).status_code, 302)
 
     def test_an_app_cannot_reach_it_even_for_a_superuser(self):
-        _token, raw = self.sign_in(self.admin)
-        self.client.logout()
-        for url in (reverse('manage_links'), reverse('client_app_add'), reverse('end_own_app_sign_in', args=[1])):
-            self.assertEqual(self.client.get(url, headers={'Authorization': f'Bearer {raw}'}).status_code, 403)
+        device, raw = self.device_of(self.admin)
+        for name, args in (
+            ('manage_links', ()), ('client_app_add', ()), ('linked_device_sign_out', (device.pk,)), ('linked_device_rename', (device.pk,)),
+        ):
+            self.assertRefused(self.call(raw, reverse(name, args=args)), 403, 'forbidden')
 
     def test_a_save_needs_the_csrf_token(self):
-        token, _raw = self.sign_in(self.admin)
+        device, _raw = self.device_of(self.admin)
         browser = Client(enforce_csrf_checks=True)
         browser.force_login(self.admin)
-        for url in (
-            reverse('client_app_add'), reverse('client_app_edit', args=[self.app.pk]),
-            reverse('client_app_delete', args=[self.app.pk]), reverse('end_app_sign_ins') + f'?signin={token.pk}',
-            reverse('end_own_app_sign_in', args=[token.pk]), reverse('control_panel_connect'), reverse('control_panel_cancel'),
+        for name, args in (
+            ('client_app_add', ()), ('client_app_edit', (self.app.pk,)), ('client_app_delete', (self.app.pk,)),
+            ('client_app_sign_out', (self.app.pk,)), ('linked_device_sign_out', (device.pk,)), ('linked_device_rename', (device.pk,)),
+            ('control_panel_connect', ()), ('control_panel_cancel', ()),
         ):
-            with self.subTest(url):
-                self.assertEqual(browser.post(url, self.values(), headers=AJAX).status_code, 403)
-        self.assertEqual((ClientApp.objects.count(), ClientToken.objects.count()), (1, 1))
+            with self.subTest(name):
+                self.assertEqual(browser.post(reverse(name, args=args), self.values(), headers=AJAX).status_code, 403)
+        self.assertEqual((ClientApp.objects.count(), LinkedDevice.objects.count()), (1, 1))
 
     def test_in_the_address_bar_it_opens_options_with_the_window(self):
-        for query, fragment in (('', '#dlux-links'), ('?part=signins', '#dlux-links-signins'), ('?part="><x', '#dlux-links')):
+        for query, fragment in (
+            ('', '#dlux-links'), ('?part=panel', '#dlux-links-panel'), ('?part=add', '#dlux-links-add'),
+            ('?part=devices&app=1', '#dlux-links'), ('?part="><x', '#dlux-links'),
+        ):
             response = self.client.get(reverse('manage_links') + query)
             self.assertEqual(response['Location'], reverse('options_view') + fragment)
 
 
 class AppTests(LinksCase):
     def test_the_list(self):
-        self.sign_in()
+        self.device_of()
         html = self.html()
         self.assertIn('Phone &lt;b&gt;', html)
-        self.assertIn(self.app.client_id, html)
-        self.assertIn(f'?part=signins&amp;app={self.app.pk}', html)
+        self.assertIn(APP_ID, html)
+        self.assertIn(f'?part=devices&amp;app={self.app.pk}', html)
         self.assertNotIn('part=panel', html)
+        self.assertNotIn(get_strings()['links_app_off'], html)
+        ClientApp.objects.update(is_active=False)
+        self.assertIn(get_strings()['links_app_off'], self.html())
 
-    def test_registering_one(self):
-        viewer = Permission.objects.get(codename='view_reports')
-        response = self.post('client_app_add', data=self.values(permissions=[viewer.pk]))
+    def test_linking_one(self):
+        response = self.post('client_app_add', data=self.values(abilities=['shop.people_read', 'shop.own_note']))
         self.assertEqual(response.json()['show_url'], reverse('manage_links'))
         app = ClientApp.objects.get(name='Field app')
-        self.assertEqual(app.redirect_uris, [RETURN, 'https://app.example.org/back'])
-        self.assertEqual((app.access, app.token_days, app.is_active, app.created_by), ('read', 30, True, self.admin))
-        self.assertEqual(list(app.permissions.all()), [viewer])
+        self.assertEqual((app.app_id, app.idle_days, app.is_active, app.created_by), ('com.example.field', 30, True, self.admin))
+        self.assertEqual(app.abilities, ['shop.people_read', 'shop.own_note'])
         entry = ActivityLog.objects.get(action='APP_PERMISSIONS')
         self.assertEqual((entry.user, entry.category), (self.admin, 'audit'))
-        self.assertIn('dlux.view_reports', str(entry.details))
+        self.assertEqual(entry.details['added'], ['shop.own_note', 'shop.people_read'])
+
+    def test_linking_asks_for_the_password_every_time(self):
+        for password in ('', 'wrong-pass'):
+            self.assertAsks(self.post('client_app_add', data=self.values(current_password=password)), 'links_password')
+        self.assertEqual(ClientApp.objects.count(), 1)
+        self.assertTrue(self.post('client_app_add', data=self.values()).json()['success'])
+
+    def test_giving_more_asks_and_taking_away_does_not(self):
+        values = {**self.values(app_id=APP_ID), 'current_password': ''}
+        more = {**values, 'abilities': ['shop.people_read']}
+        self.assertAsks(self.post('client_app_edit', [self.app.pk], more), 'links_password')
+        self.app.refresh_from_db()
+        self.assertEqual((self.app.abilities, self.app.name), ([], 'Phone <b>'))
+        self.assertTrue(self.post('client_app_edit', [self.app.pk], {**more, 'current_password': PASSWORD}).json()['success'])
+        for change in (more, values, {**values, 'name': 'New name'}, {k: v for k, v in values.items() if k != 'is_active'}):
+            self.assertTrue(self.post('client_app_edit', [self.app.pk], change).json()['success'], change)
+        self.app.refresh_from_db()
+        self.assertEqual((self.app.abilities, self.app.is_active), ([], False))
+
+    def test_a_wrong_form_is_shown_before_the_password_is_asked(self):
+        response = self.post('client_app_add', data=self.values(name='', current_password=''))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('invalid-feedback', response.json()['html'])
 
     def test_what_is_refused(self):
         for name, value in (
-            ('name', ''), ('name', self.app.name), ('redirect_uris', ''), ('redirect_uris', ' \n '),
-            ('redirect_uris', f'{RETURN}\njavascript:alert(1)'), ('redirect_uris', 'http://example.org/'),
-            ('token_days', '0'), ('token_days', '99999'), ('access', 'admin'), ('permissions', '999999'),
+            ('name', ''), ('name', self.app.name), ('app_id', ''), ('app_id', APP_ID), ('app_id', 'phone'), ('app_id', 'com.example/x'),
+            ('idle_days', '0'), ('idle_days', '366'), ('idle_days', ''), ('abilities', 'shop.gone'), ('abilities', 'x'),
         ):
             with self.subTest(name=name, value=value):
                 response = self.post('client_app_add', data=self.values(**{name: value}))
@@ -129,148 +164,273 @@ class AppTests(LinksCase):
                 self.assertIn('invalid-feedback', response.json()['html'])
         self.assertEqual(ClientApp.objects.count(), 1)
 
-    def test_every_reason_an_address_is_refused_has_a_text(self):
-        import re
-        from pathlib import Path
+    def test_the_form_says_what_an_ability_takes(self):
+        ClientApp.objects.update(abilities=['shop.people_read', 'shop.gone'])
+        html = self.html('client_app_edit', [self.app.pk])
+        self.assertIn('value="shop.people_read" id="ability-1" checked', html)
+        self.assertIn('auth.view_user, auth.change_user', html)
+        self.assertEqual(html.count(get_strings()['links_ability_writes']), 2)
+        # The app had it, and no release of the project declares it now: it stays until it is unticked.
+        self.assertIn('value="shop.gone" id="ability-gone-1" checked', html)
+        self.post('client_app_edit', [self.app.pk], self.values(app_id=APP_ID, abilities=['shop.people_read', 'shop.gone']))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.abilities, ['shop.people_read', 'shop.gone'])
+        self.post('client_app_edit', [self.app.pk], self.values(app_id=APP_ID, abilities=['shop.people_read']))
+        self.assertNotIn('shop.gone', self.html('client_app_edit', [self.app.pk]))
 
-        from dlux.auth import return_addresses
+    def test_another_id_is_another_app(self):
+        change = {**self.values(app_id='com.example.other'), 'current_password': ''}
+        self.assertAsks(self.post('client_app_edit', [self.app.pk], change), 'links_password')
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.app_id, APP_ID)
 
-        reasons = set(re.findall(r"ReturnAddressError\('(\w+)'", Path(return_addresses.__file__).read_text(encoding='utf-8')))
-        self.assertGreaterEqual(len(reasons), 8)
-        for language in ('en', 'ar'):
-            strings = get_strings(language)
-            for reason in reasons:
-                self.assertTrue(strings.get(f'links_uri_{reason}'), (language, reason))
+    def test_the_app_id_is_fixed_while_a_device_is_linked(self):
+        self.assertTrue(self.post('client_app_edit', [self.app.pk], self.values(app_id='com.example.renamed')).json()['success'])
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.app_id, 'com.example.renamed')
+        self.device_of()
+        self.assertIn(get_strings()['links_app_id_fixed'], self.html('client_app_edit', [self.app.pk]))
+        self.post('client_app_edit', [self.app.pk], self.values(app_id='com.example.again'))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.app_id, 'com.example.renamed')
 
-    def test_a_change_keeps_what_the_form_does_not_offer(self):
-        """`auth.view_user` is never offered to users, and a project may hide more."""
-        kept, hidden = Permission.objects.get(codename='view_user'), Permission.objects.get(codename='view_reports')
-        self.app.permissions.set([kept, hidden])
-        hide = register_permission_visibility_filter(lambda: Q(pk=hidden.pk))
-        try:
-            html = self.html('client_app_edit', [self.app.pk])
-            self.assertIn(f'value="{kept.pk}"', html)
-            self.assertNotIn(f'value="{hidden.pk}"', html)
-            self.post('client_app_edit', [self.app.pk], self.values(permissions=[kept.pk]))
-        finally:
-            unregister_permission_visibility_filter(hide)
-        self.assertEqual(set(self.app.permissions.all()), {kept, hidden})
-        self.assertFalse(ActivityLog.objects.filter(action='APP_PERMISSIONS').exists())
+    def test_a_shorter_time_without_use_counts_at_once(self):
+        device, _raw = self.device_of()
+        self.post('client_app_edit', [self.app.pk], self.values(app_id=APP_ID, idle_days='5'))
+        device.refresh_from_db()
+        self.assertEqual(device.expires_at, device.last_used_at + timedelta(days=5))
 
     def test_people_signed_in_are_told_of_what_was_added_only(self):
-        from dlux.models import DluxNotification
-
-        viewer = Permission.objects.get(codename='view_reports')
-        self.sign_in()
+        self.device_of()
         told = DluxNotification.objects.filter(action='account_app_more')
-        for chosen, count in (([viewer.pk], 1), ([viewer.pk], 1), ([], 1)):
+        for chosen, count in ((['shop.people_read'], 1), (['shop.people_read'], 1), ([], 1)):
             with self.subTest(chosen=chosen), self.captureOnCommitCallbacks(execute=True):
-                self.assertTrue(self.post('client_app_edit', [self.app.pk], self.values(permissions=chosen)).json()['success'])
+                self.assertTrue(self.post(
+                    'client_app_edit', [self.app.pk], self.values(app_id=APP_ID, abilities=chosen)).json()['success'])
             self.assertEqual(told.count(), count)
         self.assertEqual(list(told.get().states.values_list('user', flat=True)), [self.user.pk])
 
-    def test_switching_it_off_ends_its_sign_ins(self):
-        _token, raw = self.sign_in()
-        values = self.values()
-        values.pop('is_active')
-        self.assertTrue(self.post('client_app_edit', [self.app.pk], values).json()['success'])
-        self.assertIsNone(client_apps.find_token(raw))
-        self.assertFalse(ClientToken.objects.exists())
+    def test_switching_it_off_pauses_it(self):
+        _device, raw = self.device_of()
+        values = self.values(app_id=APP_ID)
+        off = {name: value for name, value in values.items() if name != 'is_active'}
+        for posted, answer in ((off, 'app_off'), (values, True)):
+            self.assertTrue(self.post('client_app_edit', [self.app.pk], posted).json()['success'])
+            self.assertEqual(self.works(raw), answer)
 
-    def test_deleting_asks_first(self):
-        self.sign_in()
-        self.assertIn('Phone &lt;b&gt;', self.html('client_app_delete', [self.app.pk]))
+    def test_unlinking_asks_first_and_erases(self):
+        _device, raw = self.device_of()
+        html = self.html('client_app_delete', [self.app.pk])
+        self.assertIn('Phone &lt;b&gt;', html)
+        self.assertIn('1 devices', html)
         self.assertTrue(ClientApp.objects.exists())
-        self.assertTrue(self.post('client_app_delete', [self.app.pk]).json()['success'])
-        self.assertFalse(ClientApp.objects.exists() or ClientToken.objects.exists())
+        self.typed(minutes=11)
+        self.assertAsks(self.post('client_app_delete', [self.app.pk]), 'links_end_password')
+        self.assertTrue(self.post('client_app_delete', [self.app.pk], {'current_password': PASSWORD}).json()['success'])
+        self.assertFalse(ClientApp.objects.exists() or LinkedDevice.objects.exists())
+        self.assertEqual(self.works(raw), 'signed_out')
 
 
-class SignInTests(LinksCase):
-    def test_the_list_holds_live_ones_only_and_filters(self):
-        mine, _raw = self.sign_in()
-        other = ClientApp.objects.create(name='Desk', redirect_uris=[RETURN])
-        admins, _raw = self.sign_in(self.admin, other)
-        over, _raw = self.sign_in(self.admin, expires_at=timezone.now() - timedelta(seconds=1))
+class AskedToBeLinkedTests(LinksCase):
+    """A superuser opened the site with an app nobody has linked."""
 
-        def shown(**params):
-            html = self.html(part='signins', **params)
-            return {token.pk for token in (mine, admins, over) if f'data-dlux-link-sign-in="{token.pk}"' in html}
+    def setUp(self):
+        super().setUp()
+        self.keep(app_id='com.example.new', asked=['shop.people_read'], at=time.time())
 
-        self.assertEqual(shown(), {mine.pk, admins.pk})
-        self.assertEqual(shown(app=self.app.pk), {mine.pk})
-        self.assertEqual(shown(user=self.admin.pk), {admins.pk})
-        self.assertEqual(shown(page='nonsense'), {mine.pk, admins.pk})
-        self.html(part='signins', app=9999, status=404)
-        self.assertIn('Pixel &lt;i&gt;', self.html(part='signins'))
-        self.assertNotIn(mine.token_hash, self.html(part='signins'))
+    def keep(self, **kept):
+        session = self.client.session
+        session['dlux_app_to_link'] = kept
+        session.save()
+
+    def test_the_form_is_filled_and_nothing_is_ticked(self):
+        for html in (self.html(part='add'), self.html('client_app_add')):
+            self.assertIn('value="com.example.new"', html)
+            self.assertIn('data-dlux-app-that-asked', html)
+            self.assertEqual(html.count(get_strings()['links_ability_asked']), 1)
+            self.assertNotIn('" checked aria', html)
+            self.assertNotIn('data-dlux-refused', html)
+
+    def test_it_is_used_once(self):
+        self.assertTrue(self.post('client_app_add', data=self.values(app_id='com.example.new')).json()['success'])
+        self.assertNotIn('data-dlux-app-that-asked', self.html('client_app_add'))
+
+    def test_it_does_not_wait_for_ever(self):
+        for kept in ({'app_id': 'com.example.new', 'at': time.time() - 601}, {'app_id': 'com.example.new', 'at': time.time() + 60}, {}):
+            self.keep(**kept)
+            self.assertNotIn('com.example.new', self.html('client_app_add'))
+
+
+class DevicesOfAnAppTests(LinksCase):
+    def test_the_list(self):
+        mine, _raw = self.device_of(device_model='Pixel 9', device_system='Android 16', app_version='2.1')
+        locked, _raw = self.device_of(self.admin)
+        linked_devices.must_sign_in_again(user=self.admin)
+        desk = ClientApp.objects.create(name='Desk', app_id='com.example.desk')
+        other, _raw = self.sign_in(app=desk)
+        html = self.html(part='devices', app=self.app.pk)
+        self.assertEqual(self.shown(html), {mine.pk, locked.pk})
+        for text in ('Pixel &lt;i&gt;', 'Pixel 9', 'Android 16', '2.1'):
+            self.assertIn(text, html)
+        self.assertEqual(html.count(get_strings()['linked_device_again']), 1)
+        self.assertNotIn(mine.token_hash, html)
+        for app in (9999, 'x', '-1', ''):
+            self.html(part='devices', app=app, status=404)
 
     def test_a_long_list_has_pages(self):
-        ClientToken.objects.bulk_create(ClientToken(
-            app=self.app, user=self.user, key_prefix='dluxt_x', token_hash=str(number),
-            password_mark=client_apps.digest(self.user.password),
+        LinkedDevice.objects.bulk_create(LinkedDevice(
+            app=self.app, user=self.user, device_uid=str(number), name=str(number), token_hash=str(number),
             expires_at=timezone.now() + timedelta(days=1)) for number in range(30))
-        self.assertEqual(self.html(part='signins').count('data-dlux-link-sign-in='), 25)
-        second = self.html(part='signins', page=2, app=self.app.pk)
-        self.assertEqual(second.count('data-dlux-link-sign-in='), 5)
-        self.assertIn('part=signins&amp;app=', second)
+        self.assertEqual(len(self.shown(self.html(part='devices', app=self.app.pk))), 25)
+        second = self.html(part='devices', page=2, app=self.app.pk)
+        self.assertEqual(len(self.shown(second)), 5)
+        self.assertIn('part=devices&amp;app=', second)
+        self.assertEqual(len(self.shown(self.html(part='devices', page='nonsense', app=self.app.pk))), 25)
 
-    def test_ending_one_keeps_the_filter(self):
-        token, raw = self.sign_in()
-        _other, stays = self.sign_in()
-        query = f'?signin={token.pk}&user={self.user.pk}'
-        self.assertTrue(client_apps.find_token(raw))
-        self.client.get(reverse('end_app_sign_ins') + query, headers=AJAX)
-        self.assertTrue(client_apps.find_token(raw))
-        answer = self.post('end_app_sign_ins', query=query).json()
-        self.assertEqual(answer['show_url'], f"{reverse('manage_links')}?part=signins&user={self.user.pk}")
-        self.assertIsNone(client_apps.find_token(raw))
-        self.assertTrue(client_apps.find_token(stays))
+    def test_signing_one_out_goes_back_to_the_list(self):
+        device, raw = self.device_of()
+        _other, stays = self.device_of()
+        self.assertIn('Pixel &lt;i&gt; of sara', self.html('linked_device_sign_out', [device.pk]))
+        self.assertIs(self.works(raw), True)
+        answer = self.post('linked_device_sign_out', [device.pk], query='?from=links').json()
+        self.assertEqual(answer['show_url'], f"{reverse('manage_links')}?part=devices&app={self.app.pk}")
+        self.assertEqual((self.works(raw), self.works(stays)), ('signed_out', True))
         entry = ActivityLog.objects.get(action='APP_SIGN_OUT')
-        self.assertEqual((entry.user, entry.object_id), (self.admin, self.user.pk))
+        self.assertEqual((entry.user, entry.object_id, entry.details['device']), (self.admin, self.user.pk, 'Pixel <i>'))
 
-    def test_each_one_ended_has_its_own_entry(self):
-        for token, _raw in (self.sign_in(), self.sign_in()):
-            self.post('end_app_sign_ins', query=f'?signin={token.pk}')
-        self.assertEqual(ActivityLog.objects.filter(action='APP_SIGN_OUT').count(), 2)
-
-    def test_ending_all_of_a_person_or_an_app(self):
-        other = ClientApp.objects.create(name='Desk', redirect_uris=[RETURN])
-        self.sign_in()
-        self.sign_in(app=other)
-        self.sign_in(self.admin)
-        self.post('end_app_sign_ins', query=f'?user={self.user.pk}')
-        self.assertEqual([token.user for token in ClientToken.objects.all()], [self.admin])
-        ClientGrant.objects.create(
-            app=self.app, user=self.user, code_hash='x', code_challenge='y', redirect_uri=RETURN, access='read',
-            expires_at=timezone.now() + timedelta(minutes=5))
-        self.post('end_app_sign_ins', query=f'?app={self.app.pk}')
-        self.assertFalse(ClientToken.objects.exists() or ClientGrant.objects.exists())
-        self.assertEqual(ActivityLog.objects.filter(action='APP_SIGN_OUT').count(), 2)
-
-    def test_it_never_ends_everything_by_omission(self):
-        self.sign_in()
-        for query in ('', '?user=', '?app=x', '?app=0', '?signin=-1'):
-            self.assertEqual(self.post('end_app_sign_ins', query=query).status_code, 404)
-        self.assertTrue(ClientToken.objects.exists())
+    def test_everyone(self):
+        raws = [self.device_of()[1], self.device_of(self.admin)[1]]
+        desk = ClientApp.objects.create(name='Desk', app_id='com.example.desk')
+        _device, stays = self.sign_in(app=desk)
+        self.assertIn('2 devices', self.html('client_app_sign_out', [self.app.pk]))
+        self.typed(minutes=11)
+        self.assertAsks(self.post('client_app_sign_out', [self.app.pk]), 'links_end_password')
+        self.assertTrue(self.post('client_app_sign_out', [self.app.pk], {'current_password': PASSWORD}).json()['success'])
+        self.assertEqual([self.works(raw) for raw in raws], ['signed_out'] * 2)
+        self.assertIs(self.works(stays), True)
+        self.assertEqual(ActivityLog.objects.get(action='APP_SIGN_OUT').details['count'], 2)
 
 
 class ProfileTests(LinksCase):
-    def test_people_see_and_end_their_own(self):
+    def setUp(self):
+        super().setUp()
         self.client.force_login(self.user)
-        self.assertNotContains(self.client.get(reverse('user_profile')), 'data-dlux-app-sign-ins')
-        token, raw = self.sign_in()
-        admins, admin_raw = self.sign_in(self.admin)
-        page = self.client.get(reverse('user_profile'))
-        self.assertContains(page, reverse('end_own_app_sign_in', args=[token.pk]))
-        self.assertNotContains(page, reverse('end_own_app_sign_in', args=[admins.pk]))
-        self.assertEqual(self.post('end_own_app_sign_in', [admins.pk]).status_code, 404)
-        self.assertIn('Phone &lt;b&gt;', self.html('end_own_app_sign_in', [token.pk]))
-        self.assertTrue(client_apps.find_token(raw))
-        self.assertTrue(self.post('end_own_app_sign_in', [token.pk]).json()['refresh_parent'])
-        self.assertIsNone(client_apps.find_token(raw))
-        self.assertTrue(client_apps.find_token(admin_raw))
-        self.assertEqual(ActivityLog.objects.get(action='APP_SIGN_OUT').user, self.user)
+        self.typed(user=self.user)
 
-    def test_a_superuser_has_no_way_into_somebody_elses_through_the_profile(self):
-        token, _raw = self.sign_in()
-        self.assertEqual(self.post('end_own_app_sign_in', [token.pk]).status_code, 404)
+    def profile(self):
+        return self.client.get(reverse('user_profile')).content.decode()
+
+    def test_people_see_their_own(self):
+        self.assertIn(get_strings()['linked_devices_empty'], self.profile())
+        mine, _raw = self.device_of()
+        self.device_of(self.admin)
+        page = self.profile()
+        self.assertEqual(self.shown(page), {mine.pk})
+        self.assertIn(get_strings()['linked_device_used_now'], page)
+        LinkedDevice.objects.update(last_used_at=timezone.now() - timedelta(hours=3, minutes=5))
+        self.assertIn('Used 3\xa0hours,\xa05\xa0minutes ago', self.profile())
+        for name in ('linked_device_sign_out', 'linked_device_rename'):
+            self.assertIn(reverse(name, args=[mine.pk]), page)
+        self.assertIn(get_strings()['linked_devices_browsers'], page)
+
+    def test_a_site_without_apps_says_nothing_about_devices(self):
+        self.app.delete()
+        page = self.profile()
+        for key in ('linked_devices_title', 'linked_devices_browsers'):
+            self.assertNotIn(get_strings()[key], page)
+        self.assertIn(get_strings()['signed_in_devices'], page)
+
+    def test_the_list_of_browsers_can_be_off(self):
+        from django.test import override_settings
+
+        with override_settings(DLUX_CONFIG={'is_configured': True, 'profile_config': {'show_session_device_cards': False}}):
+            page = self.profile()
+            self.assertIn(get_strings()['linked_devices_title'], page)
+            for key in ('linked_devices_browsers', 'trust_this_device'):
+                self.assertNotIn(f">{get_strings()[key]}<", page)
+            self.assertNotIn('profile-session-trust-form', page)
+
+    def test_signing_out(self):
+        device, raw = self.device_of()
+        admins, admin_raw = self.device_of(self.admin)
+        self.assertEqual(self.post('linked_device_sign_out', [admins.pk]).status_code, 403)
+        self.assertIn('Pixel &lt;i&gt;?', self.html('linked_device_sign_out', [device.pk]))
+        self.assertIs(self.works(raw), True)
+        answer = self.post('linked_device_sign_out', [device.pk]).json()
+        self.assertTrue(answer['refresh_parent'] and answer['close_modal'])
+        self.assertEqual((self.works(raw), self.works(admin_raw)), ('signed_out', True))
+        self.assertEqual(ActivityLog.objects.get(action='APP_SIGN_OUT').user, self.user)
+        self.assertEqual(self.post('linked_device_sign_out', [device.pk]).status_code, 404)
+
+    def test_an_old_session_types_the_password(self):
+        device, raw = self.device_of()
+        self.typed(minutes=11, user=self.user)
+        self.assertAsks(self.post('linked_device_sign_out', [device.pk]), 'links_end_password')
+        self.assertIs(self.works(raw), True)
+        self.assertTrue(self.post('linked_device_sign_out', [device.pk], {'current_password': PASSWORD}).json()['success'])
+
+    def test_an_account_without_a_password_is_not_asked(self):
+        self.user.set_unusable_password()
+        self.user.save()
+        device, raw = self.device_of()
+        self.client.force_login(self.user)
+        self.assertTrue(self.post('linked_device_sign_out', [device.pk]).json()['success'])
+        self.assertEqual(self.works(raw), 'signed_out')
+
+    def test_renaming(self):
+        device, _raw = self.device_of()
+        self.device_of(device_name='Tablet')
+        self.assertIn('Pixel &lt;i&gt;', self.html('linked_device_rename', [device.pk]))
+        for wrong in ('', '  ', 'tablet', 'x' * 81):
+            response = self.post('linked_device_rename', [device.pk], {'name': wrong})
+            self.assertEqual(response.status_code, 400, wrong)
+            self.assertIn('invalid-feedback', response.json()['html'])
+        self.assertTrue(self.post('linked_device_rename', [device.pk], {'name': ' Work\tphone '}).json()['refresh_parent'])
+        device.refresh_from_db()
+        self.assertEqual(device.name, 'Work phone')
+        self.client.force_login(self.admin)
+        self.assertEqual(self.post('linked_device_rename', [device.pk], {'name': 'Mine now'}).status_code, 404)
+
+
+class PersonsRecordTests(LinksCase):
+    """Whoever manages an account can sign its devices out, for a lost phone."""
+
+    def record(self, user=None):
+        return self.html('user_detail_modal', [(user or self.user).pk])
+
+    def test_a_superuser(self):
+        self.assertNotIn(get_strings()['linked_devices_title'], self.record())
+        device, raw = self.device_of()
+        html = self.record()
+        self.assertEqual(self.shown(html), {device.pk})
+        self.assertIn(reverse('linked_device_sign_out', args=[device.pk]) + '?from=user', html)
+        self.assertNotIn(reverse('linked_device_rename', args=[device.pk]), html)
+        answer = self.post('linked_device_sign_out', [device.pk], query='?from=user').json()
+        self.assertEqual(answer['show_url'], reverse('user_detail_modal', args=[self.user.pk]))
+        self.assertEqual(self.works(raw), 'signed_out')
+
+    def test_only_who_may_change_the_account(self):
+        device, raw = self.device_of()
+        other = User.objects.create_user('omar', 'omar@example.org', PASSWORD, is_staff=True)
+        self.client.force_login(other)
+        self.typed(user=other)
+        self.assertEqual(self.post('linked_device_sign_out', [device.pk]).status_code, 403)
+        self.may('auth.view_user', user=other)
+        self.assertEqual(self.post('linked_device_sign_out', [device.pk]).status_code, 403)
+        admins, admin_raw = self.device_of(self.admin)
+        self.may('auth.change_user', user=other)
+        self.assertEqual(self.post('linked_device_sign_out', [admins.pk]).status_code, 403)
+        self.assertIs(self.works(admin_raw), True)
+        self.assertIs(self.works(raw), True)
+        self.assertEqual(self.shown(self.record()), {device.pk})
+        self.assertTrue(self.post('linked_device_sign_out', [device.pk], query='?from=user').json()['success'])
+        self.assertEqual(self.works(raw), 'signed_out')
+
+    def test_somebody_who_only_looks_sees_no_button(self):
+        device, _raw = self.device_of()
+        other = User.objects.create_user('omar', 'omar@example.org', PASSWORD, is_staff=True)
+        self.may('auth.view_user', 'dlux.manage_staff', user=other)
+        self.client.force_login(other)
+        html = self.record()
+        self.assertEqual(self.shown(html), {device.pk})
+        self.assertNotIn(reverse('linked_device_sign_out', args=[device.pk]), html)

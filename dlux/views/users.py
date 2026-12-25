@@ -50,7 +50,9 @@ from ..utils import (
 from ..reports.users import build_user_report, build_user_report_xlsx
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
+from ..models import LinkedDevice
 from .connections import connected_accounts_context
+from .links import device_rows, may_end_devices_of
 
 
 logger = logging.getLogger('dlux')
@@ -410,6 +412,7 @@ class UserListView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, FilterV
         context["users"] = user_filter.qs
         context["scope_enabled"] = scope_enabled
         context["auto_scope_enabled"] = auto_scope_enabled
+        context["show_linked_devices"] = LinkedDevice.objects.exists()
         
         # Disabling scopes is only safe if no users are currently assigned to any scope
         can_toggle_scope = True
@@ -545,6 +548,8 @@ class UserDetailModalView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         context['target_user_management_tier'] = get_user_management_tier_state_for_user(user)
         context['connected_accounts'] = connected_accounts_context(user)['links']
         context['can_remove_accounts'] = self.request.user.is_superuser and user.pk != self.request.user.pk
+        context['linked_devices'] = device_rows(LinkedDevice.objects.filter(user=user))
+        context['can_end_devices'] = may_end_devices_of(self.request.user, user)
         return context
 
     def render_to_response(self, context, **response_kwargs):

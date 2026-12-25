@@ -20,7 +20,7 @@ def _is_app(request):
     return hasattr(request, 'dlux_client')
 
 
-@client_api
+@client_api(needs=client_api.SIGNED_IN)
 @login_required
 @never_cache
 def notifications_list(request):
@@ -40,7 +40,7 @@ def notifications_list(request):
         'section_counts': context.get('section_counts', {}),
     })
 
-@client_api
+@client_api(needs=client_api.SIGNED_IN)
 @login_required
 @require_POST
 def notification_mark_read(request, pk):
@@ -70,7 +70,7 @@ def notification_dismiss(request, pk):
         return JsonResponse({'success': False, 'error': 'Notification not found'}, status=404)
     return JsonResponse({'success': True})
 
-@client_api
+@client_api(needs=client_api.SIGNED_IN)
 @login_required
 @require_POST
 def notifications_mark_all_read(request):

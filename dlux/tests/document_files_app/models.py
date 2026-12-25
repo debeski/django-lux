@@ -1,4 +1,4 @@
-"""Fixture models for document-file tests: a document and a project-owned legacy history table."""
+"""Fixture models: a document, a project-owned legacy history table, and rows that hang on a linked device."""
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
@@ -63,6 +63,23 @@ class LegacyFileText(ScopedModel):
     error = models.TextField(blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class PushAddress(models.Model):
+    """Where a linked device hears from the site: nothing without the device."""
+    device = models.ForeignKey('dlux.LinkedDevice', on_delete=models.CASCADE, related_name='+')
+    address = models.CharField(max_length=100)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class PushTopic(models.Model):
+    push_address = models.ForeignKey(PushAddress, on_delete=models.CASCADE, related_name='topics')
+    name = models.CharField(max_length=100)
 
     class Meta:
         app_label = 'document_files_app'
