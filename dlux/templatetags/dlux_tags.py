@@ -100,6 +100,26 @@ class PageToolsNode(template.Node):
         return content
 
 
+class JoinStylesNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        from ..joined_styles import is_enabled, join_links
+
+        links = self.nodelist.render(context)
+        return mark_safe(join_links(links)) if is_enabled() else links
+
+
+@register.tag
+def dlux_join_styles(parser, token):
+    """``{% dlux_join_styles %}...{% enddlux_join_styles %}`` around a run of DjangoLux
+    stylesheet links makes it one link to all of them (``dlux.joined_styles``)."""
+    nodelist = parser.parse(('enddlux_join_styles',))
+    parser.delete_first_token()
+    return JoinStylesNode(nodelist)
+
+
 @register.tag
 def dlux_page_tools(parser, token):
     """``{% dlux_page_tools %}...{% enddlux_page_tools %}`` prints its content and notes

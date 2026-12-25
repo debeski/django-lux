@@ -1543,6 +1543,16 @@ added anywhere uses `DluxDom.onAdded()` rather than its own observer on the whol
 document; markup that only arrives through the dynamic modal binds to
 `dlux:modal-content-loaded` instead.
 
+### Joined stylesheets
+
+A browser shows no text before it has every stylesheet of the page. Outside `DEBUG`,
+`{% dlux_join_styles %}` turns each run of DjangoLux's own stylesheet links in
+`dlux/base.html` into one address, `/sys/api/styles/<files>.<digest>.css`, which answers
+with the same files in the same order and is cached for a year. The theme, Bootstrap, the
+icons and a project's stylesheets keep addresses of their own, so the cascade does not
+change. `DLUX_JOIN_STYLES = False` links every file by itself, to look for a rule's file on
+a deployed site for example.
+
 ### Icons
 
 `bootstrap/bootstrap-icons.css` has every Bootstrap icon, and its font comes in parts

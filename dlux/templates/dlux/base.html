@@ -39,6 +39,8 @@
     <script src="{% dlux_static 'dlux/base/js/lazy.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% if DLUX_INPLACE %}<script src="{% dlux_static 'dlux/base/js/inplace.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap-icons.css' %}">
+    {# One file for the run in production, the same content in the same order. #}
+    {% dlux_join_styles %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/main.css' %}">
     {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/navbar/css/main.css' %}">
@@ -70,6 +72,7 @@
     {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/helpers/toggle/css/main.css' %}">
     {% endif %}
+    {% enddlux_join_styles %}
     {# On-demand stylesheets (dlux/lazy_assets.py) are inserted at this anchor, #}
     {# ahead of the theme, so they cascade as they would if loaded up front.    #}
     {% block settings_styles %}{% endblock %}
@@ -80,6 +83,7 @@
     <template id="dlux-theme-stylesheets">{% for theme in DLUX_THEMES %}
         <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}">{% endfor %}
     </template>
+    {% dlux_join_styles %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/card_edges.css' %}">
     {% if not dlux_light_page %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/titlebar/css/surfaces.css' %}">
@@ -95,6 +99,7 @@
     {% endif %}
     {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% dlux_static 'dlux/system/css/session_timeout.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/search/css/main.css' %}">{% endif %}
+    {% enddlux_join_styles %}
     <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="icon"{% endif %}>
     <!-- <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192x192.png' %}">
     <link rel="icon" type="image/png" sizes="512x512" href="{% static 'icons/icon-512x512.png' %}"> -->

@@ -465,6 +465,9 @@ def dlux_settings(scope):
     scope.setdefault("DEFAULT_CHARSET", "utf-8")
     _apply_cache_resilience(scope, middleware)
     _apply_database_resilience(scope, middleware)
+    if _is_test_process():
+        # A project's tests name the stylesheets of a page one by one.
+        scope.setdefault("DLUX_JOIN_STYLES", False)
     scope.setdefault("DLUX_ISOLATE_TEST_CACHE", True)
     if scope["DLUX_ISOLATE_TEST_CACHE"] and _is_test_process():
         scope["CACHES"] = {

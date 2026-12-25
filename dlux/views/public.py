@@ -4,6 +4,7 @@ from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_http_methods
 
 from ..fonts import font_stylesheet_css, get_font_by_slug
+from ..joined_styles import digest, joined_css, split_tokens
 from ..page_styles import page_stylesheet_css, page_stylesheet_version
 from ..system.normalizers import normalize_allowed_fonts
 from ..utils import get_system_config
@@ -27,6 +28,21 @@ def font_stylesheet(request, slug):
     return response
 
 
+def _stylesheet(css, is_current):
+    """``css``, kept by the browser for good at its current address and by nobody at an older one."""
+    response = HttpResponse(css, content_type='text/css; charset=utf-8')
+    response['Cache-Control'] = 'public, max-age=31536000, immutable' if is_current else 'no-cache'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@require_http_methods(["GET", "HEAD"])
+def joined_stylesheet(request, tokens, version):
+    """Some of DjangoLux's stylesheets as one file (``dlux/joined_styles.py``), for anyone, as in ``/static/``."""
+    css = joined_css(split_tokens(tokens))
+    return _stylesheet(css, version == digest(css))
+
+
 @require_http_methods(["GET", "HEAD"])
 def page_stylesheet(request, version):
     """The registry stylesheet ``base.html`` links (``dlux/page_styles.py``).
@@ -36,8 +52,4 @@ def page_stylesheet(request, version):
     content, so the current URL is cached for good and a stale one is not.
     """
     css = page_stylesheet_css()
-    response = HttpResponse(css, content_type='text/css; charset=utf-8')
-    current = page_stylesheet_version(css)
-    response['Cache-Control'] = 'public, max-age=31536000, immutable' if version == current else 'no-cache'
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
+    return _stylesheet(css, version == page_stylesheet_version(css))
