@@ -290,7 +290,7 @@ class ContextProcessorsTests(TestCase):
         templated, _, tail = rest.partition('</template>')
         theme_link = r'<link rel="stylesheet" href="/static/dlux/themes/css/(\w+)\.css\?v=[^"]+"'
 
-        self.assertEqual(sorted(re.findall(theme_link, page + tail)), ['previews', 'retro'])
+        self.assertEqual(sorted(re.findall(theme_link, page + tail)), ['retro'])
         self.assertIn('data-dlux-theme-css="retro"', page)
         self.assertEqual(sorted(re.findall(theme_link, templated)), ['dark', 'neon', 'retro'])
 
