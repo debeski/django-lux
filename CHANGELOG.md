@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **An Update Shows Every Step**: the progress of a DjangoLux update names what is happening (the backup, the download, preparing, switching, restarting, waiting for the site, going back) and never goes back. The bar jumped between 52% and 58% because the page fell back to the finished backup whenever the site did not answer. Each step needs Composer 1.13.1; with an older one the card stays at one step until the end (`package_request.composer_stage()`, `serialize_run()["stage"]`).
+- **A Failed Update Says So, And Why**: an update that failed and was undone by itself read "completed" in green. The card now says that the earlier version is running, names the reason Composer gives, and has the services' last log lines behind **What the services reported**, for those who may start an update (`package_request.read_result()`, `report["composer_detail"]`).
+
 ## v1.20.0b1
 
 - **Modal Saves Without A Page Load**: a save in the dynamic modal closes it, or opens the next empty form with `save_add_more`, and only the page's DjangoLux tables of the saved model are drawn again (`tables/js/refresh.js`, `DluxTables.refresh()`, `data-dlux-table-model`). The answer of `DynamicModalManagerView` names the model in `saved_model`. The page still loads when it has no such table, when a script may be bound inside it, or when the server sends anything else in the page's content differently after the save: a text, an attribute, data for a script. `refresh_parent = 'page'` on a form and `Table.Meta.dlux_refresh_in_place = False` ask for that; `dlux:table-refreshed` follows each redraw.

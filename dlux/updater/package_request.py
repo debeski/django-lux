@@ -26,6 +26,7 @@ from .manifest import release_notes
 
 TRIGGER_FILENAME = "package-update-request.json"
 ACK_FILENAME = f"{TRIGGER_FILENAME}.ack"
+RESULT_FILENAME = "package-update-result.json"
 
 APPLY = "apply"
 ROLLBACK = "rollback"
@@ -160,6 +161,33 @@ def composer_failure(token, store=None):
     if token not in {str(status.get("request_token") or ""), str(status.get("run_token") or "")}:
         return ""
     return str(status.get("error") or "").strip()[:1000]
+
+
+def _is_about(document, token):
+    return bool(token) and str(document.get("request_token") or "") == str(token)
+
+
+def read_result(token, store=None):
+    """How Composer ended the request ``token``, or {}.
+
+    The proxy does not serve this file, so it holds the whole failure in
+    ``detail``. A Composer before 1.13.1 writes only its outcome to
+    ``deploy-status.json``, without naming the request.
+    """
+    try:
+        found = shared_files.load_json(_state_dir(store) / RESULT_FILENAME)
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) and _is_about(found, token) else {}
+
+
+def composer_stage(token, store=None):
+    """``(stage, log lines)`` while Composer works on the request ``token``, or ``("", [])``."""
+    status = read_deploy_status(store)
+    if status.get("kind") != "package" or not _is_about(status, token):
+        return "", []
+    lines = status.get("log")
+    return str(status.get("status") or ""), [str(line) for line in lines] if isinstance(lines, list) else []
 
 
 def composer_progress(store=None):

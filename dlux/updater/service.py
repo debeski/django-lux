@@ -1058,14 +1058,20 @@ def serialize_run(run, *, include_log=False):
         "target_version": run.target_version,
         "manifest": run.manifest or {},
         "backup_token": run.backup_token,
-        "report": run.report or {},
+        "report": {key: value for key, value in (run.report or {}).items() if include_log or key != "composer_detail"},
         "error": run.error,
         "created_at": run.created_at.isoformat() if run.created_at else None,
         "started_at": run.started_at.isoformat() if run.started_at else None,
         "completed_at": run.completed_at.isoformat() if run.completed_at else None,
     }
+    # While Composer works, its own steps say more than "applying".
+    lines = []
+    if run.is_active and run.status == run.STATUS_APPLYING:
+        from .package_request import composer_stage
+
+        result["stage"], lines = composer_stage(run.token)
     if include_log:
-        result["progress_log"] = run.progress_log
+        result["progress_log"] = "\n".join([run.progress_log, *lines]).strip()
     return result
 
 
@@ -1989,7 +1995,7 @@ class UpdateService:
         run.save(update_fields=["status", "progress_log"])
         self._mirror_inline_progress(run)
 
-    def _mirror_inline_progress(self, run):
+    def _mirror_inline_progress(self, run, status=""):
         """Mirror an inline apply/rollback run's phase to the proxy-served
         deploy-status.json / deploy-log.txt on the shared volume.
 
@@ -2004,7 +2010,7 @@ class UpdateService:
         Run = _run_model()
         if run.action not in (Run.ACTION_APPLY, Run.ACTION_ROLLBACK):
             return
-        if run.status == Run.STATUS_APPLYING:
+        if run.status == Run.STATUS_APPLYING and not status:
             # Composer is executing and publishes its own phases to this file.
             # Mirroring "inline" over them would blank the modal's progress until
             # its next write — and it is the only progress there is to show.
@@ -2014,7 +2020,7 @@ class UpdateService:
 
             write_deploy_status(
                 self.store,
-                run.status,
+                status or run.status,
                 kind="inline",
                 run_token=run.token,
                 action=run.action,
@@ -2366,6 +2372,9 @@ class UpdateService:
         # and Composer correlates it by the run's own token. Reading that field
         # off this model raised AttributeError before the request was ever
         # written, so no hand-off could reach Composer at all.
+        # Said before Composer can begin: whatever the page reads from the volume until
+        # Composer's first step is then "applying", never the backup that is over.
+        self._mirror_inline_progress(run, run.STATUS_APPLYING)
         package_request.write_request(
             self.store,
             mode=mode,
@@ -2504,9 +2513,16 @@ class UpdateService:
         except Exception:
             logger.warning("Could not reconcile state after Composer's update.", exc_info=True)
 
-        detail = package_request.composer_progress(self.store) or {}
+        detail = package_request.read_result(run.token, self.store)
+        for line in (detail.get("log") or [])[:-1]:  # Its last line is the message, added below.
+            run.append_log(line)
+        detail = detail or package_request.composer_progress(self.store) or {}
         message = str(detail.get("message") or "").strip()
         report = {**(run.report or {}), "composer_exit_code": exit_code}
+        if exit_code and detail.get("detail"):
+            # Shown to administrators on the card. It stays out of the run's log, which
+            # is mirrored to a file anyone can read while web is down.
+            report["composer_detail"] = _sanitize(detail["detail"], limit=16000)
 
         if exit_code == 0:
             verdict = self._verify_handoff(run, report)

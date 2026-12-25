@@ -57,6 +57,7 @@
     "image-update-request.json.ack": {"writer": "composer", "purpose": "Terminal token and exit code for the image request."},
     "package-update-request.json": {"writer": "dlux", "purpose": "Intent: apply or roll back an inline DjangoLux release."},
     "package-update-request.json.ack": {"writer": "composer", "purpose": "Terminal token and exit code for the package request."},
+    "package-update-result.json": {"writer": "composer", "purpose": "Outcome of the last package update, with the whole failure. Never served by the proxy."},
     "deploy-status.json": {"writer": "composer", "purpose": "Progress and terminal state of the current operation."},
     "image-available.json": {"writer": "composer", "purpose": "What the registry currently offers."},
     "deploy-log.txt": {"writer": "composer", "purpose": "Sanitized operation log."}

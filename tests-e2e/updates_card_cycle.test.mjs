@@ -24,6 +24,10 @@ const BASE = `http://localhost:${PORT}`;
 
 const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
+     data-label-running="Update in progress" data-label-completed="Update completed" data-label-failed="Update failed"
+     data-label-undone="The update failed and was undone" data-stage-backing-up="Taking a backup" data-stage-applying="Handing over"
+     data-stage-staging="Preparing" data-stage-restarting="Restarting" data-stage-verifying-health="Waiting for the site"
+     data-stage-rolling-back="Going back" data-stage-finishing="Finishing"
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
      data-label-check-no-answer="Composer has not finished the update check yet."
      data-label-check-no-report="Composer has not reported yet." data-label-held-no-reason="no reason"
@@ -62,11 +66,12 @@ const UPDATER = `
     <div data-dlux-update-password-wrap><input type="password" name="current_password" required></div>
   </div>
   <div data-dlux-update-progress-panel hidden>
-    <span data-dlux-update-progress-status></span>
+    <strong data-dlux-update-progress-title></strong><span data-dlux-update-progress-status></span>
     <div data-dlux-update-progress><div class="progress-bar" data-dlux-update-progress-bar></div></div>
     <pre data-dlux-update-progress-log></pre>
   </div>
   <div data-dlux-update-error hidden></div>
+  <details data-dlux-update-failure hidden><summary>What the services reported</summary><pre data-dlux-update-failure-text></pre></details>
   <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dlux-update-dismiss>Cancel</button>
   <button type="button" data-dlux-update-submit></button>
 </div>
@@ -111,6 +116,8 @@ const page_html = (body, scripts) => `<!doctype html><html><head><meta charset="
 
 const PAGES = {
   '/updater': page_html(UPDATER, ['/dlux/base/js/lazy.js', '/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/release_notes.js', '/dlux/system/js/updater.js']),
+  // The state address as the site writes it: the page makes a run's own address from it.
+  '/updater-running': page_html(UPDATER.replace('/u/state', '/u/state/'), ['/dlux/base/js/lazy.js', '/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/release_notes.js', '/dlux/system/js/updater.js']),
   '/ops': page_html(OPS, ['/dlux/base/js/lazy.js', '/dlux/helpers/loading_button/js/main.js', '/dlux/system/js/ops.js']),
 };
 
@@ -242,6 +249,101 @@ describe('the DjangoLux row', () => {
     await page.waitForFunction(() => window.__calls['/u/runs/t1/'] >= 2
       && !document.querySelector('[data-dlux-update-check]').classList.contains('dlux-btn--loading'), null, { timeout: 12000 });
     assert.match(await icon(), /bi-check-circle-fill/);
+    await closePage();
+  });
+});
+
+describe('an update while the site restarts under the page', () => {
+  // The page asks the site; while that does not answer it reads the file the proxy serves.
+  // `turns` holds both answers for each time it asks.
+  const SCRIPT = `
+    const s = window.__server;
+    s.at = s.at || 0;
+    const run = (over) => ({ token: 'r1', action: s.action || 'apply', status: 'applying', active: true, report: {}, error: '', progress_log: 'Handed over.', ...over });
+    if (url === '/u/state/') return { ok: true, state: s.state, run: run(s.at < s.turns.length ? { status: 'backing_up' } : s.turns.at(-1).site), image_update: null };
+    if (url === '/u/runs/r1/') {
+      const turn = s.turns[Math.min(s.at, s.turns.length - 1)];
+      s.at += 1;
+      return turn.site ? { ok: true, run: run(turn.site) } : { __status: 503 };
+    }
+    if (url === '/_update/status.json') return s.turns[s.at - 1].file;
+    return { ok: true };`;
+  const WATCH = `
+    const real = window.setTimeout;
+    window.setTimeout = (run, wait, ...rest) => real(run, (wait || 0) / 10, ...rest);
+    window.showToast = (text, kind) => (window.__toasts = window.__toasts || []).push([text, kind || '']);
+    window.__seen = [];
+    document.addEventListener('DOMContentLoaded', () => {
+      const status = document.querySelector('[data-dlux-update-progress-status]');
+      new MutationObserver(() => { const last = status.textContent; if (last && window.__seen.at(-1) !== last) window.__seen.push(last); })
+        .observe(status, { childList: true, characterData: true, subtree: true });
+    });`;
+  const mine = (over) => ({ kind: 'package', request_token: 'r1', mode: 'apply', log: ['Staging it', 'Restarting it'], ...over });
+  const STALE = { kind: 'inline', run_token: 'r1', action: 'apply', status: 'backing_up' };
+  const START = [{ site: { status: 'backing_up' } }, { site: { stage: '' } }, { site: { stage: 'staging' } }];
+  const look = () => page.evaluate(() => {
+    const text = (name) => document.querySelector(`[data-dlux-update-${name}]`);
+    return {
+      title: text('progress-title').textContent, status: text('progress-status').textContent, bar: text('progress-bar').className,
+      dismiss: text('dismiss').textContent, error: text('error').hidden ? '' : text('error').textContent,
+      detail: text('failure').hidden ? '' : text('failure-text').textContent, toasts: window.__toasts || [],
+    };
+  });
+  const until = (name) => page.waitForFunction((wanted) => document.querySelector('[data-dlux-update-progress-title]').textContent === wanted, name, { timeout: 10000 });
+
+  test('every step is shown, and neither the bar nor its words go back', async () => {
+    const errors = await open('/updater-running', SCRIPT, { state: UPDATER_STATE(), turns: [...START,
+      { file: mine({ status: 'restarting' }) },
+      { file: mine({ status: 'verifying_health' }) },
+      { site: { stage: 'restarting' } }, // the site is back and read the file a moment earlier
+      { file: STALE }, // a Composer that reports nothing leaves DjangoLux's own last word there
+      { file: mine({ status: 'verifying_health', request_token: 'another' }) },
+      { file: mine({ status: 'completed' }) },
+      { site: { status: 'completed', active: false } },
+    ] }, WATCH);
+    await until('Update completed');
+    const seen = await page.evaluate(() => window.__seen);
+    assert.deepEqual(seen.map((text) => text.split(' · ')[0]),
+      ['Taking a backup', 'Handing over', 'Preparing', 'Restarting', 'Waiting for the site', 'Finishing', '100%']);
+    const percents = seen.map((text) => Number(/(\d+)%/.exec(text)[1]));
+    assert.deepEqual(percents, [...percents].sort((a, b) => a - b));
+    assert.equal(percents.at(-1), 100);
+    const end = await look();
+    assert.deepEqual([end.dismiss, end.error, end.detail, end.toasts], ['Finish', '', '', [['Update completed', '']]]);
+    assert.match(end.bar, /bg-success/);
+    assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('an update that was undone says so, with the reason', async () => {
+    const error = 'worker did not start: dlux.W201: no. Rolled back to 1.10.0.';
+    const errors = await open('/updater-running', SCRIPT, { state: UPDATER_STATE(), turns: [...START,
+      { file: mine({ status: 'restarting' }) },
+      { file: mine({ status: 'rolling_back' }) },
+      { site: { status: 'rolled_back', active: false, error, report: { composer_detail: 'worker logs:\nW201' } } },
+    ] }, WATCH);
+    await until('The update failed and was undone');
+    assert.ok((await page.evaluate(() => window.__seen)).some((text) => text.startsWith('Going back · ')));
+    await page.waitForFunction(() => window.__calls['/u/state/'] >= 2);
+    const end = await look();
+    assert.deepEqual([end.status, end.error, end.detail], ['', error, 'worker logs:\nW201']);
+    assert.notEqual(end.dismiss, 'Finish');
+    assert.match(end.bar, /bg-warning/);
+    assert.doesNotMatch(end.bar, /bg-success/);
+    assert.deepEqual(end.toasts, [[error, 'error']]);
+    assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('a rollback somebody asked for is a success', async () => {
+    await open('/updater-running', SCRIPT, { state: UPDATER_STATE(), action: 'rollback', turns: [
+      { site: { status: 'backing_up' } }, { file: mine({ mode: 'rollback', status: 'switching' }) },
+      { site: { status: 'rolled_back', active: false } },
+    ] }, WATCH);
+    await until('Update completed');
+    const end = await look();
+    assert.deepEqual([end.dismiss, end.error], ['Finish', '']);
+    assert.match(end.bar, /bg-success/);
     await closePage();
   });
 });

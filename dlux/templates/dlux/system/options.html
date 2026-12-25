@@ -273,6 +273,19 @@
                                  data-label-completed="{{ DLUX_STRINGS.dlux_update_completed|default:'Update operation completed' }}"
                                  data-label-image-completed-warnings="{{ DLUX_STRINGS.dlux_update_image_completed_warnings|default:'Image update completed with warnings' }}"
                                  data-label-failed="{{ DLUX_STRINGS.dlux_update_failed|default:'Update operation failed' }}"
+                                 data-label-undone="{{ DLUX_STRINGS.dlux_update_undone|default:'The update failed and was undone. The earlier version is running.' }}"
+                                 data-stage-queued="{{ DLUX_STRINGS.dlux_update_stage_queued|default:'Waiting to start' }}"
+                                 data-stage-backing-up="{{ DLUX_STRINGS.dlux_update_stage_backing_up|default:'Taking a backup' }}"
+                                 data-stage-applying="{{ DLUX_STRINGS.dlux_update_stage_applying|default:'Handing over to Composer' }}"
+                                 data-stage-downloading="{{ DLUX_STRINGS.dlux_update_stage_downloading|default:'Downloading the release' }}"
+                                 data-stage-checking="{{ DLUX_STRINGS.dlux_update_stage_checking|default:'Checking the release' }}"
+                                 data-stage-verifying="{{ DLUX_STRINGS.dlux_update_stage_checking|default:'Checking the release' }}"
+                                 data-stage-staging="{{ DLUX_STRINGS.dlux_update_stage_staging|default:'Preparing the release' }}"
+                                 data-stage-switching="{{ DLUX_STRINGS.dlux_update_stage_switching|default:'Switching to the release' }}"
+                                 data-stage-restarting="{{ DLUX_STRINGS.dlux_update_stage_restarting|default:'Restarting the site' }}"
+                                 data-stage-verifying-health="{{ DLUX_STRINGS.dlux_update_stage_verifying_health|default:'Waiting for the site to answer' }}"
+                                 data-stage-rolling-back="{{ DLUX_STRINGS.dlux_update_stage_rolling_back|default:'Going back to the earlier version' }}"
+                                 data-stage-finishing="{{ DLUX_STRINGS.dlux_update_stage_finishing|default:'Finishing' }}"
                                  data-label-password="{{ DLUX_STRINGS.current_password|default:'Current password' }}"
                                  data-label-update-title="{{ DLUX_STRINGS.dlux_update_review_title|default:'Review DjangoLux update' }}"
                                  data-label-rollback-title="{{ DLUX_STRINGS.dlux_update_rollback_title|default:'Roll back DjangoLux' }}"
@@ -803,7 +816,11 @@
                             </div>
                             <pre class="dlux-updater-progress-log mt-3 mb-0" data-dlux-update-progress-log></pre>
                         </div>
-                        <div class="text-danger small mt-2" data-dlux-update-error hidden></div>
+                        <div class="text-danger small mt-2" data-dlux-update-error dir="auto" hidden></div>
+                        <details class="small mt-2" data-dlux-update-failure hidden>
+                            <summary>{{ DLUX_STRINGS.dlux_update_failure_detail|default:'What the services reported' }}</summary>
+                            <pre class="dlux-updater-progress-log mt-2 mb-0" dir="ltr" data-dlux-update-failure-text></pre>
+                        </details>
                     </div>
                     <div class="modal-footer justify-content-between">
                         <span class="d-flex gap-2 align-items-center">

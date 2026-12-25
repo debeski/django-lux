@@ -10,8 +10,7 @@
         staging: 32,
         preflight: 42,
         backing_up: 52,
-        // Composer's whole execution — stage, restart, health-gate — is one
-        // phase from here; its own progress is mirrored on the volume.
+        // From here Composer works and reports steps of its own (STAGES).
         applying: 58,
         maintenance: 60,
         migrating: 68,
@@ -23,6 +22,25 @@
         failed: 100,
         rolled_back: 100,
     };
+    // What Composer is doing while the run is `applying`. A name that is not here
+    // means that it is done and the worker has still to say so.
+    const STAGES = {
+        downloading: 59,
+        checking: 62,
+        verifying: 64,
+        backing_up: 65,
+        staging: 67,
+        switching: 72,
+        restarting: 78,
+        verifying_health: 88,
+        rolling_back: 92,
+        finishing: 97,
+    };
+
+    /** An update that failed and that Composer undid: the earlier version runs again. */
+    function undone(run) {
+        return run.action === 'apply' && run.status === 'rolled_back';
+    }
 
     function csrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -117,6 +135,10 @@
             progressLog.replaceChildren(...rows);
             progressLog.scrollTop = progressLog.scrollHeight;
         }
+        const failureDetail = modalElement?.querySelector('[data-dlux-update-failure]');
+        const failureText = modalElement?.querySelector('[data-dlux-update-failure-text]');
+        // How far one run came and in which step, and the log the site itself last sent.
+        const shown = { token: '', percent: 0, step: '', log: '' };
         const warningsBox = modalElement?.querySelector('[data-dlux-update-warnings]');
         const warningsList = modalElement?.querySelector('[data-dlux-update-warnings-list]');
         const submit = modalElement?.querySelector('[data-dlux-update-submit]');
@@ -307,8 +329,11 @@
         /** The progress panel's heading follows the run: in progress, completed or failed. */
         function setProgressTitle(outcome) {
             if (!progressTitle) return;
-            const text = outcome === 'failed' ? root.dataset.labelFailed
-                : (outcome === 'completed' ? root.dataset.labelCompleted : root.dataset.labelRunning);
+            const text = {
+                failed: root.dataset.labelFailed,
+                undone: root.dataset.labelUndone,
+                completed: root.dataset.labelCompleted,
+            }[outcome] || root.dataset.labelRunning;
             if (text) progressTitle.textContent = text;
         }
 
@@ -336,7 +361,15 @@
         function showProgress(run) {
             if (!modal || !run || !['apply', 'rollback'].includes(run.action)) return;
             const terminal = TERMINAL.has(run.status);
-            const percent = PROGRESS[run.status] ?? 5;
+            const stage = terminal || !run.stage ? '' : (run.stage in STAGES ? run.stage : 'finishing');
+            if (shown.token !== run.token) {
+                Object.assign(shown, { token: run.token, percent: 0, step: '', log: '' });
+                if (failureDetail) failureDetail.hidden = true;
+            }
+            // Two sources tell where the run is, and one of them can be behind: older news changes nothing.
+            const reached = (stage ? STAGES[stage] : PROGRESS[run.status]) ?? 5;
+            if (reached >= shown.percent) Object.assign(shown, { percent: reached, step: stage || run.status });
+            const percent = shown.percent;
             reviewPanel.hidden = true;
             progressPanel.hidden = false;
             submit.hidden = true;
@@ -348,30 +381,39 @@
             setModalLocked(!terminal);
             // On a successful finish, turn the lone "Cancel" into a clear green
             // "Finish" so the result reads as success (not a dismissable error).
-            const succeeded = terminal && (run.status === 'completed' || run.status === 'rolled_back');
+            const succeeded = terminal && run.status !== 'failed' && !undone(run);
             if (dismissAction && succeeded) {
                 dismissAction.textContent = root.dataset.labelFinish || dismissActionLabel;
                 dismissAction.classList.remove('btn-secondary');
                 dismissAction.classList.add('btn-success');
             }
-            if (succeeded) reloadOnClose = true;
+            if (succeeded || undone(run)) reloadOnClose = true;
+            const outcome = succeeded ? 'completed' : (undone(run) ? 'undone' : (terminal ? 'failed' : 'running'));
+            const step = root.dataset[`stage${shown.step.replace(/(?:^|_)(\w)/g, (_m, c) => c.toUpperCase())}`];
+            const label = {
+                completed: root.dataset.labelCompleted, undone: root.dataset.labelUndone, failed: root.dataset.labelFailed,
+            }[outcome] || step || root.dataset.labelRunning || run.status;
             if (progress) {
                 progress.setAttribute('aria-valuenow', String(percent));
-                progress.setAttribute('aria-valuetext', run.status.replaceAll('_', ' '));
+                progress.setAttribute('aria-valuetext', label);
             }
             if (progressBar) {
                 progressBar.style.width = `${percent}%`;
                 progressBar.classList.toggle('progress-bar-animated', !terminal);
                 progressBar.classList.toggle('bg-danger', run.status === 'failed');
-                progressBar.classList.toggle('bg-warning', run.status === 'rolled_back');
-                progressBar.classList.toggle('bg-success', run.status === 'completed');
+                progressBar.classList.toggle('bg-warning', undone(run));
+                progressBar.classList.toggle('bg-success', succeeded);
             }
-            setProgressTitle(run.status === 'failed' ? 'failed' : (terminal ? 'completed' : 'running'));
+            setProgressTitle(outcome);
+            // The heading says how it ended.
             if (progressStatus) {
-                const label = run.status === 'failed'
-                    ? root.dataset.labelFailed
-                    : (terminal ? root.dataset.labelCompleted : root.dataset.labelRunning);
-                progressStatus.textContent = `${label || run.status} · ${percent}%`;
+                progressStatus.textContent = terminal ? (succeeded ? `${percent}%` : '') : `${label} · ${percent}%`;
+            }
+            // Only the run's own address sends it, to those who may start an update.
+            const detail = run.report?.composer_detail;
+            if (failureDetail && detail) {
+                failureText.textContent = String(detail);
+                failureDetail.hidden = false;
             }
             if (typeof run.progress_log === 'string') renderProgressLog(run.progress_log);
             modal.show();
@@ -523,7 +565,7 @@
             } catch (_error) { /* web/proxy briefly unreachable — keep polling */ }
             // An inline update writes the same file with a different vocabulary;
             // never let a lingering inline doc drive the image progress bar.
-            if (doc && doc.kind === 'inline') doc = null;
+            if (doc && (doc.kind === 'inline' || doc.kind === 'package')) doc = null;
             try {
                 const logResponse = await fetch(deployLogUrl, { cache: 'no-store' });
                 if (logResponse.ok) logText = (await logResponse.text()).trim();
@@ -908,7 +950,10 @@
             if (run && ['apply', 'rollback'].includes(run.action) && (run.active || !progressPanel?.hidden)) {
                 showProgress(run);
             }
-            if (run?.status === 'failed') {
+            // An undone update also has its note on the card, so its reason shows here only
+            // to whoever is watching.
+            const watching = tracked || (progressPanel && !progressPanel.hidden);
+            if (run?.status === 'failed' || (run && undone(run) && watching)) {
                 const message = run.error || root.dataset.labelFailed;
                 showError(message, false);
                 if (tracked && lastTerminalNotice !== run.token && window.showToast) {
@@ -919,7 +964,7 @@
             // Only a real apply/rollback announces completion — a background
             // "check" run must never claim that an update finished.
             if (tracked && ['apply', 'rollback'].includes(run?.action)
-                && (run?.status === 'completed' || run?.status === 'rolled_back')) {
+                && (run?.status === 'completed' || (run?.status === 'rolled_back' && !undone(run)))) {
                 if (lastTerminalNotice !== run.token && window.showToast) {
                     lastTerminalNotice = run.token;
                     window.showToast(root.dataset.labelCompleted || 'Completed');
@@ -977,10 +1022,11 @@
         // the proxy walls web off with a 503 the moment the maintenance flag is
         // written — so every phase from `maintenance` to `verifying_health` is
         // invisible to this poll and the modal would freeze on the last
-        // pre-maintenance phase until web returns. The worker also mirrors those
-        // phases to the proxy-served deploy-status.json / log (which survive
-        // maintenance); read them so the modal keeps advancing. web still owns
-        // the terminal handling — this only keeps the UI honest in between.
+        // pre-maintenance phase until web returns. The worker mirrors its phases
+        // to the proxy-served deploy-status.json / log (which survive
+        // maintenance), and Composer writes its steps to the same file while it
+        // works; read them so the modal keeps advancing. web still owns the
+        // terminal handling — this only keeps the UI honest in between.
         async function pollInlineMirror() {
             if (!trackedRunToken) return;
             let doc = null;
@@ -988,6 +1034,18 @@
                 const response = await fetch(deployStatusUrl, { cache: 'no-store', credentials: 'same-origin' });
                 if (response.ok) doc = await response.json();
             } catch (_error) {
+                return;
+            }
+            if (doc?.kind === 'package' && doc.request_token === trackedRunToken) {
+                const lines = Array.isArray(doc.log) ? doc.log : [];
+                render(state, {
+                    token: doc.request_token,
+                    action: doc.mode === 'rollback' ? 'rollback' : 'apply',
+                    status: 'applying',
+                    stage: doc.status || 'finishing',
+                    progress_log: [shown.log, ...lines].filter(Boolean).join('\n'),
+                    active: true,
+                });
                 return;
             }
             if (!doc || doc.kind !== 'inline' || doc.run_token !== trackedRunToken) return;
@@ -1057,6 +1115,8 @@
                 return;
             }
             render(state, run);
+            // The mirror adds Composer's steps to the log as it was before the first of them.
+            if (!run.stage) shown.log = run.progress_log || '';
             if (!TERMINAL.has(run.status)) {
                 schedulePoll();
                 return;
