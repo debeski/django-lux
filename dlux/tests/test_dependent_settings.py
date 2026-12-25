@@ -267,13 +267,14 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
     def test_turning_the_public_page_off_keeps_its_options(self):
         public = {
             'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-            'meta_description': 'About us', 'show_titlebar': True, 'show_sidebar': True,
+            'meta_description': 'About us', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
         }
         instance = SystemSettings(is_configured=True, homepage_config={'default_url': '/', 'public': dict(public)})
 
         saved = self._save(SETUP_STEP_HOMEPAGE, {}, instance, locked=(
             'public_root_split_enabled', 'public_root_url', 'public_root_url_discovered', 'public_root_theme',
-            'public_root_title', 'public_root_meta_description', 'show_titlebar_on_public', 'show_sidebar_on_public',
+            'public_root_title', 'public_root_meta_description', 'public_root_modal_size', 'show_titlebar_on_public',
+            'show_sidebar_on_public',
         ))
 
         self.assertEqual(saved.homepage_config['public'], {**public, 'enabled': False})

@@ -62,6 +62,32 @@ def dlux_asset_bundles():
         _ASSET_BUNDLES_CACHE['bundles'] = asset_bundle_urls(dlux_static)
     return _ASSET_BUNDLES_CACHE['bundles']
 
+class CaptureNode(template.Node):
+    """Keeps ``nodelist`` in reach of ``{% extends %}``, which a simple block tag does not."""
+
+    def __init__(self, nodelist, name):
+        self.nodelist = nodelist
+        self.name = name
+
+    def render(self, context):
+        content = self.nodelist.render(context)
+        context[self.name] = content if content.strip() else ''
+        return ''
+
+
+@register.tag
+def dlux_capture(parser, token):
+    """``{% dlux_capture name %}...{% enddlux_capture %}`` stores the rendered content
+    under ``name``, empty when it is only whitespace, so a template can wrap a block
+    that a page may leave empty."""
+    parts = token.split_contents()
+    if len(parts) != 2 or not parts[1].isidentifier():
+        raise template.TemplateSyntaxError(f"'{parts[0]}' takes one name to store its content under.")
+    nodelist = parser.parse(('enddlux_capture',))
+    parser.delete_first_token()
+    return CaptureNode(nodelist, parts[1])
+
+
 @register.simple_tag(takes_context=True)
 def dlux_inplace(context):
     """What the page tells ``inplace.js`` (``dlux.inplace``), or ``None``."""

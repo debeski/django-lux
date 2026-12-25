@@ -323,11 +323,64 @@ def record_manager(request):
     return DynamicModalManagerView.as_view(model=ContentType, manager=True)(request)
 
 
+# Public pages on dlux/public_base.html under the strict public policy
+# (`script-src 'self'; style-src 'self'`, no nonce), for the public modal.
+from csp.constants import SELF  # noqa: E402
+from csp.decorators import csp_replace  # noqa: E402
+
+PUBLIC_POLICY = {'script-src': [SELF], 'style-src': [SELF]}
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_list(request):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_list.html', {'items': [1, 2, 3]})
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_item(request, item):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_item.html', {'item': item, 'next': item % 3 + 1})
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_cases(request):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_cases.html')
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_case(request, name):
+    from django.shortcuts import render
+    response = render(request, 'e2e/public_case.html', {'name': name})
+    if name == 'download':
+        response['Content-Disposition'] = 'attachment; filename="page.html"'
+    return response
+
+
+@csp_replace(PUBLIC_POLICY)
+def public_nav(request, links):
+    from django.shortcuts import render
+    return render(request, 'e2e/public_nav.html', {'links': links})
+
+
+def public_language(request, code):
+    from django.shortcuts import redirect
+    request.session['lang'] = code
+    return redirect('/e2e-public/')
+
+
 urlpatterns = [
     path('e2e-project-scripts/', project_scripts),
     path('e2e-ribbon/', ribbon_strips),
     path('e2e/password-earlier/', password_earlier),
     path('e2e-records/manage/', record_manager),
+    path('e2e-public/', public_list),
+    path('e2e-public/item/<int:item>/', public_item),
+    path('e2e-public/cases/', public_cases),
+    path('e2e-public/case/<str:name>/', public_case),
+    path('e2e-public/nav/<str:links>/', public_nav),
+    path('e2e-public/lang/<str:code>/', public_language),
     *sample_routes,
     path('', include('dlux.urls')),
 ]

@@ -1,0 +1,21 @@
+{% extends 'dlux/public_base.html' %}
+{% block title %}Header links{% endblock %}
+{% block nav %}{% if links != 'none' %}
+<a href="/e2e-public/nav/{{ links }}/" aria-current="page">{% if CURRENT_LANG == 'ar' %}الرئيسية{% else %}Home{% endif %}</a>
+<a href="/e2e-public/item/1/" data-dlux-public-modal>{% if CURRENT_LANG == 'ar' %}الخدمات{% else %}Services{% endif %}</a>
+<a href="#contact">{% if CURRENT_LANG == 'ar' %}اتصل بنا{% else %}Contact{% endif %}</a>
+{% if links != 'few' %}<a href="/e2e-public/">{% if CURRENT_LANG == 'ar' %}القوانين والقرارات{% else %}Laws and decisions{% endif %}</a>
+<button type="button" data-e2e-button>{% if CURRENT_LANG == 'ar' %}إمكانية الوصول{% else %}Accessibility{% endif %}</button>
+<a class="btn btn-primary" href="/e2e-public/">{% if CURRENT_LANG == 'ar' %}قدّم شكوى{% else %}Make a complaint{% endif %}</a>{% endif %}
+{% if links == 'word' %}<a href="#" data-e2e-word>customer.services.office@ministryofeconomyandtrade.example.org</a>{% endif %}
+{% if links == 'long' %}{% for row in '12345678901234567890' %}<a href="/e2e-public/item/{{ forloop.counter }}/">Department number {{ forloop.counter }}</a>
+{% endfor %}{% endif %}{% endif %}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1>Header links</h1>
+    <p><a href="/e2e-public/" data-e2e-first>First link of the page</a></p>
+    {% for row in '0123456789012345678901234567890123456789' %}<p data-e2e-row>Row {{ forloop.counter }}</p>{% endfor %}
+    <h2 id="contact">Contact</h2>
+</div>
+{% endblock %}
+{% block scripts %}{% include 'dlux/public/modal.html' %}{% endblock %}

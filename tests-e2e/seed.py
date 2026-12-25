@@ -141,6 +141,9 @@ def main():
     if '--captcha' in sys.argv:
         s.auth_config = {**(s.auth_config or {}), 'captcha_enabled': True}
     s.extra_config = extra
+    if '--public-titlebar' in sys.argv:
+        s.homepage_config = {**(s.homepage_config or {}), 'public': {
+            'enabled': True, 'title': 'Citizen Services', 'show_titlebar': True}}
     if '--every-option' in sys.argv:
         every_option(s)
     if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
@@ -170,7 +173,7 @@ def every_option(s):
     s.theme_picker_location = 'disabled'
     s.homepage_config = {**(s.homepage_config or {}), 'public': {
         'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-        'meta_description': 'Who we are', 'show_titlebar': True, 'show_sidebar': True,
+        'meta_description': 'Who we are', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
     }}
     s.notification_config = {
         'enabled': True,

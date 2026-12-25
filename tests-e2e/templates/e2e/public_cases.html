@@ -1,0 +1,22 @@
+{% extends 'dlux/public_base.html' %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h1>Cases</h1>
+    <form>
+        <label for="id_name">Filter</label><input id="id_name" name="name">
+        <label for="id_agree">Only open</label><input type="checkbox" id="id_agree" name="agree">
+    </form>
+    <ul class="list-unstyled d-grid gap-2" data-e2e-cases>
+        <li><a href="/e2e-public/case/contents/" data-dlux-public-modal>contents</a></li>
+        <li><a href="/e2e-public/case/contents/#fees" data-dlux-public-modal>contents at fees</a></li>
+        <li><a href="/e2e-public/case/form/" data-dlux-public-modal>form</a></li>
+        <li><a href="/e2e-public/case/hostile/" data-dlux-public-modal>hostile</a></li>
+        <li><a href="/e2e-public/case/download/" data-dlux-public-modal>download</a></li>
+        <li><a href="/e2e-public/case/title/" data-dlux-public-modal>title</a></li>
+        <li><a href="/e2e-public/item/8/" data-dlux-public-modal>page without the include</a></li>
+    </ul>
+    {% for row in '0123456789012345678901234567890123456789' %}<p>Row {{ forloop.counter }}</p>{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}{% include 'dlux/public/modal.html' %}{% endblock %}

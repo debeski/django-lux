@@ -15,7 +15,9 @@ for every visitor and passes `script-src 'self'; style-src 'self'`. Pages that
 need the sidebar, the DjangoLux runtime or the dynamic modal extend
 `dlux/base.html` instead.
 
-Blocks: title, meta, extra_css, header, content, footer, scripts.
+Blocks: title, meta, extra_css, header, nav, content, footer, scripts.
+`nav` takes links and buttons for the default header; while it is empty the header
+has no navigation, no menu button and no script.
 {% endcomment %}
 <html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}"{% if dlux_public.theme %} class="theme-{{ dlux_public.theme.slug }}"{% endif %}>
 <head>
@@ -38,13 +40,20 @@ Blocks: title, meta, extra_css, header, content, footer, scripts.
 </head>
 <body class="dlux-public">
     <a class="visually-hidden-focusable dlux-public-skip" href="#mainContent">{{ DLUX_STRINGS.public_skip_to_content|default:"Skip to content" }}</a>
-    {% block header %}{% if dlux_public.public.show_titlebar %}
-    <header class="dlux-public-header">
+    {% block header %}{% if dlux_public.public.show_titlebar %}{% dlux_capture dlux_public_nav %}{% block nav %}{% endblock %}{% enddlux_capture %}{% if dlux_public_nav %}
+    {# Before the header and not deferred: it measures the links as soon as they are read, before any of it is painted. #}
+    <script src="{% dlux_static 'dlux/public/js/public_nav.js' %}" nonce="{{ request.csp_nonce }}"></script>{% endif %}
+    <header class="dlux-public-header{% if dlux_public_nav %} dlux-public-header--nav{% endif %}">
         <div class="container dlux-public-header__inner">
             <a class="dlux-public-brand" href="{{ dlux_public.home_url }}">
                 {% if APP_CONFIG.logo_url %}<img class="dlux-public-brand__logo" src="{{ APP_CONFIG.logo_url }}" alt="" width="40" height="40">{% endif %}
                 <span class="dlux-public-brand__name">{{ dlux_public.title }}</span>
-            </a>
+            </a>{% if dlux_public_nav %}
+            <nav class="dlux-public-nav" aria-label="{{ DLUX_STRINGS.public_nav_label|default:'Main menu' }}" data-dlux-public-nav>
+                <button type="button" class="dlux-public-nav__toggle" aria-expanded="false" aria-controls="dluxPublicNavLinks" aria-label="{{ DLUX_STRINGS.public_nav_menu|default:'Menu' }}" data-dlux-public-nav-toggle hidden><i class="bi bi-list" aria-hidden="true"></i></button>
+                <div class="dlux-public-nav__links" id="dluxPublicNavLinks" data-dlux-public-nav-links>{{ dlux_public_nav }}</div>
+                <dlux-public-nav-end hidden></dlux-public-nav-end>
+            </nav>{% endif %}
         </div>
     </header>
     {% endif %}{% endblock %}

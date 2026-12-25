@@ -9,14 +9,43 @@ scripts, and nothing inline.
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.http import HttpResponse
+from django.template import TemplateSyntaxError, engines
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import include, path
 from django.views.generic import TemplateView
 
 from dlux.models import SystemSettings
 
+NAV_PAGE = '''{% extends "dlux/public_base.html" %}
+{% block nav %}<a href="/shop/" aria-current="page">Shop &amp; more</a>
+<a href="/find/">{{ request.GET.q }}</a>{% endblock %}'''
+EMPTY_NAV_PAGE = '''{% extends "dlux/public_base.html" %}
+{% block nav %}
+    {# Nothing for this visitor. #}{% if False %}<a href="/staff/">Staff</a>{% endif %}
+{% endblock %}'''
+
+
+def _page(source, **context):
+    def view(request):
+        template = engines['django'].from_string(source)
+        return HttpResponse(template.render({
+            name: engines['django'].from_string(value).template for name, value in context.items()
+        }, request))
+    return view
+
+
 urlpatterns = [
     path('storefront/', TemplateView.as_view(template_name='dlux/public_base.html')),
+    path('nav/', _page(NAV_PAGE)),
+    path('nav/empty/', _page(EMPTY_NAV_PAGE)),
+    path('nav/more/', _page(
+        '{% extends middle %}{% block nav %}{{ block.super }}<a href="/contact/">Contact</a>{% endblock %}',
+        middle=NAV_PAGE,
+    )),
+    path('nav/header/', _page(
+        '{% extends middle %}{% block header %}<header>Own header</header>{% endblock %}', middle=NAV_PAGE,
+    )),
     path('', include('dlux.urls')),
 ]
 
@@ -53,12 +82,12 @@ class PublicBaseTests(TestCase):
     def setUp(self):
         _configure()
 
-    def _page(self, language=None):
+    def _page(self, language=None, address='/storefront/'):
         if language:
             session = self.client.session
             session['lang'] = language
             session.save()
-        response = self.client.get('/storefront/')
+        response = self.client.get(address)
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
@@ -114,6 +143,59 @@ class PublicBaseTests(TestCase):
         user.profile.save()
         self.client.force_login(user)
         self.assertEqual(self._page(), anonymous)
+
+
+    def test_header_links_come_with_a_menu_button_and_one_script(self):
+        html = self._page(address='/nav/')
+        self.assertIn('class="dlux-public-header dlux-public-header--nav"', html)
+        self.assertIn('<nav class="dlux-public-nav" aria-label="Main menu"', html)
+        self.assertRegex(html, r'<button type="button" class="dlux-public-nav__toggle" aria-expanded="false" '
+                               r'aria-controls="dluxPublicNavLinks" aria-label="Menu" [^>]*hidden>')
+        self.assertRegex(html, r'id="dluxPublicNavLinks"[^>]*><a href="/shop/" aria-current="page">Shop &amp; more</a>')
+        self.assertEqual(re.findall(r'<script[^>]*src="([^"?]*)', html), ['/static/dlux/public/js/public_nav.js'])
+        self.assertRegex(html, r'<script src="[^"]*public_nav\.js[^"]*" nonce="[^"]*"></script>')
+        self.assertIsNone(re.search(r'\sstyle\s*=|\son[a-z]+\s*=|<style', html, re.I))
+
+    def test_header_links_are_escaped_as_in_any_block(self):
+        html = self._page(address='/nav/?q=<script>alert(1)</script>')
+        self.assertIn('<a href="/find/">&lt;script&gt;alert(1)&lt;/script&gt;</a>', html)
+        self.assertNotIn('<script>', html)
+
+    def test_header_links_in_arabic(self):
+        html = self._page(language='ar', address='/nav/')
+        self.assertIn('aria-label="القائمة الرئيسية"', html)
+        self.assertIn('aria-label="القائمة"', html)
+
+    def test_an_empty_nav_block_leaves_the_page_as_it_is(self):
+        self.assertEqual(self._page(address='/nav/empty/'), self._page())
+        self.assertNotIn('dlux-public-nav', self._page())
+
+    def test_a_page_adds_to_the_links_of_its_own_base(self):
+        html = self._page(address='/nav/more/')
+        self.assertRegex(html, r'(?s)Shop &amp; more</a>.*<a href="/contact/">Contact</a></div>')
+        self.assertEqual(html.count('<nav '), 1)
+
+    def test_links_follow_the_header_they_stand_in(self):
+        self.assertNotIn('public_nav.js', self._page(address='/nav/header/'))
+        _configure(show_titlebar=False)
+        html = self._page(address='/nav/')
+        self.assertNotIn('Shop', html)
+        self.assertNotIn('<script', html)
+
+
+class CaptureTagTests(SimpleTestCase):
+    def _render(self, source):
+        return engines['django'].from_string('{% load dlux_tags %}' + source).render()
+
+    def test_whitespace_counts_as_nothing(self):
+        source = '{%% dlux_capture part %%}%s{%% enddlux_capture %%}[{{ part }}]{%% if part %%}yes{%% endif %%}'
+        self.assertEqual(self._render(source % ' \n '), '[]')
+        self.assertEqual(self._render(source % ' <b>x</b>'), '[ <b>x</b>]yes')
+
+    def test_it_takes_one_name(self):
+        for arguments in ('', ' one two', ' "text"'):
+            with self.subTest(arguments=arguments), self.assertRaises(TemplateSyntaxError):
+                self._render('{% dlux_capture' + arguments + ' %}x{% enddlux_capture %}')
 
 
 @override_settings(ROOT_URLCONF='dlux.tests.test_public_base')

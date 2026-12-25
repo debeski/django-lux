@@ -838,6 +838,10 @@ class LayoutMixin:
                                 Div(Field('public_root_meta_description', dir='auto'), css_class='col-lg-6'),
                                 css_class='g-3 mb-3',
                             ),
+                            Row(
+                                Div(Field('public_root_modal_size'), css_class='col'),
+                                css_class='g-3 mb-3',
+                            ),
                             css_class=f"dlux-public-page-dependent dlux-dependent-settings{'' if self.initial.get('public_root', False) else ' is-disabled'}",
                             data_public_page_dependent='true',
                             aria_disabled='false' if self.initial.get('public_root', False) else 'true',

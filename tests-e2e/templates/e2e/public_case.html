@@ -1,0 +1,31 @@
+{% extends 'dlux/public_base.html' %}
+{% block title %}Case {{ name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <article data-dlux-public-modal-body data-e2e-case="{{ name }}">
+        <h1 data-dlux-public-modal-title>{% if name == 'title' %}renewal_final_version_signed_and_stamped_2026-12-24_second_copy.pdf{% else %}Case {{ name }}{% endif %}</h1>
+        {% if name == 'contents' %}
+        <a href="#fees">Fees</a>
+        {% for row in '0123456789012345678901234567890123456789' %}<p data-e2e-line>Paragraph {{ forloop.counter }}. The office answers within three working days and sends a notice by mail.</p>{% endfor %}
+        <h2 id="fees">Fees</h2>
+        <details><summary>How do I pay?</summary><p>At the office.</p></details>
+        {% for row in '0123456789012345678901234567890123456789' %}<p data-e2e-line>Paragraph {{ forloop.counter }} after the fees.</p>{% endfor %}
+        <a href="#">Back to the top</a>
+        {% elif name == 'form' %}
+        <form method="post" action="/e2e-public/case/form/">{% csrf_token %}
+            <label for="id_name">Your name</label><input id="id_name" name="name" aria-describedby="id_name_help" value="A long name to select">
+            <p id="id_name_help">As on your card.</p>
+            <label for="id_agree">I agree</label><input type="checkbox" id="id_agree" name="agree">
+        </form>
+        <a href="/e2e-public/case/download/" data-dlux-public-modal>download inside</a>
+        <a href="/e2e-public/item/8/" data-dlux-public-modal>plain page inside</a>
+        <a href="/e2e-public/case/title/" data-dlux-public-modal>title inside</a>
+        {% elif name == 'hostile' %}
+        <form onclick="window.__ran = 1" action="javascript:window.__ran = 2" data-e2e-shadow><input name="attributes"></form>
+        <svg width="80" height="20" data-e2e-svg><a><animate attributeName="href" values="javascript:window.__ran = 3" fill="freeze" dur="0.01s"/><text y="15">Click</text></a></svg>
+        <img name="documentElement" alt="Name of a page property">
+        {% else %}<p>Details.</p>{% endif %}
+    </article>
+</div>
+{% endblock %}
+{% block scripts %}{% include 'dlux/public/modal.html' %}{% endblock %}

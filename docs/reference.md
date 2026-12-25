@@ -529,11 +529,16 @@ never stored here; see
     "theme": "",
     "title": "",
     "meta_description": "",
+    "modal_size": "standard",
     "show_titlebar": false,
     "show_sidebar": false
   }
 }
 ```
+
+`public.modal_size` (`compact`, `standard` or `wide`; legacy flat key
+`public_root_modal_size`) sets the width of the public modal
+(`dlux/public/modal.html`) on wide screens.
 
 New code uses `homepage_config` and `search_config`, or their accepted aliases
 (`homepage`/`public_homepage`, `search`/`global_search`). Until 2.0 the legacy
@@ -1091,6 +1096,8 @@ def complaint(request):
 | Helper | Purpose |
 | --- | --- |
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
+| `{% block nav %}` in `dlux/public_base.html` | Links and buttons for the public header, in a row while they fit and behind a menu button when they do not. Script: `dlux/public/js/public_nav.js`, loaded only when the block has content. See [Template Customization](template-customization.md#header-links). |
+| `{% include "dlux/public/modal.html" %}` | The public modal for pages on `dlux/public_base.html`, included once in the `scripts` block of the list page and of the item page. Links marked `data-dlux-public-modal` open their page's `data-dlux-public-modal-body` fragment in a dialog (title from `data-dlux-public-modal-title` or the fragment's `<h1>`); width from `homepage_config.public.modal_size`. Script: `dlux/public/js/public_modal.js`. See [Template Customization](template-customization.md#public-modal). |
 | `build_settings_toggle_field(form, 'field_name', css_class='...')` | Render the shared setup/System Settings toggle-card control for boolean fields. |
 | `settings_section(title, *items)` | A titled panel for a project settings form's layout, to split a long tile into several panels. See [UI Integration](ui-integration.md#how-a-settings-tile-looks). |
 | `DluxLookupField(queryset=..., create={...})` | Turn a ForeignKey into a search-and-add box: type a name, reuse an exact match, get warned about a near miss, add what is genuinely new. See [UI Integration](ui-integration.md#search-and-add-fields). |
