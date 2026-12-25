@@ -154,6 +154,8 @@ if os.environ.get('DLUX_E2E_OLD_SESSION'):
 
         settings_row = SystemSettings.load()
         settings_row.prevent_multiple_active_sessions = 'on' in request.GET
+        settings_row.auth_config = {
+            **(settings_row.auth_config or {}), 'inactivity_timeout_enabled': 'idle' in request.GET, 'inactivity_timeout_minutes': 1}
         settings_row.save()
         return HttpResponse('')
 

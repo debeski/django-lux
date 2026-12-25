@@ -374,6 +374,27 @@ class WhoMakesOneTests(LinkCodeCase):
         self.show(current_password='testpass123')
         self.show()
 
+    def test_new_codes_make_the_ten_minutes_no_longer(self):
+        self.old_session()
+        self.show(current_password='testpass123')
+        session = self.client.session
+        session['dlux_link_code_confirmed'] = {'user': self.user.pk, 'at': time.time() - 540}
+        session.save()
+        before = session['dlux_link_code_confirmed']
+        self.show()
+        self.assertEqual(self.client.session['dlux_link_code_confirmed'], before)
+        # Nor does a sign-in a moment ago, which asked nothing here.
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.show()
+        self.assertNotIn('dlux_link_code_confirmed', self.client.session)
+
+    def test_a_question_asked_for_the_first_time_is_no_mistake(self):
+        self.old_session()
+        page = self.client.post(self.page, {'decision': 'show'}, secure=True)
+        self.assertContains(page, 'name="current_password"')
+        self.assertNotContains(page, 'is-invalid')
+
     def test_the_second_factor_is_not_asked_for_every_new_code(self):
         self.old_session()
         with patch('dlux.auth.identity_check.second_factor_on', return_value=True), \
@@ -387,7 +408,7 @@ class WhoMakesOneTests(LinkCodeCase):
         session = self.client.session
         session['dlux_link_code_confirmed'] = {'user': self.user.pk, 'at': time.time() - 601}
         session.save()
-        self.assertEqual(self.client.post(self.page, {'decision': 'show'}, secure=True).status_code, 400)
+        self.assertContains(self.client.post(self.page, {'decision': 'show'}, secure=True), 'name="current_password"')
 
     def test_an_account_without_a_password(self):
         self.user.set_unusable_password()
@@ -396,7 +417,7 @@ class WhoMakesOneTests(LinkCodeCase):
         self.old_session()
         page = self.client.get(self.page, secure=True)
         self.assertContains(page, f"{reverse('confirm_identity')}?next=%2F")
-        self.assertEqual(self.client.post(self.page, {'decision': 'show'}, secure=True).status_code, 400)
+        self.assertContains(self.client.post(self.page, {'decision': 'show'}, secure=True), f"{reverse('confirm_identity')}?next=%2F")
         self.assertFalse(ClientGrant.objects.exists())
 
     def test_a_site_without_an_app(self):

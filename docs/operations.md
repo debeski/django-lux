@@ -42,7 +42,9 @@ and destructive data reset. Both require the
 [current password](security-dsrp-1.md#when-the-current-password-is-asked-for), data reset at every run. Reset data excludes
 System Settings, updater state, permission groups, superusers, and any model whose
 rows are only a line of another record (an invoice's items go with the invoice).
-Take a full system backup before using data reset.
+Take a full system backup before using data reset. Clearing users or linked apps signs
+their [devices](client-apps.md#when-a-sign-in-ends) out, and the apps on them erase their
+copies.
 
 Reset data runs in one of two modes:
 

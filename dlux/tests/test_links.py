@@ -1,5 +1,6 @@
 """The Links window, and a person's linked devices on the profile and on their record."""
 
+import re
 import time
 from datetime import timedelta
 
@@ -136,6 +137,22 @@ class AppTests(LinksCase):
         self.assertEqual(ClientApp.objects.count(), 1)
         self.assertTrue(self.post('client_app_add', data=self.values()).json()['success'])
 
+    def test_an_account_without_a_password_cannot_link_or_give_more(self):
+        self.admin.set_unusable_password()
+        self.admin.save()
+        self.client.force_login(self.admin)
+        for name, args, values in (
+            ('client_app_add', [], self.values(abilities=['shop.people_write'])),
+            ('client_app_edit', [self.app.pk], self.values(app_id=self.app.app_id, name='Phone', abilities=['shop.people_write'])),
+        ):
+            for password in ('', PASSWORD):
+                with self.subTest(name, password=password):
+                    response = self.post(name, args, {**values, 'current_password': password})
+                    self.assertAsks(response, 'links_password')
+        self.assertEqual([(app.pk, app.abilities) for app in ClientApp.objects.all()], [(self.app.pk, [])])
+        # What ends something stays possible, for a lost phone.
+        self.assertTrue(self.post('client_app_sign_out', [self.app.pk]).json()['success'])
+
     def test_giving_more_asks_and_taking_away_does_not(self):
         values = {**self.values(app_id=APP_ID), 'current_password': ''}
         more = {**values, 'abilities': ['shop.people_read']}
@@ -222,13 +239,28 @@ class AppTests(LinksCase):
         _device, raw = self.device_of()
         html = self.html('client_app_delete', [self.app.pk])
         self.assertIn('Phone &lt;b&gt;', html)
-        self.assertIn('1 devices', html)
+        self.assertIn('signed out: 1.', html)
         self.assertTrue(ClientApp.objects.exists())
         self.typed(minutes=11)
         self.assertAsks(self.post('client_app_delete', [self.app.pk]), 'links_end_password')
         self.assertTrue(self.post('client_app_delete', [self.app.pk], {'current_password': PASSWORD}).json()['success'])
         self.assertFalse(ClientApp.objects.exists() or LinkedDevice.objects.exists())
         self.assertEqual(self.works(raw), 'signed_out')
+        entry = ActivityLog.objects.get(action='APP_SIGN_OUT')
+        self.assertEqual((entry.category, entry.details['app'], entry.details['count']), ('audit', self.app.name, 1))
+
+    def test_every_app_that_is_linked_is_in_the_audit_log(self):
+        self.assertTrue(self.post('client_app_add', data=self.values()).json()['success'])
+        entry = ActivityLog.objects.get(action='APP_PERMISSIONS')
+        self.assertEqual((entry.category, entry.details['added']), ('audit', []))
+
+    def test_a_wrong_app_id_is_said_once_and_read_out(self):
+        for app_id in ('phone', '', 'Com.Example.X'):
+            html = self.post('client_app_add', data=self.values(app_id=app_id)).json()['html']
+            self.assertEqual(html.count('invalid-feedback'), 1, app_id)
+            for described in re.findall(r'aria-describedby="([^"]+)"', html):
+                for target in described.split():
+                    self.assertIn(f'id="{target}"', html)
 
 
 class AskedToBeLinkedTests(LinksCase):
@@ -277,15 +309,32 @@ class DevicesOfAnAppTests(LinksCase):
         for app in (9999, 'x', '-1', ''):
             self.html(part='devices', app=app, status=404)
 
-    def test_a_long_list_has_pages(self):
+    def many(self, count):
         LinkedDevice.objects.bulk_create(LinkedDevice(
             app=self.app, user=self.user, device_uid=str(number), name=str(number), token_hash=str(number),
-            expires_at=timezone.now() + timedelta(days=1)) for number in range(30))
+            expires_at=timezone.now() + timedelta(days=1)) for number in range(count))
+
+    def test_a_long_list_has_pages(self):
+        self.many(30)
         self.assertEqual(len(self.shown(self.html(part='devices', app=self.app.pk))), 25)
         second = self.html(part='devices', page=2, app=self.app.pk)
         self.assertEqual(len(self.shown(second)), 5)
         self.assertIn('part=devices&amp;app=', second)
         self.assertEqual(len(self.shown(self.html(part='devices', page='nonsense', app=self.app.pk))), 25)
+
+    def test_signing_one_out_goes_back_to_its_page(self):
+        self.many(27)
+        devices = LinkedDevice.objects.order_by('pk')
+        second = self.html(part='devices', page=2, app=self.app.pk)
+        self.assertIn(f"{reverse('linked_device_sign_out', args=[devices[0].pk])}?from=links&amp;page=2", second)
+        answer = self.post('linked_device_sign_out', [devices[0].pk], query='?from=links&page=2').json()
+        self.assertEqual(answer['show_url'], f"{reverse('manage_links')}?part=devices&app={self.app.pk}&page=2")
+
+    def test_one_that_is_gone_already(self):
+        device, _raw = self.device_of()
+        linked_devices.sign_out([device])
+        self.assertIn(get_strings()['linked_device_gone'], self.html('linked_device_sign_out', [device.pk]))
+        self.assertEqual(self.post('linked_device_sign_out', [device.pk], query='?from=links').json()['show_url'], reverse('manage_links'))
 
     def test_signing_one_out_goes_back_to_the_list(self):
         device, raw = self.device_of()
@@ -302,7 +351,7 @@ class DevicesOfAnAppTests(LinksCase):
         raws = [self.device_of()[1], self.device_of(self.admin)[1]]
         desk = ClientApp.objects.create(name='Desk', app_id='com.example.desk')
         _device, stays = self.sign_in(app=desk)
-        self.assertIn('2 devices', self.html('client_app_sign_out', [self.app.pk]))
+        self.assertIn('signed out: 2.', self.html('client_app_sign_out', [self.app.pk]))
         self.typed(minutes=11)
         self.assertAsks(self.post('client_app_sign_out', [self.app.pk]), 'links_end_password')
         self.assertTrue(self.post('client_app_sign_out', [self.app.pk], {'current_password': PASSWORD}).json()['success'])
@@ -349,6 +398,11 @@ class ProfileTests(LinksCase):
             for key in ('linked_devices_browsers', 'trust_this_device'):
                 self.assertNotIn(f">{get_strings()[key]}<", page)
             self.assertNotIn('profile-session-trust-form', page)
+            # Nor does a text send people to a list that is not there.
+            device, _raw = self.device_of()
+            self.assertNotIn(get_strings()['signed_in_devices_desc'], page)
+            self.assertNotIn(get_strings()['linked_device_browser_too'], self.html('linked_device_sign_out', [device.pk]))
+        self.assertIn(get_strings()['linked_device_browser_too'], self.html('linked_device_sign_out', [device.pk]))
 
     def test_signing_out(self):
         device, raw = self.device_of()
@@ -360,7 +414,8 @@ class ProfileTests(LinksCase):
         self.assertTrue(answer['refresh_parent'] and answer['close_modal'])
         self.assertEqual((self.works(raw), self.works(admin_raw)), ('signed_out', True))
         self.assertEqual(ActivityLog.objects.get(action='APP_SIGN_OUT').user, self.user)
-        self.assertEqual(self.post('linked_device_sign_out', [device.pk]).status_code, 404)
+        # Pressed once more in another window: it is signed out, as asked.
+        self.assertTrue(self.post('linked_device_sign_out', [device.pk]).json()['close_modal'])
 
     def test_an_old_session_types_the_password(self):
         device, raw = self.device_of()

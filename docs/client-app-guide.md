@@ -41,7 +41,7 @@ of an app works with every site it is linked to.
 
 `issuer` must be the address the document was read from; if it is not, stop. Remember it
 with the sign-in. The addresses below are relative to `dlux_root`, because a project may
-mount DjangoLux anywhere.
+mount DjangoLux anywhere. The document is public: it answers with and without a token.
 
 ## 2. Sign In
 
@@ -67,8 +67,9 @@ answer whose `state` is not yours or whose `iss` is missing or is not the rememb
 `issuer`.** So use a library's two calls, `authorize` and then `token`, and not one that
 does both without showing you the answer in between.
 
-An app that is not linked, or a return address that is not the app's, ends on a page of
-the site and never leads back.
+An app that is not linked or is switched off, or a return address that is not the app's,
+ends on a page of the site and never leads back. So let the person cancel the sign-in in
+the app.
 
 ### Or Scan A Code
 
@@ -129,6 +130,9 @@ Send `Authorization: Bearer <token>` with each request, and no cookies.
  "device": {"name": "iPhone", "model": "iPhone 16", "system": "iOS 19", "app_version": "2.1"}}
 ```
 
+`expires_at` is the day the sign-in ends if the app is not used, in UTC and without parts
+of a second. It moves on with use, so show it and never decide by it.
+
 Ask it at every start and after a `403 not_given`. Hide what is not in `abilities`; the
 site refuses it in any case.
 
@@ -154,6 +158,8 @@ person's language where the person is known.
 | `403 password_change_required` | sends the person to the site |
 | `403 app_too_old` | asks for an update of the app. Reserved: DjangoLux never sends it by itself |
 | `400 invalid_request`, `400 invalid_grant` and other OAuth codes | starts the sign-in again |
+| `404 not_found` | that record or address is not there, or is not this person's to see |
+| `request_failed`, with the status 405, 413, 416, 422, 500 or another | shows an error; the status says what was wrong with the request |
 | `429 slow_down` | waits as long as `Retry-After` says |
 | `500 not_an_app_answer` | shows an error, never a success |
 | `503 temporarily_unavailable` | tries later |

@@ -173,10 +173,13 @@ def remember_signed_out(device):
 
 
 def _delete(device):
-    """Deletes the row with what hangs on it. An error in a project's receiver must not keep the sign-in alive."""
+    """Deletes the row with what hangs on it. An error in a project's receiver must not keep the sign-in alive,
+    so this is a transaction of its own. A device that signed in again in between keeps its row."""
     try:
         with transaction.atomic():
-            device.delete()
+            ended = type(device).objects.select_for_update(of=('self',)).filter(pk=device.pk, token_hash=None).first()
+            if ended is not None:
+                ended.delete()
     except Exception:
         logger.exception('A linked device was signed out, but its row could not be deleted.')
         return False
@@ -190,12 +193,16 @@ def _end_token(device):
 
 def sign_out(devices):
     """End these sign-ins on purpose: each app erases its copy when it asks again. Returns how many."""
+    from ..models import LinkedDevice
+
     count = 0
     for device in devices:
         with transaction.atomic():
-            remember_signed_out(device)
-            _end_token(device)
-        _delete(device)
+            # The device may have signed in again since the list was read: the token it has now is the one that ends.
+            now = LinkedDevice.objects.select_for_update(of=('self',)).filter(pk=device.pk).first() or device
+            remember_signed_out(now)
+            _end_token(now)
+        _delete(now)
         count += 1
     return count
 

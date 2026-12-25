@@ -9,6 +9,7 @@ while it fits.
 import uuid
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
@@ -44,7 +45,8 @@ class ClientApp(models.Model):
 
         super().clean()
         try:
-            self.app_id = clean_app_id(self.app_id)
+            # Without one the field has its own message.
+            self.app_id = clean_app_id(self.app_id) if self.app_id else ''
         except ValueError as exc:
             raise ValidationError({'app_id': str(exc)}) from exc
         if not self.idle_days or self.idle_days > LinkedDevice.LONGEST_DAYS:
@@ -70,7 +72,9 @@ class SignInQuerySet(models.QuerySet):
 class LinkedDeviceQuerySet(SignInQuerySet):
     def signed_in(self):
         """The devices whose sign-in works now. Ask this right before anything is sent to a device."""
-        return self.still_good().filter(token_hash__isnull=False)
+        # Whoever must set a new password first gets nothing on request either.
+        waiting = get_user_model()._base_manager.filter(profile__preferences__force_password_change=True)
+        return self.still_good().filter(token_hash__isnull=False).exclude(user__in=waiting)
 
 
 class LinkedDevice(models.Model):
@@ -169,4 +173,6 @@ def relations_to(model):
     return [
         relation for relation in model._meta.get_fields(include_hidden=True)
         if relation.auto_created and not relation.concrete and not relation.related_model._meta.auto_created
+        # A GenericRelation is listed the other way round: nothing of its model points here.
+        and not relation.field.one_to_many
     ]

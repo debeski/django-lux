@@ -10,7 +10,8 @@
  * ~30s before expiry with a "Stay signed in" dismiss button that clears the
  * timer AND pings the keepalive endpoint so the server-side backstop
  * (DluxMiddleware) stays in sync. On expiry the user is signed out (POST to the
- * logout view) and routed to the idle session-ended interstitial.
+ * logout view) and routed to the idle session-ended interstitial, or back to a
+ * page that waits for their answer (data-dlux-idle-return), by way of the sign-in.
  */
 (function () {
     'use strict';
@@ -35,7 +36,10 @@
     };
     var KEEPALIVE_URL = _u('sessionKeepalive', null, '/accounts/session-keepalive/');
     var LOGOUT_URL = _u('logout', null, '/accounts/logout/');
-    var ENDED_URL = _u('sessionEnded', null, '/accounts/session-ended/') + '?reason=idle_timeout';
+    var waiting = document.querySelector('[data-dlux-idle-return]');
+    var ENDED_URL = waiting
+        ? waiting.getAttribute('data-dlux-idle-return')
+        : _u('sessionEnded', null, '/accounts/session-ended/') + '?reason=idle_timeout';
 
     var strings = window.DLUX_STRINGS || {};
     function s(key, fallback) {

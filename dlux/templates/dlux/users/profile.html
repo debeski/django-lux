@@ -298,7 +298,7 @@
                                 </div>
                                 <div>
                                     <h5 class="mb-0">{{ DLUX_STRINGS.signed_in_devices }}</h5>
-                                    <p class="small mb-0 text-muted">{{ DLUX_STRINGS.signed_in_devices_desc }}</p>
+                                    {% if profile_show_devices %}<p class="small mb-0 text-muted">{{ DLUX_STRINGS.signed_in_devices_desc }}</p>{% endif %}
                                 </div>
                             </div>
                             {% if profile_show_devices %}<span class="badge bg-light text-dark border ms-sm-auto">{{ active_sessions|length }} {{ DLUX_STRINGS.active_sessions }}</span>{% endif %}

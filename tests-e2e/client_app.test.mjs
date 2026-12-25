@@ -114,6 +114,28 @@ test('one session per person: allowing an app leaves the one at the desk alone',
   } finally { await desk.ctx.close(); await phone.ctx.close(); }
 });
 
+test('the page was left open too long: after the next sign-in the app is still the one that asks', async () => {
+  const { ctx, page, errors } = await open();
+  try {
+    await page.goto(`${BASE}/accounts/login/`);
+    await signIn(page);
+    await page.goto(`${BASE}/e2e/one-session/?idle`);
+    await page.clock.install();
+    await page.goto(ask());
+    await page.waitForSelector('button[value="allow"]');
+    await page.clock.runFor(32000);
+    await page.waitForSelector('.dlux-idle-modal__dialog');
+    await page.clock.runFor(32000);
+    await page.waitForURL((url) => url.pathname.includes('/login/'));
+    await page.clock.resume();
+    await signIn(page);
+    await page.waitForSelector('button[value="allow"]');
+    assert.match(await page.innerText('.dlux-public-auth-form'), /Phone app/);
+    await page.goto(`${BASE}/e2e/one-session/`);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
 test('refusing goes back without a code; a foreign address gets no way back', async () => {
   const { ctx, page, errors } = await open();
   try {

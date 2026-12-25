@@ -1,6 +1,7 @@
 import contextlib
 import threading
 
+from django.core.exceptions import SynchronousOnlyOperation
 from django.db import models
 from .middleware import get_current_user
 
@@ -33,6 +34,9 @@ def _is_scope_enabled():
         from .utils.common import is_scope_enabled
 
         return is_scope_enabled()
+    except SynchronousOnlyOperation:
+        # Not the same as "off": the caller would show every row.
+        raise
     except Exception:
         return False
 
@@ -97,15 +101,15 @@ class ScopedManager(models.Manager.from_queryset(ScopedQuerySet)):
         Apply scoping logic to an existing queryset.
         Can be used to "refresh" querysets that were created before the user was known.
         """
-        # 1. Skip if scopes are disabled
-        if not _is_scope_enabled():
-            return queryset
-
         from .middleware import get_current_user
         user = get_current_user()
-        
-        # 2. If no user or user is superuser, return all
+
+        # 1. If no user or user is superuser, return all
         if not user or not user.is_authenticated or user.is_superuser:
+            return queryset
+
+        # 2. Skip if scopes are disabled
+        if not _is_scope_enabled():
             return queryset
 
         # 3. Filter by scope
@@ -119,6 +123,8 @@ class ScopedManager(models.Manager.from_queryset(ScopedQuerySet)):
             else:
                 # Non-scoped users see only the Centralized (un-scoped) archive
                 return queryset.filter(scope__isnull=True)
+        except SynchronousOnlyOperation:
+            raise
         except Exception:
             return queryset
 

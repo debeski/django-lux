@@ -1,6 +1,6 @@
 <div class="mb-3 dlux-form-group">
     <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {{ field }}
-    {% for error in field.errors %}<div class="invalid-feedback d-block text-break">{{ error }}</div>{% endfor %}
-    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% if field.errors %}<div id="{{ field.auto_id }}_error">{% for error in field.errors %}<div class="invalid-feedback d-block text-break">{{ error }}</div>{% endfor %}</div>{% endif %}
+    {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
 </div>

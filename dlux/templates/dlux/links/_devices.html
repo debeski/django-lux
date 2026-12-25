@@ -21,7 +21,7 @@
             {% include "dlux/links/_device_meta.html" %}
         </div>
         <div class="dlux-link-action">
-            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" data-dynamic-modal="{% url 'linked_device_sign_out' device.pk %}?from=links" data-modal-title="{{ DLUX_STRINGS.linked_device_sign_out }}">
+            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" data-dynamic-modal="{% url 'linked_device_sign_out' device.pk %}?from=links&amp;page={{ page.number }}" data-modal-title="{{ DLUX_STRINGS.linked_device_sign_out }}">
                 <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{{ DLUX_STRINGS.linked_device_sign_out }}
             </button>
         </div>

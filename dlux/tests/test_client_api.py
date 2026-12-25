@@ -10,6 +10,7 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import PermissionRequiredMixin
@@ -33,7 +34,9 @@ from dlux.models import (
 )
 from dlux.notifications import notify
 from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
+from dlux.middleware import _answering, get_current_request
 from dlux.tests.client_app_case import SHOP, ClientAppCase, User, declared
+from dlux.tests.document_files_app.models import Paper
 from dlux.translations import get_strings
 from dlux.utils import log_user_action
 
@@ -255,11 +258,95 @@ def _browser_view(request, kind):
         return HttpResponse('<p>a file</p>', headers={'Content-Disposition': 'attachment; filename="a.html"'})
     if kind == 'proxy':
         return HttpResponse(headers={'X-Accel-Redirect': '/_dlux_send/a.html'})
+    if kind == 'done':
+        return HttpResponse(status=204)
+    if kind == 'empty':
+        return HttpResponse(status=201)
     return HttpResponse('<p>wrong</p>', status=422)
 
 
 async def _async_view(request):
     return JsonResponse({'user': request.user.get_username()})
+
+
+def _papers_view(request):
+    return JsonResponse({'titles': [paper.title for paper in Paper.objects.order_by('title')]})
+
+
+@client_api(needs=SIGNED_IN)
+async def _async_papers_view(request):
+    return JsonResponse({'titles': [paper.title async for paper in Paper.objects.order_by('title')],
+                         'count': await Paper.objects.acount()})
+
+
+@client_api(needs=SIGNED_IN)
+def _streamed_papers_view(request):
+    def titles():
+        for paper in Paper.objects.order_by('title'):
+            yield f'{paper.title},'
+
+    return StreamingHttpResponse(titles(), content_type='text/csv')
+
+
+def _async_inside_view(request):
+    async def titles():
+        return [paper.title async for paper in Paper.objects.order_by('title')]
+
+    return JsonResponse({'titles': async_to_sync(titles)()})
+
+
+def _streamed_with_a_note_view(request):
+    def pieces():
+        try:
+            for _paper in Paper.objects.all():
+                yield 'x'
+            yield 'end'
+        finally:
+            Paper.objects.create(title='sent')
+
+    return StreamingHttpResponse(pieces(), content_type='text/csv')
+
+
+@client_api(needs=SIGNED_IN)
+async def _async_may_view(request):
+    return JsonResponse({'may': client_api.may(request, 'shop.people_read')})
+
+
+@client_api(needs='shop.people_read')
+class _ReadingView(View):
+    def get(self, request):
+        return JsonResponse({'read': 1})
+
+
+@client_api(needs='shop.people_write')
+class _WritingChildView(_ReadingView):
+    def post(self, request):
+        return JsonResponse({'written': 1})
+
+
+class _PastItsParentView(_WritingChildView):
+    """Goes round the mark of the class above it."""
+
+    def dispatch(self, request, *args, **kwargs):
+        return _ReadingView.dispatch(self, request, *args, **kwargs)
+
+
+class OtherUrls:
+    urlpatterns = [
+        path('t/open/', lambda request: JsonResponse({'closed to apps': request.user.get_username()})),
+        path('t/class/', client_api(_shared_view, needs='shop.people_read')),
+    ]
+
+
+class OtherAddresses:
+    """A project's middleware, after DjangoLux's, that gives a request other addresses."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.urlconf = OtherUrls
+        return self.get_response(request)
 
 
 urlpatterns = [
@@ -280,6 +367,15 @@ urlpatterns = [
     path('t/shared-note/', client_api(_shared_view, needs='shop.own_note')),
     path('t/async/', client_api(_async_view, needs='shop.people_read')),
     path('t/async-class/', _AsyncClassView.as_view()),
+    path('t/async-may/', _async_may_view),
+    path('t/papers/', client_api(_papers_view, needs=SIGNED_IN)),
+    path('t/papers-async/', _async_papers_view),
+    path('t/papers-streamed/', _streamed_papers_view),
+    path('t/papers-inside/', _async_inside_view),
+    path('t/papers-note/', _streamed_with_a_note_view),
+    path('t/reading/', _ReadingView.as_view()),
+    path('t/writing/', _WritingChildView.as_view()),
+    path('t/past/', _PastItsParentView.as_view()),
     path('t/naming/', _naming_view),
     path('t/body/', _body_view),
     path('t/part/', _part_view),
@@ -355,6 +451,10 @@ class CheckTests(SimpleTestCase):
         with patch('dlux.client_api._declared', return_value=({}, ['shop.app_abilities: no'])):
             self.assertEqual(self.ids(client_api_checks.check_abilities()), ['dlux.E301'])
 
+    def test_a_list_that_can_be_read_once_is_kept(self):
+        wanted = Ability('stock_read', permissions=(perm for perm in ['shop.view_product']))
+        self.assertEqual(wanted.permissions, ('shop.view_product',))
+
     def test_a_missing_text_is_a_warning_in_each_language(self):
         with declared(SHOP[0]):
             messages = client_api_checks.check_ability_texts()
@@ -366,9 +466,11 @@ class CheckTests(SimpleTestCase):
 
     def test_only_a_required_cascade_may_point_at_a_device(self):
         from dlux.models.client_apps import relations_to
-        from dlux.tests.document_files_app.models import PushAddress, PushTopic
+        from dlux.tests.document_files_app.models import DeviceVisit, PushAddress, PushTopic
 
-        self.assertEqual([r.related_model for r in relations_to(LinkedDevice)], [PushAddress])
+        self.assertEqual({r.related_model for r in relations_to(LinkedDevice)}, {PushAddress, DeviceVisit})
+        # VisitedPlace reads its visits through a GenericRelation: no key of its own points at them.
+        self.assertEqual(relations_to(DeviceVisit), [])
         self.assertEqual(client_api_checks.check_links_to_devices(), [])
         # Also on a row that hangs on a row about a device.
         for model, name in ((PushAddress, 'device'), (PushTopic, 'push_address')):
@@ -510,8 +612,6 @@ class WhatAnAppMayDoTests(ApiCase):
                 getattr(limited, name)()
 
     def test_async_questions_get_the_same_answer(self):
-        from asgiref.sync import async_to_sync
-
         self.give('people_read')
         root = User.objects.create_superuser('root', 'root@example.org', 'testpass123')
         limited = app_requests.limited_user(User.objects.get(pk=root.pk), self.app)
@@ -571,6 +671,45 @@ class WhatAnAppMayDoTests(ApiCase):
         self.may('auth.view_user')
         self.assertEqual(self.client.get('/t/checked/').status_code, 200)
 
+    def test_a_marked_subclass_is_judged_by_its_own_mark(self):
+        self.may('auth.view_user', 'auth.change_user')
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post('/t/writing/').json(), {'written': 1})
+        _, raw = self.sign_in()
+        self.give('people_read')
+        self.assertRefused(self.call(raw, '/t/writing/', 'post'), 403, 'not_given', ability='shop.people_write')
+        self.take('people_read')
+        self.give('people_write')
+        self.assertEqual(self.call(raw, '/t/writing/', 'post').json(), {'written': 1})
+        self.assertEqual(self.call(raw, '/t/writing/').json(), {'read': 1})
+
+    def test_going_round_a_mark_leaves_the_one_above(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get('/t/past/').status_code, 403)
+        self.may('auth.view_user')
+        self.assertEqual(self.client.get('/t/past/').status_code, 200)
+
+    def test_inside_an_async_view_the_same_question(self):
+        self.give('people_read')
+        _, raw = self.sign_in()
+        self.client.force_login(self.user)
+        for allowed in (False, True):
+            if allowed:
+                self.may('auth.view_user')
+            self.assertEqual(self.call(raw, '/t/async-may/').json(), {'may': allowed})
+            self.assertEqual(self.client.get('/t/async-may/').json(), {'may': allowed})
+
+    def test_the_view_that_runs_is_the_one_that_is_asked(self):
+        after = [*settings.MIDDLEWARE, 'dlux.tests.test_client_api.OtherAddresses']
+        _, raw = self.sign_in()
+        with override_settings(MIDDLEWARE=after):
+            for method in ('get', 'post'):
+                self.assertRefused(self.call(raw, '/t/open/', method), 403, 'forbidden')
+            self.assertRefused(self.call(raw, '/t/class/'), 403, 'not_given', ability='shop.people_read')
+            self.give('people_read')
+            self.may('auth.view_user')
+            self.assertEqual(self.call(raw, '/t/class/').status_code, 200)
+
     def test_a_mark_in_the_url_list_is_for_that_route(self):
         _, raw = self.sign_in()
         for url, status in (('/t/shared/', 403), ('/t/shared-open/', 200), ('/t/shared-note/', 403)):
@@ -594,8 +733,6 @@ class WhatAnAppMayDoTests(ApiCase):
                 user.save()
 
     def test_loading_the_account_again_gives_no_power_back(self):
-        from asgiref.sync import async_to_sync
-
         User.objects.filter(pk=self.user.pk).update(is_superuser=True, is_staff=True)
         _, raw = self.sign_in(User.objects.get(pk=self.user.pk))
         self.assertEqual(self.call(raw, '/t/reloading/').json(), {'superuser': False, 'view_user': False, 'saves': True})
@@ -650,6 +787,20 @@ class RequestTests(ApiCase):
         self.assertEqual(self.call(raw, '/t/browser/proxy/').status_code, 200)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get('/t/browser/back/').status_code, 302)
+
+    def test_an_empty_answer_is_a_success(self):
+        _, raw = self.sign_in()
+        for kind, status in (('done', 204), ('empty', 201)):
+            self.assertEqual(self.call(raw, f'/t/browser/{kind}/', 'post').status_code, status)
+        self.assertEqual(self.call(raw, '/t/class/', 'options')['Allow'], 'GET, HEAD, OPTIONS')
+
+    def test_a_refusal_is_in_the_persons_language(self):
+        self.user.profile.preferences = {'language': 'ar'}
+        self.user.profile.save()
+        _, raw = self.sign_in()
+        arabic = get_strings('ar')
+        for url, key in (('/t/people/', 'client_error_not_given'), ('/t/closed/', 'client_error_route')):
+            self.assertEqual(self.call(raw, url).json()['error_description'], arabic[key])
 
     def test_a_first_copy_of_many_requests_is_not_slowed(self):
         _, raw = self.sign_in()
@@ -727,7 +878,8 @@ class RequestTests(ApiCase):
         self.assertEqual({name: answer[name] for name in ('link_id', 'username', 'full_name', 'abilities', 'device')}, {
             'link_id': str(device.link_id), 'username': 'sara', 'full_name': 'Sara Ali', 'abilities': ['shop.people_read'],
             'device': {'name': 'Till', 'model': 'Pixel 9', 'system': 'Android 16', 'app_version': '2.1'}})
-        self.assertTrue(answer['expires_at'] and answer['language'] and answer['site_name'])
+        self.assertTrue(answer['language'] and answer['site_name'])
+        self.assertRegex(answer['expires_at'], r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
         # A browser may ask too: a page of the project can show what the account may do.
         self.client.force_login(self.user)
         answer = self.client.get(reverse('client_account')).json()
@@ -742,6 +894,71 @@ class RequestTests(ApiCase):
         self.assertEqual((device.name, device.model, device.system, device.app_version), ('Till', 'Pixel 9', 'A' * 80, '2.2'))
         self.client.force_login(self.user)
         self.assertEqual(self.client.post(reverse('client_device')).status_code, 403)
+
+
+class ScopeTests(ApiCase):
+    """Which rows somebody sees does not depend on how the view is written."""
+
+    def setUp(self):
+        super().setUp()
+        ScopeSettings.objects.update_or_create(pk=1, defaults={'is_enabled': True})
+        ours, theirs = (Scope.objects.create(name=name) for name in ('Ours', 'Theirs'))
+        for scope in (ours, theirs):
+            Paper.objects.create(title=f'of {scope.name}', scope=scope)
+        self.user.profile.scope = ours
+        self.user.profile.save()
+
+    def seen(self, call):
+        streamed = b''.join(call('/t/papers-streamed/').streaming_content).decode()
+        answer = call('/t/papers-async/').json()
+        self.assertEqual(answer['count'], len(answer['titles']))
+        return [call('/t/papers/').json()['titles'], answer['titles'], streamed.strip(',').split(',')]
+
+    def test_an_app_and_a_browser(self):
+        _, raw = self.sign_in()
+        self.client.force_login(self.user)
+        for call in (lambda url: self.call(raw, url), self.client.get):
+            self.assertEqual(self.seen(call), [['of Ours']] * 3)
+        self.user.profile.scope = None
+        self.user.profile.save()
+        self.assertEqual(self.client.get('/t/papers-async/').json()['titles'], [])
+
+    def test_a_superuser_sees_all_and_so_does_everybody_without_scopes(self):
+        self.client.force_login(User.objects.create_superuser('boss', 'boss@example.org', 'testpass123'))
+        self.assertEqual(self.seen(self.client.get), [['of Ours', 'of Theirs']] * 3)
+        ScopeSettings.objects.update(is_enabled=False)
+        self.client.force_login(self.user)
+        self.assertEqual(self.seen(self.client.get), [['of Ours', 'of Theirs']] * 3)
+
+    def test_async_code_inside_an_ordinary_view(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get('/t/papers-inside/').json(), {'titles': ['of Ours']})
+        ScopeSettings.objects.update(is_enabled=False)
+        self.assertEqual(self.client.get('/t/papers-inside/').json(), {'titles': ['of Ours', 'of Theirs']})
+
+    def test_a_stream_that_is_left_early_ends_as_the_same_person(self):
+        self.client.force_login(self.user)
+        for early in (False, True):
+            answer = self.client.get('/t/papers-note/')
+            pieces = iter(answer.streaming_content)
+            next(pieces)
+            if not early:
+                list(pieces)
+            answer.close()
+            note = Paper.all_objects.get(title='sent')
+            self.assertEqual((note.scope, note.created_by), (self.user.profile.scope, self.user), early)
+            Paper.all_objects.filter(title='sent').hard_delete()
+        self.assertIsNone(get_current_request())
+
+    def test_async_code_that_cannot_tell_the_scope_shows_nothing(self):
+        from django.core.exceptions import SynchronousOnlyOperation
+
+        async def titles():
+            return [paper.title async for paper in Paper.objects.all()]
+
+        with _answering(SimpleNamespace(user=User.objects.get(pk=self.user.pk))):
+            with self.assertRaises(SynchronousOnlyOperation):
+                async_to_sync(titles)()
 
 
 class NotificationTests(ApiCase):

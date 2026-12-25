@@ -45,7 +45,7 @@ from ..auth.registration import (
     registration_throttle_allows,
     send_registration_verification_email,
 )
-from ..translations import get_strings
+from ..translations import get_current_language_code, get_strings
 from .twofa import (
     EMAIL_SIGNIN_INTENT,
     _otp_cooldown_remaining,
@@ -87,11 +87,15 @@ def _public_auth_context(request):
     )
 
     lang_param = request.GET.get('lang')
-    if allow_lang_override and lang_param in languages:
-        request.session['lang'] = lang_param
+    chosen = lang_param if allow_lang_override and lang_param in languages else None
+    if chosen:
+        request.session['lang'] = chosen
 
+    signed_in = getattr(getattr(request, 'user', None), 'is_authenticated', False)
     current_lang = (
-        request.session.get('lang')
+        # A button pressed on this page, or the language of the frame around it: a person's own comes before the browser's.
+        chosen
+        or (get_current_language_code(request) if signed_in else request.session.get('lang'))
         or config.get('localization', {}).get('default_language')
         or config.get('default_language', 'en')
     )
@@ -249,7 +253,11 @@ def register_verify_view(request, token):
         registration.mark_expired()
         return render(request, 'registration/register_verify.html', {**context, 'status': 'expired'}, status=400)
 
+    in_use = registration.user.is_active
     registration.mark_verified(request=request)
+    if in_use:
+        # Switched on by an administrator before the mail was read. The way in is the sign-in page.
+        return render(request, 'registration/register_verify.html', {**context, 'status': 'in_use'})
     if registration.user.is_active:
         login(request, registration.user, backend='django.contrib.auth.backends.ModelBackend')
         log_user_action(request, 'REGISTER_VERIFY', instance=registration, details={'status': registration.status})

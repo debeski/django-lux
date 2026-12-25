@@ -60,10 +60,11 @@ class Ability:
     def __post_init__(self):
         if not _NAME.match(str(self.name)):
             raise ValueError(f"{self.name!r}: an ability's name has small letters, digits and underscores.")
-        wanted = self.permissions
-        if isinstance(wanted, str) or not all(isinstance(perm, str) and _PERMISSION.match(perm) for perm in wanted):
+        # Read once: a generator is empty the second time, and nothing to have would be for everybody.
+        wanted = None if isinstance(self.permissions, str) else tuple(self.permissions)
+        if wanted is None or not all(isinstance(perm, str) and _PERMISSION.match(perm) for perm in wanted):
             raise ValueError(f"Ability {self.name!r}: permissions is a list such as ['shop.view_product'], or [].")
-        object.__setattr__(self, 'permissions', tuple(wanted))
+        object.__setattr__(self, 'permissions', wanted)
 
     @property
     def text_key(self):
@@ -170,7 +171,14 @@ def _answer_to(request, mark):
 async def _answer_later(request, mark):
     from asgiref.sync import sync_to_async
 
-    return await sync_to_async(_answer_to)(request, mark)
+    def answer():
+        refused = _answer_to(request, mark)
+        if refused is None:
+            # may() has no way to ask the database inside an async view.
+            request.user.get_all_permissions()
+        return refused
+
+    return await sync_to_async(answer)()
 
 
 def _request_in(args, kwargs):
@@ -188,14 +196,23 @@ def _mark_class(cls, mark):
 
     async def dispatch_later(self, request, args, kwargs):
         answer = await _answer_later(request, mark)
-        return answer if answer is not None else await inner(self)(request, *args, **kwargs)
+        if answer is not None:
+            return answer
+        self._dlux_let_through = request
+        return await inner(self)(request, *args, **kwargs)
 
     @wraps(cls.dispatch)
     def dispatch(self, request, *args, **kwargs):
+        if getattr(self, '_dlux_let_through', None) is request:
+            # Called by a marked subclass: its own mark was asked, and that is the one that counts.
+            return inner(self)(request, *args, **kwargs)
         if getattr(type(self), 'view_is_async', False):
             return dispatch_later(self, request, args, kwargs)
         answer = _answer_to(request, mark)
-        return answer if answer is not None else inner(self)(request, *args, **kwargs)
+        if answer is not None:
+            return answer
+        self._dlux_let_through = request
+        return inner(self)(request, *args, **kwargs)
 
     cls.dispatch = dispatch
     cls._dlux_client_api = mark

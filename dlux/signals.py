@@ -465,7 +465,7 @@ def act_on_account_change(sender, instance, created, raw=False, **kwargs):
     before, instance._dlux_account_before = getattr(instance, '_dlux_account_before', None), None
     if created or raw or not before:
         return
-    from .auth.account_notices import tell_account
+    from .auth.account_notices import strings_for, tell_account
     from .auth.social import connected_accounts, disconnect
     from .middleware import get_current_request
     from .utils import log_audit_event
@@ -487,7 +487,7 @@ def act_on_account_change(sender, instance, created, raw=False, **kwargs):
         if ended:
             log_audit_event(get_current_request(), 'client_app_change', 'APP_LOCK', instance=instance,
                             model_name='app signin', details={'reason': 'new role', 'count': ended})
-            tell_account(instance, 'apps_ended')
+            tell_account(instance, 'apps_ended', strings=strings_for(instance))
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
@@ -521,7 +521,14 @@ def end_app_sign_ins(sender, instance, created, raw=False, update_fields=None, *
     from .auth.linked_devices import keep_everyone, lock_everyone, sign_out_everyone
 
     if not instance.is_active:
-        sign_out_everyone(user=instance)
+        # Not after a save of something else: the object may be older than the account.
+        if update_fields is None or 'is_active' in update_fields:
+            if ended := sign_out_everyone(user=instance):
+                from .middleware import get_current_request
+                from .utils import log_audit_event
+
+                log_audit_event(get_current_request(), 'client_app_change', 'APP_SIGN_OUT', instance=instance,
+                                model_name='app signin', details={'reason': 'switched off', 'count': ended})
     elif before is not None and before != instance.password:
         # check_password() stores an old password with a newer hasher, and sets `_password` to
         # None for that. Every save() after set_password() leaves None too, so an object that

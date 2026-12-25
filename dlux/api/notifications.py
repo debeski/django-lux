@@ -9,7 +9,7 @@ on the site: it may be the one that tells them about the app.
 """
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -54,6 +54,8 @@ def notification_mark_read(request, pk):
     try:
         state = mark_notification_read(request.user, pk, states)
     except Exception:
+        if _is_app(request):
+            raise Http404
         return JsonResponse({'success': False, 'error': 'Notification not found'}, status=404)
     return JsonResponse({'success': True, 'item': serialize_notification_state(state, request=request)})
 

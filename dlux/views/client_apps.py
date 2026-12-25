@@ -21,7 +21,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from ..auth import approval_session, client_apps, identity_check, link_codes, linked_devices
-from ..auth.account_notices import tell_account
+from ..auth.account_notices import strings_for, tell_account
 from ..auth.app_abilities import in_words
 from ..auth.app_requests import refusal, site_address
 from ..auth.password_reset import reset_email_system_name
@@ -53,12 +53,20 @@ def _identity_question(request, decision='allow'):
         return None, True
     asked = request.POST if request.POST.get('decision') == decision else None
     form = ConnectedAccountForm(asked, request=request, check_code=check_identity_code, allow_recent=True)
+    if asked is not None and form.fields.keys() - asked.keys():
+        # The page did not ask yet when it was shown: a question, not a mistake.
+        asked, form = None, ConnectedAccountForm(request=request, check_code=check_identity_code, allow_recent=True)
     # Checking the form can take the password field out of it.
     errors = form.errors
     for name, field in form.fields.items():
         wrong = asked is not None and errors.get(name)
         field.widget.attrs['class'] = f"login-input{' is-invalid' if wrong else ''}"
     return form, False
+
+
+def _status_of(form):
+    """400 is for an answer that was wrong, not for a question the page asks for the first time."""
+    return 400 if form is not None and form.is_bound else 200
 
 
 def _page(request, status, *, http_status=200, **values):
@@ -108,9 +116,12 @@ def _cannot(request, error):
     back = ''
     if error.return_uri:
         back = return_url(error.return_uri, error=error.code, state=error.state, iss=site_address(request))
-    return _page(request, 'error', http_status=403 if error.code in ('not_linked', 'app_off') else 400,
-                 error_code=error.code, return_url=back, app_id=error.app_id, may_link=may_link,
-                 here=request.get_full_path())
+    response = _page(request, 'error', http_status=403 if error.code in ('not_linked', 'app_off') else 400,
+                     error_code=error.code, return_url=back, app_id=error.app_id, may_link=may_link,
+                     here=request.get_full_path())
+    if not may_link:
+        approval_session.end(request)
+    return response
 
 
 @xframe_options_deny
@@ -145,7 +156,7 @@ def client_authorize_view(request):
     allowed = request.method == 'POST' and not elsewhere and (form is None or form.is_valid())
     if not allowed:
         return _page(
-            request, 'ask', http_status=400 if request.method == 'POST' else 200, here=here, form=form, **about,
+            request, 'ask', http_status=_status_of(form), here=here, form=form, **about,
             confirm_url=f"{reverse('confirm_identity')}?{urlencode({'next': here})}" if elsewhere else '',
         )
     try:
@@ -190,14 +201,16 @@ def link_device_view(request):
         form, elsewhere = _identity_question(request, 'show')
     if request.method != 'POST' or elsewhere or (form is not None and not form.is_valid()):
         return _code_page(
-            request, 'start', http_status=400 if request.method == 'POST' else 200, here=here, form=form,
+            request, 'start', http_status=_status_of(form), here=here, form=form,
             who=get_strings().get('link_device_start').format(user=request.user.get_username()),
             confirm_url=f"{reverse('confirm_identity')}?{urlencode({'next': here})}" if elsewhere else '')
     try:
         grant, secret = link_codes.make(request.user)
     except client_apps.ClientRequestError:
         return redirect(here)
-    request.session[LINK_CODE_KEY] = {'user': request.user.pk, 'at': time.time()}
+    if form is not None and form.fields:
+        # Ten minutes from the answer. Another code makes them no longer.
+        request.session[LINK_CODE_KEY] = {'user': request.user.pk, 'at': time.time()}
     return _code_page(
         request, 'code', seconds=link_codes.OPEN_SECONDS, every=link_codes.ASK_SECONDS,
         picture=qr_picture(request.build_absolute_uri(f"{reverse('client_link')}#link={secret}")),
@@ -285,7 +298,7 @@ def client_token_view(request):
         if not result.allowed:
             return refusal('slow_down', 429, 'client_error_slow_down', headers={'Retry-After': str(result.retry_after)})
         return refusal(error.code, 400, 'client_error_code')
-    tell_account(device.user, 'app_connected', app=device.app.name, device=device.name)
+    tell_account(device.user, 'app_connected', strings=strings_for(device.user), app=device.app.name, device=device.name)
     answer = {'access_token': raw, 'token_type': 'Bearer'}
     if given := _abilities_of(device.app, device.user):
         answer['scope'] = ' '.join(given)
@@ -330,7 +343,7 @@ def client_account_view(request):
         'site_name': reset_email_system_name(),
         'abilities': _abilities_of(client.app, user) if client else
         [name for name, ability in abilities().items() if ability.allowed_to(user)],
-        'expires_at': device.expires_at if device else None,
+        'expires_at': device.expires_at.replace(microsecond=0) if device else None,
         'device': {name: getattr(device, name) for name in ('name', 'model', 'system', 'app_version')} if device else None,
     })
 

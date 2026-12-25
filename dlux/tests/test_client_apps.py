@@ -1,5 +1,6 @@
 """How an app signs in: its addresses, the approval page, who is at the browser, the code and the token."""
 
+import html
 import re
 import time
 from datetime import timedelta
@@ -14,13 +15,15 @@ from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, SimpleTestCase, override_settings
-from django.urls import include, path, reverse
+from django.urls import Resolver404, include, path, reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
 from dlux.auth import approval_session, client_apps, identity_check, linked_devices, return_addresses, typed_password
-from dlux.models import ActivityLog, ClientApp, ClientGrant, LinkedDevice, TrustedDevice
+from dlux.models import ActivityLog, ClientApp, ClientGrant, DluxNotification, LinkedDevice, TrustedDevice
 from dlux.tests.client_app_case import APP_ID, RETURN, ClientAppCase, User
+from dlux.translations import get_strings
+from dlux.views.registration import _public_auth_context
 
 SITE = 'http://testserver'
 DENIED = f'{RETURN}?error=access_denied&state=s1&iss=http%3A%2F%2Ftestserver'
@@ -107,7 +110,7 @@ class ApprovalTests(ClientAppCase):
         self.may('auth.view_user')
         self.client.force_login(self.user)
         response = self.client.get(self.ask())
-        for text in ('Phone', 'sara', 'cannot check that this is really Phone', '90 days'):
+        for text in ('Phone', 'sara', 'cannot check that this is really Phone', 'unused: 90.'):
             self.assertContains(response, text)
         # Only what works for this person now.
         self.assertEqual([line['name'] for line in response.context['abilities']], ['shop.people_read'])
@@ -319,10 +322,86 @@ class ApprovalSessionTests(ClientAppCase):
             for address in pieces:
                 self.assertEqual(self.client.get(address).status_code, 200, address)
             self.client.get('/favicon.ico')
-            self.client.get(reverse('user_profile'), headers={'Sec-Fetch-Dest': 'image'})
+            # Whoever sends the header by hand is a visitor there.
+            image = {'Sec-Fetch-Dest': 'image'}
+            self.assertRedirects(
+                self.client.get(reverse('user_profile'), headers=image), f"{reverse('login')}?next={reverse('user_profile')}",
+                fetch_redirect_response=False)
             self.assertTrue(self.at_the_desk())
+            self.assertEqual(self.client.get(self.ask()).status_code, 200)
+            self.client.post(reverse('update_preferences'), {'theme': 'dark'}, headers=image)
+            self.assertFalse(self.at_the_desk())
+
+    def test_a_piece_sent_on_to_the_sign_in_page_stays_there(self):
+        self.sign_in_on_the_phone()
+        answer = self.client.get(reverse('user_profile'), headers={'Sec-Fetch-Dest': 'style'}, follow=True)
+        self.assertEqual((answer.status_code, len(answer.redirect_chain)), (200, 1))
+
+    def test_the_weather_and_a_proof_at_google_leave_it_as_it_is(self):
+        with self.one_session_each():
+            self.sign_in_on_the_phone()
+            self.client.get(reverse('weather_current'), headers={'Sec-Fetch-Dest': 'empty'})
+            for name in ('confirm_with_provider', 'social_callback', 'social_status', 'social_finish'):
+                self.client.get(reverse(name, args=['google']))
+            self.client.post(reverse('confirm_with_provider', args=['google']))
+            self.assertTrue(self.at_the_desk())
+            self.assertTrue(self.client.session[approval_session.SESSION_KEY])
+
+    def test_the_bare_address_of_the_site_leads_home(self):
+        config = {'is_configured': True, 'public_index': {'enabled': True, 'mode': 'separate'}}
+        with override_settings(DLUX_CONFIG=config):
+            for path_info in ('/', '/favicon.ico'):
+                self.sign_in_on_the_phone()
+                request = RequestFactory().get(path_info)
+                request.session, request.user = self.client.session, self.user
+                with patch('dlux.auth.approval_session.resolve', side_effect=Resolver404):
+                    self.assertEqual(approval_session.becomes_ordinary(request), path_info == '/')
+                self.assertEqual(request.user.is_authenticated, path_info == '/')
+
+    def test_a_script_of_the_page_makes_it_ordinary_too(self):
+        with self.one_session_each():
+            self.sign_in_on_the_phone()
             self.client.get(reverse('user_profile'), headers={'Sec-Fetch-Dest': 'empty'})
             self.assertFalse(self.at_the_desk())
+
+    def test_it_is_over_when_the_app_cannot_be_answered(self):
+        for change in ('wrong', 'off', 'gone'):
+            address = self.ask(redirect_uri='https://evil.example/') if change == 'wrong' else self.ask()
+            self.sign_in_on_the_phone(address)
+            if change == 'off':
+                ClientApp.objects.update(is_active=False)
+            elif change == 'gone':
+                self.app.delete()
+            with self.subTest(change):
+                self.assertEqual(self.client.get(address).status_code, 400 if change == 'wrong' else 403)
+                self.assertNotIn('_auth_user_id', self.client.session)
+        # Who was signed in at the site before stays signed in.
+        self.desk.get(self.ask())
+        self.assertTrue(self.at_the_desk())
+
+    def test_a_session_that_ran_out_does_not_lose_the_app(self):
+        config = {'is_configured': True, 'inactivity_timeout_enabled': True, 'inactivity_timeout_minutes': 10,
+                  'prevent_multiple_active_sessions': True}
+        sign_in = f"{reverse('login')}?{urlencode({'next': self.ask()})}"
+        with override_settings(DLUX_CONFIG=config):
+            self.client.force_login(self.user)
+            session = self.client.session
+            session.update({'dlux_session_started_at': 1, 'dlux_last_activity': 1})
+            session.save()
+            self.assertRedirects(self.client.get(self.ask()), sign_in, fetch_redirect_response=False)
+            self.assertTrue(self.client.session[approval_session.SESSION_KEY])
+            # Ended by a sign-in elsewhere.
+            phone = Client()
+            phone.post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
+            Client().post(reverse('login'), {'username': 'sara', 'password': 'testpass123'})
+            self.assertRedirects(phone.get(self.ask()), sign_in, fetch_redirect_response=False)
+            self.assertEqual(phone.get(sign_in).status_code, 200)
+            # The page's own clock goes the same way.
+            self.client.force_login(self.user)
+            here = html.escape(self.ask())
+            self.assertContains(self.client.get(self.ask()), f'data-dlux-idle-return="{here}"')
+            self.assertRedirects(
+                self.client.post(reverse('logout'), {'next': self.ask()}), self.ask(), fetch_redirect_response=False)
 
     def test_the_welcome_window_waits_for_a_page_of_the_site(self):
         self.desk.get(self.ask())
@@ -350,6 +429,50 @@ class ApprovalSessionTests(ClientAppCase):
         self.assertLessEqual(Session.objects.count(), before + 1)
         self.client.get(reverse('login'))
         self.assertEqual(self.client.get(self.ask()).status_code, 302)
+
+
+class LanguageTests(ClientAppCase):
+    """What a person reads is in one language: their own."""
+
+    def test_the_pages_and_the_notice(self):
+        self.may('auth.view_user')
+        self.give('people_read')
+        for default, own in (('en', 'ar'), ('ar', 'en')):
+            mine, other = get_strings(own), get_strings(default)
+            config = {'is_configured': True, 'default_language': default}
+            with self.subTest(own), override_settings(DLUX_CONFIG=config, DEBUG=True):
+                self.user.profile.preferences = {'language': own}
+                self.user.profile.save()
+                self.client.force_login(self.user)
+                for address, keys in (
+                    (self.ask(), ('client_ask_title', 'client_may_write', 'client_may_not')),
+                    (reverse('link_device'), ('link_device', 'link_device_show')),
+                ):
+                    page = html.unescape(self.client.get(address, follow=True).content.decode())
+                    self.assertIn(f'lang="{own}"', page)
+                    body = re.sub(r'(?s)<script.*?</script>', '', page)
+                    for key in keys:
+                        self.assertIn(mine[key], body, address)
+                        self.assertNotIn(other[key], body, address)
+                code, _state = self.approve()
+                self.assertEqual(self.exchange(code, device_name='Pixel').status_code, 200)
+                self.assertEqual(
+                    self.told('app_connected')[-1],
+                    mine['account_notice_app_connected_message'].format(app='Phone', device='Pixel'))
+                DluxNotification.objects.all().delete()
+                LinkedDevice.objects.all().delete()
+
+    def test_the_buttons_of_a_page_still_choose_its_language(self):
+        config = {'is_configured': True, 'default_language': 'en', 'login': {'privacy_policy_enabled': True}}
+        self.user.profile.preferences = {'language': 'en'}
+        self.user.profile.save()
+        self.client.force_login(self.user)
+        with override_settings(DLUX_CONFIG=config):
+            request = RequestFactory().get('/', {'lang': 'ar'})
+            request.session, request.user = self.client.session, self.user
+            self.assertEqual(_public_auth_context(request)['public_auth_language'], 'ar')
+            request.GET = {}
+            self.assertEqual(_public_auth_context(request)['public_auth_language'], 'en')
 
 
 class WhoIsThereTests(ClientAppCase):
@@ -387,7 +510,7 @@ class WhoIsThereTests(ClientAppCase):
     def test_somebody_elses_fresh_sign_in_does_not_help_an_old_session(self):
         self.later()
         Client().force_login(self.user)
-        self.assertAsks(self.allow(), 'current_password')
+        self.assertAsks(self.allow(), 'current_password', status=200)
 
     def test_a_real_sign_in_leaves_the_mark(self):
         browser = Client()
@@ -468,15 +591,16 @@ class WhoIsThereTests(ClientAppCase):
 
         self.user.set_unusable_password()
         self.user.save()
-        # The page speaks the session's language, not the profile's, and so does its answer.
+        # The page and its answer speak the language of the profile.
         self.user.profile.preferences = {'language': 'ar'}
         self.user.profile.save()
         self.client.force_login(self.user)
         self.later()
         cache.set(twofa._otp_cooldown_key(self.user, twofa.IDENTITY_INTENT), time.time() + 42.5, 60)
+        arabic = get_strings('ar')['2fa_email_resend_wait'].replace('{seconds}', '42')
         with patch('dlux.views.twofa.send_otp', return_value=False), \
                 patch('dlux.auth.identity_check.can_email_code', return_value=True):
-            self.assertContains(self.client.post(reverse('confirm_identity'), {'send': '1'}), 'Resend available in 42s.')
+            self.assertContains(self.client.post(reverse('confirm_identity'), {'send': '1'}), arabic)
 
     def test_a_used_code_ends_the_wait_for_the_next(self):
         from dlux.views import twofa
@@ -496,7 +620,7 @@ class WhoIsThereTests(ClientAppCase):
     def test_an_older_session_types_the_password(self):
         self.later()
         self.assertContains(self.client.get(self.ask()), 'name="current_password"')
-        self.assertAsks(self.allow(), 'current_password')
+        self.assertAsks(self.allow(), 'current_password', status=200)
         response = self.allow(current_password='wrong-pass')
         self.assertAsks(response, 'current_password')
         self.assertContains(response, 'is-invalid', status_code=400)
@@ -513,7 +637,12 @@ class WhoIsThereTests(ClientAppCase):
         self.later()
         self.user.profile.is_email_2fa_enabled = True
         self.user.profile.save()
-        self.assertAsks(self.allow(current_password='testpass123'), 'current_password', 'code')
+        # The page did not ask for a code yet, or it asked for nothing else a while ago: questions, no mistakes.
+        self.assertAsks(self.allow(current_password='testpass123'), 'current_password', 'code', status=200)
+        asked = self.allow(code='111111')
+        self.assertAsks(asked, 'current_password', 'code', status=200)
+        self.assertFalse(asked.context['form'].errors)
+        self.assertAsks(self.allow(current_password='testpass123', code=''), 'current_password', 'code')
         response = self.client.get(self.ask())
         self.assertContains(response, reverse('send_identity_code'))
         self.assertContains(response, 'connected_accounts.js')
@@ -534,7 +663,7 @@ class WhoIsThereTests(ClientAppCase):
         confirm = response.context['confirm_url']
         self.assertContains(response, confirm.replace('&', '&amp;'))
         self.assertNotContains(response, 'value="allow"')
-        self.assertEqual(self.allow().status_code, 400)
+        self.assertEqual(self.allow().status_code, 200)
         self.assertFalse(ClientGrant.objects.exists())
         with patch('dlux.views.connections.check_identity_code', return_value=True), \
                 patch('dlux.auth.identity_check.can_email_code', return_value=True):

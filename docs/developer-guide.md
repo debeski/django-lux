@@ -118,6 +118,17 @@ Behavior to remember:
 - When `ScopeSettings.auto_create_user_scope` is enabled, new users automatically
   receive their own dedicated scope
 
+The scope and the actor come from the request being answered. That holds in an `async`
+view, in code it runs with `sync_to_async`, and while a streamed answer is written
+(`StreamingHttpResponse`). `async` code that cannot tell the scope, for example after it
+loaded the account anew, stops with `SynchronousOnlyOperation` instead of showing the rows
+of another one.
+
+A thread started by the view and a background job have no request: `objects` returns the
+rows of every scope there, so filter by scope yourself. An asyncio task (`create_task`,
+`gather`) keeps the person and the request of the view that started it. Start one that
+outlives the answer with `asyncio.create_task(work(), context=contextvars.Context())`.
+
 A model that does not inherit from `ScopedModel` may use the name `scope` for a field of
 its own, such as a token's `"read"`/`"write"`. Only a relation to `dlux.Scope` is treated
 as the record's scope: anything else is logged with the actor's scope, like a model

@@ -9,15 +9,17 @@ Imports nothing of DjangoLux: the middleware reads it for every page.
 """
 
 from django.contrib.auth import logout
+from django.contrib.auth.models import AnonymousUser
 from django.urls import Resolver404, resolve
 
 SESSION_KEY = 'dlux_sign_in_for_app'
 # The approval page, the sign-in before it, and what these pages load by themselves.
 _ITS_ROUTES = frozenset({
     'client_authorize', 'login', 'logout', 'verify_otp_login', 'confirm_identity', 'send_identity_code',
-    'dlux_page_styles', 'dlux_strings', 'font_stylesheet', 'session_keepalive', 'dlux_media_access',
+    'confirm_with_provider', 'social_callback', 'social_continue', 'social_status', 'social_finish',
+    'dlux_page_styles', 'dlux_strings', 'font_stylesheet', 'session_keepalive', 'weather_current',
 })
-# A browser says so itself, and no script can: the answer goes into a page that is open already.
+# What a browser says it wants for a page that is open already, such as a logo from a route of the project.
 _PIECES = frozenset({'script', 'style', 'image', 'font', 'manifest'})
 
 
@@ -35,15 +37,31 @@ def becomes_ordinary(request):
     """Has this session just opened a page that has nothing to do with the approval?"""
     if not is_one(request) or not request.user.is_authenticated:
         return False
-    if request.headers.get('Sec-Fetch-Dest') in _PIECES:
-        return False
+    piece = request.method in ('GET', 'HEAD') and request.headers.get('Sec-Fetch-Dest') in _PIECES
     try:
-        if resolve(request.path_info).url_name in _ITS_ROUTES:
-            return False
+        name = resolve(request.path_info, getattr(request, 'urlconf', None)).url_name
     except Resolver404:
+        # The middleware leads a bare root on to a page of the site. The rest are stray files.
+        name = '' if request.path_info == '/' else 'dlux_media_access'
+    # A piece that was sent on to the sign-in page is a visitor there too, or the two send it back and forth.
+    if name in _ITS_ROUTES and not (piece and name == 'login'):
+        return False
+    if piece or name == 'dlux_media_access':
+        # Anybody can send that header by hand: they get what a visitor gets.
+        _as_visitor(request)
         return False
     del request.session[SESSION_KEY]
     return True
+
+
+def _as_visitor(request):
+    user = AnonymousUser()
+
+    async def auser():
+        return user
+
+    request.user = request._cached_user = user
+    request.auser = auser
 
 
 def end(request):

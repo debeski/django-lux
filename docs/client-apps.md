@@ -53,7 +53,9 @@ Linked apps → Link an app**.
 | People can use this app | Switching it off pauses the app. Devices keep everything and go on when it is switched on again |
 
 Linking an app, giving it another ability and changing its ID ask for the current
-password every time. Taking an ability away, renaming and switching off do not.
+password every time. Taking an ability away, renaming and switching off do not. An account
+without a password, which signs in with Google, Apple or emailed codes, cannot do what
+asks for one; it can still unlink an app and sign devices out.
 
 **Unlink** signs out every device of the app, and what the app stored on them is erased,
 work not sent yet included. Use the switch to pause an app.
@@ -111,7 +113,9 @@ at Google or Apple first.
 **Use another account** ends the browser session and comes back to the same question. A
 browser session that was begun only to allow an app ends with the answer, and does not
 count for **Prevent multiple active sessions**. If the person opens another page with it
-first, it is an ordinary one.
+first, it is an ordinary one. If the app cannot be let in (it is not linked, it is
+switched off, or its address is wrong), that session ends too, except for a superuser who
+can link the app now.
 
 Each new sign-in is told to the person in the site and by email.
 
@@ -121,7 +125,7 @@ An app is told which of two things happened, because it acts on them:
 
 | What happens | On the device |
 | --- | --- |
-| Signed out by the person or an administrator, everyone signed out, the app unlinked, the account switched off or deleted | The app **erases** its copy, work not sent yet included |
+| Signed out by the person or an administrator, everyone signed out, the app unlinked, the account switched off or deleted, users or linked apps cleared with [Reset data](operations.md) | The app **erases** its copy, work not sent yet included |
 | A new password, however it was changed, or password sign-in turned off; the account becomes staff or a superuser; too long without use; one year over; any restore of a backup | The app **locks** its copy and keeps unsent work until the person signs in again |
 | The app is switched off | Nothing: it goes on when it is switched on again |
 
@@ -143,6 +147,7 @@ What a backup holds of them is in
 [Data Backups](backups.md#linked-devices).
 
 Linking, a change to an app's abilities, approvals and sign-outs are in the audit log.
+Unlinking, signing everyone out and switching an account off say how many devices it was.
 
 ## Abilities
 
@@ -197,7 +202,8 @@ every permission of the ability, and an app must have been given it as well. Wit
 sign-in a browser that opens the address goes to the sign-in page; an app and a page's own
 script get `401 invalid_token`. A view needs
 no `login_required` or `permission_required` beside it. Rows are still the view's
-business: scope and row filters work as on a page.
+business: scope and row filters work as on a page, in an `async` view and in a streamed
+answer too ([Developer Guide](developer-guide.md#working-with-scopedmodel)).
 
 - A `GET`, `HEAD` or `OPTIONS` takes the abilities that only read, or the writing ones if
   the view names no other. Any other method takes those that write. A view marked with a
@@ -206,8 +212,9 @@ business: scope and row filters work as on a page.
 - `client_api.may(request, "shop.stock_count")` answers inside a view, for a browser and
   an app, when one address holds several things.
 - `client_api` goes on top, so that it marks the view the route calls. It also takes a
-  class-based view, and leaves that class's subclasses closed: each is marked by itself.
-  In a URL list, `client_api(view, needs=…)` opens that route only.
+  class-based view, and leaves that class's subclasses closed: each is marked by itself,
+  and its own mark is the one that counts. In a URL list, `client_api(view, needs=…)`
+  opens that route only; around a view that has a mark already, both are asked.
 - `request.user` is the person, limited to the permissions of the app's abilities. Saving
   that object is refused, because it carries less than the account has; change other rows
   as usual. Do not load the user again by its key (`User.objects.get(pk=request.user.pk)`):
@@ -216,9 +223,9 @@ business: scope and row filters work as on a page.
 - `request.session` is empty and is never stored.
 
 **Answer with JSON or a file.** A redirect or a page would look like a success to an app,
-so it gets `500 not_an_app_answer` instead and the log names the address. A stored HTML
-file is an answer when it is sent as a file, with `Content-Disposition` or
-`X-Accel-Redirect`.
+so it gets `500 not_an_app_answer` instead and the log names the address. An empty answer,
+such as `204`, is fine. A stored HTML file is an answer when it is sent as a file, with
+`Content-Disposition` or `X-Accel-Redirect`.
 
 These DjangoLux routes are open to every linked app:
 
@@ -256,7 +263,8 @@ class PushAddress(models.Model):
   the device is signed out.
 - Before anything is sent to a device, ask `LinkedDevice.objects.signed_in()` for the
   devices whose sign-in works at this moment. A device that must sign in again keeps its
-  row, and nothing may be sent to it.
+  row, and nothing may be sent to it; nor to one whose person has to set a new password
+  first.
 - There is no signal for the end of a sign-in: a row that is gone has ended.
 
 What an app saves is in the activity log like a save on a page, with the app's name. Mark a

@@ -1,6 +1,7 @@
 
-import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from django.conf import settings
 from django.contrib.auth import logout
 from django.core.exceptions import SuspiciousOperation
@@ -11,19 +12,106 @@ from django.urls import NoReverseMatch, Resolver404, get_script_prefix, resolve,
 from .system.constants import APP_METADATA_URI, DEFAULT_HOME_URL, MEDIA_ACCESS_URI
 from .fonts import clear_font_cache
 
-_thread_locals = threading.local()
+_NOTHING = {}
+
+
+class _Current:
+    """The person and the request being answered, for code that is handed neither.
+
+    Kept in a context, not in a thread: an async view runs in another thread and still finds them.
+    """
+
+    __slots__ = ('kept',)
+
+    def __init__(self):
+        object.__setattr__(self, 'kept', ContextVar('dlux_current', default=_NOTHING))
+
+    def __getattr__(self, name):
+        try:
+            return self.kept.get()[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __setattr__(self, name, value):
+        self.kept.set({**self.kept.get(), name: value})
+
+    def __delattr__(self, name):
+        if name not in self.kept.get():
+            raise AttributeError(name)
+        self.kept.set({key: value for key, value in self.kept.get().items() if key != name})
+
+
+# Projects reach for it by this name.
+_thread_locals = _Current()
+
 
 def get_current_user():
-    return getattr(_thread_locals, 'user', None)
+    return _thread_locals.kept.get().get('user')
+
 
 def get_current_request():
-    return getattr(_thread_locals, 'request', None)
+    return _thread_locals.kept.get().get('request')
+
+
+@contextmanager
+def _answering(request):
+    """While a piece of the answer is made, the person and the request are known as in the view."""
+    before = _thread_locals.kept.set({'user': getattr(request, 'user', None), 'request': request})
+    try:
+        yield
+    finally:
+        _thread_locals.kept.reset(before)
+
+
+def _stream_as(request, response):
+    """A streamed answer is made piece by piece after the middleware is done, and its rows are read then.
+
+    Closing it belongs to it: a visitor who leaves early ends the view's generator there.
+    """
+    if not getattr(response, 'streaming', False) or getattr(response, 'file_to_stream', None) is not None:
+        return response
+    content, close = response.streaming_content, response.close
+
+    def close_as():
+        with _answering(request):
+            close()
+
+    def pieces():
+        rest = iter(content)
+        while True:
+            with _answering(request):
+                try:
+                    piece = next(rest)
+                except StopIteration:
+                    return
+            yield piece
+
+    async def pieces_later():
+        rest = aiter(content)
+        while True:
+            with _answering(request):
+                try:
+                    piece = await anext(rest)
+                except StopAsyncIteration:
+                    return
+            yield piece
+
+    response.streaming_content = pieces_later() if response.is_async else pieces()
+    response.close = close_as
+    return response
+
+
+def _read_scope(request):
+    """Which rows the person may see, before the view runs: async code cannot ask the database for it."""
+    from dlux.utils import is_scope_enabled
+
+    user = getattr(request, 'user', None)
+    if getattr(user, 'is_authenticated', False) and not user.is_superuser and is_scope_enabled():
+        getattr(getattr(user, 'profile', None), 'scope', None)
+
 
 class DluxMiddleware:
-    """
-    Middleware to capture the current request and user in a thread-local variable.
-    This allows access to the user in signals where request is not available.
-    """
+    """Knows who asks and for what, for the code that is handed neither, and holds the site's gates."""
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -232,7 +320,17 @@ class DluxMiddleware:
         # reaches the interstitial the stale session cookie has been dropped) so the
         # interstitial doesn't recur.
         clear_session_revoked_flag(raw_session_key)
+        if self._lets_an_app_in(request):
+            return None
         return redirect(f'{ended_path}?reason={reason}')
+
+    @staticmethod
+    def _lets_an_app_in(request):
+        """The approval page signs a person in by itself, and only its address says which app asks."""
+        try:
+            return request.path == reverse('client_authorize')
+        except NoReverseMatch:
+            return False
 
     def _session_timeout_response(self, request):
         """Enforce idle + absolute session timeouts beyond Django's SESSION_COOKIE_AGE.
@@ -297,6 +395,8 @@ class DluxMiddleware:
 
         if reason:
             logout(request)
+            if self._lets_an_app_in(request):
+                return None
             try:
                 ended_path = reverse('session_ended')
             except Exception:
@@ -497,13 +597,15 @@ class DluxMiddleware:
         """A request from an app (``dlux.auth.app_requests``): JSON answers, no session,
         and none of the redirects and cookies meant for a browser."""
         try:
-            refused = app_requests.open_request(request)
-            _thread_locals.user = request.user
+            # First: a refusal is written in the person's language too.
             _thread_locals.request = request
             clear_font_cache()
+            refused = app_requests.open_request(request)
+            _thread_locals.user = request.user
             if refused is not None:
                 return refused
             self._activate_display_language(request)
+            _read_scope(request)
             return app_requests.finish_response(request, self.get_response(request))
         finally:
             for name in ('user', 'request'):
@@ -511,14 +613,24 @@ class DluxMiddleware:
                     delattr(_thread_locals, name)
 
     def __call__(self, request):
+        return _stream_as(request, self._answer(request))
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if hasattr(request, 'dlux_client'):
+            from .auth import app_requests
+
+            return app_requests.refusal_of_view(request, view_func)
+
+    def _answer(self, request):
         self._route_media_access(request)
 
         from .auth import app_requests
 
-        if app_requests.concerns(request):
-            return self._client_app_response(request, app_requests)
+        # Public, so an app may also ask with a token that no longer works.
         if request.path_info == APP_METADATA_URI and not self._is_routed(APP_METADATA_URI):
             return app_requests.metadata(request)
+        if app_requests.concerns(request):
+            return self._client_app_response(request, app_requests)
 
         _thread_locals.user = getattr(request, 'user', None)
         _thread_locals.request = request
@@ -558,6 +670,7 @@ class DluxMiddleware:
 
             self._apply_session_cookie_policy(request)
             self._leave_the_approval(request)
+            _thread_locals.user = getattr(request, 'user', None)
 
             setup_redirect = self._setup_redirect_response(request)
             if setup_redirect is not None:
@@ -571,6 +684,7 @@ class DluxMiddleware:
 
                 return attach_presence_cookie(force_password_redirect, request)
 
+            _read_scope(request)
             try:
                 response = self.get_response(request)
             except SuspiciousOperation as exc:

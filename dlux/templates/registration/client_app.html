@@ -24,7 +24,7 @@
     <p class="small">{{ stays }}</p>
     <p class="small fw-semibold">{{ not_checked }}</p>
 </div>
-<form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields">
+<form method="post" action="{{ here }}" novalidate class="dlux-public-auth-fields"{% if not by_code %} data-dlux-idle-return="{{ here }}"{% endif %}>
     {% csrf_token %}
     <input type="hidden" name="listed" value="{{ listed }}">
     {% if confirm_url %}

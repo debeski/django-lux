@@ -33,7 +33,7 @@ from ..ribbon import Ribbon, build_ribbon_tabs
 from ..translations import get_strings
 from ..updater import control_link
 from ..updater.service import runtime_store
-from ..utils import log_audit_event
+from ..utils import get_system_config, log_audit_event
 from ..utils.users import can_modify_target_user
 from .client_apps import APP_TO_LINK_KEY, APP_TO_LINK_SECONDS
 
@@ -101,10 +101,11 @@ def _ribbon(request, part, counts, with_panel):
 def _password_missing(request, about, *, allow_recent):
     """The question that comes back instead of the save, or ``None``.
 
-    Linking an app and giving it more ask every time. What ends something does not ask again
-    within ten minutes, and never an account that has no password.
+    Linking an app and giving it more ask every time, so an account without a password cannot,
+    like other administration. What ends something (``allow_recent``) does not ask again within
+    ten minutes, and never an account that has no password.
     """
-    if not request.user.has_usable_password():
+    if allow_recent and not request.user.has_usable_password():
         return None
     refusal = own_password_refusal(request, str(request.POST.get('current_password') or ''), allow_recent=allow_recent)
     return password_question(refusal, about=about) if refusal else None
@@ -210,7 +211,7 @@ def client_app_form_view(request, pk=None):
             form.instance.created_by = request.user
         saved, added, taken = form.save()
         request.session.pop(APP_TO_LINK_KEY, None)
-        if added or taken:
+        if app is None or added or taken:
             log_audit_event(request, 'client_app_change', 'APP_PERMISSIONS', instance=saved,
                             details={'added': added, 'removed': taken})
         return _saved()
@@ -244,7 +245,8 @@ def client_app_delete_view(request, pk):
     if request.method == 'POST':
         if question := _password_missing(request, 'links_end_password', allow_recent=True):
             return question
-        linked_devices.sign_out_everyone(app=app)
+        if count := linked_devices.sign_out_everyone(app=app):
+            _log_sign_out(request, app, app=app.name, count=count)
         app.delete()
         return _saved()
     return _confirm(request, question=s.get('links_unlink_ask').format(app=app.name, count=count),
@@ -285,16 +287,22 @@ def linked_device_sign_out_view(request, pk):
 
     ``?from=links`` and ``?from=user`` say which list to go back to.
     """
-    device = get_object_or_404(LinkedDevice.objects.select_related('app', 'user'), pk=pk)
+    device, s = LinkedDevice.objects.select_related('app', 'user').filter(pk=pk).first(), get_strings()
+    if device is None:
+        # Signed out in another window, or by the app itself: what was asked for is so.
+        if request.method != 'POST':
+            return JsonResponse({'html': _render(request, 'dlux/links/gone.html', {})})
+        if request.GET.get('from') == 'links' and request.user.is_superuser:
+            return _saved()
+        return JsonResponse({'success': True, 'refresh_parent': True, 'close_modal': True})
     user, own = device.user, device.user_id == request.user.pk
     if not own and not may_end_devices_of(request.user, user):
         raise PermissionDenied
     came_from = request.GET.get('from', '')
     if came_from == 'links' and request.user.is_superuser:
-        back = _links_url(part='devices', app=device.app_id)
+        back = _links_url(part='devices', app=device.app_id, page=_pk(request.GET.get('page')))
     else:
         back = reverse('user_detail_modal', args=[user.pk]) if came_from == 'user' and not own else ''
-    s = get_strings()
     if request.method == 'POST':
         if question := _password_missing(request, 'links_end_password', allow_recent=True):
             return question
@@ -307,9 +315,11 @@ def linked_device_sign_out_view(request, pk):
                        action='app_signed_out', category='security', persist=False)
         return JsonResponse({'success': True, 'refresh_parent': True, 'close_modal': True})
     used = device.last_used_at or device.signed_in_at
-    text = s.get('linked_device_sign_out_ask' if own else 'linked_device_sign_out_other_ask')
-    return _confirm(request, question=text.format(
-        device=device.name, app=device.app.name, user=_name(user), used=date_format(timezone.localtime(used), 'Y-m-d H:i')),
+    text = s.get('linked_device_sign_out_ask' if own else 'linked_device_sign_out_other_ask').format(
+        device=device.name, app=device.app.name, user=_name(user), used=date_format(timezone.localtime(used), 'Y-m-d H:i'))
+    if own and get_system_config().get('profile_config', {}).get('show_session_device_cards', True):
+        text = f"{text} {s.get('linked_device_browser_too')}"
+    return _confirm(request, question=text,
         button=s.get('linked_device_sign_out'), back_url=back)
 
 

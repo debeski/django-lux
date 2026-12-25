@@ -41,7 +41,7 @@
         {{ form.is_active }}
         <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
     </div>
-    <div class="form-text mb-4">{{ form.is_active.help_text }}{% if device_count %} {{ DLUX_STRINGS.links_devices }}: {{ device_count }}{% endif %}</div>
+    <div class="form-text mb-4" id="{{ form.is_active.auto_id }}_helptext">{{ form.is_active.help_text }}{% if device_count %} {{ DLUX_STRINGS.links_devices }}: {{ device_count }}{% endif %}</div>
     <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
         {% if app %}
         <button type="button" class="btn btn-outline-danger rounded-pill me-auto" data-dlux-modal-within data-dynamic-modal="{% url 'client_app_delete' app.pk %}">

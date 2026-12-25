@@ -293,18 +293,34 @@ def open_request(request):
         return refusal('password_change_required', 403, 'client_error_password')
     linked_devices.was_used(device)
     request.dlux_client = ClientSignIn(device.app, device)
+    # A browser never sends this header by itself, so there is no request to forge.
+    request._dont_enforce_csrf_checks = True
+    return _refused_by(request, mark)
+
+
+def _refused_by(request, mark):
+    request._dlux_asked = mark
     reason, ability = refused_because(request, mark)
     if reason == NOT_GIVEN:
         return refusal(NOT_GIVEN, 403, 'client_error_not_given', ability=ability)
-    if reason:
-        return refusal('forbidden', 403, 'client_error_forbidden')
-    # A browser never sends this header by itself, so there is no request to forge.
-    request._dont_enforce_csrf_checks = True
-    return None
+    return refusal('forbidden', 403, 'client_error_forbidden') if reason else None
+
+
+def refusal_of_view(request, view):
+    """The same question again if ``view``, which is about to run, is not the one ``open_request()`` saw.
+
+    A project's middleware, or the person's language, can lead an address to another view.
+    """
+    mark = mark_of(view)
+    if mark is None:
+        return refusal('forbidden', 403, 'client_error_route')
+    return None if mark is request._dlux_asked else _refused_by(request, mark)
 
 
 def _is_a_page(response):
-    """A page for a browser. A stored HTML file is an answer: it is sent as a file."""
+    """A page for a browser. A stored HTML file is an answer: it is sent as a file. So is "done", without a word."""
+    if not response.streaming and not response.content:
+        return False
     return (response.get('Content-Type', '').startswith('text/html')
             and not response.has_header('Content-Disposition') and not response.has_header('X-Accel-Redirect'))
 

@@ -6,10 +6,18 @@ messages that show an owner what somebody else did.
 
 import logging
 import time
+from types import SimpleNamespace
 
 from django.urls import reverse
 
 logger = logging.getLogger('dlux')
+
+
+def strings_for(user):
+    """The texts in the reader's language, for a notice that somebody else's request causes."""
+    from ..translations import get_current_language_code, get_strings
+
+    return get_strings(get_current_language_code(SimpleNamespace(user=user)))
 
 
 def tell_account(user, key, *, addresses=(), strings=None, **values):

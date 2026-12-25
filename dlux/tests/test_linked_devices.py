@@ -9,7 +9,7 @@ from dlux.tests.harness import setup_test_environment
 setup_test_environment()
 
 from django.contrib.auth.hashers import make_password
-from django.contrib.auth.models import update_last_login
+from django.contrib.auth.models import Group, update_last_login
 from django.db import connection
 from django.db.models import Value
 from django.db.models.signals import post_delete
@@ -20,7 +20,9 @@ from django.utils import timezone
 from dlux.auth import linked_devices
 from dlux.auth.linked_devices import APP_OFF, SIGN_IN_AGAIN, SIGNED_OUT, digest
 from dlux.backup import run_system_backup, run_system_restore
+from dlux.backup.chain import open_chain_head
 from dlux.backup.config import get_system_backup_models
+from dlux.backup.dispatch import incremental_backup_row
 from dlux.models import (
     ActivityLog, ClientApp, ClientGrant, DluxNotification, LinkedDevice, SignedOutToken, SystemBackup, SystemRestore,
     SystemSettings,
@@ -196,6 +198,37 @@ class SignedOutTests(DeviceCase):
         self.user.save()
         self.assertErased(self.raw)
         self.assertEqual(self.exchange(code).status_code, 400)
+        entry = ActivityLog.objects.get(action='APP_SIGN_OUT')
+        self.assertEqual((entry.object_id, entry.details['count']), (self.user.pk, 1))
+        self.user.save()
+        self.assertEqual(ActivityLog.objects.filter(action='APP_SIGN_OUT').count(), 1)
+
+    def test_an_older_copy_of_the_account_saves_something_else(self):
+        older = User.objects.get(pk=self.user.pk)
+        older.is_active = False
+        older.save(update_fields=['last_login'])
+        self.assertIs(self.works(self.raw), True)
+
+    def test_it_signed_in_again_after_the_list_was_read(self):
+        listed = list(LinkedDevice.objects.all())
+        _same, raw = self.sign_in(device_id=self.device.device_uid)
+        self.assertEqual(linked_devices.sign_out(listed), 1)
+        self.assertErased(raw)
+        self.assertFalse(LinkedDevice.objects.exists())
+
+    def test_it_signs_in_again_while_it_is_signed_out(self):
+        rows, late = linked_devices._delete, []
+
+        def meanwhile(device):
+            late.append(self.sign_in(device_id=self.device.device_uid)[1])
+            return rows(device)
+
+        with patch.object(linked_devices, '_delete', meanwhile):
+            linked_devices.sign_out([self.device])
+        # A new sign-in after the sign-out: it works and is in the list.
+        self.assertErased(self.raw)
+        self.assertIs(self.works(late[0]), True)
+        self.assertEqual(LinkedDevice.objects.count(), 1)
 
     def test_switched_off_past_the_signals_is_caught_at_the_next_request(self):
         User.objects.filter(pk=self.user.pk).update(is_active=False)
@@ -423,6 +456,12 @@ class ListTests(DeviceCase):
                     self.assertEqual(linked_devices.state_of(device), expected)
                     self.assertEqual(LinkedDevice.objects.signed_in().exists(), expected == '')
 
+    def test_whoever_must_set_a_new_password_is_sent_nothing(self):
+        for preferences, sent in (({'force_password_change': True}, False), ({'force_password_change': False}, True), ({}, True)):
+            self.user.profile.preferences = preferences
+            self.user.profile.save()
+            self.assertEqual(LinkedDevice.objects.signed_in().exists(), sent, preferences)
+
     def test_postgresql_makes_the_digest_without_an_extension(self):
         sql, _ = _StoredDigest(Value('x')).as_postgresql(
             LinkedDevice.objects.all().query.get_compiler('default'), connection)
@@ -488,6 +527,30 @@ class BackupTests(DeviceCase):
         # Linked after the backup was made: locked too, though the site no longer lists it.
         self.assertEqual(self.works(later_raw), SIGN_IN_AGAIN)
 
+    def increment(self):
+        head, reason = open_chain_head()
+        self.assertIsNotNone(head, reason)
+        row = incremental_backup_row(head, requested_by='boss', trigger='manual')
+        run_system_backup(row.pk)
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.kind), ('completed', 'incremental'), row.error)
+        return row
+
+    def test_the_same_device_and_app_under_new_keys_in_an_increment(self):
+        self.back_up()
+        linked_devices.sign_out([self.device])
+        again, _raw = self.sign_in(device_id=self.device.device_uid, device_name='Again')
+        self.restore(self.increment())
+        self.assertEqual([(d.pk, d.name) for d in LinkedDevice.objects.all()], [(again.pk, 'Again')])
+        self.back_up()
+        linked_devices.sign_out_everyone(app=self.app)
+        self.app.delete()
+        app = ClientApp.objects.create(name='Phone', app_id=self.app.app_id)
+        self.sign_in(app=app, device_id=self.device.device_uid)
+        self.restore(self.increment())
+        self.assertEqual([a.pk for a in ClientApp.objects.all()], [app.pk])
+        self.assertEqual(LinkedDevice.objects.get().app, app)
+
     def test_what_was_signed_out_after_the_backup_stays_signed_out(self):
         backup = self.back_up()
         linked_devices.sign_out([self.device])
@@ -496,6 +559,7 @@ class BackupTests(DeviceCase):
         self.assertFalse(LinkedDevice.objects.exists() or PushAddress.objects.exists())
 
     def test_a_portable_restore_removes_the_devices_without_an_order_to_erase(self):
+        self.address.groups.add(Group.objects.create(name='Readers'))
         backup = self.back_up(system_data_included=False)
         self.restore(backup)
         self.assertEqual(self.works(self.raw), SIGN_IN_AGAIN)
