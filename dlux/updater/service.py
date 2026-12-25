@@ -2383,7 +2383,7 @@ class UpdateService:
         The run row stays the source of truth for the admin UI; Composer owns the
         staging, the restart and the rollback decision.
         """
-        from . import package_request
+        from . import ops, package_request
 
         pending = package_request.pending_token(self.store)
         if pending:
@@ -2417,8 +2417,11 @@ class UpdateService:
         # off this model raised AttributeError before the request was ever
         # written, so no hand-off could reach Composer at all.
         # Said before Composer can begin: whatever the page reads from the volume until
-        # Composer's first step is then "applying", never the backup that is over.
-        self._mirror_inline_progress(run, run.STATUS_APPLYING)
+        # Composer's first step is then "applying", never the backup that is over. An older
+        # Composer writes no steps and its maintenance page does not know that word; there
+        # the file is read only while the services restart.
+        steps = ops.reports_package_steps(ops.resident_composer_version(self.store))
+        self._mirror_inline_progress(run, run.STATUS_APPLYING if steps else run.STATUS_RESTARTING)
         package_request.write_request(
             self.store,
             mode=mode,

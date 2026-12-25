@@ -11,7 +11,7 @@ from django.utils.html import avoid_wrapping, format_html
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..links import page_address
-from ..static_storage import with_revision
+from ..static_storage import static_revision, with_revision
 from ..translations import current_strings, get_strings
 from ..navbar import build_navbar_hierarchy_crumbs, build_navbar_route_label_map
 
@@ -53,14 +53,15 @@ _ASSET_BUNDLES_CACHE = {}
 @register.simple_tag
 def dlux_asset_bundles():
     """The on-demand asset bundles (``dlux.lazy_assets``) with versioned URLs,
-    for ``#dlux-asset-bundles``. Resolved once per process outside DEBUG."""
+    for ``#dlux-asset-bundles``. Resolved once per revision outside DEBUG."""
     from ..lazy_assets import asset_bundle_urls
 
     if settings.DEBUG:
         return asset_bundle_urls(dlux_static)
-    if 'bundles' not in _ASSET_BUNDLES_CACHE:
-        _ASSET_BUNDLES_CACHE['bundles'] = asset_bundle_urls(dlux_static)
-    return _ASSET_BUNDLES_CACHE['bundles']
+    revision = static_revision('')
+    if revision not in _ASSET_BUNDLES_CACHE:
+        _ASSET_BUNDLES_CACHE[revision] = asset_bundle_urls(dlux_static)
+    return _ASSET_BUNDLES_CACHE[revision]
 
 class CaptureNode(template.Node):
     """Keeps ``nodelist`` in reach of ``{% extends %}``, which a simple block tag does not."""

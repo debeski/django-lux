@@ -7,9 +7,17 @@ Trademarks to DjangoLux 1.16.5). ``dlux_settings()`` swaps Django's default
 static storage for ``VersionedStaticFilesStorage``, whose URLs carry
 ``?v=<DjangoLux version>-<project version>``: a DjangoLux update or a project
 release gives every static URL a new address.
+
+While a release is being switched, web can already answer with the new one when the
+collected files are still those of the earlier. A browser would keep such a file under
+the new release's address for a year, next to newer ones. ``collectstatic`` therefore
+notes at its end which release its files are of (``COLLECTED_MARK``), and until web finds
+its own release there the addresses end in ``-early``.
 """
 import os
+import time
 from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -28,10 +36,44 @@ def release_revision():
     return f"{dlux_version}-{project_version}" if project_version else str(dlux_version)
 
 
+#: In STATIC_ROOT: the ``release_revision()`` of the files ``collectstatic`` put there.
+COLLECTED_MARK = '.dlux-release'
+_LOOK_AGAIN_AFTER = 1.0
+_collected = {'yes': None, 'look_at': 0.0}
+
+
+def files_are_collected():
+    """Whether STATIC_ROOT holds the files of the running release. Once it does, that stands
+    for the life of the process; before that it is read again every second. A test run
+    switches no release, and its STATIC_ROOT may hold files of any."""
+    if _collected['yes'] is None:
+        from .utils.settings import _is_test_process
+
+        _collected['yes'] = _is_test_process()
+    if _collected['yes']:
+        return True
+    now = time.monotonic()
+    if now < _collected['look_at']:
+        return False
+    _collected['look_at'] = now + _LOOK_AGAIN_AFTER
+    root = getattr(settings, 'STATIC_ROOT', None)
+    try:
+        # Files served from elsewhere: nothing here can tell.
+        _collected['yes'] = (
+            not root or not Path(root).is_dir()
+            or Path(root, COLLECTED_MARK).read_text(encoding='utf-8').strip() == release_revision()
+        )
+    except (OSError, ValueError):
+        pass
+    return _collected['yes']
+
+
 def static_revision(path):
     """The ``v`` value for ``path``. In DEBUG the source file's modification time
     is added, so mounted development assets refresh without a release."""
     revision = release_revision()
+    if not settings.DEBUG and not files_are_collected():
+        return f'{revision}-early'
     if settings.DEBUG and path:
         try:
             from django.contrib.staticfiles import finders
@@ -59,3 +101,9 @@ class VersionedStaticFilesStorage(StaticFilesStorage):
     def url(self, name):
         url = super().url(name)
         return with_revision(url, name) if name else url
+
+    def post_process(self, paths, dry_run=False, **options):
+        """The last step of ``collectstatic``: note the release its files are of."""
+        if not dry_run:
+            Path(self.location, COLLECTED_MARK).write_text(f'{release_revision()}\n', encoding='utf-8')
+        return ()

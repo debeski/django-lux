@@ -258,6 +258,20 @@ class HandoffTests(TestCase):
         self.assertEqual((asked[0]["status"], asked[0]["kind"], asked[0]["run_token"]), ("applying", "inline", run.token))
         self.assertEqual(read_deploy_status(self.store), asked[0], "from here the file is Composer's")
 
+    def test_a_composer_without_steps_gets_a_word_its_page_knows(self):
+        from dlux.updater import ops
+        from dlux.updater.image_update import read_deploy_status
+
+        Run = self._run_model()
+        for version, word in (("1.13.0", "restarting"), ("1.13.1b1", "applying"), ("1.13.1", "applying"), ("", "applying")):
+            with self.subTest(composer=version):
+                Run.objects.all().delete()
+                self._queue(Run.ACTION_APPLY)
+                with patch.object(ops, "resident_composer_version", lambda store=None: version), \
+                        patch.object(package_request, "pending_token", lambda store: ""):
+                    self._service().process_next()
+                self.assertEqual(read_deploy_status(self.store)["status"], word)
+
     def test_a_run_shows_the_step_composer_is_at(self):
         from dlux.updater.service import serialize_run
 

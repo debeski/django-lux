@@ -22,6 +22,8 @@ from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from .static_storage import static_revision
+
 TOKEN_LENGTH = 6
 MOST_FILES = 60
 _ROOT = Path(__file__).resolve().parent / 'static'
@@ -94,12 +96,15 @@ def _join(tokens):
     return '\n'.join(_content(known[token]) for token in tokens if token in known) + '\n'
 
 
-_joined_once = lru_cache(maxsize=32)(_join)
+@lru_cache(maxsize=32)
+def _joined_once(tokens, revision):
+    """Kept per ``revision``, which the addresses of the pictures and fonts inside carry."""
+    return _join(tokens)
 
 
 def joined_css(tokens):
     """The stylesheets of ``tokens`` in their order; tokens of another release are left out."""
-    return _join(tokens) if settings.DEBUG else _joined_once(tuple(tokens))
+    return _join(tokens) if settings.DEBUG else _joined_once(tuple(tokens), static_revision(''))
 
 
 def digest(css):

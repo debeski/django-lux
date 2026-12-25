@@ -133,7 +133,11 @@ keeping the project's other storages and options. Its `{% static %}` URLs carry
 `?v=<DjangoLux version>-<project version>` (the project version from
 `release-manifest.json`; in DEBUG also the source file's modification time). Generated
 stacks serve `/static/` as immutable for a year, so a project file reaches browsers
-only through a new URL, which every DjangoLux update or project release now gives.
+only through a new URL, which every DjangoLux update or project release gives.
+`collectstatic` ends with a note in `STATIC_ROOT`, `.dlux-release`, of the release its
+files are of. While a release is being switched, web can answer before its files are
+collected; until it finds its own release in that note, the URLs end in `-early`, so no
+browser keeps an earlier file under the new address.
 A project that sets another `staticfiles` backend keeps it, and
 `DLUX_VERSIONED_STATIC = False` (before calling `dlux_settings`) turns the swap off.
 
