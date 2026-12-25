@@ -809,19 +809,20 @@ ROLLBACK_SCHEMA_WARNING = (
 
 #: In a database's own words, quoted parts are names, addresses and values of rows.
 _DATABASE_ERROR_RE = re.compile(r"\bdjango\.db\.|\bpsycopg|\b(?:Operational|Programming|Integrity|Data)Error\b")
-_QUOTED_RE = re.compile(r"\"[^\"]*\"|'[^']*'|(?<=\)=)\([^)]*\)")
+#: The lines PostgreSQL adds below its error.
+_DATABASE_GOES_ON_RE = re.compile(r"^\s*(?:DETAIL|CONTEXT|HINT|QUERY|STATEMENT|LINE \d+):")
+#: A quote that a shortened message leaves open counts to the end of the line.
+_QUOTED_RE = re.compile(r"\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|(?<=\)=)\([^)]*(?:\)|$)")
 _ADDRESS_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 
 def _public_text(text):
-    """``text`` for the files the proxy serves to anyone: no addresses, nothing a database error quotes.
-
-    The same rule as Composer's ``failure_hints.public_line``, which writes these files too.
-    """
+    """``text`` for the files the proxy serves to anyone: no addresses, nothing a database error quotes."""
     lines = []
     for line in str(text or "").splitlines():
         line = _ADDRESS_RE.sub("[address]", line)
-        lines.append(_QUOTED_RE.sub("[…]", line) if _DATABASE_ERROR_RE.search(line) else line)
+        said_by_database = _DATABASE_ERROR_RE.search(line) or _DATABASE_GOES_ON_RE.match(line)
+        lines.append(_QUOTED_RE.sub("[…]", line) if said_by_database else line)
     return "\n".join(lines)
 
 

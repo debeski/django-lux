@@ -571,6 +571,19 @@ class HandoffCompletionTests(TestCase):
             self.assertNotIn("172.20.0.2", text)
             self.assertNotIn("shop_admin", text)
 
+    def test_every_line_of_a_database_error_is_shortened(self):
+        from dlux.updater.service import _public_text
+
+        said = _public_text(
+            'django.db.utils.IntegrityError: duplicate key value violates unique constraint "shop_email"\n'
+            "DETAIL:  Key (email)=(a@example.org) already exists.\n"
+            "LINE 1: SELECT 'secret'\n"
+            'django.db.utils.DataError: invalid input: "Test Per')
+        for value in ("shop_email", "example.org", "secret", "Test Per"):
+            self.assertNotIn(value, said)
+        self.assertIn("duplicate key value violates unique constraint", said)
+        self.assertEqual(_public_text("web's log: it's \"fine\""), "web's log: it's \"fine\"")
+
     def test_needs_a_human_is_carried_through(self):
         """Composer's exit 3: the rollback was not healthy either."""
         Run, _State = self._models()
