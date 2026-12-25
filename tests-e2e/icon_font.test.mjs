@@ -6,7 +6,7 @@ import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
 
 let server;
 let browser;
-before(async () => { server = await startServer(); browser = await chromium.launch(); });
+before(async () => { server = await startServer({ everySignIn: true }); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await server?.stop(); });
 
 async function withFonts(run) {
@@ -25,6 +25,16 @@ test('the pages of DjangoLux fetch the common icons only', () => withFonts(async
   }
   assert.deepEqual([...parts], ['common']);
 }));
+
+test('the sign-in page with Google and Apple needs no other part', async () => {
+  const page = await browser.newPage();
+  const parts = new Set();
+  page.on('request', (request) => { if (/icons\/[\w-]+\.woff2/.test(request.url())) parts.add(/icons\/([\w-]+)/.exec(request.url())[1]); });
+  await page.goto(`${BASE}/accounts/login/`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('.dlux-social-signin .bi-apple').isVisible(), true);
+  assert.deepEqual([...parts], ['common']);
+  await page.close();
+});
 
 test('an icon outside them brings its own part, and no other', () => withFonts(async (page, parts) => {
   await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });

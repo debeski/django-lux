@@ -1,6 +1,8 @@
 """Cut Bootstrap Icons into a small file of common icons and a few files with the rest.
 
-    uv run --with fonttools --with brotli python scripts/split_icon_font.py
+    uv run --no-project --with fonttools==4.69.1 --with brotli==1.2.1 scripts/split_icon_font.py
+
+(`--no-project`: otherwise uv installs this checkout into the shared `.venv`.)
 
 The browser fetches a part only when a page shows an icon of its ``unicode-range``, so
 no page and no project names a part. The common part holds the icons that DjangoLux's own
@@ -28,6 +30,15 @@ ICON = re.compile(r'\.bi-([a-z0-9-]+)::before \{ content: "\\([0-9a-f]+)"')
 PICKER = PACKAGE / 'static' / 'dlux' / 'helpers' / 'icon_picker'
 
 
+#: Icons whose class is put together at run time, so their name stands without `bi-`:
+#: sign-in providers, the weather (dlux/weather.py) and the entry clipboard's buttons.
+BUILT_NAMES = {
+    'google', 'apple',
+    'cloud', 'cloud-drizzle', 'cloud-fog2', 'cloud-lightning-rain', 'cloud-rain', 'moon-stars', 'snow', 'sun',
+    'arrow-counterclockwise', 'arrow-left', 'copy', 'plus', 'x-lg',
+}
+
+
 def icons():
     """``{name: code point}`` of every icon class."""
     return {name: int(code, 16) for name, code in ICON.findall(SHEET.read_text(encoding='utf-8'))}
@@ -36,7 +47,7 @@ def icons():
 def named_icons():
     """The icons DjangoLux's own files name."""
     known = icons()
-    named = set()
+    named = BUILT_NAMES & known.keys()
     for path in PACKAGE.rglob('*'):
         if not path.is_file() or path.suffix not in ('.html', '.js', '.py', '.css') or 'vendor' in path.parts or '.min.' in path.name:
             continue
@@ -88,10 +99,13 @@ def cut(points):
 def main():
     known = icons()
     common = sorted(known[name] for name in named_icons())
-    rest = sorted(set(known.values()) - set(common))
-    step = -(-len(rest) // REST_PARTS)
+    # Cut the whole list, then take the common icons out: one icon more in the common part
+    # changes one other part, not all of them.
+    every = sorted(known.values())
+    step = -(-len(every) // REST_PARTS)
     parts = [('common', common)] + [
-        (f'rest-{number + 1}', rest[number * step:(number + 1) * step]) for number in range(REST_PARTS)
+        (f'rest-{number + 1}', [point for point in every[number * step:(number + 1) * step] if point not in common])
+        for number in range(REST_PARTS)
     ]
     folder = FOLDER / 'icons'
     folder.mkdir(exist_ok=True)
