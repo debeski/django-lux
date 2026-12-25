@@ -305,8 +305,9 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
 # Activity Log - Function: is this model eligible to be logged / shown in the settings grid?
 def is_model_loggable(model_key, app_label=None):
     """False for the correctness floor, dlux operational/identity/self/dummy models, Django
-    framework apps, and health-check/test models — i.e. anything that never produces
-    meaningful, user-relevant activity. The synthetic identity key is always loggable."""
+    framework apps, health-check/test models and a project's model with ``dlux_logged = False``
+    — i.e. anything that never produces meaningful, user-relevant activity. The synthetic
+    identity key is always loggable."""
     key = str(model_key or '').strip().lower()
     if not key:
         return False
@@ -319,7 +320,10 @@ def is_model_loggable(model_key, app_label=None):
         return False
     if key.rsplit('.', 1)[-1] in LOG_NEVER_LOGGED_MODEL_NAMES:
         return False
-    return True
+    try:
+        return getattr(apps.get_model(key), 'dlux_logged', True) is not False
+    except (LookupError, ValueError):
+        return True
 
 
 # Activity Log - Function decides whether a model CRUD event should be logged per log_config.

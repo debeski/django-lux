@@ -1149,6 +1149,7 @@ def complaint(request):
 | `dlux.access.unregister_modal_queryset_filter(fn)` | Remove a filter (tests). |
 | `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
+| `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |
 
 See [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
 

@@ -70,6 +70,8 @@ class LegacyFileText(ScopedModel):
 
 class PushAddress(models.Model):
     """Where a linked device hears from the site: nothing without the device."""
+    dlux_logged = False
+
     device = models.ForeignKey('dlux.LinkedDevice', on_delete=models.CASCADE, related_name='+')
     address = models.CharField(max_length=100)
 

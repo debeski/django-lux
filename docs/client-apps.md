@@ -242,6 +242,8 @@ device, such as a push address or a sync position:
 
 ```python
 class PushAddress(models.Model):
+    dlux_logged = False
+
     device = models.ForeignKey("dlux.LinkedDevice", on_delete=models.CASCADE)
     address = models.CharField(max_length=500)
 ```
@@ -254,6 +256,10 @@ class PushAddress(models.Model):
   devices whose sign-in works at this moment. A device that must sign in again keeps its
   row, and nothing may be sent to it.
 - There is no signal for the end of a sign-in: a row that is gone has ended.
+
+What an app saves is in the activity log like a save on a page, with the app's name. Mark a
+table that an app writes at every sync with `dlux_logged = False`
+([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 
 ## Limits
 

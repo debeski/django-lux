@@ -851,6 +851,14 @@ class Note(models.Model):
 The log then keeps the event, the user and the names of the changed fields, with
 masked values, and names the record by its number only.
 
+A table that is only bookkeeping, such as how far a phone has read, is not logged at all.
+The Logging step does not offer it, and data search leaves it out:
+
+```python
+class SyncPosition(models.Model):
+    dlux_logged = False
+```
+
 ## Translation and Scope Behavior
 
 Two behaviours are first-class features, not side effects:

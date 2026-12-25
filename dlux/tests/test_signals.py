@@ -2,6 +2,8 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from unittest.mock import patch
+
 from django.test import TestCase, RequestFactory
 from django.test.utils import isolate_apps
 from django.contrib.auth import get_user_model
@@ -535,6 +537,18 @@ class LogModelCatalogTests(TestCase):
         # Meaningful models + the synthetic identity key -> loggable
         for key in ('dlux.systemsettings', 'documents.decree', LOG_IDENTITY_MODEL_KEY):
             self.assertTrue(is_model_loggable(key), key)
+
+    def test_a_project_keeps_its_bookkeeping_out(self):
+        from dlux.discovery import build_log_model_catalog
+        from dlux.tests.document_files_app.models import Paper
+        from dlux.utils.activity_log import is_model_loggable
+
+        key = Paper._meta.label_lower
+        self.assertTrue(is_model_loggable(key))
+        with patch.object(Paper, 'dlux_logged', False, create=True):
+            self.assertFalse(is_model_loggable(key))
+            self.assertNotIn(key, {item['key'] for item in build_log_model_catalog()['user']})
+        self.assertIn(key, {item['key'] for item in build_log_model_catalog()['user']})
 
     def test_catalog_split_project_vs_system(self):
         from dlux.discovery import build_log_model_catalog
