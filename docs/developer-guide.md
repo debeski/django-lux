@@ -108,7 +108,9 @@ Behavior to remember:
   `(count, {label: count})`
 - `queryset.hard_delete()` really removes rows, for maintenance such as log pruning;
   `queryset.restore()` clears the soft-delete markers in bulk
-- `objects` is scope-aware and hides soft-deleted rows
+- `objects` is scope-aware and hides soft-deleted rows, except from a superadmin while
+  "Show soft-deleted entries" is on; a DjangoLux table then strikes the row through
+  (class `row-deleted`) and adds a "Deleted" badge
 - `all_objects` is the raw escape hatch (no scoping, soft-deleted rows included, same
   queryset methods)
 - Django's cascade from a non-scoped parent still hard-deletes scoped children;
