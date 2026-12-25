@@ -263,7 +263,7 @@
 
 :root.theme-dark #sidebar {
     background: var(--hbody) !important;
-    border-left: 1px solid #343a40 !important;
+    --sidebar-edge-color: #343a40;
 }
 
 :root.theme-dark .text-muted,
@@ -1485,7 +1485,7 @@ html[dir="rtl"] :root.theme-dark .activity-timeline {
     fill: #e2e8f0 !important;
 }
 
-.bg-primary {
+:root.theme-dark .bg-primary {
     background-color: var(--table-row-hover) !important;
 }
 

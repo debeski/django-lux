@@ -11,7 +11,7 @@ from django.utils.html import avoid_wrapping, format_html
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..links import page_address
-from ..static_storage import with_revision
+from ..static_storage import static_revision, with_revision
 from ..translations import current_strings, get_strings
 from ..navbar import build_navbar_hierarchy_crumbs, build_navbar_route_label_map
 
@@ -53,14 +53,15 @@ _ASSET_BUNDLES_CACHE = {}
 @register.simple_tag
 def dlux_asset_bundles():
     """The on-demand asset bundles (``dlux.lazy_assets``) with versioned URLs,
-    for ``#dlux-asset-bundles``. Resolved once per process outside DEBUG."""
+    for ``#dlux-asset-bundles``. Resolved once per revision outside DEBUG."""
     from ..lazy_assets import asset_bundle_urls
 
     if settings.DEBUG:
         return asset_bundle_urls(dlux_static)
-    if 'bundles' not in _ASSET_BUNDLES_CACHE:
-        _ASSET_BUNDLES_CACHE['bundles'] = asset_bundle_urls(dlux_static)
-    return _ASSET_BUNDLES_CACHE['bundles']
+    revision = static_revision('')
+    if revision not in _ASSET_BUNDLES_CACHE:
+        _ASSET_BUNDLES_CACHE[revision] = asset_bundle_urls(dlux_static)
+    return _ASSET_BUNDLES_CACHE[revision]
 
 class CaptureNode(template.Node):
     """Keeps ``nodelist`` in reach of ``{% extends %}``, which a simple block tag does not."""
@@ -86,6 +87,48 @@ def dlux_capture(parser, token):
     nodelist = parser.parse(('enddlux_capture',))
     parser.delete_first_token()
     return CaptureNode(nodelist, parts[1])
+
+
+class PageToolsNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        from ..lazy_assets import page_tools
+
+        content = self.nodelist.render(context)
+        context['dlux_page_tools'] = page_tools(content)
+        return content
+
+
+class JoinStylesNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        from ..joined_styles import is_enabled, join_links
+
+        links = self.nodelist.render(context)
+        return mark_safe(join_links(links)) if is_enabled() else links
+
+
+@register.tag
+def dlux_join_styles(parser, token):
+    """``{% dlux_join_styles %}...{% enddlux_join_styles %}`` around a run of DjangoLux
+    stylesheet links makes it one link to all of them (``dlux.joined_styles``)."""
+    nodelist = parser.parse(('enddlux_join_styles',))
+    parser.delete_first_token()
+    return JoinStylesNode(nodelist)
+
+
+@register.tag
+def dlux_page_tools(parser, token):
+    """``{% dlux_page_tools %}...{% enddlux_page_tools %}`` prints its content and notes
+    in ``dlux_page_tools`` which on-demand bundles that content uses
+    (``dlux.lazy_assets.page_tools``), so ``dlux/base.html`` links only those."""
+    nodelist = parser.parse(('enddlux_page_tools',))
+    parser.delete_first_token()
+    return PageToolsNode(nodelist)
 
 
 @register.simple_tag(takes_context=True)

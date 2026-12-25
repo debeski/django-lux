@@ -19,39 +19,39 @@
     {% weather_widget placement="user_hub" %}
     <div class="dlux-dropdown-toolbar" data-dlux-inplace-links>
         <div class="dlux-toolbar-left">
-            <a href="{% url 'user_profile' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.profile }}">
+            <a href="{% url 'user_profile' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.profile }}" aria-label="{{ DLUX_STRINGS.profile }}">
                 <i class="bi bi-person-bounding-box"></i>
             </a>
-            <button id="start-tour" type="button" class="dlux-tool-btn" data-dlux-start-tour data-dlux-tooltip="{{ DLUX_STRINGS.help }}">
+            <button id="start-tour" type="button" class="dlux-tool-btn" data-dlux-start-tour data-dlux-tooltip="{{ DLUX_STRINGS.help }}" aria-label="{{ DLUX_STRINGS.help }}">
                 <i class="bi bi-question-circle-fill"></i>
             </button>
         </div>
         <div class="dlux-toolbar-right">
             {% if can_view_user_directory %}
-            <a href="{% url 'manage_users' %}" class="dlux-tool-btn" data-dlux-users-link data-dlux-tooltip="{{ DLUX_STRINGS.manage_users }}">
+            <a href="{% url 'manage_users' %}" class="dlux-tool-btn" data-dlux-users-link data-dlux-tooltip="{{ DLUX_STRINGS.manage_users }}" aria-label="{{ DLUX_STRINGS.manage_users }}">
                 <i class="bi bi-people-fill"></i>
             </a>
             {% endif %}
             
             {% if can_view_activity_log %}
-            <a href="{% url 'user_activity_log' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.activity_log }}">
+            <a href="{% url 'user_activity_log' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.activity_log }}" aria-label="{{ DLUX_STRINGS.activity_log }}">
                 <i class="bi bi-clock-history"></i>
             </a>
             {% endif %}
 
             {% if can_view_reports %}
-            <a href="{% url 'reports_overview' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.reports_title }}">
+            <a href="{% url 'reports_overview' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.reports_title }}" aria-label="{{ DLUX_STRINGS.reports_title }}">
                 <i class="bi bi-bar-chart-fill"></i>
             </a>
             {% endif %}
             
-            <a href="{% url 'options_view' %}" class="dlux-tool-btn" data-dlux-options-link data-dlux-tooltip="{{ DLUX_STRINGS.options_title }}">
+            <a href="{% url 'options_view' %}" class="dlux-tool-btn" data-dlux-options-link data-dlux-tooltip="{{ DLUX_STRINGS.options_title }}" aria-label="{{ DLUX_STRINGS.options_title }}">
                 <i class="bi bi-gear-fill"></i>
             </a>
             
             <form method="POST" action="{% url 'logout' %}" class="m-0">
                 {% csrf_token %}
-                <button type="submit" class="dlux-tool-btn text-danger border-danger-subtle" data-dlux-tooltip="{{ DLUX_STRINGS.logout }}">
+                <button type="submit" class="dlux-tool-btn text-danger border-danger-subtle" data-dlux-tooltip="{{ DLUX_STRINGS.logout }}" aria-label="{{ DLUX_STRINGS.logout }}">
                     <i class="bi bi-box-arrow-{% if CURRENT_DIR == 'ltr' %}right{% else %}left{% endif %}"></i>
                 </button>
             </form>

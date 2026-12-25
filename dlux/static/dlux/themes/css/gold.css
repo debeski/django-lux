@@ -53,7 +53,7 @@
 }
 :root.theme-gold #sidebar {
     background: linear-gradient(180deg, #ffffff 10%, #fef9e7 100%) !important;
-    border-left: 1px solid #fdf1c0 !important;
+    --sidebar-edge-color: #fdf1c0;
 }
 
 :root.theme-gold .page .right {

@@ -42,13 +42,21 @@
         return options;
     }
 
+    const DATE_FIELDS = '.dlux-datepicker, .flatpickr';
+
     window.initDluxDatepickers = function (scope) {
+        const root = scope || document;
         if (!window.Datepicker) {
+            // The first date field on this page: its files come now (dlux/lazy_assets.py).
+            if (window.DluxAssets && root.querySelector(DATE_FIELDS)) {
+                window.DluxAssets.load('dates').then(function () {
+                    if (window.Datepicker) window.initDluxDatepickers(root);
+                }).catch(function () {});
+            }
             return;
         }
 
-        const root = scope || document;
-        root.querySelectorAll('.dlux-datepicker, .flatpickr').forEach(function (input) {
+        root.querySelectorAll(DATE_FIELDS).forEach(function (input) {
             if (!(input instanceof HTMLInputElement) || input.type === 'hidden') {
                 return;
             }

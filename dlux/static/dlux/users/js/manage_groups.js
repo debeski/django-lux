@@ -68,8 +68,8 @@
             .catch(function (err) { console.error('dlux groups: action error', err); });
     }
 
-    function deleteGroup(url) {
-        if (!url || !confirm('هل أنت متأكد من الحذف؟')) return;
+    function deleteGroup(url, name) {
+        if (!url || !confirm(window.dluxDeleteQuestion(name))) return;
         fetch(url, {
             method: 'POST',
             headers: {
@@ -137,7 +137,7 @@
             });
             body.addEventListener('dlux:group:delete', function (e) {
                 var url = e.detail?.data?.url || e.detail?.action?.data?.url;
-                deleteGroup(url);
+                deleteGroup(url, e.detail?.data?.name || e.detail?.action?.data?.name);
             });
         }
     });

@@ -55,7 +55,8 @@ Every `dlux/base.html` page loads its language's strings as a script,
 `/sys/api/strings/<lang>.<version>.js`, placed just before `base_head.js` and
 carrying the page's CSP nonce. The script sets `window.DLUX_STRINGS` before any
 other script runs, so scripts read it synchronously, directly or through
-`window.dluxString(key, fallback)`. Pages do not embed the table; the
+`window.dluxString(key, fallback)`. `window.dluxDeleteQuestion(name)` is the question to ask
+before a delete, with the record's name when it is given. Pages do not embed the table; the
 `dlux-strings-data` element `base_head.js` adds is only a
 [compatibility shim](deprecation-countdown.md#embedded-strings-block) for scripts
 that still parse it.

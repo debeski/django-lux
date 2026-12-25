@@ -467,6 +467,8 @@
             loadResponse = response;
             return response.json();
         })
+        // What the content uses is there before it is shown.
+        .then(data => (window.DluxAssets ? window.DluxAssets.forMarkup(data.html).then(() => data) : data))
         .then(data => {
             if (loadToken !== activeLoadToken) return;
             if (data.html) {
@@ -527,7 +529,7 @@
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 const pk = this.getAttribute('data-pk');
-                if (pk && confirm('Are you sure you want to delete this record?')) {
+                if (pk && confirm(window.dluxDeleteQuestion())) {
                     deleteRecord(pk);
                 }
             });
@@ -543,24 +545,7 @@
             });
         });
 
-        // Initialize plugins if they exist
-        if (window.Datepicker) {
-            if (typeof window.initDluxDatepickers === 'function') {
-                window.initDluxDatepickers(modalBody);
-            } else {
-                modalBody.querySelectorAll('.dlux-datepicker, .flatpickr').forEach(input => {
-                    if (input.dataset.dluxDatepickerReady === 'true') {
-                        return;
-                    }
-                    input.dataset.dluxDatepickerReady = 'true';
-                    new Datepicker(input, {
-                        format: 'yyyy-mm-dd',
-                        autohide: true,
-                        buttonClass: 'btn',
-                    });
-                });
-            }
-        }
+        if (window.initDluxDatepickers) window.initDluxDatepickers(modalBody);
 
         // Pin the standard action bar to the sticky footer (must run last, after the
         // back/edit/delete listeners are attached so moving the bar keeps them).
@@ -797,12 +782,12 @@
             if (data.success) {
                 openModalAndLoad(currentBaseUrl);
             } else {
-                alert((data.error || 'Failed to delete record.') + buildRelatedText(data.related));
+                alert((data.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.')) + buildRelatedText(data.related));
             }
         })
         .catch(err => {
             console.error('Error deleting record:', err);
-            alert('A network error occurred.');
+            alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
         });
     }
 
@@ -839,7 +824,7 @@
         const data = e.detail.data;
         if (!data || !data.id) return;
         
-        if (confirm('Are you sure you want to delete this record (ID: ' + data.id + ')?')) {
+        if (confirm(window.dluxDeleteQuestion(data.name))) {
             deleteRecord(data.id, data.delete_url);
         }
     });

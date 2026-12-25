@@ -294,7 +294,7 @@
 
 :root.theme-prism #sidebar {
     background: linear-gradient(180deg, var(--prism-slate) 0%, var(--prism-graphite) 100%) !important;
-    border-left: 1px solid var(--prism-line) !important;
+    --sidebar-edge-color: var(--prism-line);
     box-shadow: -4px 0 24px -8px rgba(0, 0, 0, 0.45) !important;
 }
 

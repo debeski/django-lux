@@ -110,3 +110,6 @@ LOGGING = {
     # test client), and these lines always name Django's own log helper.
     'loggers': {'django.request': {'level': 'CRITICAL'}},
 }
+
+# Tests name the stylesheets of a page one by one; test_joined_styles.py turns this on.
+DLUX_JOIN_STYLES = False

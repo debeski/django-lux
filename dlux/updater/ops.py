@@ -221,6 +221,20 @@ def resident_reported_at(store=None):
     return stamp if stamp.tzinfo else None
 
 
+#: The first Composer that writes the steps of a package update to the served status file.
+PACKAGE_STEPS_COMPOSER = "1.13.1b1"
+
+
+def reports_package_steps(composer_version):
+    """An unknown version counts as a Composer that does."""
+    from packaging.version import InvalidVersion, Version
+
+    try:
+        return Version(str(composer_version)) >= Version(PACKAGE_STEPS_COMPOSER)
+    except InvalidVersion:
+        return True
+
+
 def supports(operation, composer_version):
     """(bool, reason) — may ``operation`` run against this resident Composer?
 

@@ -169,7 +169,7 @@
 /* Sidebar - Minimal Edition */
 :root.theme-mono #sidebar {
     background: linear-gradient(180deg, var(--mono-50) 0%, #ffffff 100%) !important;
-    border-left: 1px solid var(--mono-200) !important;
+    --sidebar-edge-color: var(--mono-200);
     box-shadow: -2px 0 12px rgba(15, 23, 42, 0.04) !important;
 }
 

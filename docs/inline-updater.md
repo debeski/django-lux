@@ -430,7 +430,13 @@ An inline apply or rollback started from DjangoLux (the Options card or
    acknowledged the first, because two swaps of one volume would race over
    `active.json`.
 4. **Composer** stages, swaps, restarts and health-gates the release, then
-   acknowledges.
+   acknowledges. A Composer from 1.13.1 on writes each step to
+   `state/deploy-status.json`, and the card shows it in words with its own place on
+   the bar (`serialize_run()["stage"]` while `web` answers, the proxy-served file
+   while it does not). Older news changes nothing: neither the bar nor its words go
+   back within one run. An older Composer reports no steps: the card stays at
+   *Handing over to Composer*, and reads *Restarting the site* once web stops
+   answering.
 
 `./start.sh dlux update` and `./start.sh dlux rollback` go to Composer directly
 and do not pass through this step; Composer takes the snapshot itself instead,
@@ -448,11 +454,23 @@ versions the Options card reports, and finishes the run:
 | --- | --- |
 | exit 0, and the check below passes | completed |
 | exit 0, and the check below fails | failed, naming what is active and what runs |
-| rolled back (from Composer's own result in `deploy-status.json`) | rolled back, with Composer's message |
-| exit 3 | failed: the rollback was not healthy either, and the deployment needs an operator |
+| rolled back (from Composer's own result) | rolled back, with Composer's message |
+| exit 3, whatever the result says | failed: the rollback was not healthy either, and the deployment needs an operator |
 | any other exit | failed, with Composer's message or the exit code |
 
-Composer's message is the `message` of its package result in `deploy-status.json`.
+Composer's result is `state/package-update-result.json`: it names the run's token,
+and holds the `message`, the log of the steps and, for a failure, the services' state
+and last log lines in `detail`. No proxy route serves it. The worker adds the steps to
+the run's log and keeps the detail in the run's `report` (`composer_detail`), which
+only the run's own address sends, to those who may start an update. The card says
+that a failed update was undone, with the reason, and offers the detail to open.
+
+Whatever the worker writes to the two files the proxy serves (`deploy-status.json`,
+`deploy-log.txt`) goes through `_public_text()`: no addresses, and nothing a database
+error quotes.
+
+A Composer before 1.13.1 leaves only its `message` in `deploy-status.json`. When that
+has several lines, the first is the reason and the rest goes to `composer_detail`.
 When Composer fails before that result exists (staging, the attestation check, the
 hand-over to the executor), it marks the run's own record `failed` with the reason
 under `error`; DjangoLux reads that reason when the record names the run's token

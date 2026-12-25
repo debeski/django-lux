@@ -119,12 +119,36 @@ def _session_device_metadata_from_request(request):
     return sync_session_device_metadata(request)
 
 
-def _load_session_from_configured_backend(session_key):
+def _sessions_live_in_table():
+    """Whether a ``django_session`` row holds all that the session engine itself would read.
+
+    Not for an engine that keeps copies there, nor for a project's own that loads in another way.
+    """
+    from django.contrib.sessions.backends.cached_db import SessionStore as CachedDatabaseStore
+    from django.contrib.sessions.backends.db import SessionStore as DatabaseStore
+    from django.contrib.sessions.models import Session
+
+    try:
+        store = import_module(settings.SESSION_ENGINE).SessionStore
+        return (
+            issubclass(store, DatabaseStore)
+            and store.load in (DatabaseStore.load, CachedDatabaseStore.load)
+            and store._get_session_from_db is DatabaseStore._get_session_from_db
+            and store.get_model_class() is Session
+        )
+    except Exception:
+        return False
+
+
+def _load_session_from_configured_backend(session_key, row=None):
+    """The session's store, data and expiry; ``row`` is its database row, when already read."""
     if not session_key:
         return None, {}, None
     try:
         session_engine = import_module(settings.SESSION_ENGINE)
         session_store = session_engine.SessionStore(session_key=session_key)
+        if row is not None:
+            session_store._session_cache = session_store.decode(row.session_data)
         data = dict(session_store.items())
         if not data:
             return session_store, {}, None
@@ -156,10 +180,12 @@ def _profile_sessions_for_user(user, current_session_key=None, current_session_d
         for item in presence_sessions
         if item.session_key and item.ended_at is None and item.revoked_at is None
     }
-    database_expiry = {
-        session.session_key: session.expire_date
+    session_rows = {
+        session.session_key: session
         for session in indexed_session_rows().order_by('-expire_date')
     }
+    database_expiry = {key: row.expire_date for key, row in session_rows.items()}
+    rows_are_sessions = _sessions_live_in_table()
     candidate_keys = list(database_expiry)
     candidate_keys.extend(key for key in open_presence_keys if key not in database_expiry)
     if current_session_key and current_session_key not in candidate_keys:
@@ -173,7 +199,8 @@ def _profile_sessions_for_user(user, current_session_key=None, current_session_d
             data = current_session_data
             expire_date = current_expire_date
         else:
-            session_store, data, expire_date = _load_session_from_configured_backend(session_key)
+            session_store, data, expire_date = _load_session_from_configured_backend(
+                session_key, row=session_rows.get(session_key) if rows_are_sessions else None)
         if str(data.get('_auth_user_id') or '') != user_id:
             if session_store is not None and session_key in open_presence_keys:
                 stale_presence_keys.append(session_key)

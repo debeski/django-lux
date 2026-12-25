@@ -451,7 +451,7 @@
         (scope || document).querySelectorAll("[data-dlux-file-widget]").forEach(initFileFieldWidget);
     };
 
-    document.addEventListener("DOMContentLoaded", function () {
+    function start() {
         window.initFileFieldWidgets(document);
         const observer = new MutationObserver(function (mutations) {
             mutations.forEach(function (mutation) {
@@ -465,5 +465,7 @@
             });
         });
         observer.observe(document.body, { childList: true, subtree: true });
-    });
+    }
+    if (window.DluxDom) window.DluxDom.ready(start);
+    else document.addEventListener("DOMContentLoaded", start);
 })();

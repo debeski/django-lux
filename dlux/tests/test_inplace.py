@@ -66,7 +66,8 @@ class PageMarkTests(MarkedPageCase):
         html = self._page()
         self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/']})
         self.assertIn('base/js/inplace.js', html)
-        self.assertEqual(html.count('data-dlux-inplace-region="'), 2)
+        self.assertEqual(
+            re.findall(r'data-dlux-inplace-region="([\w-]+)"', html), ['modals', 'form-tools', 'scripts', 'tools'])
         self.assertEqual(re.findall(r'data-dlux-inplace-label="(\w+)"', html), ['icon', 'logo', 'name', 'footer'])
 
     @override_settings(DLUX_INPLACE_NAVIGATION=True)

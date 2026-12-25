@@ -17,7 +17,7 @@ SESSION_KEY = 'dlux_sign_in_for_app'
 _ITS_ROUTES = frozenset({
     'client_authorize', 'login', 'logout', 'verify_otp_login', 'confirm_identity', 'send_identity_code',
     'confirm_with_provider', 'social_callback', 'social_continue', 'social_status', 'social_finish',
-    'dlux_page_styles', 'dlux_strings', 'font_stylesheet', 'session_keepalive', 'weather_current',
+    'dlux_page_styles', 'dlux_joined_styles', 'dlux_strings', 'font_stylesheet', 'session_keepalive', 'weather_current',
 })
 # What a browser says it wants for a page that is open already, such as a logo from a route of the project.
 _PIECES = frozenset({'script', 'style', 'image', 'font', 'manifest'})

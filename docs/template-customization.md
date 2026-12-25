@@ -10,16 +10,21 @@ These are extension points, not replacements for `dlux/base.html` assets. Avoid
 duplicating the framework form asset partials: `dlux/base.html` loads them once
 for dynamic-modal forms.
 
-Bootstrap and the form-field scripts (`dlux/forms/assets_scripts.html`: file
-widget, asset picker, ScanLink) load without `defer`, just before `{% block
-scripts %}`, so a project script there can use `bootstrap` as it loads. The script
+Bootstrap and the form-field scripts (`dlux/forms/assets_scripts.html`: ScanLink, and
+the file widget and asset picker on a page that shows such a field) load without
+`defer`, just before `{% block scripts %}`, so a project script there can use
+`bootstrap` as it loads. The script
 that [shows a save on the page](ui-integration.md#showing-a-save-on-the-page) loads
 before them, straight after the content. Every other framework script is `defer` and
-runs in document order once the page is parsed, after every non-deferred script. Project scripts that use `Datepicker` or
-another `Dlux*` global load with `defer` too, or run their code from
-`DOMContentLoaded`.
-Settings editors, the guided tour and PDF.js load on demand
-([On-demand assets](ui-integration.md#on-demand-assets)).
+runs in document order once the page is parsed, after every non-deferred script. Project
+scripts that use a `Dlux*` global run their code from `DOMContentLoaded`.
+
+The date picker, file fields, lookups and the row menu load only with a page that shows
+one; settings editors, the guided tour and PDF.js load on demand
+([On-demand assets](ui-integration.md#on-demand-assets)). For a date field, give the
+input the class `dlux-datepicker`, and call `window.initDluxDatepickers(root)` for one
+that a script adds. A script that builds its own `new Datepicker(...)` waits for
+`DluxAssets.load('dates')`, called from `DOMContentLoaded`.
 
 ## Page bases
 
@@ -88,6 +93,24 @@ preserving `{{ block.super }}`. It renders directly under `body`, outside conten
 containers whose containment, transforms or stacking contexts can trap a modal
 below Bootstrap's backdrop. Backup Details uses this block while retaining the
 backup page's layout containment and inner scrolling.
+
+### Pages for visitors that load less
+
+The sign-in, sign-up, emailed-code, password-reset and policy pages extend
+`dlux/base.html` and fill its `light_page` block with any text. A visitor's page then
+has the theme, the language, Bootstrap, the form guards, the password helpers and the
+project includes (`custom_head.html`, `custom_scripts.html`, `custom_footer.html`), but
+not the titlebar, sidebar, tables, ribbon, right-click menu, dynamic modal, date picker
+and form widgets, neither their files nor their markup. A signed-in person always gets
+the whole page.
+
+A project script in `custom_scripts.html` also runs on these pages, so it checks that
+a DjangoLux global it needs is there. A project page that extends
+`registration/public_auth_base.html` and uses one of those parts leaves the block empty:
+
+```django
+{% block light_page %}{% endblock %}
+```
 
 ## Static files
 

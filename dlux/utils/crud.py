@@ -25,7 +25,7 @@ from django.forms import modelform_factory
 from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.module_loading import import_string
 from django.utils.safestring import SafeData, mark_safe
 from ..system.constants import (
@@ -590,6 +590,8 @@ def set_field_attrs(form, request=None, inline_labels=False):
         if label and inline_labels and not is_hidden:
             if is_select:
                 set_first_choice(field, label)
+                # The first choice shows the label only until another is chosen.
+                field.widget.attrs.setdefault('aria-label', label)
                 field.label = ''
             elif not is_select_multiple and not is_check_like:
                 field.widget.attrs.setdefault('placeholder', label)
@@ -683,12 +685,15 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
             clear_url = f"?{qs}"
 
     # Build button group
+    strings = get_strings()
+    search_name = escape(strings.get('filter_search_action', 'Search'))
+    clear_name = escape(strings.get('filter_clear_action', 'Clear'))
     if has_active_filters:
-        search_btn = '<button type="submit" class="btn btn-secondary dlux-filter-chip dlux-filter-submit rounded-start-pill rounded-end-0 flex-grow-1"><i class="bi bi-search"></i></button>'
-        clear_btn = f'<a href="{clear_url}" class="btn btn-warning dlux-filter-chip dlux-filter-clear rounded-end-pill rounded-start-0 px-3"><i class="bi bi-x-lg"></i></a>'
+        search_btn = f'<button type="submit" class="btn btn-secondary dlux-filter-chip dlux-filter-submit rounded-start-pill rounded-end-0 flex-grow-1" aria-label="{search_name}"><i class="bi bi-search"></i></button>'
+        clear_btn = f'<a href="{clear_url}" class="btn btn-warning dlux-filter-chip dlux-filter-clear rounded-end-pill rounded-start-0 px-3" aria-label="{clear_name}"><i class="bi bi-x-lg"></i></a>'
         btn_html = f'<div class="d-flex w-100 dlux-filter-controls">{search_btn}{clear_btn}</div>'
     else:
-        search_btn = '<button type="submit" class="btn btn-secondary dlux-filter-chip dlux-filter-submit rounded-pill flex-grow-1"><i class="bi bi-search"></i></button>'
+        search_btn = f'<button type="submit" class="btn btn-secondary dlux-filter-chip dlux-filter-submit rounded-pill flex-grow-1" aria-label="{search_name}"><i class="bi bi-search"></i></button>'
         btn_html = f'<div class="d-flex w-100 dlux-filter-controls">{search_btn}</div>'
     
     divs.append(

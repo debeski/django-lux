@@ -20,6 +20,9 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 
 DEBUG = True
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+# The whole suite as in production, where the stylesheets of a page come joined.
+if os.environ.get('DLUX_E2E_JOIN_STYLES'):
+    DLUX_JOIN_STYLES = True
 
 DATABASES = {
     'default': {

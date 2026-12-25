@@ -9,7 +9,7 @@
 {% block extra_head %}
     {{ block.super }}
     <link rel="stylesheet" href="{% dlux_static 'dlux/users/css/profile.css' %}">
-    {% include "dlux/forms/assets_head.html" %}
+    {% include_once "dlux/forms/assets_head.html" %}
 {% endblock %}
 
 {% block content %}
