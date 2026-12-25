@@ -114,6 +114,19 @@ const slowDecoding = () => {
   };
 };
 
+/** Large photos wait in decoding while `e2eHold` is set, however busy the computer is. */
+const heldDecoding = () => {
+  const real = window.createImageBitmap.bind(window);
+  window.e2eWaiting = 0;
+  window.createImageBitmap = async (file, ...rest) => {
+    if (file.size > 300 * 1024 && window.e2eHold) {
+      window.e2eWaiting += 1;
+      while (window.e2eHold) await new Promise((resolve) => { setTimeout(resolve, 20); });
+    }
+    return real(file, ...rest);
+  };
+};
+
 describe('a file card under a strict policy', { concurrency: 1 }, () => {
   let server;
   let browser;
@@ -526,20 +539,25 @@ describe('a logo in the setup wizard', { concurrency: 1 }, () => {
     });
     try {
       await openWizard(page);
-      await page.evaluate(slowDecoding);
-      await upload.setInputFiles(photo(picture({ size: [1500, 1000] }), 'first.jpg'));
-      await page.waitForTimeout(300);
-      await upload.setInputFiles(photo(picture({ size: [1500, 1001] }), 'second.jpg'));
+      await page.evaluate(heldDecoding);
+      // Both are being shrunk at once, and then `between` happens, before either is done.
+      const chooseTwo = async (first, next, between = async () => {}) => {
+        await page.evaluate(() => { window.e2eHold = true; window.e2eWaiting = 0; });
+        for (const [at, file] of [first, next].entries()) {
+          await upload.setInputFiles(file);
+          await page.waitForFunction((count) => window.e2eWaiting === count, at + 1);
+        }
+        await between();
+        await page.evaluate(() => { window.e2eHold = false; });
+      };
+      await chooseTwo(photo(picture({ size: [1500, 1000] }), 'first.jpg'), photo(picture({ size: [1500, 1001] }), 'second.jpg'));
       const second = await selected('second');
       await page.waitForTimeout(500);
       assert.deepEqual([await Promise.all(sent), await now()], [['second'], { asset: second, name: 'second', files: 0 }]);
 
       // Clear goes back to what was there before, also when two were chosen one after the other.
-      await upload.setInputFiles(photo(picture({ size: [1500, 1002] }), 'third.jpg'));
-      await page.waitForTimeout(200);
-      await upload.setInputFiles(photo(picture({ size: [1500, 1003] }), 'fourth.jpg'));
-      await page.waitForTimeout(200);
-      await page.locator(`${picker} [data-dlux-file-clear]`).click();
+      await chooseTwo(photo(picture({ size: [1500, 1002] }), 'third.jpg'), photo(picture({ size: [1500, 1003] }), 'fourth.jpg'),
+        () => page.locator(`${picker} [data-dlux-file-clear]`).click());
       await page.waitForTimeout(1500);
       assert.deepEqual([await Promise.all(sent), await now()], [['second'], { asset: second, name: 'second', files: 0 }]);
 

@@ -582,6 +582,16 @@ class HandoffCompletionTests(TestCase):
         for value in ("shop_email", "example.org", "secret", "Test Per"):
             self.assertNotIn(value, said)
         self.assertIn("duplicate key value violates unique constraint", said)
+        for line, shown in (
+            ("DETAIL:  Failing row contains (1, Test Person, 0912345678).", "DETAIL: […]"),
+            ("CONTEXT:  COPY shop, line 3: Test Person", "CONTEXT: […]"),
+            ("STATEMENT:  SELECT 1 FROM shop", "STATEMENT: […]"),
+            ('connection to server at "db" (172.18.0.3) failed: FATAL:  no role "shop"',
+             "connection to server at […] ([address]) failed: FATAL:  no role […]"),
+            ("\tHINT: Set it to [SELF, NONCE].", "\tHINT: Set it to [SELF, NONCE]."),
+            ("django.db.utils.DataError: it isn't a number: 'Test Person'", "django.db.utils.DataError: it isn't a number: […]"),
+        ):
+            self.assertEqual(_public_text(line), shown)
         self.assertEqual(_public_text("web's log: it's \"fine\""), "web's log: it's \"fine\"")
 
     def test_needs_a_human_is_carried_through(self):

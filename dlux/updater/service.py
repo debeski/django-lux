@@ -808,11 +808,17 @@ ROLLBACK_SCHEMA_WARNING = (
 
 
 #: In a database's own words, quoted parts are names, addresses and values of rows.
-_DATABASE_ERROR_RE = re.compile(r"\bdjango\.db\.|\bpsycopg|\b(?:Operational|Programming|Integrity|Data)Error\b")
-#: The lines PostgreSQL adds below its error.
-_DATABASE_GOES_ON_RE = re.compile(r"^\s*(?:DETAIL|CONTEXT|HINT|QUERY|STATEMENT|LINE \d+):")
-#: A quote that a shortened message leaves open counts to the end of the line.
-_QUOTED_RE = re.compile(r"\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|(?<=\)=)\([^)]*(?:\)|$)")
+#: The same patterns as Composer's ``failure_hints``, which writes the same files.
+_DATABASE_ERROR_RE = re.compile(
+    r"\bdjango\.db\.|\bpsycopg|\b(?:Operational|Programming|Integrity|Data)Error\b"
+    r"|\b(?:FATAL|PANIC|ERROR):  |connection to server at "
+)
+#: A quoted value, also one whose end was cut off; the apostrophe of "isn't" opens none.
+_QUOTED_RE = re.compile(r"\"[^\"]*(?:\"|$)|(?<![A-Za-z]{2})'[^']*(?:'|$)|(?<=\)=)\([^)]*(?:\)|$)")
+#: The lines PostgreSQL adds below its error: a row, a statement. Django's own "HINT:" has one space after it.
+_DATABASE_DETAIL_RE = re.compile(
+    r"^(.*?\b(?:(?:DETAIL|CONTEXT|STATEMENT|LINE \d+):(?=\s)|(?:HINT|QUERY):(?=  ))).*"
+)
 _ADDRESS_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 
@@ -820,9 +826,8 @@ def _public_text(text):
     """``text`` for the files the proxy serves to anyone: no addresses, nothing a database error quotes."""
     lines = []
     for line in str(text or "").splitlines():
-        line = _ADDRESS_RE.sub("[address]", line)
-        said_by_database = _DATABASE_ERROR_RE.search(line) or _DATABASE_GOES_ON_RE.match(line)
-        lines.append(_QUOTED_RE.sub("[…]", line) if said_by_database else line)
+        line = _DATABASE_DETAIL_RE.sub(r"\1 […]", _ADDRESS_RE.sub("[address]", line))
+        lines.append(_QUOTED_RE.sub("[…]", line) if _DATABASE_ERROR_RE.search(line) else line)
     return "\n".join(lines)
 
 
