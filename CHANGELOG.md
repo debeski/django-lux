@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.20.0b2
+
+For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an update need Composer 1.13.1; everything else runs with Composer 1.11.0b1 or later.
 
 - **Lighter Sign-In Pages**: the sign-in, sign-up, emailed-code, two-factor, password-reset and policy pages ask for about 40 files instead of 82. They no longer load the menus, tables, dialogs, date picker and form widgets of the signed-in pages; how they look and work is unchanged. New block `light_page` in `dlux/base.html`: a project page that extends `registration/public_auth_base.html` and uses one of those parts leaves the block empty.
 - **Page Tools Load Where They Are Used**: the date picker, file fields with the picture picker, search-and-select fields and the row menu load only on a page that shows one, about 33 KB less on the others. A page that shows one links the files as before; markup that arrives in the dynamic modal, in a refreshed table or from a project script brings them (bundles `dates`, `uploads`, `lookup` and `row_menu` in `dlux/lazy_assets.py`). A project script that adds date fields calls `initDluxDatepickers(root)`: `window.Datepicker` is no longer on every page. New: `{% dlux_page_tools %}`, `DluxAssets.forMarkup()`, `DluxDom.ready()`. Gone: the template `dlux/helpers/dlux_context_menu.html`, now part of `dlux/base.html`.
