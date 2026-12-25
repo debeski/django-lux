@@ -33,6 +33,7 @@ TEST_LABELS = [
     'dlux.tests.test_settings_password',
     'dlux.tests.test_framework_tables',
     'dlux.tests.test_accent_edges',
+    'dlux.tests.test_control_names',
     'dlux.tests.test_finished_markup',
     'dlux.tests.test_relay',
     'dlux.tests.test_plain_scope_field',

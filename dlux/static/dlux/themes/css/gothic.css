@@ -387,7 +387,7 @@
 /* Sidebar - Darkwave Edition */
 :root.theme-gothic #sidebar {
     background: linear-gradient(180deg, var(--gothic-shadow) 0%, var(--gothic-black) 100%) !important;
-    border-left: 1px solid rgba(157, 78, 221, 0.2) !important;
+    --sidebar-edge-color: rgba(157, 78, 221, 0.2);
     box-shadow: 
         -5px 0 30px rgba(0, 0, 0, 0.5),
         -2px 0 20px rgba(157, 78, 221, 0.1) !important;

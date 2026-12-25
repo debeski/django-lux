@@ -52,7 +52,7 @@
 }
 :root.theme-green #sidebar {
     background: linear-gradient(180deg, #ffffff 10%, #e9fdf0 100%) !important;
-    border-left: 1px solid #d2f9df !important;
+    --sidebar-edge-color: #d2f9df;
 }
 
 :root.theme-green .page .right {

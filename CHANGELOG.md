@@ -6,6 +6,17 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Dark Theme Colours Stay In Dark**: after trying Dark and going back to another theme, accent badges and fills no longer turn white on near white until the page is loaded again. The `.bg-primary` rule of `themes/css/dark.css` applied to every theme once its file was loaded.
+- **Sidebar Line**: the sidebar has one line, on the side of the page, in the colour of the theme, in both directions. In Arabic the dark themes also showed a light grey line along the edge of the window, and in English the line sat on that edge instead of beside the page. A theme sets it with the new token `--sidebar-edge-color`; a custom theme that draws its own border on `#sidebar` keeps it.
+- **Table Corners On Narrow Screens**: tables keep the corners chosen under Table edges below 992px. A fixed 1.05rem radius from before that setting existed replaced them there.
+- **Deleted Rows**: the text of a table row marked `row-deleted` meets the 4.5:1 contrast in the light themes; it had 2.4:1.
+- **Names For Icon Buttons**: the user hub's shortcuts (Log out included), the sidebar density buttons and the search and clear buttons of list filters carry an `aria-label` in the page's language, and every select in a filter bar, the year of the activity log included, is named after its label. Options has a main heading (`h1`).
+- **Delete User Question**: the English question ends with an English question mark. New string `question_mark`.
+- **Form Styles Linked Once**: Options, Users, Profile, Sections and every list page linked `form_fields.css` and `form_actions.css` two or three times.
+- **Signed-In Devices On The Profile**: with sessions stored in the database, the profile page reads them with one query. It ran one more for every session on the site, other people's included.
+
 ## v1.20.0b1
 
 - **Modal Saves Without A Page Load**: a save in the dynamic modal closes it, or opens the next empty form with `save_add_more`, and only the page's DjangoLux tables of the saved model are drawn again (`tables/js/refresh.js`, `DluxTables.refresh()`, `data-dlux-table-model`). The answer of `DynamicModalManagerView` names the model in `saved_model`. The page still loads when it has no such table, when a script may be bound inside it, or when the server sends anything else in the page's content differently after the save: a text, an attribute, data for a script. `refresh_parent = 'page'` on a form and `Table.Meta.dlux_refresh_in_place = False` ask for that; `dlux:table-refreshed` follows each redraw.

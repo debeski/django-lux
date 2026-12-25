@@ -7,7 +7,7 @@
 {% block title %}{{ DLUX_STRINGS.manage_users }}{% endblock %}
 
 {% block extra_head %}
-    {% include "dlux/forms/assets_head.html" %}
+    {% include_once "dlux/forms/assets_head.html" %}
     {{ block.super }}
 {% endblock %}
 
@@ -56,7 +56,7 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ DLUX_STRINGS.btn_close|default:'Close' }}"></button>
                     </div>
                     <div class="modal-body">
-                        <p>{{ DLUX_STRINGS.delete_user_msg }} <strong><span id="userName"></span></strong>؟</p>
+                        <p>{{ DLUX_STRINGS.delete_user_msg }} <strong><span id="userName"></span></strong>{{ DLUX_STRINGS.question_mark }}</p>
                         {% if show_linked_devices %}<p class="small text-muted mb-0">{{ DLUX_STRINGS.delete_user_devices }}</p>{% endif %}
                     </div>
                     <div class="modal-footer">

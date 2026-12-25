@@ -2004,6 +2004,7 @@ STRINGS = {
     'enable_scopes': 'تفعيل النطاقات',
     'confirm_delete': 'تأكيد الحذف',
     'delete_user_msg': 'هل انت متأكد انك تريد حذف المستخدم',
+    'question_mark': '؟',
     'delete_user_devices': 'يُسجَّل خروج الأجهزة المرتبطة بهذا الشخص، ويُمحى ما خزّنته التطبيقات عليها.',
     'yes_delete': 'نعم، احذف',
     'cancel': 'إلغاء',

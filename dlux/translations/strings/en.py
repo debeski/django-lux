@@ -2008,6 +2008,7 @@ STRINGS = {
     'enable_scopes': 'Enable Scopes',
     'confirm_delete': 'Confirm Delete',
     'delete_user_msg': 'Are you sure you want to delete user',
+    'question_mark': '?',
     'delete_user_devices': 'Linked devices of this person are signed out, and what the apps stored on them is erased.',
     'yes_delete': 'Yes, Delete',
     'cancel': 'Cancel',

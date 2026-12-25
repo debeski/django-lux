@@ -59,7 +59,7 @@
                 <div class="small fw-bold mb-2 text-center border-bottom pb-1">{{ DLUX_STRINGS.sidebar_density_runtime|default:DLUX_STRINGS.sidebar_density|default:'Sidebar density' }}</div>
                 <div class="sidebar-density-popup__options">
                     {% for value, _label in DLUX_TABLE_DENSITIES %}
-                    <button type="button" class="sidebar-density-chip{% if sidebar_density == value %} is-active{% endif %}" data-sidebar-density-choice="{{ value }}">
+                    <button type="button" class="sidebar-density-chip{% if sidebar_density == value %} is-active{% endif %}" data-sidebar-density-choice="{{ value }}" aria-label="{% if value == 'dense' %}{{ DLUX_STRINGS.table_density_dense }}{% elif value == 'roomy' %}{{ DLUX_STRINGS.table_density_roomy }}{% else %}{{ DLUX_STRINGS.table_density_balanced }}{% endif %}">
                         {% if value == 'dense' %}
                         <i class="bi bi-list-ul"></i>
                         {% elif value == 'roomy' %}

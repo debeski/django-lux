@@ -114,6 +114,9 @@ test('status text and badges are readable on a card in every theme', async () =>
         const list = add(card, 'ul', pager);
         for (const state of ['active', '']) add(add(list, 'li', `page-item ${state}`), 'span', 'page-link', '1');
       }
+      // A row a project marks as deleted, odd and even.
+      const rows = add(add(add(card, 'div', 'dlux-table-shell'), 'table', 'table dlux-data-table'), 'tbody', '');
+      for (const row of ['deleted row', 'second deleted row']) add(add(rows, 'tr', 'row-deleted'), 'td', '', row);
       document.body.replaceChildren(card);
     }, { states: STATES, tiles: TILES, sheets: SAMPLE_SHEETS }));
   } finally { await ctx.close(); }

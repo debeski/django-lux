@@ -354,7 +354,7 @@
 /* Sidebar - Cyberpunk Edition */
 :root.theme-neon #sidebar {
     background: linear-gradient(180deg, var(--cyber-dark) 0%, var(--cyber-black) 100%) !important;
-    border-left: 1px solid rgba(0, 255, 255, 0.2) !important;
+    --sidebar-edge-color: rgba(0, 255, 255, 0.2);
     box-shadow: -5px 0 30px rgba(0, 255, 255, 0.1) !important;
 }
 
