@@ -434,8 +434,9 @@ An inline apply or rollback started from DjangoLux (the Options card or
    `state/deploy-status.json`, and the card shows it in words with its own place on
    the bar (`serialize_run()["stage"]` while `web` answers, the proxy-served file
    while it does not). Older news changes nothing: neither the bar nor its words go
-   back within one run. An older Composer reports no steps, and the card stays at
-   *Handing over to Composer* until the end.
+   back within one run. An older Composer reports no steps: the card stays at
+   *Handing over to Composer*, and reads *Restarting the site* once web stops
+   answering.
 
 `./start.sh dlux update` and `./start.sh dlux rollback` go to Composer directly
 and do not pass through this step; Composer takes the snapshot itself instead,

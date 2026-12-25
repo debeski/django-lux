@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.contrib.staticfiles.storage import StaticFilesStorage
+from django.contrib.staticfiles.storage import StaticFilesStorage, staticfiles_storage
 
 
 @lru_cache(maxsize=1)
@@ -36,34 +36,35 @@ def release_revision():
     return f"{dlux_version}-{project_version}" if project_version else str(dlux_version)
 
 
-#: In STATIC_ROOT: the ``release_revision()`` of the files ``collectstatic`` put there.
+#: Beside the collected files: the ``release_revision()`` they are of.
 COLLECTED_MARK = '.dlux-release'
 _LOOK_AGAIN_AFTER = 1.0
 _collected = {'yes': None, 'look_at': 0.0}
 
 
 def files_are_collected():
-    """Whether STATIC_ROOT holds the files of the running release. Once it does, that stands
-    for the life of the process; before that it is read again every second. A test run
-    switches no release, and its STATIC_ROOT may hold files of any."""
+    """Whether the collected files are those of the running release. Once they are, that
+    stands for the life of the process; before that it is read again every second. A test
+    run switches no release, and its STATIC_ROOT may hold files of any."""
     if _collected['yes'] is None:
         from .utils.settings import _is_test_process
 
-        _collected['yes'] = _is_test_process()
+        # Another storage leaves no mark.
+        _collected['yes'] = _is_test_process() or not isinstance(staticfiles_storage, VersionedStaticFilesStorage)
     if _collected['yes']:
         return True
     now = time.monotonic()
     if now < _collected['look_at']:
         return False
     _collected['look_at'] = now + _LOOK_AGAIN_AFTER
-    root = getattr(settings, 'STATIC_ROOT', None)
     try:
+        root = staticfiles_storage.location
         # Files served from elsewhere: nothing here can tell.
         _collected['yes'] = (
             not root or not Path(root).is_dir()
             or Path(root, COLLECTED_MARK).read_text(encoding='utf-8').strip() == release_revision()
         )
-    except (OSError, ValueError):
+    except (AttributeError, OSError, TypeError, ValueError):
         pass
     return _collected['yes']
 

@@ -163,9 +163,25 @@ class FilesOfTheEarlierReleaseTests(SimpleTestCase):
         self.assertFalse((self.root / COLLECTED_MARK).exists())
 
     def test_files_served_from_elsewhere_have_one_address(self):
-        for root in (None, str(self.root / 'not-here')):
+        for root in (None, '', str(self.root / 'not-here')):
             with self.subTest(root=root), self.settings(STATIC_ROOT=root), \
                     mock.patch.object(static_storage, '_collected', {'yes': False, 'look_at': 0.0}):
+                self.assertTrue(self.url().endswith(f'?v={release_revision()}'))
+
+    def test_a_storage_without_the_mark_has_one_address(self):
+        """Django's own (DLUX_VERSIONED_STATIC = False) or one that the project chose."""
+        storages = {**VERSIONED_STORAGES, 'staticfiles': {'BACKEND': DEFAULT_STATIC_BACKEND}}
+        with self.settings(STORAGES=storages), mock.patch('dlux.utils.settings._is_test_process', lambda: False), \
+                mock.patch.object(static_storage, '_collected', {'yes': None, 'look_at': 0.0}):
+            self.assertTrue(self.url().endswith(f'?v={release_revision()}'))
+
+    def test_the_mark_is_where_the_storage_puts_the_files(self):
+        with tempfile.TemporaryDirectory() as other:
+            storages = {**VERSIONED_STORAGES, 'staticfiles': {'BACKEND': VERSIONED_STATIC_BACKEND, 'OPTIONS': {'location': other}}}
+            with self.settings(STORAGES=storages):
+                self.assertTrue(self.url().endswith('-early'))
+                self.collect()
+                self.assertTrue(Path(other, COLLECTED_MARK).is_file())
                 self.assertTrue(self.url().endswith(f'?v={release_revision()}'))
 
 

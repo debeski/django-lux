@@ -137,7 +137,8 @@ only through a new URL, which every DjangoLux update or project release gives.
 `collectstatic` ends with a note in `STATIC_ROOT`, `.dlux-release`, of the release its
 files are of. While a release is being switched, web can answer before its files are
 collected; until it finds its own release in that note, the URLs end in `-early`, so no
-browser keeps an earlier file under the new address.
+browser keeps an earlier file under the new address. A `staticfiles` backend of the
+project's own leaves no such note, and its URLs stay as they are.
 A project that sets another `staticfiles` backend keeps it, and
 `DLUX_VERSIONED_STATIC = False` (before calling `dlux_settings`) turns the swap off.
 
