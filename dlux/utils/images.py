@@ -110,6 +110,22 @@ def open_picture(data, formats=PICTURE_FORMATS):
     return image, parts
 
 
+def check_picture(file):
+    """The picture in ``file``, opened but not decoded, for a field that stores the file as it came."""
+    try:
+        file.seek(0)
+        image, _parts = open_picture(file.read())
+        # Afterwards an image cannot be read any more, so its size and format are what is left of it.
+        image.verify()
+        return image
+    except PictureError:
+        raise
+    except READ_ERRORS as error:
+        raise PictureError(str(error)) from error
+    finally:
+        file.seek(0)
+
+
 def most_pixels(image):
     """How many pixels ``image`` may have to be decoded. A JPEG in four colours needs twice the memory."""
     limit = MAX_PIXELS.get(image.format, MAX_DECODED_PIXELS)

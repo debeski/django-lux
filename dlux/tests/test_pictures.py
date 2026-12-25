@@ -33,6 +33,8 @@ from dlux.models import ManagedAsset, original_picture_upload_to
 from dlux.tests.document_files_app.models import Portrait
 from dlux.translations import get_strings
 from dlux.utils.crud import _build_generic_table_class
+from dlux.utils.discovery import resolve_form_class_for_model
+from dlux.utils.image_fields import CheckedImageField
 from dlux.utils.image_parts import BrokenPictureFile, read_parts
 from dlux.utils.images import (
     CleanPicture, PictureError, PictureTooLargeError, clean_picture, is_picture, redraw_picture,
@@ -1012,6 +1014,85 @@ class PortraitForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['photo'].label = 'Portrait photo'
         apply_picture_field(self, 'photo', **self.options)
+
+
+class GeneratedFormTests(TestCase):
+    """The form DjangoLux makes for a model: the picture is stored as it came, but looked at with care."""
+
+    def setUp(self):
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        override = override_settings(MEDIA_ROOT=media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def form(self, upload=None, instance=None, **data):
+        form_class = resolve_form_class_for_model(Portrait)
+        return form_class({'name': 'Anna', **data}, {'photo': upload} if upload else {}, instance=instance)
+
+    def test_the_file_is_stored_as_it_came(self):
+        for data, name, size in (
+            (_phone_picture(), 'phone.jpg', None),
+            (_still('TIFF', (50, 40)), 'scan.tiff', (50, 40)),
+            (_animated('GIF'), 'wave.gif', None),
+        ):
+            with self.subTest(name=name):
+                form = self.form(_upload(data, name))
+                self.assertIs(type(form.fields['photo']), CheckedImageField)
+                self.assertTrue(form.is_valid(), form.errors)
+                photo = form.cleaned_data['photo']
+                self.assertEqual(photo.content_type.split('/')[0], 'image')
+                if size:
+                    self.assertEqual(photo.image.size, size)
+                saved = form.save()
+                with saved.photo.open() as stored:
+                    self.assertEqual(stored.read(), data)
+
+    def test_pillow_sees_only_what_draws_the_picture(self):
+        data = _phone_picture()
+        real, seen = Image.open, []
+        with patch('PIL.Image.open', side_effect=lambda file, *args, **options: (
+                seen.append(file.getvalue()), real(file, *args, **options))[1]):
+            self.assertTrue(self.form(_upload(data)).is_valid())
+        self.assertEqual(len(seen), 1)
+        self.assertNotIn(b'Exif', seen[0])
+        self.assertIn(b'Exif', data)
+
+    def test_what_is_no_picture_is_refused_in_words(self):
+        for data in (b'%PDF-1.7', b'', _still('PNG')[:60], b'P6 9 9 255 ' + b'x' * 243):
+            form = self.form(_upload(data, 'photo.png'))
+            self.assertFalse(form.is_valid())
+            self.assertEqual(list(form.errors), ['photo'])
+
+    def test_a_large_upload_on_disk_and_a_save_without_a_new_one(self):
+        data = _still('JPEG')
+        upload = TemporaryUploadedFile('photo.jpg', 'image/jpeg', len(data), None)
+        upload.write(data)
+        upload.seek(0)
+        form = self.form(upload)
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        name = saved.photo.name
+        with patch('dlux.utils.image_fields.check_picture', side_effect=AssertionError('read again')):
+            form = self.form(instance=saved, name='Bea')
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertEqual(form.save().photo.name, name)
+
+    def test_a_field_of_the_projects_own_class_stays(self):
+        class OwnField(forms.ImageField):
+            pass
+
+        class PortraitForm(forms.ModelForm):
+            photo = OwnField(required=False)
+            paper = PictureField(required=False)
+
+            class Meta:
+                model = Portrait
+                fields = ['name', 'photo', 'paper']
+
+        with patch.object(Portrait, 'get_form_class', staticmethod(lambda: PortraitForm), create=True):
+            form = resolve_form_class_for_model(Portrait)()
+        self.assertEqual((type(form.fields['photo']), type(form.fields['paper'])), (OwnField, PictureField))
 
 
 class PictureFieldTests(TestCase):

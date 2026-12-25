@@ -930,6 +930,11 @@ Place it with `build_file_field('photo')`.
 - `DluxFileInput(picture_edge=1600)` alone only shows the picture and shrinks it in the
   browser. It cleans nothing.
 
+A form DjangoLux makes for a model (the record windows, a section without a form of its
+own) stores an `ImageField` as it came. It looks at the file the same careful way first and
+refuses one that cannot be read; formats beyond JPEG, PNG, WebP, GIF, ICO, AVIF, BMP, JPEG
+2000, PSD and TIFF are not taken. A field class of your own is left alone.
+
 For a picture that several records share, use
 [`ManagedAssetField`](managed-assets.md#using-an-asset-field-in-a-project) instead: it cleans
 by itself.
