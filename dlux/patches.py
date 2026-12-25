@@ -276,6 +276,19 @@ def _resolve_table_refresh_model(table_cls):
     return model_refresh_key(model)
 
 
+def _with_deleted_class(own):
+    """A table's row ``class`` with ``row-deleted`` for a soft-deleted record. Superadmins see
+    those in every list while "Show soft-deleted entries" is on."""
+    from django_tables2.utils import call_with_appropriate
+
+    def row_class(record, table):
+        given = call_with_appropriate(own, {'record': record, 'table': table}) if callable(own) else own
+        deleted = 'row-deleted' if getattr(record, 'deleted_at', None) else ''
+        return ' '.join(name for name in (given, deleted) if name)
+
+    return row_class
+
+
 def _should_enable_dlux_actions(table_meta):
     return _table_meta_value(table_meta, 'dlux_actions', True) is not False
 
@@ -776,6 +789,10 @@ def _patch_table_init():
                     self.row_attrs['data-dlux-actions'] = _default_actions
             except Exception:
                 pass
+
+        if self.dlux_table_enabled:
+            self.row_attrs = dict(getattr(self, 'row_attrs', None) or {})
+            self.row_attrs['class'] = _with_deleted_class(self.row_attrs.get('class', ''))
 
         # ── Universal Translation Logic ──
         from dlux.translations import get_strings, lazy_translator
