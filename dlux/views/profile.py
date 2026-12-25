@@ -120,11 +120,21 @@ def _session_device_metadata_from_request(request):
 
 
 def _sessions_live_in_table():
-    """Whether the ``django_session`` rows are the sessions themselves, not copies of them."""
-    from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
+    """Whether a ``django_session`` row holds all that the session engine itself would read.
+
+    Not for an engine that keeps copies there, nor for a project's own that loads in another way.
+    """
+    from django.contrib.sessions.backends.cached_db import SessionStore as CachedDatabaseStore
+    from django.contrib.sessions.backends.db import SessionStore as DatabaseStore
+    from django.contrib.sessions.models import Session
 
     try:
-        return issubclass(import_module(settings.SESSION_ENGINE).SessionStore, DatabaseSessionStore)
+        store = import_module(settings.SESSION_ENGINE).SessionStore
+        return (
+            issubclass(store, DatabaseStore)
+            and store.load in (DatabaseStore.load, CachedDatabaseStore.load)
+            and store.get_model_class() is Session
+        )
     except Exception:
         return False
 
