@@ -219,15 +219,19 @@
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="scripts">{% endif %}
     {% block scripts %}{% endblock %}
     {% if DLUX_INPLACE %}</div>{% endif %}
+    {# Outside the region: a stylesheet stays when the page is switched in place. #}
+    {% if dlux_page_tools.dates %}<link rel="stylesheet" href="{% static 'vanillajs-datepicker/datepicker-bs5.min.css' %}">{% endif %}
+    {% if dlux_page_tools.row_menu %}<link rel="stylesheet" href="{% dlux_static 'dlux/helpers/context_menu/css/main.css' %}">{% endif %}
     {% if DLUX_INPLACE %}<div data-dlux-inplace-region="tools">{% endif %}
     {% if dlux_page_tools.lookup %}
     <script src="{% dlux_static 'dlux/lookup/js/lookup.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% endif %}
     {% if dlux_page_tools.dates %}
-    <link rel="stylesheet" href="{% static 'vanillajs-datepicker/datepicker-bs5.min.css' %}">
     <script src="{% static 'vanillajs-datepicker/datepicker.min.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
     {% endif %}
-    {% if dlux_page_tools.row_menu %}{% include 'dlux/helpers/dlux_context_menu.html' %}{% endif %}
+    {% if dlux_page_tools.row_menu %}
+    <script src="{% dlux_static 'dlux/helpers/context_menu/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endif %}
     {% if DLUX_INPLACE %}</div>{% endif %}
     <script src="{% dlux_static 'dlux/base/js/base_runtime.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 

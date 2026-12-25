@@ -72,6 +72,14 @@ class LightPagesTests(TestCase):
         files = _files(self.html(reverse('email_code_start')))
         self.assertEqual([file for file in files if any(part in file for part in SHELL)], [])
 
+    def test_scanlink_adds_nothing_to_them(self):
+        settings_obj = SystemSettings.load()
+        settings_obj.extra_config = {**(settings_obj.extra_config or {}), 'scanlink': {'enabled': True}}
+        settings_obj.save()
+        cache.clear()
+        self.assertNotIn('scanlink/js', self.html(reverse('login')))
+        self.assertIn('scanlink/js', self._render("{% extends 'dlux/base.html' %}", AnonymousUser()))
+
     def test_a_signed_in_person_gets_the_whole_page(self):
         """The same templates also ask a signed-in person, who has the menus and the session watch."""
         user = get_user_model().objects.create_superuser('light', 'light@example.com', 'light-pass-1')
