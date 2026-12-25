@@ -20,5 +20,11 @@ const dluxString = (key, fallback) => {
     return defaultVal;
 };
 
+/** The question before something is deleted, with its name when there is one. */
+const dluxDeleteQuestion = (name) => (name
+    ? dluxString('delete_question', 'Are you sure you want to delete “{name}”?').replace('{name}', () => String(name))
+    : dluxString('delete_question_record', 'Are you sure you want to delete this record?'));
+
 // Expose globally
 window.dluxString = dluxString;
+window.dluxDeleteQuestion = dluxDeleteQuestion;

@@ -1,6 +1,7 @@
 """Buttons that show only an icon, and filters without a visible label, have a name to read out."""
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 
 from dlux.tests.harness import setup_test_environment
 
@@ -155,6 +156,30 @@ class NamedControlsTests(TestCase):
                 sheets = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
                 self.assertEqual(sorted(sheets), sorted(set(sheets)))
                 self.assertTrue(any('forms/css/form_fields.css' in sheet for sheet in sheets))
+
+
+class PopUpTextTests(TestCase):
+    """What a script asks or says in a pop-up comes from the translated texts."""
+
+    STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
+
+    def scripts(self):
+        for path in sorted(self.STATIC.rglob('*.js')):
+            if 'vendor' not in path.parts and '.min.' not in path.name:
+                yield path.relative_to(self.STATIC).as_posix(), path.read_text(encoding='utf-8')
+
+    def test_no_script_asks_or_says_something_in_one_language(self):
+        fixed = [
+            f'{name}: {match.group(0)}' for name, source in self.scripts()
+            for match in re.finditer(r"""\b(?:confirm|alert)\(\s*['"`][^'"`$]{4,}""", source)
+            if 'URL not found' not in match.group(0)  # a page built wrong, for its developer
+        ]
+        self.assertEqual(fixed, [])
+
+    def test_the_question_is_in_both_languages_with_the_name(self):
+        for lang in ('en', 'ar'):
+            self.assertIn('{name}', get_strings(lang)['delete_question'])
+        self.assertNotEqual(get_strings('en')['delete_question_record'], get_strings('ar')['delete_question_record'])
 
 
 class ProfileSessionQueriesTests(TestCase):

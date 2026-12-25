@@ -529,7 +529,7 @@
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 const pk = this.getAttribute('data-pk');
-                if (pk && confirm('Are you sure you want to delete this record?')) {
+                if (pk && confirm(window.dluxDeleteQuestion())) {
                     deleteRecord(pk);
                 }
             });
@@ -782,12 +782,12 @@
             if (data.success) {
                 openModalAndLoad(currentBaseUrl);
             } else {
-                alert((data.error || 'Failed to delete record.') + buildRelatedText(data.related));
+                alert((data.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.')) + buildRelatedText(data.related));
             }
         })
         .catch(err => {
             console.error('Error deleting record:', err);
-            alert('A network error occurred.');
+            alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
         });
     }
 
@@ -824,7 +824,7 @@
         const data = e.detail.data;
         if (!data || !data.id) return;
         
-        if (confirm('Are you sure you want to delete this record (ID: ' + data.id + ')?')) {
+        if (confirm(window.dluxDeleteQuestion(data.name))) {
             deleteRecord(data.id, data.delete_url);
         }
     });

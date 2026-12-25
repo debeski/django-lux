@@ -26,6 +26,11 @@
         })[ch]);
     }
 
+    /** A text of the page's language, ready for markup. */
+    function text(key, fallback) {
+        return escapeHtml(window.dluxString(key, fallback));
+    }
+
     // Modal Builder: `title` is text; `bodyContent` and `footerContent` are markup.
     function showModal(title, bodyContent, footerContent, variant = 'primary') {
         const modalId = 'sectionManagerModal';
@@ -66,7 +71,7 @@
 
     function buildRelatedHtml(relatedData) {
         if (!relatedData || Object.keys(relatedData).length === 0) {
-            return '<p class="text-muted text-center my-3 small italic">لا توجد سجلات مرتبطة.</p>';
+            return `<p class="text-muted text-center my-3 small italic">${text('related_none', 'No linked records.')}</p>`;
         }
         
         let html = '<div class="row g-3">';
@@ -109,7 +114,7 @@
             e.stopImmediatePropagation();
 
             const data = e.detail.data;
-            if (!confirm('هل أنت متأكد من حذف: ' + data.name + ' ؟')) return;
+            if (!confirm(window.dluxDeleteQuestion(data.name))) return;
 
             // Perform AJAX delete checks
             fetch(sectionData.deleteUrl, {
@@ -137,24 +142,24 @@
                             <div class="alert alert-danger border-0 d-flex align-items-center mb-4">
                                 <i class="bi bi-exclamation-triangle-fill fs-3 me-3"></i>
                                 <div>
-                                    <div class="fw-bold fs-5">لا يمكن حذف العنصر</div>
-                                    <div class="small">هذا القسم مرتبط بالسجلات التالية، يجب حذفها أو فك ارتباطها أولاً.</div>
+                                    <div class="fw-bold fs-5">${text('delete_blocked_title', 'This cannot be deleted.')}</div>
+                                    <div class="small">${text('delete_blocked_hint', 'It is linked to the records below. Delete them or remove the link first.')}</div>
                                 </div>
                             </div>
-                            <h6 class="fw-bold mb-3 text-secondary">السجلات المرتبطة:</h6>
+                            <h6 class="fw-bold mb-3 text-secondary">${text('related_records', 'Linked records')}</h6>
                             ${buildRelatedHtml(res.related)}
                         `;
-                        const footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">إغلاق</button>';
-                        showModal('خطأ في الحذف', body, footer, 'danger');
+                        const footer = `<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">${text('btn_close', 'Close')}</button>`;
+                        showModal(window.dluxString('delete_blocked_title', 'This cannot be deleted.'), body, footer, 'danger');
                     } else {
                         // Generic Error
-                        alert('خطأ: ' + res.error);
+                        alert(res.error);
                     }
                 }
             })
             .catch(err => {
                 console.error('Delete Error:', err);
-                alert('حدث خطأ غير متوقع.');
+                alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
             });
         });
 
@@ -201,20 +206,20 @@
                             ${fieldsHtml}
                         </div>
                         <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2">
-                            <i class="bi bi-link-45deg me-1"></i> السجلات والاستخدامات المرتبطة
+                            <i class="bi bi-link-45deg me-1"></i> ${text('related_records', 'Linked records')}
                         </h6>
                         ${relatedHtml}
                     `;
-                    const footer = '<button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">تم</button>';
+                    const footer = `<button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">${text('btn_close', 'Close')}</button>`;
                     
                     showModal(res.title || data.name, body, footer, 'primary');
                 } else {
-                    alert('خطأ: ' + res.error);
+                    alert(res.error);
                 }
             })
             .catch(err => {
                 console.error('View Error:', err);
-                alert('حدث خطأ أثناء جلب البيانات.');
+                alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
             });
         });
 
