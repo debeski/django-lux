@@ -4,7 +4,7 @@ import time
 import zlib
 from io import BytesIO
 
-IMAGE_FORMATS = {'JPEG', 'PNG', 'TIFF', 'WEBP'}
+IMAGE_FORMATS = ('JPEG', 'PNG', 'TIFF', 'WEBP')
 # Refuse a single frame above this many pixels: ~ an A3 page scanned at 1200 DPI.
 MAX_IMAGE_PIXELS = 280_000_000
 _TIFF_ORIENTATION = 274
@@ -76,11 +76,15 @@ def _frames(image):
 
 
 def _is_clear(frame):
-    return frame.mode in ('RGBA', 'LA') or (frame.mode == 'P' and 'transparency' in frame.info)
+    return frame.has_transparency_data
 
 
 def _page_mode(frame):
     """The mode the PDF writer takes this image in."""
+    if _is_clear(frame):
+        return 'RGB'
+    if frame.mode.startswith('I;16'):
+        return 'L'
     return frame.mode if frame.mode in _COLOR_SPACES else 'RGB'
 
 
@@ -88,14 +92,16 @@ def _packed_pixels(frame, deadline):
     """The page's pixels, opaque and compressed, made a band of rows at a time so that it is never held twice."""
     from PIL import Image
 
-    mode, clear = _page_mode(frame), _is_clear(frame)
+    from dlux.utils.images import eight_bit, grey_step
+
+    mode, clear, step = _page_mode(frame), _is_clear(frame), grey_step(frame)
     packer, packed = zlib.compressobj(PDF_COMPRESSION), []
     rows = max(1, 1_000_000 // frame.width)
     frame.load()
     for top in range(0, frame.height, rows):
         if time.monotonic() > deadline:
             raise ValueError('The image takes too long.')
-        band = frame.crop((0, top, frame.width, min(top + rows, frame.height)))
+        band = eight_bit(frame.crop((0, top, frame.width, min(top + rows, frame.height))), step)
         if clear:
             band = band if band.mode == 'RGBA' else band.convert('RGBA')
             flat = Image.new('RGB', band.size, (255, 255, 255))
@@ -165,15 +171,16 @@ def _add_image_page(writer, stream, width, height, dpi, rotate=0):
 def image_to_pdf(data):
     """One PDF page per image (per frame of a multi-page TIFF), sized from the image at its own DPI, without quality loss.
 
-    A JPEG is embedded byte-for-byte (its EXIF orientation becomes the page
-    rotation); every other image is stored as Flate-compressed pixels, which is
-    lossless. Transparency is flattened onto white.
+    A JPEG is embedded with its compressed pixels untouched (its EXIF orientation
+    becomes the page rotation); every other image is stored as Flate-compressed
+    pixels, which is lossless. Only what draws the picture goes into the page.
+    Transparency is flattened onto white.
     """
     from PIL import Image
     from pypdf import PdfWriter
 
     from dlux.utils.image_parts import exif_facts
-    from dlux.utils.images import READ_ERRORS, picture_turn
+    from dlux.utils.images import MAX_PIXELS, READ_ERRORS, most_pixels, picture_turn
 
     writer = PdfWriter()
     try:
@@ -183,9 +190,11 @@ def image_to_pdf(data):
             turn = picture_turn(parts)
             rotation = _JPEG_ROTATION.get(exif_facts(parts.exif)[0]) if turn is not None else 0
             if image.format == 'JPEG' and image.mode in ('L', 'RGB') and rotation is not None:
-                stream = _image_stream(image.width, image.height, image.mode, data, jpeg=True)
+                stream = _image_stream(image.width, image.height, image.mode, parts.drawn, jpeg=True)
                 _add_image_page(writer, stream, image.width, image.height, dpi, rotation)
             else:
+                if image.format in MAX_PIXELS and image.width * image.height > most_pixels(image):
+                    raise ValueError('Image is too large.')
                 deadline, packed = time.monotonic() + MAX_PDF_SECONDS, 0
                 for frame in _frames(image):
                     if turn is not None:

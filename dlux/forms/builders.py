@@ -103,8 +103,8 @@ def _landing_page_choices(options, current, empty_label):
     return choices
 
 
-def _build_file_widget(field_label="", show_scan=False, attrs=None):
-    return DluxFileInput(attrs=attrs, field_label=field_label, show_scan=show_scan)
+def _build_file_widget(field_label="", show_scan=False, attrs=None, picture_edge=None):
+    return DluxFileInput(attrs=attrs, field_label=field_label, show_scan=show_scan, picture_edge=picture_edge)
 
 
 def build_file_field(field_name, css_class=None):

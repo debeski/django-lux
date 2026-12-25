@@ -35,6 +35,10 @@
         const library = picker.querySelector('[data-asset-picker-library]');
         const toggle = picker.querySelector('[data-dlux-file-library]');
         const clearButton = picker.querySelector('[data-dlux-file-clear]');
+        // Raised by every choice, so the answer to an earlier one no longer selects anything.
+        let choice = 0;
+        // What the card held before a file was chosen, until that file is an entry of the library.
+        let before = null;
 
         function syncCard(name, url, icon) {
             picker.dataset.initialName = name || '';
@@ -84,6 +88,8 @@
                 item.classList.remove('is-selected');
             });
             option.classList.add('is-selected');
+            choice += 1;
+            before = null;
             valueInput.value = option.dataset.assetId || '';
             clearInput.checked = false;
             if (uploadInput) uploadInput.value = '';
@@ -110,10 +116,13 @@
             uploadInput.addEventListener('change', function () {
                 const file = uploadInput.files && uploadInput.files[0];
                 if (!file) return;
-                picker.dataset.assetFallbackId = valueInput.value || '';
-                picker.dataset.assetFallbackName = picker.dataset.initialName || '';
-                picker.dataset.assetFallbackUrl = picker.dataset.initialUrl || '';
-                picker.dataset.assetFallbackIcon = picker.dataset.initialIcon || '';
+                before ||= {
+                    id: valueInput.value,
+                    name: picker.dataset.initialName || '',
+                    url: picker.dataset.initialUrl,
+                    icon: picker.dataset.initialIcon,
+                };
+                choice += 1;
                 valueInput.value = '';
                 clearInput.checked = false;
                 picker.querySelectorAll('[data-asset-picker-option]').forEach(function (item) {
@@ -121,25 +130,32 @@
                 });
 
                 const uploadUrl = picker.dataset.assetUploadUrl;
-                if (!uploadUrl || picker.dataset.assetUploading === 'true') return;
-                picker.dataset.assetUploading = 'true';
-                setUploadError(picker, '');
-                const body = new FormData();
-                body.append('file', file);
-                // Names the field this picker belongs to. The server resolves it
-                // against its own registry for the namespace, the accepted kind
-                // and the permission — it is not trusted for any of them.
-                if (picker.dataset.assetField) body.append('field', picker.dataset.assetField);
-                fetch(uploadUrl, {
-                    method: 'POST',
-                    body: body,
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRFToken': csrfToken(picker),
-                    },
-                })
+                if (!uploadUrl) return;
+                const mine = choice;
+                // In the input itself, so a form saved meanwhile sends the same file and the library keeps one.
+                const shrunk = window.dluxShrinkChosenPhotos ? window.dluxShrinkChosenPhotos(uploadInput) : Promise.resolve();
+                shrunk
+                    .then(function () {
+                        const sent = uploadInput.files[0];
+                        if (mine !== choice || !sent) return null;
+                        const body = new FormData();
+                        body.append('file', sent, sent.name);
+                        // Names the field this picker belongs to. The server resolves it
+                        // against its own registry for the namespace, the accepted kind
+                        // and the permission — it is not trusted for any of them.
+                        if (picker.dataset.assetField) body.append('field', picker.dataset.assetField);
+                        return fetch(uploadUrl, {
+                            method: 'POST',
+                            body: body,
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRFToken': csrfToken(picker),
+                            },
+                        });
+                    })
                     .then(function (response) {
+                        if (!response) return null;
                         return response.json().then(function (data) {
                             if (!response.ok || !data.success) {
                                 throw new Error(data.error || 'The file could not be uploaded.');
@@ -148,32 +164,39 @@
                         });
                     })
                     .then(function (data) {
+                        if (!data) return;
                         document.dispatchEvent(new CustomEvent('dlux:managed-assets-uploaded', {
-                            detail: { assets: data.assets || [], sourcePicker: picker },
+                            detail: { assets: data.assets || [], sourcePicker: mine === choice ? picker : null },
                         }));
                     })
                     .catch(function (error) {
-                        setUploadError(picker, error.message);
-                    })
-                    .finally(function () {
-                        delete picker.dataset.assetUploading;
+                        if (mine === choice) setUploadError(picker, error.message);
                     });
             });
+            uploadInput.form?.addEventListener('submit', function (event) {
+                // The settings window saves without asking the fields, so the card's hold is kept here.
+                if (uploadInput.validationMessage && uploadInput.validationMessage === picker.dataset.preparingText) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    uploadInput.reportValidity();
+                    return;
+                }
+                // The form takes the file along, so one that has not been sent yet is not sent twice.
+                choice += 1;
+            }, true);
         }
 
         if (clearButton) {
-            clearButton.addEventListener('pointerdown', function () {
-                picker.dataset.assetClearingUpload = uploadInput && uploadInput.files && uploadInput.files.length ? 'true' : 'false';
-            });
             clearButton.addEventListener('click', function () {
-                if (picker.dataset.assetClearingUpload === 'true') {
-                    valueInput.value = picker.dataset.assetFallbackId || '';
-                    clearInput.checked = false;
-                    syncCard(
-                        picker.dataset.assetFallbackName,
-                        picker.dataset.assetFallbackUrl,
-                        picker.dataset.assetFallbackIcon
-                    );
+                choice += 1;
+                if (uploadInput) uploadInput.value = '';
+                if (before) {
+                    const { id, name, url, icon } = before;
+                    before = null;
+                    valueInput.value = id;
+                    // Nothing was there: the stored one may have been cleared before.
+                    clearInput.checked = !id && !name;
+                    syncCard(name, url, icon);
                     return;
                 }
                 valueInput.value = '';

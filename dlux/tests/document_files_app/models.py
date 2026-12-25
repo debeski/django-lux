@@ -4,7 +4,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelatio
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
-from dlux.models import ScopedModel
+from dlux.models import ScopedModel, original_picture_upload_to
 
 
 class Paper(ScopedModel):
@@ -97,6 +97,21 @@ class VisitedPlace(models.Model):
 
     class Meta:
         app_label = 'document_files_app'
+
+
+class Portrait(ScopedModel):
+    """A picture field that keeps the raw upload beside it, and a file field that takes pictures or other files."""
+    name = models.CharField(max_length=100)
+    photo = models.ImageField(upload_to='portraits/', blank=True)
+    photo_original = models.FileField(upload_to=original_picture_upload_to, blank=True)
+    public_copy = models.FileField(upload_to='portraits/', blank=True)
+    paper = models.FileField(upload_to='portraits/', blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.name
 
 
 class PushTopic(models.Model):

@@ -1098,6 +1098,7 @@ def complaint(request):
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
 | `{% block nav %}` in `dlux/public_base.html` | Links and buttons for the public header, in a row while they fit and behind a menu button when they do not. Script: `dlux/public/js/public_nav.js`, loaded only when the block has content. See [Template Customization](template-customization.md#header-links). |
 | `{% include "dlux/public/modal.html" %}` | The public modal for pages on `dlux/public_base.html`, included once in the `scripts` block of the list page and of the item page. Links marked `data-dlux-public-modal` open their page's `data-dlux-public-modal-body` fragment in a dialog (title from `data-dlux-public-modal-title` or the fragment's `<h1>`); width from `homepage_config.public.modal_size`. Script: `dlux/public/js/public_modal.js`. See [Template Customization](template-customization.md#public-modal). |
+| `apply_picture_field(form, 'field_name', max_edge=1600, original='')` | Make a file field store pictures upright, small and without hidden data, and show them on the file card. `PictureField` is the same for a form without a model. See [UI Integration](ui-integration.md#picture-fields). |
 | `build_settings_toggle_field(form, 'field_name', css_class='...')` | Render the shared setup/System Settings toggle-card control for boolean fields. |
 | `settings_section(title, *items)` | A titled panel for a project settings form's layout, to split a long tile into several panels. See [UI Integration](ui-integration.md#how-a-settings-tile-looks). |
 | `DluxLookupField(queryset=..., create={...})` | Turn a ForeignKey into a search-and-add box: type a name, reuse an exact match, get warned about a near miss, add what is genuinely new. See [UI Integration](ui-integration.md#search-and-add-fields). |
@@ -1144,7 +1145,7 @@ def complaint(request):
 | `set_field_attrs()` | Apply DjangoLux-friendly widget classes and affordances to a form, including the shared datepicker hook (`.dlux-datepicker`; `.flatpickr` is still accepted) |
 | `translate_choices()` | Translate choice lists using the system translation engine |
 | `log_user_action()` | Create consistent audit log entries |
-| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances |
+| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances. A picture's [kept original](ui-integration.md#keeping-the-original) only by its field name |
 | `fetch_excel()` | Export queryset data to Excel with hidden system/file columns |
 | `dlux.utils.spreadsheets.append_text_safe_row()` | Append an openpyxl row whose strings stay text cells, never formulas |
 
@@ -1366,6 +1367,7 @@ These features are documented in their own guides:
 | Global search | [UI Integration](ui-integration.md#global-search) |
 | Unsaved-changes guard and dismissible dialogs | [UI Integration](ui-integration.md#unsaved-changes-guard) |
 | Search-and-add (lookup) fields | [UI Integration](ui-integration.md#search-and-add-fields) |
+| Picture fields that clean their uploads | [UI Integration](ui-integration.md#picture-fields) |
 | Alert auto-close and the Lux signature | [UI Integration](ui-integration.md#alert-auto-close) |
 | Assisted entry and sticky forms | [Template Customization](template-customization.md#assisted-entry) |
 | Entry clipboard | [Entry Clipboard](entry-clipboard.md) |

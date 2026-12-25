@@ -15,6 +15,8 @@ APP_ONLY_MEDIA = ('dlux_backups/', 'dlux/assets/private/', 'dlux/file_history/')
 PUBLIC_MEDIA = ('public/', 'dlux/branding/', 'dlux/assets/image/', 'dlux/assets/font/')
 #: The system backup archive format; never a file the proxy hands out.
 BACKUP_SUFFIX = '.dlb'
+#: Where `dlux.models.original_picture_upload_to` keeps pictures as they were uploaded.
+ORIGINAL_PICTURES = 'dlux/assets/private/originals/'
 _WILDCARDS = frozenset('*?[')
 
 
@@ -41,6 +43,23 @@ def listed(name, builtin, setting=None):
         if len(pattern) == len(parts) and all(map(fnmatchcase, parts, pattern)):
             return True
     return False
+
+
+def is_app_only_media(name):
+    """Is ``name`` refused to everyone at `/media/`, so only a view of the app can serve it?
+
+    The proxy serves the built-in public folders without asking, whatever the setting says.
+    """
+    return listed(name, APP_ONLY_MEDIA, 'DLUX_APP_ONLY_MEDIA') and not listed(name, PUBLIC_MEDIA)
+
+
+def is_original_picture(name):
+    """Is ``name`` a picture as it was uploaded, kept beside the cleaned one?
+
+    What hands out a record's files by itself (a download, a detail page, the reports
+    archive) leaves it out: it holds the place and the camera on purpose.
+    """
+    return listed(str(name or ''), (ORIGINAL_PICTURES,))
 
 
 def is_public_media(name):

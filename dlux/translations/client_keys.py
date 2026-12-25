@@ -13,6 +13,7 @@ SCRIPT_KEYS = frozenset({
     'asset_prune_confirm',
     'asset_prune_failed',
     'asset_prune_none',
+    'asset_upload_failed',
     'assist_bar_legend',
     'assist_sticky_desc',
     'assist_sticky_label',

@@ -9,6 +9,7 @@ import openpyxl
 import zipfile
 from .files.serving import serve_file
 from .notifications import notify
+from .system.media_folders import is_original_picture
 from .translations import get_strings
 from .utils import log_user_action
 from .utils.spreadsheets import append_text_safe_row
@@ -39,7 +40,9 @@ def fetch_file(request, data, file_type=None):
     - request: Django request object.
     - data: A single Model instance, a List of instances, or a QuerySet.
     - file_type: Optional specific field name to download (e.g., 'pdf_file'). 
-                 If None or 'all', downloads all found non-empty FileFields.
+                 If None or 'all', downloads all found non-empty FileFields, but for
+                 a picture's original (`dlux.models.original_picture_upload_to`),
+                 which has to be asked for by name.
     
     Returns:
     - FileResponse (single file) or Zip Response (multiple files).
@@ -88,7 +91,7 @@ def fetch_file(request, data, file_type=None):
                 continue
                 
             file_obj = getattr(record, field_name, None)
-            if file_obj and file_obj.name:
+            if file_obj and file_obj.name and (field_name == file_type or not is_original_picture(file_obj.name)):
                 # Construct clean partial filename
                 ext = file_obj.name.split('.')[-1]
                 

@@ -25,6 +25,8 @@ MAX_ICON_PIXELS = 4096 * 4096
 MAX_JPEG_SCANS = 50
 #: The most parts of a JPEG. Real ones have some dozens.
 MAX_JPEG_SEGMENTS = 5000
+#: The most parts of a PNG. One of 50 million pixels has some 25,000.
+MAX_PNG_CHUNKS = 100_000
 
 
 class BrokenPictureFile(ValueError):
@@ -233,8 +235,11 @@ _PNG_END = _png_chunk(b'IEND', b'')
 def _png(data):
     if data[:8] != _PNG_SIGNATURE:
         raise BrokenPictureFile('Not a PNG file.')
-    parts, position, exif, seen = [_PNG_SIGNATURE], 8, b'', set()
+    parts, position, exif, seen, left = [_PNG_SIGNATURE], 8, b'', set(), MAX_PNG_CHUNKS
     while True:
+        left -= 1
+        if left < 0:
+            raise BrokenPictureFile('The PNG has too many parts.')
         if b'IDAT' in seen and len(data) - position < len(_PNG_END):
             data = data[:position] + _PNG_END  # only the end mark is cut off or missing
         size, kind = struct.unpack_from('>I4s', data, position)
@@ -473,34 +478,171 @@ def begins_like_a_picture(head):
     return head.startswith(b'BM') and int.from_bytes(head[14:18], 'little') in _BMP_HEADERS
 
 
-# A phone's photo has some fifty. Each may hold a far larger picture than it states.
+# A phone's photo has some fifty.
 MAX_AVIF_CELLS = 100
+#: What the pictures inside an AVIF may measure together: the colours and the transparency of the largest one taken.
+MAX_AVIF_PIXELS = 60_000_000
+# Boxes in a row, pictures in a list, parts of a picture. A phone's photo has some hundred at the most.
+_MAX_AVIF_ENTRIES = 2000
+_AV1_SIZE, _AV1_FRAMES = 1, frozenset((3, 6))
+
+
+def _boxes(data, position, end):
+    """``(name, start, start of the contents, end)`` of each box between ``position`` and ``end``."""
+    left = _MAX_AVIF_ENTRIES
+    while position < end:
+        left -= 1
+        if left < 0:
+            raise BrokenPictureFile('The AVIF has too many parts.')
+        size, kind = struct.unpack_from('>I4s', data, position)
+        body = position + 8
+        if size == 1:
+            size, body = struct.unpack_from('>Q', data, body)[0], position + 16
+        elif size == 0:
+            size = end - position
+        if size < body - position:
+            raise BrokenPictureFile('A box of the AVIF has no size.')
+        yield kind, position, body, min(position + size, end)
+        position += size
+
+
+def _av1_size(body):
+    """The most pixels a frame may have after ``body``, the sequence header of an AV1 picture."""
+    bits, at = int.from_bytes(body[:128], 'big'), 8 * len(body[:128])
+
+    def take(count):
+        nonlocal at
+        at -= count
+        if at < 0:
+            raise BrokenPictureFile('The AVIF does not say how large its picture is.')
+        return bits >> at & (1 << count) - 1
+
+    take(4)  # the profile, and whether it is a still picture
+    if take(1):
+        take(5)
+    else:
+        if take(1):
+            raise BrokenPictureFile('The AVIF holds a video.')
+        delay = take(1)
+        for _point in range(take(5) + 1):
+            take(12)
+            if take(5) > 7:
+                take(1)
+            if delay and take(1):
+                take(4)
+    wide, high = take(4) + 1, take(4) + 1
+    return (take(wide) + 1) * (take(high) + 1)
+
+
+def _av1_pixels(data, position, end, left):
+    """``(pixels, parts left)``: what a decoder draws for the AV1 picture between ``position`` and ``end``."""
+    size = frames = 0
+    while position < end:
+        left -= 1
+        if left < 0:
+            raise BrokenPictureFile('The AVIF has too many parts.')
+        head = data[position]
+        position += 2 if head & 4 else 1
+        length = end - position
+        if head & 2:
+            length = shift = 0
+            while True:
+                byte = data[position]
+                length |= (byte & 127) << shift
+                position, shift = position + 1, shift + 7
+                if not byte & 128:
+                    break
+                if shift > 56:
+                    raise BrokenPictureFile('A part of the AVIF has no size.')
+        kind = head >> 3 & 15
+        if kind == _AV1_SIZE:
+            size = max(size, _av1_size(_slice(data, position, length)))
+        frames += kind in _AV1_FRAMES
+        position += length
+    return size * max(1, frames), left
+
+
+def _avif_items(data, meta, end):
+    """The places of each AV1 picture that the ``meta`` box names, as lists of ``(start, end)``."""
+    boxes = {}
+    for kind, _start, body, stop in _boxes(data, meta + 4, end):
+        if kind in boxes and kind in (b'iinf', b'iloc', b'idat'):
+            raise BrokenPictureFile('The AVIF lists its pictures twice.')
+        boxes[kind] = body, stop
+    listed, stop = boxes[b'iinf']
+    pictures = set()
+    for name, _start, entry, _stop in _boxes(data, listed + (8 if data[listed] else 6), stop):
+        item, _protection, what = struct.unpack_from('>IH4s' if data[entry] > 2 else '>HH4s', data, entry + 4)
+        if name == b'infe' and what == b'av01':
+            pictures.add(item)
+
+    body, _stop = boxes[b'iloc']
+    version, at, left = data[body], body + 6, _MAX_AVIF_ENTRIES
+    offsets, lengths, bases, indexes = (half for byte in data[body + 4:body + 6] for half in (byte >> 4, byte & 15))
+
+    def number(size):
+        nonlocal at
+        at += size
+        return int.from_bytes(_slice(data, at - size, size), 'big')
+
+    found = []
+    for _item in range(number(4 if version > 1 else 2)):
+        item, way = number(4 if version > 1 else 2), number(2) & 15 if version else 0
+        number(2)
+        base, extents = number(bases), []
+        for _extent in range(number(2)):
+            left -= 1
+            if left < 0:
+                raise BrokenPictureFile('The AVIF is kept in too many pieces.')
+            number(indexes if version else 0)
+            start, size = base + number(offsets), number(lengths)
+            if way > 1:
+                raise BrokenPictureFile('A picture of the AVIF is kept in another one.')
+            first, last = boxes[b'idat'] if way else (0, len(data))
+            extents.append((first + start, min(first + start + size, last) if size else last))
+        if item in pictures:
+            if sum(max(0, last - first) for first, last in extents) > len(data):
+                raise BrokenPictureFile('A picture of the AVIF is longer than the file.')
+            found.append(extents)
+    return found
 
 
 def avif_without_exif(data):
-    """``data``, an AVIF, whose EXIF note no reader finds.
+    """``data``, an AVIF, whose EXIF note no reader finds, or `BrokenPictureFile` when it holds more than it states.
 
     Pillow copies what each tag of the note points at, and all may point at the same
     bytes. The way up of an AVIF is not in the note. Outside the picture data ``Exif``
     is only the name of that item.
+
+    An AVIF is put together from pictures that state a size of their own. The decoder draws
+    each as large as it is, so what they measure is added up. Of a moving AVIF only the still
+    picture is left, the one a viewer shows that plays none.
     """
-    parts, position, cells = [], 0, 0
-    while position < len(data):
-        size, kind = struct.unpack_from('>I4s', data, position)
-        if size == 1:
-            size = struct.unpack_from('>Q', data, position + 8)[0]
-        elif size == 0:
-            size = len(data) - position
-        if size < 8:
-            raise BrokenPictureFile('A box of the AVIF has no size.')
-        box = data[position:position + size]
+    parts, cells, pixels, left, known = [], 0, 0, _MAX_AVIF_ENTRIES, {}
+    for kind, start, body, end in _boxes(data, 0, len(data)):
+        box = data[start:end]
+        if kind == b'ftyp':
+            box = box.replace(b'avis', b'avif')
+        elif kind == b'moov':
+            box = box[:4] + b'free' + box[8:]
+        elif kind == b'meta' and known:
+            raise BrokenPictureFile('The AVIF lists its pictures twice.')
         if kind != b'mdat':
             cells += box.count(b'av01')
             if cells > MAX_AVIF_CELLS:
                 raise BrokenPictureFile('The AVIF is made of too many pictures.')
             box = box.replace(b'Exif', b'none')
+        if kind == b'meta':
+            for extents in _avif_items(data, body, end):
+                key = tuple(extents)
+                if key not in known:
+                    whole = extents[0] if len(extents) == 1 else None
+                    held = data if whole else b''.join(data[first:last] for first, last in extents)
+                    known[key], left = _av1_pixels(held, *(whole or (0, len(held))), left)
+                pixels += known[key]
+                if pixels > MAX_AVIF_PIXELS:
+                    raise BrokenPictureFile('The pictures inside the AVIF are too large.')
         parts.append(box)
-        position += size
     return b''.join(parts)
 
 

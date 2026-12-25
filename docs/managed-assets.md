@@ -115,11 +115,54 @@ class ProductForm(ManagedAssetFormMixin, forms.ModelForm):
 
 The first save with no asset chosen adopts the stored file into the library **in place** — the bytes are not copied, the existing storage name becomes the asset's file. Read through the asset and fall back to the legacy field until the backfill is complete.
 
+## Uploaded pictures are cleaned
+
+An image is cleaned before it is stored, whichever way it is uploaded, and keeps its
+format:
+
+- **Hidden data goes:** the place, the camera, an editor's notes and previews, the second
+  picture a phone puts in a JPEG, and anything appended to the file. The colour
+  profile stays, without the serial number of a screen some of them hold.
+- **Upright:** a photo taken with the phone on its side is turned.
+- **Size:** a picture longer than `DLUX_ASSET_MAX_IMAGE_EDGE` pixels is shrunk to that. The
+  default, `3840`, fills a 4K screen and an A4 sheet at 300 dots per inch.
+
+A picture that is upright and small enough keeps its exact pixels: only the parts that
+do not draw it are left out. A turned or shrunk JPEG or WebP is compressed once more; a PNG
+and a lossless WebP stay lossless, but a PNG with 16 bits a colour then has 8. Animated
+GIF, PNG and WebP files and icons keep every frame, are never shrunk, and only lose
+their hidden data.
+
+A picture that cannot be read whole is refused, and so is one that asks for more work than
+a picture should:
+
+| Format | Refused above |
+| --- | --- |
+| GIF, PNG | 50 million pixels |
+| WebP | 25 million pixels |
+| JPEG | 65 million pixels at the scale it is decoded at, 178 million in the file, 50 passes, or 5,000 parts |
+| ICO | 4096 × 4096 pixels in one of its pictures, or pictures that share their bytes |
+
+A JPEG is decoded at a half, a quarter or an eighth of its size when that is enough for
+`DLUX_ASSET_MAX_IMAGE_EDGE`, so one of 108 million pixels is accepted. A progressive JPEG is
+always held whole and counts whole.
+
+The browser shrinks a large JPEG before sending it, and the card shows the
+picture. Both are conveniences: the server cleans every upload in any case. The browser's
+copy prints as large as the photo. Its colours are those of a phone's wide screen when the
+photo has them and the browser can write them, and plain sRGB otherwise. A CMYK photo is
+sent as it is. A photo over `DLUX_ASSET_MAX_IMAGE_MB` holds the form back until it has been
+shrunk.
+
+A file already in storage is never rewritten. That includes one adopted from an
+`ImageField`: it keeps what it holds until somebody uploads the picture again.
+
 ## Storage and references
 
 `ManagedAsset` stores the file through Django's default storage plus its namespace,
 type, MIME type, byte size, SHA-256 checksum, and image dimensions. Identical active
-uploads of the same type *in the same namespace* reuse the existing row.
+uploads of the same type *in the same namespace* reuse the existing row. The checksum is
+that of the stored file, so two uploads of one picture match after cleaning.
 
 Images and fonts are written to `dlux/assets/<kind>/<namespace>/`. Installers are
 written to `dlux/assets/private/installer/<namespace>/`, which the media proxy
@@ -143,7 +186,10 @@ configured; the view still authorizes every upload against the field's declarati
 The returned asset replaces the pending browser file and is added to every
 compatible picker on the open form, so later setup steps can select it without
 saving settings first. Asset Manager image uploads publish the same browser event to
-open pickers. Clearing detaches and never deletes the saved file.
+open pickers. Photos chosen in the Asset Manager are sent even when its window is closed
+before they are shrunk, and a refusal is still shown. Clearing a file that was just chosen
+goes back to what the picker held before. Clearing a saved one detaches it and never deletes
+the file.
 
 Legacy `SystemSettings.logo` and `favicon` files are still read. Saving settings
 adopts a valid legacy file into `ManagedAsset` without copying it, then uses the
@@ -164,18 +210,21 @@ CSS, JavaScript, SVG, HTML, and arbitrary attachment uploads are not supported.
 | Setting | Default | Limit |
 | --- | --- | --- |
 | `DLUX_ASSET_MAX_IMAGE_MB` | `10` | Largest image upload, in MB. |
+| `DLUX_ASSET_MAX_IMAGE_EDGE` | `3840` | Longest side of a stored image, in pixels. `0` shrinks nothing. |
 | `DLUX_ASSET_MAX_FONT_MB` | `20` | Largest font upload, in MB. |
 | `DLUX_ASSET_MAX_INSTALLER_MB` | `200` | Largest installer upload, in MB. |
 
-Each is a Django setting holding a whole number of megabytes. A value below `1` is
-raised to `1`, and a value that is not a number falls back to the default.
+Each is a Django setting holding a whole number. A limit in megabytes below `1` is
+raised to `1`, and a value that is not a number falls back to the default. The size limit
+applies to the file as it arrives.
 
 An image is also refused when it asks for more work than a picture should: a JPEG with
 more than 50 passes or 5,000 parts, an icon with a picture above 4096 × 4096 pixels, in
 run lengths, or with pictures that share their bytes, or a PNG with a colour profile
-above 1 MB. The profile picture has the same limits, and pixel limits at the size it is
-decoded at: 65 million for a JPEG, 25 million for a WebP or AVIF, 15 million for a
-JPEG 2000 and 50 million for the rest.
+above 1 MB or more than 100,000 parts. The profile picture has the same limits, and pixel
+limits at the size it is decoded at: 65 million for a JPEG, half of that in four colours,
+25 million for a WebP or AVIF, 15 million for a JPEG 2000 and 50 million for the rest. An
+AVIF is put together from pictures, which may not measure more than 60 million together.
 
 ## Cleaning up unused files
 

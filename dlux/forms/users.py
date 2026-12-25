@@ -8,7 +8,6 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Field, Div, HTML, Row
 from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import UploadedFile
 from django.apps import apps
 from django.db import transaction
 from ..system.constants import ADMIN_HOME_URL_PREFERENCE
@@ -20,12 +19,12 @@ from ..utils import (
     is_scope_enabled,
     user_home_override_enabled,
 )
-from ..utils.images import PictureError, redraw_picture
 from ..widgets import DluxMultipleChoiceSelectorWidget
 
 from ._shared import User, _json_dump
 from .auth import _apply_autocomplete_attrs
 from .builders import _bind_choice_selector_widget, _build_file_widget, _landing_page_choices, _build_submit_actions, _build_wizard_actions, build_file_field
+from .pictures import ProfilePictureField
 from .permissions import (
     GroupedPermissionWidget, _apply_assignable_permission_filter, _extract_permission_codenames,
     get_assignable_permissions_queryset, keep_hidden_permissions,
@@ -893,20 +892,6 @@ class UserModalForm:
         return form
 
 
-class ProfilePictureField(forms.ImageField):
-    """Redraws a new photo before anything else opens it, so Django never reads the file as it came."""
-
-    def to_python(self, data):
-        upload = forms.FileField.to_python(self, data)
-        if not isinstance(upload, UploadedFile):
-            return super().to_python(data)
-        try:
-            redrawn = redraw_picture(upload, apps.get_model('dlux', 'Profile').PICTURE_EDGE)
-        except PictureError as error:
-            raise ValidationError(self.error_messages['invalid_image'], code='invalid_image') from error
-        return super().to_python(redrawn)
-
-
 class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
@@ -943,6 +928,8 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         self.fields['profile_picture'].widget = _build_file_widget(
             attrs={'accept': 'image/*'},
             field_label=self.fields['profile_picture'].label,
+            # Twice the stored size leaves enough detail for the server's own redraw.
+            picture_edge=2 * apps.get_model('dlux', 'Profile').PICTURE_EDGE,
         )
 
         

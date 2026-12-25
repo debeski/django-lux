@@ -941,6 +941,94 @@ instance, and `dlux.patches` writes it immediately before the form's own object.
 Validating a form must never write, or a form failing a later rule leaves a
 record behind.
 
+## Picture fields
+
+A plain `ImageField` or `FileField` stores what it is given: a phone's photo with the place
+it was taken, often on its side and several megabytes large. A form can ask for clean
+pictures:
+
+```python
+from dlux.forms import apply_picture_field, build_file_field
+
+class PersonForm(forms.ModelForm):
+    class Meta:
+        model = Person
+        fields = ['name', 'photo']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['photo'].label = 'Photo'
+        apply_picture_field(self, 'photo', max_edge=1600)
+```
+
+The stored picture is upright, at most `max_edge` pixels long (default `1600`, `0` shrinks
+nothing) and without the place, the camera and other hidden data. It keeps its format, as
+[managed images](managed-assets.md#uploaded-pictures-are-cleaned) do. The field gets the
+file card with the picture on it, and the browser shrinks a large JPEG before sending it.
+Place it with `build_file_field('photo')`.
+
+- Call it in `__init__`, and after `apply_document_file_fields()` when the form uses both.
+  The card reads the field's label when it is drawn.
+- A `DluxFileInput` the form already has, a subclass of its own too, stays with its label,
+  its `accept` and its Scan button. Any other widget is replaced.
+- JPEG, PNG, WebP, GIF and ICO files can be cleaned, within the
+  [limits of managed images](managed-assets.md#uploaded-pictures-are-cleaned). Another
+  picture, such as TIFF, HEIC or a camera's raw file, is refused, because what it hides
+  cannot be taken out.
+- The field's validators and `clean_photo()` see the cleaned picture, which may be larger than
+  the file somebody chose. The size of that file is `uploaded_size` on it.
+- It is for a field that takes one file. A widget for several is refused when the form is
+  built.
+- On a `FileField` that also takes other files, a PDF for example, a picture is recognised by
+  its name or its content. Everything else is stored as it came, a video or a PDF with the
+  data it holds.
+- A picture that is already stored is not touched by a save that brings no new one, nor when
+  the field is `disabled`.
+- For a form without a model, declare `dlux.forms.PictureField(max_edge=1600)`.
+- `DluxFileInput(picture_edge=1600)` alone only shows the picture and shrinks it in the
+  browser. It cleans nothing.
+
+A form DjangoLux makes for a model (the record windows, a section without a form of its
+own) stores an `ImageField` as it came. It looks at the file the same careful way first and
+refuses one that cannot be read; formats beyond JPEG, PNG, WebP, GIF, ICO, AVIF, BMP, JPEG
+2000, PSD and TIFF are not taken. A field class of your own is left alone.
+
+For a picture that several records share, use
+[`ManagedAssetField`](managed-assets.md#using-an-asset-field-in-a-project) instead: it cleans
+by itself.
+
+### Keeping the original
+
+When the upload itself has to be kept, name a second field for it:
+
+```python
+from dlux.models import original_picture_upload_to
+
+class Person(ScopedModel):
+    photo = models.ImageField(upload_to='people/', blank=True)
+    photo_original = models.FileField(upload_to=original_picture_upload_to, blank=True)
+```
+
+```python
+apply_picture_field(self, 'photo', original='photo_original')
+```
+
+`photo_original` then holds the file as it came, and is set and cleared together with `photo`.
+A replaced file stays on disk. Leave `photo_original` out of the form's `fields`. The
+browser sends the photo unshrunk.
+
+`original_picture_upload_to` writes to `dlux/assets/private/originals/`, which `/media/`
+refuses to everyone, so only a view of the project can hand the file out. `fetch_file()`
+includes it only when it is asked for by name (`file_type='photo_original'`), and the
+automatic table, the generic record details and the reports archive leave it out. A backup
+holds it, or a restore would lose it.
+
+Another folder has to be given as text and listed in `DLUX_APP_ONLY_MEDIA`, or the form
+refuses it when it is built: what a function of your own answers is not known at that point.
+Those helpers know only the built-in folder, so they include files from another one.
+A folder outside `MEDIA_ROOT` is accepted as it is: who may read it is for the project to
+settle.
+
 ## Inspector Shell
 
 Use the Dlux inspector shell for builder-style editors that need a selected

@@ -72,6 +72,7 @@ from .files import (  # noqa: F401
     FileText,
     FileVersion,
     file_version_upload_to,
+    original_picture_upload_to,
 )
 from .notifications import (  # noqa: F401
     DluxNotification,
@@ -197,4 +198,5 @@ __all__ = [
     'generate_report_backup_token',
     'logger',
     'managed_asset_upload_to',
+    'original_picture_upload_to',
 ]

@@ -64,6 +64,9 @@ tags and helpers are in the [Reference](reference.md).
   [DLB viewer](../tools/dlb-viewer/README.md).
 - **Managed assets:** uploaded images, WOFF2 fonts and protected installer files.
   See [Managed Assets](managed-assets.md).
+- **Clean pictures:** uploaded images are stored upright, capped in size and without
+  location or camera data; a project's file field can ask for the same. See
+  [Picture fields](ui-integration.md#picture-fields).
 - **Built-in task runner:** DjangoLux's background work runs from a database
   queue with `python manage.py dlux_worker` (the `worker` service), and projects
   use the same API for their own tasks. It has a thread pool, a

@@ -19,6 +19,7 @@ from django.core.files import File
 from django.core.files.storage import default_storage
 from django.db import models
 from django.utils import timezone
+from ..system.media_folders import is_original_picture
 from ..translations import get_strings
 from ..utils import log_user_action
 from ..utils import archive as _archive
@@ -151,6 +152,7 @@ def write_backup_zip(actor, fileobj, *, window="all", criteria=None, progress_ca
                 human_record_folders=True,
                 label_field_resolver=_backup_label_field,
                 include_records=False,
+                file_filter=lambda name: not is_original_picture(name),
             )
             if progress_callback:
                 progress_callback(

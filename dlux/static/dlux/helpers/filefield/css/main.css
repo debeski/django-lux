@@ -133,6 +133,26 @@
     font-size: 1.6rem;
 }
 
+.dlux-file-icon.has-picture {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    padding: 0.35rem;
+}
+
+.dlux-file-icon.has-picture > i {
+    display: none;
+}
+
+.dlux-file-icon.has-picture > img,
+.dlux-file-icon.has-picture > canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 5rem;
+    border-radius: 0.65rem;
+    object-fit: contain;
+}
+
 .dlux-file-name {
     max-width: 100%;
     font-weight: 700;
