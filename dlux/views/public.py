@@ -4,7 +4,7 @@ from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_http_methods
 
 from ..fonts import font_stylesheet_css, get_font_by_slug
-from ..joined_styles import digest, joined_css, split_tokens
+from ..joined_styles import digest, is_signed, joined_css, split_tokens
 from ..page_styles import page_stylesheet_css, page_stylesheet_version
 from ..system.normalizers import normalize_allowed_fonts
 from ..utils import get_system_config
@@ -37,9 +37,12 @@ def _stylesheet(css, is_current):
 
 
 @require_http_methods(["GET", "HEAD"])
-def joined_stylesheet(request, tokens, version):
+def joined_stylesheet(request, tokens, signed, version):
     """Some of DjangoLux's stylesheets as one file (``dlux/joined_styles.py``), for anyone, as in ``/static/``."""
-    css = joined_css(split_tokens(tokens))
+    files = split_tokens(tokens)
+    if not is_signed(files, signed):
+        raise Http404
+    css = joined_css(files)
     return _stylesheet(css, version == digest(css))
 
 

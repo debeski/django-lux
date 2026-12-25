@@ -17,7 +17,7 @@ urlpatterns = [
     path('fonts/<slug:slug>.css', font_stylesheet, name='font_stylesheet'),
     re_path(r'^sys/api/styles/(?P<version>[0-9a-f]{16})\.css$', page_stylesheet, name='dlux_page_styles'),
     re_path(
-        r'^sys/api/styles/(?P<tokens>(?:[0-9a-f]{6}){1,60})\.(?P<version>[0-9a-f]{16})\.css$',
+        r'^sys/api/styles/(?P<tokens>(?:[0-9a-f]{6}){1,60})\.(?P<signed>[0-9a-f]{16})\.(?P<version>[0-9a-f]{16})\.css$',
         joined_stylesheet, name='dlux_joined_styles',
     ),
     re_path(

@@ -2,9 +2,12 @@
 
 ``dlux/base.html`` links some thirty small stylesheets, and a browser shows nothing before
 it has the last of them. ``{% dlux_join_styles %}`` around such a run links one address
-instead, ``/sys/api/styles/<tokens>.<digest>.css``, which answers with their contents in the
-same order. A token names a file by a digest of its path, so the server joins only
-DjangoLux's own stylesheets, and an address keeps its meaning in the next release.
+instead, ``/sys/api/styles/<tokens>.<signature>.<digest>.css``, which answers with their
+contents in the same order. A token names a file by a digest of its path, so an address keeps
+its meaning in the next release. The signature is the site's own: nobody else can ask the
+server to join, and keep, runs that no page links.
+
+A run stays apart when a project has a file of its own in the place of one of them.
 
 Off in ``DEBUG``, where each file has its own address, and with ``DLUX_JOIN_STYLES = False``.
 """
@@ -17,6 +20,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 TOKEN_LENGTH = 6
 MOST_FILES = 60
@@ -44,13 +48,33 @@ def _without_query(url):
     return url.split('?', 1)[0]
 
 
+def _is_own(path):
+    found = finders.find(path)
+    return not found or Path(found).resolve() == (_ROOT / path).resolve()
+
+
 @lru_cache(maxsize=4)
 def _tokens_by_url(static_url):
-    return {_without_query(static(path)): token for token, path in stylesheets().items()}
+    tokens = {}
+    for token, path in stylesheets().items():
+        try:
+            address = _without_query(static(path))
+        except ValueError:  # a storage with a manifest that lacks the file
+            continue
+        if _is_own(path):
+            tokens[address] = token
+    return tokens
+
+
+def signature(tokens):
+    return salted_hmac('dlux.joined_styles', ''.join(tokens), algorithm='sha256').hexdigest()[:16]
+
+
+def is_signed(tokens, value):
+    return constant_time_compare(signature(tokens), value)
 
 
 def _content(path):
-    source = finders.find(path) or _ROOT / path
     folder = Path(path).parent
 
     def absolute(match):
@@ -62,7 +86,7 @@ def _content(path):
                 parts.append(part)
         return f'url("{static("/".join(parts))}")'
 
-    return _ADDRESS_IN_CSS.sub(absolute, Path(source).read_text(encoding='utf-8'))
+    return _ADDRESS_IN_CSS.sub(absolute, (_ROOT / path).read_text(encoding='utf-8'))
 
 
 def _join(tokens):
@@ -96,7 +120,9 @@ def join_links(html):
     if None in tokens or len(tokens) > MOST_FILES:
         return html
     try:
-        address = reverse('dlux_joined_styles', kwargs={'tokens': ''.join(tokens), 'version': digest(joined_css(tokens))})
+        address = reverse('dlux_joined_styles', kwargs={
+            'tokens': ''.join(tokens), 'signed': signature(tokens), 'version': digest(joined_css(tokens)),
+        })
     except (NoReverseMatch, OSError):
         return html
     return f'<link rel="stylesheet" href="{address}">\n'

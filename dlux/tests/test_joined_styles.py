@@ -1,6 +1,7 @@
 """The stylesheets of a page as one file (dlux/joined_styles.py)."""
 import re
 from pathlib import Path
+from unittest import mock
 
 from dlux.tests.harness import setup_test_environment
 
@@ -13,11 +14,11 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from dlux import joined_styles
-from dlux.joined_styles import digest, join_links, joined_css, split_tokens, stylesheets
+from dlux.joined_styles import digest, join_links, joined_css, signature, split_tokens, stylesheets
 from dlux.models import SystemSettings
 
 STATIC = Path(__file__).resolve().parents[1] / 'static'
-JOINED = re.compile(r'<link rel="stylesheet" href="(/sys/api/styles/([0-9a-f]+)\.[0-9a-f]{16}\.css)">')
+JOINED = re.compile(r'<link rel="stylesheet" href="(/sys/api/styles/([0-9a-f]+)\.[0-9a-f]{16}\.[0-9a-f]{16}\.css)">')
 
 
 def _links(*paths):
@@ -127,8 +128,28 @@ class JoinedPageTests(TestCase):
             self.assertNotIn('Set-Cookie', response)
 
     def test_an_older_address_is_answered_but_not_kept(self):
-        token = next(iter(stylesheets()))
-        response = self.client.get(f'/sys/api/styles/{token}ffffff.{"0" * 16}.css')
+        files = (next(iter(stylesheets())), 'ffffff')
+        address = f'/sys/api/styles/{"".join(files)}.{signature(files)}.{"0" * 16}.css'
+        response = self.client.get(address)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Cache-Control'], 'no-cache')
-        self.assertEqual(self.client.post(f'/sys/api/styles/{token}.{"0" * 16}.css').status_code, 405)
+        self.assertEqual(self.client.post(address).status_code, 405)
+
+    def test_a_stranger_cannot_have_runs_of_their_own_joined(self):
+        token = next(iter(stylesheets()))
+        self.configure()
+        held = joined_styles._joined_once.cache_info().currsize
+        for files in ((token,), (token,) * 59, tuple(stylesheets())[:9]):
+            response = self.client.get(f'/sys/api/styles/{"".join(files)}.{"0" * 16}.{"0" * 16}.css')
+            self.assertEqual(response.status_code, 404)
+        self.assertEqual(joined_styles._joined_once.cache_info().currsize, held)
+
+    def test_a_file_of_the_project_keeps_the_run_apart(self):
+        links = _links(*JoinTests.PATHS)
+        joined_styles._tokens_by_url.cache_clear()
+        self.addCleanup(joined_styles._tokens_by_url.cache_clear)
+        with mock.patch.object(joined_styles.finders, 'find', return_value='/project/static/dlux/base/css/main.css'):
+            self.assertEqual(join_links(links), links)
+        joined_styles._tokens_by_url.cache_clear()
+        with mock.patch.object(joined_styles, 'static', side_effect=ValueError('not in the manifest')):
+            self.assertEqual(join_links(links), links)
