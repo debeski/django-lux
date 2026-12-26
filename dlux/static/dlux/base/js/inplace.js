@@ -415,6 +415,24 @@
         }
     }
 
+    /** What the visitor has unfolded in the page: a <details> with an id, and the part of a
+     *  button marked `data-dlux-keep-open`. */
+    function unfolded() {
+        return Array.from(mainOf(document).querySelectorAll(
+            'details[id][open], [data-dlux-keep-open][aria-controls][aria-expanded="true"]'), (element) => (
+            element.localName === 'details' ? `details#${CSS.escape(element.id)}`
+                : `[data-dlux-keep-open][aria-controls="${CSS.escape(element.getAttribute('aria-controls'))}"]`));
+    }
+
+    function unfold(selectors) {
+        selectors.forEach((selector) => {
+            const element = mainOf(document).querySelector(selector);
+            if (!element) return;
+            if (element.localName === 'details') element.open = true;
+            else if (element.getAttribute('aria-expanded') !== 'true') element.click();
+        });
+    }
+
     async function fetchPage(url, signal, fresh) {
         const response = await window.fetch(addressOf(url), {
             headers: { Accept: 'text/html' },
@@ -486,7 +504,9 @@
             keepPlaces(true);
             if (window.DluxTables) window.DluxTables.remember(next);
             const parts = Array.from(regionsOf(document).values());
-            const kept = !moved && !url.hash && url.pathname === shown.split('?')[0] ? keepPlace(fromFooter) : null;
+            const samePage = url.pathname === shown.split('?')[0];
+            const kept = !moved && !url.hash && samePage ? keepPlace(fromFooter) : null;
+            const open = samePage ? unfolded() : [];
             putIn(next);
             styles.apply();
             frame = nextFrame;
@@ -502,6 +522,14 @@
             // Out of reach until the scripts had filled the page in.
             if (place !== null) window.DluxDom.scroller().scrollTop = place;
             if (kept) returnTo(kept);
+            if (open.length) {
+                // The page's scripts start with the next task.
+                window.setTimeout(() => {
+                    if (shown !== addressOf(url)) return;
+                    unfold(open);
+                    if (place !== null && root.hasAttribute('data-dlux-inplace-place')) window.DluxDom.scroller().scrollTop = place;
+                });
+            }
         } catch (_error) {
             if (styles) styles.drop();
             if (visit === controller) {
