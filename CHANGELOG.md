@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.20.3b1
+
+For servers on 1.20. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.2 does.
 
 - **Permissions For Single Fields**: a model names the fields that need a permission of their own in `dlux_field_permissions = {'cost': 'catalog.change_product'}`, and every general reader of records leaves them out for a user without it: record windows, autofill routes, generated forms, tables, filters, data search, ribbon tabs, Excel exports, stored files and their history, and the values in the activity log and in notices. A column, a sort order or a tab that reaches the field through a related record (`product.cost`) counts too. A form that leaves a field out keeps its stored value. `dlux.utils.hidden_fields(user, model)` and `hides_path(user, model, path)` answer the same question for a project's own view; the system checks `dlux.E401`, `dlux.E402` and `dlux.W403` to `dlux.W405` report mistakes. A model that names none behaves as before.
 - **Who Hands Out A Preset**: `dlux.manage_groups` lets staff put people into permission presets, as before. A preset that makes somebody staff over others (`manage_staff`, `manage_scopes`, `manage_groups`) needs the same right or a superuser, and nobody adds the own account to a preset with a permission they lack. Presets that are not offered stay on the account.
