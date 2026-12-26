@@ -917,9 +917,9 @@ def clear_system_config_cache():
 
 def _current_request():
     try:
-        from dlux.middleware import get_current_request
+        from dlux.middleware import memo_holder
 
-        return get_current_request()
+        return memo_holder()
     except Exception:
         return None
 

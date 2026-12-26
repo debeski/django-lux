@@ -4,8 +4,9 @@ name: Release
 #   git tag -a v2.4.1 -m "v2.4.1" && git push --tags
 #
 # Pipeline:
-#   classify       -> parse the tag; decide channel/prerelease once, for every job
-#   test           -> run the package Django test suite (publish gate)
+#   classify       -> parse the tag; decide channel/prerelease once, for every job; ask
+#                     whether CI passed on exactly this code already (scripts/ci_passed.py)
+#   test           -> run the package Django test suite (publish gate), unless CI has
 #   build-dist     -> verify tag == dlux/release-manifest.json version, build sdist + wheel
 #   publish-pypi   -> publish to PyPI via Trusted Publishing (OIDC, no token)
 #   build-viewer   -> cross-compile the dlb-viewer binaries (make all)
@@ -30,7 +31,12 @@ permissions:
 jobs:
   classify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read         # the CI runs of the pull request
+      pull-requests: read   # the pull request of the tagged commit
     outputs:
+      tested: ${{ steps.ci.outputs.tested }}
       version: ${{ steps.tag.outputs.version }}
       channel: ${{ steps.tag.outputs.channel }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
@@ -50,9 +56,17 @@ jobs:
           python -m pip install --upgrade pip packaging
           python -m dlux.updater.release_check --classify --github-output
 
+      # Anything but a clear yes is a no, and then the tests run here.
+      - name: Did CI pass on exactly this code?
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/ci_passed.py | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: test (${{ matrix.python-version }})
     needs: classify
+    if: needs.classify.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -84,11 +98,17 @@ jobs:
         run: timeout --signal=ABRT --kill-after=1m 20m python dlux/tests/test_all.py --parallel auto
 
   settings-postgres:
+    # CI runs the whole suite on PostgreSQL, these contracts included.
     needs: classify
+    if: needs.classify.outputs.tested != 'true'
     uses: ./.github/workflows/settings-postgres.yml
 
+  # A skipped job skips everything after it, however far, unless each says when it runs.
   build-dist:
     needs: [classify, test, settings-postgres]
+    if: >-
+      ${{ !cancelled() && needs.classify.result == 'success' && (needs.classify.outputs.tested == 'true'
+      || (needs.test.result == 'success' && needs.settings-postgres.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -115,6 +135,7 @@ jobs:
 
   publish-pypi:
     needs: build-dist
+    if: ${{ !cancelled() && needs.build-dist.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -158,6 +179,7 @@ jobs:
     # appears after a failed upload tells every reader the version shipped,
     # and the wheel it links to is not on PyPI.
     needs: [classify, publish-pypi, build-viewer]
+    if: ${{ !cancelled() && needs.publish-pypi.result == 'success' && needs.build-viewer.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # create the GitHub Release

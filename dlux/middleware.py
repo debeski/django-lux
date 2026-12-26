@@ -2,6 +2,7 @@
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from types import SimpleNamespace
 from django.conf import settings
 from django.contrib.auth import logout
 from django.core.exceptions import SuspiciousOperation
@@ -52,6 +53,32 @@ def get_current_user():
 
 def get_current_request():
     return _thread_locals.kept.get().get('request')
+
+
+_memos = ContextVar('dlux_memos', default=None)
+
+
+def memo_holder():
+    """The object that keeps what is worked out once: the request, or without one the
+    holder of ``worked_out_once()``, or None."""
+    return get_current_request() or _memos.get()
+
+
+@contextmanager
+def worked_out_once():
+    """Keep the merged configuration and the string tables for a piece of work outside a request.
+
+    Inside a request they are kept already. A settings row that is saved meanwhile clears
+    the configuration, as in a request.
+    """
+    if memo_holder() is not None:
+        yield
+        return
+    before = _memos.set(SimpleNamespace())
+    try:
+        yield
+    finally:
+        _memos.reset(before)
 
 
 @contextmanager
