@@ -271,7 +271,7 @@
             text-shadow: var(--dlux-label-glow, none) !important;
         }
 
-        .progress:where(:not(.progress-custom)) {
+        .progress:where(:not(.theme-neon .progress-custom)) {
             background-color: var(--dlux-recess-bg) !important;
         }
 
@@ -1314,11 +1314,12 @@
             color: var(--dlux-ink-mark) !important;
         }
 
+        /* An id some projects give their page tabs. */
         #decreeTabs .nav-link.active {
-            border-color: var(--dlux-decreeTabs-nav-link-active-line, rgba(var(--primal-rgb), 0.4) rgba(var(--primal-rgb), 0.4) transparent) !important;
-            color: var(--dlux-decreeTabs-nav-link-active-ink, #ffffff) !important;
-            background: var(--dlux-decreeTabs-nav-link-active-bg, rgba(var(--primal-rgb), 0.15)) !important;
-            box-shadow: var(--dlux-decreeTabs-nav-link-active-shadow, inset 0 -2px 0 var(--primal)) !important;
+            border-color: var(--dlux-page-tabs-active-line, rgba(var(--primal-rgb), 0.4) rgba(var(--primal-rgb), 0.4) transparent) !important;
+            color: var(--dlux-page-tabs-active-ink, #ffffff) !important;
+            background: var(--dlux-page-tabs-active-bg, rgba(var(--primal-rgb), 0.15)) !important;
+            box-shadow: var(--dlux-page-tabs-active-shadow, inset 0 -2px 0 var(--primal)) !important;
         }
     }
 
@@ -1404,13 +1405,19 @@
             color: var(--on-primal) !important;
         }
 
-        .badge.bg-warning {
+        .badge.bg-warning:where(:not(.theme-mono .dlux-staff-tier-preview *)) {
             background: var(--dlux-badge-bg-warning-bg, #eab308) !important;
+        }
+
+        .badge.bg-warning {
             color: var(--dlux-badge-bg-warning-ink, var(--body)) !important;
         }
 
-        .badge.bg-danger {
+        .badge.bg-danger:where(:not(.theme-mono .dlux-staff-tier-preview *)) {
             background: var(--dlux-badge-bg-danger-bg, linear-gradient(135deg, var(--primal_dark) 0%, #cc00cc 100%)) !important;
+        }
+
+        .badge.bg-danger {
             color: var(--dlux-badge-bg-danger-ink, var(--on-primal)) !important;
         }
     }

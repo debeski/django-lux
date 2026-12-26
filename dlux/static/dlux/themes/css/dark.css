@@ -151,7 +151,7 @@
     --dlux-timeline-dot-shadow: 0 0 0 2px #495057;
     --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.22);
     --dlux-titlebar-btn-hover-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
-    --dlux-decreeTabs-nav-link-active-shadow: inset 0 -2px 0 rgba(var(--primal-rgb), 0.85);
+    --dlux-page-tabs-active-shadow: inset 0 -2px 0 rgba(var(--primal-rgb), 0.85);
 
     /* Form fields */
     --dlux-form-surface: linear-gradient(180deg, rgba(38, 38, 38, 0.98), rgba(24, 24, 24, 0.96));
@@ -454,9 +454,7 @@
 :root.theme-dark .sidebar {
     --sidebar-folder-active-edge: rgba(96, 165, 250, 0.95);
     --sidebar-active-color: #7cc0ff;
-    --sidebar-active-underline: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.14) 12%, rgba(96, 165, 250, 1) 50%, rgba(96, 165, 250, 0.14) 88%, transparent 100%);
     --sidebar-folder-indicator-bg: rgba(15, 23, 42, 0.92);
-    --sidebar-guide-color: rgba(96, 165, 250, 0.14);
 }
 
 :root.theme-dark .sidebar .sidebar-root-item.active,

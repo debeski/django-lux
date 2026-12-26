@@ -9,7 +9,6 @@
     --aether-graphite: #121821;
     --aether-slate: #19212b;
     --aether-elevated: #232c37;
-    --aether-plate: #2d3541;
     --aether-line: #3a4655;
     --aether-line-soft: rgba(255, 255, 255, 0.08);
     --aether-pearl: #f2f0ea;
@@ -20,7 +19,6 @@
     --aether-sky: #83c9ff;
     --aether-violet: #c8a4ff;
     --aether-coral: #ffad98;
-    --aether-spectral: #a8ffe4;
     --aether-spectrum: linear-gradient(120deg, var(--aether-mint), var(--aether-sky) 34%, var(--aether-violet) 68%, var(--aether-coral));
     --aether-cut: linear-gradient(135deg, rgba(168, 255, 228, 0.18), rgba(131, 201, 255, 0.08) 38%, rgba(200, 164, 255, 0.12) 66%, rgba(255, 173, 152, 0.1));
 

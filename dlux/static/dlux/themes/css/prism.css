@@ -13,9 +13,7 @@
     --prism-pearl: #e8ecf2;
     --prism-silver: #c4cad6;
     --prism-accent: #9aa8bc;
-    --prism-spectral: #7dd3fc;
     --prism-muted: #a3acbe;
-    --prism-void: #12141a;
 
     /* Page and accent */
     --title: var(--prism-pearl);

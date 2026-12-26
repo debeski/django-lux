@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Large Themes On Shared Component Rules**: Mono, Dark, Gothic, Retro, Neon, Prism and Aether take the rules for menus, forms, tables, alerts, cards, tabs and the rest from one stylesheet, `themes/css/components.css`, and their own files set the values. They look as they did. The seven files held 11,816 lines and hold LINES with the shared one. A page links the shared sheet ahead of such a theme (`components_path` in `dlux/themes.py`), `window.setTheme()` brings it on a switch, and the light themes do not load it.
+- **Component Roles**: thirteen tokens with a value in all twelve themes (`--dlux-line`, `--dlux-panel-bg`, `--dlux-hover-bg`, `--dlux-ink-muted` and more), so a new component needs no rule per theme. Listed in `docs/project-configuration.md`.
+- **Unused Theme Rules Removed**: rules for classes that neither DjangoLux nor a known project draws (`.header-title`, `.card-title-sys`, `.card-text-sys`, `.form-control-glass`, `.form-label-custom`, `.dlux-filter-action`, `.permissions-card-footer`, `.tooltip-custom`, `.drop-indicator`, `.module-dark`, `.activitylog-page-card`; in Neon also `.toast-header`, `.toast-body`, `.breadcrumb-item`, `.figure-caption`), and variables nothing read (`--sidebar-guide-color`, `--sidebar-active-underline`, `--hover-shift`, `--dlux-series-2`, `--aether-plate`, `--aether-spectral`, `--prism-spectral`, `--prism-void`, `--gothic-void`, `--retro-void`, `--cyber-darker`, `--neon-orange`).
+- **One Phone Limit**: seven rules stopped at 767px and the others at 767.98px, so between the two (a zoomed browser) a page mixed its phone and tablet layout.
+
 ## v1.20.0b2
 
 For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an update need Composer 1.13.1; everything else runs with Composer 1.11.0b1 or later.

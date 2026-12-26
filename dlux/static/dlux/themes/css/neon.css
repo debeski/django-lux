@@ -10,10 +10,8 @@
     --neon-purple: #bf00ff;
     --neon-lime: #39ff14;
     --neon-yellow: #ffff00;
-    --neon-orange: #ff6600;
     --cyber-black: #0a0a0f;
     --cyber-dark: #0f0f1a;
-    --cyber-darker: #050508;
     --cyber-panel: #12121f;
     --cyber-border: #1a1a2e;
 
@@ -60,7 +58,7 @@
     --dlux-driver-popover-prev-btn-ink: #c7d4ea;
     --dlux-titlebar-btn-hover-ink: var(--primal_dark);
     --dlux-a-hover-ink: var(--primal_dark);
-    --dlux-decreeTabs-nav-link-active-ink: var(--primal);
+    --dlux-page-tabs-active-ink: var(--primal);
 
     /* Lines */
     --dlux-filter-field-line: var(--dlux-form-border);
@@ -145,6 +143,7 @@
     --dlux-badge-bg-warning-bg: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%);
 
     /* Shadows and glows */
+    --dlux-page-tabs-active-shadow: inset 0 2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
     --dlux-field-focus-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.25), 0 0 15px rgba(var(--primal-rgb), 0.3);
     --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
     --dlux-tool-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 0 10px rgba(var(--primal-rgb), 0.06);
@@ -945,6 +944,9 @@
 
 :root.theme-neon .theme-option-circle:hover {
     transform: scale(1.2);
+}
+
+:root.theme-neon .theme-option-circle:where(:not(.active)):hover {
     box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.3), 0 0 15px rgba(var(--primal-rgb), 0.3) !important;
 }
 
