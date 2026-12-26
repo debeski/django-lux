@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.0b1
+
+For servers on 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later, as 1.20.3 does; the names of Composer's containers and the count of open findings after a repair need Composer 1.14. A project with a bar that sticks to the top of a page, or a script that reads `#mainContent.scrollTop`, reads "The Page Scrolls On A Phone" first; one that still sets an old key name reads "Old Key Names Removed".
 
 - **Large Themes On Shared Component Rules**: Mono, Dark, Gothic, Retro, Neon, Prism and Aether take the rules for menus, forms, tables, alerts, cards, tabs and the rest from one stylesheet, `themes/css/components.css`, and their own files set the values. They look as they did. The seven files held 11,816 lines and hold 5,860 with the shared one. A page links the shared sheet ahead of such a theme (`components_path` in `dlux/themes.py`), `window.setTheme()` brings it on a switch, and the light themes do not load it.
 - **Component Roles**: thirteen tokens with a value in all twelve themes (`--dlux-line`, `--dlux-panel-bg`, `--dlux-hover-bg`, `--dlux-ink-muted` and more), so a new component needs no rule per theme. Listed in `docs/project-configuration.md`.
