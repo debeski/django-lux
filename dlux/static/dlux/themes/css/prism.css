@@ -99,6 +99,7 @@
     --dlux-progress-bar-bg: linear-gradient(90deg, var(--primal_dark) 0%, var(--primal) 100%);
     --dlux-modal-header-bg: linear-gradient(180deg, var(--table-row) 0%, var(--hbody) 100%);
     --dlux-accordion-button-bg: rgba(255, 255, 255, 0.05);
+    --dlux-theme-preview-outline: 2px solid rgba(255, 255, 255, 0.14);
 
     /* Shadows and glows */
     --dlux-glass-shadow: inset 0 1px 0 var(--prism-line-soft), 0 12px 28px -12px rgba(0, 0, 0, 0.45);

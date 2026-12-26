@@ -443,6 +443,17 @@ class SharedComponentSheetTests(SimpleTestCase):
                 self.assertLessEqual(set(names), set(shared_themes()))
                 self.assertLess(len(set(names)), len(shared_themes()), 'a scope of every theme is no scope')
 
+    def test_the_ring_of_a_theme_chip_keeps_its_colour(self):
+        rings = {
+            'dark': '2px solid #343a40',
+            'prism': '2px solid rgba(255, 255, 255, 0.14)',
+            'aether': '2px solid rgba(255, 255, 255, 0.14)',
+            'neon': '2px solid rgba(var(--primal-rgb), 0.3)',
+        }
+        for slug, ring in rings.items():
+            with self.subTest(theme=slug):
+                self.assertIn(f'--dlux-theme-preview-outline: {ring};', effective_css(slug))
+
     def test_every_token_it_reads_reaches_every_theme(self):
         """A token without a fallback is set by the theme, by the sheet, or by the base styles."""
         elsewhere = set()

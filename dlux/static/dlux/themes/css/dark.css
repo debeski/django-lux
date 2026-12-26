@@ -132,6 +132,7 @@
     --dlux-filter-submit-bg: linear-gradient(180deg, rgba(34, 45, 68, 0.98), rgba(22, 28, 42, 0.96));
     --dlux-permission-item-hover-bg: rgba(255, 255, 255, 0.05);
     --dlux-driver-popover-next-btn-hover-bg: #2563eb;
+    --dlux-theme-preview-outline: 2px solid #343a40;
 
     /* Shadows and glows */
     --dlux-field-focus-shadow: none;
