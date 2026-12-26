@@ -29,6 +29,7 @@ This file owns the release history for `django-lux`.
 - **A Project's Pages Without A Load**: `@inplace_page` from `dlux.inplace` marks a view of a project whose page may be switched in place, also one with arguments in its address. The checks `dlux.W501` to `dlux.W504` name the scripts that would stay silent there, inline scripts, a `beforeunload` that would not come, and marks without effect. What a page script needs is in `docs/developer-guide.md`, "A project's own pages in place". A page without the mark loads as before.
 - **The Person Column Of The Activity Log In The Column Settings**: "Created By" is offered in the column window and in System Settings under Tables, so it can be hidden, moved and renamed. A table class says so with `dlux_own_columns`.
 - **Steps Of An Image Update In The Reader's Language**: the Updates window named them in English on an Arabic page ("Pulling the new image…"). They say what happens to the site instead of naming containers and migrations. New strings `dlux_update_image_preparing`, `_starting`, `_pulling`, `_recreating` and `_migrating`.
+- **A Slow Answer Is Not A Missing Composer**: when an operation gets no answer in time, the Operations window says that the work may still be going on and to check again, before it speaks of the Composer version. On a very busy server a repair was reported as failed while Composer finished it.
 
 ## v1.20.2
 
