@@ -1237,7 +1237,7 @@
     height: calc(100dvh - var(--header-height, 60px));
     overflow: hidden;             /* the inner .dlux-setup-scroll does the scrolling */
     display: flex;
-    padding: 0 0.6rem;
+    padding: 0 0.6rem var(--dlux-safe-bottom, 0px);
 }
 
 .dlux-setup-viewport .dlux-setup-page {

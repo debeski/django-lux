@@ -23,6 +23,8 @@ This file owns the release history for `django-lux`.
 - **Backups Page Stops Asking**: the lists of backups and restores are no longer asked for after the page was left in place, and a late answer starts nothing new.
 - **Profile Page Markup**: two closing tags too many ended the page before its windows. They sit in the `page_modals` block now.
 - **Add To Home Screen**: every page links a web manifest, a touch icon and a bar colour, so a phone puts the site on its home screen with its own name and icon and opens it in a window of its own. The name (in the page's language), the icon and the theme come from System Settings; `dlux/home_screen.py` draws square PNG icons from the icon or the logo, whichever is large enough. The browser's bar takes the colour of the titlebar and follows a change of theme. A manifest, touch icon or `theme-color` in a project's `custom_head.html` takes the place of ours. There is no service worker: the site still needs its connection.
+- **The Page Scrolls On A Phone**: below 992px the whole page scrolls instead of the box under the titlebar, so the browser's own bars move out of the way. The titlebar stays, and turning a tablet keeps the place. A project's bar that sticks to the top of a page adds `var(--dlux-scroll-top, 0px)` to its `top`, or it sticks behind the titlebar there, and a script that reads or sets `#mainContent.scrollTop` asks `DluxDom.scroller()` instead. `DLUX_PHONE_PAGE_SCROLL = False` keeps the box.
+- **Room For The Notch**: signed-in pages use the whole screen (`viewport-fit=cover`), and the bars on its edges keep clear of the notch and of the bar of the home gesture: `--dlux-safe-bottom`, `--dlux-safe-start` and the others, for a project's own bars too.
 
 ## v1.20.2
 

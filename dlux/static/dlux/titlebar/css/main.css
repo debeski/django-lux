@@ -10,7 +10,10 @@
     position: sticky;
     top: 0;
     z-index: 1050;
-    padding-inline: 0.5rem;
+    margin-left: calc(-1 * var(--dlux-safe-left, 0px));
+    margin-right: calc(-1 * var(--dlux-safe-right, 0px));
+    padding-left: calc(0.5rem + var(--dlux-safe-left, 0px));
+    padding-right: calc(0.5rem + var(--dlux-safe-right, 0px));
 }
 
 .titlebar__side,
@@ -495,13 +498,13 @@
     --dlux-titlebar-rail-gap: 15px;
     position: fixed;
     top: calc(var(--header-height) + 10px);
-    inset-inline-end: var(--dlux-titlebar-rail-gap);
+    inset-inline-end: calc(var(--dlux-titlebar-rail-gap) + var(--dlux-safe-end, 0px));
     inset-inline-start: auto;
     /* Wide enough for every action it holds, and no wider. Where that does not
        fit, it wraps onto another line rather than scrolling: an action parked off
        the edge of a scroller is an action nobody finds. */
     width: max-content;
-    max-width: calc(100vw - (var(--dlux-titlebar-rail-gap) * 2));
+    max-width: calc(100vw - (var(--dlux-titlebar-rail-gap) * 2) - var(--dlux-safe-left, 0px) - var(--dlux-safe-right, 0px));
     z-index: 2000;
     display: none;
     align-items: center;

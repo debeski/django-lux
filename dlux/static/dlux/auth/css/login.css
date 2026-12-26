@@ -124,7 +124,7 @@ body {
     position: fixed;
     top: 1.1rem;
     inset-inline-end: 1.25rem; /* logical: right in LTR, left in RTL */
-    right: 1.25rem;            /* physical fallback for older browsers */
+    right: calc(1.25rem + var(--dlux-safe-right, 0px));            /* physical fallback for older browsers */
     left: auto;
     z-index: 1100;             /* above any panel stacking context */
 }

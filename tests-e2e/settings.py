@@ -77,3 +77,5 @@ CONTENT_SECURITY_POLICY = {
         'form-action': [SELF],
     }
 }
+if os.environ.get('DLUX_E2E_PHONE_BOX'):
+    DLUX_PHONE_PAGE_SCROLL = False

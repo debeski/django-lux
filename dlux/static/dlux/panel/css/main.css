@@ -155,7 +155,7 @@
 
 .dlux-control-card--status {
     position: sticky;
-    top: 1rem;
+    top: calc(1rem + var(--dlux-scroll-top, 0px));
 }
 
 .dlux-control-card-heading {

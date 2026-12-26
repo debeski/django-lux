@@ -2,8 +2,8 @@
 
 .dlux-signature-pop {
     position: fixed;
-    right: 1rem;
-    bottom: 1rem;
+    right: calc(1rem + var(--dlux-safe-right, 0px));
+    bottom: calc(1rem + var(--dlux-safe-bottom, 0px));
     z-index: 2147482999;
     display: inline-flex;
     align-items: center;
@@ -51,8 +51,8 @@
 
 @media (max-width: 575.98px) {
     .dlux-signature-pop {
-        right: 0.5rem;
-        bottom: 0.5rem;
+        right: calc(0.5rem + var(--dlux-safe-right, 0px));
+        bottom: calc(0.5rem + var(--dlux-safe-bottom, 0px));
     }
 }
 

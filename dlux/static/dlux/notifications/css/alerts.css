@@ -28,7 +28,7 @@
 .dlux-page-alert-container[data-dlux-flash-position="top_start"] {
     left: auto !important;
     right: auto !important;
-    inset-inline-start: 1rem !important;
+    inset-inline-start: calc(1rem + var(--dlux-safe-start, 0px)) !important;
     transform: none;
 }
 
@@ -38,27 +38,27 @@
 .dlux-page-alert-container[data-dlux-flash-position="titlebar_end"] {
     left: auto !important;
     right: auto !important;
-    inset-inline-end: 1rem !important;
+    inset-inline-end: calc(1rem + var(--dlux-safe-end, 0px)) !important;
     transform: none;
 }
 
 .dlux-flash-container[data-dlux-flash-position="bottom_start"],
 .dlux-page-alert-container[data-dlux-flash-position="bottom_start"] {
     top: auto !important;
-    bottom: 1rem !important;
+    bottom: calc(1rem + var(--dlux-safe-bottom, 0px)) !important;
     left: auto !important;
     right: auto !important;
-    inset-inline-start: 1rem !important;
+    inset-inline-start: calc(1rem + var(--dlux-safe-start, 0px)) !important;
     transform: none;
 }
 
 .dlux-flash-container[data-dlux-flash-position="bottom_end"],
 .dlux-page-alert-container[data-dlux-flash-position="bottom_end"] {
     top: auto !important;
-    bottom: 1rem !important;
+    bottom: calc(1rem + var(--dlux-safe-bottom, 0px)) !important;
     left: auto !important;
     right: auto !important;
-    inset-inline-end: 1rem !important;
+    inset-inline-end: calc(1rem + var(--dlux-safe-end, 0px)) !important;
     transform: none;
 }
 

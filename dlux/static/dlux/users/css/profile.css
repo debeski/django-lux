@@ -94,7 +94,7 @@
 }
 .profile-preview-container {
     position: sticky;
-    top: 20px;
+    top: calc(20px + var(--dlux-scroll-top, 0px));
     text-align: center;
 }
 .preview-img {

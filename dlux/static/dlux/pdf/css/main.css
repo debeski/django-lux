@@ -85,7 +85,7 @@
 
 .dlux-pdf-editor-toolbar {
     position: sticky;
-    top: 0;
+    top: var(--dlux-scroll-top, 0px);
     z-index: 10;
     display: flex;
     flex-wrap: wrap;
