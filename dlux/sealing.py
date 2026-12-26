@@ -39,8 +39,9 @@ SIGNIN = "signin"
 TASKS = "tasks"
 PURPOSES = (TOTP, EMAIL, WEATHER, SIGNIN, TASKS)
 
-#: Names read before ``DLUX_KEY`` existed, for two-factor secrets and the mail password.
-DEPRECATED_ENV_KEYS = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
+#: Names of keys for two-factor secrets and the mail password that nothing locks or opens with any more.
+#: A value one of them still opens is locked again with the current key (:func:`leave_removed_names`).
+REMOVED_KEY_NAMES = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
 
 MAIL_PASSWORD = "mail password"
 
@@ -81,11 +82,7 @@ def _earlier_seeds(purpose, secret_key=None):
         return ["dlux-signin:" + secret]
     if purpose == TASKS:
         return ["dlux-taskrunner:" + secret]
-    name = {TOTP: "DLUX_TOTP_SECRET_KEY", EMAIL: "DLUX_EMAIL_SECRET_KEY"}[purpose]
-    if secret_key is not None:
-        return [secret]
-    seeds = [os.getenv(name), os.getenv("DLUX_SECRET_KEY"), getattr(settings, name, ""), secret]
-    return [str(seed) for seed in seeds if seed] or [f"dlux-{purpose}-secret-dev-key"]
+    return [secret or f"dlux-{purpose}-secret-dev-key"]
 
 
 def _fernet(digest):
@@ -250,6 +247,30 @@ def inventory(old_keys=()):
 
     _walk(visit)
     return found
+
+
+def removed_key_names():
+    """Which of the removed names this deployment still sets."""
+    return [name for name in REMOVED_KEY_NAMES if os.getenv(name) or getattr(settings, name, "")]
+
+
+def leave_removed_names():
+    """Lock what only a key under a removed name opens with the current key; the labels of what was moved.
+
+    Runs after every ``migrate``, so the first start of a release without these names loses
+    nothing. The release before still opens the result: it reads the current key as well.
+    """
+    names = removed_key_names()
+    if not names:
+        return []
+    keys = {str(value) for name in names for value in (os.getenv(name), getattr(settings, name, "")) if value}
+    without, given = inventory()["unreadable"], inventory(old_keys=keys)["unreadable"]
+    if len(given) == len(without):
+        return []
+    adopt_secrets(old_keys=keys, keep_mail_test=True)
+    for label in given:
+        without.remove(label)
+    return sorted(without)
 
 
 def _set_recorded_key(value):

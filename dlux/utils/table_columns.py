@@ -20,7 +20,7 @@ def baseline_table_columns():
 def configurable_table_columns(table):
     from ..system.constants import record_visibility_column_names
 
-    protected = set(record_visibility_column_names()) | {'scope', 'dlux_row_actions'}
+    protected = set(record_visibility_column_names()) - set(getattr(table, 'dlux_own_columns', ())) | {'scope', 'dlux_row_actions'}
     return [column for column in table.columns.itervisible() if column.name not in protected]
 
 
@@ -61,6 +61,9 @@ def apply_table_column_overlay(table, config):
         table.columns.hide(name)
     ordered = [name for name in overlay.get('order', ()) if name in names]
     if ordered:
+        # An order saved before such a column could be moved leaves it where it is.
+        kept = set(getattr(table, 'dlux_own_columns', ())) - set(ordered)
+        names = [name for name in names if name not in kept]
         ordered.extend(name for name in names if name not in ordered)
         replacements = iter(ordered)
         table.sequence = [next(replacements) if name in names else name for name in table.sequence]

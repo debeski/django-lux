@@ -356,9 +356,9 @@ def tick_ops_run(service):
             return run
         minimum = ops.OPERATIONS[run.operation]["min_composer"]
         run.finish(Ops.STATUS_FAILED, error=(
-            f"Composer did not answer within {ops.timeout_for(run.operation)}s. This "
-            f"operation needs Composer {minimum} or later running as a service in "
-            "this deployment."
+            f"Composer did not answer within {ops.timeout_for(run.operation)}s. On a busy server "
+            "the work may still be going on: wait a little and check again. If it never answers, "
+            f"this deployment needs Composer {minimum} or later running as a service."
         ))
         run.save(update_fields=["status", "is_active", "completed_at", "error"])
         return run

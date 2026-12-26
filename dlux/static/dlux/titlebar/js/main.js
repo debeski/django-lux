@@ -60,11 +60,26 @@
         frame = window.requestAnimationFrame(syncAll);
     }
 
+    // On a phone the browser's own bar continues the titlebar, in its colour or the
+    // first one of its gradient.
+    function syncBarColour() {
+        const meta = document.querySelector('meta[data-dlux-bar-colour]');
+        const titlebar = document.querySelector('.titlebar');
+        if (!meta || !titlebar) return;
+        const style = window.getComputedStyle(titlebar);
+        const colours = [style.backgroundColor, ...(style.backgroundImage.match(/rgba?\([^)]+\)/g) || [])];
+        // One that lets the page shine through is not what is seen.
+        const solid = colours.find((colour) => !/^rgba\(.*,\s*0?\.\d+\)$|^rgba\(.*,\s*0\)$|^transparent$/.test(colour));
+        meta.content = solid || window.getComputedStyle(document.body).backgroundColor;
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', syncAll);
+        document.addEventListener('DOMContentLoaded', () => { syncAll(); syncBarColour(); });
     } else {
         syncAll();
+        syncBarColour();
     }
+    window.addEventListener('dlux:theme-changed', () => window.requestAnimationFrame(syncBarColour));
     window.addEventListener('resize', schedule);
     window.addEventListener('load', schedule);
     // The name or the logo may have changed with an in-place refresh.

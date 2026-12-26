@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -19,7 +20,7 @@ from dlux.updater.service import reconcile_secrets_key
 
 KEY = "deployment-key-" + "k" * 40
 OTHER = "another-deployment-key-" + "o" * 40
-CLEAN = {name: "" for name in (sealing.ENV_KEY, *sealing.DEPRECATED_ENV_KEYS)}
+CLEAN = {name: "" for name in (sealing.ENV_KEY, *sealing.REMOVED_KEY_NAMES)}
 
 
 def environment(**values):
@@ -77,13 +78,11 @@ class LockTests(KeyCase):
         with self.assertRaises(sealing.Unreadable):
             sealing.unseal(sealing.TOTP, token)
 
-    def test_the_names_before_dlux_key_still_open_and_lock(self):
+    def test_the_removed_names_neither_lock_nor_open(self):
         with environment(DLUX_SECRET_KEY="shared", DLUX_TOTP_SECRET_KEY="totp-own"):
-            totp, mail = sealing.seal(sealing.TOTP, "a"), sealing.seal(sealing.EMAIL, "b")
-        with environment(DLUX_SECRET_KEY="shared", DLUX_TOTP_SECRET_KEY="totp-own", DLUX_KEY=KEY):
-            self.assertEqual((sealing.unseal(sealing.TOTP, totp), sealing.unseal(sealing.EMAIL, mail)), ("a", "b"))
-        with environment(), self.assertRaises(sealing.Unreadable):
-            sealing.unseal(sealing.TOTP, totp)
+            self.assertEqual(sealing.unseal(sealing.TOTP, earlier(sealing.TOTP, "a", settings.SECRET_KEY)), "a")
+            with self.assertRaises(sealing.Unreadable):
+                sealing.unseal(sealing.TOTP, earlier(sealing.TOTP, "a", "totp-own"))
 
     def test_a_typed_key_opens_another_deployments_secrets(self):
         token = earlier(sealing.WEATHER, "value", secret_key="their-secret-key")
@@ -403,6 +402,88 @@ class BackupTests(KeyCase):
         self.assertIn("1 server-key backup(s) still open only with DJANGO_SECRET_KEY", output)
         self.assertIn("Server-key backups: 1 with DLUX_KEY, 1 with DJANGO_SECRET_KEY", self.run_command())
         self.assertIn("1 server-key backup(s) made since the re-lock", self.run_command("revert"))
+
+
+class RemovedNameTests(KeyCase):
+    """The first start without the old names locks what they opened with the current key."""
+    OLD = {"DLUX_SECRET_KEY": "shared-old", "DLUX_TOTP_SECRET_KEY": "totp-old"}
+
+    def setUp(self):
+        super().setUp()
+        from dlux.utils import set_profile_totp_state
+
+        self.user = get_user_model().objects.create_user("ali", password="x")
+        set_profile_totp_state(self.user.profile, raw_secret="TOTPSECRET", enabled=True)
+        self.store(earlier(sealing.TOTP, "TOTPSECRET", "totp-old"), earlier(sealing.EMAIL, "mail-pw", "shared-old"))
+
+    def store(self, totp, mail):
+        type(self.user.profile).objects.filter(user=self.user).update(totp_secret=f"fernet${totp}")
+        row = SystemSettings.load()
+        row.email_config = {**(row.email_config or {}), "encrypted_password": mail}
+        row.save()
+
+    def stored(self):
+        self.user.profile.refresh_from_db()
+        return (self.user.profile.totp_secret.partition("$")[2],
+                SystemSettings.objects.get(pk=1).email_config["encrypted_password"])
+
+    def migrate(self, **env):
+        out = io.StringIO()
+        with environment(DLUX_KEY=KEY, **env):
+            call_command("migrate", "dlux", verbosity=1, stdout=out)
+        return out.getvalue()
+
+    def opened(self):
+        totp, mail = self.stored()
+        return sealing.unseal(sealing.TOTP, totp), sealing.unseal(sealing.EMAIL, mail)
+
+    def test_migrate_locks_them_with_the_current_key(self):
+        with self.assertRaises(sealing.Unreadable):
+            self.opened()
+        said = self.migrate(**self.OLD)
+        self.assertIn("Locked 2 stored secret(s)", said)
+        self.assertNotIn("totp-old", said)
+        # Without any of the names, and on the release before, which reads SECRET_KEY last.
+        self.assertEqual(self.opened(), ("TOTPSECRET", "mail-pw"))
+        totp, _mail = self.stored()
+        self.assertEqual(sealing._earlier_locks(sealing.TOTP, settings.SECRET_KEY)[0].decrypt(totp.encode()), b"TOTPSECRET")
+
+    def test_after_a_relock_they_go_to_the_deployment_key(self):
+        sealing._set_recorded_key(sealing.fingerprint(KEY))
+        self.migrate(**self.OLD)
+        totp, mail = self.stored()
+        self.assertTrue(sealing.opens_with_deployment_key(sealing.TOTP, totp))
+        self.assertTrue(sealing.opens_with_deployment_key(sealing.EMAIL, mail))
+
+    def test_a_name_in_the_settings_counts(self):
+        with override_settings(DLUX_TOTP_SECRET_KEY="totp-old"):
+            self.migrate(DLUX_SECRET_KEY="shared-old")
+        self.assertEqual(self.opened(), ("TOTPSECRET", "mail-pw"))
+
+    def test_nothing_is_written_when_nothing_needs_them(self):
+        for lock in (lambda purpose, text: earlier(purpose, text, settings.SECRET_KEY),
+                     lambda purpose, text: sealing._new_lock(purpose, KEY).encrypt(text.encode()).decode(),
+                     lambda purpose, text: earlier(purpose, text, "lost")):
+            self.store(lock(sealing.TOTP, "TOTPSECRET"), lock(sealing.EMAIL, "mail-pw"))
+            before = self.stored()
+            self.assertNotIn("Locked", self.migrate(**self.OLD))
+            self.assertEqual(self.stored(), before)
+
+    def test_what_nobody_opens_does_not_keep_the_rest(self):
+        self.store(earlier(sealing.TOTP, "TOTPSECRET", "totp-old"), earlier(sealing.EMAIL, "b", "lost"))
+        self.migrate(**self.OLD)
+        totp, mail = self.stored()
+        self.assertEqual(sealing.unseal(sealing.TOTP, totp), "TOTPSECRET")
+        with self.assertRaises(sealing.Unreadable):
+            sealing.unseal(sealing.EMAIL, mail)
+
+    def test_nothing_is_read_while_no_old_name_is_set(self):
+        with mock.patch("dlux.sealing.inventory", side_effect=AssertionError("read")):
+            self.migrate()
+
+    def test_typing_the_old_key_still_brings_them_back(self):
+        with environment(DLUX_KEY=KEY):
+            self.assertEqual(sealing.unseal(sealing.TOTP, earlier(sealing.TOTP, "a", "totp-old"), old_keys=("totp-old",)), "a")
 
 
 class DoctorTests(KeyCase):

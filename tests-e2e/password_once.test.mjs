@@ -281,8 +281,10 @@ test('the OCR switch saves without the question, and with it when the server ask
   await flip();
   assert.equal(await page.isVisible(FIELD), false);
   assert.match(await page.innerText(WINDOW), /starts or stops the ocr service/);
+  // The page is shown anew after the save, with a load as the menu changes.
+  const shownAnew = page.waitForEvent('load');
   assert.equal((await posted('/sys/modals/', () => page.click(CONFIRM))).status, 200);
-  await page.waitForFunction(() => !document.querySelector('#universalDynamicModal').classList.contains('show'));
+  await shownAnew;
 
   await flip();
   await earlier();

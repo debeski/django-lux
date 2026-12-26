@@ -30,17 +30,8 @@
         inset 0 -1px 0 rgba(15, 23, 42, 0.04);
     --sidebar-root-active-bg: rgba(var(--primal-rgb, 35, 99, 195), 0.14);
     --sidebar-active-color: var(--dlux-accent-text, var(--primal, #2363c3));
-    --sidebar-active-underline: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(var(--primal-rgb, 35, 99, 195), 0.08) 10%,
-        rgba(var(--primal-rgb, 35, 99, 195), 0.92) 50%,
-        rgba(var(--primal-rgb, 35, 99, 195), 0.08) 90%,
-        transparent 100%
-    );
     --sidebar-folder-indicator-bg: rgba(255, 255, 255, 0.42);
     --sidebar-folder-indicator-border: rgba(var(--primal-rgb, 35, 99, 195), 0.16);
-    --sidebar-guide-color: rgba(var(--primal-rgb, 35, 99, 195), 0.12);
     --sidebar-accent-rail-width: 3px;
     --sidebar-row-divider-width: 1px;
     --sidebar-toolbar-slot-size: 36px;
@@ -244,6 +235,23 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
         height: calc(100dvh - var(--header-height, 60px));
         z-index: 1000;
         --sidebar-item-px: 12px;
+    }
+
+    .sidebar:not(.collapsed) {
+        width: calc(250px + var(--dlux-safe-start, 0px));
+        padding-inline-start: var(--dlux-safe-start, 0px);
+        padding-block-end: var(--dlux-safe-bottom, 0px);
+        overscroll-behavior: contain;
+    }
+
+    .sidebar:not(.collapsed) .sidebar-toolbar {
+        padding-inline-start: calc(10px + var(--dlux-safe-start, 0px));
+        padding-bottom: calc(11px + var(--dlux-safe-bottom, 0px));
+    }
+
+    .sidebar:not(.collapsed) .sidebar-toolbar::before {
+        inset-inline-start: calc(8px + var(--dlux-safe-start, 0px));
+        bottom: calc(5px + var(--dlux-safe-bottom, 0px));
     }
 
     .sidebar.collapsed {
@@ -804,10 +812,6 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
-
-/* Direction-aware hover shift variable */
-[dir="rtl"] .sidebar { --hover-shift: -1; }
-[dir="ltr"] .sidebar { --hover-shift: 1; }
 
 /* Sidebar Accordion URL Button */
 .sidebar .accordion-header.has-url-btn .accordion-button {

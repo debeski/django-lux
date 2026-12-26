@@ -3,7 +3,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { startServer, loggedInPage, chromium, BASE, shownAgain } from './server.mjs';
 
 let server;
 let browser;
@@ -27,8 +27,10 @@ test('unchanged settings save from every Options category with a display-name se
     assert.equal(categories.length, 19);
 
     for (const category of categories) {
+      // The window keeps the last form until the next one is there.
+      await page.evaluate(() => document.querySelectorAll('#universalDynamicModal form').forEach((form) => form.classList.add('e2e-last')));
       await page.click(`.dlux-system-settings-tile[data-dlux-settings-step="${category}"]`);
-      const sender = page.locator('#universalDynamicModal [name="email_config_default_from_email"]');
+      const sender = page.locator('#universalDynamicModal form:not(.e2e-last) [name="email_config_default_from_email"]');
       await sender.waitFor({ state: 'attached' });
       assert.equal(await sender.inputValue(), 'Debeski <info@debeski.ly>');
       assert.equal(await sender.getAttribute('type'), 'text');
@@ -43,10 +45,10 @@ test('unchanged settings save from every Options category with a display-name se
       const saveResponse = page.waitForResponse((response) =>
         response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/modals/manager/')
       );
-      await page.locator('#universalDynamicModal .dlux-btn-submit').click();
-      const response = await saveResponse;
-      assert.equal(response.status(), 200, `category ${category}`);
-      await page.waitForSelector('#universalDynamicModal:not(.show)', { state: 'hidden' });
+      await shownAgain(page, async () => {
+        await page.locator('#universalDynamicModal .dlux-btn-submit').click();
+        assert.equal((await saveResponse).status(), 200, `category ${category}`);
+      });
     }
 
     assert.deepEqual(errors, []);

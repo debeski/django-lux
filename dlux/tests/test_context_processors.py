@@ -290,9 +290,28 @@ class ContextProcessorsTests(TestCase):
         templated, _, tail = rest.partition('</template>')
         theme_link = r'<link rel="stylesheet" href="/static/dlux/themes/css/(\w+)\.css\?v=[^"]+"'
 
-        self.assertEqual(sorted(re.findall(theme_link, page + tail)), ['retro'])
+        # The rules the large themes share come first, so Retro's own win a tie.
+        self.assertEqual(re.findall(theme_link, page + tail), ['components', 'retro'])
         self.assertIn('data-dlux-theme-css="retro"', page)
         self.assertEqual(sorted(re.findall(theme_link, templated)), ['dark', 'neon', 'retro'])
+        self.assertEqual(templated.count(' data-dlux-theme-components>'), 3)
+        self.assertRegex(templated, r'<link data-dlux-theme-shared href="/static/dlux/themes/css/components\.css\?v=[^"]+">')
+
+    def test_a_light_theme_does_not_link_the_shared_component_sheet(self):
+        from dlux.models import SystemSettings
+
+        settings_obj = SystemSettings.load()
+        settings_obj.default_theme = 'light'
+        settings_obj.allowed_themes = ['light', 'gold', 'dark']
+        settings_obj.save()
+
+        html = self.client.get('/accounts/login/').content.decode()
+        page, _, rest = html.partition('<template id="dlux-theme-stylesheets">')
+        templated, _, tail = rest.partition('</template>')
+
+        self.assertNotIn('themes/css/components.css', page + tail)
+        # Only Dark asks for it, for the switch to Dark.
+        self.assertEqual(templated.count(' data-dlux-theme-components>'), 1)
 
     def test_dlux_context_falls_back_from_disallowed_theme_and_locked_sidebar(self):
         from dlux.models import SystemSettings

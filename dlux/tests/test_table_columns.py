@@ -195,6 +195,23 @@ class TableColumnOverlayTests(_TableColumnTestSupport, TestCase):
         self.assertNotIn('created_at', table.columns.names())
         self.assertNotIn('deleted_at', table.columns.names())
 
+    def test_the_person_of_the_activity_log_is_a_column_like_any_other(self):
+        from dlux.tables import UserActivityLogTable
+        log = UserActivityLogTable.Meta.model._meta.label_lower
+
+        def shown(overlay):
+            instance = SystemSettings.load()
+            instance.tables_config = {**instance.tables_config, 'show_audit_fields': False, 'columns': {log: overlay}}
+            instance.save()
+            clear_system_config_cache()
+            return self.names(UserActivityLogTable([]))
+
+        self.assertEqual(shown({})[:3], ['timestamp', 'created_by', 'full_name'])
+        self.assertNotIn('created_by', shown({'hidden': ['created_by']}))
+        self.assertEqual(shown({'order': ['action', 'created_by', 'timestamp']})[:3], ['action', 'created_by', 'timestamp'])
+        # Saved while the column could not be moved: it stays in its place.
+        self.assertEqual(shown({'order': ['action', 'timestamp', 'full_name']})[:4], ['action', 'created_by', 'timestamp', 'full_name'])
+
     def test_discovery_context_restores_after_failure(self):
         self.configure({'hidden': ['email']})
         with self.assertRaises(ValueError), baseline_table_columns():
@@ -256,6 +273,8 @@ class TableColumnDiscoveryTests(_TableColumnTestSupport, TestCase):
         ])
         self.assertEqual(len(catalog), 2)
         self.assertTrue(all(entry['is_system'] for entry in catalog))
+        offered = {entry['key']: [column['name'] for column in entry['columns']] for entry in catalog}
+        self.assertIn('created_by', offered[UserActivityLogTable.Meta.model._meta.label_lower])
 
     def test_generated_project_manager_remains_a_project_table(self):
         from dlux.tests.document_files_app.models import Paper

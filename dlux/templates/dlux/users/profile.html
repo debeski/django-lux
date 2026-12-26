@@ -524,12 +524,9 @@
                 </div>
             </div>
         </div>
-    </div>
-</div>
+{% endblock %}
 
-<!-- Change Password Modal -->
-<!-- ... existing modal ... -->
-
+{% block page_modals %}
 <!-- Backup Codes Modal -->
 <div class="modal fade" id="backupCodesModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -564,7 +561,7 @@
     </div>
 </div>
 
-<!-- 2FA Setup Modal (Moved to root level) -->
+<!-- 2FA Setup Modal -->
 <div class="modal fade" id="otpSetupModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content glass-card border-0">
@@ -696,6 +693,6 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{% dlux_static 'dlux/users/js/profile_2fa.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% dlux_static 'dlux/users/js/profile_2fa.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}

@@ -35,6 +35,21 @@
     --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 85%, var(--title));
     --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 80%, var(--title));
     --dlux-warning-text: #8a5a00;
+    /* The roles a component takes its look from (docs/project-configuration.md, "Component
+       roles"). These are the light values; each large theme brings its own. */
+    --dlux-ink-muted: color-mix(in srgb, var(--title) 80%, transparent);
+    --dlux-ink-mark: var(--dlux-accent-text);
+    --dlux-ink-hover: var(--dlux-accent-text_dark);
+    --dlux-line: rgba(var(--primal-rgb), 0.18);
+    --dlux-line-soft: rgba(var(--primal-rgb), 0.1);
+    --dlux-line-hover: rgba(var(--primal-rgb), 0.32);
+    --dlux-line-focus: rgba(var(--primal-rgb), 0.55);
+    --dlux-panel-bg: rgba(255, 255, 255, 0.98);
+    --dlux-strip-bg: rgba(var(--primal-rgb), 0.04);
+    --dlux-recess-bg: var(--hbody);
+    --dlux-hover-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-fill-accent: linear-gradient(180deg, var(--primal) 0%, var(--dlux-btn-primary-end, var(--primal_dark)) 100%);
+    --dlux-float-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
     /* Glass Input Variables */
     --glass-input-bg: rgba(255, 255, 255, 0.6);
     --glass-input-focus-bg: rgba(255, 255, 255, 0.6); /* No opacity change on focus */
@@ -567,12 +582,103 @@ form label {
     --bs-btn-active-border-color: transparent;
 }
 
+/* The parts of a screen that its rounded corners, its notch or the bar of the home
+   gesture take. All zero in a window, so a bar on an edge simply adds them. */
+:root {
+    --dlux-safe-left: env(safe-area-inset-left, 0px);
+    --dlux-safe-right: env(safe-area-inset-right, 0px);
+    --dlux-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --dlux-safe-start: var(--dlux-safe-left);
+    --dlux-safe-end: var(--dlux-safe-right);
+    /* What the titlebar covers of the part that scrolls: a bar that sticks to the top
+       of a page adds it to its own `top`. */
+    --dlux-scroll-top: 0px;
+}
+
+:root[dir="rtl"] {
+    --dlux-safe-start: var(--dlux-safe-right);
+    --dlux-safe-end: var(--dlux-safe-left);
+}
+
+body {
+    padding-left: var(--dlux-safe-left);
+    padding-right: var(--dlux-safe-right);
+}
+
+.modal {
+    padding: 0 var(--dlux-safe-right) var(--dlux-safe-bottom) var(--dlux-safe-left);
+}
+
+/* Bootstrap makes these as wide as the screen, which is more than that padding leaves. */
+.modal-fullscreen { width: 100%; }
+
+@media (max-width: 575.98px) {
+    .modal-fullscreen-sm-down { width: 100%; }
+}
+
+@media (max-width: 767.98px) {
+    .modal-fullscreen-md-down { width: 100%; }
+}
+
+@media (max-width: 991.98px) {
+    .modal-fullscreen-lg-down { width: 100%; }
+}
+
+@media (max-width: 1199.98px) {
+    .modal-fullscreen-xl-down { width: 100%; }
+}
+
+@media (max-width: 1399.98px) {
+    .modal-fullscreen-xxl-down { width: 100%; }
+}
+
 #mainContent {
     height: calc(100vh - var(--header-height, 60px));
     height: calc(100dvh - var(--header-height, 60px));
     max-height: calc(100vh - var(--header-height, 60px));
     max-height: calc(100dvh - var(--header-height, 60px));
     overflow-y: auto;
+}
+
+/* On a phone the page itself scrolls, so the browser's bars can move out of the way.
+   `DLUX_PHONE_PAGE_SCROLL = False` leaves the attribute out. */
+@media (max-width: 991.98px) {
+    :root[data-dlux-page-scroll] {
+        --dlux-scroll-top: var(--header-height, 60px);
+        --dlux-page-height: 100dvh;
+        scroll-padding-top: var(--dlux-scroll-top);
+        /* Bootstrap turns every jump of the page into a slide. */
+        scroll-behavior: auto;
+    }
+
+    :root[data-dlux-page-scroll]:has(.titlebar[data-titlebar-height="dense"]) {
+        --dlux-scroll-top: calc(var(--header-height, 60px) - 8px);
+    }
+
+    :root[data-dlux-page-scroll]:has(.titlebar[data-titlebar-height="roomy"]) {
+        --dlux-scroll-top: calc(var(--header-height, 60px) + 8px);
+    }
+
+    :root[data-dlux-page-scroll]:not(:has(.titlebar)) {
+        --dlux-scroll-top: 0px;
+    }
+
+    :root[data-dlux-page-scroll].accessibility-large-text {
+        --dlux-page-height: 66.666dvh;
+    }
+
+    :root[data-dlux-page-scroll] .dlux-page-shell {
+        overflow: visible !important;
+    }
+
+    :root[data-dlux-page-scroll] #mainContent {
+        min-width: 0;
+        height: auto;
+        min-height: calc(var(--dlux-page-height) - var(--dlux-scroll-top) - var(--dlux-safe-bottom));
+        max-height: none;
+        margin-bottom: var(--dlux-safe-bottom);
+        overflow: visible;
+    }
 }
 
 #globalFormCard > .card-header {
@@ -611,7 +717,7 @@ form label {
 }
 
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .page-title {
         display: block;
     }

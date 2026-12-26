@@ -218,10 +218,14 @@
         const deployLogUrl = root.dataset.deployLogUrl || '/_update/log.txt';
         const DEPLOY_PCT = { preparing: 8, starting: 12, pulling: 38, recreating: 62, migrating: 84, restarting: 72, ready: 100, failed: 100 };
         const DEPLOY_LABEL = {
-            preparing: 'Preparing…', starting: 'Starting…', pulling: 'Pulling the new image…',
-            recreating: 'Recreating containers…', migrating: 'Applying migrations…',
-            restarting: 'Restarting…', ready: 'Finishing…', failed: 'Update failed',
+            preparing: 'Preparing the update', starting: 'Starting', pulling: 'Downloading the new image',
+            recreating: 'Starting the new version', migrating: 'Updating the database',
+            restarting: 'Restarting the site', ready: 'Finishing', failed: 'Update operation failed',
         };
+        // The page names the steps in its language: data-image-stage-<step>.
+        Object.keys(DEPLOY_LABEL).forEach((step) => {
+            DEPLOY_LABEL[step] = root.getAttribute(`data-image-stage-${step}`) || DEPLOY_LABEL[step];
+        });
         const DEPLOY_INPROG = { preparing: 1, starting: 1, pulling: 1, recreating: 1, migrating: 1, restarting: 1 };
         let imgStarted = 0;
         let imgSawProgress = false;

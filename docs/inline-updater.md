@@ -654,10 +654,12 @@ deployment up to date with a release it is not running, and offer no update.
 
 An application image may need stack files newer than the deployment has: an image
 baking DjangoLux 1.16 needs stack schema 5 (the `worker` service), and its updater
-runs only there. What an image needs is the higher of its
+runs only there. What an image needs is the stack floor of the DjangoLux release
+it bakes (`dlux.contracts.stack.STACK_SCHEMA_FLOORS`: DjangoLux 1.16 needs 5). Its
 `org.dlux.stack-schema` label (which Composer 1.12.1 or later publishes as the
-availability entry's `stack_schema`) and the stack floor of the DjangoLux release
-it bakes (`dlux.contracts.stack.STACK_SCHEMA_FLOORS`: DjangoLux 1.16 needs 5). What the
+availability entry's `stack_schema`) names the schema its project files were written
+for, which may be newer than the release needs, so it counts only for an image that does
+not name its DjangoLux. What the
 stack has is the `DLUX_STACK_SCHEMA` stamp in the app container's environment.
 
 When the image needs more, the card lists it without the update button and says
@@ -667,7 +669,9 @@ When the image needs more, the card lists it without the update button and says
 `required` and `deployed`), and `queue_image_update()` refuses with the same
 sentence. An unstamped stack is not gated, as the doctor's `stack.schema` reads it.
 Composer 1.12.1 or later refuses the same deploy in its version gate, for cards
-that predate this one, unless the deploy is run with `--force`.
+that predate this one, unless the deploy is run with `--force`. Composer 1.13.0 or later
+asks the DjangoLux inside the image, so it also knows the needs of a release that is
+newer than the one drawing the card.
 
 ### When the image is below the release floor
 

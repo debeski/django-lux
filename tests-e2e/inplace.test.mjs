@@ -119,6 +119,28 @@ test('the last link clicked wins over a slow page', () => onPage('a', async (pag
   assert.equal(await kept(page), true);
 }));
 
+test('a page the browser loads meanwhile wins over one that needs a full load', () => onPage('a', async (page) => {
+  await page.route('**/inplace/inline/', async (route) => {
+    await new Promise((done) => { setTimeout(done, 500); });
+    await route.continue().catch(() => {});
+  });
+  await page.route('**/inplace/b/', async (route) => {
+    await new Promise((done) => { setTimeout(done, 1500); });
+    await route.continue();
+  });
+  await page.click('[data-e2e-link="inline"]');
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-dlux-inplace-busy'));
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = '/inplace/b/';
+    document.body.append(link); // Beside the page and the menus, so the browser follows it.
+    link.click();
+  });
+  await page.waitForTimeout(3000);
+  assert.equal(new URL(page.url()).pathname, '/inplace/b/');
+  assert.equal(await kept(page), false);
+}));
+
 test('whatever is not certain is a full load of the same address', async (t) => {
   const cases = {
     plain: '/inplace/plain/', // a page without the mark

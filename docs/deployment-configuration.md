@@ -150,7 +150,8 @@ row afterwards (`cache.delete("SystemSettings")`).
 | `DLUX_DB_FAIL_FAST` | Django setting, read by `dlux_settings()` | boolean, `True` | Gives every PostgreSQL connection in `DATABASES` a `connect_timeout` and TCP keepalives (`keepalives_idle` 10, `keepalives_interval` 5, `keepalives_count` 3) in `OPTIONS`, keeping any value the settings file sets, and puts `dlux.db_outage.DatabaseOutageMiddleware` just outside the session middleware. `False` keeps `DATABASES` and `MIDDLEWARE` as written. |
 | `DLUX_DB_CONNECT_TIMEOUT` | Django setting, read by `dlux_settings()` | seconds, `5` | The `connect_timeout` given to a PostgreSQL connection that sets none. |
 | `DLUX_DB_LOCK_TIMEOUT` | Django setting, read at connect time | seconds, `10` | How long a web request waits for a lock another PostgreSQL session holds (`lock_timeout`). After a request has waited that long in vain, the ones that connect in the same process within that time wait 1 second, so a busy page on a locked table does not hold every thread. `0` waits as long as the lock lasts. A `lock_timeout` in the connection's own `OPTIONS["options"]` is kept. The task worker, migrations and a restore are not limited. |
-| `DLUX_INPLACE_NAVIGATION` | Django setting | boolean, `False` | A private trial of DjangoLux's own pages switching without a page load ([In-place navigation](developer-guide.md#in-place-navigation-internal)). Leave it off. |
+| `DLUX_INPLACE_NAVIGATION` | Django setting | `None`, `True` or `False`; `None` | Whether DjangoLux's own pages, and those a project marks, switch without a page load. `None`: yes, unless the project adds scripts to every page. `True`: also then, `False`: never ([In-place navigation](developer-guide.md#in-place-navigation)). |
+| `DLUX_PHONE_PAGE_SCROLL` | Django setting | boolean, `True` | Whether the page itself scrolls below 992px, so a phone's browser can put its own bars away. `False` keeps the box between the titlebar and the end of the screen ([Scroll boundaries](developer-guide.md#authenticated-page-scroll-boundaries)). |
 | `DLUX_DB_BREAKER_SECONDS` | Django setting, read at connect time | seconds, `5` | After a connection attempt fails in a web process, further attempts in that process fail at once for this long (`dlux.db_outage.DatabaseUnavailable`). Outside a request, after a read of System Settings, Scope Settings or the managed fonts fails because the database is down, further System Settings and Scope Settings reads skip the database for this long. `0` turns both off. |
 
 Generated stacks open a database connection per request, so the connect timeout
@@ -223,9 +224,6 @@ requires a process restart.
 | Setting | Source | Type / default | Purpose |
 |---|---|---|---|
 | `DLUX_KEY` | Environment, then Django setting | secret string, at least 32 random characters | Locks every secret DjangoLux stores and the server-key backups (see [The deployment key](#the-deployment-key)). New projects get one; `./start.sh check --fix` creates one for an existing stack. |
-| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks stored TOTP secrets until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks the stored SMTP password until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_SECRET_KEY` | Environment only | secret string | Deprecated: use `DLUX_KEY`. Shared fallback of the two names above. |
 | `DLUX_SMTP_RELAY_HOST` | Django setting | string, `smtp-relay` | Internal SMTP relay host used by DjangoLux when relay transport is selected. |
 | `DLUX_SMTP_RELAY_PORT` | Django setting | integer, `1025` | Internal SMTP relay port used by DjangoLux when relay transport is selected. |
 
@@ -348,8 +346,7 @@ server-key backups cannot be opened, and a new key does not open them.
 
 A new project has its key from the start, but its secrets move to it only when an
 operator says so, because DjangoLux before 1.19 cannot open anything locked with it.
-Until then everything keeps the earlier key (`SECRET_KEY`, or a deprecated name
-above), and a rollback loses nothing:
+Until then everything keeps the earlier key (`SECRET_KEY`), and a rollback loses nothing:
 
 ```bash
 ./start.sh run -m web dlux_key          # which key locks what; changes nothing
@@ -376,6 +373,10 @@ above), and a rollback loses nothing:
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
+- `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` lock and open nothing.
+  While one is still set, `migrate` opens the secrets that need it and locks them with the
+  current key. Leave the name in place until the doctor says that nothing reads it; a name
+  removed before that takes its secrets along, unless `dlux_key adopt --old-key` gets the old key.
 - The doctor (`security.dlux_key`) reports a missing, changed or short key, and stored
   secrets no key here opens.
 

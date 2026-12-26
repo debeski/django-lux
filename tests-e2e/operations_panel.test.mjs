@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const STATIC = path.join(ROOT, 'dlux', 'static');
 const PY = path.join(ROOT, '.venv', 'bin', 'python');
-const PORT = 8743;
+const PORT = 8743 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const PANELS = JSON.parse(execFileSync(PY, ['-c', `
@@ -182,6 +182,24 @@ describe('deployment check in the panel', () => {
     assert.equal(await page.locator('[data-dlux-ops-panel-summary]').textContent(), 'No problems found');
     assert.equal(await page.locator('[data-dlux-ops-panel-norepair]').isVisible(), false, 'nothing to repair, nothing to say');
     assert.equal(await page.locator('[data-dlux-ops-panel-apply]').isVisible(), false);
+  });
+
+  test('after a repair the count is what it left', async () => {
+    const summary = () => page.textContent('[data-dlux-ops-panel-summary]');
+    const run = (levels) => ({
+      token: 'a1', operation: 'check-fix-apply', status: 'completed', active: false, error: '', repairs: [],
+      findings: levels.map((level, index) => ({ name: `f${index}`, level, message: 'text' })),
+      summary: {
+        total: levels.length, ok: levels.filter((l) => l === 'ok').length,
+        warn: levels.filter((l) => l === 'warn').length, fail: levels.filter((l) => l === 'fail').length,
+      },
+    });
+    await load({ check: run(['ok', 'fail', 'warn', 'warn']) });
+    assert.equal(await summary(), 'Repairs applied. Still open: 1 problem(s), 2 warning(s)');
+    await load({ check: run(['ok']) });
+    assert.equal(await summary(), 'Repairs applied. No problems found');
+    await load({ check: run(['fail']) }, 'ar');
+    assert.equal(await summary(), 'طُبِّقت الإصلاحات. بقي: 1 مشكلة، 0 تحذير');
   });
 
   test('the preview lists every entry, the services an apply recreates or removes included', async () => {

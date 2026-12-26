@@ -52,6 +52,7 @@ export async function startServer({
   captcha = false,
   storedSecrets = false,
   sidebarFolder = false,
+  manyLogs = 0,
   publicTitlebar = false,
   relayPort = 0,
   environment = {},
@@ -68,6 +69,7 @@ export async function startServer({
   if (captcha) args.push('--captcha');
   if (storedSecrets) args.push('--stored-secrets');
   if (sidebarFolder) args.push('--sidebar-folder');
+  if (manyLogs) args.push(`--many-logs=${manyLogs}`);
   if (publicTitlebar) args.push('--public-titlebar');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
@@ -220,3 +222,14 @@ export const chromium = {
     return browser;
   },
 };
+
+/** Do `action`, then wait until the page is shown again: by a load, or in place. */
+export async function shownAgain(page, action) {
+  await page.evaluate(() => {
+    Array.from(document.getElementById('mainContent').children).forEach((child) => child.setAttribute('data-e2e-before', ''));
+  });
+  await action();
+  await page.waitForFunction(() => document.readyState === 'complete' && document.querySelector('#mainContent > *')
+    && !document.querySelector('[data-e2e-before]') && !document.documentElement.hasAttribute('data-dlux-inplace-busy')
+    && !document.querySelector('.modal.show, .modal-backdrop'), null, { timeout: 30000 });
+}

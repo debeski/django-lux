@@ -15,10 +15,13 @@ for every visitor and passes `script-src 'self'; style-src 'self'`. Pages that
 need the sidebar, the DjangoLux runtime or the dynamic modal extend
 `dlux/base.html` instead.
 
-Blocks: title, meta, extra_css, header, nav, content, footer, scripts.
+Blocks: lean_page, title, meta, extra_css, home_screen, header, nav, content, footer, scripts.
+`lean_page` with any text in it leaves out Bootstrap and its icons, for pages that bring
+their own styles; the header, the public modal and the footer look the same.
 `nav` takes links and buttons for the default header; while it is empty the header
 has no navigation, no menu button and no script.
 {% endcomment %}
+{% dlux_capture dlux_lean_page %}{% block lean_page %}{% endblock %}{% enddlux_capture %}
 <html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}"{% if dlux_public.theme %} class="theme-{{ dlux_public.theme.slug }}"{% endif %}>
 <head>
     <meta charset="UTF-8">
@@ -26,17 +29,23 @@ has no navigation, no menu button and no script.
     <title>{% block title %}{{ dlux_public.title }}{% endblock %}</title>
     {% block meta %}{% if dlux_public.public.meta_description %}<meta name="description" content="{{ dlux_public.public.meta_description }}">{% endif %}{% endblock %}
     <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}">
+    {% if dlux_lean_page %}
+    <link rel="stylesheet" href="{% dlux_static 'dlux/public/css/lean.css' %}">
+    {% else %}
     {% if CURRENT_DIR == 'rtl' %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap.rtl.min.css' %}">
     {% else %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap.min.css' %}">
     {% endif %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap-icons.css' %}">
+    {% if dlux_public.theme.components_path %}<link rel="stylesheet" href="{% dlux_static dlux_public.theme.components_path %}">{% endif %}
+    {% endif %}
     {% if dlux_public.theme %}<link rel="stylesheet" href="{% dlux_static dlux_public.theme.css_path %}">{% endif %}
     {% if dlux_public.font %}<link rel="stylesheet" href="{% url 'font_stylesheet' dlux_public.font %}">{% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/footer.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/public/css/public_base.css' %}">
-    {% block extra_css %}{% endblock %}
+    {% dlux_capture dlux_public_css %}{% block extra_css %}{% endblock %}{% enddlux_capture %}{{ dlux_public_css }}
+    {% block home_screen %}{% dlux_home_screen own=dlux_public_css colour=dlux_public.theme.color %}{% endblock %}
 </head>
 <body class="dlux-public">
     <a class="visually-hidden-focusable dlux-public-skip" href="#mainContent">{{ DLUX_STRINGS.public_skip_to_content|default:"Skip to content" }}</a>

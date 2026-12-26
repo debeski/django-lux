@@ -123,7 +123,9 @@
                 modalBody.scrollTo({ top: 0, behavior: behavior });
                 return;
             }
-            const top = container.getBoundingClientRect().top + window.pageYOffset - 24;
+            // Below the titlebar, where it stays over the page.
+            const covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+            const top = container.getBoundingClientRect().top + window.pageYOffset - covered - 24;
             window.scrollTo({ top: top < 0 ? 0 : top, behavior: behavior });
         }
 

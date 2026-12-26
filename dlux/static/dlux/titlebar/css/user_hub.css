@@ -8,9 +8,9 @@
 }
 
 .dlux-user-dropdown-card {
-    position: absolute;
+    position: fixed;
     top: calc(var(--header-height) + 10px);
-    inset-inline-end: var(--dlux-dropdown-edge-gap);
+    inset-inline-end: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
     width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)));
     max-height: calc(100dvh - var(--header-height) - 20px);
     background: var(--dlux-glass-bg);
@@ -41,12 +41,12 @@
 
 /* RTL Specificity */
 [dir="rtl"] .dlux-user-dropdown-card {
-    left: var(--dlux-dropdown-edge-gap);
+    left: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-left, 0px));
     right: auto;
 }
 
 [dir="ltr"] .dlux-user-dropdown-card {
-    right: var(--dlux-dropdown-edge-gap);
+    right: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-right, 0px));
     left: auto;
 }
 
@@ -222,12 +222,11 @@
     }
 
     .dlux-user-dropdown-card {
-        position: fixed;
         top: calc(var(--header-height) + 8px);
-        inset-inline: var(--dlux-dropdown-edge-gap);
+        inset-inline: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-start, 0px)) calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
         width: auto;
         max-width: none;
-        max-height: calc(100dvh - var(--header-height) - 16px);
+        max-height: calc(100dvh - var(--header-height) - 16px - var(--dlux-safe-bottom, 0px));
         overflow-y: auto;
         overscroll-behavior: contain;
         transform-origin: top center;
@@ -235,8 +234,8 @@
 
     [dir="rtl"] .dlux-user-dropdown-card,
     [dir="ltr"] .dlux-user-dropdown-card {
-        left: var(--dlux-dropdown-edge-gap);
-        right: var(--dlux-dropdown-edge-gap);
+        left: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-left, 0px));
+        right: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-right, 0px));
     }
 
     .dlux-dropdown-header {

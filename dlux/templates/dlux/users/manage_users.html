@@ -15,7 +15,7 @@
 
     {% dlux_ribbon %}
 
-    <div class="card border-0 shadow-sm dlux-table-card">
+    <div class="card border-0 shadow-sm dlux-table-card" data-dlux-users-page>
         <div class="card-body p-0">
             {% render_table table %}
         </div>
@@ -155,7 +155,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{% dlux_static 'dlux/users/js/manage_users.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    <script src="{% dlux_static 'dlux/users/js/manage_groups.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% dlux_static 'dlux/users/js/manage_users.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    <script src="{% dlux_static 'dlux/users/js/connected_accounts.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    <script src="{% dlux_static 'dlux/users/js/manage_groups.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}

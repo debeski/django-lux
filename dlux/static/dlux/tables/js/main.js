@@ -430,13 +430,16 @@
         event.stopPropagation();
     });
 
+    function applySavedDensity() {
+        const saved = (window.USER_PREFS && window.USER_PREFS.table_density) || null;
+        if (DENSITY_VALUES.has(saved)) applyDensity(saved, false);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-        const initialDensity = (window.USER_PREFS && window.USER_PREFS.table_density) || null;
-        if (DENSITY_VALUES.has(initialDensity)) {
-            applyDensity(initialDensity, false);
-        }
+        applySavedDensity();
         initResizableTables(document);
     });
+    document.addEventListener('dlux:page-content-loaded', applySavedDensity);
 
     if (document.readyState !== 'loading') {
         initResizableTables(document);

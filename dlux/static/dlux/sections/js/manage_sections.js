@@ -1,6 +1,7 @@
-document.addEventListener('DOMContentLoaded', function () {
-    const sectionDataEl = document.getElementById('sectionData');
-    const sectionData = sectionDataEl ? JSON.parse(sectionDataEl.textContent) : {};
+// Runs with the page's markup, and ends with it when another page takes its place
+// without a load (base/js/lazy.js).
+window.DluxDom.component('#sectionData', function (sectionDataEl, scope) {
+    const sectionData = JSON.parse(sectionDataEl.textContent);
     const panel = document.querySelector('[data-dlux-section-form-panel]');
     const form = document.querySelector('[data-dlux-section-form]');
     const addTriggers = document.querySelectorAll('[data-dlux-section-add]');
@@ -70,7 +71,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     if (sectionData.formOpen) {
-        window.setTimeout(focusFirstField, 0);
+        scope.after(0, focusFirstField);
     }
 
     addTriggers.forEach(function (trigger) {
@@ -129,4 +130,6 @@ document.addEventListener('DOMContentLoaded', function () {
             window.bootstrap.Tooltip.getOrCreateInstance(element, { container: 'body' });
         });
     }
+
+    return function () { delete window.dluxConfirmSectionFormNavigation; };
 });

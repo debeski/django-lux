@@ -31,6 +31,10 @@ rebuilds the same `state/` directory. Run them in parallel and the second file's
 `before` hook dies — reported as four cancelled tests, which reads like a product
 bug rather than a harness one. `npm test` inside `tests-e2e/` does this for you.
 
+To run files side by side, give each run its own copy of the checkout and its own ports:
+`E2E_PORT` is the Django server's, and `E2E_PORT_SHIFT` moves the fixed ports of the tests
+that bring a small server of their own. Two runs on one of those ports wait forever.
+
 `settings_alignment.test.mjs` opens every System Settings step in Options and in the
 setup wizard, in English and Arabic at desktop, laptop and phone widths, clicks
 through the choices that show or lock fields, and measures the drawn form with

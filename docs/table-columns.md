@@ -103,7 +103,9 @@ the builder's catalog:
 - Columns shared by table variants merge under the model key. Display labels use
   model-qualified table translations and the request language.
 - It omits audit/deletion columns (including project extensions), scope, row
-  actions and code-hidden or excluded columns.
+  actions and code-hidden or excluded columns. A table whose subject is such a column
+  names it in `dlux_own_columns`, as the activity log does with `created_by`: there it is
+  a column like any other.
 - Each entry carries model keys, translated labels, column names, labels and
   orderability, route names and an `is_system` classification.
 

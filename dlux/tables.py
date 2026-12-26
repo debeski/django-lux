@@ -250,12 +250,8 @@ class UserActivityLogTable(DluxTable):
         }
         dlux_actions = False
 
-    def __init__(self, *args, **kwargs):
-        left_out = kwargs.get('exclude') or self._meta.exclude or ()
-        super().__init__(*args, **kwargs)
-        # Who did something is what a log is about, not an audit column of its rows.
-        if 'created_by' not in left_out:
-            self.exclude = tuple(name for name in self.exclude if name != 'created_by')
+    # Who did something is what a log is about, not an audit column of its rows.
+    dlux_own_columns = ('created_by',)
 
     def render_action(self, value, record):
         s = current_strings()

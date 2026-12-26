@@ -6,6 +6,14 @@ Project template extensions belong under `templates/dlux/includes/`:
 - `custom_scripts.html` for project scripts; and
 - `custom_footer.html` for the global footer content.
 
+A phone can put the site on its home screen: `dlux/base.html` and `dlux/public_base.html` link a
+web manifest, a touch icon and a `theme-color`. The name comes from System Settings in the
+page's language, the icons from the icon there or the logo, whichever is large enough (at
+least 180 pixels on its short side is best). A vector logo from the project's static files is
+linked as it is, without a touch icon. A `<link rel="manifest">`, `apple-touch-icon` or
+`theme-color` in `custom_head.html` takes the place of DjangoLux's own. There is no service
+worker, so the site still needs its connection.
+
 These are extension points, not replacements for `dlux/base.html` assets. Avoid
 duplicating the framework form asset partials: `dlux/base.html` loads them once
 for dynamic-modal forms.
@@ -198,8 +206,9 @@ hand-code a third public page chrome.
   `--primal`. See
   [Project Configuration](project-configuration.md#themes-and-fonts) for the tokens.
 
-Its blocks are `title`, `meta`, `extra_css`, `header`, `nav`, `content`, `footer` and
-`scripts`. Overriding `title` replaces the whole title. A project's own scripts go
+Its blocks are `lean_page`, `title`, `meta`, `extra_css`, `home_screen`, `header`, `nav`,
+`content`, `footer` and `scripts`. Overriding `title` replaces the whole title, and an empty `home_screen` leaves
+the manifest, the touch icon and the bar colour out. A project's own scripts go
 in `scripts` as same-origin files (`<script src="..." defer>`), which a strict
 policy allows without a nonce:
 
@@ -213,6 +222,25 @@ policy allows without a nonce:
 
 The shell does not decide who may see a page: the project's view does. The public
 page's **Enabled** switch governs DjangoLux's own public homepage route only.
+
+### A public page without Bootstrap
+
+Bootstrap and its icons are most of what a small public page downloads. A page that brings its
+own styles leaves both out with any text in the `lean_page` block, best in the project's own
+public base page:
+
+```django
+{% block lean_page %}yes{% endblock %}
+```
+
+- The header with its links and menu button, the [public modal](#public-modal), the footer and
+  the skip link look and work the same. `container`, `visually-hidden`,
+  `visually-hidden-focusable` and `spinner-border` stay.
+- Every other Bootstrap class (`btn`, `row`, `form-control`, `d-flex`) and every `bi` icon has no
+  effect. Text keeps the theme's colours and font, and the browser's own sizes and margins.
+- A few icons: draw them as SVG files, or link `bootstrap/bootstrap-icons.css` in `extra_css`.
+- The shared component rules of a large theme are left out too, as they dress Bootstrap's classes.
+  The theme's own stylesheet, with its colours, stays.
 
 ### Header links
 

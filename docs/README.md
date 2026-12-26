@@ -10,8 +10,6 @@ map.
 - [Getting Started](getting-started.md): install, configure Django, generate a
   project and launch it.
 - [Features](FEATURES.md): what DjangoLux provides, with links to each topic.
-- [Migrating from microsys](migrating-from-microsys.md): moving a project off the
-  predecessor package.
 
 ## Running a deployment
 

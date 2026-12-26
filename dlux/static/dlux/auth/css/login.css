@@ -103,7 +103,7 @@ body {
   justify-content: center;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .container {
     flex-direction: column;
     width: 90%;
@@ -124,7 +124,7 @@ body {
     position: fixed;
     top: 1.1rem;
     inset-inline-end: 1.25rem; /* logical: right in LTR, left in RTL */
-    right: 1.25rem;            /* physical fallback for older browsers */
+    right: calc(1.25rem + var(--dlux-safe-right, 0px));            /* physical fallback for older browsers */
     left: auto;
     z-index: 1100;             /* above any panel stacking context */
 }
@@ -409,7 +409,7 @@ input::-moz-focus-inner { border: 0; }
   filter: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .logo-frame {
       /* Keeps the adaptive frosted plate from the base rule; just trims metrics. */
       padding: 15px;
@@ -621,7 +621,7 @@ input.is-invalid:focus {
     margin-bottom: 0.2rem;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .dlux-public-auth-page--register.dlux-login--split .container {
         width: 90%;
     }
@@ -1029,7 +1029,7 @@ input.is-invalid:focus {
     width: 100%; /* the card's own padding is the margin */
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     /* The logo already stands above the card in this style. */
     .dlux-login--centered .dlux-login-form-logo {
         display: none !important;
@@ -1213,7 +1213,7 @@ input.is-invalid:focus {
     font-size: 0.88em;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .dlux-login--fullpage .container {
         flex-direction: column;
         min-height: 100vh;
@@ -1344,7 +1344,7 @@ input.is-invalid:focus {
     width: min(460px, 92vw);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .dlux-public-auth-page--register.dlux-login--centered .left,
     .dlux-public-auth-page--register.dlux-login--minimal .left {
         padding: 1.5rem 1.25rem;

@@ -20,14 +20,14 @@ import { chromium } from 'playwright';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8744;
+const PORT = 8744 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
      data-image-url="/u/image" data-label-finish="Finish" data-label-last-check="Last check"
      data-label-running="عملية تحديث قيد التنفيذ" data-label-completed="اكتملت عملية التحديث" data-label-failed="فشلت عملية التحديث"
-     data-label-image-local="Local build" data-label-baked-dlux="baked dlux" data-note-baked-dlux="baked">
+     data-image-stage-pulling="تنزيل الصورة الجديدة" data-label-image-local="Local build" data-label-baked-dlux="baked dlux" data-note-baked-dlux="baked">
   <div class="dlux-upd-row">
     <button type="button" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
     <button type="button" data-dlux-update-review hidden></button>
@@ -216,6 +216,12 @@ describe('the update modal at the end of an image update', () => {
       await page.close();
     });
   }
+
+  test('the steps are named in the language of the page', async () => {
+    const errors = await openUpdater('completed', () => ({ status: 'pulling', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' }));
+    await page.waitForFunction(() => document.querySelector('[data-dlux-update-progress-status]').textContent === 'تنزيل الصورة الجديدة', null, { timeout: 15000 });
+    assert.deepEqual(errors, []);
+  });
 
   test('a failure of this update is shown at once', async () => {
     const errors = await openUpdater('failed', () => ({ status: 'failed', error: 'Refused by the version gate.', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' }));

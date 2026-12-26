@@ -42,6 +42,7 @@ from dlux.system.constants import (
 from dlux.context_processors import dlux_context
 from dlux.forms import SystemSettingsForm, _build_file_widget
 from dlux.models import SystemSettings
+from dlux.tests.theme_css import effective_css
 from dlux.themes import get_theme_names
 from dlux.utils import (
     decrypt_email_secret,
@@ -2694,7 +2695,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)))', contents)
         self.assertIn('@media (max-width: 575.98px)', contents)
         self.assertIn('position: fixed', contents)
-        self.assertIn('inset-inline: var(--dlux-dropdown-edge-gap)', contents)
+        self.assertIn('inset-inline: calc(var(--dlux-dropdown-edge-gap)', contents)
         self.assertIn('overflow-y: auto', contents)
         self.assertIn('flex-wrap: wrap;', contents)
         self.assertIn('justify-content: center;', contents)
@@ -2708,7 +2709,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("j: '[data-dlux-options-link], [data-titlebar-action-key=\"settings\"]'", contents)
         self.assertIn("h: '[data-titlebar-home]'", contents)
         self.assertIn("u: '[data-dlux-users-link], [data-titlebar-action-key=\"users\"]'", contents)
-        self.assertIn('window.location.href = link.href;', contents)
+        self.assertIn('link.click();', contents)
 
     def test_the_users_shortcut_marker_follows_the_directory_permission(self):
         """Ctrl/Cmd-U navigates by the rendered link, so the gate is the link's."""
@@ -2775,10 +2776,8 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
 
         self.assertIn('.dlux-staff-tier-preview .badge.bg-primary {', contents)
         self.assertIn('linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%)', contents)
-        themes = stylesheet.parents[2] / 'themes' / 'css'
         for theme in ('dark', 'gothic', 'neon', 'retro', 'prism'):
-            theme_css = (themes / f'{theme}.css').read_text(encoding='utf-8')
-            self.assertRegex(theme_css, rf':root\.theme-{theme} \.dlux-staff-tier-preview\s*[,{{]', theme)
+            self.assertRegex(effective_css(theme), rf':root\.theme-{theme} \.dlux-staff-tier-preview\s*[,{{]', theme)
 
     def test_tables_css_hardens_staff_tier_badges_for_manage_users(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'tables' / 'css' / 'main.css'
@@ -2896,22 +2895,26 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('dlux-titlebar-btn dlux-notifications__trigger', notifications_markup)
         self.assertIn('dlux-titlebar-btn dlux-login-round', titlebar_markup)
         for theme_name in ('dark', 'gothic', 'retro', 'neon', 'prism', 'aether'):
-            theme_css = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn {', theme_css)
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:hover,', theme_css)
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus-visible {', theme_css)
+            theme_css = effective_css(theme_name)
+            for place in ('.titlebar', '.dlux-titlebar-rail'):
+                for state in ('', ':hover', ':focus-visible'):
+                    self.assertIn(f':root.theme-{theme_name} {place} .dlux-titlebar-btn{state} {{', theme_css)
             self.assertNotIn('.titlebar .dlux-login-round {', theme_css)
             self.assertIn('.titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {', theme_css)
 
     def test_neon_theme_excludes_options_panels_from_generic_option_section_overlays(self):
-        stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = stylesheet.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
-        self.assertIn('.option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"]),', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel)::before,', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel):hover::before,', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel),', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel) > *,', contents)
+        for selector in (
+            '.option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"])',
+            '.option-section:not(.dlux-options-panel)::before',
+            '.option-section:not(.dlux-options-panel):hover::before',
+            '.option-section:not(.dlux-options-panel)',
+            '.option-section:not(.dlux-options-panel) > *',
+        ):
+            self.assertRegex(contents, re.escape(f':root.theme-neon {selector}') + r'\s*[,{]', selector)
+        # No shared rule reaches the options panels in Neon either.
+        self.assertNotRegex(contents, r':root\.theme-neon \.option-section(?!:not\(\.dlux-options-panel\))')
 
     def test_aether_sheen_reverses_at_endpoints_without_a_loop_jump(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'aether.css'
@@ -3315,29 +3318,24 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('#a8ffe4', contents)
 
     def test_dark_family_themes_own_file_field_overrides(self):
-        static_root = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
-
         for theme_name in ('dark', 'retro', 'gothic', 'prism', 'aether', 'neon'):
-            contents = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
+            contents = effective_css(theme_name)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-card {{', contents)
-            self.assertIn(f':root.theme-{theme_name} .dlux-file-field.is-dragover .dlux-file-card,', contents)
+            self.assertIn(f':root.theme-{theme_name} .dlux-file-field.is-dragover .dlux-file-card {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-upload {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-scan {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-clear {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-meta {{', contents)
 
     def test_prism_and_aether_theme_owned_logo_overrides(self):
-        static_root = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
-
         for theme_name in ('prism', 'aether'):
-            contents = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
+            contents = effective_css(theme_name)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {{', contents)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="halo"] .titlebar__logo {{', contents)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="contrast"] .titlebar__logo {{', contents)
 
     def test_options_theme_system_settings_tiles_include_aether(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'aether.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('aether')
 
         for selector in (
             ':root.theme-aether .dlux-system-settings-actions .dlux-system-settings-tile',
@@ -3354,16 +3352,14 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
             self.assertRegex(contents, re.escape(selector) + r'\s*[,{]', selector)
 
     def test_neon_language_pill_rules_do_not_capture_choice_selectors(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
         self.assertIn('.lang-option:not(.dlux-choice-option__surface--toggle)', contents)
         self.assertNotRegex(contents, r'(?m)^\s*:root\.theme-neon\s+\.lang-active\b')
         self.assertNotRegex(contents, r'(?m)^\s*\.theme-neon\s+\.lang-active\b')
 
     def test_neon_avoids_page_wide_expensive_effects(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
         self.assertNotIn('animation: cyberPulse', contents)
         self.assertNotIn('animation: scanlines', contents)

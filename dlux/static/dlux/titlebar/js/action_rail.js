@@ -317,9 +317,10 @@
             }
         });
 
-        // Its links may switch the page in place (base/js/inplace.js).
+        // Its links may switch the page in place (base/js/inplace.js), and it stays open
+        // for the next one. On a phone it lies over the page that was asked for.
         document.addEventListener('dlux:page-content-loaded', function () {
-            rail.setOpen(false);
+            if (window.matchMedia('(max-width: 575.98px)').matches) rail.setOpen(false);
         });
 
         // The rail and the user hub both hang off the same corner of the titlebar,

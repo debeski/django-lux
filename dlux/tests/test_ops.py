@@ -174,6 +174,7 @@ class OpsRunLifecycleTests(TestCase):
         tick_ops_run(self.service)
         run.refresh_from_db()
         self.assertEqual(run.status, DluxOpsRun.STATUS_FAILED)
+        self.assertIn('may still be going on', run.error)
         self.assertIn(ops.OPERATIONS["check"]["min_composer"], run.error)
 
     def test_a_second_operation_is_refused_while_one_is_running(self):

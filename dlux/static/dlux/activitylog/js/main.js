@@ -1,9 +1,12 @@
-document.addEventListener('DOMContentLoaded', function() {
+// Runs with the page's markup, and ends with it when another page takes its place
+// without a load (base/js/lazy.js).
+window.DluxDom.component('#activityLogDetailModal', function (modalEl, scope) {
     // Auto-submit filters on change
     const autoSubmitElements = document.querySelectorAll('.auto-submit-filter');
     autoSubmitElements.forEach(element => {
         element.addEventListener('change', function() {
-            this.form.submit();
+            const form = this.form;
+            if (!window.DluxInplace || !window.DluxInplace.submit(form)) form.submit();
         });
     });
 
@@ -16,10 +19,9 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        const modalEl = document.getElementById('activityLogDetailModal');
         const modalBody = document.getElementById('activityLogDetailModalBody');
 
-        if (!modalEl || !modalBody) {
+        if (!modalBody) {
             return;
         }
 
@@ -58,5 +60,5 @@ document.addEventListener('DOMContentLoaded', function() {
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${escapeHtml(closeText)}</button>
                     </div>`;
             });
-    });
+    }, { signal: scope.signal });
 });

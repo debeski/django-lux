@@ -139,6 +139,34 @@ def dlux_inplace(context):
     return page_state(context)
 
 
+@register.simple_tag
+def dlux_phone_page_scroll():
+    """Whether the page itself scrolls on a phone, or ``#mainContent`` as on a wide screen."""
+    return bool(getattr(settings, 'DLUX_PHONE_PAGE_SCROLL', True))
+
+
+@register.inclusion_tag('dlux/base/home_screen.html', takes_context=True)
+def dlux_home_screen(context, own='', colour=''):
+    """The links that let a phone put the site on its home screen (``dlux.home_screen``).
+
+    ``own`` is what the project adds to the page's head: a manifest, an icon or a colour of
+    its own there takes the place of ours. ``colour`` is the page's theme colour.
+    """
+    from ..home_screen import links
+    from ..utils import get_system_config
+
+    config = context.get('APP_CONFIG') or get_system_config()
+    language = context.get('CURRENT_LANG') or config.get('default_language') or 'en'
+    found = links(config, language) or {}
+    own = str(own)
+    return {
+        'manifest': '' if 'rel="manifest"' in own else found.get('manifest'),
+        'touch_icon': '' if 'apple-touch-icon' in own else found.get('touch_icon'),
+        'colour': '' if 'name="theme-color"' in own else colour or found.get('colour'),
+        'DLUX_INPLACE': context.get('DLUX_INPLACE'),
+    }
+
+
 @register.simple_tag(takes_context=True)
 def dlux_public_shell(context):
     """What ``dlux/public_base.html`` takes from System Settings' public page settings.

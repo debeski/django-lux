@@ -29,7 +29,7 @@ import { chromium } from './server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8732;
+const PORT = 8732 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 // The shell the helper binds to, matching dlux's modal include.

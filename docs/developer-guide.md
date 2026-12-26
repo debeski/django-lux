@@ -513,8 +513,8 @@ repeatable `--exclude` flags.
 
 ### Authenticated-page scroll boundaries
 
-On authenticated screens, `#mainContent` is the viewport-height scroll pane; the
-document itself must have no vertical scroll range. A grid feature root can leak
+On authenticated screens from 992px, `#mainContent` is the viewport-height scroll pane;
+the document itself must have no vertical scroll range. A grid feature root can leak
 its overflow to the document scroller even while `document.body.scrollHeight`
 matches the viewport: once the inner pane reaches its end, another wheel gesture
 scrolls the document, revealing the transparent `<html>` canvas as a white block
@@ -537,28 +537,64 @@ must inspect `document.scrollingElement`, scroll `#mainContent` to its end, then
 wheel once more and confirm the document remains at zero and the sidebar stays
 under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
 
-### In-place navigation (internal)
+Below 992px the page itself scrolls, so a phone's browser can put its own bars away, and
+`#mainContent` is as long as its content. For a project's pages that means:
 
-`DLUX_INPLACE_NAVIGATION = True` lets DjangoLux switch between some of its own pages
-without a page load: Options and Reports. It is a private trial, off by default, and
-neither the setting nor the names below are an interface for projects.
+- A script asks `DluxDom.scroller()` for the element that scrolls, each time it needs it:
+  turning a tablet changes the answer. `#mainContent.scrollTop` stays 0 on a phone. An
+  `IntersectionObserver` takes no `root` there.
+- A bar that sticks to the top of the page sticks behind the titlebar unless it adds what the
+  titlebar covers: `top: var(--dlux-scroll-top, 0px)`. The value is `0px` where
+  `#mainContent` scrolls.
+- A bar on an edge of the screen adds `--dlux-safe-bottom`, `--dlux-safe-start`,
+  `--dlux-safe-end`, `--dlux-safe-left` or `--dlux-safe-right`, the room that a notch or the
+  bar of the home gesture takes. They are `0px` on other screens.
+- Content wider than the screen widens the whole page. Let it scroll in an element of its own.
 
+`DLUX_PHONE_PAGE_SCROLL = False` keeps `#mainContent` as the scroll pane on every screen.
+`tests-e2e/phone_scroll.test.mjs` opens every page for it.
+
+### In-place navigation
+
+DjangoLux switches between its own pages without a page load: Options, Reports, users, the
+activity log, the profile, backups and sections. A project's page loads as usual until the
+project [marks it](#a-projects-own-pages-in-place).
+
+- `DLUX_INPLACE_NAVIGATION` left unset does this wherever it is safe. A project whose
+  `custom_head.html` or `custom_scripts.html` holds more than links and meta tags has scripts on
+  every page, and a script file runs only once until the next page load. Set `True` once those
+  scripts need nothing on DjangoLux's pages, or prepare the parts again as described below.
+  `False` turns it off.
 - `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
-  template and every template it extends are DjangoLux's own and the project adds no
-  `custom_head.html` or `custom_scripts.html`. Options also needs a project without
-  [Options cards](ui-integration.md#options-page-cards) of its own.
-- `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
-  pages. It fetches the page as it is and replaces `#mainContent` and the
+  template and every template it extends are DjangoLux's own. Options also needs a project
+  without [Options cards](ui-integration.md#options-page-cards) of its own.
+- `dlux/base/js/inplace.js` follows links to those pages, in the page itself and inside
+  `[data-dlux-inplace-links]` around it. It fetches the page as it is and replaces `#mainContent` and the
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
   After Back or Forward the place stays put while the page fills in, until the visitor
   acts.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+- What is open around the page stays open: the user menu and the titlebar's action row close on
+  a click elsewhere, Escape or their own button. On a phone they lie over the page, so they
+  close, as the sidebar does.
+- What is unfolded in a page stays so when the same page is drawn again, after a save or a
+  filter: a `<details>` with an `id`, and what a button with `aria-expanded`, `aria-controls`
+  and `data-dlux-keep-open` opens.
+- A link or a filter form (`method="get"`) that leads to the page itself, such as a tab, a
+  sort link or another page of the table, keeps the place on the page, the focus and the
+  caret. A script that sends such a form calls `DluxInplace.submit(form)` first, and
+  `form.submit()` when that is missing or returns `false`.
+- `DluxInplace.refresh('.my-card')` replaces only the elements of that selector in
+  `#mainContent` by what the server sends for them now. It resolves to `false`, with nothing
+  changed, when the answer is not the same page or holds another number of them.
+  `dlux:page-part-loaded` follows, with the new elements in `detail.parts`.
 - `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
-  instead of a page load on these pages. The system name, logo, icon and footer text
-  (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
+  instead of a page load on these pages. The system name, logo, icon, footer text and
+  home screen links (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
   `#mainContent`, the page loads.
 - Anything uncertain is a full load of the same address: a redirect, an error, inline
-  script, a different version, language, user, menu or setting, an open window, or a
+  script, a different version, language, user, menu or setting, an open window, a dialog
+  outside the replaced parts that this page does not have, or a
   listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
   with the replaced elements in `detail.parts`.
 - A script on such a page starts with its markup and ends with it:
@@ -577,7 +613,51 @@ took it away. A shared script that prepares markup at `DOMContentLoaded` prepare
 `detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
 (open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
 `READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
-as after a load, and nothing left running after leaving it.
+as after a load, and nothing left running after leaving it. Its template closes every element
+it opens, and keeps its windows inside `content` or in the `page_modals` block.
+
+#### A project's own pages in place
+
+A page switches in place once its view is marked:
+
+```python
+from dlux.inplace import inplace_page
+
+@inplace_page
+class CatalogueView(ListView):
+    template_name = "catalogue/list.html"
+
+@inplace_page(template="catalogue/item.html")
+def item(request, pk): ...
+```
+
+A class-based view with a `template_name` takes the mark bare; any other view names the template
+it renders. The page takes part when it extends `dlux/base.html`, renders that template, and its
+address is a `path()`, with or without arguments. An address made with `re_path()` or
+`i18n_patterns()` loads.
+
+The mark is the project's word that the page's scripts are ready:
+
+1. **A script file runs once** until the next page load, and the page can come and go many times.
+   Start what belongs to an element with `DluxDom.component(selector, (element, scope) => { … })`.
+   Timers, polls and listeners outside the element go on the scope (`scope.every()`,
+   `scope.after()`, `{ signal: scope.signal }`) and end with the element.
+2. **One listener on `document`** that looks at `event.target`, added as the file runs, needs no
+   change.
+3. **No inline scripts.** Such a page is always loaded. Data in `json_script` is fine.
+4. **Unsaved work.** `beforeunload` does not come. Cancel `dlux:page-leave` while something is
+   unsaved: the page is then left with a load, and `beforeunload` asks.
+5. **Windows** (`.modal`) of the page go inside `content` or `page_modals`, and every `<div>`
+   that a block opens it closes.
+6. A script that scrolls asks [`DluxDom.scroller()`](#authenticated-page-scroll-boundaries).
+
+`manage.py check` reads the marked pages' templates and script files. `dlux.W501` names a script
+that waits for the load of the page, `dlux.W502` a template with an inline script, and `dlux.W504`
+a `beforeunload` without `dlux:page-leave`. `dlux.W503` says that pages are marked while
+`DLUX_INPLACE_NAVIGATION` is off, as it is by itself on a site with scripts in `custom_head.html` or
+`custom_scripts.html`. It cannot see a script that reads the page as the file runs, without
+waiting, nor one that the view names in `extra_scripts`: open the page from another marked page,
+leave it, come back, and use it.
 
 ## The list page
 

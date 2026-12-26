@@ -1,113 +1,21 @@
-/* Component overrides moved from base/css/buttons.css; loaded ahead of this file's own rules. */
-:root.theme-neon .btn-primary > .bi,
-.theme-neon .btn-primary > .bi {
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-    color: currentColor !important;
-}
-
-:root.theme-neon .btn-outline-secondary:not(:hover):not(:focus-visible):not(:active) {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025)),
-        color-mix(in srgb, var(--hbody, #111827) 88%, transparent) !important;
-    border-color: rgba(var(--primal-rgb, 203, 213, 225), 0.26) !important;
-    color: color-mix(in srgb, var(--title, #e5e7eb) 88%, var(--primal, #cbd5e1)) !important;
-}
-
-.theme-neon .btn-outline-secondary:not(:hover):not(:focus-visible):not(:active) > .bi {
-    color: currentColor !important;
-}
-
-/* Component overrides moved from setup/css/main.css; loaded ahead of this file's own rules. */
-:root.theme-neon .dlux-setup-builder .btn[class*="btn-outline-"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.16rem;
-  background:
-    linear-gradient(135deg, rgba(var(--primal-rgb), 0.07), rgba(255, 255, 255, 0.018)) !important;
-  border-color: rgba(var(--primal-rgb), 0.26) !important;
-  color: color-mix(in srgb, var(--primal) 78%, var(--title)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn[class*="btn-outline-"] i {
-  color: currentColor !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-primary:hover,
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-primary:focus-visible {
-  background:
-    linear-gradient(135deg, rgba(var(--primal-rgb), 0.15), rgba(255, 255, 255, 0.032)) !important;
-  border-color: rgba(var(--primal-rgb), 0.45) !important;
-  color: color-mix(in srgb, var(--primal) 90%, var(--htitle, var(--title))) !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(var(--primal-rgb), 0.1),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-secondary {
-  color: color-mix(in srgb, var(--title) 86%, var(--primal)) !important;
-  border-color: rgba(var(--primal-rgb), 0.18) !important;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(var(--primal-rgb), 0.018)) !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-secondary:hover,
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-secondary:focus-visible {
-  color: color-mix(in srgb, var(--title) 92%, var(--primal)) !important;
-  border-color: rgba(var(--primal-rgb), 0.34) !important;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(var(--primal-rgb), 0.035)) !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(var(--primal-rgb), 0.075),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-danger {
-  background:
-    linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(255, 255, 255, 0.018)) !important;
-  border-color: rgba(248, 113, 113, 0.34) !important;
-  color: #fca5a5 !important;
-}
-
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-danger:hover,
-:root.theme-neon .dlux-setup-builder .btn.btn-outline-danger:focus-visible {
-  background:
-    linear-gradient(135deg, rgba(248, 113, 113, 0.16), rgba(255, 255, 255, 0.032)) !important;
-  border-color: rgba(248, 113, 113, 0.52) !important;
-  color: #fecaca !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(248, 113, 113, 0.1),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-/* --- Cyberpunk Neon Theme --- */
-/* A high-contrast cyberpunk theme with neon accents, glows, and animated elements */
+/* --- Neon Theme --- */
+/* Black with cyan and magenta light: glowing text, borders and shadows.
+   The tokens below dress the shared components in components.css; the rules after
+   them are what only this theme does. */
 
 :root.theme-neon {
-    /* Bootstrap leaves its muted text colour at the light-mode grey; every muted
-       label (ribbon, table hints, form help) takes a muted title colour instead. */
-    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
-    /* Core Palette - Cyberpunk Neon */
+    /* Palette */
     --neon-pink: #ff00ff;
     --neon-cyan: #00ffff;
     --neon-purple: #bf00ff;
     --neon-lime: #39ff14;
     --neon-yellow: #ffff00;
-    --neon-orange: #ff6600;
-    
-    /* Dark Base Colors */
     --cyber-black: #0a0a0f;
     --cyber-dark: #0f0f1a;
-    --cyber-darker: #050508;
     --cyber-panel: #12121f;
     --cyber-border: #1a1a2e;
-    
-    /* Theme Variables Mapped */
+
+    /* Page and accent */
     --title: #e0e0ff;
     --body: var(--cyber-black);
     --htitle: #ffffff;
@@ -119,1398 +27,278 @@
     --primal-rgb: 0, 255, 255;
     --on-primal: var(--cyber-black);
     --on-primal_dark: var(--cyber-black);
-    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
-    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
-    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
-    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
-    --dlux-warning-text: var(--bs-warning, #ffc107);
-    --dlux-btn-primary-end: #00cccc;
     --btn-primary-shadow: rgba(0, 255, 255, 0.5);
     --nav-item-color: var(--neon-cyan);
     color-scheme: dark;
-
-    /* Bootstrap Overrides with Neon Glow */
-    --bs-primary: var(--neon-cyan);
-    --bs-primary-rgb: 0, 255, 255;
-    --bs-btn-bg: var(--neon-cyan);
-    --bs-btn-border-color: var(--neon-cyan);
-    --bs-btn-hover-bg: var(--neon-pink);
-    --bs-btn-hover-border-color: var(--neon-pink);
-    --bs-link-color: var(--neon-cyan);
-    --bs-link-hover-color: var(--neon-pink);
-    --bs-body-bg: var(--cyber-black);
-    --bs-body-color: var(--title);
-    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
-    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
-    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
-
-    /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--cyber-black) 0%, var(--cyber-dark) 50%, #1a0a2e 100%);
-    --right-bg: var(--title);
-    --primary-color: var(--neon-cyan);
-    
-    /* Setup Builder Theme Tokens - Cyberpunk Edition */
-    --dlux-setup-shell-bg: linear-gradient(180deg, rgba(15, 15, 26, 0.98), rgba(10, 10, 15, 0.98));
-    --dlux-setup-shell-border: rgba(0, 255, 255, 0.2);
-    --dlux-setup-card-bg: rgba(18, 18, 31, 0.95);
-    --dlux-setup-card-border: rgba(255, 0, 255, 0.15);
-    --dlux-setup-pane-bg: rgba(0, 255, 255, 0.03);
-    --dlux-setup-pane-border: rgba(0, 255, 255, 0.12);
-    --dlux-setup-item-bg: rgba(18, 18, 31, 0.9);
-    --dlux-setup-item-border: rgba(0, 255, 255, 0.15);
-    --dlux-setup-item-hover-bg: rgba(0, 255, 255, 0.08);
-    --dlux-setup-item-shadow: 0 0 20px rgba(0, 255, 255, 0.15);
-    --dlux-setup-item-active-bg: rgba(0, 255, 255, 0.12);
-    --dlux-setup-item-active-ring: rgba(0, 255, 255, 0.4);
-    --dlux-setup-tree-bg: linear-gradient(180deg, rgba(10, 10, 15, 0.95), rgba(15, 15, 26, 0.95));
-    --dlux-setup-tree-accent: rgba(255, 0, 255, 0.3);
-    --dlux-setup-connector: rgba(0, 255, 255, 0.25);
-    --dlux-setup-badge-bg: rgba(255, 0, 255, 0.15);
-    --dlux-setup-badge-color: #e0e0ff;
-    --dlux-setup-text: var(--title);
-    --dlux-setup-muted: #a0a0c0;
-    /* Dlux Table Tokens */
-    --dlux-table-surface:
-        radial-gradient(circle at top, rgba(0, 255, 255, 0.12), transparent 64%),
-        linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99));
-    --dlux-table-border: rgba(0, 255, 255, 0.18);
+
+    /* Text */
+    --dlux-ink-muted: #9bb8d1;
+    --dlux-ink-hover: #eaffff;
+    --dlux-ink-tool: rgba(var(--primal-rgb), 0.7);
+    --dlux-ink-quiet: #a0a0c0;
+    --dlux-ink-accent: var(--primal);
+    --dlux-alert-warning-ink: var(--neon-yellow);
+    --dlux-ink-success: var(--neon-lime);
+    --dlux-module-card-module-name-ink: #f5fbff;
+    --dlux-module-card-module-desc-ink: #9fb0cb;
+    --dlux-text-dark-ink: #fff;
+    --dlux-titlebar-btn-light-hover-ink: var(--primal_dark);
+    --dlux-ink-label: var(--primal);
+    --dlux-file-tool-clear-ink: var(--primal_dark);
+    --dlux-file-meta-ink: #9090b0;
+    --dlux-menu-item-ink: var(--htitle);
+    --dlux-menu-danger-hover-ink: #ffd4ff;
+    --dlux-accordion-button-ink: var(--title);
+    --dlux-nav-link-ink: #9090b0;
+    --dlux-tool-btn-hover-ink: var(--body);
+    --dlux-driver-popover-prev-btn-hover-ink: var(--primal);
+    --dlux-driver-popover-progress-text-ink: #8fb4cb;
+    --dlux-driver-popover-description-ink: #c7d4ea;
+    --dlux-driver-popover-prev-btn-ink: #c7d4ea;
+    --dlux-titlebar-btn-hover-ink: var(--primal_dark);
+    --dlux-a-hover-ink: var(--primal_dark);
+    --dlux-page-tabs-active-ink: var(--primal);
+
+    /* Lines */
+    --dlux-filter-field-line: var(--dlux-form-border);
+    --dlux-line-soft: rgba(var(--primal-rgb), 0.12);
+    --dlux-line-faint: rgba(var(--primal-rgb), 0.22);
+    --dlux-line: rgba(var(--primal-rgb), 0.2);
+    --dlux-alert-info-line: rgba(var(--primal-rgb), 0.35);
+    --dlux-line-solid: var(--cyber-border);
+    --dlux-alert-success-line: rgba(57, 255, 20, 0.35);
+    --dlux-line-accent: rgba(var(--primal-rgb), 0.35);
+    --dlux-titlebar-border-bottom: 1px solid rgba(var(--primal-rgb), 0.3);
+    --dlux-filter-form-control-hover-line: rgba(var(--primal-rgb), 0.4);
+    --dlux-filter-clear-btn-warning-line: rgba(255, 255, 0, 0.3);
+    --dlux-line-drop: var(--primal);
+    --dlux-dropdown-menu-line: rgba(var(--primal-rgb), 0.3);
+    --dlux-btn-primary-hover-line: var(--primal_dark);
+    --dlux-alert-warning-line: rgba(255, 255, 0, 0.35);
+    --dlux-alert-danger-line: rgba(255, 0, 255, 0.35);
+    --dlux-badge-bg-primary-line: var(--primal);
+    --dlux-tooltip-inner-line: rgba(var(--primal-rgb), 0.3);
+    --dlux-user-trigger-hover-line: rgba(var(--primal-rgb), 0.34);
+    --dlux-user-dropdown-card-line: rgba(var(--primal-rgb), 0.24);
+    --dlux-tool-btn-hover-line: rgba(var(--primal-rgb), 0.36);
+    --dlux-theme-popup-line: rgba(var(--primal-rgb), 0.3);
+    --dlux-current-theme-indicator-line: rgba(var(--primal-rgb), 0.5);
+    --dlux-titlebar-btn-hover-line: rgba(255, 0, 255, 0.4);
+    --dlux-filter-chip-hover-line: var(--primal);
+    --dlux-permissions-card-header-border-bottom: 1px solid rgba(var(--primal-rgb), 0.25);
+
+    /* Surfaces and fills */
+    --dlux-tip-bg: rgba(10, 10, 15, 0.95);
+    --dlux-btn-primary-end: #00cccc;
+    --dlux-panel-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.98));
+    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-hover-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-strip-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05), rgba(255, 0, 255, 0.04));
+    --dlux-tool-hover-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%), rgba(var(--primal-rgb), 0.08);
+    --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.15);
+    --dlux-alert-danger-bg: rgba(255, 0, 255, 0.12);
+    --dlux-well-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96), rgba(10, 10, 15, 0.96));
+    --dlux-alert-success-bg: rgba(57, 255, 20, 0.12);
+    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #1a0a2e 100%);
+    --dlux-chart-container-sys-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%);
+    --dlux-tile-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%);
+    --dlux-logo-plate-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.18), rgba(255, 0, 255, 0.08)), rgba(224, 224, 255, 0.88);
+    --dlux-titlebar-contrast-titlebar-logo-filter: brightness(1.16) contrast(1.2) drop-shadow(0 0 0.48rem rgba(var(--primal-rgb), 0.52));
+    --dlux-theme-preview-outline: 2px solid rgba(var(--primal-rgb), 0.3);
+    --dlux-input-group-text-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.1) 0%, rgba(var(--primal-rgb), 0.05) 100%);
+    --dlux-filter-form-control-focus-bg: linear-gradient(180deg, rgba(20, 20, 35, 0.98), rgba(12, 12, 20, 0.96));
+    --dlux-filter-clear-btn-warning-bg: radial-gradient(circle at top, rgba(255, 255, 0, 0.12), transparent 56%), linear-gradient(180deg, rgba(40, 40, 10, 0.98), rgba(25, 25, 5, 0.96));
+    --dlux-file-tag-bg: rgba(var(--primal-rgb), 0.15);
+    --dlux-file-tool-bg: rgba(var(--primal-rgb), 0.1);
+    --dlux-file-tool-scan-bg: rgba(255, 255, 0, 0.15);
+    --dlux-file-icon-bg: rgba(var(--primal-rgb), 0.15);
+    --dlux-tbody-tr-hover-td-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-menu-item-focus-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-menu-danger-hover-bg: rgba(255, 0, 255, 0.18);
+    --dlux-menu-danger-focus-bg: rgba(255, 0, 255, 0.18);
+    --dlux-btn-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-btn-primary-active-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-alert-warning-bg: rgba(255, 255, 0, 0.1);
+    --dlux-alert-info-bg: rgba(var(--primal-rgb), 0.12);
+    --dlux-badge-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-text-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00d7d7 100%);
+    --dlux-badge-text-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00d7d7 100%);
+    --dlux-btn-close-filter: invert(0.8) sepia(1) hue-rotate(170deg) saturate(5);
+    --dlux-list-group-item-active-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.15) 0%, rgba(255, 0, 255, 0.1) 100%);
+    --dlux-user-trigger-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.1), rgba(255, 0, 255, 0.08));
+    --dlux-user-trigger-hover-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.16), rgba(255, 0, 255, 0.12));
+    --dlux-completeness-container-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.07), rgba(255, 0, 255, 0.05));
+    --dlux-glass-note-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.95), rgba(12, 12, 20, 0.92));
+    --dlux-tool-btn-hover-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.18), rgba(255, 0, 255, 0.14));
+    --dlux-driver-popover-next-btn-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.9), rgba(255, 0, 255, 0.78));
+    --dlux-titlebar-btn-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-titlebar-btn-hover-bg: rgba(255, 0, 255, 0.15);
+    --dlux-focus-outline: 2px solid var(--primal);
+    --dlux-filter-submit-bg: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96));
+    --dlux-model-header-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.1) 0%, transparent 100%);
+    --dlux-driver-popover-next-btn-hover-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(255, 0, 255, 0.9));
+    --dlux-btn-primary-any-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-badge-bg-success-bg: linear-gradient(135deg, var(--neon-lime) 0%, #2de010 100%);
+    --dlux-badge-bg-warning-bg: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%);
+
+    /* Shadows and glows */
+    --dlux-page-tabs-active-shadow: inset 0 2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
+    --dlux-field-focus-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.25), 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
+    --dlux-tool-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 0 10px rgba(var(--primal-rgb), 0.06);
+    --dlux-float-shadow: 0 20px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--primal-rgb), 0.12);
+    --dlux-lift-shadow: 0 0 24px rgba(var(--primal-rgb), 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    --dlux-picker-ring: 0 0 0 2px var(--body), 0 0 0 4px var(--primal), 0 0 20px rgba(var(--primal-rgb), 0.5);
+    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 40px rgba(var(--primal-rgb), 0.1);
+    --dlux-card-hover-shadow: 0 0 30px rgba(var(--primal-rgb), 0.12);
+    --dlux-titlebar-shadow: 0 2px 20px rgba(var(--primal-rgb), 0.15);
+    --dlux-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.5);
+    --dlux-titlebar-btn-light-hover-shadow: 0 0 15px rgba(255, 0, 255, 0.3);
+    --dlux-logo-plate-shadow: 0 0 16px rgba(var(--primal-rgb), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    --dlux-titlebar-halo-titlebar-logo-filter: drop-shadow(0 0 0.5rem rgba(var(--primal-rgb), 0.68)) drop-shadow(0 0 0.9rem rgba(255, 0, 255, 0.32));
+    --dlux-theme-preview-active-shadow: 0 0 20px rgba(var(--primal-rgb), 0.5);
+    --dlux-file-card-shadow: 0 0 15px rgba(var(--primal-rgb), 0.08);
+    --dlux-file-field-dragover-file-card-shadow: 0 0 25px rgba(var(--primal-rgb), 0.2);
+    --dlux-file-icon-shadow: 0 0 15px rgba(var(--primal-rgb), 0.15);
+    --dlux-heading-glow: 0 0 10px rgba(var(--primal-rgb), 0.3);
+    --dlux-dropdown-menu-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1);
+    --dlux-menu-hover-glow: 0 0 8px rgba(var(--primal-rgb), 0.38);
+    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(var(--primal-rgb), 0.12);
+    --dlux-menu-danger-shadow: inset 3px 0 0 rgba(255, 0, 255, 0.88), inset 0 0 0 1px rgba(255, 0, 255, 0.2);
+    --dlux-btn-primary-hover-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+    --dlux-btn-dark-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1);
+    --dlux-h1-glow: 0 0 20px rgba(var(--primal-rgb), 0.3);
+    --dlux-label-glow: 0 0 5px rgba(var(--primal-rgb), 0.3);
+    --dlux-icon-glow: 0 0 5px rgba(var(--primal-rgb), 0.3);
+    --dlux-nav-link-active-shadow: inset 0 2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
+    --dlux-modern-tabs-nav-link-active-shadow: 0 10px 30px rgba(var(--primal-rgb), 0.3), 0 0 0 1px rgba(var(--primal-rgb), 0.3);
+    --dlux-alert-success-shadow: 0 0 20px rgba(57, 255, 20, 0.15);
+    --dlux-progress-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+    --dlux-progress-bar-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-list-group-item-active-shadow: inset 3px 0 0 var(--primal), 0 0 20px rgba(var(--primal-rgb), 0.15);
+    --dlux-stats-card-shadow: 0 0 16px rgba(var(--primal-rgb), 0.06);
+    --dlux-timeline-content-shadow: 0 0 14px rgba(var(--primal-rgb), 0.05);
+    --dlux-stats-value-glow: 0 0 12px rgba(var(--primal-rgb), 0.28);
+    --dlux-activityLogDetailModal-modal-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.16);
+    --dlux-driver-popover-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.22);
+    --dlux-driver-popover-next-btn-shadow: 0 0 18px rgba(var(--primal-rgb), 0.2);
+    --dlux-theme-popup-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1);
+    --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.2), 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-titlebar-btn-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1);
+    --dlux-titlebar-sidebar-toggle-hover-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16);
+    --dlux-a-glow: 0 0 5px rgba(var(--primal-rgb), 0.2);
+    --dlux-focus-glow: 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-filter-chip-shadow: 0 0 10px rgba(var(--primal-rgb), 0.08);
+    --dlux-filter-chip-hover-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2);
+    --dlux-titlebar-btn-hover-shadow: 0 0 25px rgba(255, 0, 255, 0.3);
+    --dlux-glass-container-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
+    --dlux-raised-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 20px rgba(var(--primal-rgb), 0.14);
+
+    /* Form fields */
+    --dlux-form-surface: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96));
+    --dlux-form-border: rgba(var(--primal-rgb), 0.2);
+    --dlux-form-border-strong: rgba(var(--primal-rgb), 0.5);
+    --dlux-form-focus-ring: rgba(var(--primal-rgb), 0.25);
+    --dlux-form-muted: #a0a0c0;
+    --dlux-form-check-input-bg: rgba(30, 30, 50, 0.8);
+    --dlux-form-check-input-checked-bg: rgba(0, 200, 200, 0.85);
+    --dlux-form-check-input-checked-line: rgba(var(--primal-rgb), 0.6);
+    --dlux-form-check-input-checked-shadow: 0 0 8px rgba(var(--primal-rgb), 0.35);
+
+    /* Tables */
+    --dlux-table-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 64%), linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99));
     --dlux-table-border-strong: rgba(255, 0, 255, 0.28);
-    --dlux-table-shadow: 0 22px 46px -30px rgba(0, 0, 0, 0.76);
     --dlux-table-header-surface: linear-gradient(180deg, rgba(25, 18, 40, 0.98), rgba(20, 18, 34, 0.98));
-    --dlux-table-header-text: #f7fbff;
     --dlux-table-row-odd: rgba(10, 10, 15, 0.98);
     --dlux-table-row-even: rgba(18, 18, 31, 0.98);
     --dlux-table-row-hover: rgba(30, 30, 51, 0.98);
-    --dlux-table-cell-border: rgba(0, 255, 255, 0.12);
+    --dlux-table-cell-border: rgba(var(--primal-rgb), 0.12);
     --dlux-table-sort-muted: rgba(224, 224, 255, 0.76);
     --dlux-table-empty-muted: rgba(159, 176, 203, 0.88);
     --dlux-table-empty-surface: linear-gradient(180deg, rgba(15, 15, 26, 0.98), rgba(5, 5, 8, 0.99));
-    --dlux-table-empty-icon-bg: rgba(0, 255, 255, 0.08);
+    --dlux-table-empty-icon-bg: rgba(var(--primal-rgb), 0.08);
     --dlux-table-empty-icon-color: #efffff;
-    --dlux-table-empty-icon-shadow: inset 0 0 0 1px rgba(0, 255, 255, 0.16);
     --dlux-table-footer-surface: linear-gradient(180deg, rgba(10, 10, 15, 0.96), rgba(5, 5, 8, 0.98));
     --dlux-table-footer-text: rgba(224, 224, 255, 0.82);
-    --dlux-density-card-border: rgba(0, 255, 255, 0.16);
-    --dlux-density-card-surface:
-        radial-gradient(circle at top, rgba(0, 255, 255, 0.09), transparent 68%),
-        linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99));
-    --dlux-density-card-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 18px 34px -28px rgba(0, 0, 0, 0.76);
-    --dlux-density-card-hover-border: rgba(0, 255, 255, 0.26);
-    --dlux-density-card-hover-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.05),
-        0 20px 36px -28px rgba(0, 0, 0, 0.8);
-    --dlux-density-card-active-border: rgba(0, 255, 255, 0.32);
-    --dlux-density-card-active-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.05),
-        0 0 0 0.18rem rgba(0, 255, 255, 0.14);
-    --dlux-density-card-icon-bg: rgba(0, 255, 255, 0.08);
+    --dlux-density-card-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.09), transparent 68%), linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99));
     --dlux-density-card-icon-color: #efffff;
-    --dlux-density-card-title: #f7fbff;
     --dlux-density-card-copy: rgba(159, 176, 203, 0.92);
-    --dlux-table-chip-bg: rgba(0, 255, 255, 0.06);
-    --dlux-table-chip-border: rgba(0, 255, 255, 0.18);
+    --dlux-table-chip-border: rgba(var(--primal-rgb), 0.18);
     --dlux-table-chip-text: #f3f9ff;
-    --dlux-table-chip-hover-bg: rgba(0, 255, 255, 0.14);
     --dlux-table-chip-active-bg: rgba(255, 0, 255, 0.18);
     --dlux-table-chip-active-border: rgba(255, 0, 255, 0.34);
-    --dlux-table-page-bg: rgba(0, 255, 255, 0.05);
-    --dlux-table-page-border: rgba(0, 255, 255, 0.18);
+    --dlux-table-page-border: rgba(var(--primal-rgb), 0.18);
     --dlux-table-page-text: #f5fbff;
-    --dlux-table-page-hover-bg: rgba(0, 255, 255, 0.12);
     --dlux-table-page-hover-border: rgba(255, 0, 255, 0.28);
-    --dlux-table-page-active-bg: rgba(0, 255, 255, 0.92);
-    --dlux-table-page-active-border: rgba(0, 255, 255, 0.92);
-    --dlux-table-page-active-text: #050508;
-    --dlux-table-page-disabled-bg: rgba(255, 255, 255, 0.02);
-    --dlux-table-page-disabled-border: rgba(0, 255, 255, 0.08);
+    --dlux-table-page-disabled-border: rgba(var(--primal-rgb), 0.08);
     --dlux-table-page-disabled-text: rgba(224, 224, 255, 0.46);
-    --dlux-table-sticky-shadow: 10px 0 26px -20px rgba(0, 255, 255, 0.22);
-    --dlux-table-row-deleted-bg: rgba(255, 255, 255, 0.03);
+    --dlux-table-sticky-shadow: 10px 0 26px -20px rgba(var(--primal-rgb), 0.22);
     --dlux-table-row-deleted-text: #8f9eb8;
     --dlux-table-row-danger-bg: rgba(92, 20, 52, 0.84);
     --dlux-table-row-danger-hover-bg: rgba(118, 28, 66, 0.92);
+    --dlux-page-left-line: rgba(var(--primal-rgb), 0.25);
+    --dlux-page-right-bg: linear-gradient(135deg, var(--hbody) 0%, #1a0a2e 100%);
+    --dlux-page-input-bg: rgba(10, 10, 15, 0.6);
+    --dlux-page-input-focus-shadow: 0 0 0 3px rgba(var(--primal-rgb), 0.2), 0 0 20px rgba(var(--primal-rgb), 0.2);
+
+    /* Sidebar */
+    --dlux-sidebar-edge-color: rgba(var(--primal-rgb), 0.2);
+    --dlux-sidebar-folder-bg: rgba(10, 14, 32, 0.3);
+    --dlux-sidebar-folder-active-bg: rgba(var(--primal-rgb), 0.09);
+    --dlux-sidebar-shadow: -5px 0 30px rgba(var(--primal-rgb), 0.1);
+    --dlux-sidebar-list-group-item-active-glow: 0 0 10px rgba(var(--primal-rgb), 0.5);
+    --dlux-sidebar-toolbar-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.02), rgba(var(--primal-rgb), 0)), linear-gradient(to top, rgba(var(--primal-rgb), 0.12), rgba(10, 10, 15, 0.94));
+    --dlux-sidebar-toolbar-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 -10px 20px rgba(0, 0, 0, 0.3);
+    --dlux-sidebar-toolbar-before-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.04);
+    --dlux-sidebar-toolbar-link-bg: rgba(var(--primal-rgb), 0.04);
+    --dlux-sidebar-density-indicator-bg: rgba(var(--primal-rgb), 0.04);
+    --dlux-sidebar-density-popup-line: rgba(var(--primal-rgb), 0.3);
+    --dlux-sidebar-density-popup-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--primal-rgb), 0.08);
+    --dlux-sidebar-density-chip-ink: rgba(var(--primal-rgb), 0.5);
+
+    /* Setup builder */
+    --dlux-setup-shell-bg: linear-gradient(180deg, rgba(15, 15, 26, 0.98), rgba(10, 10, 15, 0.98));
+    --dlux-setup-shell-border: rgba(var(--primal-rgb), 0.2);
+    --dlux-setup-card-bg: rgba(18, 18, 31, 0.95);
+    --dlux-setup-card-border: rgba(255, 0, 255, 0.15);
+    --dlux-setup-item-bg: rgba(18, 18, 31, 0.9);
+    --dlux-setup-item-border: rgba(var(--primal-rgb), 0.15);
+    --dlux-setup-item-shadow: 0 0 20px rgba(var(--primal-rgb), 0.15);
+    --dlux-setup-item-active-ring: rgba(var(--primal-rgb), 0.4);
+    --dlux-setup-tree-bg: linear-gradient(180deg, rgba(10, 10, 15, 0.95), rgba(15, 15, 26, 0.95));
+    --dlux-setup-tree-accent: rgba(255, 0, 255, 0.3);
+    --dlux-setup-connector: rgba(var(--primal-rgb), 0.25);
+    --dlux-setup-badge-bg: rgba(255, 0, 255, 0.15);
+    --dlux-setup-muted: #a0a0c0;
+
+    /* Tutorial */
+    --dlux-tut-bar-bg: rgba(10, 10, 15, 0.96);
+    --dlux-tut-next-bg: linear-gradient(135deg, var(--primal), var(--neon-purple));
+    --dlux-tut-next-bg-hover: linear-gradient(135deg, var(--primal_dark), var(--neon-purple));
+    --dlux-tut-prev-bg-hover: rgba(var(--primal-rgb), 0.08);
+    --dlux-tut-prev-border: var(--cyber-border);
+    --dlux-tut-skip-color: #ff4d6d;
+    --dlux-tut-skip-border: rgba(255, 77, 109, 0.25);
+    --dlux-tut-skip-bg-hover: rgba(255, 77, 109, 0.08);
 }
 
-/* Page Background */
-:root.theme-neon body {
-    background: 
-        radial-gradient(ellipse at 20% 80%, rgba(255, 0, 255, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 20%, rgba(0, 255, 255, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 50% 50%, rgba(191, 0, 255, 0.03) 0%, transparent 70%),
-        var(--cyber-black) !important;
-}
-
-/* Force options to inherit neon theme colors */
-:root.theme-neon select option {
-    background-color: var(--cyber-panel);
-    color: var(--title);
-}
-
-/* --- Global Elements with Neon Glow --- */
-
-/* 1. Global, Cards & Modals - Cyberpunk Panels */
-:root.theme-neon .card:not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-neon .card-body:not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-neon .dashboard-card:not([class*="text-bg-"]):not([class*="bg-"]), 
-:root.theme-neon .option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-neon .list-group-item:not([class*="text-bg-"]):not([class*="bg-"]):not(.active),
-:root.theme-neon .modal-content,
-:root.theme-neon .chart-container-sys {
-    background-color: var(--cyber-panel) !important;
-    color: var(--title) !important;
-    /* border: 1px solid rgba(0, 255, 255, 0.15) !important; */
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .card:hover,
-:root.theme-neon .dashboard-card:hover {
-    box-shadow: 0 0 30px rgba(0, 255, 255, 0.12) !important;
-    border-color: rgba(0, 255, 255, 0.3) !important;
-}
-
-/* Selective Border Coloring */
-:root.theme-neon .card:not([class*="border-"]),
-:root.theme-neon .card-body:not([class*="border-"]),
-:root.theme-neon .dashboard-card:not([class*="border-"]),
-:root.theme-neon .list-group-item:not([class*="border-"]),
-:root.theme-neon .modal-content:not([class*="border-"]),
-:root.theme-neon .chart-container-sys:not([class*="border-"]) {
-    border-color: rgba(0, 255, 255, 0.15) !important;
-}
-
-/* Chart Fix */
-:root.theme-neon .chart-container-sys {
-    background-color: transparent !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .module-card,
-:root.theme-neon .chart-container-sys {
-    background:
-        linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%) !important;
-    border: 1px solid rgba(0, 255, 255, 0.18) !important;
-    box-shadow:
-        0 0 24px rgba(0, 255, 255, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.03) !important;
-}
-
-:root.theme-neon .module-card:hover,
-:root.theme-neon .chart-container-sys:hover {
-    border-color: rgba(0, 255, 255, 0.34) !important;
-    box-shadow:
-        0 0 30px rgba(0, 255, 255, 0.14),
-        0 0 10px rgba(255, 0, 255, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .module-card .module-icon-wrapper {
-    background:
-        radial-gradient(circle at 30% 30%, rgba(0, 255, 255, 0.24), transparent 68%),
-        linear-gradient(180deg, rgba(8, 18, 34, 0.98), rgba(18, 10, 30, 0.94)) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-    box-shadow:
-        0 0 18px rgba(0, 255, 255, 0.12),
-        inset 0 0 18px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .module-card .module-name,
-:root.theme-neon .chart-container-sys h5,
-:root.theme-neon .chart-container-sys h6 {
-    color: #f5fbff !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .module-card .module-desc,
-:root.theme-neon .module-card .text-muted,
-:root.theme-neon .chart-container-sys .text-muted,
-:root.theme-neon .chart-container-sys small {
-    color: #9fb0cb !important;
-}
-
-:root.theme-neon .module-card .module-action,
-:root.theme-neon .chart-container-sys .module-action {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 8px rgba(0, 255, 255, 0.18) !important;
-}
-
-:root.theme-neon .module-card .border-top,
-:root.theme-neon .chart-container-sys .border-top {
-    border-top-color: rgba(0, 255, 255, 0.14) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 0, 255, 0.04);
-}
-
-:root.theme-neon .module-card .display-6,
-:root.theme-neon .chart-container-sys .display-6 {
-    text-shadow: 0 0 14px rgba(0, 255, 255, 0.16) !important;
-}
-
-:root.theme-neon .list-group-item.bg-transparent {
-    background-color: transparent !important;
-}
-
-/* Sidebar - Cyberpunk Edition */
-:root.theme-neon #sidebar {
-    background: linear-gradient(180deg, var(--cyber-dark) 0%, var(--cyber-black) 100%) !important;
-    --sidebar-edge-color: rgba(0, 255, 255, 0.2);
-    box-shadow: -5px 0 30px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .text-muted,
-:root.theme-neon .text-secondary {
-    color: #a0a0c0 !important;
-}
-
-:root.theme-neon .bg-light {
-    background-color: var(--cyber-dark) !important;
-    border-color: rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .bg-white {
-    background-color: var(--cyber-panel) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon .border-white {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-/* 2. Titlebar - Glowing Header */
-:root.theme-neon .titlebar {
-    background: linear-gradient(90deg, var(--cyber-black) 0%, var(--cyber-dark) 50%, #1a0a2e 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 2px 20px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .titlebar p,
-:root.theme-neon .titlebar .btn-light,
-:root.theme-neon .titlebar .btn-light .bi {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-}
-
-:root.theme-neon .titlebar .btn-light:hover {
-    background-color: rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-pink) !important;
-    box-shadow: 0 0 15px rgba(255, 0, 255, 0.3) !important;
-}
-
-:root.theme-neon .titlebar .btn-light:hover .bi {
-    color: var(--neon-pink) !important;
-}
-
-:root.theme-neon .titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {
-    background:
-        linear-gradient(135deg, rgba(0, 255, 255, 0.18), rgba(255, 0, 255, 0.08)),
-        rgba(224, 224, 255, 0.88) !important;
-    border-color: rgba(0, 255, 255, 0.42) !important;
-    box-shadow:
-        0 0 16px rgba(0, 255, 255, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
-}
-
-:root.theme-neon .titlebar[data-titlebar-logo-treatment="halo"] .titlebar__logo {
-    filter:
-        drop-shadow(0 0 0.5rem rgba(0, 255, 255, 0.68))
-        drop-shadow(0 0 0.9rem rgba(255, 0, 255, 0.32)) !important;
-}
-
-:root.theme-neon .titlebar[data-titlebar-logo-treatment="contrast"] .titlebar__logo {
-    filter:
-        brightness(1.16)
-        contrast(1.2)
-        drop-shadow(0 0 0.48rem rgba(0, 255, 255, 0.52)) !important;
-}
-
-/* 3. Forms & Inputs - Neon Glowing Fields */
-:root.theme-neon .dlux-form,
-:root.theme-neon .dlux-document-form,
-:root.theme-neon .dlux-filter {
-    --dlux-document-form-surface: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96));
-    --dlux-document-form-border: rgba(0, 255, 255, 0.2);
-    --dlux-document-form-border-strong: rgba(0, 255, 255, 0.5);
-    --dlux-document-form-focus-ring: rgba(0, 255, 255, 0.25);
-    --dlux-document-form-muted: #a0a0c0;
-}
-
-:root.theme-neon .form-control,
-:root.theme-neon .form-select,
-:root.theme-neon .input-group-text {
-    background-color: var(--cyber-panel) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    color: var(--title) !important;
-    box-shadow: inset 0 1px 0 rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .form-control:focus,
-:root.theme-neon .form-select:focus {
-    background-color: var(--cyber-dark) !important;
-    border-color: var(--neon-cyan) !important;
-    color: #fff !important;
-    box-shadow: 
-        0 0 0 0.2rem rgba(0, 255, 255, 0.25),
-        0 0 15px rgba(0, 255, 255, 0.3) !important;
-    outline: none !important;
-}
-
-:root.theme-neon .dlux-form .form-control,
-:root.theme-neon .dlux-form .form-select,
-:root.theme-neon .dlux-form textarea,
-:root.theme-neon .dlux-document-form .form-control,
-:root.theme-neon .dlux-document-form .form-select,
-:root.theme-neon .dlux-document-form textarea,
-:root.theme-neon .dlux-filter .form-control,
-:root.theme-neon .dlux-filter .form-select,
-:root.theme-neon .dlux-filter textarea {
-    background: var(--dlux-document-form-surface) !important;
-    border-color: var(--dlux-document-form-border) !important;
-    color: var(--title) !important;
-    box-shadow: 
-        inset 0 1px 0 rgba(0, 255, 255, 0.03),
-        0 0 10px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .dlux-form .form-control:hover,
-:root.theme-neon .dlux-form .form-select:hover,
-:root.theme-neon .dlux-form textarea:hover,
-:root.theme-neon .dlux-document-form .form-control:hover,
-:root.theme-neon .dlux-document-form .form-select:hover,
-:root.theme-neon .dlux-document-form textarea:hover,
-:root.theme-neon .dlux-filter .form-control:hover,
-:root.theme-neon .dlux-filter .form-select:hover,
-:root.theme-neon .dlux-filter textarea:hover {
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .dlux-form .form-control:focus,
-:root.theme-neon .dlux-form .form-select:focus,
-:root.theme-neon .dlux-form textarea:focus,
-:root.theme-neon .dlux-document-form .form-control:focus,
-:root.theme-neon .dlux-document-form .form-select:focus,
-:root.theme-neon .dlux-document-form textarea:focus,
-:root.theme-neon .dlux-filter .form-control:focus,
-:root.theme-neon .dlux-filter .form-select:focus,
-:root.theme-neon .dlux-filter textarea:focus {
-    background: linear-gradient(180deg, rgba(20, 20, 35, 0.98), rgba(12, 12, 20, 0.96)) !important;
-    border-color: var(--neon-cyan) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(0, 255, 255, 0.05),
-        0 0 0 0.22rem var(--dlux-document-form-focus-ring),
-        0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-filter .btn.dlux-filter-toggle[aria-expanded="true"] {
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    background: linear-gradient(180deg, rgba(0, 40, 40, 0.98), rgba(0, 25, 25, 0.96)) !important;
-    box-shadow: 
-        inset 0 1px 0 rgba(0, 255, 255, 0.1),
-        0 0 15px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon label,
-:root.theme-neon .form-label,
+/* --- Page and text --- */
 :root.theme-neon .col-form-label {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
+    color: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
 }
 
-/* Placeholder with Neon Tint */
-.theme-neon input::placeholder, 
-.theme-neon textarea::placeholder,
-.theme-neon .form-control::placeholder { 
-    color: #606080 !important; 
-    opacity: 1 !important; 
+:root.theme-neon :is(.info-label, .info-label-sm, .filter-label, .stat-title) {
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
 }
 
-.theme-neon input::-webkit-input-placeholder,
-.theme-neon textarea::-webkit-input-placeholder,
-.theme-neon .form-control::-webkit-input-placeholder {
-    color: #606080 !important;
-    opacity: 1 !important;
-}
-
-.theme-neon input::-moz-placeholder,
-.theme-neon textarea::-moz-placeholder,
-.theme-neon .form-control::-moz-placeholder {
-    color: #606080 !important;
-    opacity: 1 !important;
-}
-
-/* Form Actions - Neon Buttons */
-:root.theme-neon .dlux-filter .dlux-filter-chip,
-:root.theme-neon .dlux-filter .dlux-filter-action {
-    border-color: rgba(0, 255, 255, 0.25) !important;
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96)) !important;
-    color: var(--title) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .dlux-filter .btn.dlux-filter-submit {
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.3) !important;
-    background: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96)) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .dlux-filter .btn.dlux-filter-toggle {
-    color: #c0c0e0 !important;
-    border-color: rgba(255, 0, 255, 0.2) !important;
-    background: linear-gradient(180deg, rgba(25, 18, 31, 0.98), rgba(15, 10, 20, 0.96)) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-chip:hover,
-:root.theme-neon .dlux-filter .dlux-filter-chip:focus-visible,
-:root.theme-neon .dlux-filter .dlux-filter-action:hover,
-:root.theme-neon .dlux-filter .dlux-filter-action:focus-visible {
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-action i {
-    color: var(--neon-cyan) !important;
-}
-
-/* Primary Action - Hot Pink Glow */
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-primary {
-    color: var(--neon-pink) !important;
-    text-shadow: 0 0 10px rgba(255, 0, 255, 0.5) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-primary,
-:root.theme-neon .dlux-filter a.dlux-filter-action.btn-primary {
-    color: #ffe6ff !important;
-    border-color: rgba(255, 0, 255, 0.34) !important;
-    background: linear-gradient(180deg, rgba(44, 0, 48, 0.98), rgba(24, 0, 28, 0.96)) !important;
-    box-shadow: 0 0 14px rgba(255, 0, 255, 0.16) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-primary:hover,
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-primary:focus-visible,
-:root.theme-neon .dlux-filter a.dlux-filter-action.btn-primary:hover,
-:root.theme-neon .dlux-filter a.dlux-filter-action.btn-primary:focus-visible {
-    border-color: rgba(255, 0, 255, 0.55) !important;
-    background: linear-gradient(180deg, rgba(64, 0, 70, 0.98), rgba(34, 0, 38, 0.96)) !important;
-    box-shadow: 0 0 22px rgba(255, 0, 255, 0.26) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-outline-success,
-:root.theme-neon .dlux-filter a.dlux-filter-action.btn-outline-success {
-    color: var(--neon-lime) !important;
-    border-color: rgba(57, 255, 20, 0.3) !important;
-    background: linear-gradient(180deg, rgba(10, 40, 10, 0.98), rgba(5, 25, 5, 0.96)) !important;
-    box-shadow: 0 0 10px rgba(57, 255, 20, 0.1) !important;
-}
-
-:root.theme-neon .dlux-filter .dlux-filter-action.btn-outline-primary,
-:root.theme-neon .dlux-filter a.dlux-filter-action.btn-outline-primary {
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.3) !important;
-    background: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96)) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.1) !important;
-}
-
-/* Neutral/Warning - Orange Glow */
-
-:root.theme-neon .dlux-filter .btn.dlux-filter-clear.btn-warning {
-    color: var(--neon-yellow) !important;
-    text-shadow: 0 0 10px rgba(255, 255, 0, 0.4) !important;
-    border-color: rgba(255, 255, 0, 0.3) !important;
-    background:
-        radial-gradient(circle at top, rgba(255, 255, 0, 0.12), transparent 56%),
-        linear-gradient(180deg, rgba(40, 40, 10, 0.98), rgba(25, 25, 5, 0.96)) !important;
-}
-
-/* File Cards - Cyberpunk Style */
-:root.theme-neon .dlux-file-card {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96)) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .dlux-file-field.is-dragover .dlux-file-card,
-:root.theme-neon .dlux-file-card:hover,
-:root.theme-neon .dlux-file-card:focus-visible {
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 25px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-file-tag {
-    background: rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .dlux-file-tool {
-    background: rgba(0, 255, 255, 0.1) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-file-tool-upload {
-    background: rgba(0, 255, 255, 0.2) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-file-tool-scan {
-    background: rgba(255, 255, 0, 0.15) !important;
-    color: var(--neon-yellow) !important;
-    border: 1px solid rgba(255, 255, 0, 0.3) !important;
-}
-
-:root.theme-neon .dlux-file-tool-clear {
-    background: rgba(255, 0, 255, 0.15) !important;
-    color: var(--neon-pink) !important;
-    border: 1px solid rgba(255, 0, 255, 0.3) !important;
-}
-
-:root.theme-neon .dlux-file-icon {
-    background: rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .dlux-file-name {
-    color: var(--title) !important;
-}
-
-:root.theme-neon .dlux-file-meta {
-    color: #9090b0 !important;
-}
-
-/* 4. Tables - Cyberpunk Data Grid */
-:root.theme-neon .table {
-    color: var(--title) !important;
-    --bs-table-color: var(--title) !important;
-    --bs-table-striped-color: var(--title) !important;
-    --bs-table-active-color: var(--title) !important;
-}
-
-:root.theme-neon .table thead th {
-    background: var(--dlux-table-header-surface) !important;
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    border-bottom: 2px solid var(--neon-cyan) !important;
-}
-
-:root.theme-neon .table>tbody>tr>td, 
-:root.theme-neon .table>tbody>tr>th {
-    border-color: rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .table>tbody>tr:nth-child(odd)>td, 
-:root.theme-neon .table>tbody>tr:nth-child(odd)>th {
-    --bs-table-bg-type: var(--cyber-black) !important; 
-    background-color: var(--cyber-black) !important;
-    color: var(--htitle) !important;
-}
-
-:root.theme-neon .table>tbody>tr:nth-child(even)>td, 
-:root.theme-neon .table>tbody>tr:nth-child(even)>th {
-    --bs-table-bg-type: var(--cyber-panel) !important;
-    background-color: var(--cyber-panel) !important;
-    color: var(--htitle) !important;
-}
-
-:root.theme-neon .table>tbody>tr:hover>td,
-:root.theme-neon .table>tbody>tr:hover>th {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-    box-shadow: inset 0 0 20px rgba(0, 255, 255, 0.05) !important;
-}
-
-/* 5. Dropdowns - Holographic Menu */
-:root.theme-neon .dropdown-menu {
-    background-color: var(--cyber-panel) !important;
-    border-color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 
-        0 10px 40px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .dropdown-item {
-    color: var(--htitle) !important;
-}
-
-:root.theme-neon .dropdown-item:hover,
-:root.theme-neon .dropdown-item:focus,
-:root.theme-neon .dropdown-item:active,
-:root.theme-neon .dropdown-item.active {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-    color: #eaffff !important;
-    border-color: transparent !important;
-    box-shadow:
-        inset 3px 0 0 rgba(0, 255, 255, 0.92),
-        inset 0 0 0 1px rgba(0, 255, 255, 0.18) !important;
-    text-shadow: 0 0 8px rgba(0, 255, 255, 0.38) !important;
-}
-
-:root.theme-neon .dropdown-item:hover i,
-:root.theme-neon .dropdown-item:focus i,
-:root.theme-neon .dropdown-item:active i,
-:root.theme-neon .dropdown-item.active i {
-    color: var(--neon-cyan) !important;
-    opacity: 1 !important;
-}
-
-:root.theme-neon .context-menu {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99)) !important;
-    border: 1px solid rgba(0, 255, 255, 0.22) !important;
-    box-shadow:
-        0 14px 34px rgba(0, 0, 0, 0.42),
-        0 0 24px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .context-menu-item {
-    color: var(--title) !important;
-}
-
-:root.theme-neon .context-menu-item:hover,
-:root.theme-neon .context-menu-item:focus,
-:root.theme-neon .context-menu-item:active {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-    color: #eaffff !important;
-    box-shadow:
-        inset 3px 0 0 rgba(0, 255, 255, 0.92),
-        inset 0 0 0 1px rgba(0, 255, 255, 0.18) !important;
-    text-shadow: 0 0 8px rgba(0, 255, 255, 0.38) !important;
-}
-
-:root.theme-neon .context-menu-item:hover i,
-:root.theme-neon .context-menu-item:focus i,
-:root.theme-neon .context-menu-item:active i {
-    color: var(--neon-cyan) !important;
-    opacity: 1 !important;
-}
-
-:root.theme-neon .context-menu-item.text-danger:hover,
-:root.theme-neon .context-menu-item.text-danger:focus,
-:root.theme-neon .context-menu-item.text-danger:active {
-    background-color: rgba(255, 0, 255, 0.18) !important;
-    color: #ffd4ff !important;
-    box-shadow:
-        inset 3px 0 0 rgba(255, 0, 255, 0.88),
-        inset 0 0 0 1px rgba(255, 0, 255, 0.2) !important;
-    text-shadow: 0 0 8px rgba(255, 0, 255, 0.34) !important;
-}
-
-:root.theme-neon .context-menu-divider {
-    border-top-color: rgba(0, 255, 255, 0.14) !important;
-}
-
-/* 5b. Buttons - Glowing Primary */
-:root.theme-neon .btn-primary, 
-:root.theme-neon .btn-primary *,
-:root.theme-neon .btn-primary:hover,
-:root.theme-neon .btn-primary:active,
-.theme-neon .btn-primary,
-.theme-neon .btn-primary * {
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, #00cccc 100%) !important;
-    border-color: var(--neon-cyan) !important;
-    color: var(--cyber-black) !important;
-    font-weight: 600 !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4) !important;
-    text-shadow: none !important;
-}
-
-:root.theme-neon .btn-primary > *,
-.theme-neon .btn-primary > * {
-    background: transparent !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .btn-primary:hover {
-    background: linear-gradient(135deg, var(--neon-pink) 0%, #d900d9 100%) !important;
-    border-color: var(--neon-pink) !important;
-    box-shadow: 0 0 30px rgba(255, 0, 255, 0.5) !important;
-    transform: translateY(-1px);
-}
-
-/* 6. Sidebar Active State & Scrollbar - Neon Accents */
-.theme-neon .sidebar .list-group-item:not(.active),
-.theme-neon .sidebar .accordion-button.collapsed,
-.theme-neon .sidebar .accordion-button {
-    color: #a0a0c0 !important;
-}
-
-:root.theme-neon .accordion-button::after,
-.theme-neon .accordion-button::after {
-    filter: none !important;
-}
-
-:root.theme-neon .sidebar,
-.theme-neon .sidebar {
-    --sidebar-divider-color: rgba(0, 255, 255, 0.075);
-    --sidebar-hover-bg: rgba(0, 255, 255, 0.05);
-    --sidebar-folder-bg: rgba(10, 14, 32, 0.3);
-    --sidebar-folder-active-bg: rgba(0, 255, 255, 0.09);
-    --sidebar-root-active-bg: rgba(0, 255, 255, 0.075);
-    --sidebar-folder-indicator-border: rgba(0, 255, 255, 0.18);
-}
-
-:root.theme-neon .sidebar .list-group-item.active,
-.theme-neon .sidebar .list-group-item.active,
-:root.theme-neon .sidebar.collapsed .accordion-button.has-active-child,
-.theme-neon .sidebar.collapsed .accordion-button.has-active-child {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-    background: rgba(0, 255, 255, 0.08) !important;
-    border-left: 3px solid var(--neon-cyan) !important;
-    box-shadow: 
-        inset 5px 0 15px rgba(0, 255, 255, 0.1),
-        0 0 15px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon ::-webkit-scrollbar-track {
-    background: var(--cyber-black); 
-}
-
-:root.theme-neon ::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, var(--neon-cyan), var(--neon-pink)) !important;
-    border: 3px solid var(--cyber-black);
-    border-radius: 10px;
-}
-
-:root.theme-neon ::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, var(--neon-pink), var(--neon-cyan)) !important;
-}
-
-/* 7. Plotly/Charts - Neon Data Visualization */
-:root.theme-neon .js-plotly-plot .main-svg {
-    background: transparent !important;
-}
-
-:root.theme-neon .js-plotly-plot text {
-    fill: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .js-plotly-plot .xgrid,
-:root.theme-neon .js-plotly-plot .ygrid,
-:root.theme-neon .js-plotly-plot .zerolinelayer path {
-    stroke: rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .js-plotly-plot .bg {
-    fill: rgba(0, 0, 0, 0) !important;
-}
-
-/* 8. Text Elements & Headers - Neon Typography */
-:root.theme-neon h1, 
-:root.theme-neon h2, 
-:root.theme-neon h3, 
-:root.theme-neon h4, 
-:root.theme-neon h5, 
-:root.theme-neon h6,
-:root.theme-neon .header-title,
-:root.theme-neon .stat-value,
-:root.theme-neon .form-text,
-:root.theme-neon .accordion-button,
-:root.theme-neon label,
-:root.theme-neon .form-label,
-:root.theme-neon .titlebar p,
-:root.theme-neon .card-title-sys,
-.theme-neon h1, 
-.theme-neon h2, 
-.theme-neon h3, 
-.theme-neon h4, 
-.theme-neon h5, 
-.theme-neon h6,
-.theme-neon .header-title,
-.theme-neon .stat-value,
-.theme-neon .form-text,
-.theme-neon .accordion-button,
-.theme-neon label,
-.theme-neon .form-label,
-.theme-neon .titlebar p,
-.theme-neon .card-title-sys {
-    color: #ffffff !important;
-}
-
-:root.theme-neon h1, 
-:root.theme-neon h2, 
-:root.theme-neon .page-title,
-.theme-neon h1, 
-.theme-neon h2, 
-.theme-neon .page-title {
-    text-shadow: 0 0 20px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .card-text-sys {
-    color: #a0a0c0 !important;
-}
-
-/* 9. Sidebar & Button Specifics */
-:root.theme-neon .sidebar .list-group-item,
-:root.theme-neon .sidebar .accordion-button,
-:root.theme-neon .sidebar .btn {
-    border-color: transparent !important;
-}
-
-:root.theme-neon .sidebar .group-url-btn:hover {
-    color: var(--neon-cyan) !important;
-    background-color: rgba(0, 255, 255, 0.1) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-}
-
-:root.theme-neon .titlebar .login-title-btn {
-    border-color: transparent !important;
-    background-color: transparent !important;
-}
-
-:root.theme-neon :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn {
-    color: var(--neon-cyan) !important;
-    background: rgba(0, 255, 255, 0.08) !important;
-    border-color: rgba(0, 255, 255, 0.25) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:hover,
-:root.theme-neon :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus,
-:root.theme-neon :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus-visible {
-    color: var(--neon-pink) !important;
-    background: rgba(255, 0, 255, 0.15) !important;
-    border-color: rgba(255, 0, 255, 0.4) !important;
-    box-shadow: 0 0 25px rgba(255, 0, 255, 0.3) !important;
-}
-
-/* Soft Colored Buttons - Neon Variants */
-:root.theme-neon .btn,
-.theme-neon .btn {
-    border: 1px solid rgba(0, 255, 255, 0.25) !important;
-    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease !important;
-}
-
-:root.theme-neon .btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 5px 15px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .btn-secondary,
-:root.theme-neon .btn-success,
-:root.theme-neon .btn-info,
-:root.theme-neon .btn-warning,
-:root.theme-neon .btn-danger,
-:root.theme-neon .btn-light {
-    font-weight: 500 !important;
-}
-
-:root.theme-neon .btn-success,
-:root.theme-neon .btn-info,
-:root.theme-neon .btn-warning,
-:root.theme-neon .btn-danger,
-:root.theme-neon .btn-light {
-    color: var(--cyber-black) !important;
-}
-
-:root.theme-neon .btn-dark {
-    background-color: var(--cyber-panel) !important;
-    border-color: rgba(0, 255, 255, 0.3) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .btn-dark:hover {
-    background-color: var(--cyber-dark) !important;
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .btn-outline-dark {
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    color: var(--neon-cyan) !important;
-    background: transparent !important;
-}
-
-:root.theme-neon .btn-outline-dark:hover {
-    background-color: rgba(0, 255, 255, 0.15) !important;
-    border-color: var(--neon-cyan) !important;
-    color: #fff !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .btn-secondary .bi,
-:root.theme-neon .btn-success .bi,
-:root.theme-neon .btn-info .bi,
-:root.theme-neon .btn-warning .bi,
-:root.theme-neon .btn-danger .bi,
-:root.theme-neon .btn-light .bi {
-    color: inherit !important;
-}
-
-/* Hover States for Neon Buttons */
-:root.theme-neon .btn-secondary:hover { 
-    box-shadow: 0 0 15px rgba(160, 160, 192, 0.3) !important;
-}
-
-:root.theme-neon .btn-success:hover { 
-    background-color: var(--neon-lime) !important; 
-    box-shadow: 0 0 20px rgba(57, 255, 20, 0.4) !important;
-}
-
-:root.theme-neon .btn-info:hover { 
-    background-color: var(--neon-cyan) !important; 
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4) !important;
-}
-
-:root.theme-neon .btn-warning:hover { 
-    background-color: var(--neon-yellow) !important; 
-    box-shadow: 0 0 20px rgba(255, 255, 0, 0.4) !important;
-}
-
-:root.theme-neon .btn-danger:hover { 
-    background-color: var(--neon-pink) !important; 
-    box-shadow: 0 0 20px rgba(255, 0, 255, 0.4) !important;
-}
-
-:root.theme-neon .theme-preview {
-    border: none !important;
-    box-shadow: none !important;
-    outline: 2px solid rgba(0, 255, 255, 0.3);
-    outline-offset: 2px;
-}
-
-:root.theme-neon .theme-preview.active {
-    outline-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.5) !important;
-}
-
-/* 10. Users App Glass Components - Cyberpunk Glass */
-:root.theme-neon .glass-profile,
-:root.theme-neon .glass-card,
-:root.theme-neon .glass-detail {
-    background: rgba(18, 18, 31, 0.95) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-    box-shadow: 
-        0 4px 20px rgba(0, 0, 0, 0.4),
-        0 0 30px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .info-label,
-:root.theme-neon .info-label-sm,
-:root.theme-neon .form-label-custom {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .info-value,
-:root.theme-neon .info-value-lg,
-:root.theme-neon .section-header,
-:root.theme-neon .page-title {
-    color: #ffffff !important;
-    text-shadow: 0 0 15px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .form-control-glass {
-    background: rgba(10, 10, 15, 0.6) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon .form-control-glass:focus {
-    background: rgba(10, 10, 15, 0.8) !important;
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-/* 11. Nav Tabs - Neon Tabs */
-:root.theme-neon .nav-link {
-    color: #9090b0 !important;
-    border-color: transparent !important;
-}
-
-:root.theme-neon .nav-link:hover {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .nav-link.active {
-    color: var(--neon-cyan) !important;
-    background-color: rgba(0, 255, 255, 0.1) !important;
-    border-color: var(--neon-cyan) !important;
-    border-bottom-color: transparent !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-    box-shadow: 
-        inset 0 2px 0 var(--neon-cyan),
-        0 0 15px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .modern-tabs .nav-link {
-    border-color: rgba(0, 255, 255, 0.25) !important;
-    background: rgba(0, 255, 255, 0.03);
-}
-
-:root.theme-neon .modern-tabs .nav-link:hover {
-    background: rgba(0, 255, 255, 0.1) !important;
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .modern-tabs .nav-link.active {
-    color: var(--cyber-black) !important;
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-pink) 100%) !important;
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 
-        0 10px 30px rgba(0, 255, 255, 0.3),
-        0 0 0 1px rgba(0, 255, 255, 0.3) !important;
-    text-shadow: none !important;
-    font-weight: 600 !important;
-}
-
-:root.theme-neon .btn[class*="btn-outline-"] {
-    border-color: rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon #decreeTabs .nav-link.active {
-    color: var(--neon-cyan) !important;
-    background-color: rgba(0, 255, 255, 0.15) !important;
-    border-color: rgba(0, 255, 255, 0.4) rgba(0, 255, 255, 0.4) transparent !important;
-    box-shadow: inset 0 -2px 0 var(--neon-cyan);
-}
-
-/* 12. Reports & Gen Report - Cyberpunk Terminal Style */
-:root.theme-neon .glass-container,
-:root.theme-neon .report-stat-card {
-    background: rgba(18, 18, 31, 0.95) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-    box-shadow: 
-        0 4px 20px rgba(0, 0, 0, 0.4),
-        0 0 30px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .filter-label, 
-:root.theme-neon .stat-title {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .glass-input {
-    background-color: rgba(10, 10, 15, 0.6) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    color: var(--title) !important;
-}
-
-/* 13. Utilities & Icons - Neon Glow */
-:root.theme-neon .text-dark:not([class*="bg-"]),
-:root.theme-neon .text-dark.bg-light {
-    color: #ffffff !important;
+:root.theme-neon :is(.info-value, .info-value-lg, .section-header) {
+    text-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3) !important;
 }
 
 :root.theme-neon .text-light {
-    color: var(--cyber-panel) !important;
-}
-
-:root.theme-neon .bi-three-dots,
-:root.theme-neon .bi-three-dots-vertical,
-:root.theme-neon .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* 14. Sidebar Toggle - Neon Button */
-:root.theme-neon .titlebar .sidebar-toggle {
-    color: var(--neon-cyan) !important;
-    background-color: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .titlebar .sidebar-toggle:hover,
-:root.theme-neon .titlebar .sidebar-toggle:focus,
-:root.theme-neon .titlebar .sidebar-toggle:focus-visible {
-    background-color: rgba(0, 255, 255, 0.12) !important;
-    border-color: transparent !important;
-    color: #fff !important;
-    box-shadow: 0 0 14px rgba(0, 255, 255, 0.16) !important;
-}
-
-/* 15. Login Screen - Cyberpunk Terminal */
-:root.theme-neon .page .left {
-    background: rgba(18, 18, 31, 0.98) !important;
-    border: 1px solid rgba(0, 255, 255, 0.25) !important;
-    box-shadow: 
-        0 8px 32px 0 rgba(0, 0, 0, 0.5),
-        0 0 40px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .page .right {
-    background: linear-gradient(135deg, var(--cyber-dark) 0%, #1a0a2e 100%) !important;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5) !important;
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .page label {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle),
-.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle) {
-    background-color: rgba(18, 18, 31, 0.92) !important;
-    border-color: rgba(0, 255, 255, 0.16) !important;
-    color: #9fb0cb !important;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24) !important;
-}
-
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):hover,
-.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):hover {
-    background-color: rgba(20, 24, 40, 0.96) !important;
-    border-color: rgba(0, 255, 255, 0.3) !important;
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).lang-active,
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).active,
-.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).lang-active,
-.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).active {
-    background-color: rgba(0, 255, 255, 0.12) !important;
-    border-color: var(--neon-cyan) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 0 0 0 3px rgba(0, 255, 255, 0.14) !important;
-}
-
-:root.theme-neon .page input:where(:not([type="checkbox"], [type="radio"])) {
-    background: rgba(10, 10, 15, 0.6) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon .page input:where(:not([type="checkbox"], [type="radio"])):focus {
-    background: rgba(10, 10, 15, 0.8) !important;
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 0 0 0 3px rgba(0, 255, 255, 0.2), 0 0 20px rgba(0, 255, 255, 0.2) !important;
-}
-
-/* 16. Pagination - Neon Navigation */
-:root.theme-neon .pagination .page-link {
-    background-color: var(--cyber-panel) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    color: #a0a0c0 !important;
-}
-
-:root.theme-neon .pagination .page-link:hover {
-    background-color: rgba(0, 255, 255, 0.15) !important;
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .pagination .page-item.active .page-link {
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-pink) 100%) !important;
-    border-color: var(--neon-cyan) !important;
-    color: var(--cyber-black) !important;
-    font-weight: 600 !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4) !important;
-}
-
-:root.theme-neon .pagination .page-item.disabled .page-link {
-    background-color: var(--cyber-dark) !important;
-    border-color: rgba(0, 255, 255, 0.1) !important;
-    color: #404060 !important;
-}
-
-/* 17. File Input - Cyberpunk Upload */
-:root.theme-neon input[type="file"].form-control {
-    background-color: var(--cyber-panel) !important;
-    color: var(--title) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon input[type="file"]::file-selector-button {
-    background-color: rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
-    border: none !important;
-    border-right: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.1) !important;
-}
-
-/* 19. Sidebar Tooltip - Holographic */
-:root.theme-neon .tooltip-custom .tooltip-inner {
-    background-color: var(--cyber-panel) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.15) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* 18. Permissions Card - Cyberpunk Access Control */
-:root.theme-neon .permissions-card-header {
-    background: linear-gradient(90deg, var(--cyber-dark) 0%, var(--cyber-panel) 100%) !important;
-    color: var(--neon-cyan) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.25) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .form-check-input {
-    background-color: rgba(30, 30, 50, 0.8) !important;
-    border-color: rgba(0, 255, 255, 0.4) !important;
-}
-
-:root.theme-neon .form-check-input:checked {
-    background-color: rgba(0, 200, 200, 0.85) !important;
-    border-color: rgba(0, 255, 255, 0.6) !important;
-    box-shadow: 0 0 8px rgba(0, 255, 255, 0.35) !important;
-}
-
-:root.theme-neon .permissions-card-header h5.app-title {
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .permissions-card-body {
-    background-color: var(--cyber-panel) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon .model-group {
-    background-color: var(--cyber-dark) !important;
-    border: 1px solid rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .model-header {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.1) 0%, transparent 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .model-title {
-    color: var(--title) !important;
-}
-
-:root.theme-neon .model-permissions {
-    background-color: var(--cyber-black) !important;
-}
-
-:root.theme-neon .permission-item:hover {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-    box-shadow: inset 0 0 10px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .permissions-card-footer {
-    background-color: var(--cyber-dark) !important;
-    border-top: 1px solid rgba(0, 255, 255, 0.15) !important;
-}
-
-/* 20. Bootstrap Alerts - Neon Notifications */
-:root.theme-neon .alert-success {
-    background-color: rgba(57, 255, 20, 0.12) !important;
-    border-color: rgba(57, 255, 20, 0.35) !important;
-    color: var(--neon-lime) !important;
-    box-shadow: 0 0 20px rgba(57, 255, 20, 0.15) !important;
-}
-
-:root.theme-neon .alert-success .alert-link {
-    color: #6eff5a !important;
-}
-
-:root.theme-neon .alert-warning {
-    background-color: rgba(255, 255, 0, 0.1) !important;
-    border-color: rgba(255, 255, 0, 0.35) !important;
-    color: var(--neon-yellow) !important;
-    box-shadow: 0 0 20px rgba(255, 255, 0, 0.15) !important;
-}
-
-:root.theme-neon .alert-warning .alert-link {
-    color: #ffff66 !important;
-}
-
-:root.theme-neon .alert-danger {
-    background-color: rgba(255, 0, 255, 0.12) !important;
-    border-color: rgba(255, 0, 255, 0.35) !important;
-    color: var(--neon-pink) !important;
-    box-shadow: 0 0 20px rgba(255, 0, 255, 0.15) !important;
-}
-
-:root.theme-neon .alert-danger .alert-link {
-    color: #ff66ff !important;
-}
-
-:root.theme-neon .alert-info {
-    background-color: rgba(0, 255, 255, 0.12) !important;
-    border-color: rgba(0, 255, 255, 0.35) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .alert-info .alert-link {
-    color: #66ffff !important;
-}
-
-/* 21. Table Danger Rows - Neon Warning */
-:root.theme-neon .table > tbody > tr.table-danger > td,
-:root.theme-neon .table > tbody > tr.table-danger > th {
-    --bs-table-bg-type: rgba(255, 0, 255, 0.15) !important;
-    background-color: rgba(255, 0, 255, 0.15) !important;
-    color: var(--neon-pink) !important;
-}
-
-:root.theme-neon .table-hover > tbody > tr.table-danger:hover > * {
-    --bs-table-accent-bg: rgba(255, 0, 255, 0.25) !important;
-}
-
-/* 22. Badges - Neon Indicators */
-:root.theme-neon .badge {
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 8px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .badge.bg-primary {
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, #00cccc 100%) !important;
-    color: var(--cyber-black) !important;
-    border-color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .badge.bg-success {
-    background: linear-gradient(135deg, var(--neon-lime) 0%, #2de010 100%) !important;
-    color: var(--cyber-black) !important;
-    border-color: var(--neon-lime) !important;
-}
-
-:root.theme-neon .badge.bg-warning {
-    background: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%) !important;
-    color: var(--cyber-black) !important;
-    border-color: var(--neon-yellow) !important;
-}
-
-:root.theme-neon .badge.bg-danger {
-    background: linear-gradient(135deg, var(--neon-pink) 0%, #cc00cc 100%) !important;
-    color: var(--cyber-black) !important;
-    border-color: var(--neon-pink) !important;
-}
-
-:root.theme-neon .badge.bg-info {
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 100%) !important;
-    color: var(--cyber-black) !important;
-    border-color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .text-bg-primary,
-:root.theme-neon .badge.text-bg-primary,
-:root.theme-neon .dlux-system-settings-shell .text-bg-primary {
-    background: linear-gradient(135deg, var(--neon-cyan) 0%, #00d7d7 100%) !important;
-    color: var(--cyber-black) !important;
-    border: 1px solid rgba(0, 255, 255, 0.35) !important;
-    text-shadow: none !important;
-    box-shadow: 0 0 14px rgba(0, 255, 255, 0.16) !important;
-}
-
-/* 23. Progress Bars - Neon Fill */
-:root.theme-neon .progress {
-    background-color: var(--cyber-dark) !important;
-    border: 1px solid rgba(0, 255, 255, 0.15) !important;
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5) !important;
-}
-
-:root.theme-neon .progress-bar {
-    background: linear-gradient(90deg, var(--neon-cyan) 0%, var(--neon-pink) 100%) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.3) !important;
+    color: var(--table-row) !important;
 }
 
 :root.theme-neon .progress-bar.bg-success {
@@ -1524,390 +312,116 @@
 }
 
 :root.theme-neon .progress-bar.bg-danger {
-    background: linear-gradient(90deg, var(--neon-pink) 0%, #cc00cc 100%) !important;
+    background: linear-gradient(90deg, var(--primal_dark) 0%, #cc00cc 100%) !important;
     box-shadow: 0 0 15px rgba(255, 0, 255, 0.3) !important;
 }
 
-/* 24. List Groups - Cyberpunk Menu */
-:root.theme-neon .list-group-item {
-    background-color: var(--cyber-panel) !important;
-    border-color: rgba(0, 255, 255, 0.1) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon .list-group-item:hover {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .list-group-item.active {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.15) 0%, rgba(255, 0, 255, 0.1) 100%) !important;
-    border-color: var(--neon-cyan) !important;
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-    box-shadow: 
-        inset 3px 0 0 var(--neon-cyan),
-        0 0 20px rgba(0, 255, 255, 0.15) !important;
-}
-
-/* 25. Accordions - Cyberpunk Collapsible */
-:root.theme-neon .accordion-item {
-    background-color: var(--cyber-panel) !important;
-    border-color: rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .accordion-button {
-    background-color: var(--cyber-dark) !important;
-    color: var(--title) !important;
-    border-color: rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .accordion-button:not(.collapsed) {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.1) 0%, transparent 100%) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: inset 0 -1px 0 rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .accordion-body {
-    background-color: var(--cyber-black) !important;
-    color: var(--title) !important;
-}
-
-/* 26. Modals - Cyberpunk Popup */
-:root.theme-neon .modal-header {
-    background: linear-gradient(90deg, var(--cyber-dark) 0%, var(--cyber-panel) 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .modal-header .modal-title {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .modal-footer {
-    background-color: var(--cyber-dark) !important;
-    border-top: 1px solid rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .modal-body {
-    background-color: var(--cyber-panel) !important;
-}
-
-:root.theme-neon .btn-close {
-    filter: invert(0.8) sepia(1) hue-rotate(170deg) saturate(5) !important;
-    opacity: 0.8 !important;
-}
-
-:root.theme-neon .btn-close:hover {
-    opacity: 1 !important;
-    filter: invert(0.8) sepia(1) hue-rotate(300deg) saturate(5) !important;
-}
-
-/* 27. Toasts - Neon Notifications */
-:root.theme-neon .toast {
-    background-color: var(--cyber-panel) !important;
-    border: 1px solid rgba(0, 255, 255, 0.25) !important;
-    box-shadow: 
-        0 10px 30px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .toast-header {
-    background: linear-gradient(90deg, var(--cyber-dark) 0%, var(--cyber-panel) 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .toast-body {
-    color: var(--title) !important;
-}
-
-/* 28. Tooltips - Neon Hints */
-:root.theme-neon .tooltip {
-    --bs-tooltip-bg: var(--cyber-panel) !important;
-    --bs-tooltip-color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .tooltip-inner {
-    background-color: var(--cyber-panel) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.15) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* 29. Breadcrumbs - Cyberpunk Path */
-:root.theme-neon .breadcrumb {
-    background-color: var(--cyber-panel) !important;
-    border: 1px solid rgba(0, 255, 255, 0.15) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .breadcrumb-item {
-    color: #9090b0 !important;
-}
-
-:root.theme-neon .breadcrumb-item.active {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .breadcrumb-item a {
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .breadcrumb-item a:hover {
-    color: var(--neon-pink) !important;
-    text-shadow: 0 0 10px rgba(255, 0, 255, 0.4) !important;
-}
-
-:root.theme-neon .breadcrumb-item + .breadcrumb-item::before {
-    color: rgba(0, 255, 255, 0.4) !important;
-}
-
-/* 30. Spinners - Neon Loading */
 :root.theme-neon .spinner-border {
-    border-color: var(--neon-cyan) !important;
+    border-color: var(--primal) !important;
     border-right-color: transparent !important;
 }
 
 :root.theme-neon .spinner-grow {
-    background-color: var(--neon-cyan) !important;
+    background-color: var(--primal) !important;
     opacity: 0.8 !important;
 }
 
-/* 31. Offcanvas - Cyberpunk Slide Panel */
-:root.theme-neon .offcanvas {
-    background-color: var(--cyber-dark) !important;
-    border-left: 1px solid rgba(0, 255, 255, 0.2) !important;
-    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5) !important;
-}
-
-:root.theme-neon .offcanvas-header {
-    background: linear-gradient(90deg, var(--cyber-panel) 0%, var(--cyber-dark) 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .offcanvas-title {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .sidebar-toolbar {
-    border-top-color: rgba(0, 255, 255, 0.08) !important;
-    background:
-        linear-gradient(180deg, rgba(0, 255, 255, 0.02), rgba(0, 255, 255, 0)),
-        linear-gradient(to top, rgba(0, 255, 255, 0.12), rgba(10, 10, 15, 0.94)) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(0, 255, 255, 0.06),
-        0 -10px 20px rgba(0, 0, 0, 0.3) !important;
-}
-
-:root.theme-neon .sidebar-toolbar::before {
-    border-color: rgba(0, 255, 255, 0.08) !important;
-    background:
-        linear-gradient(180deg, rgba(0, 255, 255, 0.04), rgba(0, 255, 255, 0.01)),
-        repeating-linear-gradient(
-            90deg,
-            rgba(0, 255, 255, 0.04) 0 1px,
-            transparent 1px 24px
-        ) !important;
-    box-shadow: inset 0 1px 0 rgba(0, 255, 255, 0.04) !important;
-}
-
-:root.theme-neon .sidebar-toolbar-link,
-:root.theme-neon .reorder-toggle {
-    color: rgba(0, 255, 255, 0.7) !important;
-    background: rgba(0, 255, 255, 0.04) !important;
-    border-color: rgba(0, 255, 255, 0.12) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(0, 255, 255, 0.06),
-        0 0 10px rgba(0, 255, 255, 0.06) !important;
-}
-
-:root.theme-neon .sidebar-toolbar-link:hover,
-:root.theme-neon .reorder-toggle:hover {
-    color: var(--neon-cyan) !important;
-    background:
-        radial-gradient(circle at top, rgba(0, 255, 255, 0.14), transparent 70%),
-        rgba(0, 255, 255, 0.08) !important;
-    border-color: rgba(0, 255, 255, 0.28) !important;
-    box-shadow: 0 0 16px rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .sidebar-density-indicator {
-    color: rgba(0, 255, 255, 0.7) !important;
-    background: rgba(0, 255, 255, 0.04) !important;
-    border-color: rgba(0, 255, 255, 0.18) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(0, 255, 255, 0.06),
-        0 0 10px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .sidebar-density-indicator:hover {
-    color: var(--neon-cyan) !important;
-    background:
-        radial-gradient(circle at top, rgba(0, 255, 255, 0.12), transparent 70%),
-        rgba(0, 255, 255, 0.08) !important;
-    border-color: rgba(0, 255, 255, 0.32) !important;
-    box-shadow: 0 0 18px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .sidebar-density-popup {
-    background: var(--cyber-panel) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    color: var(--title) !important;
-    box-shadow:
-        0 10px 40px rgba(0, 0, 0, 0.5),
-        0 0 20px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .sidebar-density-popup .small {
-    color: var(--neon-cyan) !important;
-    border-bottom-color: rgba(0, 255, 255, 0.15) !important;
-}
-
-:root.theme-neon .sidebar-density-chip {
-    background: rgba(0, 255, 255, 0.04) !important;
-    border-color: rgba(0, 255, 255, 0.18) !important;
-    color: rgba(0, 255, 255, 0.5) !important;
-}
-
-:root.theme-neon .sidebar-density-chip.is-active,
-:root.theme-neon .sidebar-density-chip:hover {
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.4) !important;
-    background: rgba(0, 255, 255, 0.1) !important;
-    box-shadow: 0 0 12px rgba(0, 255, 255, 0.15) !important;
-}
-
-/* 32. Theme Picker - Neon Circle */
-:root.theme-neon .current-theme-indicator {
-    border-color: rgba(0, 255, 255, 0.5) !important;
-    box-shadow: 
-        inset 0 0 0 1px rgba(0, 255, 255, 0.2),
-        0 0 15px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .current-theme-indicator:hover {
-    box-shadow: 0 0 25px rgba(0, 255, 255, 0.5) !important;
-    transform: translateY(-1px) scale(1.06);
-}
-
-:root.theme-neon .theme-popup {
-    background: var(--cyber-panel) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 
-        0 10px 40px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .theme-option-circle {
-    box-shadow: inset 0 0 0 1px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .theme-option-circle:hover {
-    transform: scale(1.2);
-    box-shadow: 
-        inset 0 0 0 1px rgba(0, 255, 255, 0.3),
-        0 0 15px rgba(0, 255, 255, 0.3) !important;
-}
-
-:root.theme-neon .theme-option-circle.active {
-    border-color: var(--neon-cyan) !important;
-    box-shadow: 
-        0 0 0 2px var(--cyber-black),
-        0 0 0 4px var(--neon-cyan),
-        0 0 20px rgba(0, 255, 255, 0.5) !important;
-}
-
-:root.theme-neon .sidebar .list-group-item,
-:root.theme-neon .sidebar .accordion-button,
-:root.theme-neon .sidebar .accordion-item,
-:root.theme-neon .sidebar .accordion-body,
-:root.theme-neon .sidebar .group-url-btn,
-.theme-neon .sidebar .list-group-item,
-.theme-neon .sidebar .accordion-button,
-.theme-neon .sidebar .accordion-item,
-.theme-neon .sidebar .accordion-body,
-.theme-neon .sidebar .group-url-btn {
-    border-width: 0 !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .sidebar .list-group-item.active,
-:root.theme-neon .sidebar .accordion-button:not(.collapsed),
-.theme-neon .sidebar .list-group-item.active,
-.theme-neon .sidebar .accordion-button:not(.collapsed) {
-    border-left: none !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .sidebar.collapsed .accordion-button.has-active-child,
-.theme-neon .sidebar.collapsed .accordion-button.has-active-child,
-:root.theme-neon .sidebar .list-group-item.active,
-.theme-neon .sidebar .list-group-item.active {
-    border-left: none !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .sidebar .accordion-button:not(.collapsed),
-.theme-neon .sidebar .accordion-button:not(.collapsed) {
-    background:
-        linear-gradient(180deg, rgba(224, 224, 255, 0.02), rgba(224, 224, 255, 0.006)),
-        rgba(255, 255, 255, 0.016) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.045),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.16) !important;
-}
-
-:root.theme-neon .sidebar.collapsed .accordion-button.has-active-child,
-.theme-neon .sidebar.collapsed .accordion-button.has-active-child {
-    background:
-        linear-gradient(180deg, rgba(224, 224, 255, 0.03), rgba(224, 224, 255, 0.008)),
-        rgba(0, 255, 255, 0.05) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.03),
-        inset 0 -1px 0 rgba(0, 255, 255, 0.06),
-        0 0 14px rgba(0, 255, 255, 0.03) !important;
-}
-
-/* 34. Code/Pre Blocks - Terminal Style */
-:root.theme-neon code,
-:root.theme-neon pre {
-    background-color: var(--cyber-dark) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-    color: var(--neon-cyan) !important;
+:root.theme-neon code {
+    border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    background-color: var(--hbody) !important;
+    color: var(--primal) !important;
     box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5) !important;
 }
 
 :root.theme-neon pre {
-    border-left: 3px solid var(--neon-cyan) !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    background-color: var(--hbody) !important;
+    color: var(--primal) !important;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5) !important;
+    border-left: 3px solid var(--primal) !important;
 }
 
-/* 35. Keyboard/Shortcuts - Neon Keys */
 :root.theme-neon kbd {
-    background: linear-gradient(180deg, var(--cyber-panel) 0%, var(--cyber-dark) 100%) !important;
-    border: 1px solid rgba(0, 255, 255, 0.3) !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.3) !important;
+    background: linear-gradient(180deg, var(--table-row) 0%, var(--hbody) 100%) !important;
     border-bottom-width: 3px !important;
-    color: var(--neon-cyan) !important;
-    box-shadow: 
-        0 2px 0 rgba(0, 255, 255, 0.1),
-        0 0 10px rgba(0, 255, 255, 0.1) !important;
+    color: var(--primal) !important;
+    box-shadow: 0 2px 0 rgba(var(--primal-rgb), 0.1), 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
 }
 
-/* 36. Special Effects - Glowing Corners on Cards */
+:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)) {
+    text-decoration: none !important;
+    transition: color 0.2s ease, text-shadow 0.2s ease !important;
+}
+
+:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)):hover {
+    text-shadow: 0 0 10px rgba(255, 0, 255, 0.4) !important;
+}
+
+:root.theme-neon hr {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+    border-top-width: 1px !important;
+}
+
+:root.theme-neon blockquote {
+    border-left: 3px solid var(--primal) !important;
+    background: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05) 0%, transparent 100%) !important;
+    color: var(--title) !important;
+}
+
+:root.theme-neon .stats-card:hover {
+    border-color: rgba(var(--primal-rgb), 0.32) !important;
+    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(12, 12, 20, 0.94)) !important;
+}
+
+/* --- Cards and surfaces --- */
+:root.theme-neon body {
+    background: radial-gradient(ellipse at 20% 80%, rgba(255, 0, 255, 0.08) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(var(--primal-rgb), 0.08) 0%, transparent 50%), radial-gradient(ellipse at 50% 50%, rgba(191, 0, 255, 0.03) 0%, transparent 70%), var(--body) !important;
+}
+
+:root.theme-neon .option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"]) {
+    background-color: var(--table-row) !important;
+    color: var(--title) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.05) !important;
+}
+
+:root.theme-neon .list-group-item {
+    border-color: rgba(var(--primal-rgb), 0.1) !important;
+    background-color: var(--table-row) !important;
+    color: var(--title) !important;
+}
+
+:root.theme-neon .list-group-item:where(:not(.sidebar *)):hover {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .list-group-item:hover {
+    background-color: rgba(var(--primal-rgb), 0.08) !important;
+}
+
+:root.theme-neon .list-group-item.active {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
+}
+
+:root.theme-neon .modal-footer {
+    background-color: var(--hbody) !important;
+    border-top: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .modal-body {
+    background-color: var(--table-row) !important;
+}
+
 :root.theme-neon .card::before,
-:root.theme-neon .option-section:not(.dlux-options-panel)::before,
-:root.theme-neon .chart-container-sys::before {
-    content: '';
+:root.theme-neon .option-section:not(.dlux-options-panel)::before {
+    content: "";
     position: absolute;
     top: -1px;
     left: -1px;
     right: -1px;
     bottom: -1px;
-    background: linear-gradient(135deg, rgba(0, 255, 255, 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
+    background: linear-gradient(135deg, rgba(var(--primal-rgb), 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
     border-radius: inherit;
     z-index: 0;
     opacity: 0;
@@ -1916,145 +430,37 @@
 }
 
 :root.theme-neon .card:hover::before,
-:root.theme-neon .option-section:not(.dlux-options-panel):hover::before,
-:root.theme-neon .chart-container-sys:hover::before {
+:root.theme-neon .option-section:not(.dlux-options-panel):hover::before {
     opacity: 1;
 }
 
 :root.theme-neon .card,
-:root.theme-neon .option-section:not(.dlux-options-panel),
-:root.theme-neon .chart-container-sys {
+:root.theme-neon .option-section:not(.dlux-options-panel) {
     position: relative;
     isolation: isolate;
 }
 
 :root.theme-neon .card > *,
-:root.theme-neon .option-section:not(.dlux-options-panel) > *,
-:root.theme-neon .chart-container-sys > * {
+:root.theme-neon .option-section:not(.dlux-options-panel) > * {
     position: relative;
     z-index: 1;
 }
 
-/* 37. Active/Focus States - Neon Ring */
-:root.theme-neon *:focus-visible {
-    outline: 2px solid var(--neon-cyan) !important;
-    outline-offset: 2px !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* 38. Disabled States - Dimmed Neon */
-:root.theme-neon .disabled,
-:root.theme-neon :disabled {
-    opacity: 0.5 !important;
-}
-
-/* 39. Links - Neon Glow */
-/* Links painted as an accent fill keep their own ink. */
-:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)) {
-    color: var(--neon-cyan) !important;
-    text-decoration: none !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.2) !important;
-    transition: color 0.2s ease, text-shadow 0.2s ease !important;
-}
-
-:root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)):hover {
-    color: var(--neon-pink) !important;
-    text-shadow: 0 0 10px rgba(255, 0, 255, 0.4) !important;
-}
-
-/* 40. Horizontal Rules - Neon Line */
-:root.theme-neon hr {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.1) !important;
-    border-top-width: 1px !important;
-}
-
-/* 41. Blockquotes - Cyberpunk Quote */
-:root.theme-neon blockquote {
-    border-left: 3px solid var(--neon-cyan) !important;
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.05) 0%, transparent 100%) !important;
-    color: var(--title) !important;
-}
-
-/* 42. Tables Advanced - Neon Grid Lines */
-:root.theme-neon .table-bordered {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .table-bordered th,
-:root.theme-neon .table-bordered td {
-    border-color: rgba(0, 255, 255, 0.15) !important;
-}
-
-/* 43. Input Groups - Neon Attachments */
-:root.theme-neon .input-group-text {
-    background: linear-gradient(180deg, rgba(0, 255, 255, 0.1) 0%, rgba(0, 255, 255, 0.05) 100%) !important;
-    border-color: rgba(0, 255, 255, 0.25) !important;
-    color: var(--neon-cyan) !important;
-}
-
-/* 44. Floating Labels - Neon Float */
-:root.theme-neon .form-floating > label {
-    color: #9090b0 !important;
-}
-
-:root.theme-neon .form-floating > .form-control:focus ~ label,
-:root.theme-neon .form-floating > .form-control:not(:placeholder-shown) ~ label {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* 45. Form Range - Neon Slider */
-:root.theme-neon .form-range::-webkit-slider-thumb {
-    background: var(--neon-cyan) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5) !important;
-}
-
-:root.theme-neon .form-range::-webkit-slider-runnable-track {
-    background-color: var(--cyber-dark) !important;
-    border: 1px solid rgba(0, 255, 255, 0.2) !important;
-}
-
-/* 46. Form Select Multiple - Neon List */
 :root.theme-neon select[multiple] option:checked {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.2) 0%, rgba(255, 0, 255, 0.1) 100%) !important;
-    color: var(--neon-cyan) !important;
+    background: linear-gradient(90deg, rgba(var(--primal-rgb), 0.2) 0%, rgba(255, 0, 255, 0.1) 100%) !important;
+    color: var(--primal) !important;
 }
 
-/* 47. Validation States - Neon Feedback */
-:root.theme-neon .is-valid {
-    border-color: var(--neon-lime) !important;
-    box-shadow: 0 0 10px rgba(57, 255, 20, 0.2) !important;
-}
-
-:root.theme-neon .valid-feedback {
-    color: var(--neon-lime) !important;
-    text-shadow: 0 0 5px rgba(57, 255, 20, 0.3) !important;
-}
-
-:root.theme-neon .is-invalid {
-    border-color: var(--neon-pink) !important;
-    box-shadow: 0 0 10px rgba(255, 0, 255, 0.2) !important;
-}
-
-:root.theme-neon .invalid-feedback {
-    color: var(--neon-pink) !important;
-    text-shadow: 0 0 5px rgba(255, 0, 255, 0.3) !important;
-}
-
-/* 48. Popovers - Neon Popup */
 :root.theme-neon .popover {
-    background-color: var(--cyber-panel) !important;
-    border: 1px solid rgba(0, 255, 255, 0.25) !important;
-    box-shadow: 
-        0 10px 40px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 255, 255, 0.1) !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.25) !important;
+    background-color: var(--table-row) !important;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1) !important;
 }
 
 :root.theme-neon .popover-header {
-    background: linear-gradient(90deg, var(--cyber-dark) 0%, var(--cyber-panel) 100%) !important;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.15) !important;
-    color: var(--neon-cyan) !important;
+    background: linear-gradient(90deg, var(--hbody) 0%, var(--table-row) 100%) !important;
+    border-bottom: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+    color: var(--primal) !important;
 }
 
 :root.theme-neon .popover-body {
@@ -2066,450 +472,567 @@
 }
 
 :root.theme-neon .popover .popover-arrow::after {
-    border-color: var(--cyber-panel) !important;
+    border-color: var(--table-row) !important;
 }
 
-/* 49. User Hub, Profile, Activity Log, and Tutorial - Neon Conformance */
-:root.theme-neon .dlux-user-trigger {
-    background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), rgba(255, 0, 255, 0.08)) !important;
-    border-color: rgba(0, 255, 255, 0.22) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.04),
-        0 0 18px rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .dlux-user-trigger:hover {
-    background: linear-gradient(135deg, rgba(0, 255, 255, 0.16), rgba(255, 0, 255, 0.12)) !important;
-    border-color: rgba(0, 255, 255, 0.34) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.05),
-        0 0 24px rgba(0, 255, 255, 0.16) !important;
-}
-
-:root.theme-neon .dlux-user-dropdown-card {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.98)) !important;
-    border-color: rgba(0, 255, 255, 0.24) !important;
-    box-shadow:
-        0 18px 44px rgba(0, 0, 0, 0.55),
-        0 0 35px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .dlux-dropdown-header {
-    border-bottom: 1px solid rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .dlux-dropdown-toolbar {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.05), rgba(255, 0, 255, 0.04)) !important;
-    border-top-color: rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .dlux-user-role {
-    background: rgba(0, 255, 255, 0.12) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.18) !important;
-    box-shadow: 0 0 12px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .dlux-tool-btn {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.96), rgba(10, 10, 15, 0.96)) !important;
-    border-color: rgba(0, 255, 255, 0.18) !important;
-    color: var(--neon-cyan) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.03),
-        0 0 16px rgba(0, 255, 255, 0.06) !important;
-}
-
-:root.theme-neon .dlux-tool-btn:hover {
-    background: linear-gradient(180deg, rgba(0, 255, 255, 0.18), rgba(255, 0, 255, 0.14)) !important;
-    border-color: rgba(0, 255, 255, 0.36) !important;
-    color: var(--cyber-black) !important;
-    box-shadow:
-        0 0 20px rgba(0, 255, 255, 0.22),
-        0 0 30px rgba(255, 0, 255, 0.12) !important;
-}
-
-:root.theme-neon .dlux-tool-btn.text-danger {
-    color: #ff7ac8 !important;
-    border-color: rgba(255, 0, 255, 0.2) !important;
-}
-
-:root.theme-neon .dlux-tool-btn.text-danger:hover {
-    background: linear-gradient(180deg, rgba(255, 0, 255, 0.22), rgba(255, 102, 0, 0.16)) !important;
-    border-color: rgba(255, 0, 255, 0.34) !important;
-    color: var(--cyber-black) !important;
-}
-
-:root.theme-neon .dlux-avatar-preview,
-:root.theme-neon .dlux-trigger-avatar {
-    border-color: rgba(0, 255, 255, 0.3) !important;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .dlux-avatar-preview.bg-light {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96)) !important;
-    color: var(--neon-cyan) !important;
-}
-
-:root.theme-neon .dlux-tooltip {
-    --dlux-tooltip-bg: rgba(10, 10, 15, 0.95);
-    --dlux-tooltip-color: var(--neon-cyan);
-    --dlux-tooltip-border: rgba(0, 255, 255, 0.22);
-    background: rgba(10, 10, 15, 0.95) !important;
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.22) !important;
-    box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.45),
-        0 0 18px rgba(0, 255, 255, 0.1) !important;
-}
-
-:root.theme-neon .profile-img-container,
-:root.theme-neon .preview-img,
-:root.theme-neon .dlux-image-preview-circle {
-    border-color: rgba(0, 255, 255, 0.28) !important;
-    box-shadow:
-        0 12px 28px rgba(0, 0, 0, 0.38),
-        0 0 24px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .stats-card {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.92), rgba(10, 10, 15, 0.88)) !important;
-    border: 1px solid rgba(0, 255, 255, 0.18) !important;
-    box-shadow: 0 0 16px rgba(0, 255, 255, 0.06) !important;
-}
-
-:root.theme-neon .stats-card:hover {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(12, 12, 20, 0.94)) !important;
-    border-color: rgba(0, 255, 255, 0.32) !important;
-    box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.35),
-        0 0 20px rgba(0, 255, 255, 0.14) !important;
-}
-
-:root.theme-neon .stats-value,
-:root.theme-neon .stats-icon {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 12px rgba(0, 255, 255, 0.28) !important;
-}
-
-:root.theme-neon .stats-label,
-:root.theme-neon .timeline-time,
-:root.theme-neon .text-white-50 {
-    color: #9bb8d1 !important;
-}
-
-:root.theme-neon .activity-timeline {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-html[dir="rtl"] :root.theme-neon .activity-timeline {
-    border-color: rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .timeline-content {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.84), rgba(10, 10, 15, 0.76)) !important;
-    border: 1px solid rgba(0, 255, 255, 0.14) !important;
-    box-shadow: 0 0 14px rgba(0, 255, 255, 0.05) !important;
-}
-
-:root.theme-neon .timeline-title {
-    color: #ffffff !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .timeline-dot {
-    border-color: var(--cyber-black) !important;
-    box-shadow:
-        0 0 0 2px rgba(0, 255, 255, 0.2),
-        0 0 12px rgba(0, 255, 255, 0.18) !important;
-}
-
-:root.theme-neon .completeness-container {
-    background: linear-gradient(180deg, rgba(0, 255, 255, 0.07), rgba(255, 0, 255, 0.05)) !important;
-    border: 1px solid rgba(0, 255, 255, 0.14) !important;
-}
-
-:root.theme-neon .progress-custom {
-    background-color: rgba(0, 255, 255, 0.08) !important;
-}
-
-:root.theme-neon .glass-profile .bg-light.border,
-:root.theme-neon .glass-card .bg-light.border,
-:root.theme-neon #activityLogDetailModal .bg-light,
-:root.theme-neon #backupCodesModal .alert.alert-warning,
-:root.theme-neon #otpSetupSuccess .alert.alert-warning {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.95), rgba(12, 12, 20, 0.92)) !important;
-    border-color: rgba(0, 255, 255, 0.18) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon #activityLogDetailModal .badge.bg-secondary {
-    background: rgba(0, 255, 255, 0.14) !important;
-    color: var(--neon-cyan) !important;
-    border: 1px solid rgba(0, 255, 255, 0.18) !important;
-}
-
-:root.theme-neon #activityLogDetailModal .modal-title,
-:root.theme-neon #activityLogDetailModal h6,
-:root.theme-neon #activityLogDetailModal .text-secondary {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.16) !important;
-}
-
-:root.theme-neon #activityLogDetailModal .modal-footer,
-:root.theme-neon #activityLogDetailModal .modal-header {
-    border-color: rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon #activityLogDetailModal .table-responsive,
-:root.theme-neon .activitylog-page-card {
-    background: transparent !important;
-}
-
-:root.theme-neon .driver-popover {
-    background: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.98)) !important;
-    color: var(--title) !important;
-    border: 1px solid rgba(0, 255, 255, 0.24) !important;
-    box-shadow:
-        0 20px 44px rgba(0, 0, 0, 0.55),
-        0 0 30px rgba(0, 255, 255, 0.12) !important;
-}
-
-:root.theme-neon .driver-popover-title {
-    color: var(--neon-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.22) !important;
-}
-
-:root.theme-neon .driver-popover-description {
-    color: #c7d4ea !important;
-}
-
-:root.theme-neon .driver-popover-progress-text {
-    color: #8fb4cb !important;
-}
-
-:root.theme-neon .driver-popover-next-btn {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 0.9), rgba(255, 0, 255, 0.78)) !important;
-    border-color: rgba(0, 255, 255, 0.28) !important;
-    color: var(--cyber-black) !important;
-    box-shadow: 0 0 18px rgba(0, 255, 255, 0.2) !important;
-}
-
-:root.theme-neon .driver-popover-next-btn:hover {
-    background: linear-gradient(90deg, rgba(0, 255, 255, 1), rgba(255, 0, 255, 0.9)) !important;
-    box-shadow:
-        0 0 22px rgba(0, 255, 255, 0.28),
-        0 0 18px rgba(255, 0, 255, 0.18) !important;
-}
-
-:root.theme-neon .driver-popover-prev-btn {
-    background: rgba(18, 18, 31, 0.95) !important;
-    color: #c7d4ea !important;
-    border-color: rgba(0, 255, 255, 0.16) !important;
-}
-
-:root.theme-neon .driver-popover-prev-btn:hover {
-    background: rgba(0, 255, 255, 0.08) !important;
-    color: var(--neon-cyan) !important;
-    border-color: rgba(0, 255, 255, 0.28) !important;
-}
-
-:root.theme-neon .driver-popover-close-btn {
-    color: #8fb4cb !important;
-}
-
-:root.theme-neon .driver-popover-close-btn:hover {
-    color: var(--neon-pink) !important;
-}
-
-:root.theme-neon .driver-popover-arrow {
-    color: rgba(18, 18, 31, 0.98) !important;
-}
-
-/* 50. Figures/Captions - Neon Caption */
-:root.theme-neon figure figcaption,
-:root.theme-neon .figure-caption {
+:root.theme-neon figure figcaption {
     color: #9090b0 !important;
 }
 
+/* --- Buttons --- */
+:root.theme-neon .btn-primary {
+    font-weight: 600 !important;
+}
 
-/* 50b. Tutorial Controls Bar */
+:root.theme-neon .btn {
+    border-color: rgba(var(--primal-rgb), 0.25) !important;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease !important;
+}
+
+:root.theme-neon .btn:hover {
+    transform: translateY(-1px);
+}
+
+:root.theme-neon .btn:where(:not(.dlux-options-reset-action, .dlux-filter-chip)):hover {
+    box-shadow: 0 5px 15px rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon :is(.btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light) {
+    font-weight: 500 !important;
+}
+
+:root.theme-neon .btn-dark:hover {
+    border-color: var(--primal) !important;
+    background-color: var(--hbody) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .btn-outline-dark:hover {
+    border-color: var(--primal) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .btn-secondary:hover {
+    box-shadow: 0 0 15px rgba(160, 160, 192, 0.3) !important;
+}
+
+:root.theme-neon .btn-success:hover {
+    background-color: var(--neon-lime) !important;
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.4) !important;
+}
+
+:root.theme-neon .btn-info:hover {
+    background-color: var(--primal) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.4) !important;
+}
+
+:root.theme-neon .btn-warning:hover {
+    background-color: var(--neon-yellow) !important;
+    box-shadow: 0 0 20px rgba(255, 255, 0, 0.4) !important;
+}
+
+:root.theme-neon .btn-danger:hover {
+    background-color: var(--primal_dark) !important;
+    box-shadow: 0 0 20px rgba(255, 0, 255, 0.4) !important;
+}
+
+:root.theme-neon .btn-close {
+    opacity: 0.8 !important;
+}
+
+:root.theme-neon .btn-close:hover {
+    opacity: 1 !important;
+    filter: invert(0.8) sepia(1) hue-rotate(300deg) saturate(5) !important;
+}
+
+/* --- Forms and fields --- */
+:root.theme-neon .dlux-form :is(.form-control, .form-select),
+:root.theme-neon :is(.dlux-form, .dlux-document-form) textarea,
+:root.theme-neon .dlux-document-form :is(.form-control, .form-select) {
+    border-color: var(--dlux-document-form-border) !important;
+    background: var(--dlux-document-form-surface) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.03), 0 0 10px rgba(var(--primal-rgb), 0.05) !important;
+}
+
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-control:hover,
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-select:hover,
+:root.theme-neon :is(.dlux-form, .dlux-document-form) textarea:hover {
+    border-color: rgba(var(--primal-rgb), 0.4) !important;
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-control:focus,
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-select:focus,
+:root.theme-neon :is(.dlux-form, .dlux-document-form) textarea:focus {
+    border-color: var(--primal) !important;
+    background: linear-gradient(180deg, rgba(20, 20, 35, 0.98), rgba(12, 12, 20, 0.96)) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.05), 0 0 0 0.22rem var(--dlux-document-form-focus-ring), 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon input::placeholder,
+:root.theme-neon textarea::placeholder,
+:root.theme-neon .form-control::placeholder {
+    color: #606080 !important;
+}
+
+:root.theme-neon input[type="file"]::file-selector-button {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon :is(.disabled, :disabled) {
+    opacity: 0.5 !important;
+}
+
+:root.theme-neon .form-floating > label {
+    color: #9090b0 !important;
+}
+
+:root.theme-neon .form-floating > .form-control:focus ~ label,
+:root.theme-neon .form-floating > .form-control:not(:placeholder-shown) ~ label {
+    color: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .form-range::-webkit-slider-thumb {
+    background: var(--primal) !important;
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
+}
+
+:root.theme-neon .form-range::-webkit-slider-runnable-track {
+    border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    background-color: var(--hbody) !important;
+}
+
+:root.theme-neon .is-valid {
+    border-color: var(--neon-lime) !important;
+    box-shadow: 0 0 10px rgba(57, 255, 20, 0.2) !important;
+}
+
+:root.theme-neon .valid-feedback {
+    color: var(--neon-lime) !important;
+    text-shadow: 0 0 5px rgba(57, 255, 20, 0.3) !important;
+}
+
+:root.theme-neon .is-invalid {
+    border-color: var(--primal_dark) !important;
+    box-shadow: 0 0 10px rgba(255, 0, 255, 0.2) !important;
+}
+
+:root.theme-neon .invalid-feedback {
+    color: var(--primal_dark) !important;
+    text-shadow: 0 0 5px rgba(255, 0, 255, 0.3) !important;
+}
+
+/* --- Filter bar --- */
+:root.theme-neon .dlux-filter .form-control:hover,
+:root.theme-neon .dlux-filter .form-select:hover,
+:root.theme-neon .dlux-filter textarea:hover {
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-filter .form-control:focus,
+:root.theme-neon .dlux-filter .form-select:focus,
+:root.theme-neon .dlux-filter textarea:focus {
+    border-color: var(--primal) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.05), 0 0 0 0.22rem var(--dlux-document-form-focus-ring), 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .dlux-filter .btn.dlux-filter-toggle[aria-expanded="true"] {
+    border-color: rgba(var(--primal-rgb), 0.4) !important;
+    color: var(--primal) !important;
+    background: linear-gradient(180deg, rgba(0, 40, 40, 0.98), rgba(0, 25, 25, 0.96)) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.1), 0 0 15px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .dlux-filter .btn.dlux-filter-submit:where(:not(:hover)) {
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .dlux-filter .btn.dlux-filter-toggle {
+    border-color: rgba(255, 0, 255, 0.2) !important;
+    color: #c0c0e0 !important;
+    background: linear-gradient(180deg, rgba(25, 18, 31, 0.98), rgba(15, 10, 20, 0.96)) !important;
+}
+
+:root.theme-neon .dlux-filter .dlux-filter-chip:focus-visible {
+    border-color: var(--primal) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .dlux-filter .btn.dlux-filter-clear.btn-warning {
+    text-shadow: 0 0 10px rgba(255, 255, 0, 0.4) !important;
+}
+
+/* --- File cards --- */
+:root.theme-neon .dlux-file-tag {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-file-tool-upload {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .dlux-file-tool-scan {
+    border: 1px solid rgba(255, 255, 0, 0.3) !important;
+}
+
+:root.theme-neon .dlux-file-tool-clear {
+    border: 1px solid rgba(255, 0, 255, 0.3) !important;
+}
+
+/* --- Language and choice cards --- */
+:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle) {
+    border-color: rgba(var(--primal-rgb), 0.16) !important;
+    background-color: rgba(18, 18, 31, 0.92) !important;
+    color: #9fb0cb !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24) !important;
+}
+
+:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):hover {
+    border-color: rgba(var(--primal-rgb), 0.3) !important;
+    background-color: rgba(20, 24, 40, 0.96) !important;
+    color: var(--primal) !important;
+}
+
+:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):is(.lang-active, .active) {
+    border-color: var(--primal) !important;
+    background-color: rgba(var(--primal-rgb), 0.12) !important;
+    color: var(--primal) !important;
+    box-shadow: 0 0 0 3px rgba(var(--primal-rgb), 0.14) !important;
+}
+
+/* --- Tables and pagination --- */
+:root.theme-neon .table>tbody>tr>td,
+:root.theme-neon .table>tbody>tr>th {
+    border-color: rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .table>tbody>tr:hover>td,
+:root.theme-neon .table>tbody>tr:hover>th {
+    box-shadow: inset 0 0 20px rgba(var(--primal-rgb), 0.05) !important;
+}
+
+:root.theme-neon .pagination .page-link:hover {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .pagination .page-item.active .page-link {
+    font-weight: 600 !important;
+}
+
+:root.theme-neon .table > tbody > tr.table-danger > td,
+:root.theme-neon .table > tbody > tr.table-danger > th {
+    --bs-table-bg-type: rgba(255, 0, 255, 0.15) !important;
+    background-color: rgba(255, 0, 255, 0.15) !important;
+    color: var(--primal_dark) !important;
+}
+
+:root.theme-neon .table-hover > tbody > tr.table-danger:hover > * {
+    --bs-table-accent-bg: rgba(255, 0, 255, 0.25) !important;
+}
+
+:root.theme-neon .table-bordered {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .table-bordered th,
+:root.theme-neon .table-bordered td {
+    border-color: rgba(var(--primal-rgb), 0.15) !important;
+}
+
+/* --- Menus --- */
+:root.theme-neon .context-menu-item.text-danger:is(:hover, :focus, :active) {
+    text-shadow: 0 0 8px rgba(255, 0, 255, 0.34) !important;
+}
+
+:root.theme-neon .toast {
+    border: 1px solid rgba(var(--primal-rgb), 0.25) !important;
+    background-color: var(--table-row) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .tooltip {
+    --bs-tooltip-bg: var(--table-row) !important;
+    --bs-tooltip-color: var(--primal) !important;
+}
+
+:root.theme-neon .offcanvas {
+    background-color: var(--hbody) !important;
+    border-left: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5) !important;
+}
+
+:root.theme-neon .offcanvas-header {
+    background: linear-gradient(90deg, var(--table-row) 0%, var(--hbody) 100%) !important;
+    border-bottom: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .offcanvas-title {
+    color: var(--primal) !important;
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .dlux-tooltip {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+/* --- Tabs and links --- */
+:root.theme-neon .accordion-button {
+    border-color: rgba(var(--primal-rgb), 0.1) !important;
+    background-color: var(--hbody) !important;
+}
+
+:root.theme-neon .nav-link {
+    border-color: transparent !important;
+}
+
+:root.theme-neon .nav-link.active {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
+}
+
+:root.theme-neon .modern-tabs .nav-link:hover {
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .modern-tabs .nav-link.active {
+    text-shadow: none !important;
+    font-weight: 600 !important;
+}
+
+:root.theme-neon .accordion-item {
+    border-color: rgba(var(--primal-rgb), 0.15) !important;
+    background-color: var(--table-row) !important;
+}
+
+:root.theme-neon .accordion-body {
+    background-color: var(--body) !important;
+    color: var(--title) !important;
+}
+
+:root.theme-neon .breadcrumb {
+    border: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+    background-color: var(--table-row) !important;
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.05) !important;
+}
+
+/* --- Badges and alerts --- */
+:root.theme-neon .alert-success .alert-link {
+    color: #6eff5a !important;
+}
+
+:root.theme-neon .alert-warning {
+    box-shadow: 0 0 20px rgba(255, 255, 0, 0.15) !important;
+}
+
+:root.theme-neon .alert-warning .alert-link {
+    color: #ffff66 !important;
+}
+
+:root.theme-neon .alert-danger {
+    box-shadow: 0 0 20px rgba(255, 0, 255, 0.15) !important;
+}
+
+:root.theme-neon .alert-danger .alert-link {
+    color: #ff66ff !important;
+}
+
+:root.theme-neon .alert-info .alert-link {
+    color: #66ffff !important;
+}
+
+:root.theme-neon .badge {
+    border: 1px solid rgba(var(--primal-rgb), 0.3) !important;
+    box-shadow: 0 0 8px rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .badge.bg-success {
+    border-color: var(--neon-lime) !important;
+}
+
+:root.theme-neon .badge.bg-warning {
+    border-color: var(--neon-yellow) !important;
+}
+
+:root.theme-neon .badge.bg-danger {
+    border-color: var(--primal_dark) !important;
+}
+
+:root.theme-neon .badge.bg-info {
+    border-color: var(--primal) !important;
+    background: linear-gradient(135deg, var(--primal) 0%, var(--neon-purple) 100%) !important;
+    color: var(--body) !important;
+}
+
+:root.theme-neon .text-bg-primary,
+:root.theme-neon .badge.text-bg-primary {
+    box-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16) !important;
+}
+
+/* --- Titlebar and user menu --- */
+:root.theme-neon .titlebar .btn-light:hover .bi {
+    color: var(--primal_dark) !important;
+}
+
+:root.theme-neon .titlebar .sidebar-toggle {
+    color: var(--primal) !important;
+}
+
+:root.theme-neon .dlux-user-trigger:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 24px rgba(var(--primal-rgb), 0.16) !important;
+}
+
+:root.theme-neon .dlux-dropdown-header {
+    border-bottom: 1px solid rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-dropdown-toolbar {
+    border-top-color: rgba(var(--primal-rgb), 0.12) !important;
+}
+
+:root.theme-neon .dlux-user-role {
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-tool-btn {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 0 16px rgba(var(--primal-rgb), 0.06) !important;
+}
+
+:root.theme-neon .dlux-tool-btn:hover {
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.22), 0 0 30px rgba(255, 0, 255, 0.12) !important;
+}
+
+:root.theme-neon .dlux-tool-btn.text-danger {
+    border-color: rgba(255, 0, 255, 0.2) !important;
+    color: #ff7ac8 !important;
+}
+
+:root.theme-neon .dlux-tool-btn.text-danger:hover {
+    border-color: rgba(255, 0, 255, 0.34) !important;
+    background: linear-gradient(180deg, rgba(255, 0, 255, 0.22), rgba(255, 102, 0, 0.16)) !important;
+    color: var(--body) !important;
+}
+
+/* --- Sidebar --- */
+:root.theme-neon .sidebar .list-group-item:not(.active),
+:root.theme-neon .sidebar .accordion-button.collapsed {
+    color: #a0a0c0 !important;
+}
+
+:root.theme-neon .sidebar .group-url-btn:hover {
+    color: var(--primal) !important;
+    background-color: rgba(var(--primal-rgb), 0.1) !important;
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
+}
+
+:root.theme-neon .sidebar-toolbar-link:hover,
+:root.theme-neon .reorder-toggle:hover {
+    box-shadow: 0 0 16px rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .sidebar-density-indicator:hover {
+    box-shadow: 0 0 18px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .sidebar-density-chip:is(.is-active, :hover) {
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .current-theme-indicator:hover {
+    box-shadow: 0 0 25px rgba(var(--primal-rgb), 0.5) !important;
+    transform: translateY(-1px) scale(1.06);
+}
+
+:root.theme-neon .theme-option-circle:hover {
+    transform: scale(1.2);
+}
+
+:root.theme-neon .theme-option-circle:where(:not(.active)):hover {
+    box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.3), 0 0 15px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+/* --- Users, profile and activity --- */
+:root.theme-neon .permissions-card-header {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .permission-item:hover {
+    box-shadow: inset 0 0 10px rgba(var(--primal-rgb), 0.05) !important;
+}
+
+html[dir="rtl"] :root.theme-neon .activity-timeline {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .timeline-title {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+/* --- Reports and dashboard --- */
+:root.theme-neon .chart-container-sys {
+    position: relative;
+    isolation: isolate;
+}
+
+:root.theme-neon .js-plotly-plot text {
+    fill: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .js-plotly-plot :is(.xgrid, .ygrid),
+:root.theme-neon .js-plotly-plot .zerolinelayer path {
+    stroke: rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .js-plotly-plot .bg {
+    fill: rgba(0, 0, 0, 0) !important;
+}
+
+:root.theme-neon .chart-container-sys::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    right: -1px;
+    bottom: -1px;
+    background: linear-gradient(135deg, rgba(var(--primal-rgb), 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
+    border-radius: inherit;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+:root.theme-neon .chart-container-sys:hover::before {
+    opacity: 1;
+}
+
+:root.theme-neon .chart-container-sys > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* --- Setup, options and system pages --- */
+:root.theme-neon .dlux-system-settings-shell .text-bg-primary {
+    box-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16) !important;
+}
+
+/* --- Tutorial --- */
+:root.theme-neon .driver-popover-next-btn:hover {
+    box-shadow: 0 0 22px rgba(var(--primal-rgb), 0.28), 0 0 18px rgba(255, 0, 255, 0.18) !important;
+}
+
 :root.theme-neon #tutorial-controls {
-    --tut-bar-bg: rgba(10, 10, 15, 0.96);
-    --tut-bar-border: var(--cyber-border);
-    --tut-bar-shadow: rgba(0, 255, 255, 0.08);
-    --tut-progress-color: var(--neon-cyan);
-    --tut-next-bg: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
-    --tut-next-bg-hover: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
-    --tut-next-color: var(--cyber-black);
-    --tut-next-shadow: rgba(0, 255, 255, 0.3);
-    --tut-prev-bg: rgba(255, 255, 255, 0.04);
-    --tut-prev-bg-hover: rgba(0, 255, 255, 0.08);
-    --tut-prev-color: #e0e0ff;
-    --tut-prev-border: var(--cyber-border);
-    --tut-skip-color: #ff4d6d;
-    --tut-skip-border: rgba(255, 77, 109, 0.25);
-    --tut-skip-bg-hover: rgba(255, 77, 109, 0.08);
+    --tut-bar-shadow: rgba(var(--primal-rgb), 0.08);
 }
 
 :root.theme-neon .tut-btn-next {
-    background: var(--tut-next-bg) !important;
     text-shadow: none !important;
 }
 
 :root.theme-neon .tut-btn-next:hover {
-    background: var(--tut-next-bg-hover) !important;
     box-shadow: 0 0 16px rgba(255, 0, 255, 0.4) !important;
 }
 
 :root.theme-neon .tut-btn-prev:hover {
-    box-shadow: 0 0 12px rgba(0, 255, 255, 0.15) !important;
-}
-
-/* 51. Print - Disable Neon Effects */
-@media print {
-    :root.theme-neon * {
-        text-shadow: none !important;
-        box-shadow: none !important;
-    }
-}
-
-/* Component overrides moved from system/css/options.css. */
-:root.theme-neon .dlux-options-panel {
-    background:
-        linear-gradient(160deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.02)) !important;
-    border-color: rgba(var(--primal-rgb), 0.18) !important;
-}
-
-:root.theme-neon .dlux-options-panel--danger {
-    background:
-        linear-gradient(160deg, rgba(248, 113, 113, 0.075), rgba(255, 255, 255, 0.016)) !important;
-    border-color: rgba(248, 113, 113, 0.22) !important;
-}
-
-:root.theme-neon .dlux-options-card-handle {
-    background: rgba(var(--primal-rgb), 0.08);
-    border-color: rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-neon .dlux-options-card-handle:hover,
-:root.theme-neon .dlux-options-card-handle:focus-visible {
-    background: rgba(var(--primal-rgb), 0.15);
-    border-color: rgba(var(--primal-rgb), 0.34);
-}
-
-:root.theme-neon .dlux-options-switch-row,
-:root.theme-neon .dlux-options-toggle-shell,
-:root.theme-neon .dlux-options-reset-action-shell,
-:root.theme-neon .dlux-system-backup-feature,
-:root.theme-neon .dlux-system-backup-metric {
-    background:
-        linear-gradient(145deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.016)) !important;
-}
-
-:root.theme-neon .dlux-options-reset-action-shell {
-    border-color: rgba(248, 113, 113, 0.24) !important;
-}
-
-:root.theme-neon .dlux-system-settings-actions .dlux-system-settings-tile {
-    background:
-        linear-gradient(135deg, rgba(var(--primal-rgb), 0.075), rgba(255, 255, 255, 0.018)) !important;
-    border-color: rgba(var(--primal-rgb), 0.26) !important;
-    color: color-mix(in srgb, var(--primal) 78%, var(--title)) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.035),
-        0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-neon .dlux-system-settings-tile-icon {
-    background: rgba(var(--primal-rgb), 0.12);
-    box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-neon .dlux-system-settings-actions .dlux-system-settings-tile i {
-    color: currentColor !important;
-}
-
-:root.theme-neon .dlux-system-settings-actions .dlux-system-settings-tile:hover,
-:root.theme-neon .dlux-system-settings-actions .dlux-system-settings-tile:focus-visible {
-    background:
-        linear-gradient(135deg, rgba(var(--primal-rgb), 0.14), rgba(255, 255, 255, 0.032)) !important;
-    border-color: rgba(var(--primal-rgb), 0.42) !important;
-    color: color-mix(in srgb, var(--primal) 88%, var(--htitle, var(--title))) !important;
-    box-shadow:
-        0 0 0 0.14rem rgba(var(--primal-rgb), 0.1),
-        0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-neon .dlux-system-settings-actions .dlux-system-settings-action--secondary {
-    color: color-mix(in srgb, var(--title) 86%, var(--primal)) !important;
-    border-color: rgba(var(--primal-rgb), 0.18) !important;
-    background:
-        linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(var(--primal-rgb), 0.018)) !important;
-}
-
-:root.theme-neon .dlux-options-reset-action {
-    background:
-        linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(255, 255, 255, 0.018)) !important;
-    border-color: rgba(248, 113, 113, 0.34) !important;
-    color: #fca5a5 !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.035),
-        0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-neon .dlux-options-reset-action:hover,
-:root.theme-neon .dlux-options-reset-action:focus-visible {
-    background:
-        linear-gradient(135deg, rgba(248, 113, 113, 0.16), rgba(255, 255, 255, 0.032)) !important;
-    border-color: rgba(248, 113, 113, 0.52) !important;
-    color: #fecaca !important;
-    box-shadow:
-        0 0 0 0.14rem rgba(248, 113, 113, 0.1),
-        0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-neon .dlux-options-reset-action i {
-    color: currentColor !important;
-}
-
-:root.theme-neon .dlux-admin-tile {
-    background:
-        linear-gradient(145deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.016));
-    border-color: rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-neon .dlux-options-reset-bar {
-    border-color: rgba(248, 113, 113, 0.24);
-    background:
-        linear-gradient(145deg, rgba(220, 53, 69, 0.12), rgba(255, 255, 255, 0.016));
-}
-
-/* Component overrides moved from users/css/permissions.css. */
-:root.theme-neon .dlux-staff-tier-preview {
-    --dlux-tier-preview-panel-bg: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
-    --dlux-tier-preview-panel-border: rgba(148, 163, 184, 0.22);
-    --dlux-tier-preview-panel-shadow: 0 16px 34px rgba(2, 6, 23, 0.34);
-    --dlux-tier-preview-title-color: #f8fafc;
-    --dlux-tier-preview-body-color: rgba(226, 232, 240, 0.94);
-    --dlux-tier-preview-list-color: rgba(226, 232, 240, 0.9);
-    --dlux-tier-preview-muted-color: rgba(148, 163, 184, 0.95);
-}
-
-:root.theme-neon .dlux-staff-tier-preview .badge.bg-primary {
-    background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%) !important;
-    color: #eff6ff !important;
-    border-color: rgba(147, 197, 253, 0.4) !important;
-}
-
-:root.theme-neon .dlux-staff-tier-preview__warning {
-    background: rgba(255, 193, 7, 0.18);
-    color: #ffe69c;
-    border-color: rgba(255, 193, 7, 0.22);
-}
-
-/* The active segment is painted with --primal, which
-   is light in this theme, so its label takes the page colour instead of
-   ribbon.css's white. */
-:root.theme-neon .dlux-ribbon-segment.active {
-    color: var(--body);
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.15) !important;
 }

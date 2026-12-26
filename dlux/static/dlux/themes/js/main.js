@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', function() {
         : ['light'];
     const defaultTheme = (window.DLUX_CONFIG && window.DLUX_CONFIG.default_theme) || themes[0] || 'light';
     const themeCssUrls = {};
+    const lightThemes = new Set();
+    let componentsLoading = null;
     const themeStylesheets = new Map();
     const previewThemes = new Set();
     const themeSwitchFade = {
@@ -18,7 +20,12 @@ document.addEventListener('DOMContentLoaded', function() {
         .querySelectorAll('link[data-dlux-theme-css]')
         .forEach((link) => {
             themeCssUrls[link.dataset.dluxThemeCss] = link.getAttribute('href');
+            if (!link.hasAttribute('data-dlux-theme-components')) {
+                lightThemes.add(link.dataset.dluxThemeCss);
+            }
         });
+    const componentsUrl = document.getElementById('dlux-theme-stylesheets')?.content
+        .querySelector('link[data-dlux-theme-shared]')?.getAttribute('href') || '';
 
     // Load saved theme
     const savedTheme = ((window.USER_PREFS && window.USER_PREFS.theme) || localStorage.getItem('appTheme') || defaultTheme);
@@ -27,10 +34,55 @@ document.addEventListener('DOMContentLoaded', function() {
     root.classList.add(`theme-${initialTheme}`);
     loadThemeStylesheet(initialTheme);
 
+    // The large themes share their component rules in one sheet, which has to
+    // stand ahead of every theme's own. A page that opened on a light theme has
+    // not linked it yet. A theme the page does not list, previewed from an address,
+    // gets it as well: its rules name their themes, so another one is left alone.
+    function loadThemeComponents(theme) {
+        if (!componentsUrl || lightThemes.has(theme)) {
+            return Promise.resolve(true);
+        }
+        if (componentsLoading) {
+            return componentsLoading;
+        }
+        const linked = document.querySelector('link[data-dlux-theme-components]');
+        if (linked && linked.sheet) {
+            componentsLoading = Promise.resolve(true);
+            return componentsLoading;
+        }
+        if (linked) {
+            linked.remove();
+        }
+
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = componentsUrl;
+        stylesheet.dataset.dluxThemeComponents = '';
+        componentsLoading = new Promise((resolve) => {
+            stylesheet.addEventListener('load', () => resolve(true), { once: true });
+            stylesheet.addEventListener('error', () => {
+                componentsLoading = null;
+                stylesheet.remove();
+                resolve(false);
+            }, { once: true });
+        });
+        const first = document.querySelector('link[data-dlux-theme-css]');
+        if (first) {
+            first.before(stylesheet);
+        } else {
+            document.head.appendChild(stylesheet);
+        }
+        return componentsLoading;
+    }
+
+    function loadThemeStylesheet(theme, url) {
+        return loadThemeComponents(theme).then(() => loadOwnStylesheet(theme, url));
+    }
+
     // The page ships only the active theme's stylesheet. Another theme's sheet
     // is inserted beside it, keeping its place in the cascade, and resolves once
     // it has loaded so a switch never paints the page unstyled.
-    function loadThemeStylesheet(theme, url) {
+    function loadOwnStylesheet(theme, url) {
         if (!theme) {
             return Promise.resolve(false);
         }

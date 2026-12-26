@@ -264,7 +264,8 @@ test('the switch below the users follows a save that locks it', async () => {
       scope.form.requestSubmit();
     }, MODAL);
     await page.waitForSelector('#toggleScopes:disabled');
-    assert.equal(await kept(page), false);
+    // The users page is shown again in place.
+    assert.equal(await kept(page), true);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

@@ -111,6 +111,17 @@
     }
 }
 
+/* Where the page itself scrolls, its own edge counts and not the padding of #mainContent. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    :root[data-dlux-page-scroll] .dlux-form-footer {
+        bottom: var(--dlux-safe-bottom, 0px);
+    }
+
+    :root[data-dlux-page-scroll] body:has(.dlux-footer) .dlux-form-footer {
+        bottom: calc(1.35rem + var(--dlux-safe-bottom, 0px));
+    }
+}
+
 .dlux-filter .dlux-filter-controls {
     gap: 0;
 }

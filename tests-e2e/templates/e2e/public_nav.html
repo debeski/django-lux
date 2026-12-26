@@ -1,4 +1,5 @@
 {% extends 'dlux/public_base.html' %}
+{% block lean_page %}{% if request.GET.lean %}yes{% endif %}{% endblock %}
 {% block title %}Header links{% endblock %}
 {% block nav %}{% if links != 'none' %}
 <a href="/e2e-public/nav/{{ links }}/" aria-current="page">{% if CURRENT_LANG == 'ar' %}الرئيسية{% else %}Home{% endif %}</a>

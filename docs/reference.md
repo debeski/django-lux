@@ -157,13 +157,6 @@ Generated app scaffold baseline:
 | `python manage.py dlux_worker --burst` | Run what is due now in this process, then exit. |
 | `python manage.py dlux_worker --check` | Exit 0 when a worker on this host has a fresh heartbeat (container healthcheck). Runs without Django's system checks. |
 
-### Migrating from microsys
-
-| Command | Purpose |
-| --- | --- |
-| `python manage.py dlux_migrate_from_microsys` | Dry-run the supported Microsys 2.4.1 database relabel. |
-| `python manage.py dlux_migrate_from_microsys --yes` | Apply the database relabel after an external backup. |
-
 ### `dlux_seed` behaviour
 
 `dlux_seed` excludes Django/Dlux internals, unmanaged/proxy/auto-created models, and
@@ -239,6 +232,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/health/` | Django health-check endpoint for readiness checks |
 | `/fonts/<slug>.css` | `@font-face` rules for one font System Settings allows, plus `--dlux-main-font`; public, cached for an hour; 404 for any other font. Linked by `dlux/public_base.html` |
 | `/sys/api/styles/<version>.css` | Every registered font's `@font-face` rules, the font picker samples, custom theme swatches and the default `--dlux-main-font`/`--dlux-font-fallback`; public, cached for good under its version (a digest of the content). Linked by `dlux/base.html` |
+| `/sys/api/home-screen/<version>/<language>.webmanifest`, `/sys/api/home-screen/<version>/<icon>.png` | The web manifest and its square icons (`180`, `192`, `512`, `maskable-512`), made from System Settings; public, cached for good under their version, 404 at an older one |
 | `/sys/setup/` | First-launch setup language gate and system setup wizard |
 | `/sys/options/` | Options view |
 | `/sys/files/media-access/` | Asked by the proxy before it serves a private `/media/` file (`X-Forwarded-Uri`); answers 204 or 403. `DluxMiddleware` also answers this root URI when the project mounts `dlux.urls` under a prefix. See [Stored files](deployment-configuration.md#stored-files-media). |
@@ -925,7 +919,8 @@ Theme runtime:
 - runtime theme changes dispatch the `dlux:theme-changed` event so secondary UI such
   as the sidebar indicator can sync without a refresh
 - a page links only the active theme's stylesheet (`DLUX_ACTIVE_THEME`,
-  `link[data-dlux-theme-css]`); the other allowed themes' links sit in the inert
+  `link[data-dlux-theme-css]`), after `themes/css/components.css`
+  (`link[data-dlux-theme-components]`) for the seven themes that share it; the other allowed themes' links sit in the inert
   `<template id="dlux-theme-stylesheets">`
 - `window.setTheme(slug)` loads the target theme's stylesheet beside the active one
   and switches once it has loaded; only the latest of several quick switches applies
@@ -1098,6 +1093,7 @@ def complaint(request):
 | Helper | Purpose |
 | --- | --- |
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
+| `{% block lean_page %}` in `dlux/public_base.html` | Any text in it leaves Bootstrap and its icons out of the page. See [Template Customization](template-customization.md#a-public-page-without-bootstrap). |
 | `{% block nav %}` in `dlux/public_base.html` | Links and buttons for the public header, in a row while they fit and behind a menu button when they do not. Script: `dlux/public/js/public_nav.js`, loaded only when the block has content. See [Template Customization](template-customization.md#header-links). |
 | `{% include "dlux/public/modal.html" %}` | The public modal for pages on `dlux/public_base.html`, included once in the `scripts` block of the list page and of the item page. Links marked `data-dlux-public-modal` open their page's `data-dlux-public-modal-body` fragment in a dialog (title from `data-dlux-public-modal-title` or the fragment's `<h1>`); width from `homepage_config.public.modal_size`. Script: `dlux/public/js/public_modal.js`. See [Template Customization](template-customization.md#public-modal). |
 | `apply_picture_field(form, 'field_name', max_edge=1600, original='')` | Make a file field store pictures upright, small and without hidden data, and show them on the file card. `PictureField` is the same for a form without a model. See [UI Integration](ui-integration.md#picture-fields). |
@@ -1163,6 +1159,8 @@ def complaint(request):
 | `dlux_field_permissions = {'field': 'app.codename'}` (model attribute) | Fields that need a permission of their own; every general reader leaves them out for a user without it. See [Developer Guide](developer-guide.md#fields-that-need-a-permission). |
 | `dlux.utils.hidden_fields(user, model)` | The names of the fields of `model` that `user` may not see, for a project's own view. |
 | `dlux.utils.hides_path(user, model, path)` | Whether a table accessor or a lookup from `model`, such as `product__cost`, passes a field that `user` may not see. |
+| `inplace_page(view, template=None)` | Decorator from `dlux.inplace`: the page may switch without a load. See [A project's own pages in place](developer-guide.md#a-projects-own-pages-in-place). |
+| `DluxDom.scroller()` | In the browser: the element that scrolls the page, `#mainContent` or the document on a phone. |
 | `dlux.utils.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
 | `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |

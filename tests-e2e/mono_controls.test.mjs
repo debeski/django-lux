@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {sheetsOf} from './theme_sheets.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dlux/static');
 const server=http.createServer((req,res)=>{
  const file=path.join(root,decodeURIComponent(req.url));
@@ -20,7 +21,7 @@ test('Mono header controls retain contrast and disclosure links have no clipping
  try {
   for(const lang of ['en','ar'])for(const width of [1440,390]){
    const page=await browser.newPage({viewport:{width,height:600}}),base='http://127.0.0.1:'+server.address().port;
-   await page.setContent(`<html class="theme-mono" dir="${lang==='ar'?'rtl':'ltr'}"><head>${['bootstrap/bootstrap.min.css','dlux/base/css/buttons.css','dlux/table_columns/css/main.css','dlux/themes/css/mono.css'].map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body><div class="dlux-table-columns"><div class="dlux-table-columns__headers"><div class="dlux-table-columns__header"><button class="btn btn-sm dlux-table-columns__handle">${lang==='ar'?'رقم المستند':'Reference number'}</button><button class="btn btn-sm px-1" data-column-move="-1">‹</button></div></div></div><button class="btn btn-link btn-sm px-0" data-disclosure>${lang==='ar'?'عرض المزيد':'Show all (6)'}</button></body></html>`);
+   await page.setContent(`<html class="theme-mono" dir="${lang==='ar'?'rtl':'ltr'}"><head>${['bootstrap/bootstrap.min.css','dlux/base/css/buttons.css','dlux/table_columns/css/main.css',...sheetsOf('mono')].map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body><div class="dlux-table-columns"><div class="dlux-table-columns__headers"><div class="dlux-table-columns__header"><button class="btn btn-sm dlux-table-columns__handle">${lang==='ar'?'رقم المستند':'Reference number'}</button><button class="btn btn-sm px-1" data-column-move="-1">‹</button></div></div></div><button class="btn btn-link btn-sm px-0" data-disclosure>${lang==='ar'?'عرض المزيد':'Show all (6)'}</button></body></html>`);
    await page.waitForLoadState('networkidle');
    for(const selector of ['.dlux-table-columns__handle','[data-column-move]']){
     const b=page.locator(selector);
