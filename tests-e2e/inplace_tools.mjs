@@ -49,12 +49,12 @@ export const content = (page) => page.evaluate(() => {
   const walk = (element, depth, lines) => {
     const attrs = Array.from(element.attributes)
       .filter((a) => a.name !== 'nonce')
-      // A signed token holds the time it was made.
+      // A signed token holds the time it was made, and a session's end moves with every request.
       .map((a) => `${a.name}="${a.value.replace(/token=[\w.:%-]+/, 'token').replace(/\s+/g, ' ').trim()}"`).sort().join(' ');
     lines.push(`${' '.repeat(depth)}<${element.localName} ${attrs}>`);
     element.childNodes.forEach((node) => {
       if (node.nodeType === 1) walk(node, depth + 1, lines);
-      else if (node.nodeType === 3 && node.nodeValue.trim()) lines.push(`${' '.repeat(depth + 1)}${node.nodeValue.trim().replace(/\s+/g, ' ').replace(/\d\d:\d\d:\d\d/g, 'time')}`);
+      else if (node.nodeType === 3 && node.nodeValue.trim()) lines.push(`${' '.repeat(depth + 1)}${node.nodeValue.trim().replace(/\s+/g, ' ').replace(/\d\d:\d\d(:\d\d)?/g, 'time')}`);
     });
     return lines;
   };

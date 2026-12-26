@@ -483,6 +483,10 @@
             return;
         }
         const timeout = window.setTimeout(() => controller.abort(new Error('timeout')), TIMEOUT_MS);
+        // A link the browser follows itself meanwhile: a full load here would take its place.
+        let leaving = false;
+        const left = () => { leaving = true; };
+        window.addEventListener('beforeunload', left);
         let styles = null;
         let next = null;
         root.setAttribute('data-dlux-inplace-busy', '');
@@ -535,9 +539,10 @@
             if (visit === controller) {
                 // The server has already handed over this page's notices.
                 if (next && window.DluxTables) window.DluxTables.keepNotices(next);
-                fullLoad(url, moved);
+                if (!leaving) fullLoad(url, moved);
             }
         } finally {
+            window.removeEventListener('beforeunload', left);
             window.clearTimeout(timeout);
             if (visit === controller) {
                 visit = null;
