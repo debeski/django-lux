@@ -860,6 +860,86 @@ class RestoreProgressTests(TestCase):
                 self.assertEqual(percents, sorted(percents), percents)
 
 
+class RestoreSpaceTests(TestCase):
+    """The space asked for before a restore is the most its files take up on the way."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+        self.root = folder.name
+
+    def put(self, name, size, *links):
+        path = os.path.join(self.root, name)
+        with open(path, 'wb') as stream:
+            stream.write(b'o' * size)
+        for link in links:
+            os.link(path, os.path.join(self.root, link))
+
+    def used(self):
+        found = [os.lstat(os.path.join(folder, name)) for folder, _, names in os.walk(self.root) for name in names]
+        return sum({(item.st_dev, item.st_ino): item.st_size for item in found}.values())
+
+    def check(self, *backups):
+        """Restore a chain of ``[(name, size)]`` for real and compare the most it used with what was asked for."""
+        from dlux.backup import restore
+        from dlux.backup.errors import BackupError
+
+        archives, manifests = [], []
+        for files in backups:
+            payload = io.BytesIO()
+            with zipfile.ZipFile(payload, 'w') as archive:
+                for name, size in files:
+                    archive.writestr(f'files/{name}', b'n' * size)
+            archives.append(zipfile.ZipFile(payload))
+            manifests.append({'files': [{'path': f'files/{name}', 'name': name} for name, _ in files]})
+
+        def fits(free):
+            with mock.patch.object(restore, '_storage_free_bytes', return_value=free):
+                try:
+                    restore._ensure_space_for_files(archives, manifests)
+                except BackupError:
+                    return False
+            return True
+
+        asked = next(size for size in range(0, 200) if fits(size))
+        before, seen, replace = self.used(), [], os.replace
+
+        def watched(source, target):
+            seen.append(self.used() - before)
+            replace(source, target)
+
+        with mock.patch('dlux.backup.restore.os.replace', watched):
+            for archive, manifest in zip(archives, manifests):
+                self.assertEqual(restore._restore_files(archive, manifest)[1], [])
+        self.assertEqual(asked, max(seen))
+        return asked
+
+    def test_a_file_replaced_by_its_like_needs_room_for_one_copy(self):
+        self.put('a', 10)
+        self.put('b', 30)
+        self.assertEqual(self.check([('a', 10), ('b', 30)]), 30)
+
+    def test_files_that_share_their_content_free_it_only_with_the_last_one(self):
+        self.put('0', 10, *'123456789')
+        self.assertEqual(self.check([(name, 10) for name in '0123456789']), 100)
+
+    def test_content_shared_with_a_file_outside_the_backup_is_never_freed(self):
+        self.put('a', 10, 'kept')
+        self.put('b', 10)
+        self.assertEqual(self.check([('a', 10), ('b', 10)]), 20)
+
+    def test_a_file_in_two_backups_of_a_chain_is_freed_once(self):
+        self.put('a', 50)
+        self.assertEqual(self.check([('a', 5)], [('a', 5), ('b', 90)]), 45)
+
+    def test_space_freed_later_does_not_help_the_files_before_it(self):
+        self.put('big', 90)
+        self.assertEqual(self.check([('new', 60), ('big', 10)]), 70)
+
+
 class DamagedRestoreTests(TestCase):
     """A restore says what it could not do, and loses nothing it cannot replace."""
 

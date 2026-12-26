@@ -500,32 +500,48 @@ def _is_backup_file(name):
     return any(first.startswith(f"{folder.strip('/')}/") for folder in ("dlux_backups", get_system_backup_storage_prefix()))
 
 
+def _space_given_back(target, written, links):
+    """Bytes that replacing ``target`` frees: none while another hard link still holds the content."""
+    if target in written:
+        return written[target]
+    try:
+        there = os.lstat(target)
+    except OSError:
+        return 0
+    links[there.st_dev, there.st_ino] += 1
+    return there.st_size if links[there.st_dev, there.st_ino] == there.st_nlink else 0
+
+
 def _ensure_space_for_files(archives, manifests):
-    """Refuse, before anything is replaced, a restore whose files cannot fit."""
-    growth, largest, folders = Counter(), Counter(), {}
+    """Refuse, before anything is replaced, a restore whose files cannot fit.
+
+    Follows the restore in its own order: each file is written beside the one it
+    replaces, so what counts is the most the volume holds at any moment.
+    """
+    used, most, folders = Counter(), Counter(), {}
+    written, links = {}, Counter()
     for zf, manifest in zip(archives, manifests):
         sizes = {info.filename: info.file_size for info in zf.infolist()}
         for path, name in _file_entries(manifest):
             if path not in sizes:
                 continue
             try:
-                folder = os.path.dirname(default_storage.path(name))
+                target = default_storage.path(name)
             except (NotImplementedError, AttributeError, ValueError):
                 return
+            folder = os.path.dirname(target)
             if folder not in folders:
                 there = folder
                 while not os.path.isdir(there) and os.path.dirname(there) != there:
                     there = os.path.dirname(there)
                 folders[folder] = (os.stat(there).st_dev, name)
             volume = folders[folder][0]
-            try:
-                replaced = default_storage.size(name)
-            except OSError:
-                replaced = 0
-            growth[volume] += sizes[path] - replaced
-            largest[volume] = max(largest[volume], sizes[path])
+            used[volume] += sizes[path]
+            most[volume] = max(most[volume], used[volume])
+            used[volume] -= _space_given_back(target, written, links)
+            written[target] = sizes[path]
     for volume, name in folders.values():
-        needed, free = growth[volume] + largest[volume], _storage_free_bytes(name)
+        needed, free = most[volume], _storage_free_bytes(name)
         if free is not None and free < needed:
             raise BackupError(
                 "sysrestore_error_no_space",
