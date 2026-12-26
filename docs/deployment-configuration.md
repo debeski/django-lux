@@ -223,9 +223,6 @@ requires a process restart.
 | Setting | Source | Type / default | Purpose |
 |---|---|---|---|
 | `DLUX_KEY` | Environment, then Django setting | secret string, at least 32 random characters | Locks every secret DjangoLux stores and the server-key backups (see [The deployment key](#the-deployment-key)). New projects get one; `./start.sh check --fix` creates one for an existing stack. |
-| `DLUX_TOTP_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks stored TOTP secrets until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_EMAIL_SECRET_KEY` | Environment, then Django setting | secret string | Deprecated: use `DLUX_KEY`. Locks the stored SMTP password until `dlux_key relock` has run, and is read after it. Falls back to environment `DLUX_SECRET_KEY`, then Django `SECRET_KEY`. |
-| `DLUX_SECRET_KEY` | Environment only | secret string | Deprecated: use `DLUX_KEY`. Shared fallback of the two names above. |
 | `DLUX_SMTP_RELAY_HOST` | Django setting | string, `smtp-relay` | Internal SMTP relay host used by DjangoLux when relay transport is selected. |
 | `DLUX_SMTP_RELAY_PORT` | Django setting | integer, `1025` | Internal SMTP relay port used by DjangoLux when relay transport is selected. |
 
@@ -348,8 +345,7 @@ server-key backups cannot be opened, and a new key does not open them.
 
 A new project has its key from the start, but its secrets move to it only when an
 operator says so, because DjangoLux before 1.19 cannot open anything locked with it.
-Until then everything keeps the earlier key (`SECRET_KEY`, or a deprecated name
-above), and a rollback loses nothing:
+Until then everything keeps the earlier key (`SECRET_KEY`), and a rollback loses nothing:
 
 ```bash
 ./start.sh run -m web dlux_key          # which key locks what; changes nothing
@@ -376,6 +372,10 @@ above), and a rollback loses nothing:
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
+- `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are not read. While
+  one is set and stored secrets still need it, `migrate` stops with `dlux.E501` before it changes
+  anything, and an update from the card rolls back: run `relock` on the DjangoLux 1.19 or
+  1.20 that is back in place, then update again. A leftover name can be removed.
 - The doctor (`security.dlux_key`) reports a missing, changed or short key, and stored
   secrets no key here opens.
 

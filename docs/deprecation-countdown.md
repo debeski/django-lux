@@ -109,20 +109,6 @@ card rules DjangoLux itself no longer uses are removed in v2.0.
 
 Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh update self`, and a plain `./start.sh update` now refreshes the deployer before the stack. `self update` stays as a deprecated alias that prints a pointer to `update self`. DjangoLux keeps showing `./start.sh self update` to stacks whose Composer is too old for an operation (`dlux.updater.ops`, `dlux.relay`, `dlux_relay`, `dlux_ops_composer_behind_host`), because those stacks' wrappers and Composer do not know `update self`. Remove the alias, and switch that guidance to `update self`, only once DjangoLux's Composer floor is at least 1.9.1 and wrapper 5 has been out through one stable cycle; target v2.0.
 
-### The names before `DLUX_KEY`
-
-`DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are replaced by
-`DLUX_KEY`. They keep locking two-factor secrets and the mail password until
-`manage.py dlux_key relock` has run, and are read after it; the doctor then says they
-can go. Removed in **v1.21.0**: run `relock` before that
-([The deployment key](deployment-configuration.md#the-deployment-key)).
-
-### The `updater` extra
-
-`django-lux[updater]` installs nothing: Composer verifies every release in its own
-image. Generated projects pin `django-lux[ocr,pdf]`. Drop `updater` from a project's
-requirements; the empty extra is removed in **v1.21.0**.
-
 ### Raw `ImageField` for project images
 
 As of v1.8.4 a model image or font belongs in the asset library through
@@ -245,3 +231,12 @@ generated projects send. Move inline scripts and handlers as
 [Content Security Policy](security-dsrp-1.md#content-security-policy) describes; a
 project that cannot do that yet silences the check there. A server whose project image
 has DjangoLux older than 1.17 is not offered the release until it runs a newer image.
+
+## Removed in v1.21.0
+
+- **`DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY`**: `DLUX_KEY` replaces
+  them. Secrets still locked with one stop `migrate` with `dlux.E501`: run
+  `manage.py dlux_key relock` on DjangoLux 1.19 or 1.20 first
+  ([The deployment key](deployment-configuration.md#the-deployment-key)).
+- **The `updater` extra**: `django-lux[updater]` installed nothing. Drop `updater` from a project's
+  requirements; pip warns about it and installs the rest.
