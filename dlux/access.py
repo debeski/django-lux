@@ -114,12 +114,6 @@ def field_permissions(model):
     return declared
 
 
-def hides_lookup(hidden, path):
-    """Does ``path``, a table accessor or a filter lookup, start at one of the ``hidden`` fields?"""
-    name = str(path or '').replace('.', '__').split('__')[0]
-    return name in hidden or name.removeprefix('t_') in hidden or name.removesuffix('_id') in hidden
-
-
 @lru_cache(maxsize=1)
 def declaring_models():
     """The models of the project that name a field in ``dlux_field_permissions``."""

@@ -24,7 +24,11 @@ async function openExtras({ arabic = false, waitUntil = 'networkidle' } = {}) {
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
+  page.on('console', (message) => {
+    // The live preview refuses a wrong address while the test types it, if it gets to ask before the save.
+    const refusedPreview = message.location().url.includes('/sys/settings/preview/') && message.text().includes('status of 400');
+    if (message.type() === 'error' && !refusedPreview) errors.push(`console: ${message.text()}`);
+  });
   await page.goto(`${BASE}/accounts/login/`);
   await page.fill('[name="username"]', CREDENTIALS.username);
   await page.fill('[name="password"]', CREDENTIALS.password);

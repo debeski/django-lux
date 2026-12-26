@@ -882,3 +882,6 @@ def record_visibility_column_names():
 
 
 __all__ = [name for name in globals() if name.isupper()]
+
+#: ``FileVersion.field_name`` prefix of the rows that name a removed document's files. No history view shows them.
+REMOVED_FILE_PREFIX = 'removed:'

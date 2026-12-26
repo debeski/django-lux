@@ -1,13 +1,20 @@
 """Resolve settings-field ownership from the layout that renders the controls."""
 
+import re
 from html.parser import HTMLParser
+
+# A whole tag of a control, with whatever its quoted attributes hold.
+_CONTROL = re.compile(r"""<(?:input|select|textarea)\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.IGNORECASE)
 
 
 class _NamedControls(HTMLParser):
+    """The names of the form controls in ``markup``. Only their own tags are parsed: a step is large."""
+
     def __init__(self, markup):
         super().__init__()
         self.names = set()
-        self.feed(str(markup))
+        for tag in _CONTROL.findall(str(markup)):
+            self.feed(tag)
 
     def handle_starttag(self, tag, attrs):
         if tag in {'input', 'select', 'textarea'}:

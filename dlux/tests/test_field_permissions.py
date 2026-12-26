@@ -15,14 +15,17 @@ from django.contrib.auth.models import Permission
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
+from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
 from django.urls import reverse
 
 from dlux import access
-from dlux.access import field_permissions, hides_lookup
-from dlux.utils.authorization import hidden_fields, visible_log_details
+from dlux.access import field_permissions
+from dlux.utils.authorization import hidden_fields, hides_path, visible_log_details
 from dlux.access_checks import check_field_permissions
 from dlux.api.introspection import get_last_entry, get_model_details
 from dlux.fetcher import fetch_excel, fetch_file
@@ -35,7 +38,7 @@ from dlux.ribbon.tabs import build_ribbon_tabs
 from dlux.search import search_data
 from dlux.tables import DluxTable
 from dlux.ocr.service import config as ocr_config
-from dlux.tests.document_files_app.models import Paper, Shelf, ShelfLabel, Ware
+from dlux.tests.document_files_app.models import Paper, Shelf, ShelfLabel, Ware, WareLine
 from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
 from dlux.utils import _build_generic_detail_context, _build_generic_filter_class, _build_generic_table_class
 from dlux.utils.discovery import resolve_form_class_for_model
@@ -247,6 +250,16 @@ class FieldPermissionTests(TestCase):
                 self.assertIn('95', text)
                 self.assertEqual('4177' in text, seen)
 
+            def none_of_them(queryset, user):
+                return queryset.none() if queryset.model is Ware and user == self.seller else queryset
+
+            access.register_modal_queryset_filter(none_of_them)
+            self.addCleanup(access.unregister_modal_queryset_filter, none_of_them)
+            for user, seen in ((self.seller, False), (self.buyer, True)):
+                book = load_workbook(BytesIO(build_model_entries_xlsx(user, build_reports_overview(user, window='all'))))
+                self.assertEqual('Zanzibar' in str([row for sheet in book for row in sheet.values]) or
+                                 'Lamp' in str([row for sheet in book for row in sheet.values]), seen)
+
     def test_a_notice_follows_its_reader(self):
         notice = DluxNotification.objects.create(
             title='Updated', message='Updated', source_model_key='document_files_app.ware',
@@ -312,6 +325,24 @@ class HiddenRelationAndWindowTests(TestCase):
         self.assertFalse(refused['success'])
         self.assertTrue(refused['related'])
         self.assertNotIn('SECRETLABEL', str(refused))
+        self.assertTrue(Shelf.objects.filter(pk=self.shelf.pk).exists())
+
+    def test_the_sections_page_follows_the_row_filters(self):
+        def none_of_them(queryset, user):
+            return queryset.none() if queryset.model is Shelf and not user.is_superuser else queryset
+
+        page = reverse('manage_sections') + '?model=shelf'
+        self.assertContains(self.client.get(page), 'Top')
+        access.register_modal_queryset_filter(none_of_them)
+        self.addCleanup(access.unregister_modal_queryset_filter, none_of_them)
+        self.assertNotContains(self.client.get(page), 'Top')
+        self.assertEqual(self.client.get(reverse('get_section_details'), {'model': 'shelf', 'pk': self.shelf.pk}).status_code, 404)
+        self.shelf.best_ware = None
+        self.shelf.save()
+        self.shelf.labels.clear()
+        gone = self.client.post(
+            reverse('delete_section'), json.dumps({'model': 'shelf', 'pk': self.shelf.pk}), content_type='application/json')
+        self.assertEqual(gone.status_code, 404)
         self.assertTrue(Shelf.objects.filter(pk=self.shelf.pk).exists())
 
     def test_the_other_end_of_a_hidden_relation_names_no_row(self):
@@ -444,6 +475,384 @@ class HiddenRelationAndWindowTests(TestCase):
         self.assertEqual(document_revision(self.ware), document_revision(self.ware))
 
 
+class FieldPermissionReachTests(TestCase):
+    """The same rule from other records, for a project's own forms, and in what is written down."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.addCleanup(FieldPermissionTests._sign_out)
+        self.seller = User.objects.create_user('seller', password='x')
+        for codename in ('view_ware', 'add_ware', 'view_wareline', 'view_fileversion'):
+            self.seller.user_permissions.add(Permission.objects.get(codename=codename))
+        self.buyer = User.objects.create_superuser('buyer', password='x')
+        self.lamp = Ware.objects.create(name='Lamp', price=90, cost=4177, margin='12.50', grade='a')
+        self.chair = Ware.objects.create(name='Chair', price=20, cost=9, margin='88.25', grade='b')
+        self.lines = [WareLine.objects.create(label=f'line {ware.name}', ware=ware) for ware in (self.lamp, self.chair)]
+
+    request = FieldPermissionTests.request
+
+    def test_a_table_of_other_records_shows_and_sorts_by_none(self):
+        class Lines(DluxTable):
+            paid = tables.Column(accessor='ware.cost')
+            quality = tables.Column(accessor='ware.get_grade_display')
+            by_cost = tables.Column(accessor='label', order_by=('ware__cost',))
+
+            class Meta:
+                model = WareLine
+                fields = ('label', 'ware', 'ware__margin')
+
+        for user, seen in ((self.seller, False), (self.buyer, True)):
+            table = Lines(WareLine.objects.all(), request=self.request(user))
+            names = set(table.columns.names())
+            self.assertLessEqual({'label', 'ware', 'by_cost'}, names)
+            self.assertEqual(bool(names & {'paid', 'quality', 'ware__margin'}), seen)
+            self.assertEqual(table.columns['by_cost'].orderable, seen)
+
+    def test_a_table_of_a_list_is_known_by_its_records(self):
+        class Loose(DluxTable):
+            name = tables.Column()
+            cost = tables.Column()
+
+        for user, names in ((self.seller, ['name']), (self.buyer, ['name', 'cost'])):
+            table = Loose(list(Ware.objects.all()), request=self.request(user))
+            self.assertEqual([name for name in table.columns.names() if name in {'name', 'cost'}], names)
+            table = Loose((ware for ware in Ware.objects.all()), request=self.request(user))
+            self.assertEqual([name for name in table.columns.names() if name in {'name', 'cost'}], names)
+            self.assertEqual(len(table.rows), 2)
+        for rows in ([{'name': 'x', 'cost': 1}], []):
+            Loose(rows, request=self.request(self.seller))
+        raw = Loose(ShelfLabel.objects.raw('select id, name from document_files_app_shelflabel'), request=self.request(self.seller))
+        self.assertIn('name', raw.columns.names())
+
+    def test_a_table_draws_the_changes_of_a_log_without_them(self):
+        ActivityLog.objects.create(created_by=self.buyer, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
+                                   details={'cost': {'old': '4177'}, 'price': {'old': '95'}})
+        entries = ActivityLog.objects.filter(action='UPDATE')
+
+        class Counting(tables.Column):
+            def render(self, value):
+                return f'{len(value)} changes'
+
+        class Named(DluxTable):
+            details = tables.Column()
+
+            class Meta:
+                model = ActivityLog
+                fields = ('action', 'details')
+
+        class Other(tables.Table):
+            what = tables.Column(accessor='details')
+            cost = tables.Column(accessor='details.cost.old')
+            many = Counting(accessor='details')
+            template = tables.TemplateColumn('{{ value.price.old }} by {{ record.action }}', accessor='details')
+            action = tables.Column(accessor='action')
+
+        for user, seen in ((self.seller, False), (self.buyer, True)):
+            request = self.request(user)
+            for table in (Named(entries, request=request), Other(entries, request=request),
+                          Other(entries.values('action', 'details', 'model_key'), request=request)):
+                text = str([[str(cell) for cell in row] for row in table.rows])
+                self.assertIn('95', text)
+                self.assertEqual('4177' in text, seen, (user.username, text))
+                self.assertNotIn('4177' if not seen else 'nothing', text)
+                if 'many' in table.columns.names():
+                    self.assertIn('2 changes' if seen else '1 changes', text)
+                    self.assertIn('95 by UPDATE', text)
+
+    def test_the_models_own_order_does_not_tell(self):
+        from dlux.utils.users import visible_rows
+
+        third = Ware.objects.create(name='Desk', cost=500)
+        table_class = _build_generic_table_class(Ware)
+        with mock.patch.object(Ware._meta, 'ordering', ['cost']):
+            for user, order in ((self.seller, [third, self.chair, self.lamp]), (self.buyer, [self.chair, third, self.lamp])):
+                table = table_class(Ware.objects.all(), request=self.request(user))
+                self.assertEqual([row.record for row in table.rows], order)
+                self.assertEqual(list(visible_rows(user, Ware)), order)
+                self.assertEqual(list(visible_rows(user, Ware, Ware.objects.order_by('name'))), [self.chair, third, self.lamp])
+
+    def test_a_single_related_record_in_the_trash_is_named(self):
+        from django.utils import timezone
+
+        from dlux.models import Profile
+        from dlux.utils import collect_related_objects
+
+        name = str(Profile._meta.verbose_name)
+        self.assertEqual(collect_related_objects(self.seller, user=self.buyer)[name], [str(self.seller.profile)])
+        Profile._base_manager.filter(user=self.seller).update(deleted_at=timezone.now())
+        self.assertFalse(Profile.objects.filter(user=self.seller).exists())
+        seller = User.objects.get(pk=self.seller.pk)
+        self.assertEqual(collect_related_objects(seller, user=self.buyer)[name], [str(seller.profile)])
+
+    def test_a_strip_names_only_records_its_reader_may_see(self):
+        config = {'default': str(self.buyer.pk), 'sources': [{'type': 'field', 'field': 'created_by'}]}
+        for user, names in ((self.seller, ['seller']), (self.buyer, ['seller', 'buyer'])):
+            tabs = build_ribbon_tabs(config, model=ActivityLog, request=self.request(user))
+            self.assertEqual(sorted(tab.label for tab in tabs.items), sorted(names))
+
+        def no_lamps(queryset, user):
+            return queryset.exclude(name='Lamp') if queryset.model is Ware else queryset
+
+        access.register_modal_queryset_filter(no_lamps)
+        self.addCleanup(access.unregister_modal_queryset_filter, no_lamps)
+        tabs = build_ribbon_tabs(
+            {'sources': [{'type': 'field', 'field': 'ware'}]}, model=WareLine, request=self.request(self.seller))
+        self.assertEqual([tab.label for tab in tabs.items], ['Chair'])
+
+    def test_an_order_through_a_related_record_or_an_expression_does_not_tell(self):
+        from dlux.utils.authorization import hides_order
+
+        with mock.patch.object(Ware._meta, 'ordering', [Lower('supplier_note').desc()]):
+            self.assertTrue(hides_order(self.seller, WareLine, 'ware'))
+            self.assertTrue(hides_order(self.seller, WareLine, '-ware__lines__ware'))
+            self.assertFalse(hides_order(self.seller, WareLine, 'ware_id'))
+            self.assertFalse(hides_order(self.seller, WareLine, 'label'))
+            self.assertFalse(hides_order(self.buyer, WareLine, 'ware'))
+
+    def test_a_grouped_list_keeps_its_groups(self):
+        from dlux.utils.authorization import without_hidden_order
+
+        Ware.objects.create(name='Lamp', cost=1, price=10)
+        with mock.patch.object(Ware._meta, 'ordering', ['cost']):
+            totals = Ware.objects.values('name').annotate(total=models.Sum('price'))
+            self.assertEqual(sorted(row['total'] for row in without_hidden_order(self.seller, totals)), [20, 100])
+            names = without_hidden_order(self.seller, Ware.objects.values_list('name', flat=True).distinct())
+            self.assertEqual(sorted(names), ['Chair', 'Lamp'])
+
+    def test_related_records_are_named_to_those_who_may_view_them(self):
+        from dlux.utils import collect_related_objects
+
+        def related(user):
+            return list(collect_related_objects(self.lamp, user=User.objects.get(pk=user.pk)).values())
+
+        self.assertEqual(related(self.seller), [['line Lamp']])
+        self.seller.user_permissions.remove(Permission.objects.get(codename='view_wareline'))
+        self.assertEqual(related(self.seller), [[]])
+        self.assertEqual(related(self.buyer), [['line Lamp']])
+
+        # A model without a view permission has nothing to ask for, unless it keeps its values out of the log.
+        with mock.patch.object(WareLine._meta, 'default_permissions', ()):
+            self.assertEqual(related(self.seller), [['line Lamp']])
+            with mock.patch.object(WareLine, 'dlux_log_values', False, create=True):
+                self.assertEqual(related(self.seller), [[]])
+
+        def no_lines(queryset, user):
+            return queryset.none() if queryset.model is WareLine and not user.is_superuser else queryset
+
+        with mock.patch.object(WareLine, '__str__', side_effect=ValueError):
+            self.assertEqual(related(self.buyer), [[]])
+        self.seller.user_permissions.add(Permission.objects.get(codename='view_wareline'))
+        access.register_modal_queryset_filter(no_lines)
+        self.addCleanup(access.unregister_modal_queryset_filter, no_lines)
+        self.assertEqual(related(self.seller), [[]])
+
+    def test_ribbon_tabs_from_a_related_record_are_not_drawn(self):
+        for user, keys in ((self.seller, []), (self.buyer, ['a', 'b'])):
+            tabs = build_ribbon_tabs(
+                {'sources': [{'type': 'field', 'field': 'ware__grade'}]}, model=WareLine, request=self.request(user))
+            self.assertEqual([tab.key for tab in tabs.items], keys)
+        for user, labels in ((self.seller, ['Lamp', 'Chair']), (self.buyer, ['4177', '9'])):
+            tabs = build_ribbon_tabs(
+                {'sources': [{'type': 'field', 'field': 'ware', 'label_attr': 'cost'}]}, model=WareLine, request=self.request(user))
+            self.assertEqual([tab.label for tab in tabs.items], labels)
+
+    def test_a_translated_name_without_a_column_of_its_own_stops_no_file(self):
+        with mock.patch.object(Ware, 'dlux_field_permissions', {'title': 'is_superuser'}), \
+                mock.patch.object(Ware, 'translated_fields', ['title'], create=True):
+            field_permissions.cache_clear()
+            self.addCleanup(field_permissions.cache_clear)
+            self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/free.txt'))
+
+    def test_a_replaced_file_in_a_folder_named_after_the_record_stays_refused(self):
+        from dlux.files.media import _upload_folder, upload_folder
+
+        field = Ware._meta.get_field('contract')
+        _upload_folder.cache_clear()
+        self.addCleanup(_upload_folder.cache_clear)
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'deals/{ware.name.lower()}/{name}'):
+            Ware.objects.filter(pk=self.lamp.pk).update(contract='deals/lamp/two.txt')
+            for name in ('deals/lamp/two.txt', 'deals/lamp/one.txt', 'deals/old name/one.txt'):
+                self.assertFalse(media_decision(self.request(self.seller), name), name)
+                self.assertTrue(media_decision(self.request(self.buyer), name), name)
+            self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/lamp/free.txt'))
+        _upload_folder.cache_clear()
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'ware_{ware.name}/{name}'):
+            self.assertFalse(media_decision(self.request(self.seller), 'ware_Lamp/one.txt'))
+            self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/one.txt'))
+        _upload_folder.cache_clear()
+        # The first letter is no whole text, so no folder is known in advance.
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'wares/{ware.name[0]}/{name}'):
+            self.assertIsNone(upload_folder(Ware, 'contract', True))
+        _upload_folder.cache_clear()
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'{ware.name}-{ware.grade}/{name}'):
+            # Any folder could be one of this field: only its current files are known.
+            self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/free.txt'))
+            self.assertFalse(media_decision(self.request(self.seller), 'deals/lamp/two.txt'))
+
+    def test_the_history_of_a_hidden_file_is_not_listed(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from dlux.models import FileVersion
+
+        kind = ContentType.objects.get_for_model(Ware)
+        rows = [FileVersion.objects.create(
+            content_type=kind, object_id=self.lamp.pk, field_name=name, version_number=number,
+            active_name_before=f'wares/{name}.pdf') for number, name in enumerate(('contract', 'removed:contract', 'photo'), 1)]
+        for user, statuses in ((self.seller, [404, 404, 200]), (self.buyer, [200, 200, 200])):
+            found = []
+            for row in rows:
+                try:
+                    found.append(get_model_details(self.request(user), 'dlux', 'fileversion', str(row.pk)).status_code)
+                except Http404:
+                    found.append(404)
+            self.assertEqual(found, statuses)
+
+    def test_a_sticky_form_starts_without_them(self):
+        from dlux.utils.crud import sticky_form_initial
+
+        fields = {'cost': 'cost', 'name': 'name', 'twice': lambda ware: ware.price * 2}
+        with mock.patch('dlux.utils.crud.sticky_forms_enabled', return_value=True):
+            self.assertEqual(sticky_form_initial(self.request(self.seller), Ware, fields), {'name': 'Chair', 'twice': 40})
+            self.assertEqual(sticky_form_initial(self.request(self.buyer), Ware, fields)['cost'], 9)
+
+    def test_the_log_of_a_download_leaves_them_out_for_everybody(self):
+        self.lamp.contract.save('deal.txt', ContentFile(b'deal'))
+        self.addCleanup(self.lamp.contract.storage.delete, self.lamp.contract.name)
+        with mock.patch.object(Ware, 'number', 'SECRETNO', create=True), \
+                mock.patch('dlux.utils.authorization.field_permissions', return_value={'number': ('is_superuser',)}):
+            answer = fetch_file(self.request(self.buyer), self.lamp)
+        self.assertIn('SECRETNO', answer['Content-Disposition'])
+        entry = ActivityLog.objects.filter(action='DOWNLOAD').latest('pk')
+        self.assertNotIn('SECRETNO', str(entry.details))
+        self.assertIn(f'_{self.lamp.pk}_', entry.details['filename'])
+
+    def test_an_excel_file_of_notices_follows_the_reader(self):
+        from openpyxl import load_workbook
+
+        DluxNotification.objects.create(
+            title='Lamp', source_model_key='document_files_app.ware',
+            metadata={'details': {'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}}})
+        for user, seen in ((self.seller, False), (self.buyer, True)):
+            answer = fetch_excel(self.request(user), DluxNotification.objects.all())
+            text = str(list(load_workbook(BytesIO(answer.content)).active.values))
+            self.assertIn('95', text)
+            self.assertEqual('4177' in text, seen)
+
+    def test_notices_ask_for_their_reader_once(self):
+        request = self.request(self.seller)
+        states = [DluxNotificationState.objects.create(user=self.seller, notification=DluxNotification.objects.create(
+            title='Lamp', source_model_key='auth.group', metadata={'details': {'name': {'old': 'a', 'new': 'b'}}})) for _ in range(3)]
+        states = list(DluxNotificationState.objects.select_related('notification').filter(pk__in=[state.pk for state in states]))
+        serialize_notification_state(states[0], request)  # The settings and the reader's permissions, once.
+        with self.assertNumQueries(0):
+            for state in states:
+                serialize_notification_state(state, request)
+
+    def _window_form(self, form_class, data=None, **kwargs):
+        from dlux.views.sections import DynamicModalManagerView
+
+        view = DynamicModalManagerView()
+        view.request, view.kwargs = self.request(self.seller), {}
+        return view._build_form(form_class, *([data] if data is not None else ()), **kwargs)
+
+    def test_a_projects_form_reports_a_rule_with_a_hidden_field(self):
+        class ShelfForm(forms.ModelForm):
+            class Meta:
+                model = Shelf
+                fields = ['name', 'code']
+
+        class WareForm(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'cost', 'margin']
+
+            def clean(self):
+                self.add_error('margin', 'Too low.')
+
+        Shelf.objects.create(name='Top')
+        form = self._window_form(ShelfForm, {'name': 'Top'})
+        self.assertEqual(list(form.errors), ['__all__'])
+        self.assertTrue(self._window_form(ShelfForm, {'name': 'Low'}).is_valid())
+        wrong = ValidationError({'cost': 'Above the price.', 'name': 'No.'})
+        with mock.patch.object(Ware, 'clean', side_effect=wrong):
+            form = self._window_form(WareForm, {'name': 'Lamp'}, instance=self.lamp)
+            self.assertEqual(form.errors, {'__all__': ['Too low.', 'Above the price.'], 'name': ['No.']})
+
+    def test_a_form_built_by_a_wrapper_loses_them_too(self):
+        class WareForm(forms.ModelForm):
+            hide_fields = 'the form\'s own'
+
+            class Meta:
+                model = Ware
+                fields = ['name', 'cost']
+
+        class Wrapper:
+            def __new__(cls, *args, **kwargs):
+                return WareForm(*args, **kwargs)
+
+        WareForm.base_fields['name'].label = 'What it is'
+        for form_class in (Wrapper, lambda *args, **kwargs: WareForm(*args, **kwargs), WareForm):
+            form = self._window_form(form_class, {'name': 'Lamp', 'cost': 1}, instance=self.lamp)
+            self.assertEqual(list(form.fields), ['name'])
+            self.assertEqual(form.fields['name'].label, 'What it is')
+            form.save()
+            self.lamp.refresh_from_db()
+            self.assertEqual(self.lamp.cost, 4177)
+
+    def test_a_rule_on_a_field_that_is_in_no_form_stays_skipped(self):
+        class WareForm(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'margin']
+
+        rule = models.CheckConstraint(condition=models.Q(cost__gt=0), name='cost_is_known')
+        with mock.patch.object(Ware._meta, 'constraints', [rule]):
+            self.assertTrue(self._window_form(WareForm, {'name': 'New'}).is_valid())
+
+    def test_only_the_field_goes_from_a_layout(self):
+        from crispy_forms.bootstrap import Alert
+        from crispy_forms.helper import FormHelper
+        from crispy_forms.layout import Div, Layout
+        from crispy_forms.utils import render_crispy_form
+
+        from dlux.forms.builders import build_settings_toggle_field
+
+        def layout(form):
+            return Layout(
+                Alert('PRICES INCLUDE TAX'), 'name', Div(css_id='live-total'), Div(Div('cost'), css_id='cost-box'),
+                build_settings_toggle_field(form, 'margin', css_class='margin-box') if 'margin' in form.fields else '')
+
+        class Plain(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'cost', 'margin']
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.helper = FormHelper()
+                self.helper.layout = layout(self)
+
+        class Property(forms.ModelForm):
+            class Meta(Plain.Meta):
+                pass
+
+            @property
+            def helper(self):
+                helper = FormHelper()
+                helper.layout = layout(self)
+                return helper
+
+        for form_class in (Plain, Property):
+            form = self._window_form(form_class, instance=self.lamp)
+            self.assertIsInstance(form, form_class)
+            page = render_crispy_form(form)
+            for kept in ('PRICES INCLUDE TAX', 'live-total', 'name="name"'):
+                self.assertIn(kept, page, form_class)
+            for gone in ('cost', 'margin'):
+                self.assertNotIn(gone, page, form_class)
+
+
 class FieldPermissionDeclarationTests(SimpleTestCase):
     def setUp(self):
         self.forget()
@@ -514,12 +923,45 @@ class FieldPermissionDeclarationTests(SimpleTestCase):
         boss = SimpleNamespace(is_authenticated=True, is_superuser=True, has_perm=lambda permission: True)
         self.assertEqual(hidden_fields(boss, Sealed), {'cost'})
 
-    def test_a_lookup_counts_from_its_first_step(self):
-        hidden = {'cost', 'owner'}
-        for path in ('cost', 'owner__name', 'owner.name', 'owner_id', 't_cost'):
-            self.assertTrue(hides_lookup(hidden, path), path)
-        for path in ('price', 'price__cost', '', None):
-            self.assertFalse(hides_lookup(hidden, path), path)
+    def test_a_path_counts_at_every_step(self):
+        nobody = SimpleNamespace(is_authenticated=True, is_superuser=False, has_perm=lambda permission: False)
+        for model, path in (
+                (Ware, 'cost'), (Ware, '-cost'), (Ware, 'cost__gte'), (Ware, 't_cost'), (Ware, 'get_grade_display'),
+                (WareLine, 'ware.cost'), (WareLine, 'ware__margin'), (WareLine, 'ware.get_grade_display'),
+                (Ware, 'lines.first.ware.cost'), (WareLine, 'some_method.cost'), (ActivityLog, 'details.cost.old'),
+                (ActivityLog, 'content_object__cost'), (Shelf, 'best_ware'), (Shelf, 'best_ware_id'), (Shelf, 'best_ware__name'),
+                (Ware, 'shelf_set.all'), (Ware, 'shelf__name')):
+            self.assertTrue(hides_path(nobody, model, path), path)
+        for model, path in (
+                (Ware, 'price'), (Ware, 'price__cost'), (Ware, ''), (Ware, None), (WareLine, 'ware'), (WareLine, 'ware__name'),
+                (WareLine, 'cost'), (Ware, 'lines.first.label'), (Ware, 'get_absolute_url'), (ActivityLog, 'details.price')):
+            self.assertFalse(hides_path(nobody, model, path), path)
+
+    @isolate_apps('dlux')
+    def test_a_field_is_asked_by_its_own_name_first(self):
+        class Supplier(models.Model):
+            dlux_field_permissions = {'secret': 'x.see', 'tax': 'x.see', 'shirt': 'x.see'}
+            secret = models.CharField(max_length=5, blank=True)
+            tax = models.IntegerField(default=0)
+            tax_id = models.CharField(max_length=5, blank=True)
+            shirt = models.IntegerField(default=0)
+            t_shirt = models.IntegerField(default=0)
+
+            class Meta:
+                app_label = 'dlux'
+
+        class Match(models.Model):
+            first = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='+')
+
+            class Meta:
+                app_label = 'dlux'
+
+        nobody = SimpleNamespace(is_authenticated=True, is_superuser=False, has_perm=lambda permission: False)
+        with mock.patch('dlux.utils.authorization.declaring_models', return_value=(Supplier,)):
+            self.assertTrue(hides_path(nobody, Match, 'first.secret'))
+            self.assertTrue(hides_path(nobody, Supplier, 'tax'))
+            for name in ('tax_id', 't_shirt'):
+                self.assertFalse(hides_path(nobody, Supplier, name), name)
 
     def test_details_that_are_no_changes_pass(self):
         self.assertIsNone(visible_log_details(None, 'x.y', None))
@@ -538,3 +980,25 @@ class FieldPermissionDeclarationTests(SimpleTestCase):
         with mock.patch('dlux.access_checks.declaring_models', return_value=(Wrong,)):
             found = sorted((message.id, message.msg.split("'")[1]) for message in check_field_permissions())
         self.assertEqual(found, [('dlux.E401', 'nothing'), ('dlux.E402', 'cost'), ('dlux.W403', 'needed')])
+
+    def _ids(self, *models_):
+        self.forget()
+        field_permissions.cache_clear()
+        self.addCleanup(field_permissions.cache_clear)
+        with mock.patch('dlux.access_checks.declaring_models', return_value=models_):
+            return [message.id for message in check_field_permissions()]
+
+    def test_the_check_names_what_hides_nothing_or_too_little(self):
+        class Child(Ware):
+            dlux_field_permissions = {'price': 'x.see'}
+
+            class Meta:
+                app_label = 'field_permission_checks'
+                proxy = True
+
+        self.assertEqual(self._ids(Child), ['dlux.W404'])  # Its other fields are declared on Ware.
+        with mock.patch.object(Ware, 'dlux_field_permissions', {'lines': 'x.see'}):
+            self.assertEqual(self._ids(Ware), ['dlux.E401'])
+        with mock.patch.object(Ware._meta, 'ordering', ['-cost']):
+            self.assertEqual(self._ids(Ware), ['dlux.W405'])
+        self.assertEqual(self._ids(Ware), [])

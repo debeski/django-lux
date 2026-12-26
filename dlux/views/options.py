@@ -88,10 +88,12 @@ def ribbon_tabs_preview_view(request):
     Draws through `build_ribbon_tabs`, the same call a list page makes, so the
     preview cannot drift from what the page will actually show.
     """
-    if not (request.user.is_superuser or is_global_staff(request.user)):
+    # As the settings window it belongs to: a strip names the rows of any related table.
+    if not request.user.is_superuser:
         raise PermissionDenied
 
     from ..ribbon.tabs import build_ribbon_tabs
+    from ..system.normalizers import normalize_ribbon_preview
 
     try:
         payload = json.loads(request.body or '{}')
@@ -111,11 +113,14 @@ def ribbon_tabs_preview_view(request):
     if entry is None:
         return JsonResponse({'error': 'unknown model'}, status=404)
 
+    # What a saved strip would keep of it, and nothing else: some keys are meant
+    # for a strip that a project writes in Python.
+    strip = normalize_ribbon_preview(payload)
+    if strip is None:
+        return JsonResponse({'error': 'model and sources are required'}, status=400)
+
     try:
-        tabs = build_ribbon_tabs(
-            {'param': str(payload.get('param') or 'tab'), 'sources': sources},
-            model=entry[0], request=request,
-        )
+        tabs = build_ribbon_tabs(strip, model=entry[0], request=request)
     except Exception as exc:
         # A half-built strip is normal here — the operator is still choosing.
         return JsonResponse({'error': str(exc)}, status=400)

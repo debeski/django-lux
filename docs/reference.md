@@ -1134,6 +1134,7 @@ def complaint(request):
 | `visible_rows(user, model, queryset=None)` (`dlux.utils.users`) | The rows of a model that a generic read may show: `restrict_user_rows()`, `restrict_log_rows()`, scope, then the project's row filters. The model's `view` permission is the caller's to check |
 | `target_outranks_actor(actor, target)` | `True` when the target holds a permission (direct or through groups, active or not) that the actor lacks, or is a superuser the actor is not |
 | `get_visible_group_presets(user)` | Preset Groups (auth.Group + GroupProfile) a user may see/assign: global + own-scope for scoped staff, all for superuser/Global Staff |
+| `presets_beyond_actor(actor, presets, target=None)` | Those of `presets` that the actor may not hand to `target`: one that makes somebody staff over others beyond the actor's own rights, and, on the actor's own account, any with a permission the actor lacks. Superusers hand out every preset |
 | `can_manage_group_preset(actor, group)` | `True` if actor may CRUD/manage-membership on a preset (global presets are superuser/Global-Staff only; scoped staff manage own-scope presets) |
 | `set_user_group_presets(user, groups, actor, manageable_groups=None)` | Reconcile a user's preset membership within the manageable set — syncs native `user.groups` and the `GroupMembership` audit rows |
 | `set_group_members(group, users, actor, manageable_users=None)` | Group-centric inverse of the above: set one preset's members, syncing `group.user_set` and audit rows |
@@ -1164,6 +1165,7 @@ def complaint(request):
 | `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
 | `dlux_field_permissions = {'field': 'app.codename'}` (model attribute) | Fields that need a permission of their own; every general reader leaves them out for a user without it. See [Developer Guide](developer-guide.md#fields-that-need-a-permission). |
 | `dlux.utils.hidden_fields(user, model)` | The names of the fields of `model` that `user` may not see, for a project's own view. |
+| `dlux.utils.hides_path(user, model, path)` | Whether a table accessor or a lookup from `model`, such as `product__cost`, passes a field that `user` may not see. |
 | `inplace_page(view, template=None)` | Decorator from `dlux.inplace`: the page may switch without a load. See [A project's own pages in place](developer-guide.md#a-projects-own-pages-in-place). |
 | `DluxDom.scroller()` | In the browser: the element that scrolls the page, `#mainContent` or the document on a phone. |
 | `dlux.utils.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |

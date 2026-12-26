@@ -101,7 +101,12 @@ side.
 Pushing the tag triggers the pipeline:
 
 1. **classify** — parses the tag, checks it against the manifest version and the
-   CHANGELOG, and decides the channel once for every job below.
+   CHANGELOG, and decides the channel once for every job below. It also asks whether CI
+   passed on exactly this code ([`scripts/ci_passed.py`](../scripts/ci_passed.py)): the
+   tag sits on the merge of a pull request of this repository, the merge changed nothing
+   in it, and its CI run succeeded within the last two days. If so, the release does not
+   repeat the tests. Anything but a clear yes runs them, so merge and tag soon after CI
+   is green, with nothing merged in between.
 2. **build-dist** — validates the packaged release manifest and inline-safe
    migration policy, builds the sdist + wheel, and `twine check`s them.
 3. **publish-pypi** — uploads to PyPI via Trusted Publishing.
@@ -510,10 +515,10 @@ with the Go version the release build uses.
 CI's `test-postgres` job runs the same suite against PostgreSQL 17, the database
 every deployed stack uses. SQLite hides what PostgreSQL enforces: foreign keys are
 checked at once, `SELECT ... FOR UPDATE` really locks, and a closed connection
-stays closed. The release workflow calls the narrower `settings-postgres.yml`,
-which runs only `dlux.tests.test_settings_persistence` on PostgreSQL; distribution
-builds depend on it so the concurrent-writer contract cannot silently skip on
-SQLite.
+stays closed. When the release runs the tests itself, it calls the narrower
+`settings-postgres.yml`, which runs only `dlux.tests.test_settings_persistence` on
+PostgreSQL; distribution builds depend on it so the concurrent-writer contract cannot
+silently skip on SQLite.
 
 The test jobs run the suite with `--parallel auto`: Django splits the test
 classes across one process per CPU, each with its own copy of the test database.

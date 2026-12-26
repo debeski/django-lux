@@ -27,6 +27,7 @@ from ..utils import (
     restrict_log_rows,
     restrict_user_rows,
     user_can_view_user_directory,
+    has_view_permission,
     user_has_model_permission,
     user_has_section_view_permission,
 )
@@ -61,7 +62,7 @@ def _may_know_record(user, record):
             return True
         own_rows = restrict_user_rows(user, model, model._default_manager.filter(pk=record.pk))
         return _can_view_model(user, model) and own_rows.exists()
-    if "view" not in meta.default_permissions and f"view_{meta.model_name}" not in dict(meta.permissions):
+    if not has_view_permission(model):
         # No permission to ask for: the log's own row already names the record, unless its model keeps it out.
         return logs_field_values(model)
     return _can_view_model(user, model)
@@ -103,14 +104,13 @@ def _is_sensitive_api_field(field_name):
 
 def _serialize_instance(instance, user=None, depth=0):
     """Serialize model instance to a dictionary for autofill, without the fields hidden from ``user``."""
-    from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
+    from ..utils.authorization import hidden_fields, visible_value
 
     if depth > 1:
         return {}
     
     data = {}
     hidden = hidden_fields(user, type(instance))
-    is_log = is_log_model(type(instance))
 
     for field in instance._meta.get_fields():
         if field.auto_created and not field.concrete:
@@ -126,9 +126,7 @@ def _serialize_instance(instance, user=None, depth=0):
             if _is_sensitive_api_field(field_name) or field.auto_created or field_name in hidden:
                 continue
                 
-            value = getattr(instance, field_name)
-            if is_log and field_name == 'details':
-                value = visible_log_details(user, instance.model_key, value)
+            value = visible_value(user, instance, field_name, getattr(instance, field_name))
             
             # Handle different field types
             if value is None:

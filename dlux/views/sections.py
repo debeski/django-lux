@@ -48,7 +48,7 @@ from ..utils import (
     resolve_detail_field_label,
 )
 from ..utils.common import has_dlux_scope
-from ..utils.discovery import leave_out_fields
+from ..utils.discovery import hide_form_fields
 from ..utils.markup import PlainSubmit
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
@@ -221,6 +221,13 @@ def _scope_filtered_modal_queryset(model, user):
     return apply_modal_queryset_filters(queryset, user)
 
 
+def _section_rows(model, user):
+    """The rows of a section model that ``user`` may read: the model's own manager, then the project's row filters."""
+    from ..access import apply_modal_queryset_filters
+
+    return apply_modal_queryset_filters(model._default_manager.all(), user)
+
+
 def _scope_only_modal_queryset(model, user):
     queryset = model._default_manager.all()
     if not is_scope_enabled() or getattr(user, 'is_superuser', False):
@@ -363,14 +370,14 @@ def core_models_view(request):
         return render(request, 'dlux/sections/manage_sections.html', {
             'error': 'هناك خطأ في تحميل المودل.',
             'active_model': model_param,
-            'models': [{'name': sm['model_name'], 'verbose_name_plural': sm['verbose_name_plural'], 'count': sm['model'].objects.count()} for sm in section_models],
+            'models': [{'name': sm['model_name'], 'verbose_name_plural': sm['verbose_name_plural'], 'count': _section_rows(sm['model'], request.user).count()} for sm in section_models],
         })
     
     instance_id = request.GET.get('id')
     instance = None
     if instance_id:
         try:
-            instance = selected_model._default_manager.get(pk=instance_id)
+            instance = _section_rows(selected_model, request.user).get(pk=instance_id)
         except selected_model.DoesNotExist:
             instance = None
 
@@ -409,7 +416,7 @@ def core_models_view(request):
     # Soft-deleted rows are handled by the scoped manager itself: it includes
     # them transparently while a superadmin has the "show soft-deleted" review
     # mode on, and hides them otherwise. No view-level branch needed.
-    queryset = selected_model._default_manager.all()
+    queryset = _section_rows(selected_model, request.user)
     # Initialised because a section model need not declare a FilterSet, and both
     # the context and the ribbon read this either way.
     filter_obj = None
@@ -630,7 +637,7 @@ def core_models_view(request):
                 RibbonTab(
                     key=sm['model_name'],
                     label=sm['verbose_name_plural'],
-                    count=sm['model']._default_manager.count(),
+                    count=_section_rows(sm['model'], request.user).count(),
                 )
                 for sm in section_models
             ],
@@ -669,7 +676,7 @@ def core_models_view(request):
             {
                 'name': sm['model_name'], 
                 'verbose_name_plural': sm['verbose_name_plural'],
-                'count': sm['model']._default_manager.count()
+                'count': _section_rows(sm['model'], request.user).count()
             } 
             for sm in section_models
         ],
@@ -775,7 +782,7 @@ def add_subsection(request):
                     parent_definition = _resolve_allowed_section_definition(parent_model_name)
                     if parent_definition:
                         parent_model = parent_definition['model']
-                        parent_instance = parent_model._default_manager.get(pk=parent_id)
+                        parent_instance = _section_rows(parent_model, request.user).get(pk=parent_id)
                         try:
                             rel_manager = getattr(parent_instance, parent_field)
                             through_defaults = _get_m2m_through_defaults(parent_model, parent_field, request)
@@ -827,7 +834,7 @@ def edit_subsection(request, pk):
         return redirect('manage_sections')
     model = subsection_definition['model']
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
@@ -884,7 +891,7 @@ def delete_subsection(request, pk):
         return redirect('manage_sections')
     model = subsection_definition['model']
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         if is_ajax:
             return JsonResponse({'success': False, 'error': 'Subsection not found'}, status=404)
@@ -958,7 +965,7 @@ def delete_section(request):
     model = section_definition['model']
     
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
     
@@ -1018,7 +1025,7 @@ def get_section_details(request):
         model = section_definition['model']
         
         try:
-            instance = model._default_manager.get(pk=pk)
+            instance = _section_rows(model, request.user).get(pk=pk)
         except model.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
         
@@ -1328,9 +1335,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         except TypeError:
             # Form doesn't accept the extra kwargs — retry without them
             form = form_class(*args, **kwargs)
-        form_model = getattr(getattr(form, '_meta', None), 'model', None)
-        if form_model is not None:
-            leave_out_fields(form, fields_hidden_from(self.request.user, form_model))
+        hide_form_fields(form, self.request.user)
         _compact_section_form_fields(form)
         from ..files.forms import apply_document_file_fields
 

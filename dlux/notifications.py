@@ -1036,10 +1036,12 @@ def serialize_notification_state(state, request=None):
         # The old and new values of a change: an app reads the record instead.
         metadata = {name: value for name, value in metadata.items() if name != 'details'}
     elif metadata.get('details'):
-        from .utils.authorization import visible_log_details
+        from .utils.authorization import visible_value
 
-        metadata = {**metadata, 'details': visible_log_details(
-            state.user, notification.source_model_key or metadata.get('model_key'), metadata['details'])}
+        # The request's person is loaded already, with their permissions.
+        reader = getattr(request, 'user', None)
+        reader = reader if getattr(reader, 'pk', None) == state.user_id else state.user
+        metadata = visible_value(reader, notification, 'metadata', metadata)
     return {
         'id': notification.pk,
         'state_id': state.pk,

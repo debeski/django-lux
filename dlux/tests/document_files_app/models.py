@@ -173,3 +173,15 @@ class ShelfLabel(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class WareLine(models.Model):
+    """Shows its ware to everybody; what the ware hides needs the ware's permission here too."""
+    label = models.CharField(max_length=50)
+    ware = models.ForeignKey(Ware, on_delete=models.CASCADE, related_name='lines')
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.label

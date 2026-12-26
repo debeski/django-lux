@@ -324,9 +324,9 @@ def _language_config():
 
     request = None
     try:
-        from dlux.middleware import get_current_request
+        from dlux.middleware import memo_holder
 
-        request = get_current_request()
+        request = memo_holder()
     except Exception:
         request = None
 
@@ -419,9 +419,9 @@ def _kept_tables(config):
     starts over.
     """
     try:
-        from dlux.middleware import get_current_request
+        from dlux.middleware import memo_holder
 
-        request = get_current_request()
+        request = memo_holder()
         if request is None or getattr(request, '_dlux_language_config', None) is not config:
             return None
         kept = getattr(request, '_dlux_string_tables', None)
