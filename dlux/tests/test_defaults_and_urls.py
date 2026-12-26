@@ -2695,7 +2695,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)))', contents)
         self.assertIn('@media (max-width: 575.98px)', contents)
         self.assertIn('position: fixed', contents)
-        self.assertIn('inset-inline: var(--dlux-dropdown-edge-gap)', contents)
+        self.assertIn('inset-inline: calc(var(--dlux-dropdown-edge-gap)', contents)
         self.assertIn('overflow-y: auto', contents)
         self.assertIn('flex-wrap: wrap;', contents)
         self.assertIn('justify-content: center;', contents)

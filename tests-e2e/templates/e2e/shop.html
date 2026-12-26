@@ -4,8 +4,9 @@
 {% block content %}
 <h1 data-e2e-shop="{{ item|default:'list' }}">Shop {{ item|default:"" }}</h1>
 <div data-e2e-counter="{{ item|default:'list' }}">0</div>
-<p><a href="/shop/">All</a> <a href="/shop/plain/">Plain</a> <a href="/sys/options/">Options</a></p>
+<p><a href="/shop/">All</a> <a href="/shop/plain/">Plain</a> <a href="/sys/options/">Options</a> <a href="/shop/منتج/3/">Arabic</a> <a href="#end">End</a></p>
 <form><input name="note" data-e2e-note></form>
 {% for number in items %}<p><a href="/shop/{{ number }}/">Item {{ number }}</a></p>{% endfor %}
+<h2 id="end">End</h2>
 {% endblock %}
 {% block scripts %}{{ block.super }}<script src="{% static 'e2e/js/shop.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endblock %}

@@ -22,7 +22,8 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.template.loader_tags import ExtendsNode
 from django.urls import NoReverseMatch, get_resolver, get_script_prefix, get_urlconf, reverse
-from django.urls.resolvers import RoutePattern
+from django.urls.resolvers import LocalePrefixPattern, RoutePattern
+from django.utils.translation import get_language
 
 from .options import has_cards
 
@@ -98,33 +99,55 @@ def inplace_page(view=None, template=None):
 def marked_template(view):
     """The template of a page that ``inplace_page`` marked, or ``None``."""
     mark = getattr(view, 'dlux_inplace_template', None)
-    return mark or getattr(getattr(view, 'view_class', None), 'dlux_inplace_template', None)
+    # From the class itself: a class made from a marked one renders another template.
+    return mark or vars(getattr(view, 'view_class', object)).get('dlux_inplace_template')
 
 
-def _marked(patterns, before=''):
+def _addresses(patterns, before=''):
+    """``(address, view)`` of every ``path()``, in the order in which they are tried."""
     for entry in patterns:
         route = entry.pattern
         if not isinstance(route, RoutePattern):
             # A regular expression or a language prefix may say anything; such a page loads.
-            if str(route) not in ('', '^'):
+            if isinstance(route, LocalePrefixPattern) or str(route) not in ('', '^'):
                 continue
             here = before
         else:
             here = before + route.regex.pattern.removeprefix('^').removesuffix(r'\Z').removesuffix('$')
         if hasattr(entry, 'url_patterns'):
-            yield from _marked(entry.url_patterns, here)
-        elif marked_template(entry.callback):
+            yield from _addresses(entry.url_patterns, here)
+        else:
             yield re.sub(r'\(\?P<\w+>', '(?:', here), entry.callback
 
 
+def _examples(address):
+    """Addresses that ``address`` stands for, with a number and with a letter for its arguments."""
+    for value in '1a':
+        example = re.sub(r'\(\?:[^()]*\)', value, address)
+        if re.fullmatch(address, plain := re.sub(r'\\(.)', r'\1', example)):
+            yield plain
+
+
+def _marked(patterns):
+    """The marked pages, each without the addresses that an unmarked page before it takes."""
+    others = []
+    for address, view in _addresses(patterns):
+        if marked_template(view):
+            taken = [other for other, examples in others if any(re.fullmatch(address, example) for example in examples)]
+            yield ''.join(f'(?!{other}$)' for other in taken) + address, view
+        else:
+            others.append((address, tuple(_examples(address))))
+
+
 @lru_cache(maxsize=None)
-def _marked_in(urlconf):
+def _marked_in(urlconf, language):
+    # A translated address is another one in each language.
     return tuple(_marked(get_resolver(urlconf).url_patterns))
 
 
 def marked_pages():
     """``(address, view)`` of every marked page; the address as a pattern a browser reads too."""
-    return _marked_in(get_urlconf() or settings.ROOT_URLCONF)
+    return _marked_in(get_urlconf() or settings.ROOT_URLCONF, get_language())
 
 
 def page_state(context):

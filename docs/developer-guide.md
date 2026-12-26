@@ -591,6 +591,24 @@ project [marks it](#a-projects-own-pages-in-place).
   outside the replaced parts that this page does not have, or a
   listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
   with the replaced elements in `detail.parts`.
+- A script on such a page starts with its markup and ends with it:
+
+```js
+window.DluxDom.component('[data-my-panel]', (element, scope) => {
+    scope.every(5000, () => refresh(element));
+    document.addEventListener('visibilitychange', update, { signal: scope.signal });
+    return () => chart.destroy();
+});
+```
+
+`scope.every()` and `scope.after()` stop, `scope.signal` aborts and the returned function
+runs once the element is gone from the document, whether a page, a modal or a region
+took it away. A shared script that prepares markup at `DOMContentLoaded` prepares
+`detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
+(open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
+`READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
+as after a load, and nothing left running after leaving it. Its template closes every element
+it opens, and keeps its windows inside `content` or in the `page_modals` block.
 
 #### A project's own pages in place
 
@@ -632,25 +650,8 @@ that waits for the load of the page, `dlux.W502` a template with an inline scrip
 a `beforeunload` without `dlux:page-leave`. `dlux.W503` says that pages are marked while
 `DLUX_INPLACE_NAVIGATION` is off, as it is by itself on a site with scripts in `custom_head.html` or
 `custom_scripts.html`. It cannot see a script that reads the page as the file runs, without
-waiting: open the page from another marked page, leave it, come back, and use it.
-- A script on such a page starts with its markup and ends with it:
-
-```js
-window.DluxDom.component('[data-my-panel]', (element, scope) => {
-    scope.every(5000, () => refresh(element));
-    document.addEventListener('visibilitychange', update, { signal: scope.signal });
-    return () => chart.destroy();
-});
-```
-
-`scope.every()` and `scope.after()` stop, `scope.signal` aborts and the returned function
-runs once the element is gone from the document, whether a page, a modal or a region
-took it away. A shared script that prepares markup at `DOMContentLoaded` prepares
-`detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
-(open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
-`READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
-as after a load, and nothing left running after leaving it. Its template closes every element
-it opens, and keeps its windows inside `content` or in the `page_modals` block.
+waiting, nor one that the view names in `extra_scripts`: open the page from another marked page,
+leave it, come back, and use it.
 
 ## The list page
 

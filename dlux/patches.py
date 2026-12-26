@@ -654,8 +654,9 @@ def _patch_table_init():
             # way out: the column stayed visible whatever the setting said. Only
             # auto-generated tables hid correctly, because crud.py had already put
             # these in Meta.exclude for them.
+            own_cols = getattr(table_cls, 'dlux_own_columns', ())
             unwanted = [
-                *(() if audit_ok else audit_cols),
+                *(() if audit_ok else (name for name in audit_cols if name not in own_cols)),
                 *(() if deletion_ok else deletion_cols),
             ]
             if (wanted or unwanted) and model is not None:

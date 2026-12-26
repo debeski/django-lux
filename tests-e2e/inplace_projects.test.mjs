@@ -80,3 +80,45 @@ test('an unsaved note asks for a load', () => shop(async (page) => {
   await page.waitForLoadState('networkidle');
   assert.equal(await kept(page), false);
 }));
+
+test('an address with Arabic letters', () => shop(async (page) => {
+  await page.locator('#mainContent a', { hasText: 'Arabic' }).click();
+  await shown(page, '3');
+  assert.equal(await kept(page), true);
+}));
+
+test('every place is found again: after an anchor, after a reload, on a phone and on a wide screen', async () => {
+  for (const width of [390, 1280]) {
+    await shop(async (page) => {
+      await page.setViewportSize({ width, height: 700 });
+      const place = () => page.evaluate(() => Math.round(window.DluxDom.scroller().scrollTop));
+      const goTo = async (top) => {
+        await page.evaluate((y) => { window.DluxDom.scroller().scrollTop = y; }, top);
+        await page.waitForTimeout(100);
+      };
+      const near = async (top, what) => {
+        await page.waitForTimeout(400);
+        const at = await place();
+        assert.ok(Math.abs(at - top) <= 2, `${what} at ${width}px: ${at}, not ${top}`);
+      };
+      await goTo(500);
+      await page.evaluate(() => document.querySelector('#mainContent a[href="/shop/7/"]').click());
+      await shown(page, '7');
+      await goTo(300);
+      await page.evaluate(() => document.querySelector('#mainContent a[href="#end"]').click());
+      await page.waitForTimeout(100);
+      const end = await place();
+      assert.ok(end > 600);
+      await page.goBack();
+      await near(300, 'back from the anchor');
+      await page.goForward();
+      await near(end, 'forward to the anchor');
+      await page.goBack();
+      await near(300, 'back again');
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.goBack();
+      await shown(page, 'list');
+      await near(500, 'back after a reload');
+    });
+  }
+});

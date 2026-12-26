@@ -18,7 +18,9 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.conf.urls.i18n import i18n_patterns
 from django.urls import include, path, re_path
+from django.utils import translation
 from django.views.generic import TemplateView, View
 
 from dlux import inplace, options
@@ -37,7 +39,11 @@ def shop_item(request, pk, name='-'):
     return render(request, 'shop/other.html' if 'other' in request.GET else 'shop/page.html')
 
 
-def unmarked(request):
+class NewShopView(ShopView):
+    template_name = 'shop/other.html'
+
+
+def unmarked(request, **kwargs):
     return render(request, 'shop/page.html')
 
 
@@ -47,9 +53,16 @@ urlpatterns = [
         path('item/<int:pk>/', shop_item),
         path('item-a.b/<int:pk>/<slug:name>/', shop_item),
         path('unmarked/', unmarked),
+        path('new/', NewShopView.as_view()),
+        path('tag/all/', unmarked),
+        path('tag/<int:pk>/print/', unmarked),
+        path('tag/<slug:pk>/', shop_item),
+        path('tag/late/', unmarked),
+        path('منتجات/<int:pk>/', shop_item),
         re_path(r'^old/(?P<pk>\d+)/$', shop_item),
     ])),
     path('', include('dlux.urls')),
+    *i18n_patterns(path('local/', shop_item, {'pk': 1}), prefix_default_language=False),
 ]
 
 MARK = re.compile(r'<script id="dlux-inplace-page" type="application/json">(.*?)</script>', re.S)
@@ -229,6 +242,22 @@ class ProjectPagesTests(MarkedPageCase):
                          {'/shop/', '/shop/item/5/', '/shop/item-a.b/5/red/'})
         self.assertFalse(any('?P<' in pattern or r'\Z' in pattern for pattern in state['patterns']))
 
+    def test_an_unmarked_page_that_comes_first_is_not_asked_for_in_place(self):
+        patterns = self._state('/shop/')['patterns']
+        named = [address for address in ('/shop/tag/red/', '/shop/tag/all/', '/shop/tag/late/', '/shop/tag/5/print/', '/shop/منتجات/5/')
+                 if any(re.search(pattern, address) for pattern in patterns)]
+        # The marked page is tried before the last one, so that address is the marked page.
+        self.assertEqual(named, ['/shop/tag/red/', '/shop/tag/late/', '/shop/منتجات/5/'])
+
+    def test_a_view_made_from_a_marked_one_is_not_marked(self):
+        self.assertIsNone(inplace.marked_template(NewShopView.as_view()))
+        self.assertIsNone(self._state('/shop/new/'))
+
+    def test_an_address_with_a_language_prefix_loads_in_every_language(self):
+        for language in (settings.LANGUAGE_CODE, 'ar', settings.LANGUAGE_CODE):
+            with self.subTest(language=language), translation.override(language):
+                self.assertFalse([address for address, _view in inplace.marked_pages() if 'local' in address])
+
     def test_other_pages_and_other_templates_load(self):
         self.assertIsNone(self._state('/shop/unmarked/'))
         self.assertIsNone(self._state('/shop/item/5/?other'))
@@ -260,6 +289,22 @@ class ProjectPagesTests(MarkedPageCase):
         self._write('static/d.js', "window.addEventListener('beforeunload', ask);")
         self.assertEqual(sorted(self._found()), [
             ('dlux.W501', 'a.js'), ('dlux.W502', 'shop/frame.html'), ('dlux.W504', 'd.js')])
+
+    def test_what_counts_as_waiting_for_the_load(self):
+        from dlux.inplace_checks import WAITS
+        for source, waits in (
+            ("DluxDom.ready(start)", True), ("jQuery(function ($) {})", True), ("$(() => start())", True),
+            ("jQuery(document).ready(start)", True), ("$(document).on('ready', start)", True),
+            ("window.addEventListener('load', start)", True), ("addEventListener('load', start)", True),
+            ("reader.addEventListener('load', read)", False), ("img.addEventListener( 'load', show)", False),
+            ("$('.a').on('click', act)", False), ("list.$(function () {})", False),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(bool(WAITS.search(source)), waits)
+
+    def test_a_template_with_a_mistake_does_not_stop_the_check(self):
+        self._write('shop/page.html', '{% extends "dlux/base.html" %}{% if %}')
+        self.assertEqual(self._found(), [])
 
     def test_the_check_says_when_marks_do_nothing(self):
         self._write('dlux/includes/custom_scripts.html', '<script src="/static/a.js"></script>')

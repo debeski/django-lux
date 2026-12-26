@@ -8,7 +8,7 @@ from pathlib import Path
 
 from django.contrib.staticfiles import finders
 from django.core.checks import Tags, Warning, register
-from django.template import TemplateDoesNotExist
+from django.template import TemplateDoesNotExist, TemplateSyntaxError
 from django.template.loader import get_template
 
 from .inplace import COMMENTS, TEMPLATE_ROOTS, is_enabled, marked_pages, marked_template
@@ -17,7 +17,10 @@ SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
 PARTS = re.compile(r'{%\s*(?:extends|include|include_once|include_if_exists)\s+[\'"]([^\'"]+)[\'"]')
 STATIC = re.compile(r'{%\s*(?:dlux_)?static\s+[\'"]([^\'"]+)[\'"]')
 DATA_TYPE = re.compile(r'\btype\s*=\s*[\'"](?!(?:text|application)/javascript|module)[^\'"]+[\'"]', re.I)
-WAITS = re.compile(r"""DOMContentLoaded|addEventListener\(\s*['"]load['"]|\bwindow\.onload\b|\$\(\s*document\s*\)\.ready|(?<![\w$])\$\(\s*(?:function|\(\s*\)\s*=>)""")
+WAITS = re.compile(r"""DOMContentLoaded|DluxDom\s*\.\s*ready\s*\(|\bwindow\.onload\b
+    |(?:\bwindow\s*\.\s*|(?<![\w$.]))addEventListener\(\s*['"]load['"]
+    |(?:\$|\bjQuery)\(\s*document\s*\)\s*\.\s*(?:ready\b|on\(\s*['"]ready['"])
+    |(?<![\w$.])(?:\$|jQuery)\(\s*(?:async\s+)?(?:function\b|\(\s*\)\s*=>)""", re.X)
 READY = re.compile(r'DluxDom\s*\.\s*(?:component|onAdded)\s*\(|dlux:page-content-loaded|\bMutationObserver\b')
 
 
@@ -28,7 +31,7 @@ def _project_scripts(name, seen):
     seen.add(name)
     try:
         template = get_template(name).template
-    except TemplateDoesNotExist:
+    except (TemplateDoesNotExist, TemplateSyntaxError):
         return
     if any(Path(template.origin.name).resolve().is_relative_to(root) for root in TEMPLATE_ROOTS):
         return

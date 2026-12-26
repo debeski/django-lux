@@ -8,7 +8,7 @@
 }
 
 .dlux-user-dropdown-card {
-    position: absolute;
+    position: fixed;
     top: calc(var(--header-height) + 10px);
     inset-inline-end: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
     width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)));
@@ -222,7 +222,6 @@
     }
 
     .dlux-user-dropdown-card {
-        position: fixed;
         top: calc(var(--header-height) + 8px);
         inset-inline: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-start, 0px)) calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
         width: auto;
