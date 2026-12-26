@@ -30,6 +30,7 @@ This file owns the release history for `django-lux`.
 - **The Person Column Of The Activity Log In The Column Settings**: "Created By" is offered in the column window and in System Settings under Tables, so it can be hidden, moved and renamed. A table class says so with `dlux_own_columns`.
 - **Steps Of An Image Update In The Reader's Language**: the Updates window named them in English on an Arabic page ("Pulling the new image…"). They say what happens to the site instead of naming containers and migrations. New strings `dlux_update_image_preparing`, `_starting`, `_pulling`, `_recreating` and `_migrating`.
 - **A Slow Answer Is Not A Missing Composer**: when an operation gets no answer in time, the Operations window says that the work may still be going on and to check again, before it speaks of the Composer version. On a very busy server a repair was reported as failed while Composer finished it.
+- **Names For Composer's Containers**: in a new project `docker ps` shows the containers that `./start.sh` and `.\start.ps1` start as `myproject-composer-check-4f2a1c` instead of a made-up name (wrapper 10, with Composer 1.14).
 
 ## v1.20.2
 
