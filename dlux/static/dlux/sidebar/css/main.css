@@ -237,6 +237,23 @@ body[data-dlux-sidebar-accent="on"] #sidebar {
         --sidebar-item-px: 12px;
     }
 
+    .sidebar:not(.collapsed) {
+        width: calc(250px + var(--dlux-safe-start, 0px));
+        padding-inline-start: var(--dlux-safe-start, 0px);
+        padding-block-end: var(--dlux-safe-bottom, 0px);
+        overscroll-behavior: contain;
+    }
+
+    .sidebar:not(.collapsed) .sidebar-toolbar {
+        padding-inline-start: calc(10px + var(--dlux-safe-start, 0px));
+        padding-bottom: calc(11px + var(--dlux-safe-bottom, 0px));
+    }
+
+    .sidebar:not(.collapsed) .sidebar-toolbar::before {
+        inset-inline-start: calc(8px + var(--dlux-safe-start, 0px));
+        bottom: calc(5px + var(--dlux-safe-bottom, 0px));
+    }
+
     .sidebar.collapsed {
         width: 0 !important; /* Completely hide when collapsed on mobile */
         min-width: 0 !important;

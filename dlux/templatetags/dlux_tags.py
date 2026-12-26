@@ -139,6 +139,12 @@ def dlux_inplace(context):
     return page_state(context)
 
 
+@register.simple_tag
+def dlux_phone_page_scroll():
+    """Whether the page itself scrolls on a phone, or ``#mainContent`` as on a wide screen."""
+    return bool(getattr(settings, 'DLUX_PHONE_PAGE_SCROLL', True))
+
+
 @register.inclusion_tag('dlux/base/home_screen.html', takes_context=True)
 def dlux_home_screen(context, own='', colour=''):
     """The links that let a phone put the site on its home screen (``dlux.home_screen``).

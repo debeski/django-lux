@@ -5,10 +5,10 @@
 {# language, the form guards and Bootstrap, not the tables, menus and dialogs of the signed-in pages.   #}
 {# A project include or override on such a page that needs those leaves the block empty.                 #}
 {% dlux_capture dlux_light_page %}{% if not request.user.is_authenticated %}{% block light_page %}{% endblock %}{% endif %}{% enddlux_capture %}
-<html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}" data-dlux="DjangoLux {{ DLUX_VERSION }} · github.com/debeski/django-lux">
+<html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}" data-dlux="DjangoLux {{ DLUX_VERSION }} · github.com/debeski/django-lux"{% dlux_phone_page_scroll as DLUX_PAGE_SCROLL %}{% if DLUX_PAGE_SCROLL %} data-dlux-page-scroll{% endif %}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="generator" content="DjangoLux {{ DLUX_VERSION }}">
     {% if dlux_is_public_index and APP_CONFIG.homepage_config.public.meta_description %}<meta name="description" content="{{ APP_CONFIG.homepage_config.public.meta_description }}">{% endif %}
     {% if dlux_is_public_index and APP_CONFIG.homepage_config.public.title %}
@@ -173,7 +173,7 @@
     {# Use the sidebar+main chrome for authenticated users and for anonymous     #}
     {# public page visitors when the sidebar is explicitly shown there.          #}
     {% if request.user.is_authenticated or dlux_show_sidebar %}
-        <div class="col overflow-hidden">
+        <div class="col overflow-hidden dlux-page-shell">
             <div class="row g-0 m-0 d-flex flex-grow-1 flex-nowrap">
                 <!-- Sidebar -->
                 {% if dlux_show_sidebar %}

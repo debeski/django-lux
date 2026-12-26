@@ -153,10 +153,10 @@
     z-index: 1030;
 }
 
-.dlux-weather--floating:not(.is-placed)[data-weather-corner^="bottom"] { inset-block-end: var(--dlux-weather-bottom-offset, 4.5rem); }
+.dlux-weather--floating:not(.is-placed)[data-weather-corner^="bottom"] { inset-block-end: calc(var(--dlux-weather-bottom-offset, 4.5rem) + var(--dlux-safe-bottom, 0px)); }
 .dlux-weather--floating:not(.is-placed)[data-weather-corner^="top"] { inset-block-start: var(--dlux-weather-top-offset, 5rem); }
-.dlux-weather--floating:not(.is-placed)[data-weather-corner$="end"] { inset-inline-end: var(--dlux-weather-side-offset, 0.75rem); }
-.dlux-weather--floating:not(.is-placed)[data-weather-corner$="start"] { inset-inline-start: var(--dlux-weather-side-offset, 0.75rem); }
+.dlux-weather--floating:not(.is-placed)[data-weather-corner$="end"] { inset-inline-end: calc(var(--dlux-weather-side-offset, 0.75rem) + var(--dlux-safe-end, 0px)); }
+.dlux-weather--floating:not(.is-placed)[data-weather-corner$="start"] { inset-inline-start: calc(var(--dlux-weather-side-offset, 0.75rem) + var(--dlux-safe-start, 0px)); }
 
 .dlux-weather__bubble {
     position: relative;

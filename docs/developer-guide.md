@@ -513,8 +513,8 @@ repeatable `--exclude` flags.
 
 ### Authenticated-page scroll boundaries
 
-On authenticated screens, `#mainContent` is the viewport-height scroll pane; the
-document itself must have no vertical scroll range. A grid feature root can leak
+On authenticated screens from 992px, `#mainContent` is the viewport-height scroll pane;
+the document itself must have no vertical scroll range. A grid feature root can leak
 its overflow to the document scroller even while `document.body.scrollHeight`
 matches the viewport: once the inner pane reaches its end, another wheel gesture
 scrolls the document, revealing the transparent `<html>` canvas as a white block
@@ -536,6 +536,23 @@ children of a grid root unless they are meant to be another row. Browser coverag
 must inspect `document.scrollingElement`, scroll `#mainContent` to its end, then
 wheel once more and confirm the document remains at zero and the sidebar stays
 under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
+
+Below 992px the page itself scrolls, so a phone's browser can put its own bars away, and
+`#mainContent` is as long as its content. For a project's pages that means:
+
+- A script asks `DluxDom.scroller()` for the element that scrolls, each time it needs it:
+  turning a tablet changes the answer. `#mainContent.scrollTop` stays 0 on a phone. An
+  `IntersectionObserver` takes no `root` there.
+- A bar that sticks to the top of the page sticks behind the titlebar unless it adds what the
+  titlebar covers: `top: var(--dlux-scroll-top, 0px)`. The value is `0px` where
+  `#mainContent` scrolls.
+- A bar on an edge of the screen adds `--dlux-safe-bottom`, `--dlux-safe-start`,
+  `--dlux-safe-end`, `--dlux-safe-left` or `--dlux-safe-right`, the room that a notch or the
+  bar of the home gesture takes. They are `0px` on other screens.
+- Content wider than the screen widens the whole page. Let it scroll in an element of its own.
+
+`DLUX_PHONE_PAGE_SCROLL = False` keeps `#mainContent` as the scroll pane on every screen.
+`tests-e2e/phone_scroll.test.mjs` opens every page for it.
 
 ### In-place navigation
 

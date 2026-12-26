@@ -21,6 +21,9 @@
  *
  * DluxDom.ready(callback) runs `callback` at DOMContentLoaded, or at once after it.
  *
+ * DluxDom.scroller() is the element that scrolls the page: #mainContent, or the
+ * document on a phone (base/css/main.css). Ask each time: turning a tablet changes it.
+ *
  * DluxDom.runScripts(root, response) runs the <script> tags that fetched markup
  * put into `root`. A script that carries the nonce of the response it came in
  * runs with this page's nonce; any other keeps its own, so a nonce-only policy
@@ -267,7 +270,27 @@
         else document.addEventListener('DOMContentLoaded', () => callback());
     }
 
-    window.DluxDom = { onAdded, component, runScripts, executable, ready: whenReady };
+    /** What scrolls the page: #mainContent, or the document where the page itself does. */
+    function scroller() {
+        const main = document.getElementById('mainContent');
+        return main && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : document.scrollingElement;
+    }
+
+    /** A tablet turned on its side changes what scrolls. Stay about where the page was. */
+    let place = 0;
+    document.addEventListener('scroll', (event) => {
+        const box = event.target === document ? document.scrollingElement : event.target;
+        if (box === scroller()) place = box.scrollTop / (box.scrollHeight - box.clientHeight || 1);
+    }, { capture: true, passive: true });
+    window.matchMedia('(max-width: 991.98px)').addEventListener('change', () => {
+        const kept = place;
+        window.requestAnimationFrame(() => {
+            const box = scroller();
+            box.scrollTop = kept * (box.scrollHeight - box.clientHeight);
+        });
+    });
+
+    window.DluxDom = { onAdded, component, runScripts, executable, ready: whenReady, scroller };
 
     Object.entries(bundles).forEach(([name, bundle]) => {
         if (bundle.on_arrival) onAdded(bundle.selector, () => load(name).catch(() => {}));

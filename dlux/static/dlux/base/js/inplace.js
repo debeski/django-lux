@@ -46,6 +46,7 @@
     let entryCount = 0;
     let entry = (window.history.state && window.history.state.dluxInplace) || newEntry();
     const scrolled = new Map();
+    let placesKept = false;
 
     const status = document.createElement('div');
     status.className = 'visually-hidden';
@@ -299,6 +300,13 @@
         });
     }
 
+    /** Back and Forward between pages shown in place: the place is ours to restore, before
+     *  that the browser would move the page that is still there. */
+    function keepPlaces(ours) {
+        placesKept = placesKept || ours;
+        window.history.scrollRestoration = ours ? 'manual' : 'auto';
+    }
+
     function letPlaceGo() {
         holdPlace(false);
     }
@@ -317,7 +325,7 @@
         main.tabIndex = -1;
         (main.querySelector('[autofocus]') || main).focus({ preventScroll: true });
         if (target) target.scrollIntoView();
-        else main.scrollTop = scrollTop || 0;
+        else window.DluxDom.scroller().scrollTop = scrollTop || 0;
         status.textContent = document.title;
     }
 
@@ -326,7 +334,7 @@
     function keepPlace(fromFooter) {
         const main = mainOf(document);
         const element = document.activeElement;
-        const kept = { top: main.scrollTop, fromFooter, selector: '', caret: null };
+        const kept = { top: window.DluxDom.scroller().scrollTop, fromFooter, selector: '', caret: null };
         if (!element || element === main || !main.contains(element)) return kept;
         const column = element.matches('.dlux-table-sort-link') && element.closest('[data-dlux-table-col]');
         const step = element.closest('.dlux-page-prev, .dlux-page-next');
@@ -345,11 +353,19 @@
         return kept;
     }
 
+    /** Where the rows start to show: under the titlebar when the page itself scrolls. */
+    function topEdge() {
+        const scroller = window.DluxDom.scroller();
+        return scroller === document.scrollingElement
+            ? parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0
+            : scroller.getBoundingClientRect().top;
+    }
+
     function returnTo(kept) {
         const main = mainOf(document);
         // From the buttons under a long table, the new rows start above.
         const table = kept.fromFooter && main.querySelector('.dlux-table-shell');
-        if (table && table.getBoundingClientRect().top < main.getBoundingClientRect().top) {
+        if (table && table.getBoundingClientRect().top < topEdge()) {
             table.scrollIntoView({ block: 'start' });
         }
         const element = kept.selector && main.querySelector(kept.selector);
@@ -431,7 +447,8 @@
             if (controller.signal.aborted || document.querySelector('.modal.show, .offcanvas.show')) {
                 throw new Error('The page can no longer be left in place.');
             }
-            scrolled.set(entry, mainOf(document).scrollTop);
+            scrolled.set(entry, window.DluxDom.scroller().scrollTop);
+            keepPlaces(true);
             if (window.DluxTables) window.DluxTables.remember(next);
             const parts = Array.from(regionsOf(document).values());
             const kept = !moved && !url.hash && url.pathname === shown.split('?')[0] ? keepPlace(fromFooter) : null;
@@ -448,7 +465,7 @@
             window.DluxAssets.ensure(document).catch(() => {});
             document.dispatchEvent(new CustomEvent('dlux:page-content-loaded', { detail: { url: url.href, parts } }));
             // Out of reach until the scripts had filled the page in.
-            if (place !== null) mainOf(document).scrollTop = place;
+            if (place !== null) window.DluxDom.scroller().scrollTop = place;
             if (kept) returnTo(kept);
         } catch (_error) {
             if (styles) styles.drop();
@@ -548,6 +565,12 @@
         if (!leadsHere(url) || addressOf(url) === shown) return;
         event.preventDefault();
         go(url, null, false, !!link.closest('.dlux-table-footer'));
+    });
+
+    // A page that is loaded again is the browser's to restore.
+    window.addEventListener('pagehide', () => keepPlaces(false));
+    window.addEventListener('pageshow', () => {
+        if (placesKept) keepPlaces(true);
     });
 
     window.addEventListener('popstate', (event) => {
