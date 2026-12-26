@@ -1,4 +1,4 @@
-# composer-wrapper: 9
+# composer-wrapper: 10
 Set-StrictMode -Version Latest
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -161,6 +161,64 @@ if ($shellOnly.Count -gt 0) {
   [Console]::Error.WriteLine("Warning: $($shellOnly -join ', ') set in this shell, not in ${secretName}: Composer reads Compose variables from the secrets file only, so this run does not use the shell's value. Put it in $secretTarget to use it.")
 }
 
+# What `docker ps` calls the containers started here: the project as Compose
+# names it, "composer", the command and a random ending, for example
+# decrees-composer-check-4f2a1c. Two commands may run at once and Docker
+# refuses a name in use, hence the ending. The command comes from this list
+# only, so nothing else that was typed can end up in a name.
+function Get-ComposerProjectPart([string]$Name) {
+  if ($Name.Contains('$')) { return "" }
+  $part = ($Name.ToLowerInvariant() -creplace '[^a-z0-9_-]', '').TrimStart('-', '_')
+  if ($part.Length -gt 40) { $part = $part.Substring(0, 40) }
+  return $part
+}
+$composerProject = ""
+if ($secretSource) {
+  foreach ($line in @(Get-Content -LiteralPath (Join-Path $projectRoot $secretSource))) {
+    if ("$line" -cmatch '^\s*COMPOSE_PROJECT_NAME=(.*)$') { $composerProject = Get-ComposerProjectPart $matches[1] }
+  }
+}
+foreach ($composeName in $composeNames) {
+  if ($composerProject) { break }
+  $composePath = if ([System.IO.Path]::IsPathRooted($composeName)) { $composeName } else { Join-Path $projectRoot $composeName }
+  if (-not (Test-Path -LiteralPath $composePath -PathType Leaf)) { continue }
+  $composeText = "$(Get-Content -LiteralPath $composePath -Raw)"
+  if ($composeText -cmatch '(?m)^name:[ \t]*([^#\r\n]*)') { $composerProject = Get-ComposerProjectPart $matches[1] }
+}
+if (-not $composerProject) { $composerProject = Get-ComposerProjectPart (Split-Path -Leaf $projectRoot).Replace('$', '') }
+
+function Get-ComposerCommandWord([string[]]$Arguments) {
+    $words = @($Arguments)
+    $i = 0
+    while ($i -lt $words.Count) {
+        $token = $words[$i]
+        if ($token -ceq "-d" -or $token -ceq "--dev" -or $token -clike "--file=*") { $i += 1; continue }
+        if ($token -ceq "-f" -or $token -ceq "--file") { $i += 2; continue }
+        break
+    }
+    $first = if ($i -lt $words.Count) { $words[$i] } else { "" }
+    $second = if ($i + 1 -lt $words.Count) { $words[$i + 1] } else { "" }
+    $commands = @("app-permissions", "check", "down", "log", "logs", "migrate", "pre-check", "pull", "restart", "run", "stop", "update")
+    $groups = @("agent", "dlux", "executor", "maintenance", "relay", "self")
+    $actions = @("approve", "channel", "check", "enable", "list", "off", "publish", "restart", "rollback", "run", "update", "watch")
+    if ($commands -ccontains $first) { return $first }
+    if ($groups -ccontains $first) {
+        if ($actions -ccontains $second) { return "$first-$second" }
+        return "$first-help"
+    }
+    if ($first -ceq "--down") { return "down" }
+    if ($first -ceq "-u") { return "update" }
+    if ($first -ceq "-r" -or $first -ceq "--restart") { return "restart" }
+    return "start"
+}
+
+function Get-ComposerContainerName([string]$Word) {
+    $prefix = if ($composerProject) { "$composerProject-" } else { "" }
+    # Not Get-Random: Windows PowerShell seeds it from the clock, and two
+    # commands started together would get the same ending.
+    return "${prefix}composer-$Word-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
+}
+
 # The deployer can only be refreshed here: a composer already running from
 # this image cannot replace it. `update self` refreshes only the deployer;
 # `update` with no named services refreshes it first, so the stack update
@@ -172,7 +230,7 @@ function Get-ComposerImageId {
 }
 
 function Get-ComposerImageVersion([string]$Image) {
-    $version = docker run --rm --entrypoint cat $Image /app/VERSION 2>$null
+    $version = docker run --rm --name (Get-ComposerContainerName "version") --entrypoint cat $Image /app/VERSION 2>$null
     if ($LASTEXITCODE -ne 0) { return "" }
     return ("$version").Trim()
 }
@@ -205,7 +263,7 @@ function Invoke-ComposerPin {
         return $true
     }
     $containerRoot = Get-ComposerContainerRoot
-    $pinArgs = @("run", "--rm") + $secretArgs + @(
+    $pinArgs = @("run", "--rm", "--name", (Get-ComposerContainerName "update-self")) + $secretArgs + @(
         "-e", "COMPOSER_ALLOW_UNVERIFIED_COMPOSER",
         "-v", "${projectRoot}:${containerRoot}",
         "-w", $containerRoot,
@@ -328,7 +386,7 @@ if (-not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
 }
 
 $containerRoot = Get-ComposerContainerRoot
-$dockerArgs = @("run") + $ttyFlags + @("--rm") + $secretArgs + @(
+$dockerArgs = @("run") + $ttyFlags + @("--rm", "--name", (Get-ComposerContainerName (Get-ComposerCommandWord @($args)))) + $secretArgs + @(
   "-e", "COMPOSER_ALLOW_UNVERIFIED_COMPOSER",
   "-e", "COMPOSER_HEALTH_SETTLE_SECONDS",
   "-v", "${projectRoot}:${containerRoot}",

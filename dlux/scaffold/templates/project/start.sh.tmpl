@@ -1,5 +1,5 @@
 #!/bin/bash
-# composer-wrapper: 9
+# composer-wrapper: 10
 set -euo pipefail
 
 # Closing the terminal must not abort a run in flight. The ignored disposition
@@ -190,6 +190,65 @@ if [[ -n "${shell_only}" ]]; then
   echo "Warning: ${shell_only// /, } set in this shell, not in ${secret_source:-a secrets file}: Composer reads Compose variables from the secrets file only, so this run does not use the shell's value. Put it in ${secret_source:-.secrets/.env} to use it." >&2
 fi
 
+# What `docker ps` calls the containers started here: the project as Compose
+# names it, "composer", the command and a random ending, for example
+# decrees-composer-check-4f2a1c. Two commands may run at once and Docker
+# refuses a name in use, hence the ending. The command comes from this list
+# only, so nothing else that was typed can end up in a name.
+composer_project=""
+composer_take_project() {
+  case "$1" in *'$'*) return 0 ;; esac
+  composer_project="$(printf '%s' "$1" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -cd 'a-z0-9_-' || true)"
+  while [[ "${composer_project}" == [-_]* ]]; do composer_project="${composer_project#?}"; done
+  composer_project="${composer_project:0:40}"
+}
+if [[ -n "${secret_source}" ]]; then
+  composer_take_project "$(sed -n 's/^[[:space:]]*COMPOSE_PROJECT_NAME=//p' "${script_dir}/${secret_source}" 2>/dev/null | tail -n 1 || true)"
+fi
+for compose_name in ${compose_candidates}; do
+  [[ -z "${composer_project}" ]] || break
+  case "${compose_name}" in
+    /*) compose_path="${compose_name}" ;;
+    *) compose_path="${script_dir}/${compose_name}" ;;
+  esac
+  [[ -r "${compose_path}" ]] || continue
+  composer_take_project "$(sed -n -e '/^name:/{' -e 's/^name://' -e 's/#.*//' -e p -e q -e '}' "${compose_path}" 2>/dev/null || true)"
+done
+if [[ -z "${composer_project}" ]]; then
+  composer_take_project "$(basename -- "${script_dir}" | tr -d '$')"
+fi
+
+composer_command_word() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -d|--dev|--file=*) shift ;;
+      -f|--file) shift; if [[ $# -gt 0 ]]; then shift; fi ;;
+      *) break ;;
+    esac
+  done
+  case "${1:-}" in
+    app-permissions|check|down|log|logs|migrate|pre-check|pull|restart|run|stop|update) printf '%s' "$1" ;;
+    agent|dlux|executor|maintenance|relay|self)
+      case "${2:-}" in
+        approve|channel|check|enable|list|off|publish|restart|rollback|run|update|watch) printf '%s-%s' "$1" "$2" ;;
+        *) printf '%s-help' "$1" ;;
+      esac
+      ;;
+    --down) printf 'down' ;;
+    -u) printf 'update' ;;
+    -r|--restart) printf 'restart' ;;
+    *) printf 'start' ;;
+  esac
+}
+
+# Not $RANDOM: bash 3.2 seeds it from the clock, and two commands started
+# together got the same ending.
+composer_container_name() {
+  local ending=""
+  ending="$(od -An -N3 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || true)"
+  printf '%scomposer-%s-%s' "${composer_project:+${composer_project}-}" "$1" "${ending:-$$}"
+}
+
 # The deployer can only be refreshed here: a composer already running from
 # this image cannot replace it. `update self` refreshes only the deployer;
 # `update` with no named services refreshes it first, so the stack update
@@ -199,7 +258,7 @@ composer_image_id() {
 }
 
 composer_image_version() {
-  docker run --rm --entrypoint cat "$1" /app/VERSION 2>/dev/null || true
+  docker run --rm --name "$(composer_container_name version)" --entrypoint cat "$1" /app/VERSION 2>/dev/null || true
 }
 
 composer_can_pin() {
@@ -222,7 +281,7 @@ pin_deployer() {
     composer_self_image="${composer_channel_image}"
     return 0
   fi
-  docker run --rm \
+  docker run --rm --name "$(composer_container_name update-self)" \
     ${secret_flags[@]+"${secret_flags[@]}"} \
     -e COMPOSER_ALLOW_UNVERIFIED_COMPOSER \
     -v "${script_dir}:${script_dir}" \
@@ -354,7 +413,7 @@ fi
 
 # macOS ships bash 3.2, where `set -u` rejects an empty array expansion, so a
 # project with no secrets file cannot use the plain "${secret_flags[@]}" form.
-docker run "${docker_flags[@]}" \
+docker run "${docker_flags[@]}" --name "$(composer_container_name "$(composer_command_word "$@")")" \
   ${secret_flags[@]+"${secret_flags[@]}"} \
   -e COMPOSER_ALLOW_UNVERIFIED_COMPOSER \
   -e COMPOSER_HEALTH_SETTLE_SECONDS \
