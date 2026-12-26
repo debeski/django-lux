@@ -1242,17 +1242,16 @@ def _check_dlux_key(ctx):
         return warn(f'DLUX_KEY is only {len(key)} characters; use at least {sealing.MIN_LENGTH} random ones.')
     if key == str(getattr(settings, 'SECRET_KEY', '') or ''):
         return warn('DLUX_KEY is the same as SECRET_KEY.', 'Give DLUX_KEY a value of its own in .secrets/.env.')
-    old_names = [name for name in sealing.DEPRECATED_ENV_KEYS if os.getenv(name) or getattr(settings, name, '')]
-    if recorded and old_names:
-        return warn(
-            f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} still set; DLUX_KEY replaces it.',
-            'Remove it once "manage.py dlux_key" lists no secret on an earlier key. Read until DjangoLux 1.21.0.',
-        )
     if recorded and (lost := sealing.inventory()['unreadable']):
         return fail(
             f'{len(lost)} stored secret(s) open with no key here: {", ".join(sorted(set(lost)))}.',
             'Run "./start.sh run -m web dlux_key relock --old-key" and type the DLUX_KEY they were saved with, or '
             'enter them again.',
+        )
+    if old_names := sealing.removed_key_names():
+        return warn(
+            f'{", ".join(old_names)} {"is" if len(old_names) == 1 else "are"} set, and nothing reads it any more.',
+            'Remove it from .secrets/.env and from the settings.',
         )
     if not recorded:
         return ok('DLUX_KEY is set. Stored secrets keep the earlier key until "manage.py dlux_key relock" runs.')

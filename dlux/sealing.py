@@ -39,8 +39,9 @@ SIGNIN = "signin"
 TASKS = "tasks"
 PURPOSES = (TOTP, EMAIL, WEATHER, SIGNIN, TASKS)
 
-#: Names read before ``DLUX_KEY`` existed, for two-factor secrets and the mail password.
-DEPRECATED_ENV_KEYS = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
+#: Names of keys for two-factor secrets and the mail password that nothing locks or opens with any more.
+#: They are only looked at to say so.
+REMOVED_KEY_NAMES = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
 
 MAIL_PASSWORD = "mail password"
 
@@ -81,11 +82,7 @@ def _earlier_seeds(purpose, secret_key=None):
         return ["dlux-signin:" + secret]
     if purpose == TASKS:
         return ["dlux-taskrunner:" + secret]
-    name = {TOTP: "DLUX_TOTP_SECRET_KEY", EMAIL: "DLUX_EMAIL_SECRET_KEY"}[purpose]
-    if secret_key is not None:
-        return [secret]
-    seeds = [os.getenv(name), os.getenv("DLUX_SECRET_KEY"), getattr(settings, name, ""), secret]
-    return [str(seed) for seed in seeds if seed] or [f"dlux-{purpose}-secret-dev-key"]
+    return [secret or f"dlux-{purpose}-secret-dev-key"]
 
 
 def _fernet(digest):
@@ -218,7 +215,8 @@ def _walk(visit, models=None, before_save=None):
     with transaction.atomic():
         row = None
         if wanted("dlux.SystemSettings"):
-            row = SystemSettings.objects.select_for_update().filter(pk=1).first()
+            # Only what is needed: the check of an update reads this before the new columns exist.
+            row = SystemSettings.objects.select_for_update().only("email_config", "extra_config").filter(pk=1).first()
         if row is not None:
             before = (repr(row.email_config), repr(row.extra_config))
             for item in list(_settings_secrets(row)):
@@ -250,6 +248,23 @@ def inventory(old_keys=()):
 
     _walk(visit)
     return found
+
+
+def removed_key_names():
+    """Which of the removed names this deployment still sets."""
+    return [name for name in REMOVED_KEY_NAMES if os.getenv(name) or getattr(settings, name, "")]
+
+
+def locked_with_removed_names():
+    """Labels of the stored secrets that only a key under a removed name opens."""
+    names = removed_key_names()
+    if not names:
+        return []
+    keys = {str(value) for name in names for value in (os.getenv(name), getattr(settings, name, "")) if value}
+    without, given = inventory()["unreadable"], inventory(old_keys=keys)["unreadable"]
+    for label in given:
+        without.remove(label)
+    return sorted(without)
 
 
 def _set_recorded_key(value):

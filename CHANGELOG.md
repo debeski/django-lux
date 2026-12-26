@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Old Key Names Removed**: `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY`, deprecated since 1.19.0, are no longer read; `DLUX_KEY` replaces them. While one is set and two-factor secrets or the mail password still need it, `migrate` stops with `dlux.E501`, so an update rolls back instead of locking people out: run `./start.sh run -m web dlux_key relock` on 1.19 or 1.20, then update again. Deployments that never set one of them, and secrets still locked with `SECRET_KEY`, are not affected.
+- **Empty `updater` Extra Removed**: `django-lux[updater]` installed nothing. pip warns about the name and installs the rest.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.
