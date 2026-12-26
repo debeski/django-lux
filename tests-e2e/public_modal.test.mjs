@@ -11,10 +11,11 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, BASE, chromium } from './server.mjs';
+import { themes, sheetsOf } from './theme_sheets.mjs';
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shots', 'public_modal');
 const WATCH = () => {
@@ -499,13 +500,11 @@ describe('public modal', { concurrency: 1 }, () => {
     await shown(page, 'form');
     await settled(page);
     await page.addStyleTag({ url: `${BASE}/static/dlux/themes/css/light.css` });
-    const themes = readdirSync(new URL('../dlux/static/dlux/themes/css/', import.meta.url))
-      .filter((name) => name.endsWith('.css') && name !== 'previews.css').map((name) => name.slice(0, -4));
     assert.ok(themes.length > 10);
     const box = await page.locator(DIALOG).boundingBox();
     const clip = { x: box.x + 20, y: box.y + 20, width: box.width - 40, height: box.height - 40 };
     for (const theme of themes) {
-      await page.addStyleTag({ url: `${BASE}/static/dlux/themes/css/${theme}.css` });
+      for (const sheet of sheetsOf(theme)) await page.addStyleTag({ url: `${BASE}/static/${sheet}` });
       await page.evaluate((name) => { document.documentElement.className = `theme-${name} dlux-public-modal-open`; }, theme);
       await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition));
       const looks = [];
