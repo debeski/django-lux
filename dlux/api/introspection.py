@@ -103,7 +103,7 @@ def _is_sensitive_api_field(field_name):
 
 def _serialize_instance(instance, user=None, depth=0):
     """Serialize model instance to a dictionary for autofill, without the fields hidden from ``user``."""
-    from ..access import hidden_fields, is_log_model, visible_log_details
+    from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
 
     if depth > 1:
         return {}

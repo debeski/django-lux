@@ -696,17 +696,29 @@ def _patch_table_init():
             pass
 
         # Fields the model hides from this viewer (`dlux_field_permissions`), whatever the
-        # column is called: a column shows a field through its accessor.
-        if hasattr(model, '_meta'):
-            from dlux.access import hidden_fields, hides_lookup
+        # column is called: a column shows a field through its accessor. A table that
+        # names no model has the one of its rows.
+        rows = args[0] if args else kwargs.get('data')
+        shown_model = model if hasattr(model, '_meta') else getattr(rows, 'model', None)
+        if hasattr(shown_model, '_meta'):
+            from dlux.access import hides_lookup
+            from dlux.utils.authorization import hidden_fields
             from dlux.middleware import get_current_user
-            hidden = hidden_fields(getattr(request, 'user', None) or get_current_user(), model)
+            hidden = hidden_fields(getattr(request, 'user', None) or get_current_user(), shown_model)
             if hidden:
                 columns = [*getattr(table_cls, 'base_columns', {}).items(), *(kwargs.get('extra_columns') or ())]
                 kwargs['exclude'] = (
                     *(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()),
                     *(name for name, column in columns if hides_lookup(hidden, getattr(column, 'accessor', None) or name)),
                 )
+                # A column that stays may still sort by a hidden field.
+                extra = dict(kwargs.get('extra_columns') or ())
+                for name, column in columns:
+                    if any(hides_lookup(hidden, str(path).lstrip('-')) for path in getattr(column, 'order_by', None) or ()):
+                        extra[name] = copy.deepcopy(column)
+                        extra[name].orderable = False
+                if extra:
+                    kwargs['extra_columns'] = list(extra.items())
 
         # Dedicated row-actions column (three-dot trigger). Appended last so it
         # sits at the end of the table. Mode-driven: 'column' or 'both'. Must be

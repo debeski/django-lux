@@ -896,12 +896,19 @@ enough. Declarations add up along a model's parents and proxies, and a field in
 For a user without the permission DjangoLux leaves the field out of:
 
 - the record window, section details, and the autofill details and last-entry routes
-- forms that DjangoLux builds or draws in its windows; a save keeps the stored value
+- forms that DjangoLux builds or draws in its windows and on the sections page; a save keeps the
+  stored value. A form's own `clean()` must not count on the field being there. A form built with
+  nobody signed in, in a script or a task, has every field
+- the names of related records, on both ends of a hidden relation. A record that such a
+  relation keeps from being deleted is still not deleted
 - columns of any table of the model, also when a column reaches the field through its
   accessor, and sorting by them
-- the search box of a generated filter, data search, and ribbon tabs made from the field
-- the Excel exports (`fetch_excel()` and the report's entries) and `fetch_file()`
-- the stored-file routes and `/media/`, when the field holds a file
+- the search box of a generated filter, data search, the text OCR read from a hidden file, and
+  ribbon tabs made from the field
+- the Excel exports (`fetch_excel()` and the report's entries), and `fetch_file()` with the names
+  it gives to files
+- the stored-file routes and `/media/`, when the field holds a file. In the folder such a field
+  uploads to, a file that no record holds any more is refused too
 - the old and new values in the activity log and in notices. The log says that some
   fields are not shown.
 
@@ -912,7 +919,7 @@ changed fields may appear in a notice's message. A backup holds every field, so
 `dlux.download_backup` belongs to people who may see them all.
 
 ```python
-from dlux.access import hidden_fields
+from dlux.utils import hidden_fields
 
 if 'cost' not in hidden_fields(request.user, Product):
     ...

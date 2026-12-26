@@ -1160,8 +1160,8 @@ def complaint(request):
 | `dlux.access.unregister_modal_queryset_filter(fn)` | Remove a filter (tests). |
 | `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
 | `dlux_field_permissions = {'field': 'app.codename'}` (model attribute) | Fields that need a permission of their own; every general reader leaves them out for a user without it. See [Developer Guide](developer-guide.md#fields-that-need-a-permission). |
-| `dlux.access.hidden_fields(user, model)` | The names of the fields of `model` that `user` may not see, for a project's own view. |
-| `dlux.access.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |
+| `dlux.utils.hidden_fields(user, model)` | The names of the fields of `model` that `user` may not see, for a project's own view. |
+| `dlux.utils.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
 | `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |
 

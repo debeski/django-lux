@@ -93,7 +93,7 @@ authorization decision.
   field values and record text out of the activity log
   ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - Fields that need a permission of their own: `dlux_field_permissions` on the model is asked
-  by every general reader of records, through `dlux.access.hidden_fields()`
+  by every general reader of records, through `dlux.utils.hidden_fields()`
   ([Developer Guide](developer-guide.md#fields-that-need-a-permission)). A new reader asks it too.
 - Built-in system sidebar entries use internal permission tokens:
   `__dlux_user_directory__`, `__dlux_activity_log__`, `__dlux_sections_view__`,

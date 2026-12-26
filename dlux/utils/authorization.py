@@ -46,6 +46,7 @@ from ..system.constants import (
     TITLEBAR_SIZE_VALUES,
     TITLEBAR_SURFACE_VALUES,
 )
+from ..access import declaring_models, field_permissions
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
 from ..themes import is_valid_theme, normalize_allowed_themes
 from ..translations import get_current_language_code, get_strings
@@ -287,3 +288,39 @@ def user_has_any_permission_tokens(user, permissions, default_visible_to_all=Fal
     if isinstance(permissions, str):
         permissions = [permissions]
     return any(user_matches_permission_token(user, p) for p in permissions)
+
+# Authorization - Fields of a record that need a permission of their own (`dlux_field_permissions`).
+def hidden_fields(user, model):
+    """The names of the fields of ``model`` that ``user`` may not see.
+
+    A field declared without any token is hidden from everybody.
+    """
+    declared = field_permissions(model)
+    if not declared:
+        return frozenset()
+    return frozenset(
+        name for name, tokens in declared.items()
+        if not user_has_any_permission_tokens(user, tokens)
+    )
+
+
+def _hidden_in_log(user, model_key):
+    if not declaring_models():
+        return frozenset()
+    try:
+        return hidden_fields(user, apps.get_model(model_key))
+    except (LookupError, ValueError, TypeError, AttributeError):
+        # No model to ask (accounts, older entries): any model's hidden name counts.
+        return frozenset().union(*(hidden_fields(user, model) for model in declaring_models()))
+
+
+def is_log_model(model):
+    return issubclass(model, apps.get_model('dlux', 'ActivityLog'))
+
+
+def visible_log_details(user, model_key, details):
+    """``details`` of a log entry or a notice about ``model_key`` without the values of hidden fields."""
+    if not isinstance(details, dict) or not details:
+        return details
+    hidden = _hidden_in_log(user, model_key)
+    return {name: value for name, value in details.items() if name not in hidden} if hidden else details

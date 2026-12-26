@@ -32,7 +32,8 @@ A model names the fields that not everybody who may view a record may see:
         dlux_field_permissions = {'cost': 'catalog.change_product'}
 
 Every general reader of records leaves such a field out for a user without the
-permission; ``hidden_fields(user, model)`` is the one question they all ask.
+permission. ``dlux.utils.hidden_fields(user, model)`` is the one question they all ask; this
+module only reads what the models say.
 """
 
 from functools import lru_cache
@@ -113,22 +114,6 @@ def field_permissions(model):
     return declared
 
 
-def hidden_fields(user, model):
-    """The names of the fields of ``model`` that ``user`` may not see.
-
-    A field declared without any token is hidden from everybody.
-    """
-    declared = field_permissions(model)
-    if not declared:
-        return frozenset()
-    from .utils.authorization import user_has_any_permission_tokens
-
-    return frozenset(
-        name for name, tokens in declared.items()
-        if not user_has_any_permission_tokens(user, tokens)
-    )
-
-
 def hides_lookup(hidden, path):
     """Does ``path``, a table accessor or a filter lookup, start at one of the ``hidden`` fields?"""
     name = str(path or '').replace('.', '__').split('__')[0]
@@ -141,32 +126,6 @@ def declaring_models():
     from django.apps import apps
 
     return tuple(model for model in apps.get_models() if field_permissions(model))
-
-
-def _hidden_in_log(user, model_key):
-    from django.apps import apps
-
-    if not declaring_models():
-        return frozenset()
-    try:
-        return hidden_fields(user, apps.get_model(model_key))
-    except (LookupError, ValueError, TypeError, AttributeError):
-        # No model to ask (accounts, older entries): any model's hidden name counts.
-        return frozenset().union(*(hidden_fields(user, model) for model in declaring_models()))
-
-
-def is_log_model(model):
-    from django.apps import apps
-
-    return issubclass(model, apps.get_model('dlux', 'ActivityLog'))
-
-
-def visible_log_details(user, model_key, details):
-    """``details`` of a log entry or a notice about ``model_key`` without the values of hidden fields."""
-    if not isinstance(details, dict) or not details:
-        return details
-    hidden = _hidden_in_log(user, model_key)
-    return {name: value for name, value in details.items() if name not in hidden} if hidden else details
 
 
 _PERMISSION_VISIBILITY_FILTERS = []

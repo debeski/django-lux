@@ -161,6 +161,20 @@ def upload_folder(model, field_name):
         return None
 
 
+def _held_by_a_record(name):
+    from django.apps import apps
+    from django.db.models import FileField
+
+    from dlux.models import FileVersion
+
+    return any(
+        model._base_manager.filter(**{field.name: name}).exists()
+        for model in apps.get_models()
+        if model._meta.managed and not model._meta.proxy and model is not FileVersion
+        for field in model._meta.local_concrete_fields if isinstance(field, FileField)
+    )
+
+
 def _left_behind(name):
     """Is ``name`` a file documents left, with no record that holds it any more?
 
@@ -168,8 +182,7 @@ def _left_behind(name):
     such a document's file is in or document files are uploaded to: a PDF's own
     upload stays there when the document file is stored elsewhere.
     """
-    from django.apps import apps
-    from django.db.models import FileField, Q
+    from django.db.models import Q
 
     from dlux.models import FileVersion
 
@@ -187,12 +200,7 @@ def _left_behind(name):
             Q(field_name__in={f'{REMOVED}{spec.field_name}'[:64] for spec in specs}) | Q(active_name_before__iexact=name))
         if not _directly_in(notes, 'active_name_before', folder):
             return False
-    return not any(
-        model._base_manager.filter(**{field.name: name}).exists()
-        for model in apps.get_models()
-        if model._meta.managed and not model._meta.proxy and model is not FileVersion
-        for field in model._meta.local_concrete_fields if isinstance(field, FileField)
-    )
+    return not _held_by_a_record(name)
 
 
 def _earlier_document_file(name):
@@ -247,18 +255,23 @@ def _attachment_decision(request, name):
 def _field_hidden(user, name):
     """Is ``name`` the file of a field that its model hides from ``user`` (`dlux_field_permissions`)?
 
-    Without regard to case, like the document check.
+    Without regard to case, like the document check. A file that no record holds any more
+    counts too when it lies where such a field uploads: it may be one that was replaced.
     """
     from django.db.models import FileField
 
-    from dlux.access import declaring_models, hidden_fields
+    from dlux.access import declaring_models
+    from dlux.utils.authorization import hidden_fields
 
-    return any(
-        model._base_manager.filter(**{f'{field}__iexact': name}).exists()
-        for model in declaring_models()
-        for field in sorted(hidden_fields(user, model))
+    fields = [
+        (model, field) for model in declaring_models() for field in sorted(hidden_fields(user, model))
         if isinstance(model._meta.get_field(field), FileField)
-    )
+    ]
+    if any(model._base_manager.filter(**{f'{field}__iexact': name}).exists() for model, field in fields):
+        return True
+    patterns = (upload_folder(model, field) for model, field in fields)
+    folder = posixpath.dirname(name)
+    return any(pattern is not None and pattern.fullmatch(folder) for pattern in patterns) and not _held_by_a_record(name)
 
 
 def _document_decision(request, name):

@@ -15,7 +15,7 @@ from dlux.utils import (
 
 register = template.Library()
 
-from dlux.access import visible_log_details
+from dlux.utils.authorization import visible_log_details
 from dlux.middleware import get_current_request, get_current_user
 
 @register.filter

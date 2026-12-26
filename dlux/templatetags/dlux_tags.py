@@ -391,6 +391,7 @@ def dlux_audit_trail(context, instance):
     line additionally requires the superadmin soft-delete gate. Drop it into any
     detail template: ``{% dlux_audit_trail object %}``.
     """
+    from ..utils.authorization import hidden_fields
     from ..utils.authorization import audit_fields_visible, soft_deleted_visible
 
     request = context.get('request')
@@ -400,6 +401,7 @@ def dlux_audit_trail(context, instance):
         'instance': instance,
         'visible': visible,
         'show_deleted': visible and soft_deleted_visible(user),
+        'hidden': hidden_fields(user, type(instance)) if visible else (),
         'DLUX_STRINGS': context.get('DLUX_STRINGS') or get_strings(),
     }
 

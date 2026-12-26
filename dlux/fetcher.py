@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from io import BytesIO
 import openpyxl
 import zipfile
-from .access import hidden_fields as fields_hidden_from
+from .utils.authorization import hidden_fields as fields_hidden_from, is_log_model, visible_log_details
 from .files.serving import serve_file
 from .notifications import notify
 from .system.media_folders import is_original_picture
@@ -75,7 +75,7 @@ def fetch_file(request, data, file_type=None):
     
     for record in records:
         # Smart Introspection for Metadata
-        meta_info = _get_record_metadata(record)
+        meta_info = _get_record_metadata(record, request.user)
         number = meta_info['identifier']
         date_str = meta_info['date_str']
         model_name = meta_info['model_name']
@@ -124,8 +124,8 @@ def fetch_file(request, data, file_type=None):
     else:
         # Serve Zip
         # Name zip based on first record's model and range
-        first_rec_meta = _get_record_metadata(records[0])
-        last_rec_meta = _get_record_metadata(records[-1])
+        first_rec_meta = _get_record_metadata(records[0], request.user)
+        last_rec_meta = _get_record_metadata(records[-1], request.user)
         
         model_name = first_rec_meta['model_name']
         first_num = first_rec_meta['identifier']
@@ -138,13 +138,14 @@ def fetch_file(request, data, file_type=None):
         return _serve_zip(files_to_download, zip_name)
 
 
-def _get_record_metadata(record):
+def _get_record_metadata(record, user=None):
     """
-    Introspects a model instance to find the best Identifier and Date.
+    Introspects a model instance to find the best Identifier and Date, among the fields ``user`` may see.
     Returns dict: {'identifier': str, 'date_str': str, 'model_name': str}
     """
     meta = record._meta
-    fields = meta.get_fields()
+    hidden = fields_hidden_from(user, type(record))
+    fields = [field for field in meta.get_fields() if field.name not in hidden]
     
     # 1. Identifier Strategy
     # Priority: 'number' > 'code' > 'serial' > 'reference' > pk
@@ -153,7 +154,7 @@ def _get_record_metadata(record):
     
     # Check candidates by name
     for name in candidates:
-        if hasattr(record, name):
+        if name not in hidden and hasattr(record, name):
             val = getattr(record, name, None)
             if val:
                 identifier = str(val)
@@ -175,7 +176,7 @@ def _get_record_metadata(record):
     # Check for explicit 'date' field
     try:
         date_field = meta.get_field('date')
-        if isinstance(date_field, (DateField, DateTimeField)):
+        if 'date' not in hidden and isinstance(date_field, (DateField, DateTimeField)):
             best_date = getattr(record, 'date', None)
     except Exception:
         pass
@@ -343,6 +344,8 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
             
             # Simple attribute access
             val = getattr(obj, name, "")
+            if name == 'details' and is_log_model(model):
+                val = visible_log_details(request.user, obj.model_key, val)
             
             # Handle FileField (use url or name)
             if hasattr(val, 'url'):

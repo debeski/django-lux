@@ -21,6 +21,9 @@ def check_field_permissions(app_configs=None, **kwargs):
             try:
                 field = model._meta.get_field(name)
             except FieldDoesNotExist:
+                if name in (getattr(model, 'translated_fields', None) or ()) and any(
+                        other.startswith(f'{name}_') for other in field_permissions(model)):
+                    continue  # Kept in its language columns only.
                 messages.append(Error(
                     f"{where}: the model has no such field, so nothing is hidden.",
                     hint="Name the model field, without a lookup.", id="dlux.E401", obj=model))

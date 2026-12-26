@@ -326,16 +326,20 @@ def text_search_q(model, term):
 def search_q(model, term):
     """``Q`` matching ``model`` rows whose current OCR text contains ``term`` (Arabic-variant aware).
 
-    Empty (matches nothing) when OCR search is off or the model has no OCR field.
+    Empty (matches nothing) when OCR search is off or the model has no OCR field. The text of a
+    file that the model hides from the signed-in user is not searched.
     """
     from django.contrib.contenttypes.models import ContentType
     from django.db.models import Exists, OuterRef, Q
 
+    from dlux.utils.authorization import hidden_fields
+    from dlux.middleware import get_current_user
     from dlux.models import FileText
     from dlux.utils.arabic import arabic_search_pattern
 
     pattern = arabic_search_pattern(term)
-    fields = [spec.field_name for spec in ocr_specs(model)]
+    hidden = hidden_fields(get_current_user(), model)
+    fields = [spec.field_name for spec in ocr_specs(model) if spec.field_name not in hidden]
     if not pattern or not fields or not config()['search']:
         return Q(pk__in=[])
     matches = FileText.all_objects.filter(

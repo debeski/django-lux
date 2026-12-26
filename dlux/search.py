@@ -394,7 +394,7 @@ def _searchable_models(user):
 
 
 def _text_field_names(model, user):
-    from .access import hidden_fields
+    from .utils.authorization import hidden_fields
 
     hidden = hidden_fields(user, model)
     names = []

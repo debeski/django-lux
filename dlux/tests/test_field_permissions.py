@@ -2,6 +2,7 @@
 import json
 from io import BytesIO
 from types import SimpleNamespace
+from unittest import mock
 
 from dlux.tests.harness import setup_test_environment
 
@@ -20,7 +21,8 @@ from django.test.utils import isolate_apps
 from django.urls import reverse
 
 from dlux import access
-from dlux.access import field_permissions, hidden_fields, hides_lookup, visible_log_details
+from dlux.access import field_permissions, hides_lookup
+from dlux.utils.authorization import hidden_fields, visible_log_details
 from dlux.access_checks import check_field_permissions
 from dlux.api.introspection import get_last_entry, get_model_details
 from dlux.fetcher import fetch_excel, fetch_file
@@ -32,7 +34,8 @@ from dlux.reports.export import _export_field_value, get_report_entry_fields
 from dlux.ribbon.tabs import build_ribbon_tabs
 from dlux.search import search_data
 from dlux.tables import DluxTable
-from dlux.tests.document_files_app.models import Ware
+from dlux.ocr.service import config as ocr_config
+from dlux.tests.document_files_app.models import Paper, Shelf, ShelfLabel, Ware
 from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
 from dlux.utils import _build_generic_detail_context, _build_generic_filter_class, _build_generic_table_class
 from dlux.utils.discovery import resolve_form_class_for_model
@@ -203,6 +206,8 @@ class FieldPermissionTests(TestCase):
                 'no model named': format_log_details(details),
                 'autofill': get_model_details(request, 'dlux', 'activitylog', str(entry.pk)).content.decode(),
                 'record window': str(_build_generic_detail_context(entry, request)),
+                'generated table': str([list(row) for row in _build_generic_table_class(ActivityLog)(
+                    ActivityLog.objects.filter(pk=entry.pk), request=request).rows]),
             }
             for where, text in readings.items():
                 self.assertIn('95', text, where)
@@ -249,6 +254,194 @@ class FieldPermissionTests(TestCase):
         for user, seen in ((self.seller, {'price'}), (self.buyer, {'price', 'cost'})):
             state = DluxNotificationState.objects.create(notification=notice, user=user)
             self.assertEqual(set(serialize_notification_state(state, self.request(user))['metadata']['details']), seen)
+
+
+class HiddenRelationAndWindowTests(TestCase):
+    """The places a hidden field came back from: its relations, footers, names, sorting and the database's own rules."""
+
+    def setUp(self):
+        cache.clear()
+        settings_row = SystemSettings.load()
+        settings_row.is_configured = True
+        settings_row.save(update_fields=['is_configured'])
+        self.user = User.objects.create_user('seller', password='x', is_staff=True)
+        for codename in ('view_sections', 'manage_sections', 'view_ware', 'change_ware_name', 'delete_ware', 'view_paper'):
+            found = Permission.objects.filter(codename=codename).first()
+            if found:
+                self.user.user_permissions.add(found)
+        self.label, self.other = ShelfLabel.objects.create(name='SECRETLABEL'), ShelfLabel.objects.create(name='other')
+        self.ware = Ware.objects.create(name='Lamp', cost=4177, contract='wares/none.txt')
+        self.shelf = Shelf.objects.create(name='Top', best_ware=self.ware)
+        self.shelf.labels.add(self.label)
+        self.client.force_login(self.user)
+        self.addCleanup(FieldPermissionTests._sign_out)
+
+    def request(self):
+        request = RequestFactory().get('/')
+        request.user, request.session = User.objects.get(pk=self.user.pk), SessionStore()
+        _thread_locals.user, _thread_locals.request = request.user, request
+        return request
+
+    def labels(self):
+        return [label.name for label in self.shelf.labels.all()]
+
+    def test_the_section_page_neither_shows_nor_changes_a_hidden_relation(self):
+        address = reverse('manage_sections') + f'?model=shelf&id={self.shelf.pk}'
+        page = self.client.get(address)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn('SECRETLABEL', page.content.decode())
+        self.assertNotIn('name="labels"', page.content.decode())
+        for data in ({'name': 'Upper', 'labels': [self.other.pk]}, {'name': 'Upper'}):
+            self.client.post(address, data)
+            self.assertEqual(self.labels(), ['SECRETLABEL'])
+        self.shelf.refresh_from_db()
+        self.assertEqual(self.shelf.name, 'Upper')
+
+    def test_a_subsection_is_not_added_to_a_hidden_relation(self):
+        address = reverse('add_subsection') + f'?model=shelflabel&parent=shelf&parent_id={self.shelf.pk}&parent_field=labels'
+        answer = self.client.post(address, {'name': 'planted'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(answer.status_code, 403)
+        self.assertEqual(self.labels(), ['SECRETLABEL'])
+
+    def test_section_details_and_refused_deletes_name_no_hidden_row(self):
+        details = self.client.get(reverse('get_section_details'), {'model': 'shelf', 'pk': self.shelf.pk}).json()
+        self.assertTrue(details['success'])
+        self.assertNotIn('SECRETLABEL', str(details))
+        refused = self.client.post(
+            reverse('delete_section'), json.dumps({'model': 'shelf', 'pk': self.shelf.pk}), content_type='application/json').json()
+        self.assertFalse(refused['success'])
+        self.assertTrue(refused['related'])
+        self.assertNotIn('SECRETLABEL', str(refused))
+        self.assertTrue(Shelf.objects.filter(pk=self.shelf.pk).exists())
+
+    def test_the_other_end_of_a_hidden_relation_names_no_row(self):
+        from dlux.utils import collect_related_objects
+
+        self.assertEqual(list(collect_related_objects(self.ware, user=self.user).values()), [[]])
+        boss = User.objects.create_superuser('boss', password='x')
+        self.assertEqual(list(collect_related_objects(self.ware, user=boss).values()), [['Top']])
+
+    def test_footer_fields_go_with_the_field(self):
+        class WareForm(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'price', 'cost']
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.dlux_footer_bound_fields = [self['price'], self['cost']]
+
+        Ware.get_form_class = classmethod(lambda cls: WareForm)
+        self.addCleanup(delattr, Ware, 'get_form_class')
+        self.request()
+        form = resolve_form_class_for_model(Ware)(instance=self.ware)
+        self.assertEqual([field.name for field in form.dlux_footer_bound_fields], ['price'])
+
+    def test_a_views_own_form_loses_them_in_the_window(self):
+        from dlux.views.sections import DynamicModalManagerView
+
+        class WareForm(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'cost']
+
+        view = DynamicModalManagerView()
+        view.request, view.kwargs = self.request(), {}
+        self.assertEqual(list(view._build_form(WareForm, instance=self.ware).fields), ['name'])
+
+    def test_a_uniqueness_rule_with_a_hidden_field_is_a_form_error(self):
+        self.request()
+        form = resolve_form_class_for_model(Shelf)({'name': 'Top'})
+        self.assertFalse(form.is_valid())
+        self.assertEqual(list(form.errors), ['__all__'])
+        self.assertTrue(resolve_form_class_for_model(Shelf)({'name': 'Low'}).is_valid())
+
+    def test_a_stored_value_the_field_no_longer_takes_does_not_stop_a_save(self):
+        Ware.objects.filter(pk=self.ware.pk).update(grade='old')
+        self.request()
+        form = resolve_form_class_for_model(Ware)({'name': 'Lamp 2', 'price': 1}, instance=Ware.objects.get(pk=self.ware.pk))
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_without_a_signed_in_user_a_form_is_whole(self):
+        self.assertIn('cost', resolve_form_class_for_model(Ware)(instance=self.ware).fields)
+
+    def test_a_table_is_known_by_its_rows_and_does_not_sort_by_a_hidden_field(self):
+        class Loose(DluxTable):
+            name = tables.Column(order_by=('cost',))
+            price = tables.Column()
+            cost = tables.Column()
+
+        table = Loose(Ware.objects.all(), request=self.request())
+        self.assertNotIn('cost', table.columns.names())
+        self.assertFalse(table.columns['name'].orderable)
+        self.assertTrue(table.columns['price'].orderable)
+        table.order_by = 'name'
+        self.assertFalse(table.order_by)
+
+    def test_download_names_leave_them_out(self):
+        from dlux.fetcher import _get_record_metadata
+
+        self.ware.code, self.ware.supplier_note = '', 'x'
+        with mock.patch.object(Ware, 'number', 'SECRETNO', create=True), \
+                mock.patch('dlux.utils.authorization.field_permissions', return_value={'number': ('is_superuser',)}):
+            self.assertEqual(_get_record_metadata(self.ware, self.user)['identifier'], str(self.ware.pk))
+
+    def test_an_excel_file_of_the_log_follows_the_reader(self):
+        from openpyxl import load_workbook
+
+        ActivityLog.objects.create(created_by=self.user, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
+                                   details={'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}})
+        answer = fetch_excel(self.request(), ActivityLog.objects.filter(action='UPDATE'))
+        text = str(list(load_workbook(BytesIO(answer.content)).active.values))
+        self.assertIn('95', text)
+        self.assertNotIn('4177', text)
+
+    def test_a_default_tab_from_a_hidden_field_falls_back(self):
+        config = {'param': 'grade', 'default': 'a', 'sources': [{'type': 'field', 'field': 'grade'}]}
+        self.assertEqual(build_ribbon_tabs(config, model=Ware, request=self.request()).active, '')
+        config['sources'].append({'type': 'static', 'key': 'rest', 'label': 'Rest'})
+        self.assertEqual(build_ribbon_tabs(config, model=Ware, request=self.request()).active, 'rest')
+
+    def test_a_replaced_file_of_a_hidden_field_stays_refused(self):
+        self.ware.contract.save('deal.txt', ContentFile(b'deal'))
+        old = self.ware.contract.name
+        self.addCleanup(self.ware.contract.storage.delete, old)
+        self.ware.contract.save('deal2.txt', ContentFile(b'new'))
+        self.addCleanup(self.ware.contract.storage.delete, self.ware.contract.name)
+        self.assertFalse(media_decision(self.request(), old))
+        self.assertTrue(media_decision(self.request(), 'elsewhere/free.txt'))
+
+    def test_the_text_of_a_hidden_file_is_not_searched(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from dlux.files.registry import register_document_file, unregister_document_file
+        from dlux.models import FileText
+        from dlux.ocr.service import search_q
+
+        register_document_file(Paper, 'pdf_file')
+        self.addCleanup(unregister_document_file, Paper, 'pdf_file')
+        paper = Paper.objects.create(title='Deed', pdf_file='papers/deed.pdf')
+        FileText.objects.create(
+            content_type=ContentType.objects.get_for_model(Paper), object_id=paper.pk, field_name='pdf_file',
+            file_name='papers/deed.pdf', file_sha256='0' * 64, is_current=True, status='done', text='zanzibar')
+        self.request()
+        config = {**ocr_config(), 'search': True}
+        with mock.patch('dlux.ocr.service.config', return_value=config):
+            self.assertEqual(Paper.objects.filter(search_q(Paper, 'zanzibar')).count(), 1)
+            with mock.patch.object(Paper, 'dlux_field_permissions', {'pdf_file': 'is_superuser'}, create=True):
+                field_permissions.cache_clear()
+                self.addCleanup(field_permissions.cache_clear)
+                self.assertEqual(Paper.objects.filter(search_q(Paper, 'zanzibar')).count(), 0)
+
+    def test_the_page_revision_is_keyed(self):
+        import hashlib
+
+        from dlux.files.views import document_revision
+
+        values = {field.attname: str(getattr(self.ware, field.attname)) for field in Ware._meta.concrete_fields}
+        plain = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+        self.assertNotEqual(document_revision(self.ware), plain)
+        self.assertEqual(document_revision(self.ware), document_revision(self.ware))
 
 
 class FieldPermissionDeclarationTests(SimpleTestCase):
@@ -300,6 +493,19 @@ class FieldPermissionDeclarationTests(SimpleTestCase):
 
         self.assertEqual(set(field_permissions(Item)), {'name', 'name_ar'})
 
+    def test_a_translated_name_without_a_column_of_its_own_is_no_mistake(self):
+        class Item(models.Model):
+            dlux_field_permissions = {'title': 'x.see'}
+            translated_fields = ['title']
+            title_ar = models.CharField(max_length=5, blank=True)
+            title_en = models.CharField(max_length=5, blank=True)
+
+            class Meta:
+                app_label = 'field_permission_checks'
+
+        with mock.patch('dlux.access_checks.declaring_models', return_value=(Item,)):
+            self.assertEqual(check_field_permissions(), [])
+
     def test_a_field_without_a_token_is_hidden_from_everybody(self):
         class Sealed:
             dlux_field_permissions = {'cost': ()}
@@ -329,7 +535,6 @@ class FieldPermissionDeclarationTests(SimpleTestCase):
             class Meta:
                 app_label = 'field_permission_checks'
 
-        from unittest import mock
         with mock.patch('dlux.access_checks.declaring_models', return_value=(Wrong,)):
             found = sorted((message.id, message.msg.split("'")[1]) for message in check_field_permissions())
         self.assertEqual(found, [('dlux.E401', 'nothing'), ('dlux.E402', 'cost'), ('dlux.W403', 'needed')])

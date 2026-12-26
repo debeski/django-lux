@@ -7,7 +7,7 @@ from decimal import Decimal
 from io import BytesIO
 from django.db import models
 from django.utils import timezone
-from ..access import hidden_fields, is_log_model, visible_log_details
+from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
 from ..utils.spreadsheets import append_text_safe_row
