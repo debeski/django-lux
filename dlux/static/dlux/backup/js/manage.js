@@ -1,5 +1,15 @@
-(function () {
+// Runs with the page's markup, and ends with it when another page takes its place
+// without a load (base/js/lazy.js).
+window.DluxDom.component('.dlux-backup-page', function (_page, scope) {
     'use strict';
+
+    const signal = scope.signal;
+
+    // Nothing starts again after the page has gone, not even from a late answer.
+    function later(callback, delay) {
+        if (signal.aborted) return null;
+        return window.setTimeout(function () { if (!signal.aborted) callback(); }, delay);
+    }
 
     const form = document.getElementById('sysbackup-create-form');
     const createBtn = document.getElementById('sysbackup-create-btn');
@@ -182,11 +192,11 @@
                     const quietFor = data.seconds_since_progress || 0;
                     parts.push((form.dataset.msgLastSignal || 'last update') + ' ' + quietFor + 's');
                     setNote(parts.join(' · '), quietFor > STALL_WARN_SECONDS ? 'error' : null);
-                    setTimeout(function () { pollBackup(statusUrl, attempt + 1); }, POLL_INTERVAL_MS);
+                    later(function () { pollBackup(statusUrl, attempt + 1); }, POLL_INTERVAL_MS);
                 }
             })
             .catch(function () {
-                setTimeout(function () { pollBackup(statusUrl, attempt + 1); }, POLL_INTERVAL_MS);
+                later(function () { pollBackup(statusUrl, attempt + 1); }, POLL_INTERVAL_MS);
             });
     }
 
@@ -292,10 +302,10 @@
             })
             .then(function (data) {
                 renderDetails(data);
-                if (data.active && detailsUrl) detailsTimer = window.setTimeout(pollDetails, DETAILS_POLL_MS);
+                if (data.active && detailsUrl) detailsTimer = later(pollDetails, DETAILS_POLL_MS);
             })
             .catch(function () {
-                if (detailsUrl) detailsTimer = window.setTimeout(pollDetails, POLL_INTERVAL_MS);
+                if (detailsUrl) detailsTimer = later(pollDetails, POLL_INTERVAL_MS);
             });
     }
 
@@ -484,7 +494,7 @@
     function scheduleListPoll(delay) {
         if (!tableBody) return;
         if (listPollTimer) window.clearTimeout(listPollTimer);
-        listPollTimer = window.setTimeout(refreshBackupList, delay);
+        listPollTimer = later(refreshBackupList, delay);
     }
 
     function refreshBackupList(forceRender) {
@@ -547,7 +557,7 @@
     function scheduleRestorePoll(delay) {
         if (!restoreTableBody) return;
         if (restorePollTimer) window.clearTimeout(restorePollTimer);
-        restorePollTimer = window.setTimeout(refreshRestoreList, delay);
+        restorePollTimer = later(refreshRestoreList, delay);
     }
 
     function refreshRestoreList() {
@@ -575,7 +585,7 @@
                 // the page (backups, external files, and the viewer's own login)
                 // is stale — reload once rather than leave a half-truthful page.
                 if (wasActive && !data.active) {
-                    window.setTimeout(function () { window.location.reload(); }, 1500);
+                    later(function () { window.location.reload(); }, 1500);
                     return;
                 }
                 scheduleRestorePoll(data.active ? POLL_INTERVAL_MS : IDLE_LIST_POLL_MS);
@@ -589,14 +599,14 @@
     }
 
     bindRestoreButtons(document);
-    document.addEventListener('dlux:backup:details', function (event) { openDetails(event.detail.data || {}); });
+    document.addEventListener('dlux:backup:details', function (event) { openDetails(event.detail.data || {}); }, { signal });
     document.addEventListener('dlux:backup:restore', function (event) {
         const data = event.detail.data || {};
         openRestore(data.token, '', data.label);
-    });
-    document.addEventListener('dlux:backup:resume', function (event) { openResume(event.detail.data || {}); });
-    document.addEventListener('dlux:backup:cancel', function (event) { cancelBackup(event.detail.data || {}); });
-    document.addEventListener('dlux:backup:delete', function (event) { deleteBackup(event.detail.data || {}); });
+    }, { signal });
+    document.addEventListener('dlux:backup:resume', function (event) { openResume(event.detail.data || {}); }, { signal });
+    document.addEventListener('dlux:backup:cancel', function (event) { cancelBackup(event.detail.data || {}); }, { signal });
+    document.addEventListener('dlux:backup:delete', function (event) { deleteBackup(event.detail.data || {}); }, { signal });
     const resumeCancel = document.getElementById('sysbackup-resume-cancel');
     if (resumeCancel && resumePanel) {
         resumeCancel.addEventListener('click', function () { resumePanel.classList.add('d-none'); });
@@ -608,7 +618,7 @@
         if (document.hidden) return;
         refreshBackupList(false);
         refreshRestoreList();
-    });
+    }, { signal });
 
     const cancelBtn = document.getElementById('sysrestore-cancel');
     if (cancelBtn && panel) {
@@ -617,4 +627,4 @@
             panel.classList.add('d-none');
         });
     }
-})();
+});

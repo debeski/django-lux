@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **DjangoLux's Pages Switch Without A Load**: Options, Reports, users, the activity log, the profile, backups and sections open in place from the sidebar, the titlebar, the user menu and the navbar trail. It is on by itself, except on a site whose `custom_head.html` or `custom_scripts.html` brings scripts to every page: there `DLUX_INPLACE_NAVIGATION = True` turns it on once those scripts are ready, and `False` turns it off anywhere. A project's own pages, and pages it replaced, load as before.
+- **Backups Page Stops Asking**: the lists of backups and restores are no longer asked for after the page was left in place, and a late answer starts nothing new.
+- **Profile Page Markup**: two closing tags too many ended the page before its windows. They sit in the `page_modals` block now.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.

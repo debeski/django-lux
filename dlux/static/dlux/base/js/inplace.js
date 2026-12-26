@@ -88,6 +88,13 @@
             .flatMap((zone) => Array.from(zone.querySelectorAll('a[href]')));
     }
 
+    /** The windows around the parts. One that only the next page has would be missing after
+     *  the switch: a page that closes one tag too many leaves its own there. */
+    function shellWindows(doc) {
+        return Array.from(doc.querySelectorAll('.modal[id], dialog[id]'))
+            .filter((element) => !inPart(element)).map((element) => element.id);
+    }
+
     /** The menus' addresses. Scripts move menu items about, so their order is free. */
     function hrefs(links) {
         return links.map((link) => link.getAttribute('href')).sort().join('\n');
@@ -143,6 +150,7 @@
         return ['lang', 'dir', 'data-dlux'].every((name) => nextRoot.getAttribute(name) === root.getAttribute(name))
             && headUser(next) === headUser(document)
             && attributesOf(next.body) === bodyMark
+            && shellWindows(next).every((id) => document.getElementById(id))
             && hrefs(shellLinks(next)) === hrefs(shellLinks(document))
             && Array.from(next.querySelectorAll('head script[type="application/json"]')).every((data) => {
                 if (data.id === PAGE_DATA) return true;

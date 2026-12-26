@@ -98,7 +98,11 @@ else:
 INPLACE_SLUGS = ()
 
 if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
+    from django.apps import apps
+
     settings.DLUX_INPLACE_NAVIGATION = True
+    # A section for the sections page.
+    apps.get_model('document_files_app', 'VisitedPlace').is_section = True
 
 if os.environ.get('DLUX_E2E_INPLACE'):
     # Sample pages for the in-place mechanism.

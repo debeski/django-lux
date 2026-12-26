@@ -47,9 +47,9 @@ document.addEventListener('change', function (event) {
         });
     }
 
-    function init() {
+    function prepare(root) {
         const panels = new Set();
-        document.querySelectorAll('button.dlux-filter-toggle[data-bs-target]').forEach(function (toggle) {
+        root.querySelectorAll('button.dlux-filter-toggle[data-bs-target]').forEach(function (toggle) {
             const panel = document.querySelector(toggle.getAttribute('data-bs-target'));
             if (panel && panel.id) {
                 panels.add(panel);
@@ -78,8 +78,11 @@ document.addEventListener('change', function (event) {
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+        document.addEventListener('DOMContentLoaded', function () { prepare(document); });
     } else {
-        init();
+        prepare(document);
     }
+    document.addEventListener('dlux:page-content-loaded', function (event) {
+        event.detail.parts.forEach(prepare);
+    });
 })();

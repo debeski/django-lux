@@ -51,9 +51,10 @@ class PageMarkTests(MarkedPageCase):
         self.assertNotIn('data-dlux-inplace-label', html)
         self.assertNotIn('base/js/inplace.js', html)
 
-    @mock.patch.dict(inplace.READY_PAGES, PAGE)
-    def test_off_by_default(self):
-        self._assert_unmarked(self._page())
+    def test_on_by_default_and_off_when_the_site_says_so(self):
+        self.assertRegex(self._page(), MARK)
+        with override_settings(DLUX_INPLACE_NAVIGATION=False):
+            self._assert_unmarked(self._page())
 
     @override_settings(DLUX_INPLACE_NAVIGATION=True)
     def test_a_page_that_is_not_listed_has_no_mark(self):
@@ -84,8 +85,8 @@ class PageMarkTests(MarkedPageCase):
 
     @override_settings(DLUX_INPLACE_NAVIGATION=True)
     @mock.patch.dict(inplace.READY_PAGES, PAGE, clear=True)
-    def test_project_templates_and_scripts_take_the_mark_away(self):
-        for name in ('dlux/users/profile.html', 'dlux/base.html', *inplace.PROJECT_INCLUDES):
+    def test_project_templates_take_the_mark_away(self):
+        for name in ('dlux/users/profile.html', 'dlux/base.html'):
             with self.subTest(template=name), tempfile.TemporaryDirectory() as folder:
                 target = Path(folder) / name
                 target.parent.mkdir(parents=True)
@@ -95,7 +96,40 @@ class PageMarkTests(MarkedPageCase):
                     self._assert_unmarked(self._page())
 
 
+    def test_what_a_project_adds_to_every_page(self):
+        """Links and meta tags change nothing; a script of its own has to be vouched for."""
+        cases = (
+            ('', True),
+            ('{% load static %}\n<link rel="stylesheet" href="{% static \'a.css\' %}">', True),
+            ('{# <script> in a comment #}{% comment %}<script>{% endcomment %}<!-- <script> -->'
+             '{% if request.user.is_authenticated %}<meta name="theme-color" content="{{ color|default:"#fff" }}">{% endif %}', True),
+            ('<script src="/static/a.js" defer></script>', False),
+            ('{% include "own/scripts.html" %}', False),
+            ('{% now "Y" %}', False),
+            ('{{ markup|safe }}', False),
+            ('<nav><a href="/">Home</a></nav>', False),
+        )
+        for include in inplace.PROJECT_INCLUDES:
+            for source, plain in cases:
+                with self.subTest(include=include, source=source), tempfile.TemporaryDirectory() as folder:
+                    target = Path(folder) / include
+                    target.parent.mkdir(parents=True)
+                    target.write_text(source, encoding='utf-8')
+                    with _with_templates(folder):
+                        self.assertEqual(inplace.is_enabled(), plain)
+                        with override_settings(DLUX_INPLACE_NAVIGATION=True):
+                            self.assertTrue(inplace.is_enabled())
+
+
 class ReadyPagesTests(SimpleTestCase):
+    def test_every_ready_page_closes_what_it_opens(self):
+        """One closing tag too many ends the part that is swapped before its windows."""
+        for template in inplace.READY_PAGES.values():
+            source = (inplace.TEMPLATE_ROOTS[0] / template).read_text(encoding='utf-8')
+            for block in re.split(r'{% block \w+ %}', source)[1:]:
+                with self.subTest(page=template, block=block[:40]):
+                    self.assertEqual(len(re.findall(r'<div\b', block)), block.count('</div>'))
+
     def test_every_ready_page_is_a_djangolux_template(self):
         for url_name, template in inplace.READY_PAGES.items():
             with self.subTest(page=url_name):
@@ -104,19 +138,21 @@ class ReadyPagesTests(SimpleTestCase):
 
 @override_settings(DLUX_INPLACE_NAVIGATION=True)
 class OptionsAndReportsTests(MarkedPageCase):
-    """The two pages of the trial."""
+    """What the pages name, with and without a project's cards on Options."""
 
     def _paths(self, address):
         mark = MARK.search(self.client.get(address).content.decode())
         return json.loads(mark.group(1))['paths'] if mark else None
 
-    def test_both_pages_name_each_other(self):
-        for address in ('/sys/options/', '/sys/reports/'):
+    ALL = ['/accounts/profile/', '/sys/backup/', '/sys/logs/', '/sys/options/', '/sys/reports/', '/sys/sections/', '/sys/users/']
+
+    def test_every_page_names_them_all(self):
+        for address in self.ALL:
             with self.subTest(page=address):
-                self.assertEqual(self._paths(address), ['/sys/options/', '/sys/reports/'])
+                self.assertEqual(self._paths(address), self.ALL)
 
     def test_a_card_of_a_project_takes_options_out(self):
         options.register_card(id='sample', title='Sample', template_name='dlux/system/footer.html')
         self.addCleanup(options.unregister_card, 'sample')
         self.assertIsNone(self._paths('/sys/options/'))
-        self.assertEqual(self._paths('/sys/reports/'), ['/sys/reports/'])
+        self.assertEqual(self._paths('/sys/reports/'), [path for path in self.ALL if path != '/sys/options/'])

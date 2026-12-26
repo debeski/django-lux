@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const PAYLOAD = '<img src=x onerror="window.__fired=1">';
 
 const listeners = {};
-const domReady = [];
+const sectionData = { textContent: JSON.stringify({ csrf: 't', deleteUrl: '/delete', detailsUrl: '/details' }) };
 const inserted = [];
 const modalEl = { remove() {}, addEventListener() {} };
 let nextResponse = null;
@@ -18,11 +18,7 @@ const document = {
         addEventListener(type, handler) { (listeners[type] ||= []).push(handler); },
         insertAdjacentHTML(_position, html) { inserted.push(html); },
     },
-    addEventListener(type, handler) { if (type === 'DOMContentLoaded') domReady.push(handler); },
     getElementById(id) {
-        if (id === 'sectionData') {
-            return { textContent: JSON.stringify({ csrf: 't', deleteUrl: '/delete', detailsUrl: '/details' }) };
-        }
         if (id === 'sectionManagerModal') return inserted.length ? modalEl : null;
         return null;
     },
@@ -36,13 +32,13 @@ const context = {
     fetch: async () => ({ json: async () => nextResponse }),
     confirm: () => true,
     alert: () => {},
+    DluxDom: { component: (_selector, start) => start(sectionData, { signal: new AbortController().signal }) },
 };
 context.window = context;
 vm.createContext(context);
 // The page loads this file before the menu's.
 vm.runInContext(fs.readFileSync(new URL('../../../static/dlux/language/js/translations.js', import.meta.url), 'utf8'), context);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
-domReady.forEach((handler) => handler());
 
 async function fire(type, data, response) {
     nextResponse = response;

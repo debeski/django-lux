@@ -1,4 +1,7 @@
-document.addEventListener('DOMContentLoaded', function() {
+// Runs with the page's markup, and ends with it when another page takes its place
+// without a load (base/js/lazy.js).
+window.DluxDom.component('[data-dlux-users-page]', function (_page, scope) {
+    const signal = scope.signal;
     const resetPasswordForm = document.getElementById('resetPasswordForm');
     if (resetPasswordForm) {
         resetPasswordForm.addEventListener('submit', submitResetPassword);
@@ -24,7 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
             modal.show();
         }
-    });
+    }, { signal });
 
     document.addEventListener('dlux:soft-delete', function(e) {
         const eventData = e.detail.data;
@@ -44,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
             modal.show();
         }
-    });
+    }, { signal });
 
     // 1. Manage Scopes Button (Main page)
     const btnManageScopes = document.getElementById('btn-manage-scopes');
@@ -132,15 +135,15 @@ document.addEventListener('DOMContentLoaded', function() {
             if (url) deleteScope(url, e.detail?.data?.name || e.detail?.action?.data?.name);
         });
     }
-});
 
-// Handle Scope Form Submission (delegated to document for dynamic forms)
-document.addEventListener('submit', function(e) {
-    if (e.target.matches('#scopeForm')) {
-        e.preventDefault();
-        const url = e.target.dataset.url;
-        if (url) submitScopeForm(e.target, url);
-    }
+    // The scope form is loaded into its window later.
+    document.addEventListener('submit', function(e) {
+        if (e.target.matches('#scopeForm')) {
+            e.preventDefault();
+            const url = e.target.dataset.url;
+            if (url) submitScopeForm(e.target, url);
+        }
+    }, { signal });
 });
 
 function loadScopeManager() {
