@@ -5,6 +5,7 @@ import json
 import os
 import posixpath
 import secrets
+import stat
 import tempfile
 import zipfile
 import zlib
@@ -494,10 +495,14 @@ def _file_entries(manifest):
     ]
 
 
-def _is_backup_file(name):
+def _backup_folders():
+    """The folders that hold backups. Read once per restore: the settings are built anew on every read here."""
+    return tuple(f"{folder.strip('/')}/" for folder in ("dlux_backups", get_system_backup_storage_prefix()))
+
+
+def _is_backup_file(name, backup_folders):
     """Does ``name`` lie in a folder that holds backups? No backup carries another one."""
-    first = posixpath.normpath(name.replace("\\", "/")) + "/"
-    return any(first.startswith(f"{folder.strip('/')}/") for folder in ("dlux_backups", get_system_backup_storage_prefix()))
+    return (posixpath.normpath(name.replace("\\", "/")) + "/").startswith(backup_folders)
 
 
 _DISK_BLOCK = 4096
@@ -516,6 +521,8 @@ def _space_given_back(target, written, links):
         there = os.lstat(target)
     except OSError:
         return 0
+    if not stat.S_ISREG(there.st_mode):
+        return 0
     links[there.st_dev, there.st_ino] += 1
     return _on_disk(there.st_size) if links[there.st_dev, there.st_ino] == there.st_nlink else 0
 
@@ -527,11 +534,11 @@ def _ensure_space_for_files(archives, manifests):
     replaces, so what counts is the most the volume holds at any moment.
     """
     used, most, folders, made = Counter(), Counter(), {}, set()
-    written, links = {}, Counter()
+    written, links, backup_folders = {}, Counter(), _backup_folders()
     for zf, manifest in zip(archives, manifests):
         sizes = {info.filename: info.file_size for info in zf.infolist()}
         for path, name in _file_entries(manifest):
-            if path not in sizes or _is_backup_file(name):
+            if path not in sizes or _is_backup_file(name, backup_folders):
                 continue
             try:
                 folder, base = os.path.split(default_storage.path(name))
@@ -609,10 +616,10 @@ def _restore_files(zf, manifest, reporter=None, *, span=(70, 92)):
         f"{label} (0/{_format_count(len(entries))})",
         stage="files",
     )
-    restored, failed = 0, []
+    restored, failed, backup_folders = 0, [], _backup_folders()
     for index, (archive_path, storage_name) in enumerate(entries):
         try:
-            if _is_backup_file(storage_name):
+            if _is_backup_file(storage_name, backup_folders):
                 raise ValueError("a backup does not hold other backups")
             _replace_file(zf, archive_path, storage_name)
             restored += 1

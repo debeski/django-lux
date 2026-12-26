@@ -889,7 +889,8 @@ class RestoreSpaceTests(TestCase):
             folders += len(inner)
             for name in names:
                 there = os.lstat(os.path.join(folder, name))
-                found[there.st_dev, there.st_ino] = math.ceil(there.st_size / self.BLOCK)
+                size = 0 if os.path.islink(os.path.join(folder, name)) else there.st_size
+                found[there.st_dev, there.st_ino] = math.ceil(size / self.BLOCK)
         return (folders + sum(found.values())) * self.BLOCK
 
     def check(self, *backups, refused=()):
@@ -959,6 +960,26 @@ class RestoreSpaceTests(TestCase):
         self.put('files/a', self.BLOCK)
         os.symlink(os.path.join(self.root, 'files'), os.path.join(self.root, 'uploads'))
         self.assertEqual(self.check([('files/a', self.BLOCK), ('uploads/a', self.BLOCK)]), 1)
+
+    def test_a_link_to_a_file_elsewhere_frees_nothing(self):
+        self.put('elsewhere', self.BLOCK)
+        os.symlink(os.path.join(self.root, 'elsewhere'), os.path.join(self.root, 'a'))
+        self.assertEqual(self.check([('a', 1), ('b', 1)]), 2)
+
+    def test_the_backup_folders_are_read_once_for_all_files(self):
+        """Outside a page every read of the settings costs queries, and a site can have 200,000 files."""
+        from dlux.backup import restore
+
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            for number in range(50):
+                archive.writestr(f'files/{number}', b'n')
+        manifest = {'files': [{'path': f'files/{number}', 'name': str(number)} for number in range(50)]}
+        with mock.patch.object(restore, 'get_system_backup_storage_prefix', return_value='saved') as read:
+            restore._ensure_space_for_files([zipfile.ZipFile(payload)], [manifest])
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(restore._restore_files(zipfile.ZipFile(payload), manifest), (50, []))
+            self.assertEqual(read.call_count, 2)
 
     @expect_logs(('dlux', 'ERROR'))
     def test_a_backup_inside_the_backup_frees_nothing(self):
