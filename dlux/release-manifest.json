@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.20.0b2",
+  "version": "1.20.0",
   "display": {
     "summary": "Phone and desktop apps can be linked to the site, and everybody sees and signs out their own devices in the profile. On most lists, saving in a window no longer reloads the page. Pages show their text sooner on a slow connection. An update names each step, and why it failed. The password is asked for once in ten minutes, not every time. Uploaded pictures lose their hidden data. Backups are counted apart by kind. Security fixes for filter bars, for the records of your own scope, and for old registration links.",
     "highlights": [
@@ -13,7 +13,7 @@
       "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the disk.",
       "Updates: the card names each step and never goes back. When an update fails, it says why and that the earlier version is running."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0"
   },
   "requires": {
     "updater_schema": ">=1",
