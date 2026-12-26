@@ -240,3 +240,6 @@ has DjangoLux older than 1.17 is not offered the release until it runs a newer i
   ([The deployment key](deployment-configuration.md#the-deployment-key)).
 - **The `updater` extra**: `django-lux[updater]` installed nothing. Drop `updater` from a project's
   requirements; pip warns about it and installs the rest.
+- **The migration from `django-microsys`**: the command `dlux_migrate_from_microsys` and its
+  guide. A logo or icon still stored under `microsys/branding/` is uploaded again in System
+  Settings.

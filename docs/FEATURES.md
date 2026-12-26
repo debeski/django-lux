@@ -162,5 +162,4 @@ tags and helpers are in the [Reference](reference.md).
 - **Adding a system setting:** the procedure for framework contributors. See
   [Adding System Settings](adding-system-settings.md).
 - **Upgrading:** removed and deprecated APIs with their removal targets. See
-  [Deprecation Countdown](deprecation-countdown.md) and
-  [Migrating from microsys](migrating-from-microsys.md).
+  [Deprecation Countdown](deprecation-countdown.md).
