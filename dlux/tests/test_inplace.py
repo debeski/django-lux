@@ -254,7 +254,7 @@ class ProjectPagesTests(MarkedPageCase):
         self.assertIsNone(self._state('/shop/new/'))
 
     def test_an_address_with_a_language_prefix_loads_in_every_language(self):
-        for language in ('en', 'ar', 'en'):
+        for language in (settings.LANGUAGE_CODE, 'ar', settings.LANGUAGE_CODE):
             with self.subTest(language=language), translation.override(language):
                 self.assertFalse([address for address, _view in inplace.marked_pages() if 'local' in address])
 
