@@ -18,8 +18,8 @@
  *
  * DluxInplace.refresh() shows the current address as it is now, for a change that
  * may also have altered the page around the parts: then it loads the page. The
- * system name, logo, icon and footer text ([data-dlux-inplace-label]) are only text
- * and pictures, so they follow without a load. DluxInplace.refresh('.my-card') replaces only
+ * system name, logo, icon, footer text and home screen links ([data-dlux-inplace-label])
+ * are only text and addresses, so they follow without a load. DluxInplace.refresh('.my-card') replaces only
  * that element, and says whether it could; `dlux:page-part-loaded` follows.
  */
 (function () {

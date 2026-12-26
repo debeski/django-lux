@@ -241,6 +241,7 @@ const brand = (page) => page.evaluate(() => ({
   link: document.querySelector('.dlux-footer__link')?.getAttribute('href') || null,
   logo: document.querySelector('.titlebar__logo').getAttribute('src'),
   icon: document.querySelector('link[rel="icon"]').getAttribute('href'),
+  homeScreen: document.querySelector('link[rel="manifest"]').getAttribute('href'),
   title: document.title,
 }));
 
@@ -260,6 +261,7 @@ test('a new name, logo, icon and footer show without a load', () => onPage(OPTIO
   await name.fill('A <b>new</b> & much longer system name for this place');
   await form.locator('[name="footer_text"]').fill('Changed footer');
   await form.locator('[name="footer_link_url"]').fill('https://example.com/about');
+  const { homeScreen } = await brand(page);
   await page.locator('#universalDynamicModal .dlux-btn-submit').click();
   await page.waitForFunction(() => document.querySelector('.dlux-footer').textContent.includes('Changed footer'));
   await arrived(page, OPTIONS);
@@ -269,6 +271,7 @@ test('a new name, logo, icon and footer show without a load', () => onPage(OPTIO
   assert.equal(inPlace.logo, '/static/img/base_logo.svg?new=1');
   assert.equal(inPlace.icon, '/static/img/base_logo.svg?icon=1');
   assert.equal(inPlace.link, 'https://example.com/about');
+  assert.notEqual(inPlace.homeScreen, homeScreen);
   await page.reload({ waitUntil: 'networkidle' });
   assert.deepEqual(await brand(page), inPlace);
   assert.deepEqual(errors, []);

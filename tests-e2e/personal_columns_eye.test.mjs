@@ -16,7 +16,7 @@ import { chromium } from './server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8735;
+const PORT = 8735 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const page_html = (dir) => `<!doctype html><html dir="${dir}"><head><meta charset="utf-8"></head><body>

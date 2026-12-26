@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const STATIC = path.join(ROOT, 'dlux', 'static');
 const PY = path.join(ROOT, '.venv', 'bin', 'python');
-const PORT = 8743;
+const PORT = 8743 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const PANELS = JSON.parse(execFileSync(PY, ['-c', `

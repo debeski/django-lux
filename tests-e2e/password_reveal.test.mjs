@@ -19,7 +19,7 @@ import { chromium } from 'playwright';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8741;
+const PORT = 8741 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 // `#password` carries the login page's own margins — more below than above —

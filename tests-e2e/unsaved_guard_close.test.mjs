@@ -22,7 +22,7 @@ import { chromium } from './server.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
 const TEMPLATES = path.join(HERE, '..', 'dlux', 'templates', 'dlux');
-const PORT = 8734;
+const PORT = 8734 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const FORM = `<form method="post" class="dlux-form" action="/records/new/" data-dlux-unsaved-guard>

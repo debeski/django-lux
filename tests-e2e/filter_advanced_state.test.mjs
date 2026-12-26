@@ -24,7 +24,7 @@ import { chromium } from './server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8731;
+const PORT = 8731 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 const PANEL = 'advanced-search';
 

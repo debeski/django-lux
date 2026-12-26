@@ -157,6 +157,7 @@ def dlux_home_screen(context, own='', colour=''):
         'manifest': '' if 'rel="manifest"' in own else found.get('manifest'),
         'touch_icon': '' if 'apple-touch-icon' in own else found.get('touch_icon'),
         'colour': '' if 'name="theme-color"' in own else colour or found.get('colour'),
+        'DLUX_INPLACE': context.get('DLUX_INPLACE'),
     }
 
 

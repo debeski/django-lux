@@ -22,7 +22,7 @@ import { chromium } from './server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC = path.join(HERE, '..', 'dlux', 'static');
-const PORT = 8734;
+const PORT = 8734 + Number(process.env.E2E_PORT_SHIFT || 0);
 const BASE = `http://localhost:${PORT}`;
 
 const STICKY_FORM = '<form data-app-label="documents" data-model-name="outgoing"><input name="title"></form>';
