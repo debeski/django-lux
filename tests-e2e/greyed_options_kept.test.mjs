@@ -9,7 +9,7 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, loggedInPage, storedSettings, chromium, BASE } from './server.mjs';
+import { startServer, loggedInPage, storedSettings, chromium, BASE, shownAgain } from './server.mjs';
 import { CREDENTIALS } from './routes.mjs';
 
 const MODAL = '#universalDynamicModal';
@@ -58,6 +58,10 @@ async function openStep(page, step) {
 }
 
 async function save(page, what) {
+  await shownAgain(page, () => send(page, what));
+}
+
+async function send(page, what) {
   const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/sys/modals/'));
   await page.click(`${MODAL} .dlux-btn-submit`);
   const confirm = page.locator('[data-dlux-confirm-modal].show');
@@ -69,7 +73,7 @@ async function save(page, what) {
     await confirm.locator('[data-dlux-confirm-submit]').click();
   }
   const status = (await answer).status();
-  // A save reloads the page, and the new one has no modal at all for a moment.
+  // A page that loads again has no modal at all for a moment.
   await page.waitForFunction((modal) => document.querySelector(modal)?.classList.contains('show') === false, MODAL, { timeout: 30000 })
     .catch(async () => {
       const said = await page.$$eval(`${FORM} .invalid-feedback, ${FORM} .alert-danger`, (all) => all.map((e) => e.innerText.trim()).filter(Boolean));

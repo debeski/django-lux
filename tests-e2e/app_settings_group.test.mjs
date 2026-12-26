@@ -9,7 +9,7 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { startServer, loggedInPage, chromium, BASE, shownAgain } from './server.mjs';
 
 const TILE = '[data-dynamic-modal$="/app-settings-group/e2e.group/"]';
 const FORM = '.modal.show .dlux-app-settings-group-form';
@@ -58,10 +58,7 @@ describe('grouped project settings tile', { concurrency: 1 }, () => {
     try {
       await openGroup(page);
       await page.fill(`input[name="${BETA}"]`, '42');
-      await Promise.all([
-        page.waitForEvent('load', { timeout: 15000 }),
-        page.click('.modal.show button[type="submit"]'),
-      ]);
+      await shownAgain(page, () => page.click('.modal.show button[type="submit"]'));
       await openGroup(page);
       assert.equal(await page.inputValue(`input[name="${BETA}"]`), '42');
       assert.equal(await page.inputValue('input[name="app__e2e_alpha-limit"]'), '1', 'the other section kept its value');
