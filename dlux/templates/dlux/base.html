@@ -103,12 +103,11 @@
     <link rel="stylesheet" href="{% dlux_static 'dlux/search/css/main.css' %}">{% endif %}
     {% enddlux_join_styles %}
     <link rel="icon" href="{{ APP_CONFIG.favicon_url|default:'/static/img/base_logo.svg' }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="icon"{% endif %}>
-    <!-- <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192x192.png' %}">
-    <link rel="icon" type="image/png" sizes="512x512" href="{% static 'icons/icon-512x512.png' %}"> -->
     <meta name="csrf-token" content="{{ csrf_token }}">
     <!-- Driver.js moved to tutorial.html -->
     {% load dlux_tags %}
-    {% include_if_exists 'dlux/includes/custom_head.html' %}
+    {% dlux_capture dlux_project_head %}{% include_if_exists 'dlux/includes/custom_head.html' %}{% enddlux_capture %}{{ dlux_project_head }}
+    {% dlux_home_screen own=dlux_project_head colour=DLUX_ACTIVE_THEME.color %}
     {# Form-field CSS is loaded globally (once) so forms opened in the dynamic #}
     {# modal from any page — not just dlux/form_base.html pages — are styled. #}
     {% if not dlux_light_page %}{% include_once 'dlux/forms/assets_head.html' %}{% endif %}

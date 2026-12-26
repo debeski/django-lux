@@ -144,6 +144,9 @@ tags and helpers are in the [Reference](reference.md).
 - **Thin public shell:** `dlux/public_base.html` for citizen-facing pages under a
   strict content security policy, driven by the public page settings. See
   [Template Customization](template-customization.md#public-page-and-layout-behavior).
+- **Add to home screen:** a manifest, icons and a bar colour made from System Settings, so
+  a phone opens the site in a window of its own. See
+  [Template Customization](template-customization.md).
 - **Public header links:** a `nav` block in the public shell shows a project's links in a
   row while they fit and behind a menu button when they do not. See
   [Template Customization](template-customization.md#header-links).

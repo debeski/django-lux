@@ -1,14 +1,16 @@
 """Views for anonymous pages built on ``dlux/public_base.html``."""
 
 from django.contrib.auth.decorators import login_not_required
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.views.decorators.http import require_http_methods
 
+from .. import home_screen
 from ..fonts import font_stylesheet_css, get_font_by_slug
 from ..joined_styles import digest, is_signed, joined_css, split_tokens
 from ..page_styles import page_stylesheet_css, page_stylesheet_version
 from ..system.normalizers import normalize_allowed_fonts
 from ..utils import get_system_config
+from ..utils.localization import normalize_language_catalog
 
 
 @login_not_required
@@ -60,3 +62,32 @@ def page_stylesheet(request, version):
     """
     css = page_stylesheet_css()
     return _stylesheet(css, version == page_stylesheet_version(css))
+
+
+def _kept_for_good(response):
+    response['Cache-Control'] = 'public, max-age=31536000, immutable'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_not_required
+@require_http_methods(["GET", "HEAD"])
+def home_manifest(request, version, language):
+    """The web manifest (``dlux/home_screen.py``), for anyone, as the sign-in page links it too."""
+    config = get_system_config()
+    if version != home_screen.version(config) or language not in normalize_language_catalog(config.get('languages', {})):
+        raise Http404
+    return _kept_for_good(JsonResponse(
+        home_screen.manifest(config, language), content_type='application/manifest+json',
+        json_dumps_params={'ensure_ascii': False},
+    ))
+
+
+@login_not_required
+@require_http_methods(["GET", "HEAD"])
+def home_icon(request, version, name):
+    """One of the icons for a home screen. An older address is not drawn again."""
+    config = get_system_config()
+    if version != home_screen.version(config) or name not in home_screen.ICONS or not home_screen.is_drawn(config):
+        raise Http404
+    return _kept_for_good(HttpResponse(home_screen.icon(name, config), content_type='image/png'))

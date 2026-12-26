@@ -25,6 +25,7 @@ This file owns the release history for `django-lux`.
 - **One Element Drawn Again**: `DluxInplace.refresh('.my-card')` fetches the page and replaces only the elements of that selector. It resolves to `false`, with nothing changed, when that is not certain, and `dlux:page-part-loaded` names the new elements.
 - **Backups Page Stops Asking**: the lists of backups and restores are no longer asked for after the page was left in place, and a late answer starts nothing new.
 - **Profile Page Markup**: two closing tags too many ended the page before its windows. They sit in the `page_modals` block now.
+- **Add To Home Screen**: every page links a web manifest, a touch icon and a bar colour, so a phone puts the site on its home screen with its own name and icon and opens it in a window of its own. The name (in the page's language), the icon and the theme come from System Settings; `dlux/home_screen.py` draws square PNG icons from the icon or the logo, whichever is large enough. The browser's bar takes the colour of the titlebar and follows a change of theme. A manifest, touch icon or `theme-color` in a project's `custom_head.html` takes the place of ours. There is no service worker: the site still needs its connection.
 
 ## v1.20.1
 

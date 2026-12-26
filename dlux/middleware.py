@@ -127,16 +127,19 @@ class DluxMiddleware:
 
     @classmethod
     def _is_strings_script(cls, request):
-        """The strings script or the page stylesheet: the same file for everyone."""
+        """The strings script, the page stylesheet, the manifest and its icons: the same file for everyone."""
         for name, kwargs in (
             ('dlux_strings', {'lang': 'en', 'version': '0' * 16}),
             ('dlux_page_styles', {'version': '0' * 16}),
+            ('dlux_home_icon', {'version': '0' * 16, 'name': '180'}),
         ):
             try:
                 sample = reverse(name, kwargs=kwargs)
             except Exception:
                 continue
-            if request.path.startswith(cls._path_directory(sample)):
+            # Up to the folder the version is in, or is part of a file name of.
+            folder = sample[:sample.index('0' * 16)]
+            if request.path.startswith(folder[:folder.rindex('/') + 1]):
                 return True
         return False
 
