@@ -41,6 +41,20 @@ def _scrub_logged_settings_secrets(sender, using='default', verbosity=1, **kwarg
             f"  Masked the secrets in {changed} older System Settings log entries.\n")
 
 
+def _leave_removed_key_names(sender, using='default', verbosity=1, **kwargs):
+    """After `migrate`: lock the secrets that only a removed key name opens with the current key."""
+    from dlux import sealing
+
+    if using != 'default' or not sealing.removed_key_names():
+        return
+    moved = sealing.leave_removed_names()
+    if moved and verbosity:
+        import sys
+        (kwargs.get('stdout') or sys.stdout).write(
+            f"  Locked {len(moved)} stored secret(s) with the current key instead of "
+            f"{' or '.join(sealing.removed_key_names())}, which is no longer read.\n")
+
+
 def _record_mail_environment(sender, using='default', **kwargs):
     """After `migrate`: tie a mail test from an earlier release to the provider it ran against."""
     from django.db import DEFAULT_DB_ALIAS, DatabaseError, transaction
@@ -111,14 +125,14 @@ class DluxConfig(AppConfig):
         post_save.connect(settings_saved, sender='dlux.SystemSettings', dispatch_uid='dlux.ocr.settings_saved', weak=False)
         from django.db.models.signals import post_migrate
         post_migrate.connect(_scrub_logged_settings_secrets, sender=self, dispatch_uid='dlux.scrub_logged_settings_secrets')
+        post_migrate.connect(_leave_removed_key_names, sender=self, dispatch_uid='dlux.leave_removed_key_names')
         post_migrate.connect(_record_mail_environment, sender=self, dispatch_uid='dlux.record_mail_environment')
         post_migrate.connect(_forget_rolled_back_sessions, sender=self, dispatch_uid='dlux.forget_rolled_back_sessions')
-        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files, linked apps, removed key names.
+        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files, linked apps.
         import dlux.taskrunner.checks  # noqa: F401
         import dlux.security_checks  # noqa: F401
         import dlux.files.checks  # noqa: F401
         import dlux.client_api_checks  # noqa: F401
-        import dlux.sealing_checks  # noqa: F401
 
         # Auto-inject scope handling into ModelForm / FilterSet / Table
         from dlux.patches import apply_scoped_patches, apply_global_translation_patches

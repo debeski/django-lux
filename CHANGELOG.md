@@ -8,7 +8,7 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-- **Old Key Names Removed**: `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY`, deprecated since 1.19.0, are no longer read; `DLUX_KEY` replaces them. While one is set and two-factor secrets or the mail password still need it, `migrate` stops with `dlux.E501`, so an update rolls back instead of locking people out: run `./start.sh run -m web dlux_key relock` on 1.19 or 1.20, then update again. Deployments that never set one of them, and secrets still locked with `SECRET_KEY`, are not affected.
+- **Old Key Names Removed**: `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY`, deprecated since 1.19.0, no longer lock or open anything; `DLUX_KEY` replaces them. A deployment that still sets one loses nothing: the first `migrate` opens the two-factor secrets and the mail password that need it and locks them with the current key, which 1.20 opens too after a rollback. Remove the name only after that update; the doctor says when nothing reads it.
 - **Empty `updater` Extra Removed**: `django-lux[updater]` installed nothing. pip warns about the name and installs the rest.
 
 ## v1.20.1
