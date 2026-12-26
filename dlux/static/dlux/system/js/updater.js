@@ -541,7 +541,7 @@
         function renderDeployProgress(doc, logText) {
             if (!modal) return;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
-            const pct = DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100;
+            const pct = st ? (DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100) : 4;
             setProgressTitle(st === 'failed' ? 'failed' : 'running');
             if (progressBar) {
                 progressBar.style.width = `${pct}%`;
@@ -574,6 +574,13 @@
                 if (logResponse.ok) logText = (await logResponse.text()).trim();
             } catch (_error) { /* no console yet */ }
 
+            // The file keeps the end of the last update until this one writes to it: its
+            // 'ready' or 'failed' counts only after progress was seen, or after a while.
+            const settled = imgSawProgress || Date.now() - imgStarted > 20000;
+            if (doc && doc.status === 'failed' && !settled) {
+                doc = null;
+                logText = '';
+            }
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             if (DEPLOY_INPROG[st]) imgSawProgress = true;
             renderDeployProgress(doc, logText);
@@ -582,9 +589,7 @@
                 setModalLocked(false);
                 return; // stop polling; operator dismisses
             }
-            // Honor 'ready' only after real progress this session (ignore a stale
-            // 'ready' from a previous update) or after a safety timeout.
-            if (st === 'ready' && (imgSawProgress || Date.now() - imgStarted > 20000)) {
+            if (st === 'ready' && settled) {
                 await awaitImageCompletion();
                 return;
             }

@@ -74,6 +74,7 @@ let server;
 let browser;
 let page;
 let loads = {};
+let earlier = null;
 
 before(async () => {
   server = http.createServer((req, res) => {
@@ -82,8 +83,10 @@ before(async () => {
     if (url === '/updater') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); return; }
     if (url === '/_update/status.json') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
+      // The file as the last update left it, until this one writes to it.
+      if (earlier && loads[url] <= 2) { res.end(JSON.stringify(earlier)); return; }
       // The modal is opened on a real update: a progress phase, then `ready`.
-      const status = loads[url] <= 2 ? 'pulling' : 'ready';
+      const status = loads[url] <= 4 ? 'pulling' : 'ready';
       res.end(JSON.stringify({ status, updated_at: '2026-10-06T10:00:00Z' }));
       return;
     }
@@ -179,6 +182,23 @@ describe('the update modal at the end of an image update', () => {
     assert.equal(loads['/updater'], 2, 'closing after success reloads the page onto the new image');
     assert.deepEqual(errors, []);
     await page.close();
+  });
+
+  test('the reason of an earlier update is not shown for this one', async () => {
+    earlier = { status: 'failed', error: 'Reason of the first try.', updated_at: '2026-10-05T10:00:00Z' };
+    const errors = await openUpdater('completed');
+    const seen = [];
+    for (let look = 0; look < 40; look += 1) {
+      seen.push(await page.locator('[data-dlux-update-progress-status]').textContent());
+      assert.doesNotMatch(await page.locator('[data-dlux-update-progress-bar]').getAttribute('class'), /bg-danger/);
+      await page.waitForTimeout(100);
+    }
+    assert.deepEqual(seen.filter((text) => text.includes('first try')), []);
+    assert.equal(await dismiss().isDisabled(), true, 'the modal stays locked');
+    await page.waitForFunction(() => document.querySelector('[data-dlux-update-dismiss]').textContent === 'Finish', null, { timeout: 25000 });
+    assert.deepEqual(errors, []);
+    await page.close();
+    earlier = null;
   });
 
   test('a failed update unlocks the modal without offering Finish or reloading', async () => {
