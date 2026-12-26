@@ -77,9 +77,9 @@ class UserActivityLogView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, 
     def get_table(self, **kwargs):
         table = super().get_table(**kwargs)
         if not is_scope_enabled():
-            table.exclude = ('scope',)
+            table.exclude = (*table.exclude, 'scope')
         elif get_user_scope(self.request.user):
-            table.exclude = ('scope',)
+            table.exclude = (*table.exclude, 'scope')
         return table
 
     def get_table_kwargs(self):
