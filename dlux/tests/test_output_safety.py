@@ -160,6 +160,45 @@ class SpreadsheetFormulaTests(TestCase):
         self.assertFalse(_sheets_have_formulas(content))
         self.assertEqual(_text_cells(content, FORMULA), ['s'])
 
+    def test_table_export_names_files_and_leaves_an_empty_file_field_empty(self):
+        """An empty file field has no address: asking for it ended the whole export."""
+        from openpyxl import load_workbook
+
+        from dlux.fetcher import fetch_excel
+
+        Profile = apps.get_model('dlux', 'Profile')
+        pictures = {'without-picture': '', 'with-picture': 'profile_pictures/a.png'}
+        for username, picture in pictures.items():
+            user = User.objects.create_user(username, f'{username}@example.org', 'pw-for-tests-only')
+            Profile.objects.filter(user=user).update(profile_picture=picture)
+        request = RequestFactory().get('/')
+        request.user = self.actor
+        profiles = Profile.objects.filter(user__username__in=pictures).order_by('user__username')
+        content = fetch_excel(request, profiles).content
+
+        header, *rows = load_workbook(io.BytesIO(content)).active.iter_rows(values_only=True)
+        names = [field.name for field in Profile._meta.fields]
+        written = [row[names.index('profile_picture')] for row in rows]
+        self.assertEqual(written, ['profile_pictures/a.png', None])
+
+    def test_table_export_writes_the_title_of_a_linked_stored_file(self):
+        """A stored file has an address but no ``name``, which ended the export too."""
+        from openpyxl import load_workbook
+
+        from dlux.fetcher import fetch_excel
+
+        asset = apps.get_model('dlux', 'ManagedAsset').objects.create(
+            title='Front page', slug='front-page', kind='installer', file='managed/front-page.bin',
+        )
+        Release = apps.get_model('dlux', 'ScanLinkRelease')
+        Release.objects.create(version='1.0.0', asset=asset)
+        request = RequestFactory().get('/')
+        request.user = self.actor
+        content = fetch_excel(request, Release.objects.all()).content
+
+        header, row = load_workbook(io.BytesIO(content)).active.iter_rows(values_only=True)
+        self.assertEqual(row[[field.name for field in Release._meta.fields].index('asset')], 'Front page')
+
     def test_report_entries_export_writes_record_values_as_text(self):
         from dlux.reports import build_model_entries_xlsx, build_reports_overview
 

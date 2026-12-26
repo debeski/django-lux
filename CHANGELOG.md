@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Excel Export With An Empty File Field**: `fetch_excel()` ended with an error page when a record had an empty file or picture field, or linked to a stored file (`ManagedAsset`). An empty field is an empty cell, a file is its stored name, and a linked stored file is its title, as for every linked record.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.
