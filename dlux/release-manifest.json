@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.20.1b1",
+  "version": "1.20.1",
   "display": {
     "summary": "The Google and Apple sign-in fields open only once their own switch is on. The captcha switch says that it is DjangoLux's own. The disk space a restore needs is counted more exactly before it changes anything.",
     "highlights": [
@@ -8,7 +8,7 @@
       "Access & Security: “Browser check on public forms” is now “DjangoLux captcha on public forms”. Its help text says when people meet it.",
       "Backup & Restore: the space the files of a restore need is counted more exactly, so a disk that is too small stops it before anything changes."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.1b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.1"
   },
   "requires": {
     "updater_schema": ">=1",
