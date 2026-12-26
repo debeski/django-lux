@@ -1783,6 +1783,7 @@ STRINGS = {
     'dlux_ops_apply_note': 'Applies exactly the changes above. Composer validates the result and keeps a backup under .xclude/.',
     'dlux_ops_no_repairs': 'Nothing to repair.',
     'dlux_ops_applied': 'Repairs applied.',
+    'dlux_ops_applied_remaining': 'Repairs applied. Still open: {fail} problem(s), {warn} warning(s)',
     'dlux_ops_agent_update': 'Update the Composer agent',
     'dlux_ops_op_services': 'List services',
     'dlux_ops_op_restart': 'Restart service',
