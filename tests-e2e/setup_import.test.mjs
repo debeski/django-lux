@@ -20,8 +20,8 @@ const FILE = '[data-settings-import-file]';
 const CARD = '[data-settings-import-loaded]';
 const FINISH = `${CARD} [data-settings-import-finish]`;
 
-// What a file never carries, or what follows from the password typed here.
-const NOT_IN_A_FILE = /^(id|is_configured|email_config\.(encrypted_password|password_configured|verified.*|last_.*)|.*_asset_id)$/;
+// What a file never carries (its secrets, for one), or what follows from the password typed here.
+const NOT_IN_A_FILE = /^(id|is_configured|email_config\.(encrypted_password|password_configured|verified.*|last_.*)|extra_config\.signin\.(google|apple)\.encrypted_\w+|.*_asset_id)$/;
 
 let server, browser, exported, source;
 
@@ -262,6 +262,9 @@ describe('a settings file in the first setup', { concurrency: 1 }, () => {
   });
 
   test('every setting of the exported system is saved', async () => {
+    const secrets = Object.values(source).filter((value) => String(value).startsWith('"gAAAA'));
+    assert.ok(secrets.length >= 3, 'the exported system has secrets on record');
+    assert.deepEqual(secrets.filter((secret) => exported.includes(JSON.parse(secret))), [], 'a secret in the file');
     const { ctx, page, errors } = await loggedInPage(browser);
     await openWizard(page);
     await chooseAndWait(page, exported);

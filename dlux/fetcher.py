@@ -342,11 +342,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
             # Simple attribute access
             val = getattr(obj, name, "")
             
-            # Handle FileField (use url or name)
-            if hasattr(val, 'url'):
-                val = val.name # or val.url if you prefer full path
-            
-            # Convert Model Instances / Enums / Dates to string
+            # Files (their stored name), linked records, enums and dates as text
             if val is not None:
                 row.append(str(val))
             else:

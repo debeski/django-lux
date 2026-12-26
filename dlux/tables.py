@@ -217,6 +217,7 @@ class UserActivityLogTable(DluxTable):
         verbose_name="Timestamp",
         accessor='created_at'
     )
+    created_by = tables.Column(order_by='created_by__username')
     full_name = tables.Column(
         verbose_name="Full Name",
         accessor='created_by.profile.full_name',
@@ -248,6 +249,13 @@ class UserActivityLogTable(DluxTable):
             ]),
         }
         dlux_actions = False
+
+    def __init__(self, *args, **kwargs):
+        left_out = kwargs.get('exclude') or self._meta.exclude or ()
+        super().__init__(*args, **kwargs)
+        # Who did something is what a log is about, not an audit column of its rows.
+        if 'created_by' not in left_out:
+            self.exclude = tuple(name for name in self.exclude if name != 'created_by')
 
     def render_action(self, value, record):
         s = current_strings()

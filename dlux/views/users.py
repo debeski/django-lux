@@ -393,9 +393,9 @@ class UserListView(RibbonMixin, LoginRequiredMixin, UserPassesTestMixin, FilterV
         # Hide scope column when scopes are off, or when user is already scoped
         actor_scope = get_user_scope(self.request.user)
         if not is_scope_enabled():
-            table.exclude = ('scope',)
+            table.exclude = (*table.exclude, 'scope')
         elif actor_scope and not self.request.user.is_superuser:
-            table.exclude = ('scope',)
+            table.exclude = (*table.exclude, 'scope')
         return table
 
     def get_context_data(self, **kwargs):
