@@ -109,6 +109,7 @@ TEST_LABELS = [
     'dlux.tests.test_fixture_migrations',
     'dlux.tests.test_groups',
     'dlux.tests.test_import_graph',
+    'dlux.tests.test_ci_passed',
     'dlux.tests.test_inspector_shell',
     'dlux.tests.test_logging_search_ui',
     'dlux.tests.test_lookup',

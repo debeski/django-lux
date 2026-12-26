@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.3b2
+
+For servers on 1.20.3b1 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. The code that serves a site is that of 1.20.3b1, but for the first point.
+
+- **Settings Form Works Out The Configuration Once**: outside a request, `SystemSettingsForm` merged the whole site configuration about 120 times while it was built; it keeps one for the time, as a request does (`dlux.middleware.worked_out_once()`). It also finds the fields of each step without parsing the rest of the markup, so the settings windows open a little sooner.
+- **A Release Does Not Repeat Its Pull Request's Tests**: the release workflow skips them when CI passed on exactly the tagged code within the last two days (`scripts/ci_passed.py`), and runs them in every other case.
+
 ## v1.20.3b1
 
 For servers on 1.20. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.2 does.

@@ -1,15 +1,16 @@
 {
   "schema_version": 2,
-  "version": "1.20.3b1",
+  "version": "1.20.3b2",
   "display": {
     "summary": "A project can keep single fields of a record, such as a cost price, for the people who may see them; everybody else no longer gets the value anywhere. Lists, sections, exports and groups follow more closely what each person may see and hand out.",
     "highlights": [
       "A project can name fields that need a permission of their own. Windows, lists, searches, exports, files and the activity log leave them out for others.",
       "Sections and the Excel export of report entries show only the records the person may view.",
       "A record that cannot be deleted names the linked records only to people who may view them.",
-      "Groups: staff are offered only the groups they may hand out. Superusers see all of them, as before."
+      "Groups: staff are offered only the groups they may hand out. Superusers see all of them, as before.",
+      "System Settings windows open a little sooner."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.3b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.3b2"
   },
   "requires": {
     "updater_schema": ">=1",

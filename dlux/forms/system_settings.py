@@ -127,6 +127,7 @@ from ..system.constants import (
     TITLEBAR_USER_HUB_STYLE_DROPDOWN,
     TITLEBAR_USER_HUB_STYLE_VALUES,
 )
+from ..middleware import worked_out_once
 from ..translations import build_translation_matrix_groups, discover_translation_languages, get_strings, get_current_language_code
 from ..themes import get_theme_choices, get_theme_options, is_valid_theme, normalize_allowed_themes
 from ..utils import (
@@ -1108,6 +1109,7 @@ class SystemSettingsForm(
 
 
 
+    @worked_out_once()
     def __init__(self, *args, request=None, user=None, mode='modal', setup_extra_step=None, step=None,
                  imported=None, **kwargs):
         self._building_settings_form = True
