@@ -24,8 +24,7 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 from typing import Any, List, Optional
 
-from ..access import hides_lookup
-from ..utils.authorization import hidden_fields
+from ..utils.authorization import hides_path
 
 #: A tab's query value identifies it. For a field source that is the field's own
 #: value, so `?kind=employee` keeps working; for a flag it is the field name.
@@ -179,7 +178,7 @@ def _resolve_field(model, path):
     return None
 
 
-def _relation_label(obj, source):
+def _relation_label(obj, source, user=None):
     """A related row's tab label: `label_attr` if the source names one.
 
     `__str__` is written for a global context and often qualifies itself — a zone
@@ -188,7 +187,7 @@ def _relation_label(obj, source):
     the strip ask for the short form its parent already qualifies.
     """
     attr = source.get('label_attr')
-    if attr:
+    if attr and not hides_path(user, type(obj), attr):
         value = getattr(obj, attr, None)
         if callable(value):
             value = value()
@@ -291,7 +290,7 @@ def _field_tabs(model, source, strings, request=None):
                 continue
             tabs.append(RibbonTab(
                 key=str(obj.pk),
-                label=_relation_label(obj, source),
+                label=_relation_label(obj, source, getattr(request, 'user', None)),
                 icon=_icon_for(obj.pk, source),
                 lookup=_with_scope({name: obj.pk}, source),
             ))
@@ -343,7 +342,7 @@ def _source_hidden(model, source, request):
     """
     if model is None or not source.get('field'):
         return False
-    return hides_lookup(hidden_fields(getattr(request, 'user', None), model), source['field'])
+    return hides_path(getattr(request, 'user', None), model, source['field'])
 
 
 def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=None,

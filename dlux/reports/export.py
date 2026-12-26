@@ -7,7 +7,7 @@ from decimal import Decimal
 from io import BytesIO
 from django.db import models
 from django.utils import timezone
-from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
+from ..utils.authorization import hidden_fields, visible_value
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
 from ..utils.spreadsheets import append_text_safe_row
@@ -201,9 +201,10 @@ def build_model_entries_xlsx(actor, overview, progress_callback=None):
         for record in _iter_queryset_by_pk(qs, chunk_size=200):
             if exported >= row_limit:
                 break
-            if is_log_model(model):
-                record.details = visible_log_details(actor, record.model_key, record.details)
-            row = [_xlsx_cell_value(_export_field_value(record, field)) for field in fields]
+            row = [
+                _xlsx_cell_value(visible_value(actor, record, field.name, _export_field_value(record, field)))
+                for field in fields
+            ]
             append_text_safe_row(ws, row)
             exported += 1
             for column, value in enumerate(row):

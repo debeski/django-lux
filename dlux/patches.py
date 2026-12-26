@@ -583,6 +583,39 @@ def _patch_filterset_init():
 # 3. Table patch
 # ──────────────────────────────────────────────────────────
 
+def _without_hidden_columns(table_cls, model, request, args, kwargs):
+    """Leave the columns out of ``kwargs`` that show a hidden field, and the ways to sort by one. Returns ``args``."""
+    from dlux.middleware import get_current_user
+    from dlux.utils.authorization import hides_path, tells_of_others, without_hidden_order
+
+    rows = args[0] if args else kwargs.get('data')
+    if not hasattr(model, '_meta'):
+        listed = getattr(rows, 'data', rows)
+        model = getattr(rows, 'model', None) or (type(listed[0]) if isinstance(listed, (list, tuple)) and listed else None)
+    if not hasattr(model, '_meta'):
+        return args
+    user = getattr(request, 'user', None) or get_current_user()
+    columns = [*getattr(table_cls, 'base_columns', {}).items(), *(kwargs.get('extra_columns') or ())]
+    hidden = {name for name, column in columns if hides_path(user, model, getattr(column, 'accessor', None) or name)}
+    if hidden:
+        kwargs['exclude'] = (*(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()), *hidden)
+    # A column that stays may still sort by a hidden field.
+    extra = dict(kwargs.get('extra_columns') or ())
+    for name, column in columns:
+        if name not in hidden and (tells_of_others(model, name) or any(
+                hides_path(user, model, path) for path in getattr(column, 'order_by', None) or ())):
+            extra[name] = copy.deepcopy(column)
+            extra[name].orderable = False
+    if extra:
+        kwargs['extra_columns'] = list(extra.items())
+    shown = without_hidden_order(user, rows)
+    if shown is not rows:
+        if args:
+            return (shown, *args[1:])
+        kwargs['data'] = shown
+    return args
+
+
 def _patch_table_init():
     """Patch Table.__init__ to auto-manage scope column and Dlux rendering."""
     try:
@@ -695,30 +728,12 @@ def _patch_table_init():
         except Exception:
             pass
 
-        # Fields the model hides from this viewer (`dlux_field_permissions`), whatever the
-        # column is called: a column shows a field through its accessor. A table that
-        # names no model has the one of its rows.
-        rows = args[0] if args else kwargs.get('data')
-        shown_model = model if hasattr(model, '_meta') else getattr(rows, 'model', None)
-        if hasattr(shown_model, '_meta'):
-            from dlux.access import hides_lookup
-            from dlux.utils.authorization import hidden_fields
-            from dlux.middleware import get_current_user
-            hidden = hidden_fields(getattr(request, 'user', None) or get_current_user(), shown_model)
-            if hidden:
-                columns = [*getattr(table_cls, 'base_columns', {}).items(), *(kwargs.get('extra_columns') or ())]
-                kwargs['exclude'] = (
-                    *(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()),
-                    *(name for name, column in columns if hides_lookup(hidden, getattr(column, 'accessor', None) or name)),
-                )
-                # A column that stays may still sort by a hidden field.
-                extra = dict(kwargs.get('extra_columns') or ())
-                for name, column in columns:
-                    if any(hides_lookup(hidden, str(path).lstrip('-')) for path in getattr(column, 'order_by', None) or ()):
-                        extra[name] = copy.deepcopy(column)
-                        extra[name].orderable = False
-                if extra:
-                    kwargs['extra_columns'] = list(extra.items())
+        # Fields hidden from this viewer (`dlux_field_permissions`), whatever the column is
+        # called: a column shows a field through its accessor, also one of a related record.
+        # A table that names no model has the one of its rows.
+        from dlux.access import declaring_models
+        if declaring_models():
+            args = _without_hidden_columns(table_cls, model, request, args, kwargs)
 
         # Dedicated row-actions column (three-dot trigger). Appended last so it
         # sits at the end of the table. Mode-driven: 'column' or 'both'. Must be

@@ -34,6 +34,7 @@ from ..system.constants import (
     DEFAULT_TABLE_DENSITY,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
+    REMOVED_FILE_PREFIX,
     NAVBAR_MODE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_VALUES,
@@ -352,17 +353,36 @@ def restrict_scoped_rows(user, queryset):
 
 
 # Access - Function gives the rows of a model that somebody may read, for every generic read surface.
+def _without_hidden_files(user, model, queryset):
+    """The history and the read text of files, without the files of fields hidden from the user."""
+    from ..access import declaring_models
+
+    if model._meta.label not in {'dlux.FileVersion', 'dlux.FileText'}:
+        return queryset
+    from .authorization import hidden_fields
+
+    for owner in declaring_models():
+        hidden = hidden_fields(user, owner)
+        if hidden:
+            queryset = queryset.exclude(
+                content_type__app_label=owner._meta.app_label, content_type__model=owner._meta.model_name,
+                field_name__in={*hidden, *(f'{REMOVED_FILE_PREFIX}{name}'[:64] for name in hidden)})
+    return queryset
+
+
 def visible_rows(user, model, queryset=None):
     """The rows of `model` the user may read: user and log rows, scope, then the
     project's row filters (`dlux.access.register_modal_queryset_filter`)."""
     from ..access import apply_modal_queryset_filters
+    from .authorization import without_hidden_order
 
     if queryset is None:
         queryset = model._default_manager.all()
     queryset = restrict_user_rows(user, model, queryset)
     queryset = restrict_log_rows(user, model, queryset)
     queryset = restrict_scoped_rows(user, queryset)
-    return apply_modal_queryset_filters(queryset, user)
+    queryset = _without_hidden_files(user, model, queryset)
+    return without_hidden_order(user, apply_modal_queryset_filters(queryset, user))
 
 
 # Group Presets - Function reconciles a single preset's membership (group-centric).

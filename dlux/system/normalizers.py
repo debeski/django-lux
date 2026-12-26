@@ -1733,6 +1733,14 @@ def _normalize_ribbon_source_lookup(value):
     return cleaned
 
 
+def normalize_ribbon_preview(strip):
+    """The param and sources of a strip that is not saved yet, as saving would keep them, or None."""
+    from .constants import RIBBON_TAB_SOURCE_TYPES
+
+    sources = (_normalize_extra_ribbon_strip({'sources': strip.get('sources')}, RIBBON_TAB_SOURCE_TYPES) or {}).get('sources')
+    return {'param': str(strip.get('param') or 'tab'), 'sources': sources} if sources else None
+
+
 def _normalize_extra_ribbon_strip(strip, RIBBON_TAB_SOURCE_TYPES):
     """One Settings-created strip: sources plus its own presentation overlay."""
     sources = []

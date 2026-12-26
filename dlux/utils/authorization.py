@@ -304,6 +304,61 @@ def hidden_fields(user, model):
     )
 
 
+def _next_model(model, step):
+    """The model a path from ``model`` is at after ``step``, or None. A step inside a set of records stays there."""
+    if step in {'all', 'first', 'last'} or step.isdigit():
+        return model
+    try:
+        return model._meta.get_field(step).related_model
+    except FieldDoesNotExist:
+        return next((relation.related_model for relation in model._meta.related_objects
+                     if relation.get_accessor_name() == step), None)
+
+
+def _step_hidden(user, model, step):
+    names = {step, step.removeprefix('t_'), step.removesuffix('_id'), step.removeprefix('get_').removesuffix('_display')}
+    if names & hidden_fields(user, model):
+        return True
+    # From the other end a relation is named after its accessor.
+    return any(
+        step in {relation.name, relation.get_accessor_name()} and relation.field.name in hidden_fields(user, relation.related_model)
+        for relation in model._meta.related_objects)
+
+
+def hides_path(user, model, path):
+    """Does ``path``, a table accessor or a lookup that starts at ``model``, pass a field hidden from ``user``?"""
+    if not declaring_models():
+        return False
+    for step in str(path or '').lstrip('-').replace('.', '__').split('__'):
+        if not hasattr(model, '_meta'):
+            return False
+        if _step_hidden(user, model, step):
+            return True
+        model = _next_model(model, step)
+    return False
+
+
+def default_order_names(model):
+    """The field names a model's own ordering goes by."""
+    names = []
+    for item in model._meta.ordering or ():
+        expression = getattr(item, 'expression', item)
+        name = expression if isinstance(expression, str) else getattr(expression, 'name', None)
+        if isinstance(name, str):
+            names.append(name.lstrip('-'))
+    return names
+
+
+def without_hidden_order(user, rows):
+    """``rows``, newest first when their model would order them by a field hidden from ``user``."""
+    query, model = getattr(rows, 'query', None), getattr(rows, 'model', None)
+    if (query is None or model is None or not declaring_models() or query.order_by or query.extra_order_by
+            or not query.default_ordering or query.is_sliced or query.combinator):
+        return rows
+    hidden = any(hides_path(user, model, name) for name in default_order_names(model))
+    return rows.order_by('-pk') if hidden else rows
+
+
 def _hidden_in_log(user, model_key):
     if not declaring_models():
         return frozenset()
@@ -324,3 +379,23 @@ def visible_log_details(user, model_key, details):
         return details
     hidden = _hidden_in_log(user, model_key)
     return {name: value for name, value in details.items() if name not in hidden} if hidden else details
+
+
+def tells_of_others(model, name):
+    """Is ``name`` the field in which ``model``, the activity log or the notices, keeps the values of another record?"""
+    if name == 'details':
+        return is_log_model(model)
+    return name == 'metadata' and issubclass(model, apps.get_model('dlux', 'DluxNotification'))
+
+
+def visible_value(user, record, name, value):
+    """``value`` of the field ``name`` of ``record`` as ``user`` may see it: a log entry or a
+    notice comes without the values of hidden fields. For a field that is itself visible."""
+    if not isinstance(value, dict) or not tells_of_others(type(record), name):
+        return value
+    if name == 'details':
+        return visible_log_details(user, record.model_key, value)
+    if not value.get('details'):
+        return value
+    key = record.source_model_key or value.get('model_key')
+    return {**value, 'details': visible_log_details(user, key, value['details'])}

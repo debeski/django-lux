@@ -62,9 +62,14 @@ from .image_fields import check_image_fields
 
 
 def _remove_crispy_layout_field(layout_object, field_name):
-    """Remove a field and empty wrappers from a crispy layout tree."""
+    """Remove a field, and the wrappers that held nothing else, from a crispy layout tree.
+
+    Returns whether ``layout_object`` itself stays.
+    """
+    if getattr(layout_object, "errors_of", "") == field_name:
+        return False  # The finished markup of this field.
     fields = getattr(layout_object, "fields", None)
-    if not isinstance(fields, list):
+    if not isinstance(fields, list) or not fields:
         return True
 
     retained = []
@@ -88,18 +93,77 @@ def leave_out_fields(form, names):
     names = set(names) & set(form.fields)
     if not names:
         return form
-    layout = getattr(getattr(form, 'helper', None), 'layout', None)
-    if layout is not None:
-        form.helper = copy(form.helper)
-        form.helper.layout = deepcopy(layout)
+    helper = getattr(form, 'helper', None)
+    layout = deepcopy(getattr(helper, 'layout', None))
     for name in names:
         del form.fields[name]
         if layout is not None:
-            _remove_crispy_layout_field(form.helper.layout, name)
+            _remove_crispy_layout_field(layout, name)
+    if layout is not None:
+        helper = copy(helper)
+        helper.layout = layout
+        try:
+            form.helper = helper
+        except AttributeError:
+            # A property builds it again each time it is read.
+            form.__class__ = type(type(form))(type(form).__name__, (type(form),), {
+                '__module__': type(form).__module__, 'helper': helper})
     if getattr(form, 'dlux_footer_bound_fields', None):
         form.dlux_footer_bound_fields = [
             field for field in form.dlux_footer_bound_fields if getattr(field, 'name', '') not in names]
     return form
+
+
+class HiddenFieldRules:
+    """For a model form that leaves out the fields hidden from its user (``hide_fields()``).
+
+    Django skips a rule of the model that names a field the form lacks, and the database
+    would then refuse the save with an error page. It counts, and what is wrong with a
+    hidden field is said about the form as a whole.
+    """
+    _dlux_hidden = frozenset()
+    _dlux_checked_too = frozenset()
+
+    def hide_fields(self, names):
+        self._dlux_hidden = frozenset(names)
+        leave_out_fields(self, names)
+
+    def validate_unique(self):
+        self._check_with_hidden(super().validate_unique)
+
+    def validate_constraints(self):
+        self._check_with_hidden(super().validate_constraints)
+
+    def _check_with_hidden(self, check):
+        self._dlux_checked_too = self._dlux_hidden
+        try:
+            check()
+        finally:
+            self._dlux_checked_too = frozenset()
+
+    def _get_validation_exclusions(self):
+        return super()._get_validation_exclusions() - self._dlux_checked_too
+
+    def add_error(self, field, error):
+        if field in self._dlux_hidden:
+            field = None
+        elif field is None and self._dlux_hidden:
+            error = error if isinstance(error, ValidationError) else ValidationError(error)
+            if hasattr(error, 'error_dict'):
+                shown = {name: found for name, found in error.error_dict.items() if name not in self._dlux_hidden}
+                about_hidden = [
+                    one for name, found in error.error_dict.items() if name in self._dlux_hidden for one in found]
+                if about_hidden:
+                    shown[NON_FIELD_ERRORS] = [*shown.get(NON_FIELD_ERRORS, ()), *about_hidden]
+                    error = ValidationError(shown)
+        super().add_error(field, error)
+
+
+def with_hidden_field_rules(form_class):
+    """``form_class`` with ``HiddenFieldRules``, unless it has them."""
+    if issubclass(form_class, HiddenFieldRules):
+        return form_class
+    return type(form_class)(form_class.__name__, (HiddenFieldRules, form_class), {'__module__': form_class.__module__})
 
 
 # Model Discovery - Helper casefolds names for fuzzy model lookup.
@@ -426,7 +490,7 @@ def resolve_form_class_for_model(model):
             form_class = modelform_factory(model, fields='__all__', widgets=widgets)
 
     # Model Forms - Class injects request-aware scope defaults and compact textarea rows into generated forms.
-    class DluxDynamicModelForm(form_class):
+    class DluxDynamicModelForm(with_hidden_field_rules(form_class)):
         # Model Forms - Method removes unmanaged request kwargs before Django form init and ensures 2-row textareas.
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -440,36 +504,10 @@ def resolve_form_class_for_model(model):
 
             # Nobody signed in means a script or a task, which may set every field.
             user = get_current_user()
-            self._dlux_hidden = hidden_fields(user, model) if user is not None else frozenset()
             scope = {'scope'} if has_scope_field and not is_scope_enabled() else set()
-            leave_out_fields(self, self._dlux_hidden | scope)
-
-        # Django skips a uniqueness rule that names a field the form lacks, and the
-        # database would then refuse the save with an error page.
-        def validate_unique(self):
-            self._check_with_hidden(super().validate_unique)
-
-        def validate_constraints(self):
-            self._check_with_hidden(super().validate_constraints)
-
-        def _check_with_hidden(self, check):
-            self._dlux_checked_too = self._dlux_hidden
-            try:
-                check()
-            finally:
-                self._dlux_checked_too = frozenset()
-
-        def _get_validation_exclusions(self):
-            return super()._get_validation_exclusions() - getattr(self, '_dlux_checked_too', frozenset())
-
-        def _update_errors(self, errors):
-            if self._dlux_hidden and hasattr(errors, 'error_dict'):
-                mine = {name: found for name, found in errors.error_dict.items() if name not in self._dlux_hidden}
-                hidden = [error for name, found in errors.error_dict.items() if name in self._dlux_hidden for error in found]
-                if hidden:
-                    mine.setdefault(NON_FIELD_ERRORS, []).extend(hidden)
-                    errors = ValidationError(mine)
-            super()._update_errors(errors)
+            leave_out_fields(self, scope)
+            if user is not None:
+                self.hide_fields(hidden_fields(user, model))
     form_class = DluxDynamicModelForm
 
     return form_class

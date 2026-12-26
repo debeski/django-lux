@@ -2064,6 +2064,19 @@ class BuilderTabPreviewTests(TestCase):
                               user=self.plain)
         self.assertEqual(response.status_code, 403)
 
+    def test_it_draws_what_a_saved_strip_would_keep(self):
+        """Keys meant for a strip written in Python name an attribute; nobody posts one."""
+        source = {'type': 'field', 'field': 'created_by', 'label_attr': 'password', 'queryset': 'x'}
+        from dlux.models import ActivityLog
+
+        ActivityLog.objects.create(created_by=self.plain, action='X')
+        users = get_user_model().objects.count()
+        for attr in ('password', 'email', 'delete'):
+            tabs = self._post({'model': 'dlux.ActivityLog', 'param': 'p', 'sources': [{**source, 'label_attr': attr}]})
+            self.assertEqual(tabs.status_code, 200)
+            self.assertEqual({tab['label'] for tab in tabs.json()['tabs']}, {str(self.admin), str(self.plain)})
+        self.assertEqual(get_user_model().objects.count(), users)
+
     def test_a_broken_strip_is_a_400_not_a_500(self):
         """The operator is mid-edit; a half-built strip is normal here."""
         response = self._post({

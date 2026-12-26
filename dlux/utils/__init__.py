@@ -197,6 +197,7 @@ from ..framework_tables import is_framework_table
 from .authorization import (
     audit_fields_visible,
     hidden_fields,
+    hides_path,
     visible_log_details,
     soft_deleted_visible,
     user_can_view_audit_fields,
@@ -400,6 +401,7 @@ __all__ = [
     "get_visible_group_presets",
     "has_related_records",
     "hidden_fields",
+    "hides_path",
     "has_section_models",
     "has_submit_button",
     "is_central_staff",

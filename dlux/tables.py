@@ -8,7 +8,7 @@ from django.utils.html import format_html
 from django.utils.functional import lazy
 from django.utils.safestring import mark_safe
 
-from .utils.authorization import is_log_model, visible_log_details
+from .utils.authorization import tells_of_others, visible_value
 from .middleware import get_current_user
 from .row_actions import build_default_actions
 from .system.constants import DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS
@@ -35,6 +35,10 @@ def _translated_renderer(field):
         return getattr(record, f"t_{field}")
 
     return render
+
+
+def _visible_renderer(name):
+    return lambda record: visible_value(get_current_user(), record, name, getattr(record, name))
 
 
 class DluxTable(tables.Table):
@@ -92,12 +96,13 @@ class DluxTable(tables.Table):
             setattr(self, f"render_{field}", _translated_renderer(field))
 
     def _install_log_renderer(self):
-        """A log's changed values, in a table that shows them, without what its reader may not see."""
+        """The changed values in a log or a notice, in a table that shows them, without what its reader may not see."""
         model = getattr(self._meta, "model", None)
-        if "details" not in self.base_columns or hasattr(type(self), "render_details"):
+        if not isinstance(model, type):
             return
-        if isinstance(model, type) and is_log_model(model):
-            self.render_details = lambda record: visible_log_details(get_current_user(), record.model_key, record.details)
+        for name in ("details", "metadata"):
+            if name in self.base_columns and not hasattr(type(self), f"render_{name}") and tells_of_others(model, name):
+                setattr(self, f"render_{name}", _visible_renderer(name))
 
     def get_dlux_record_name(self, record):
         if hasattr(record, 'get_full_name'):

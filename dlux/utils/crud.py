@@ -220,11 +220,10 @@ def _build_generic_detail_context(instance, request=None):
     # {% dlux_audit_trail %} tag (gated by the show_audit_fields setting +
     # view_audit_fields permission), so they stay out of the flat field loop.
     from ..system.constants import record_visibility_column_names
-    from .authorization import hidden_fields, is_log_model, visible_log_details
+    from .authorization import hidden_fields, visible_value
     user = getattr(request, 'user', None)
     exclude_fields = ['password', *record_visibility_column_names(), *_original_picture_fields(instance),
                       *hidden_fields(user, type(instance))]
-    is_log = is_log_model(type(instance))
 
     if not is_scope_enabled():
         exclude_fields.append('scope')
@@ -238,9 +237,7 @@ def _build_generic_detail_context(instance, request=None):
             continue
 
         try:
-            value = getattr(instance, field.name, None)
-            if is_log and field.name == 'details':
-                value = visible_log_details(user, instance.model_key, value)
+            value = visible_value(user, instance, field.name, getattr(instance, field.name, None))
             # Formatting
             if isinstance(field, ManyToManyField):
                 if value is not None:
@@ -918,11 +915,13 @@ def sticky_form_initial(request, model, fields, *, order_by='-pk', transform=Non
     form's `initial=` without branching.
 
     `fields` maps form field name -> model attribute name (or a callable taking
-    the instance). `transform` post-processes the resulting dict, which is where
+    the instance); a field hidden from the user is left out. `transform` post-processes the resulting dict, which is where
     a project increments a reference number.
     """
     if request.method != 'GET' or not sticky_forms_enabled(request):
         return {}
+
+    from .authorization import hides_path
 
     last = model._default_manager.order_by(order_by).first()
     if last is None:
@@ -930,6 +929,8 @@ def sticky_form_initial(request, model, fields, *, order_by='-pk', transform=Non
 
     initial = {}
     for form_field, source in (fields or {}).items():
+        if not callable(source) and hides_path(request.user, model, source):
+            continue
         value = source(last) if callable(source) else getattr(last, source, None)
         if value is not None:
             initial[form_field] = value

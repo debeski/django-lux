@@ -126,8 +126,13 @@ def _any_key(model):
     return 'dluxanyrecord', '[^/]+'
 
 
+_ANY_TEXT = 'dluxanytext'
+
+
 @lru_cache(maxsize=None)
-def _upload_folder(model, field_name):
+def _upload_folder(model, field_name, any_text):
+    from django.db.models import CharField, TextField
+
     field = model._meta.get_field(field_name)
     if not callable(field.upload_to):
         folder = posixpath.dirname(posixpath.normpath(posixpath.join(str(field.upload_to), 'file.pdf')))
@@ -137,26 +142,32 @@ def _upload_folder(model, field_name):
         ), re.IGNORECASE)
     key, key_pattern = _any_key(model)
     # Not `model()`: a default may count, query or write.
+    text = _ANY_TEXT if any_text else None
     record = model.from_db(
         None, [item.attname for item in model._meta.concrete_fields],
-        [key if item.primary_key else None for item in model._meta.concrete_fields],
+        [key if item.primary_key else text if isinstance(item, (CharField, TextField)) else None
+         for item in model._meta.concrete_fields],
     )
-    pattern = re.escape(posixpath.dirname(field.generate_filename(record, 'file.pdf')))
+    folder = posixpath.dirname(field.generate_filename(record, 'file.pdf'))
+    if any_text and all(_ANY_TEXT in part.lower() for part in folder.split('/')):
+        raise ValueError(f'{model._meta.label}.{field_name}: any folder could be one of this field')
+    pattern = re.sub(_ANY_TEXT, '[^/]+', re.escape(folder), flags=re.IGNORECASE)
     for written in (re.escape(str(key)), getattr(key, 'hex', None)):
         if written:
             pattern = pattern.replace(written, key_pattern)
     return re.compile(pattern, re.IGNORECASE)
 
 
-def upload_folder(model, field_name):
+def upload_folder(model, field_name, any_text=False):
     """A pattern for the folder the field uploads to, whatever the date or the record, or None when unknown.
 
-    An ``upload_to`` function gets a record that is empty but for its key. One
-    that needs more than that has no folder that can be told in advance. A
-    failure is not remembered: the function may have met a passing error.
+    An ``upload_to`` function gets a record that is empty but for its key, with
+    ``any_text`` also for its texts, which then stand for any text. One that needs
+    more than that has no folder that can be told in advance. A failure is not
+    remembered: the function may have met a passing error.
     """
     try:
-        return _upload_folder(model, field_name)
+        return _upload_folder(model, field_name, any_text)
     except Exception:  # noqa: BLE001 - project code, asked for something it was not written for
         return None
 
@@ -264,12 +275,12 @@ def _field_hidden(user, name):
     from dlux.utils.authorization import hidden_fields
 
     fields = [
-        (model, field) for model in declaring_models() for field in sorted(hidden_fields(user, model))
-        if isinstance(model._meta.get_field(field), FileField)
+        (model, field.name) for model in declaring_models() for hidden in (hidden_fields(user, model),) if hidden
+        for field in model._meta.concrete_fields if field.name in hidden and isinstance(field, FileField)
     ]
     if any(model._base_manager.filter(**{f'{field}__iexact': name}).exists() for model, field in fields):
         return True
-    patterns = (upload_folder(model, field) for model, field in fields)
+    patterns = (upload_folder(model, field, any_text) for model, field in fields for any_text in (False, True))
     folder = posixpath.dirname(name)
     return any(pattern is not None and pattern.fullmatch(folder) for pattern in patterns) and not _held_by_a_record(name)
 

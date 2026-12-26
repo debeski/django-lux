@@ -103,14 +103,13 @@ def _is_sensitive_api_field(field_name):
 
 def _serialize_instance(instance, user=None, depth=0):
     """Serialize model instance to a dictionary for autofill, without the fields hidden from ``user``."""
-    from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
+    from ..utils.authorization import hidden_fields, visible_value
 
     if depth > 1:
         return {}
     
     data = {}
     hidden = hidden_fields(user, type(instance))
-    is_log = is_log_model(type(instance))
 
     for field in instance._meta.get_fields():
         if field.auto_created and not field.concrete:
@@ -126,9 +125,7 @@ def _serialize_instance(instance, user=None, depth=0):
             if _is_sensitive_api_field(field_name) or field.auto_created or field_name in hidden:
                 continue
                 
-            value = getattr(instance, field_name)
-            if is_log and field_name == 'details':
-                value = visible_log_details(user, instance.model_key, value)
+            value = visible_value(user, instance, field_name, getattr(instance, field_name))
             
             # Handle different field types
             if value is None:

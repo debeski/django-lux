@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from io import BytesIO
 import openpyxl
 import zipfile
-from .utils.authorization import hidden_fields as fields_hidden_from, is_log_model, visible_log_details
+from .utils.authorization import hidden_fields as fields_hidden_from, visible_value
 from .files.serving import serve_file
 from .notifications import notify
 from .system.media_folders import is_original_picture
@@ -102,6 +102,7 @@ def fetch_file(request, data, file_type=None):
                 
                 files_to_download.append({
                     'filename': filename,
+                    'logged_as': _sanitize_filename(f"{_file_stem(record)}_{field_name}.{ext}"),
                     'file': file_obj
                 })
 
@@ -119,7 +120,7 @@ def fetch_file(request, data, file_type=None):
     if len(files_to_download) == 1:
         # Serve Single File
         target = files_to_download[0]
-        _log_download_action(request, target['filename'], model_name=model_name)
+        _log_download_action(request, target['logged_as'], model_name=model_name)
         return serve_file(request, target['file'], as_attachment=True, filename=target['filename'])
     else:
         # Serve Zip
@@ -134,13 +135,22 @@ def fetch_file(request, data, file_type=None):
         zip_name = f"{model_name}_{first_num}-{last_num}.zip"
         zip_name = _sanitize_filename(zip_name)
         
-        _log_download_action(request, zip_name, model_name=model_name, count=len(files_to_download))
+        first, last = (_get_record_metadata(record)['identifier'] for record in (records[0], records[-1]))
+        _log_download_action(
+            request, _sanitize_filename(f"{model_name}_{first}-{last}.zip"), model_name=model_name, count=len(files_to_download))
         return _serve_zip(files_to_download, zip_name)
+
+
+def _file_stem(record):
+    """The start of a file name for the log: whoever may read the log sees no hidden field in it."""
+    meta_info = _get_record_metadata(record)
+    return f"{meta_info['model_name']}_{meta_info['identifier']}_{meta_info['date_str']}"
 
 
 def _get_record_metadata(record, user=None):
     """
-    Introspects a model instance to find the best Identifier and Date, among the fields ``user`` may see.
+    Introspects a model instance to find the best Identifier and Date, among the fields ``user``
+    may see. Without a user, no field that needs a permission of its own.
     Returns dict: {'identifier': str, 'date_str': str, 'model_name': str}
     """
     meta = record._meta
@@ -343,9 +353,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
             name = field_info['name']
             
             # Simple attribute access
-            val = getattr(obj, name, "")
-            if name == 'details' and is_log_model(model):
-                val = visible_log_details(request.user, obj.model_key, val)
+            val = visible_value(request.user, obj, name, getattr(obj, name, ""))
             
             # Files (their stored name), linked records, enums and dates as text
             if val is not None:
