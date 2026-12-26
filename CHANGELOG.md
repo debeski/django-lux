@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.2
+
+- **Stable 1.20.2**: Promote the published and accepted 1.20.2b2, fixes for 1.20.1: the Updates window belongs to one update at a time, so an image update shows its own result and not that of an earlier one or of a service restart, says why it ended before it really started, and a closed window stays closed; the activity log sorts by the person and shows the column with scopes on; `fetch_excel()` takes records without a file.
+- **Runs With Composer 1.11.0b1 Or Later**; the steps of an update need Composer 1.13.1. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.19 and 1.20 and rolls back to them.
+
 ## v1.20.2b2
 
 For servers on 1.20.2b1 and 1.20.1. No migration. Runs with Composer 1.11.0b1 or later.
