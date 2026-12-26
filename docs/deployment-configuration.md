@@ -372,10 +372,10 @@ Until then everything keeps the earlier key (`SECRET_KEY`), and a rollback loses
   page takes another server's key ([A backup from another server](backups.md#a-backup-from-another-server)).
 - After `relock`, a rollback to a release before 1.19 is refused until `revert` has
   run. Backups made in between open only in DjangoLux 1.19 or later.
-- `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` are not read. While
-  one is set and stored secrets still need it, `migrate` stops with `dlux.E501` before it changes
-  anything, and an update from the card rolls back: run `relock` on the DjangoLux 1.19 or
-  1.20 that is back in place, then update again. A leftover name can be removed.
+- `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY` lock and open nothing.
+  While one is still set, `migrate` opens the secrets that need it and locks them with the
+  current key. Leave the name in place until the doctor says that nothing reads it; a name
+  removed before that takes its secrets along, unless `dlux_key adopt --old-key` gets the old key.
 - The doctor (`security.dlux_key`) reports a missing, changed or short key, and stored
   secrets no key here opens.
 

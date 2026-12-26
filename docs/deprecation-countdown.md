@@ -235,8 +235,8 @@ has DjangoLux older than 1.17 is not offered the release until it runs a newer i
 ## Removed in v1.21.0
 
 - **`DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` and `DLUX_EMAIL_SECRET_KEY`**: `DLUX_KEY` replaces
-  them. Secrets still locked with one stop `migrate` with `dlux.E501`: run
-  `manage.py dlux_key relock` on DjangoLux 1.19 or 1.20 first
+  them. The first `migrate` with a name still set locks its secrets with the current key;
+  remove the name afterwards, not before
   ([The deployment key](deployment-configuration.md#the-deployment-key)).
 - **The `updater` extra**: `django-lux[updater]` installed nothing. Drop `updater` from a project's
   requirements; pip warns about it and installs the rest.

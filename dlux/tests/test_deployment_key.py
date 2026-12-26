@@ -10,10 +10,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
-from django.core.management.base import SystemCheckError
-from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.test.utils import CaptureQueriesContext
 
 from dlux import doctor, sealing
 from dlux.models import SystemSettings
@@ -408,7 +405,7 @@ class BackupTests(KeyCase):
 
 
 class RemovedNameTests(KeyCase):
-    """An update must not leave secrets behind that only a removed name opens."""
+    """The first start without the old names locks what they opened with the current key."""
     OLD = {"DLUX_SECRET_KEY": "shared-old", "DLUX_TOTP_SECRET_KEY": "totp-old"}
 
     def setUp(self):
@@ -425,48 +422,64 @@ class RemovedNameTests(KeyCase):
         row.email_config = {**(row.email_config or {}), "encrypted_password": mail}
         row.save()
 
-    def migrate(self, **env):
-        with environment(DLUX_KEY=KEY, **env):
-            call_command("migrate", "dlux", verbosity=0, stdout=io.StringIO(), skip_checks=False)
+    def stored(self):
+        self.user.profile.refresh_from_db()
+        return (self.user.profile.totp_secret.partition("$")[2],
+                SystemSettings.objects.get(pk=1).email_config["encrypted_password"])
 
-    def test_migrate_stops_and_names_them(self):
-        with self.assertRaises(SystemCheckError) as raised:
-            self.migrate(**self.OLD)
-        text = str(raised.exception)
-        for expected in ("dlux.E501", "2 stored secret(s)", "dlux.Profile.totp_secret", "mail password", "dlux_key relock"):
-            self.assertIn(expected, text)
-        self.assertNotIn("totp-old", text)
+    def migrate(self, **env):
+        out = io.StringIO()
+        with environment(DLUX_KEY=KEY, **env):
+            call_command("migrate", "dlux", verbosity=1, stdout=out)
+        return out.getvalue()
+
+    def opened(self):
+        totp, mail = self.stored()
+        return sealing.unseal(sealing.TOTP, totp), sealing.unseal(sealing.EMAIL, mail)
+
+    def test_migrate_locks_them_with_the_current_key(self):
+        with self.assertRaises(sealing.Unreadable):
+            self.opened()
+        said = self.migrate(**self.OLD)
+        self.assertIn("Locked 2 stored secret(s)", said)
+        self.assertNotIn("totp-old", said)
+        # Without any of the names, and on the release before, which reads SECRET_KEY last.
+        self.assertEqual(self.opened(), ("TOTPSECRET", "mail-pw"))
+        totp, _mail = self.stored()
+        self.assertEqual(sealing._earlier_locks(sealing.TOTP, settings.SECRET_KEY)[0].decrypt(totp.encode()), b"TOTPSECRET")
+
+    def test_after_a_relock_they_go_to_the_deployment_key(self):
+        sealing._set_recorded_key(sealing.fingerprint(KEY))
+        self.migrate(**self.OLD)
+        totp, mail = self.stored()
+        self.assertTrue(sealing.opens_with_deployment_key(sealing.TOTP, totp))
+        self.assertTrue(sealing.opens_with_deployment_key(sealing.EMAIL, mail))
 
     def test_a_name_in_the_settings_counts(self):
-        with override_settings(DLUX_TOTP_SECRET_KEY="totp-old"), self.assertRaises(SystemCheckError):
+        with override_settings(DLUX_TOTP_SECRET_KEY="totp-old"):
             self.migrate(DLUX_SECRET_KEY="shared-old")
+        self.assertEqual(self.opened(), ("TOTPSECRET", "mail-pw"))
 
-    def test_migrate_goes_on_when_nothing_needs_them(self):
+    def test_nothing_is_written_when_nothing_needs_them(self):
         for lock in (lambda purpose, text: earlier(purpose, text, settings.SECRET_KEY),
-                     lambda purpose, text: sealing._new_lock(purpose, KEY).encrypt(text.encode()).decode()):
+                     lambda purpose, text: sealing._new_lock(purpose, KEY).encrypt(text.encode()).decode(),
+                     lambda purpose, text: earlier(purpose, text, "lost")):
             self.store(lock(sealing.TOTP, "TOTPSECRET"), lock(sealing.EMAIL, "mail-pw"))
-            self.migrate(**self.OLD)
-        # Unreadable with or without the old names: not theirs to hold up.
-        self.store(earlier(sealing.TOTP, "a", "lost"), earlier(sealing.EMAIL, "b", "lost"))
+            before = self.stored()
+            self.assertNotIn("Locked", self.migrate(**self.OLD))
+            self.assertEqual(self.stored(), before)
+
+    def test_what_nobody_opens_does_not_keep_the_rest(self):
+        self.store(earlier(sealing.TOTP, "TOTPSECRET", "totp-old"), earlier(sealing.EMAIL, "b", "lost"))
         self.migrate(**self.OLD)
+        totp, mail = self.stored()
+        self.assertEqual(sealing.unseal(sealing.TOTP, totp), "TOTPSECRET")
+        with self.assertRaises(sealing.Unreadable):
+            sealing.unseal(sealing.EMAIL, mail)
 
     def test_nothing_is_read_while_no_old_name_is_set(self):
         with mock.patch("dlux.sealing.inventory", side_effect=AssertionError("read")):
             self.migrate()
-
-    def test_a_database_without_the_tables_is_no_problem(self):
-        from django.db import OperationalError
-
-        with mock.patch("dlux.sealing.inventory", side_effect=OperationalError("no such column")):
-            self.migrate(**self.OLD)
-
-    def test_the_settings_row_is_read_without_its_other_columns(self):
-        with environment(DLUX_KEY=KEY, **self.OLD), CaptureQueriesContext(connection) as queries:
-            sealing.locked_with_removed_names()
-        read = [query["sql"] for query in queries if "dlux_systemsettings" in query["sql"].lower()]
-        self.assertTrue(read)
-        for sql in read:
-            self.assertNotIn("registration_config", sql)
 
     def test_typing_the_old_key_still_brings_them_back(self):
         with environment(DLUX_KEY=KEY):

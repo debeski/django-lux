@@ -40,7 +40,7 @@ TASKS = "tasks"
 PURPOSES = (TOTP, EMAIL, WEATHER, SIGNIN, TASKS)
 
 #: Names of keys for two-factor secrets and the mail password that nothing locks or opens with any more.
-#: They are only looked at to say so.
+#: A value one of them still opens is locked again with the current key (:func:`leave_removed_names`).
 REMOVED_KEY_NAMES = ("DLUX_SECRET_KEY", "DLUX_TOTP_SECRET_KEY", "DLUX_EMAIL_SECRET_KEY")
 
 MAIL_PASSWORD = "mail password"
@@ -215,8 +215,7 @@ def _walk(visit, models=None, before_save=None):
     with transaction.atomic():
         row = None
         if wanted("dlux.SystemSettings"):
-            # Only what is needed: the check of an update reads this before the new columns exist.
-            row = SystemSettings.objects.select_for_update().only("email_config", "extra_config").filter(pk=1).first()
+            row = SystemSettings.objects.select_for_update().filter(pk=1).first()
         if row is not None:
             before = (repr(row.email_config), repr(row.extra_config))
             for item in list(_settings_secrets(row)):
@@ -255,13 +254,20 @@ def removed_key_names():
     return [name for name in REMOVED_KEY_NAMES if os.getenv(name) or getattr(settings, name, "")]
 
 
-def locked_with_removed_names():
-    """Labels of the stored secrets that only a key under a removed name opens."""
+def leave_removed_names():
+    """Lock what only a key under a removed name opens with the current key; the labels of what was moved.
+
+    Runs after every ``migrate``, so the first start of a release without these names loses
+    nothing. The release before still opens the result: it reads the current key as well.
+    """
     names = removed_key_names()
     if not names:
         return []
     keys = {str(value) for name in names for value in (os.getenv(name), getattr(settings, name, "")) if value}
     without, given = inventory()["unreadable"], inventory(old_keys=keys)["unreadable"]
+    if len(given) == len(without):
+        return []
+    adopt_secrets(old_keys=keys, keep_mail_test=True)
     for label in given:
         without.remove(label)
     return sorted(without)
