@@ -224,6 +224,8 @@
         const DEPLOY_INPROG = { preparing: 1, starting: 1, pulling: 1, recreating: 1, migrating: 1, restarting: 1 };
         let imgStarted = 0;
         let imgSawProgress = false;
+        let imgSaid = '';
+        let imgQuietSince = 0;
 
         function imageActive(iu) {
             return Boolean(iu && iu.active);
@@ -541,7 +543,7 @@
         function renderDeployProgress(doc, logText) {
             if (!modal) return;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
-            const pct = DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100;
+            const pct = st ? (DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100) : 4;
             setProgressTitle(st === 'failed' ? 'failed' : 'running');
             if (progressBar) {
                 progressBar.style.width = `${pct}%`;
@@ -557,9 +559,16 @@
             renderDeployWarnings(doc && doc.warnings);
         }
 
+        // Whether the status file is about this update, by the token Composer writes
+        // into it; null when the file or the page has none.
+        function isOwnDeploy(doc) {
+            if (!doc?.request_token || !imageUpdate?.token) return null;
+            return String(doc.request_token) === String(imageUpdate.token);
+        }
+
         // Poll the proxy-served deploy status/log (works whether or not web is up).
         async function pollImageState() {
-            if (!imgStarted) imgStarted = Date.now();
+            if (!imgStarted) imgStarted = imgQuietSince = Date.now();
             let doc = null;
             let logText = '';
             try {
@@ -574,17 +583,29 @@
                 if (logResponse.ok) logText = (await logResponse.text()).trim();
             } catch (_error) { /* no console yet */ }
 
+            // The file keeps the end of the last update until this one writes to it.
+            const own = isOwnDeploy(doc);
+            const settled = own === true || imgSawProgress || Date.now() - imgStarted > 20000;
+            if (own === false || (doc?.status === 'failed' && !settled)) {
+                doc = null;
+                logText = '';
+            }
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             if (DEPLOY_INPROG[st]) imgSawProgress = true;
+            const said = st && `${st} ${doc.updated_at}`;
+            if (said !== imgSaid) {
+                imgSaid = said;
+                imgQuietSince = Date.now();
+            }
             renderDeployProgress(doc, logText);
 
             if (st === 'failed') {
                 setModalLocked(false);
                 return; // stop polling; operator dismisses
             }
-            // Honor 'ready' only after real progress this session (ignore a stale
-            // 'ready' from a previous update) or after a safety timeout.
-            if (st === 'ready' && (imgSawProgress || Date.now() - imgStarted > 20000)) {
+            // An update that ends before Composer starts leaves no word in the file, so
+            // a quiet file means: ask DjangoLux. It answers "still running" just as well.
+            if ((st === 'ready' && settled) || Date.now() - imgQuietSince > 20000) {
                 await awaitImageCompletion();
                 return;
             }
@@ -1434,6 +1455,7 @@
                 password.value = '';
                 imgStarted = Date.now();
                 imgSawProgress = false;
+                imgQuietSince = imgStarted;
                 showImageStarted();
                 scheduleImagePoll();
             } catch (requestError) {
