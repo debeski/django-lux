@@ -18,9 +18,9 @@ from django.urls import reverse
 from django.utils.html import conditional_escape
 from django.views import View
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit
 from django_tables2 import RequestConfig
 
+from ..utils.authorization import hidden_fields as fields_hidden_from
 from ..forms.builders import build_settings_toggle_field
 from ..notifications import notify
 from ..utils import (
@@ -48,6 +48,8 @@ from ..utils import (
     resolve_detail_field_label,
 )
 from ..utils.common import has_dlux_scope
+from ..utils.discovery import leave_out_fields
+from ..utils.markup import PlainSubmit
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
 
@@ -402,7 +404,7 @@ def core_models_view(request):
             and not _declared_section_footer_fields(form)
             and not getattr(form.helper, "inputs", None)
         ):
-            form.helper.add_input(Submit("submit", save_label, css_class="btn btn-primary rounded-pill"))
+            form.helper.add_input(PlainSubmit("submit", save_label, css_class="btn btn-primary rounded-pill"))
 
     # Soft-deleted rows are handled by the scoped manager itself: it includes
     # them transparently while a superadmin has the "show soft-deleted" review
@@ -455,6 +457,8 @@ def core_models_view(request):
         child_model_name = sub['model_name']
         related_field = sub['related_field']
         child_model = sub['model']
+        if related_field in fields_hidden_from(request.user, selected_model):
+            continue
 
         if related_field not in form.fields:
             # Use the normal manager which applies scope filtering when enabled
@@ -532,7 +536,7 @@ def core_models_view(request):
              child_form_instance.helper.form_tag = True
         child_form_instance.helper.form_action = f"{target_url}?model={child_model_name}&parent={model_param}"
         if not getattr(child_form_instance.helper, "inputs", None):
-             child_form_instance.helper.add_input(Submit("submit", save_label, css_class="btn btn-primary rounded-pill"))
+             child_form_instance.helper.add_input(PlainSubmit("submit", save_label, css_class="btn btn-primary rounded-pill"))
 
         subsection_forms.append({
             'name': child_model_name,
@@ -731,6 +735,11 @@ def add_subsection(request):
     parent_id = request.GET.get('parent_id')
     parent_field = request.GET.get('parent_field')
     
+    if parent_field:
+        parent_definition = _resolve_allowed_section_definition(parent_model_name)
+        if parent_definition and parent_field in fields_hidden_from(request.user, parent_definition['model']):
+            return _section_permission_denied(json_response=is_ajax)
+
     if not child_model_name:
         _notify_section_error(request, 'err_subsection_id_missing', 'subsection_model_missing')
         return redirect('manage_sections')
@@ -885,7 +894,7 @@ def delete_subsection(request, pk):
     if request.method == 'POST':
         related_objects = collect_related_objects(
             instance,
-            ignore_relations=['affiliates', 'affiliatedepartment_set'],
+            ignore_relations=['affiliates', 'affiliatedepartment_set'], user=request.user,
         )
         if related_objects:
             s = get_strings()
@@ -954,7 +963,7 @@ def delete_section(request):
         return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
     
     # Use generic helper to find WHAT is related
-    related_objects = collect_related_objects(instance)
+    related_objects = collect_related_objects(instance, user=request.user)
     
     if related_objects:
         return JsonResponse({
@@ -1015,6 +1024,8 @@ def get_section_details(request):
         
         fields_data = {}
         exclude_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by', 'scope', 'polymorphic_ctype', 'password']
+        hidden = fields_hidden_from(request.user, model)
+        exclude_fields += hidden
         
         for field in model._meta.fields:
             if field.name not in exclude_fields:
@@ -1027,7 +1038,7 @@ def get_section_details(request):
                 except:
                     pass
 
-        related_objects = collect_related_objects(instance)
+        related_objects = {name: rows for name, rows in collect_related_objects(instance, user=request.user).items() if rows}
         
         return JsonResponse({
             'success': True,
@@ -1317,6 +1328,9 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         except TypeError:
             # Form doesn't accept the extra kwargs — retry without them
             form = form_class(*args, **kwargs)
+        form_model = getattr(getattr(form, '_meta', None), 'model', None)
+        if form_model is not None:
+            leave_out_fields(form, fields_hidden_from(self.request.user, form_model))
         _compact_section_form_fields(form)
         from ..files.forms import apply_document_file_fields
 
@@ -1612,7 +1626,7 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         instance = get_object_or_404(_scope_filtered_modal_queryset(model_class, request.user), pk=pk)
         
         # Protection check (Generic helper from utils)
-        related = collect_related_objects(instance)
+        related = collect_related_objects(instance, user=request.user)
         if related:
             return JsonResponse({
                 'success': False, 

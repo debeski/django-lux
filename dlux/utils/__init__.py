@@ -196,6 +196,8 @@ from .twofactor import (
 from ..framework_tables import is_framework_table
 from .authorization import (
     audit_fields_visible,
+    hidden_fields,
+    visible_log_details,
     soft_deleted_visible,
     user_can_view_audit_fields,
     user_can_download_backup,
@@ -397,6 +399,7 @@ __all__ = [
     "get_user_scope",
     "get_visible_group_presets",
     "has_related_records",
+    "hidden_fields",
     "has_section_models",
     "has_submit_button",
     "is_central_staff",
@@ -486,4 +489,5 @@ __all__ = [
     "user_has_section_manage_permission",
     "user_has_section_view_permission",
     "user_matches_permission_token",
+    "visible_log_details",
 ]

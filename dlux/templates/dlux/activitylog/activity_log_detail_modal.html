@@ -43,7 +43,7 @@
 
     <h6 class="fw-bold mb-3 text-secondary border-bottom pb-2"><i class="bi bi-pencil-square me-1"></i> {{ DLUX_STRINGS.label_changes|default:"Changes / Details" }}</h6>
     <div class="dlux-log-detail-panel mb-3">
-        {% render_log_details_panel object.details as details_html %}
+        {% render_log_details_panel object.details object.model_key as details_html %}
         {% if details_html %}
             {{ details_html|safe }}
         {% else %}

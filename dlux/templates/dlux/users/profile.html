@@ -468,7 +468,7 @@
                                                     {{ DLUX_STRINGS.log_model_general|default:'General' }}
                                                 {% endif %}
                                             </div>
-                                            {% format_log_details log.details as details_html %}
+                                            {% format_log_details log.details log.model_key as details_html %}
                                             {% if details_html %}
                                                 <div class="mt-1 small">{{ details_html|safe }}</div>
                                             {% else %}
@@ -502,7 +502,7 @@
                                                     {{ DLUX_STRINGS.log_model_general|default:'General' }}
                                                 {% endif %}
                                             </div>
-                                            {% format_log_details log.details as sys_details_html %}
+                                            {% format_log_details log.details log.model_key as sys_details_html %}
                                             {% if sys_details_html %}
                                                 <div class="mt-1 small">{{ sys_details_html|safe }}</div>
                                             {% else %}
