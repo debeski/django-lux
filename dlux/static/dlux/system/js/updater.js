@@ -184,6 +184,7 @@
         // only server-side) and its scripts and styles are the previous release's.
         let reloadOnClose = false;
         modalElement?.addEventListener('hidden.bs.modal', () => {
+            windowOf = '';
             if (reloadOnClose) window.location.reload();
         });
         let state = null;
@@ -226,6 +227,11 @@
         let imgSawProgress = false;
         let imgSaid = '';
         let imgQuietSince = 0;
+        // What the open window is about: 'review', 'run' (an inline update or rollback) or
+        // 'image'. Only that one writes to it; a closed window belongs to nobody.
+        let windowOf = '';
+        const aboutImage = () => windowOf === 'image' || (windowOf === 'review' && currentAction === 'image');
+        let imagePhaseShown = false;
 
         function imageActive(iu) {
             return Boolean(iu && iu.active);
@@ -362,6 +368,7 @@
 
         function showProgress(run) {
             if (!modal || !run || !['apply', 'rollback'].includes(run.action)) return;
+            windowOf = 'run';
             const terminal = TERMINAL.has(run.status);
             const stage = terminal || !run.stage ? '' : (run.stage in STAGES ? run.stage : 'finishing');
             if (shown.token !== run.token) {
@@ -426,6 +433,8 @@
 
         function showImageStarted() {
             if (!modal) return;
+            windowOf = 'image';
+            showError('');
             reviewPanel.hidden = true;
             progressPanel.hidden = false;
             submit.hidden = true;
@@ -459,8 +468,14 @@
         // that, so reloading on `ready` landed on the maintenance page.
         function showImageFinished() {
             finishImageNotice();
+            if (windowOf !== 'image') return;
             setModalLocked(false);
-            if (!modal || !progressPanel || progressPanel.hidden) return;
+            // Somebody else's update came after this one, whose end nobody tells: show the
+            // page as it is now, unless the window already gives the reason.
+            if (!imageUpdate) {
+                if (!progressBar?.classList.contains('bg-danger')) window.location.reload();
+                return;
+            }
             const succeeded = imageUpdate?.status === 'completed';
             if (progressBar) progressBar.style.width = '100%';
             if (dismissAction && succeeded) {
@@ -469,6 +484,17 @@
                 dismissAction.classList.add('btn-success');
             }
             if (succeeded) reloadOnClose = true;
+        }
+
+        // The state answer only carries an active image update; the one that ended is
+        // the card's last_update, matched to the update this page followed.
+        function takeImageUpdate(payload) {
+            const tracked = imageUpdate;
+            const last = payload.state.image?.last_update;
+            imageUpdate = payload.image_update || null;
+            if (!imageUpdate && last && (!tracked?.token || last.token === tracked.token)) {
+                imageUpdate = { ...(tracked || {}), ...last, active: false };
+            }
         }
 
         async function awaitImageCompletion() {
@@ -482,14 +508,8 @@
             if (!payload) { scheduleImagePoll(); return; }
             // An answer without a state is the sign-in page: the session ended meanwhile.
             if (!payload.state) { window.location.reload(); return; }
-            imageUpdate = payload.image_update || null;
+            takeImageUpdate(payload);
             if (imageActive(imageUpdate)) { scheduleImagePoll(); return; }
-            // The state view only carries an active update; the finished one is
-            // the card's last_update, matched to the update this page started.
-            const last = payload.state.image?.last_update;
-            if (!imageUpdate && last && (!tracked?.token || last.token === tracked.token)) {
-                imageUpdate = { ...(tracked || {}), ...last, active: false };
-            }
             render(payload.state, payload.run);
             showImageFinished();
         }
@@ -523,7 +543,7 @@
                     succeeded ? (warned ? 'warning' : 'success') : 'error',
                 );
             }
-            if (progressPanel && !progressPanel.hidden) {
+            if (windowOf === 'image') {
                 setProgressTitle(succeeded ? 'completed' : 'failed');
                 if (progressBar) {
                     progressBar.classList.remove('progress-bar-animated');
@@ -546,7 +566,7 @@
         }
 
         function renderDeployProgress(doc, logText) {
-            if (!modal) return;
+            if (windowOf !== 'image') return;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             const pct = st ? (DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100) : 4;
             setProgressTitle(st === 'failed' ? 'failed' : 'running');
@@ -605,7 +625,7 @@
             renderDeployProgress(doc, logText);
 
             // The card follows once DjangoLux has closed the update too.
-            if (st === 'failed') setModalLocked(false);
+            if (st === 'failed' && windowOf === 'image') setModalLocked(false);
             // An update that ends before Composer starts leaves no word in the file, so
             // a quiet file means: ask DjangoLux. It answers "still running" just as well.
             if (st === 'failed' || (st === 'ready' && settled) || Date.now() - imgQuietSince > 20000) {
@@ -970,19 +990,20 @@
             if (rollbackButton) rollbackButton.disabled = running;
             // While an image update is in flight, surface its phase on the root
             // status line (the inline run panel doesn't apply to image updates).
-            if (imgActive) {
-                setRootStatus(imageStatusLabel(imageUpdate.status, imageUpdate.deploy_status?.status));
+            if (imgActive || imagePhaseShown) {
+                setRootStatus(imgActive ? imageStatusLabel(imageUpdate.status, imageUpdate.deploy_status?.status) : '');
+                imagePhaseShown = imgActive;
             }
             const tracked = Boolean(run?.token && run.token === trackedRunToken);
-            if (run && ['apply', 'rollback'].includes(run.action) && (run.active || !progressPanel?.hidden)) {
+            if (run && ['apply', 'rollback'].includes(run.action) && (run.active || (windowOf === 'run' && run.token === shown.token))) {
                 showProgress(run);
             }
             // An undone update also has its note on the card, so its reason shows here only
             // to whoever is watching.
-            const watching = tracked || (progressPanel && !progressPanel.hidden);
-            if (run?.status === 'failed' || (run && undone(run) && watching)) {
+            const watching = tracked || windowOf === 'run';
+            if (!imgActive && (run?.status === 'failed' || (run && undone(run) && watching))) {
                 const message = run.error || root.dataset.labelFailed;
-                showError(message, false);
+                if (!windowOf || aboutImage()) setRootStatus(message); else showError(message, false);
                 if (tracked && lastTerminalNotice !== run.token && window.showToast) {
                     lastTerminalNotice = run.token;
                     window.showToast(message, 'error');
@@ -1001,16 +1022,21 @@
 
         async function refreshState() {
             window.clearTimeout(statePollTimer);
+            const asked = imageUpdate;
             const payload = await jsonRequest(root.dataset.stateUrl, { method: 'GET' });
             if (payload.run?.active && payload.run.token) {
                 trackedRunToken = payload.run.token;
             }
-            imageUpdate = payload.image_update || null;
+            const following = imageActive(imageUpdate);
+            // An image update started from here since then is news to this answer.
+            if (!following) imageUpdate = payload.image_update || null;
+            else if (imageUpdate.token === asked?.token) takeImageUpdate(payload);
             render(payload.state, payload.run);
             if (imageActive(imageUpdate)) {
                 scheduleImagePoll();
-            } else {
-                finishImageNotice();
+            } else if (following) {
+                window.clearTimeout(imageStatePollTimer);
+                showImageFinished();
             }
             if (payload.run?.active && payload.run.token) {
                 if (payload.state?.can_manage) {
@@ -1416,6 +1442,8 @@
             // stays disabled until the operator ticks the "retry anyway" box.
             submit.disabled = requireAck || refused;
             askPassword(!window.dluxConfirmPassword?.typedLately?.());
+            windowOf = 'review';
+            renderDeployWarnings([]);
             setModalLocked(false);
             reloadOnClose = false;
             if (dismissAction) {
@@ -1448,6 +1476,7 @@
 
         async function submitImage() {
             submit.disabled = true;
+            showError('');
             try {
                 const body = new FormData();
                 body.append('current_password', password.value);
@@ -1497,7 +1526,7 @@
         password?.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            submitAction();
+            if (!submit.disabled) submitAction();
         });
 
         refreshState().catch((requestError) => showError(requestError.message));

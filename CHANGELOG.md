@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.2b2
+
+For servers on 1.20.2b1 and 1.20.1. No migration. Runs with Composer 1.11.0b1 or later.
+
+- **The Updates Window Shows One Thing At A Time**: it belongs to the update started or watched in it, and to nobody once it is closed. After an image update that failed, the window opened again about two seconds after it was closed (1.20.2b1); the window of a failed DjangoLux update or rollback opened again every minute; the log, the reason or the warnings of an earlier update could appear in the next one's window; a refused password stayed in red under the running update; the card kept "Creating pre-update backup…" after the update had ended.
+- **No Update By Enter While The Button Is Off**: in the Updates window, Enter in the password field sends nothing while the button cannot be pressed, for example before "retry anyway" is ticked or while the first request is on its way.
+
 ## v1.20.2b1
 
 Fixes for 1.20.1. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.1 does.
