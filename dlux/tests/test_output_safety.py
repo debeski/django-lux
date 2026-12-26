@@ -167,7 +167,7 @@ class SpreadsheetFormulaTests(TestCase):
         from dlux.fetcher import fetch_excel
 
         Profile = apps.get_model('dlux', 'Profile')
-        pictures = {'without-picture': '', 'with-picture': 'profile_pictures/a.png'}
+        pictures = {'anna': 'profile_pictures/a.png', 'bert': ''}
         for username, picture in pictures.items():
             user = User.objects.create_user(username, f'{username}@example.org', 'pw-for-tests-only')
             Profile.objects.filter(user=user).update(profile_picture=picture)
