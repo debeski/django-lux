@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.20.2b1
+
+Fixes for 1.20.1. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.1 does.
 
 - **An Image Update Shows Its Own Result**: after an image update that failed, the next one was shown as failed at once, with the old reason and an unlocked window, while it was running. The Updates window compares the `request_token` in `deploy-status.json` with the update it started. An update that ends before Composer starts, such as after a failed backup, says why instead of staying at "Preparing…"; a refusal by Composer is still shown at once.
 - **The Person In The Activity Log**: a click on the "Created By" column of the activity log sorts it, by the username it shows; it did nothing. With scopes on, the column was missing for everybody without a scope of their own, and only the full name was left. `UserActivityLogTable` treats it as its own column, not as an audit column.
