@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.20.2b1",
+  "version": "1.20.2b2",
   "display": {
     "summary": "The Updates window shows the result of the image update you started, not of an earlier one. The activity log can be sorted by the person. An Excel export no longer fails on a record without a file.",
     "highlights": [
@@ -9,7 +9,7 @@
       "Activity log: a click on “Created By” sorts the list by username, and the column is there when scopes are on.",
       "Excel exports: a record with an empty file or picture field no longer ends the export with an error page."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.2b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.2b2"
   },
   "requires": {
     "updater_schema": ">=1",

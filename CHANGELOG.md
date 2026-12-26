@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.2b2
+
+For servers on 1.20.2b1 and 1.20.1. No migration. Runs with Composer 1.11.0b1 or later.
+
+- **A Closed Window Stays Closed**: after an image update that failed, the Updates window opened again about two seconds after it was closed (1.20.2b1). The last inline update, which every state answer carries, took the window over; it now stays out of an image update's. The same mix-up put that run's log in the window at the end of an image update that worked, also in 1.20.1.
+
 ## v1.20.2b1
 
 Fixes for 1.20.1. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.1 does.

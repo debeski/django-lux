@@ -226,6 +226,8 @@
         let imgSawProgress = false;
         let imgSaid = '';
         let imgQuietSince = 0;
+        // Whose progress the window shows; the last inline run stays out of an image update's.
+        let imageWindow = false;
 
         function imageActive(iu) {
             return Boolean(iu && iu.active);
@@ -362,6 +364,7 @@
 
         function showProgress(run) {
             if (!modal || !run || !['apply', 'rollback'].includes(run.action)) return;
+            imageWindow = false;
             const terminal = TERMINAL.has(run.status);
             const stage = terminal || !run.stage ? '' : (run.stage in STAGES ? run.stage : 'finishing');
             if (shown.token !== run.token) {
@@ -426,6 +429,7 @@
 
         function showImageStarted() {
             if (!modal) return;
+            imageWindow = true;
             reviewPanel.hidden = true;
             progressPanel.hidden = false;
             submit.hidden = true;
@@ -974,13 +978,13 @@
                 setRootStatus(imageStatusLabel(imageUpdate.status, imageUpdate.deploy_status?.status));
             }
             const tracked = Boolean(run?.token && run.token === trackedRunToken);
-            if (run && ['apply', 'rollback'].includes(run.action) && (run.active || !progressPanel?.hidden)) {
+            if (run && ['apply', 'rollback'].includes(run.action) && (run.active || (!imageWindow && !progressPanel?.hidden))) {
                 showProgress(run);
             }
             // An undone update also has its note on the card, so its reason shows here only
             // to whoever is watching.
             const watching = tracked || (progressPanel && !progressPanel.hidden);
-            if (run?.status === 'failed' || (run && undone(run) && watching)) {
+            if (!imageWindow && (run?.status === 'failed' || (run && undone(run) && watching))) {
                 const message = run.error || root.dataset.labelFailed;
                 showError(message, false);
                 if (tracked && lastTerminalNotice !== run.token && window.showToast) {
@@ -1416,6 +1420,7 @@
             // stays disabled until the operator ticks the "retry anyway" box.
             submit.disabled = requireAck || refused;
             askPassword(!window.dluxConfirmPassword?.typedLately?.());
+            imageWindow = false;
             setModalLocked(false);
             reloadOnClose = false;
             if (dismissAction) {
