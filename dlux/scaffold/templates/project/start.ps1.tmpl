@@ -163,7 +163,7 @@ if ($shellOnly.Count -gt 0) {
 
 # What `docker ps` calls the containers started here: the project as Compose
 # names it, "composer", the command and a random ending, for example
-# decrees-composer-check-4f2a1c. Two commands may run at once and Docker
+# shop-composer-check-4f2a1c. Two commands may run at once and Docker
 # refuses a name in use, hence the ending. The command comes from this list
 # only, so nothing else that was typed can end up in a name.
 function Get-ComposerProjectPart([string]$Name) {
