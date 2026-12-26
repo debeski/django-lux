@@ -25,9 +25,11 @@ function setButtonLoading(button, loading) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    const setupButtons = document.querySelectorAll('.setup-2fa-btn');
-    const disableButtons = document.querySelectorAll('.disable-2fa-btn');
+// Runs with the page's markup, and ends with it when another page takes its place
+// without a load (base/js/lazy.js).
+window.DluxDom.component('[data-dlux-identity]', function (_page, scope) {
+    needsReload = false;
+    pendingEmailSetup = null;
     const otpSetupForm = document.getElementById('otpSetupForm');
     const resetPasswordModal = document.getElementById('resetPasswordModal');
 
@@ -42,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (disableBtn) {
             disable2FA(disableBtn);
         }
-    });
+    }, { signal: scope.signal });
 
     document.body.addEventListener('submit', function(e) {
         const revokeForm = e.target.closest('.profile-session-revoke-form');
@@ -57,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function() {
             e.preventDefault();
             confirmSessionTrust(trustForm);
         }
-    });
+    }, { signal: scope.signal });
 
     if (otpSetupForm) {
         otpSetupForm.addEventListener('submit', submitOTPSetup);

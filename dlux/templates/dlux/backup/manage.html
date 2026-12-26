@@ -219,5 +219,5 @@
 
 {% block scripts %}
 {{ block.super }}
-<script src="{% dlux_static 'dlux/backup/js/manage.js' %}" nonce="{{ request.csp_nonce }}"></script>
+<script src="{% dlux_static 'dlux/backup/js/manage.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}

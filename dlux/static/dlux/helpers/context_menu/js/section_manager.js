@@ -93,13 +93,9 @@
         return html;
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
-        if (window.__dluxSectionManagerInitialized) return;
-        window.__dluxSectionManagerInitialized = true;
-
-        const sectionDataEl = document.getElementById('sectionData');
-        if (!sectionDataEl) return;
-        
+    // Runs with the page's markup, and ends with it when another page takes its place
+    // without a load (base/js/lazy.js).
+    window.DluxDom.component('#sectionData', function(sectionDataEl, scope) {
         const sectionData = JSON.parse(sectionDataEl.textContent);
         const csrfToken = sectionData.csrf || getCookie('csrftoken');
 
@@ -161,7 +157,7 @@
                 console.error('Delete Error:', err);
                 alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
             });
-        });
+        }, { signal: scope.signal });
 
         // ---------------------------------------------------------
         // Smart View Handler
@@ -221,7 +217,7 @@
                 console.error('View Error:', err);
                 alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
             });
-        });
+        }, { signal: scope.signal });
 
         // ---------------------------------------------------------
         // Smart Edit Handler (Fallback for generic Section Managers)
@@ -243,7 +239,7 @@
             } else {
                 window.location.href = `?model=${data.model}&id=${data.id}`;
             }
-        });
+        }, { signal: scope.signal });
 
     });
 })();

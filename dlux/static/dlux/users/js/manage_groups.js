@@ -101,7 +101,9 @@
         return message;
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
+    // Runs with the page's markup, and ends with it when another page takes its place
+    // without a load (base/js/lazy.js).
+    window.DluxDom.component('#' + MODAL_ID, function (_modal, scope) {
         var openBtn = document.getElementById('btn-manage-groups');
         if (openBtn) {
             openBtn.addEventListener('click', function () {
@@ -140,13 +142,13 @@
                 deleteGroup(url, e.detail?.data?.name || e.detail?.action?.data?.name);
             });
         }
-    });
 
-    // Delegated form submission for the preset + members forms.
-    document.addEventListener('submit', function (e) {
-        if (e.target.matches && e.target.matches('.js-group-form')) {
-            e.preventDefault();
-            submitForm(e.target);
-        }
+        // The preset and members forms are loaded into the window later.
+        document.addEventListener('submit', function (e) {
+            if (e.target.matches && e.target.matches('.js-group-form')) {
+                e.preventDefault();
+                submitForm(e.target);
+            }
+        }, { signal: scope.signal });
     });
 })();

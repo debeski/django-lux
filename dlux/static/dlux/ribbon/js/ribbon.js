@@ -12,7 +12,7 @@ document.addEventListener('change', function (event) {
         return;
     }
 
-    form.submit();
+    if (!window.DluxInplace || !window.DluxInplace.submit(form)) form.submit();
 });
 
 // The advanced panel remembers whether it was left open, per list page, so

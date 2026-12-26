@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { startServer, loggedInPage, chromium, BASE, shownAgain } from './server.mjs';
 import { CREDENTIALS } from './routes.mjs';
 
 const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
@@ -156,12 +156,12 @@ test('devices are listed, renamed and signed out, by an administrator and by the
     await pixel.locator('[data-dynamic-modal*="name"]').click();
     await page.waitForSelector('[data-dlux-device-name]');
     await page.fill('[data-dlux-device-name] [name="name"]', 'Work phone');
-    await Promise.all([page.waitForEvent('load'), page.click(`${FOOTER} [type="submit"]`)]);
+    await shownAgain(page, () => page.click(`${FOOTER} [type="submit"]`));
     const renamed = mine.filter({ hasText: 'Work phone' });
     await renamed.waitFor();
     await renamed.locator('[data-dynamic-modal*="sign-out"]').click();
     await page.waitForSelector('[data-dlux-links-confirm]');
-    await Promise.all([page.waitForEvent('load'), page.click(`${FOOTER} [type="submit"]`)]);
+    await shownAgain(page, () => page.click(`${FOOTER} [type="submit"]`));
     await page.waitForSelector('[data-dlux-linked-devices]');
     assert.equal(await mine.count(), 1);
     assert.deepEqual(await states(), [401, 401, 200]);

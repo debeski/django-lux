@@ -537,28 +537,40 @@ must inspect `document.scrollingElement`, scroll `#mainContent` to its end, then
 wheel once more and confirm the document remains at zero and the sidebar stays
 under the titlebar. `tests-e2e/backup_page.test.mjs` is the reference guard.
 
-### In-place navigation (internal)
+### In-place navigation
 
-`DLUX_INPLACE_NAVIGATION = True` lets DjangoLux switch between some of its own pages
-without a page load: Options and Reports. It is a private trial, off by default, and
-neither the setting nor the names below are an interface for projects.
+DjangoLux switches between its own pages without a page load: Options, Reports, users, the
+activity log, the profile, backups and sections. A project's pages load as usual.
 
+- `DLUX_INPLACE_NAVIGATION` left unset does this wherever it is safe. A project whose
+  `custom_head.html` or `custom_scripts.html` holds more than links and meta tags has scripts on
+  every page, and a script file runs only once until the next page load. Set `True` once those
+  scripts need nothing on DjangoLux's pages, or prepare the parts again as described below.
+  `False` turns it off.
 - `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
-  template and every template it extends are DjangoLux's own and the project adds no
-  `custom_head.html` or `custom_scripts.html`. Options also needs a project without
-  [Options cards](ui-integration.md#options-page-cards) of its own.
-- `dlux/base/js/inplace.js` follows links inside `[data-dlux-inplace-links]` to those
-  pages. It fetches the page as it is and replaces `#mainContent` and the
+  template and every template it extends are DjangoLux's own. Options also needs a project
+  without [Options cards](ui-integration.md#options-page-cards) of its own.
+- `dlux/base/js/inplace.js` follows links to those pages, in the page itself and inside
+  `[data-dlux-inplace-links]` around it. It fetches the page as it is and replaces `#mainContent` and the
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
   After Back or Forward the place stays put while the page fills in, until the visitor
   acts.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+- A link or a filter form (`method="get"`) that leads to the page itself, such as a tab, a
+  sort link or another page of the table, keeps the place on the page, the focus and the
+  caret. A script that sends such a form calls `DluxInplace.submit(form)` first, and
+  `form.submit()` when that is missing or returns `false`.
+- `DluxInplace.refresh('.my-card')` replaces only the elements of that selector in
+  `#mainContent` by what the server sends for them now. It resolves to `false`, with nothing
+  changed, when the answer is not the same page or holds another number of them.
+  `dlux:page-part-loaded` follows, with the new elements in `detail.parts`.
 - `DluxInplace.refresh()` shows the current address as it is now. A modal save uses it
   instead of a page load on these pages. The system name, logo, icon and footer text
   (`[data-dlux-inplace-label]`) follow; when the save changed anything else around
   `#mainContent`, the page loads.
 - Anything uncertain is a full load of the same address: a redirect, an error, inline
-  script, a different version, language, user, menu or setting, an open window, or a
+  script, a different version, language, user, menu or setting, an open window, a dialog
+  outside the replaced parts that this page does not have, or a
   listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
   with the replaced elements in `detail.parts`.
 - A script on such a page starts with its markup and ends with it:
@@ -577,7 +589,8 @@ took it away. A shared script that prepares markup at `DOMContentLoaded` prepare
 `detail.parts` again at `dlux:page-content-loaded`, and whatever a page load would reset
 (open menus, kept copies of forms, the idle clock) listens for it too. A page belongs in
 `READY_PAGES` when `tests-e2e/inplace_pages.test.mjs` finds the same markup after a switch
-as after a load, and nothing left running after leaving it.
+as after a load, and nothing left running after leaving it. Its template closes every element
+it opens, and keeps its windows inside `content` or in the `page_modals` block.
 
 ## The list page
 

@@ -23,5 +23,5 @@
 
 {% block scripts %}
     {{ block.super }}
-    <script src="{% dlux_static 'dlux/activitylog/js/main.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% dlux_static 'dlux/activitylog/js/main.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}
