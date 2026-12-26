@@ -175,7 +175,42 @@ test('the menu shows the folder of the current page', () => onPage(REPORTS, asyn
   assert.deepEqual(errors, []);
 }));
 
-test('the menus close, the current page is marked and Back returns', () => onPage(REPORTS, async (page) => {
+const HUB = '#dlux-user-dropdown-card';
+
+test('the user menu stays open from page to page, and closes on the page', () => onPage(REPORTS, async (page, errors) => {
+  await page.click('#dlux-user-dropdown-trigger');
+  await page.click(`${HUB} a[data-dlux-options-link]`);
+  await arrived(page, OPTIONS);
+  await page.click(`${HUB}.show a[href="${REPORTS}"]`);
+  await arrived(page, REPORTS);
+  assert.equal(await page.locator(`${HUB}.show`).count(), 1);
+  await page.locator('.dlux-reports-page').click({ position: { x: 5, y: 5 } });
+  await page.waitForSelector(`${HUB}:not(.show)`, { state: 'attached' });
+  // The shortcut to Options switches in place too, and opens nothing.
+  await page.keyboard.press('Control+j');
+  await arrived(page, OPTIONS);
+  assert.equal(await page.locator(`${HUB}.show`).count(), 0);
+  assert.equal(await kept(page), true);
+  assert.deepEqual(errors, []);
+}, { prefs: LIGHT }));
+
+test('what was unfolded stays unfolded when the page is drawn again', () => onPage(OPTIONS, async (page, errors) => {
+  const button = page.locator('[data-dlux-expand]');
+  await button.click();
+  await page.evaluate(() => { document.querySelector('#dluxOptionsGrid').e2eOld = true; window.DluxInplace.refresh(); });
+  await page.waitForFunction(() => !document.querySelector('#dluxOptionsGrid').e2eOld);
+  await page.waitForFunction(() => document.querySelector('[data-dlux-expand]').getAttribute('aria-expanded') === 'true');
+  assert.equal(await page.locator('[data-dlux-more]:not(.is-open)').count(), 0);
+  // Another page and back is a new visit.
+  await follow(page, REPORTS);
+  await follow(page, OPTIONS);
+  await page.waitForTimeout(200);
+  assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  assert.equal(await kept(page), true);
+  assert.deepEqual(errors, []);
+}));
+
+test('on a phone the user menu closes, the current page is marked and Back returns', () => onPage(REPORTS, async (page) => {
   await page.click('#dlux-user-dropdown-trigger');
   await page.click('#dlux-user-dropdown-card a[data-dlux-options-link]');
   await arrived(page, OPTIONS);
@@ -185,7 +220,7 @@ test('the menus close, the current page is marked and Back returns', () => onPag
   await page.goBack();
   await arrived(page, REPORTS);
   assert.equal(await kept(page), true);
-}));
+}, { viewport: { width: 402, height: 714 } }));
 
 test('Back and Forward keep the place while the page fills in', () => onPage(REPORTS, async (page, errors) => {
   const place = () => page.evaluate(() => [

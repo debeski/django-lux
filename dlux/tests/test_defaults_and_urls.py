@@ -2709,7 +2709,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("j: '[data-dlux-options-link], [data-titlebar-action-key=\"settings\"]'", contents)
         self.assertIn("h: '[data-titlebar-home]'", contents)
         self.assertIn("u: '[data-dlux-users-link], [data-titlebar-action-key=\"users\"]'", contents)
-        self.assertIn('window.location.href = link.href;', contents)
+        self.assertIn('link.click();', contents)
 
     def test_the_users_shortcut_marker_follows_the_directory_permission(self):
         """Ctrl/Cmd-U navigates by the rendered link, so the gate is the link's."""

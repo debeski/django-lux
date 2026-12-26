@@ -50,9 +50,10 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        // Its links may switch the page in place (base/js/inplace.js).
+        // Its links may switch the page in place (base/js/inplace.js), and it stays open
+        // for the next one. On a phone it lies over the page that was asked for.
         document.addEventListener('dlux:page-content-loaded', function() {
-            setOpen(false);
+            if (window.matchMedia('(max-width: 575.98px)').matches) setOpen(false);
         });
 
         // Close on Escape key
@@ -89,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const link = findFirstLink(selector);
         if (!link) return;
         e.preventDefault();
-        window.location.href = link.href;
+        link.click(); // May switch the page in place.
     });
 
 });

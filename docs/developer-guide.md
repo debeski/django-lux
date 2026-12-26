@@ -574,6 +574,12 @@ project [marks it](#a-projects-own-pages-in-place).
   After Back or Forward the place stays put while the page fills in, until the visitor
   acts.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+- What is open around the page stays open: the user menu and the titlebar's action row close on
+  a click elsewhere, Escape or their own button. On a phone they lie over the page, so they
+  close, as the sidebar does.
+- What is unfolded in a page stays so when the same page is drawn again, after a save or a
+  filter: a `<details>` with an `id`, and what a button with `aria-expanded`, `aria-controls`
+  and `data-dlux-keep-open` opens.
 - A link or a filter form (`method="get"`) that leads to the page itself, such as a tab, a
   sort link or another page of the table, keeps the place on the page, the focus and the
   caret. A script that sends such a form calls `DluxInplace.submit(form)` first, and

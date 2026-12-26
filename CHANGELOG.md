@@ -31,6 +31,7 @@ This file owns the release history for `django-lux`.
 - **Steps Of An Image Update In The Reader's Language**: the Updates window named them in English on an Arabic page ("Pulling the new image…"). They say what happens to the site instead of naming containers and migrations. New strings `dlux_update_image_preparing`, `_starting`, `_pulling`, `_recreating` and `_migrating`.
 - **A Slow Answer Is Not A Missing Composer**: when an operation gets no answer in time, the Operations window says that the work may still be going on and to check again, before it speaks of the Composer version. On a very busy server a repair was reported as failed while Composer finished it.
 - **Names For Composer's Containers**: in a new project `docker ps` shows the containers that `./start.sh` and `.\start.ps1` start as `myproject-composer-check-4f2a1c` instead of a made-up name (wrapper 10, with Composer 1.14).
+- **Open Things Stay Open**: the user menu and the titlebar's action row stay open when a page is switched in place, so several pages can be opened from them one after the other; a click elsewhere or Escape closes them. On a phone they still make room for the page. The details of System info and Updates stay unfolded when Options is drawn again after a save; a project's button does the same with `data-dlux-keep-open`, and a `<details>` with an `id` by itself. Ctrl/Cmd with J, H or U no longer loads the page where it can be switched in place.
 
 ## v1.20.2
 
