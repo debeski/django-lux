@@ -14,6 +14,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -83,6 +84,20 @@ class HomeScreenTests(TestCase):
         touch = self.icon(re.search(r'<link rel="apple-touch-icon" href="([^"]+)">', head)[1])
         self.assertEqual((touch.size, touch.mode), ((180, 180), 'RGB'))
         self.assertRegex(head, r'<meta name="theme-color" content="#[0-9a-f]{6}"')
+
+    @override_settings(STORAGES={
+        **settings.STORAGES, 'staticfiles': {'BACKEND': 'dlux.static_storage.VersionedStaticFilesStorage'},
+    })
+    def test_a_site_without_a_logo_gets_drawn_icons_where_static_addresses_carry_the_release(self):
+        self.assertIn('?v=', static('img/base_logo.svg'))
+        config = get_system_config()
+        self.assertTrue(config['logo_url'].endswith('/base_logo.svg'))
+        self.assertTrue(home_screen.is_drawn(config))
+        self.assertRegex(self.head(), r'rel="apple-touch-icon" href="[^"]+180[^"]*"')
+        self.assertEqual({icon['type'] for icon in home_screen.manifest(config, 'en')['icons']}, {'image/png'})
+        # Beside a picture of the project, the default address of the other counts for nothing.
+        self.store('logo', picture())
+        self.assertEqual(len(home_screen._drawing(get_system_config())[0].split('|')), 1)
 
     def test_the_name_follows_the_language(self):
         manifest = home_screen.manifest(get_system_config(), 'ar')

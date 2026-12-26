@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Home Screen Icon Of A Site Without A Logo**: a site that keeps DjangoLux's own logo had no touch icon and only a vector picture in its manifest, because static addresses carry the release on a running server. It gets the drawn icons.
+
 ## v1.21.0b1
 
 For servers on 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later, as 1.20.3 does; the names of Composer's containers and the count of open findings after a repair need Composer 1.14. A project with a bar that sticks to the top of a page, or a script that reads `#mainContent.scrollTop`, reads "The Page Scrolls On A Phone" first; one that still sets an old key name reads "Old Key Names Removed".
