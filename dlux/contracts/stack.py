@@ -33,8 +33,7 @@ _STAMP_RE = re.compile(
 )
 
 
-# The stack schema a DjangoLux release needs, for an image without the label:
-# one ``(first release, schema)`` entry per ``requires.stack_schema`` ever
+# The stack schema a DjangoLux release needs: one ``(first release, schema)`` entry per ``requires.stack_schema`` ever
 # declared, oldest first. A test ties the newest to dlux/release-manifest.json,
 # and Composer's version gate keeps the same table.
 STACK_SCHEMA_FLOORS = (("1.16.0b1", 5),)
@@ -43,25 +42,23 @@ STACK_SCHEMA_FLOORS = (("1.16.0b1", 5),)
 def required_stack_schema(baked_version=None, label=None):
     """The stack schema an application image needs, or None when nothing says.
 
-    The higher of its ``org.dlux.stack-schema`` label (the schema its project
-    files were written for) and the floor of the DjangoLux release it bakes.
+    The floor of the DjangoLux release it bakes. Its ``org.dlux.stack-schema`` label
+    names the schema its project files were written for, which may be newer than what
+    the release needs, so it counts only while the baked release is unknown. A release
+    newer than this one may need more than the table says: Composer's version gate asks
+    the image itself and refuses before it changes anything.
     """
-    needs = []
-    try:
-        if label not in (None, "") and int(str(label).strip()) > 0:
-            needs.append(int(str(label).strip()))
-    except (TypeError, ValueError):
-        pass
     if baked_version:
         from packaging.version import InvalidVersion, Version
 
         try:
             baked = Version(str(baked_version).strip().lstrip("vV"))
         except InvalidVersion:
-            baked = None
-        if baked is not None:
-            needs.extend(schema for first, schema in STACK_SCHEMA_FLOORS if baked >= Version(first))
-    return max(needs) if needs else None
+            pass
+        else:
+            return max((schema for first, schema in STACK_SCHEMA_FLOORS if baked >= Version(first)), default=None)
+    text = str(label or "").strip()
+    return int(text) if text.isascii() and text.isdigit() and int(text) > 0 else None
 
 
 def load_contract():

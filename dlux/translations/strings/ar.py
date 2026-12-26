@@ -1779,6 +1779,7 @@ STRINGS = {
     'dlux_ops_apply_note': 'يطبّق التغييرات المعروضة أعلاه تمامًا. يتحقق Composer من النتيجة ويحتفظ بنسخة احتياطية في ‎.xclude/‎.',
     'dlux_ops_no_repairs': 'لا توجد إصلاحات مطلوبة.',
     'dlux_ops_applied': 'طُبِّقت الإصلاحات.',
+    'dlux_ops_applied_remaining': 'طُبِّقت الإصلاحات. بقي: {fail} مشكلة، {warn} تحذير',
     'dlux_ops_agent_update': 'تحديث وكيل Composer',
     'dlux_ops_op_services': 'عرض الخدمات',
     'dlux_ops_op_restart': 'إعادة تشغيل الخدمة',

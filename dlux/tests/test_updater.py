@@ -1701,9 +1701,14 @@ class StackLayoutGateTests(TestCase):
         self.assertEqual(metadata["blocked_code"], "stack_schema")
         self.assertEqual(metadata["blocked_params"], {"required": 5, "deployed": 4})
 
-    def test_the_image_label_raises_what_it_needs(self):
+    def test_newer_project_files_do_not_hold_back_an_image_that_runs_here(self):
         with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "5"}):
             metadata = self._metadata(temp_dir, version="1.18.0", stack_schema=6)
+        self.assertEqual((metadata["blocked_code"], metadata["stack_schema_required"]), ("", 5))
+
+    def test_the_label_counts_while_the_release_is_unknown(self):
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.dict(os.environ, {"DLUX_STACK_SCHEMA": "5"}):
+            metadata = self._metadata(temp_dir, version="", stack_schema=6)
         self.assertEqual(metadata["blocked_params"], {"required": 6, "deployed": 5})
 
     def test_a_current_stack_is_not_blocked(self):

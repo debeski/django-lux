@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Project Image With Newer Stack Files**: the Updates card held back an image whose project files were written for a newer stack schema even when the DjangoLux in it runs on the stack as it is, while Composer deployed it. The card goes by what that DjangoLux needs, as Composer does; the `org.dlux.stack-schema` label counts only for an image that does not name its DjangoLux. `required_stack_schema()` in `dlux/contracts/stack.py`.
+- **Repairs That Leave Findings**: after "Apply repairs", the Operations window says that the repairs were applied and how many findings are still open, instead of the plain count of a check. Composer 1.14 reports such a repair as done; with an older Composer it still reads as failed.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.

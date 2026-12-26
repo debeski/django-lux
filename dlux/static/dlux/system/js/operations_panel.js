@@ -129,9 +129,13 @@
 
         function summaryText(run) {
             const summary = (run && run.summary) || {};
-            if (!summary.total) { return labels.labelNever || 'Not checked yet'; }
-            if (!summary.fail && !summary.warn) { return labels.labelClean || 'No problems found'; }
-            return (labels.labelSummary || '{fail} problem(s), {warn} warning(s)')
+            // After a repair the findings are what it left, not what it is about to change.
+            const applied = run && run.operation === 'check-fix-apply';
+            if (!summary.total) { return (applied && labels.labelApplied) || labels.labelNever || 'Not checked yet'; }
+            if (!summary.fail && !summary.warn) {
+                return [applied && labels.labelApplied, labels.labelClean || 'No problems found'].filter(Boolean).join(' ');
+            }
+            return ((applied && labels.labelAppliedRemaining) || labels.labelSummary || '{fail} problem(s), {warn} warning(s)')
                 .replace('{fail}', String(summary.fail || 0))
                 .replace('{warn}', String(summary.warn || 0));
         }

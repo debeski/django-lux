@@ -189,8 +189,8 @@ def _stack_block(image, baked):
     A 1.15 app on a schema-4 stack took the 1.16 image from the card: the 1.16
     updater lives only in ``worker``, which that stack did not have, so nothing
     finished the update or lowered the maintenance flag. The image's needs come
-    from Composer's ``stack_schema`` (its ``org.dlux.stack-schema`` label) and the
-    floor of the DjangoLux release it bakes; the stack's from ``DLUX_STACK_SCHEMA``.
+    from the floor of the DjangoLux release it bakes, or from its ``stack_schema``
+    label while that release is unknown; the stack's from ``DLUX_STACK_SCHEMA``.
     Composer's version gate refuses the same deploy, for cards older than this.
     """
     from ..contracts.stack import required_stack_schema
