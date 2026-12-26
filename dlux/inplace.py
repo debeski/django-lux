@@ -88,7 +88,7 @@ def page_state(context):
         return None
     match = getattr(request, 'resolver_match', None)
     template = getattr(context, 'template', None)
-    if match is None or template is None or READY_PAGES.get(match.view_name) != template.name:
+    if getattr(template, 'name', None) is None or READY_PAGES.get(getattr(match, 'view_name', None)) != getattr(template, 'name', None):
         return None
     if not request.user.is_authenticated:
         return None
