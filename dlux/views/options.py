@@ -88,7 +88,8 @@ def ribbon_tabs_preview_view(request):
     Draws through `build_ribbon_tabs`, the same call a list page makes, so the
     preview cannot drift from what the page will actually show.
     """
-    if not (request.user.is_superuser or is_global_staff(request.user)):
+    # As the settings window it belongs to: a strip names the rows of any related table.
+    if not request.user.is_superuser:
         raise PermissionDenied
 
     from ..ribbon.tabs import build_ribbon_tabs

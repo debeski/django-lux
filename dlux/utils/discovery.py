@@ -88,11 +88,11 @@ def _remove_crispy_layout_field(layout_object, field_name):
 def leave_out_fields(form, names):
     """Take fields out of a form that is already built: its layout and its footer go along.
 
-    A field that is not in the form keeps its stored value on save.
+    A field that is not in the form keeps its stored value on save. Returns the names that were in it.
     """
-    names = set(names) & set(form.fields)
+    names = frozenset(names) & frozenset(form.fields)
     if not names:
-        return form
+        return names
     helper = getattr(form, 'helper', None)
     layout = deepcopy(getattr(helper, 'layout', None))
     for name in names:
@@ -106,16 +106,21 @@ def leave_out_fields(form, names):
             form.helper = helper
         except AttributeError:
             # A property builds it again each time it is read.
-            form.__class__ = type(type(form))(type(form).__name__, (type(form),), {
-                '__module__': type(form).__module__, 'helper': helper})
+            _extend_class(form, helper=helper)
     if getattr(form, 'dlux_footer_bound_fields', None):
         form.dlux_footer_bound_fields = [
             field for field in form.dlux_footer_bound_fields if getattr(field, 'name', '') not in names]
-    return form
+    return names
+
+
+def _extend_class(form, *mixins, **attributes):
+    """Give one built form more behaviour. Its fields stay as they are, whatever was done to them."""
+    cls = type(form)
+    form.__class__ = type(cls)(cls.__name__, (*mixins, cls), {'__module__': cls.__module__, **attributes})
 
 
 class HiddenFieldRules:
-    """For a model form that leaves out the fields hidden from its user (``hide_fields()``).
+    """For a built model form that lost the fields hidden from its user (``hide_form_fields()``).
 
     Django skips a rule of the model that names a field the form lacks, and the database
     would then refuse the save with an error page. It counts, and what is wrong with a
@@ -123,10 +128,6 @@ class HiddenFieldRules:
     """
     _dlux_hidden = frozenset()
     _dlux_checked_too = frozenset()
-
-    def hide_fields(self, names):
-        self._dlux_hidden = frozenset(names)
-        leave_out_fields(self, names)
 
     def validate_unique(self):
         self._check_with_hidden(super().validate_unique)
@@ -159,11 +160,16 @@ class HiddenFieldRules:
         super().add_error(field, error)
 
 
-def with_hidden_field_rules(form_class):
-    """``form_class`` with ``HiddenFieldRules``, unless it has them."""
-    if issubclass(form_class, HiddenFieldRules):
-        return form_class
-    return type(form_class)(form_class.__name__, (HiddenFieldRules, form_class), {'__module__': form_class.__module__})
+def hide_form_fields(form, user):
+    """Take the fields out of a built form that its model hides from ``user``."""
+    from .authorization import hidden_fields
+
+    model = getattr(getattr(form, '_meta', None), 'model', None)
+    names = leave_out_fields(form, hidden_fields(user, model)) if model is not None else ()
+    if names and isinstance(form, forms.BaseModelForm):
+        if not isinstance(form, HiddenFieldRules):
+            _extend_class(form, HiddenFieldRules)
+        form._dlux_hidden |= names
 
 
 # Model Discovery - Helper casefolds names for fuzzy model lookup.
@@ -490,7 +496,7 @@ def resolve_form_class_for_model(model):
             form_class = modelform_factory(model, fields='__all__', widgets=widgets)
 
     # Model Forms - Class injects request-aware scope defaults and compact textarea rows into generated forms.
-    class DluxDynamicModelForm(with_hidden_field_rules(form_class)):
+    class DluxDynamicModelForm(form_class):
         # Model Forms - Method removes unmanaged request kwargs before Django form init and ensures 2-row textareas.
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -499,7 +505,6 @@ def resolve_form_class_for_model(model):
                 if isinstance(field.widget, forms.Textarea):
                     if field.widget.attrs.get('rows') in (None, 10, '10'):
                         field.widget.attrs['rows'] = 2
-            from .authorization import hidden_fields
             from ..middleware import get_current_user
 
             # Nobody signed in means a script or a task, which may set every field.
@@ -507,7 +512,7 @@ def resolve_form_class_for_model(model):
             scope = {'scope'} if has_scope_field and not is_scope_enabled() else set()
             leave_out_fields(self, scope)
             if user is not None:
-                self.hide_fields(hidden_fields(user, model))
+                hide_form_fields(self, user)
     form_class = DluxDynamicModelForm
 
     return form_class

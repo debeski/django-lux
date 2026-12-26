@@ -2059,6 +2059,13 @@ class BuilderTabPreviewTests(TestCase):
         response = self._post({'model': 'auth.Permission', 'sources': [{'type': 'all'}]})
         self.assertEqual(response.status_code, 404)
 
+    def test_it_belongs_to_the_settings_window(self):
+        from django.contrib.auth.models import Permission
+
+        staff = get_user_model().objects.create_user('ribbon-staff', 'c@example.com', 'pw', is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename='manage_scopes'))
+        self.assertEqual(self._post({'model': 'auth.User', 'sources': [{'type': 'all'}]}, user=staff).status_code, 403)
+
     def test_it_refuses_a_reader_who_cannot_edit_settings(self):
         response = self._post({'model': 'auth.User', 'sources': [{'type': 'all'}]},
                               user=self.plain)

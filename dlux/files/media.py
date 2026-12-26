@@ -126,11 +126,19 @@ def _any_key(model):
     return 'dluxanyrecord', '[^/]+'
 
 
-_ANY_TEXT = 'dluxanytext'
-
-
 @lru_cache(maxsize=None)
 def _upload_folder(model, field_name, any_text):
+    """With ``any_text`` two different texts are tried: a folder that shows more of a text than
+    the text itself, such as its first letter, has no pattern."""
+    if any_text:
+        first, second = (_folder_pattern(model, field_name, text) for text in ('dluxanytext', 'xanyothertext'))
+        if first != second:
+            raise ValueError(f'{model._meta.label}.{field_name}: the folder depends on more than the record can tell')
+        return first
+    return _folder_pattern(model, field_name, None)
+
+
+def _folder_pattern(model, field_name, text):
     from django.db.models import CharField, TextField
 
     field = model._meta.get_field(field_name)
@@ -142,16 +150,15 @@ def _upload_folder(model, field_name, any_text):
         ), re.IGNORECASE)
     key, key_pattern = _any_key(model)
     # Not `model()`: a default may count, query or write.
-    text = _ANY_TEXT if any_text else None
     record = model.from_db(
         None, [item.attname for item in model._meta.concrete_fields],
         [key if item.primary_key else text if isinstance(item, (CharField, TextField)) else None
          for item in model._meta.concrete_fields],
     )
     folder = posixpath.dirname(field.generate_filename(record, 'file.pdf'))
-    if any_text and all(_ANY_TEXT in part.lower() for part in folder.split('/')):
+    if text and all(part.lower() == text for part in folder.split('/')):
         raise ValueError(f'{model._meta.label}.{field_name}: any folder could be one of this field')
-    pattern = re.sub(_ANY_TEXT, '[^/]+', re.escape(folder), flags=re.IGNORECASE)
+    pattern = re.sub(text, '[^/]+', re.escape(folder), flags=re.IGNORECASE) if text else re.escape(folder)
     for written in (re.escape(str(key)), getattr(key, 'hex', None)):
         if written:
             pattern = pattern.replace(written, key_pattern)

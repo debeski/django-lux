@@ -8,8 +8,6 @@ from django.utils.html import format_html
 from django.utils.functional import lazy
 from django.utils.safestring import mark_safe
 
-from .utils.authorization import tells_of_others, visible_value
-from .middleware import get_current_user
 from .row_actions import build_default_actions
 from .system.constants import DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS
 from .translations import current_strings
@@ -37,10 +35,6 @@ def _translated_renderer(field):
     return render
 
 
-def _visible_renderer(name):
-    return lambda record: visible_value(get_current_user(), record, name, getattr(record, name))
-
-
 class DluxTable(tables.Table):
     """
     Framework-owned base table for Dlux-managed data grids.
@@ -63,7 +57,6 @@ class DluxTable(tables.Table):
         # renderer with getattr(table, "render_<name>") while binding — an
         # attribute set afterwards is never consulted.
         self._install_translated_renderers()
-        self._install_log_renderer()
         super().__init__(*args, **kwargs)
 
     def _install_translated_renderers(self):
@@ -94,15 +87,6 @@ class DluxTable(tables.Table):
             if hasattr(type(self), f"render_{field}"):
                 continue
             setattr(self, f"render_{field}", _translated_renderer(field))
-
-    def _install_log_renderer(self):
-        """The changed values in a log or a notice, in a table that shows them, without what its reader may not see."""
-        model = getattr(self._meta, "model", None)
-        if not isinstance(model, type):
-            return
-        for name in ("details", "metadata"):
-            if name in self.base_columns and not hasattr(type(self), f"render_{name}") and tells_of_others(model, name):
-                setattr(self, f"render_{name}", _visible_renderer(name))
 
     def get_dlux_record_name(self, record):
         if hasattr(record, 'get_full_name'):

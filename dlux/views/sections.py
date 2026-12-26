@@ -48,7 +48,7 @@ from ..utils import (
     resolve_detail_field_label,
 )
 from ..utils.common import has_dlux_scope
-from ..utils.discovery import with_hidden_field_rules
+from ..utils.discovery import hide_form_fields
 from ..utils.markup import PlainSubmit
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
@@ -1323,17 +1323,12 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         """
         extra_kwargs = self._get_form_kwargs(form_class)
         merged = {**kwargs, **extra_kwargs}
-        form_model = getattr(getattr(form_class, '_meta', None), 'model', None)
-        hidden = fields_hidden_from(self.request.user, form_model) if form_model is not None else ()
-        if hidden:
-            form_class = with_hidden_field_rules(form_class)
         try:
             form = form_class(*args, **merged)
         except TypeError:
             # Form doesn't accept the extra kwargs — retry without them
             form = form_class(*args, **kwargs)
-        if hidden:
-            form.hide_fields(hidden)
+        hide_form_fields(form, self.request.user)
         _compact_section_form_fields(form)
         from ..files.forms import apply_document_file_fields
 

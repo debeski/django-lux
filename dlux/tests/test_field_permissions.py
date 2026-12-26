@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
@@ -488,8 +489,48 @@ class FieldPermissionReachTests(TestCase):
         for user, names in ((self.seller, ['name']), (self.buyer, ['name', 'cost'])):
             table = Loose(list(Ware.objects.all()), request=self.request(user))
             self.assertEqual([name for name in table.columns.names() if name in {'name', 'cost'}], names)
-        Loose([{'name': 'x', 'cost': 1}], request=self.request(self.seller))
-        Loose([], request=self.request(self.seller))
+            table = Loose((ware for ware in Ware.objects.all()), request=self.request(user))
+            self.assertEqual([name for name in table.columns.names() if name in {'name', 'cost'}], names)
+            self.assertEqual(len(table.rows), 2)
+        for rows in ([{'name': 'x', 'cost': 1}], []):
+            Loose(rows, request=self.request(self.seller))
+        raw = Loose(ShelfLabel.objects.raw('select id, name from document_files_app_shelflabel'), request=self.request(self.seller))
+        self.assertIn('name', raw.columns.names())
+
+    def test_a_table_draws_the_changes_of_a_log_without_them(self):
+        ActivityLog.objects.create(created_by=self.buyer, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
+                                   details={'cost': {'old': '4177'}, 'price': {'old': '95'}})
+        entries = ActivityLog.objects.filter(action='UPDATE')
+
+        class Counting(tables.Column):
+            def render(self, value):
+                return f'{len(value)} changes'
+
+        class Named(DluxTable):
+            details = tables.Column()
+
+            class Meta:
+                model = ActivityLog
+                fields = ('action', 'details')
+
+        class Other(tables.Table):
+            what = tables.Column(accessor='details')
+            cost = tables.Column(accessor='details.cost.old')
+            many = Counting(accessor='details')
+            template = tables.TemplateColumn('{{ value.price.old }} by {{ record.action }}', accessor='details')
+            action = tables.Column(accessor='action')
+
+        for user, seen in ((self.seller, False), (self.buyer, True)):
+            request = self.request(user)
+            for table in (Named(entries, request=request), Other(entries, request=request),
+                          Other(entries.values('action', 'details', 'model_key'), request=request)):
+                text = str([[str(cell) for cell in row] for row in table.rows])
+                self.assertIn('95', text)
+                self.assertEqual('4177' in text, seen, (user.username, text))
+                self.assertNotIn('4177' if not seen else 'nothing', text)
+                if 'many' in table.columns.names():
+                    self.assertIn('2 changes' if seen else '1 changes', text)
+                    self.assertIn('95 by UPDATE', text)
 
     def test_the_models_own_order_does_not_tell(self):
         from dlux.utils.users import visible_rows
@@ -502,6 +543,26 @@ class FieldPermissionReachTests(TestCase):
                 self.assertEqual([row.record for row in table.rows], order)
                 self.assertEqual(list(visible_rows(user, Ware)), order)
                 self.assertEqual(list(visible_rows(user, Ware, Ware.objects.order_by('name'))), [self.chair, third, self.lamp])
+
+    def test_an_order_through_a_related_record_or_an_expression_does_not_tell(self):
+        from dlux.utils.authorization import hides_order
+
+        with mock.patch.object(Ware._meta, 'ordering', [Lower('supplier_note').desc()]):
+            self.assertTrue(hides_order(self.seller, WareLine, 'ware'))
+            self.assertTrue(hides_order(self.seller, WareLine, '-ware__lines__ware'))
+            self.assertFalse(hides_order(self.seller, WareLine, 'ware_id'))
+            self.assertFalse(hides_order(self.seller, WareLine, 'label'))
+            self.assertFalse(hides_order(self.buyer, WareLine, 'ware'))
+
+    def test_a_grouped_list_keeps_its_groups(self):
+        from dlux.utils.authorization import without_hidden_order
+
+        Ware.objects.create(name='Lamp', cost=1, price=10)
+        with mock.patch.object(Ware._meta, 'ordering', ['cost']):
+            totals = Ware.objects.values('name').annotate(total=models.Sum('price'))
+            self.assertEqual(sorted(row['total'] for row in without_hidden_order(self.seller, totals)), [20, 100])
+            names = without_hidden_order(self.seller, Ware.objects.values_list('name', flat=True).distinct())
+            self.assertEqual(sorted(names), ['Chair', 'Lamp'])
 
     def test_ribbon_tabs_from_a_related_record_are_not_drawn(self):
         for user, keys in ((self.seller, []), (self.buyer, ['a', 'b'])):
@@ -521,7 +582,7 @@ class FieldPermissionReachTests(TestCase):
             self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/free.txt'))
 
     def test_a_replaced_file_in_a_folder_named_after_the_record_stays_refused(self):
-        from dlux.files.media import _upload_folder
+        from dlux.files.media import _upload_folder, upload_folder
 
         field = Ware._meta.get_field('contract')
         _upload_folder.cache_clear()
@@ -532,6 +593,14 @@ class FieldPermissionReachTests(TestCase):
                 self.assertFalse(media_decision(self.request(self.seller), name), name)
                 self.assertTrue(media_decision(self.request(self.buyer), name), name)
             self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/lamp/free.txt'))
+        _upload_folder.cache_clear()
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'ware_{ware.name}/{name}'):
+            self.assertFalse(media_decision(self.request(self.seller), 'ware_Lamp/one.txt'))
+            self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/one.txt'))
+        _upload_folder.cache_clear()
+        # The first letter is no whole text, so no folder is known in advance.
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'wares/{ware.name[0]}/{name}'):
+            self.assertIsNone(upload_folder(Ware, 'contract', True))
         _upload_folder.cache_clear()
         with mock.patch.object(field, 'upload_to', lambda ware, name: f'{ware.name}/{name}'):
             # Any folder could be one of this field: only its current files are known.
@@ -626,6 +695,37 @@ class FieldPermissionReachTests(TestCase):
         with mock.patch.object(Ware, 'clean', side_effect=wrong):
             form = self._window_form(WareForm, {'name': 'Lamp'}, instance=self.lamp)
             self.assertEqual(form.errors, {'__all__': ['Too low.', 'Above the price.'], 'name': ['No.']})
+
+    def test_a_form_built_by_a_wrapper_loses_them_too(self):
+        class WareForm(forms.ModelForm):
+            hide_fields = 'the form\'s own'
+
+            class Meta:
+                model = Ware
+                fields = ['name', 'cost']
+
+        class Wrapper:
+            def __new__(cls, *args, **kwargs):
+                return WareForm(*args, **kwargs)
+
+        WareForm.base_fields['name'].label = 'What it is'
+        for form_class in (Wrapper, lambda *args, **kwargs: WareForm(*args, **kwargs), WareForm):
+            form = self._window_form(form_class, {'name': 'Lamp', 'cost': 1}, instance=self.lamp)
+            self.assertEqual(list(form.fields), ['name'])
+            self.assertEqual(form.fields['name'].label, 'What it is')
+            form.save()
+            self.lamp.refresh_from_db()
+            self.assertEqual(self.lamp.cost, 4177)
+
+    def test_a_rule_on_a_field_that_is_in_no_form_stays_skipped(self):
+        class WareForm(forms.ModelForm):
+            class Meta:
+                model = Ware
+                fields = ['name', 'margin']
+
+        rule = models.CheckConstraint(condition=models.Q(cost__gt=0), name='cost_is_known')
+        with mock.patch.object(Ware._meta, 'constraints', [rule]):
+            self.assertTrue(self._window_form(WareForm, {'name': 'New'}).is_valid())
 
     def test_only_the_field_goes_from_a_layout(self):
         from crispy_forms.bootstrap import Alert
@@ -745,13 +845,40 @@ class FieldPermissionDeclarationTests(SimpleTestCase):
         for model, path in (
                 (Ware, 'cost'), (Ware, '-cost'), (Ware, 'cost__gte'), (Ware, 't_cost'), (Ware, 'get_grade_display'),
                 (WareLine, 'ware.cost'), (WareLine, 'ware__margin'), (WareLine, 'ware.get_grade_display'),
-                (Ware, 'lines.first.ware.cost'), (Shelf, 'best_ware'), (Shelf, 'best_ware_id'), (Shelf, 'best_ware__name'),
+                (Ware, 'lines.first.ware.cost'), (WareLine, 'some_method.cost'), (ActivityLog, 'details.cost.old'),
+                (ActivityLog, 'content_object__cost'), (Shelf, 'best_ware'), (Shelf, 'best_ware_id'), (Shelf, 'best_ware__name'),
                 (Ware, 'shelf_set.all'), (Ware, 'shelf__name')):
             self.assertTrue(hides_path(nobody, model, path), path)
         for model, path in (
                 (Ware, 'price'), (Ware, 'price__cost'), (Ware, ''), (Ware, None), (WareLine, 'ware'), (WareLine, 'ware__name'),
-                (WareLine, 'cost'), (Ware, 'lines.first.label'), (Ware, 'get_absolute_url')):
+                (WareLine, 'cost'), (Ware, 'lines.first.label'), (Ware, 'get_absolute_url'), (ActivityLog, 'details.price')):
             self.assertFalse(hides_path(nobody, model, path), path)
+
+    @isolate_apps('dlux')
+    def test_a_field_is_asked_by_its_own_name_first(self):
+        class Supplier(models.Model):
+            dlux_field_permissions = {'secret': 'x.see', 'tax': 'x.see', 'shirt': 'x.see'}
+            secret = models.CharField(max_length=5, blank=True)
+            tax = models.IntegerField(default=0)
+            tax_id = models.CharField(max_length=5, blank=True)
+            shirt = models.IntegerField(default=0)
+            t_shirt = models.IntegerField(default=0)
+
+            class Meta:
+                app_label = 'dlux'
+
+        class Match(models.Model):
+            first = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='+')
+
+            class Meta:
+                app_label = 'dlux'
+
+        nobody = SimpleNamespace(is_authenticated=True, is_superuser=False, has_perm=lambda permission: False)
+        with mock.patch('dlux.utils.authorization.declaring_models', return_value=(Supplier,)):
+            self.assertTrue(hides_path(nobody, Match, 'first.secret'))
+            self.assertTrue(hides_path(nobody, Supplier, 'tax'))
+            for name in ('tax_id', 't_shirt'):
+                self.assertFalse(hides_path(nobody, Supplier, name), name)
 
     def test_details_that_are_no_changes_pass(self):
         self.assertIsNone(visible_log_details(None, 'x.y', None))
