@@ -62,6 +62,7 @@ for (const [language, width] of [['en', 1280], ['ar', 1280], ['en', 390], ['ar',
       // The seeded client ID is stored, so it wins; the field never shows the server's.
       const id = page.locator('[name="signin_google_client_id"]');
       assert.equal(await id.inputValue(), 'e2e.apps.googleusercontent.com');
+      await page.locator('[name="signin_apple_enabled"]').click();
       for (const name of ['signin_google_enabled', 'signin_google_client_id', 'signin_google_client_secret',
         'signin_apple_enabled', 'signin_apple_client_id', 'signin_apple_private_key']) {
         assert.equal(await page.locator(`[name="${name}"]`).isEnabled(), true, name);
@@ -90,7 +91,10 @@ test('saving the step stores none of the server\'s values', async () => {
   try {
     const id = 'extra_config.signin.google.client_id';
     const before = storedSettings()[id];
+    await page.locator('[name="signin_apple_enabled"]').click();
     await page.locator('[name="signin_apple_client_id"]').fill('com.example.site');
+    await page.locator('[name="signin_apple_team_id"]').fill('TEAM123456');
+    await page.locator('[name="signin_apple_key_id"]').fill('KEY1234567');
     await Promise.all([
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/modals/')),
       page.click('#universalDynamicModal .dlux-btn-submit'),
