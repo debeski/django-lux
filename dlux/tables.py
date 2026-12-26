@@ -272,7 +272,7 @@ class UserActivityLogTable(DluxTable):
 
 class UserActivityLogTableNoUser(UserActivityLogTable):
     class Meta(UserActivityLogTable.Meta):
-        exclude = ("user", "user.full_name", "scope")
+        exclude = ("user", "user.full_name", "created_by", "scope")
 
 
 class ScopeTable(DluxTable):

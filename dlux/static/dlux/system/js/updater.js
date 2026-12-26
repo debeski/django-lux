@@ -443,8 +443,9 @@
             }
             if (progressLog) progressLog.replaceChildren();
             renderDeployWarnings([]);
+            setProgressTitle('running');
             if (progressBar) {
-                progressBar.style.width = '100%';
+                progressBar.style.width = '4%';
                 progressBar.classList.add('progress-bar-animated');
                 progressBar.classList.remove('bg-danger', 'bg-success', 'bg-warning');
             }
@@ -472,11 +473,15 @@
 
         async function awaitImageCompletion() {
             let payload = null;
+            const tracked = imageUpdate;
             try {
                 payload = await jsonRequest(root.dataset.stateUrl, { method: 'GET' });
             } catch (_error) { /* web still recreating or behind maintenance */ }
-            if (!payload?.state) { scheduleImagePoll(); return; }
-            const tracked = imageUpdate;
+            // Another update was started from here meanwhile; it follows itself.
+            if (tracked?.token && imageUpdate?.token && imageUpdate.token !== tracked.token) return;
+            if (!payload) { scheduleImagePoll(); return; }
+            // An answer without a state is the sign-in page: the session ended meanwhile.
+            if (!payload.state) { window.location.reload(); return; }
             imageUpdate = payload.image_update || null;
             if (imageActive(imageUpdate)) { scheduleImagePoll(); return; }
             // The state view only carries an active update; the finished one is
@@ -575,21 +580,21 @@
                 const response = await fetch(deployStatusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                 if (response.ok) doc = await response.json();
             } catch (_error) { /* web/proxy briefly unreachable — keep polling */ }
-            // An inline update writes the same file with a different vocabulary;
-            // never let a lingering inline doc drive the image progress bar.
-            if (doc && (doc.kind === 'inline' || doc.kind === 'package')) doc = null;
             try {
                 const logResponse = await fetch(deployLogUrl, { cache: 'no-store' });
                 if (logResponse.ok) logText = (await logResponse.text()).trim();
             } catch (_error) { /* no console yet */ }
 
-            // The file keeps the end of the last update until this one writes to it.
+            // The file keeps the end of the last update until this one writes to it, and an
+            // inline update or a service restart writes to it too. Composer names the
+            // request in every failure of an image update.
             const own = isOwnDeploy(doc);
-            const settled = own === true || imgSawProgress || Date.now() - imgStarted > 20000;
-            if (own === false || (doc?.status === 'failed' && !settled)) {
+            const inline = doc?.kind === 'inline' || doc?.kind === 'package';
+            if (inline || own === false || (doc?.status === 'failed' && !own)) {
                 doc = null;
                 logText = '';
             }
+            const settled = own || imgSawProgress || Date.now() - imgStarted > 20000;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             if (DEPLOY_INPROG[st]) imgSawProgress = true;
             const said = st && `${st} ${doc.updated_at}`;
@@ -599,13 +604,11 @@
             }
             renderDeployProgress(doc, logText);
 
-            if (st === 'failed') {
-                setModalLocked(false);
-                return; // stop polling; operator dismisses
-            }
+            // The card follows once DjangoLux has closed the update too.
+            if (st === 'failed') setModalLocked(false);
             // An update that ends before Composer starts leaves no word in the file, so
             // a quiet file means: ask DjangoLux. It answers "still running" just as well.
-            if ((st === 'ready' && settled) || Date.now() - imgQuietSince > 20000) {
+            if (st === 'failed' || (st === 'ready' && settled) || Date.now() - imgQuietSince > 20000) {
                 await awaitImageCompletion();
                 return;
             }

@@ -99,10 +99,10 @@ class LogUserColumnTests(TestCase):
                     self.assertTrue(table.columns['created_by'].is_ordered)
 
     def test_a_table_that_leaves_the_person_out_still_does(self):
-        from dlux.tables import UserActivityLogTable
+        from dlux.tables import UserActivityLogTable, UserActivityLogTableNoUser
 
-        table = UserActivityLogTable([], exclude=('created_by',))
-        self.assertNotIn('created_by', [column.name for column in table.columns])
+        for table in (UserActivityLogTable([], exclude=('created_by',)), UserActivityLogTableNoUser([])):
+            self.assertNotIn('created_by', [column.name for column in table.columns])
 
     def test_hiding_the_scope_brings_no_audit_column_back(self):
         with override_settings(DLUX_AUDIT_COLUMNS=('last_login', 'number')):
