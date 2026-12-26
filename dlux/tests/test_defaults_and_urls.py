@@ -42,6 +42,7 @@ from dlux.system.constants import (
 from dlux.context_processors import dlux_context
 from dlux.forms import SystemSettingsForm, _build_file_widget
 from dlux.models import SystemSettings
+from dlux.tests.theme_css import effective_css
 from dlux.themes import get_theme_names
 from dlux.utils import (
     decrypt_email_secret,
@@ -3315,29 +3316,24 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('#a8ffe4', contents)
 
     def test_dark_family_themes_own_file_field_overrides(self):
-        static_root = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
-
         for theme_name in ('dark', 'retro', 'gothic', 'prism', 'aether', 'neon'):
-            contents = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
+            contents = effective_css(theme_name)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-card {{', contents)
-            self.assertIn(f':root.theme-{theme_name} .dlux-file-field.is-dragover .dlux-file-card,', contents)
+            self.assertIn(f':root.theme-{theme_name} .dlux-file-field.is-dragover .dlux-file-card {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-upload {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-scan {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-tool-clear {{', contents)
             self.assertIn(f':root.theme-{theme_name} .dlux-file-meta {{', contents)
 
     def test_prism_and_aether_theme_owned_logo_overrides(self):
-        static_root = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
-
         for theme_name in ('prism', 'aether'):
-            contents = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
+            contents = effective_css(theme_name)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {{', contents)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="halo"] .titlebar__logo {{', contents)
             self.assertIn(f':root.theme-{theme_name} .titlebar[data-titlebar-logo-treatment="contrast"] .titlebar__logo {{', contents)
 
     def test_options_theme_system_settings_tiles_include_aether(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'aether.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('aether')
 
         for selector in (
             ':root.theme-aether .dlux-system-settings-actions .dlux-system-settings-tile',
@@ -3354,16 +3350,14 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
             self.assertRegex(contents, re.escape(selector) + r'\s*[,{]', selector)
 
     def test_neon_language_pill_rules_do_not_capture_choice_selectors(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
         self.assertIn('.lang-option:not(.dlux-choice-option__surface--toggle)', contents)
         self.assertNotRegex(contents, r'(?m)^\s*:root\.theme-neon\s+\.lang-active\b')
         self.assertNotRegex(contents, r'(?m)^\s*\.theme-neon\s+\.lang-active\b')
 
     def test_neon_avoids_page_wide_expensive_effects(self):
-        css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = css_path.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
         self.assertNotIn('animation: cyberPulse', contents)
         self.assertNotIn('animation: scanlines', contents)

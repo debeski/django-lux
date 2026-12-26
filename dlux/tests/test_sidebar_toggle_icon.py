@@ -7,6 +7,8 @@ setup_test_environment()
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
+from .theme_css import effective_css
+
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
 from dlux.system.constants import (
@@ -682,8 +684,7 @@ class IconPickerPopoverModeTests(SimpleTestCase):
         self.assertIn('background-color: var(--bs-body-bg, #fff);', block)
         for theme in ('dark', 'gothic', 'neon', 'retro', 'prism', 'mono', 'aether'):
             with self.subTest(theme=theme):
-                theme_css = (_STATIC / 'themes' / 'css' / f'{theme}.css').read_text(encoding='utf-8')
-                self.assertIn('--bs-body-bg:', theme_css)
+                self.assertIn('--bs-body-bg:', effective_css(theme))
 
     def test_a_popover_closes_on_an_outside_click(self):
         js = (_STATIC / 'helpers' / 'icon_picker' / 'js' / 'main.js').read_text(encoding='utf-8')

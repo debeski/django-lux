@@ -21,8 +21,8 @@
     --dlux-line-accent: rgba(var(--primal-rgb), 0.24);
 
     /* Surfaces and fills */
-    --dlux-bs-table-bg-type: var(--body);
-    --dlux-bs-table-bg-type-2: var(--table-row);
+    --dlux-stripe-odd: var(--body);
+    --dlux-stripe-even: var(--table-row);
     --dlux-tool-hover-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.18), transparent 70%), rgba(255, 255, 255, 0.08);
     --dlux-recess-bg: var(--hbody);
 
@@ -271,9 +271,12 @@
             text-shadow: var(--dlux-label-glow, none) !important;
         }
 
+        .progress:where(:not(.progress-custom)) {
+            background-color: var(--dlux-recess-bg) !important;
+        }
+
         .progress {
             border: 1px solid var(--dlux-line-soft) !important;
-            background-color: var(--dlux-recess-bg) !important;
             box-shadow: var(--dlux-progress-shadow, inset 0 1px 2px rgba(0, 0, 0, 0.35)) !important;
         }
 
@@ -355,9 +358,17 @@
         box-shadow: var(--dlux-glass-shadow) !important;
     }
 
+    /* A flat card colour leaves an options panel its own gradient; a drawn one covers it. */
+    &:where(.theme-dark, .theme-retro, .theme-prism) .option-section:not([class*="text-bg-"]):not([class*="bg-"]) {
+        background-color: var(--dlux-card-bg, var(--table-row)) !important;
+    }
+
+    &:where(.theme-mono, .theme-gothic, .theme-aether) .option-section:not([class*="text-bg-"]):not([class*="bg-"]) {
+        background: var(--dlux-card-bg, var(--table-row)) !important;
+    }
+
     &:where(.theme-mono, .theme-dark, .theme-gothic, .theme-retro, .theme-aether, .theme-prism) {
         .option-section:not([class*="text-bg-"]):not([class*="bg-"]) {
-            background: var(--dlux-card-bg, var(--table-row)) !important;
             color: var(--title) !important;
         }
     }
@@ -428,12 +439,6 @@
         .list-group-item.active {
             box-shadow: var(--dlux-list-group-item-active-shadow, inset 0 -2px 0 var(--primal)) !important;
         }
-
-        *:focus-visible {
-            outline: var(--dlux-any-focus-visible-outline, 2px solid rgba(125, 211, 252, 0.55)) !important;
-            outline-offset: 2px !important;
-            box-shadow: var(--dlux-any-focus-visible-shadow, none) !important;
-        }
     }
 
     &:where(.theme-aether, .theme-prism) {
@@ -501,7 +506,7 @@
     &:where(.theme-mono, .theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) {
         .btn-primary {
             border-color: var(--dlux-btn-primary-line, var(--dlux-line-focus)) !important;
-            background: var(--dlux-btn-primary-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-btn-primary-bg, var(--dlux-fill-accent)) !important;
         }
 
         .btn-primary:hover {
@@ -512,7 +517,7 @@
 
         .btn-primary:active {
             border-color: var(--dlux-btn-primary-active-line, var(--dlux-line-focus)) !important;
-            background: var(--dlux-btn-primary-active-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-btn-primary-active-bg, var(--dlux-fill-accent)) !important;
         }
     }
 
@@ -535,7 +540,7 @@
     &:where(.theme-mono, .theme-gothic, .theme-retro, .theme-neon, .theme-prism) {
         .btn-primary * {
             border-color: var(--dlux-btn-primary-any-line, var(--primal)) !important;
-            background: var(--dlux-btn-primary-any-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-btn-primary-any-bg, var(--dlux-fill-accent)) !important;
         }
     }
 
@@ -642,6 +647,12 @@
     }
 
     /* --- Forms and fields --- */
+    /* The ring colour lives on the forms: outside one this declaration is void and a field keeps still. */
+    .form-control:focus,
+    .form-select:focus {
+        box-shadow: var(--dlux-field-focus-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.18rem var(--dlux-document-form-focus-ring)) !important;
+    }
+
     :is(.form-control, .form-select) {
         border-color: var(--dlux-line) !important;
         color: var(--title) !important;
@@ -683,7 +694,7 @@
     &:where(.theme-gothic, .theme-retro, .theme-aether, .theme-prism) {
         .form-control[type="file"]::file-selector-button {
             border: none !important;
-            background: var(--dlux-form-control-file-file-selector-button-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-form-control-file-file-selector-button-bg, var(--dlux-fill-accent)) !important;
             color: var(--dlux-form-control-file-file-selector-button-ink, var(--body)) !important;
             border-inline-end: var(--dlux-form-control-file-file-selector-button-border-inline-end, 1px solid rgba(var(--primal-rgb), 0.2)) !important;
             font-weight: 600 !important;
@@ -752,6 +763,10 @@
     }
 
     /* --- Filter bar --- */
+    &:where(.theme-dark, .theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) .dlux-filter :is(.form-control, .form-select, textarea) {
+        border-color: var(--dlux-filter-field-line, rgba(var(--primal-rgb), 0.18)) !important;
+    }
+
     .dlux-filter {
         --dlux-document-form-surface: var(--dlux-form-surface);
         --dlux-document-form-border: var(--dlux-form-border);
@@ -1008,7 +1023,7 @@
 
     .table>tbody>tr:nth-child(odd)>td,
     .table>tbody>tr:nth-child(odd)>th {
-        --bs-table-bg-type: var(--dlux-bs-table-bg-type) !important;
+        --bs-table-bg-type: var(--dlux-stripe-odd) !important;
         background-color: var(--dlux-table-tbody-odd-td-bg, var(--on-primal)) !important;
         color: var(--htitle) !important;
     }
@@ -1016,7 +1031,7 @@
     .table>tbody>tr:nth-child(even)>td,
     .table>tbody>tr:nth-child(even)>th {
         color: var(--htitle) !important;
-        --bs-table-bg-type: var(--dlux-bs-table-bg-type-2) !important;
+        --bs-table-bg-type: var(--dlux-stripe-even) !important;
         background-color: var(--table-row) !important;
     }
 
@@ -1033,7 +1048,7 @@
 
     .pagination .page-item.active .page-link {
         border-color: var(--dlux-pagination-page-item-active-page-link-line, var(--primal)) !important;
-        background: var(--dlux-pagination-page-item-active-page-link-bg) !important;
+        background: var(--dlux-fill-accent) !important;
         color: var(--on-primal) !important;
     }
 
@@ -1086,6 +1101,12 @@
     }
 
     /* --- Menus --- */
+    &:where(.theme-mono, .theme-dark, .theme-gothic, .theme-retro, .theme-neon) .dlux-tooltip {
+        --dlux-tooltip-bg: var(--dlux-tip-bg);
+        --dlux-tooltip-border: var(--dlux-tip-line, rgba(var(--primal-rgb), 0.22));
+        --dlux-tooltip-color: var(--dlux-tip-ink, var(--primal));
+    }
+
     .dropdown-menu {
         border-color: var(--dlux-dropdown-menu-line, var(--dlux-line-soft)) !important;
         background-color: var(--table-row) !important;
@@ -1231,7 +1252,7 @@
     .modern-tabs .nav-link.active {
         border-color: var(--dlux-modern-tabs-nav-link-active-line, rgba(var(--primal-rgb), 0.95)) !important;
         color: var(--dlux-modern-tabs-nav-link-active-ink, var(--on-primal)) !important;
-        background: var(--dlux-modern-tabs-nav-link-active-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+        background: var(--dlux-modern-tabs-nav-link-active-bg, var(--dlux-fill-accent)) !important;
     }
 
     &:where(.theme-dark, .theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) {
@@ -1245,7 +1266,7 @@
             color: var(--dlux-nav-link-ink, var(--dlux-ink-quiet)) !important;
         }
 
-        .nav-link:hover {
+        .nav-link:where(:not(.active)):hover {
             color: var(--dlux-ink-mark) !important;
         }
 
@@ -1344,13 +1365,13 @@
 
     .text-bg-primary {
         border: 1px solid var(--dlux-line-accent) !important;
-        background: var(--dlux-text-bg-primary-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+        background: var(--dlux-text-bg-primary-bg, var(--dlux-fill-accent)) !important;
         color: var(--dlux-text-bg-primary-ink, var(--on-primal)) !important;
     }
 
     &:where(.theme-mono, .theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) {
         .badge.bg-primary {
-            background: var(--dlux-badge-bg-primary-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-badge-bg-primary-bg, var(--dlux-fill-accent)) !important;
         }
 
         .text-bg-primary {
@@ -1360,7 +1381,7 @@
         .badge.text-bg-primary {
             border: 1px solid var(--dlux-line-accent) !important;
             text-shadow: none !important;
-            background: var(--dlux-badge-text-bg-primary-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-badge-text-bg-primary-bg, var(--dlux-fill-accent)) !important;
             color: var(--on-primal) !important;
         }
     }
@@ -1615,6 +1636,10 @@
     }
 
     /* --- Sidebar --- */
+    &:where(.theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) .theme-preview.active {
+        outline-color: var(--dlux-preview-line, var(--primal)) !important;
+    }
+
     #sidebar {
         background: var(--dlux-sidebar-bg, linear-gradient(180deg, var(--hbody) 0%, var(--body) 100%)) !important;
         --sidebar-edge-color: var(--dlux-sidebar-edge-color);
@@ -1721,6 +1746,9 @@
 
         .sidebar-density-popup .small {
             color: var(--dlux-sidebar-density-popup-small-ink, var(--dlux-ink-action)) !important;
+        }
+
+        .sidebar-density-popup .small:where(:not(.theme-dark *)) {
             border-bottom-color: var(--dlux-line-soft) !important;
         }
 
@@ -2271,7 +2299,7 @@
         .dlux-system-settings-shell .text-bg-primary {
             border: 1px solid var(--dlux-line-accent) !important;
             text-shadow: none !important;
-            background: var(--dlux-badge-text-bg-primary-bg, var(--dlux-pagination-page-item-active-page-link-bg)) !important;
+            background: var(--dlux-badge-text-bg-primary-bg, var(--dlux-fill-accent)) !important;
             color: var(--on-primal) !important;
         }
     }
@@ -2387,6 +2415,10 @@
     }
 
     /* --- Tutorial --- */
+    &:where(.theme-dark, .theme-retro, .theme-aether, .theme-prism) #tutorial-controls {
+        --tut-next-shadow: var(--dlux-tut-next-shadow);
+    }
+
     .driver-popover {
         border-color: var(--dlux-user-dropdown-card-line, rgba(var(--primal-rgb), 0.18)) !important;
         color: var(--title) !important;
@@ -2494,6 +2526,28 @@
 
         .tut-btn-next {
             border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        }
+    }
+
+    /* --- Keyboard focus: last, over every shadow above --- */
+    &:where(.theme-neon, .theme-aether, .theme-prism) {
+        *:focus-visible {
+            outline: var(--dlux-focus-outline, 2px solid rgba(125, 211, 252, 0.55)) !important;
+            outline-offset: 2px !important;
+            box-shadow: var(--dlux-focus-glow, none) !important;
+        }
+    }
+
+    /* --- Printing --- */
+    @media print {
+        &:where(:not(.theme-dark)) * {
+            text-shadow: none !important;
+            box-shadow: none !important;
+        }
+
+        &::before,
+        body::after {
+            display: none !important;
         }
     }
 }

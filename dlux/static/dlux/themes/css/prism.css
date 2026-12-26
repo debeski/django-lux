@@ -54,6 +54,7 @@
     --dlux-titlebar-btn-ink: var(--prism-accent);
 
     /* Lines */
+    --dlux-filter-field-line: var(--prism-line);
     --dlux-line-soft: var(--prism-line);
     --dlux-line-hover: rgba(255, 255, 255, 0.16);
     --dlux-line-faint: var(--prism-line);
@@ -77,7 +78,7 @@
 
     /* Surfaces and fills */
     --dlux-panel-bg: linear-gradient(180deg, rgba(42, 47, 56, 0.98), rgba(24, 27, 34, 0.98));
-    --dlux-pagination-page-item-active-page-link-bg: var(--primal);
+    --dlux-fill-accent: var(--primal);
     --dlux-hover-bg: rgba(255, 255, 255, 0.08);
     --dlux-strip-bg: linear-gradient(180deg, rgba(42, 47, 56, 0.96), rgba(34, 38, 47, 0.94));
     --dlux-tool-hover-bg: rgba(255, 255, 255, 0.07);
@@ -214,6 +215,7 @@
     --dlux-setup-muted: var(--prism-muted);
 
     /* Tutorial */
+    --dlux-tut-next-shadow: rgba(0, 0, 0, 0.28);
     --dlux-tut-bar-bg: rgba(34, 38, 47, 0.98);
     --dlux-tut-progress-color: var(--primal_dark);
     --dlux-tut-next-bg: var(--primal);
@@ -240,8 +242,7 @@
 }
 
 /* --- Buttons --- */
-:root.theme-prism :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light),
-:root.theme-prism .btn-primary:is(:hover, :active) {
+:root.theme-prism :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light) {
     font-weight: 600 !important;
 }
 
@@ -251,27 +252,13 @@
 }
 
 /* --- Forms and fields --- */
-:root.theme-prism .form-control:focus,
-:root.theme-prism .form-select:focus {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.18rem var(--dlux-document-form-focus-ring) !important;
-}
-
 /* --- Filter bar --- */
-:root.theme-prism .dlux-filter :is(.form-control, .form-select),
-:root.theme-prism .dlux-filter textarea {
-    border-color: var(--prism-line) !important;
-}
-
 /* --- Tables and pagination --- */
 :root.theme-prism .pagination .page-link {
     box-shadow: inset 0 1px 0 var(--prism-line-soft) !important;
 }
 
 /* --- Sidebar --- */
-:root.theme-prism .theme-preview.active {
-    outline-color: var(--primal) !important;
-}
-
 :root.theme-prism .sidebar-toolbar {
     border-top: 1px solid var(--prism-line) !important;
 }
@@ -282,17 +269,3 @@
 }
 
 /* --- Tutorial --- */
-:root.theme-prism #tutorial-controls {
-    --tut-next-shadow: rgba(0, 0, 0, 0.28);
-}
-
-@media print {
-    :root.theme-prism * {
-        text-shadow: none !important;
-        box-shadow: none !important;
-    }
-
-    :root.theme-prism::before {
-        display: none !important;
-    }
-}

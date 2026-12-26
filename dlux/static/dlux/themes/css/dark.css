@@ -26,6 +26,7 @@
     --bs-link-hover-color-rgb: 148, 163, 184;
 
     /* Text */
+    --dlux-tip-ink: #fff;
     --dlux-ink-mark: #f8f9fa;
     --dlux-ink-muted: #adb5bd;
     --dlux-ink-tool: rgba(255, 255, 255, 0.65);
@@ -61,6 +62,8 @@
     --dlux-driver-popover-close-btn-hover-ink: #ef4444;
 
     /* Lines */
+    --dlux-tip-line: rgba(255, 255, 255, 0.05);
+    --dlux-filter-field-line: var(--dlux-form-border);
     --dlux-line-soft: rgba(255, 255, 255, 0.06);
     --dlux-line-hover: rgba(var(--primal-rgb), 0.26);
     --dlux-line-faint: rgba(255, 255, 255, 0.1);
@@ -91,8 +94,9 @@
     --dlux-trigger-avatar-line: rgba(255, 255, 255, 0.15);
 
     /* Surfaces and fills */
+    --dlux-tip-bg: rgba(30, 30, 30, 0.95);
     --dlux-panel-bg: rgba(30, 30, 30, 0.98);
-    --dlux-pagination-page-item-active-page-link-bg: var(--primal);
+    --dlux-fill-accent: var(--primal);
     --dlux-hover-bg: rgba(255, 255, 255, 0.12);
     --dlux-strip-bg: rgba(255, 255, 255, 0.03);
     --dlux-recess-bg: #121212;
@@ -130,6 +134,7 @@
     --dlux-driver-popover-next-btn-hover-bg: #2563eb;
 
     /* Shadows and glows */
+    --dlux-field-focus-shadow: none;
     --dlux-glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
     --dlux-float-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     --dlux-lift-shadow: none;
@@ -219,6 +224,7 @@
     --dlux-setup-muted: #cbd5e1;
 
     /* Tutorial */
+    --dlux-tut-next-shadow: rgba(59, 130, 246, 0.25);
     --dlux-tut-bar-bg: rgba(30, 30, 30, 0.96);
     --dlux-tut-progress-color: #ced4da;
     --dlux-tut-next-bg: #3b82f6;
@@ -294,11 +300,6 @@
 }
 
 /* --- Forms and fields --- */
-:root.theme-dark .form-control:focus,
-:root.theme-dark .form-select:focus {
-    box-shadow: none !important;
-}
-
 :root.theme-dark .dlux-form :is(.form-control, .form-select),
 :root.theme-dark :is(.dlux-form, .dlux-document-form) textarea,
 :root.theme-dark .dlux-document-form :is(.form-control, .form-select) {
@@ -328,11 +329,6 @@
 }
 
 /* --- Filter bar --- */
-:root.theme-dark .dlux-filter :is(.form-control, .form-select),
-:root.theme-dark .dlux-filter textarea {
-    border-color: var(--dlux-document-form-border) !important;
-}
-
 :root.theme-dark .dlux-filter .form-control:focus,
 :root.theme-dark .dlux-filter .form-select:focus,
 :root.theme-dark .dlux-filter textarea:focus {
@@ -388,11 +384,6 @@
 }
 
 /* --- Menus --- */
-:root.theme-dark .dlux-tooltip {
-    --dlux-tooltip-bg: rgba(30, 30, 30, 0.95);
-    --dlux-tooltip-border: rgba(255, 255, 255, 0.05);
-}
-
 /* --- Badges and alerts --- */
 :root.theme-dark .alert-success .alert-link {
     color: #4ade80 !important;
@@ -599,10 +590,6 @@ html[dir="rtl"] :root.theme-dark .activity-timeline {
 }
 
 /* --- Tutorial --- */
-:root.theme-dark #tutorial-controls {
-    --tut-next-shadow: rgba(59, 130, 246, 0.25);
-}
-
 /* The dialog keeps its own lighter scroll thumb. */
 :root.theme-dark #universalDynamicModalBody::-webkit-scrollbar-thumb {
     background: rgba(var(--primal-rgb), 0.28) !important;

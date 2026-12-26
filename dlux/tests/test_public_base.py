@@ -112,6 +112,7 @@ class PublicBaseTests(TestCase):
         self.assertIn('<meta name="description" content="Find a public service">', html)
         self.assertIn('class="theme-dark"', html)
         self.assertRegex(html, r'href="[^"]*dlux/themes/css/dark\.css')
+        self.assertLess(html.index('dlux/themes/css/components.css'), html.index('dlux/themes/css/dark.css'))
         self.assertIn('class="dlux-public-header"', html)
         self.assertIn('href="/fonts/cairo.css"', html)
 

@@ -81,9 +81,10 @@
     --dlux-titlebar-btn-line: rgba(157, 78, 221, 0.18);
 
     /* Surfaces and fills */
+    --dlux-tip-bg: rgba(10, 5, 16, 0.95);
     --dlux-btn-primary-end: var(--gothic-cyan);
     --dlux-panel-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98));
-    --dlux-pagination-page-item-active-page-link-bg: linear-gradient(135deg, var(--primal) 0%, var(--gothic-cyan) 100%);
+    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, var(--gothic-cyan) 100%);
     --dlux-hover-bg: rgba(var(--primal-rgb), 0.12);
     --dlux-strip-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.96), rgba(18, 10, 26, 0.94));
     --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.1);
@@ -120,6 +121,7 @@
     --dlux-badge-bg-danger-bg: linear-gradient(135deg, var(--primal_dark) 0%, #a050d0 100%);
 
     /* Shadows and glows */
+    --dlux-field-focus-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.2), 0 0 15px rgba(var(--primal-rgb), 0.2);
     --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(157, 78, 221, 0.08);
     --dlux-float-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--primal-rgb), 0.12);
     --dlux-lift-shadow: 0 12px 30px rgba(0, 0, 0, 0.44), 0 0 20px rgba(var(--primal-rgb), 0.08), inset 0 1px 0 rgba(224, 170, 255, 0.05), inset 0 -1px 0 rgba(var(--primal-rgb), 0.16);
@@ -259,8 +261,7 @@
 }
 
 /* --- Buttons --- */
-:root.theme-gothic :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light),
-:root.theme-gothic .btn-primary:is(:hover, :active) {
+:root.theme-gothic :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light) {
     font-weight: 600 !important;
 }
 
@@ -269,30 +270,14 @@
 }
 
 /* --- Forms and fields --- */
-:root.theme-gothic .form-control:focus,
-:root.theme-gothic .form-select:focus {
-    box-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.2), 0 0 15px rgba(var(--primal-rgb), 0.2) !important;
-}
-
 :root.theme-gothic .form-control[type="file"]::file-selector-button:hover {
     box-shadow: 0 0 15px rgba(157, 78, 221, 0.4) !important;
 }
 
 /* --- Filter bar --- */
-:root.theme-gothic .dlux-filter :is(.form-control, .form-select),
-:root.theme-gothic .dlux-filter textarea {
-    border-color: rgba(var(--primal-rgb), 0.18) !important;
-}
-
 /* --- Menus --- */
 :root.theme-gothic .context-menu-item.text-danger:is(:hover, :focus, :active) {
     text-shadow: none !important;
-}
-
-:root.theme-gothic .dlux-tooltip {
-    --dlux-tooltip-bg: rgba(10, 5, 16, 0.95);
-    --dlux-tooltip-border: rgba(var(--primal-rgb), 0.22);
-    --dlux-tooltip-color: var(--primal);
 }
 
 /* --- Badges and alerts --- */
@@ -310,18 +295,3 @@
 }
 
 /* --- Sidebar --- */
-:root.theme-gothic .theme-preview.active {
-    outline-color: var(--primal) !important;
-}
-
-@media print {
-    :root.theme-gothic * {
-        text-shadow: none !important;
-        box-shadow: none !important;
-    }
-
-    :root.theme-gothic body::after,
-    :root.theme-gothic::before {
-        display: none !important;
-    }
-}

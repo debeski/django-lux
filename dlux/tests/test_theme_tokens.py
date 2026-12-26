@@ -1,30 +1,26 @@
 """Custom-property contract between the theme files and the rest of the CSS.
 
-The theme de-duplication planned for 1.8.x moves ~264 selectors shared by the
-seven full themes into one structural stylesheet written against tokens, leaving
-each theme as a block of token values. That refactor has exactly one silent
-failure mode: a token the structural sheet references that some theme forgets to
-define. CSS does not error on it — `var(--gone)` with no fallback makes the whole
+The seven large themes share one component stylesheet, `themes/css/components.css`,
+written against tokens; each theme's own file is mostly token values. That has
+exactly one silent failure mode: a token the shared sheet references that some
+theme forgets to define. CSS does not error on it — `var(--gone)` with no fallback makes the whole
 declaration invalid at computed-value time, so the property falls back to
 inherited or initial and the page merely looks slightly wrong, in one theme, on
 one component.
 
-These tests make that failure loud. They are deliberately written against the
-current file layout *and* the post-refactor one: the rule is about tokens, not
-about which file declares them.
+These tests make that failure loud. A theme is read as what it amounts to, the
+shared sheet and its own file together (`theme_css.py`): the rule is about tokens,
+not about which file declares them.
 """
 import re
 from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from .theme_css import COMPONENTS, effective_css, read_css, shared_themes, split_selectors, theme_files
+
 STATIC = Path(__file__).resolve().parents[1] / 'static'
 THEME_DIR = STATIC / 'dlux' / 'themes' / 'css'
-
-# previews.css generates swatches, it is not a selectable theme. Files whose
-# name starts with an underscore are shared partials (`_structure.css`), not
-# themes either — they are the sheets the themes supply tokens *to*.
-NOT_A_THEME = {'previews'}
 
 DEFINITION = re.compile(r'(--[a-zA-Z0-9_-]+)\s*:')
 # Group 2 is the comma that introduces a fallback: var(--x, something).
@@ -35,21 +31,15 @@ def _strip_comments(css):
     return re.sub(r'/\*.*?\*/', '', css, flags=re.S)
 
 
-def _theme_files():
-    return sorted(
-        p for p in THEME_DIR.glob('*.css')
-        if p.stem not in NOT_A_THEME and not p.stem.startswith('_')
-    )
+_theme_files = theme_files
 
 
 def _dlux_css(include_themes=True):
     """Stylesheets dlux owns — the only ones whose references are policed.
 
     `include_themes=False` means "the shared layer": everything that is not a
-    per-theme value sheet. `_structure.css` lives in the themes directory for
-    filing reasons but IS shared — it is the sheet the themes supply tokens to,
-    so its references must fall under the cross-theme contract. Excluding it
-    just because of its folder would blind the one test written to guard it.
+    per-theme value sheet. `components.css` lives beside the themes but is shared
+    by seven of them; `SharedComponentSheetTests` holds it to their tokens.
     """
     theme_files = {p for p in _theme_files()}
     for path in sorted((STATIC / 'dlux').rglob('*.css')):
@@ -74,7 +64,7 @@ def _vendor_css():
 
 
 def _tokens_defined_by(path):
-    return set(DEFINITION.findall(_strip_comments(path.read_text(encoding='utf-8'))))
+    return set(DEFINITION.findall(_strip_comments(read_css(path))))
 
 
 # Tokens referenced with no fallback that nothing defines. Every one of these is
@@ -170,29 +160,25 @@ class ThemeTokenContractTests(SimpleTestCase):
         requiring every theme to define another theme's palette would be
         nonsense.
 
-        Today the shared sheets reference few theme-supplied tokens, so this
-        passes easily. Once the ~264 shared selectors move into a structural
-        stylesheet, that sheet is a non-theme file, so everything it references
-        lands in this contract and the test starts doing real work — without
-        being rewritten. It is written against the rule, not the file layout.
+        `components.css` is left to `SharedComponentSheetTests`: the five light
+        themes never load it.
         """
         base = set()
         for path in (*_dlux_css(include_themes=False), *_vendor_css()):
-            base |= _tokens_defined_by(path)
+            if path != COMPONENTS:
+                base |= _tokens_defined_by(path)
 
         per_theme = {p.stem: _tokens_defined_by(p) for p in _theme_files()}
         self.assertTrue(per_theme, 'no theme files found')
 
-        # Scope matters a second time, now on the reference side. A rule in the
-        # shared layer may target a subset of themes — `_structure.css` scopes
-        # every rule to the seven full themes with
-        # `:root:is(.theme-mono, ... , .theme-aether)`, and the five palette
-        # themes never match it. Demanding that they define tokens they can
-        # never use would be a false failure, so each token is only required
-        # from the themes whose rules actually reference it.
+        # Scope matters a second time, now on the reference side: a rule may
+        # target a subset of themes, so each token is only required from the
+        # themes whose rules actually reference it.
         all_themes = set(per_theme)
         required_from = {}
         for path in _dlux_css(include_themes=False):
+            if path == COMPONENTS:
+                continue
             css = _strip_comments(path.read_text(encoding='utf-8'))
             for sel, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
                 scoped = set(re.findall(r'\.theme-([a-z0-9_-]+)', sel)) & all_themes
@@ -263,7 +249,7 @@ class ThemeSelectorsLiveInThemeFilesTests(SimpleTestCase):
 
 
 def _root_tokens(path):
-    css = _strip_comments(path.read_text(encoding='utf-8'))
+    css = _strip_comments(read_css(path))
     match = re.search(r':root\.theme-%s\s*\{(.*?)\}' % re.escape(path.stem), css, re.S)
     return dict(re.findall(r'(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);', match.group(1))) if match else {}
 
@@ -386,8 +372,8 @@ class AccentTextTokenTests(SimpleTestCase):
             if path.stem not in self.LIGHT:
                 with self.subTest(theme=path.stem):
                     self.assertRegex(
-                        path.read_text(encoding='utf-8'),
-                        rf':root\.theme-{path.stem} \.btn-close \{{[^}}]*filter: invert\(',
+                        effective_css(path.stem),
+                        rf':root\.theme-{path.stem} \.btn-close \{{[^}}]*filter: (?:var\(--dlux-btn-close-filter, )?invert\(',
                     )
 
     def test_emphasis_text_is_only_used_on_its_subtle_badge(self):
@@ -405,7 +391,7 @@ class FormActionThemeTests(SimpleTestCase):
     """The modal footer's ✓/✗ actions and the form cards take every colour from theme tokens."""
 
     def _rules(self, path, needle):
-        css = _strip_comments(path.read_text(encoding='utf-8'))
+        css = _strip_comments(read_css(path))
         for block in css.split('}'):
             selector, _, body = block.partition('{')
             if needle in selector:
@@ -435,3 +421,65 @@ class FormActionThemeTests(SimpleTestCase):
                     with self.subTest(theme=path.stem, selector=selector[:80]):
                         stripped = selector.replace(':not(.dlux-form-action .bi)', '').replace(':not(.dlux-form-card-icon .bi)', '')
                         self.assertNotIn(needle, stripped)
+
+
+class SharedComponentSheetTests(SimpleTestCase):
+    """`components.css` dresses the seven large themes; a theme's file sets tokens and
+    holds what only that theme does."""
+
+    def test_it_covers_the_themes_that_link_it(self):
+        from dlux.themes import THEME_COMPONENTS_CSS, get_builtin_themes
+
+        linking = {theme['slug'] for theme in get_builtin_themes() if theme.get('components_path')}
+        self.assertEqual(set(shared_themes()), linking)
+        self.assertEqual({theme.get('components_path') for theme in get_builtin_themes()} - {None}, {THEME_COMPONENTS_CSS})
+        self.assertEqual(STATIC / THEME_COMPONENTS_CSS, COMPONENTS)
+
+    def test_every_scope_names_shared_themes(self):
+        css = _strip_comments(COMPONENTS.read_text(encoding='utf-8'))
+        for scope in re.findall(r'&:where\(((?:\.theme-\w+(?:, )?)+)\)', css):
+            names = [name.removeprefix('.theme-') for name in split_selectors(scope)]
+            with self.subTest(scope=scope):
+                self.assertLessEqual(set(names), set(shared_themes()))
+                self.assertLess(len(set(names)), len(shared_themes()), 'a scope of every theme is no scope')
+
+    def test_every_token_it_reads_reaches_every_theme(self):
+        """A token without a fallback is set by the theme, by the sheet, or by the base styles."""
+        elsewhere = set()
+        for path in (*_dlux_css(include_themes=False), *_vendor_css()):
+            if path != COMPONENTS:
+                elsewhere |= _tokens_defined_by(path)
+        for slug in shared_themes():
+            css = effective_css(slug)
+            # A value may itself be a fallback: only a reference with no comma after its name counts.
+            missing = {
+                name for name, fallback in REFERENCE.findall(css) if not fallback
+            } - set(DEFINITION.findall(css)) - elsewhere
+            with self.subTest(theme=slug):
+                self.assertEqual(sorted(missing), [])
+
+    def test_no_theme_sets_a_token_nobody_reads(self):
+        everything = '\n'.join(
+            path.read_text(encoding='utf-8')
+            for path in (Path(__file__).resolve().parents[1]).rglob('*')
+            if path.is_file() and path.suffix in {'.css', '.js', '.html'} and 'tests' not in path.parts
+        )
+        read = set(re.findall(r'var\(\s*(--dlux-[\w-]+)', everything)) | set(re.findall(r"getPropertyValue\(\s*['\"](--[\w-]+)", everything))
+        for slug in shared_themes():
+            own = _strip_comments((THEME_DIR / f'{slug}.css').read_text(encoding='utf-8'))
+            root = re.search(r':root\.theme-%s\s*\{([^{}]*)\}' % slug, own).group(1)
+            with self.subTest(theme=slug):
+                self.assertEqual(sorted({t for t in DEFINITION.findall(root) if t.startswith('--dlux-')} - read), [])
+
+    def test_a_rule_most_themes_share_is_not_repeated_in_their_files(self):
+        """The same selector and property in four of the seven files belongs in the shared sheet."""
+        seen = {}
+        for slug in shared_themes():
+            css = _strip_comments((THEME_DIR / f'{slug}.css').read_text(encoding='utf-8'))
+            for prelude, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+                for selector in split_selectors(prelude):
+                    if f':root.theme-{slug} ' not in selector:
+                        continue
+                    for name in re.findall(r'(?:^|;)\s*([a-z-]+)\s*:', body):
+                        seen.setdefault((selector.replace(f'.theme-{slug}', ''), name), set()).add(slug)
+        self.assertEqual({key: sorted(slugs) for key, slugs in seen.items() if len(slugs) > 3}, {})

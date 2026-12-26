@@ -71,6 +71,8 @@
     --dlux-ink-title-hover: var(--primal);
 
     /* Lines */
+    --dlux-preview-line: var(--title);
+    --dlux-filter-field-line: var(--aether-line);
     --dlux-line-soft: var(--aether-line);
     --dlux-line-hover: rgba(255, 255, 255, 0.16);
     --dlux-line-faint: var(--aether-line);
@@ -97,9 +99,9 @@
 
     /* Surfaces and fills */
     --dlux-panel-bg: linear-gradient(180deg, rgba(35, 44, 55, 0.96), rgba(13, 17, 22, 0.98)), var(--aether-cut);
-    --dlux-pagination-page-item-active-page-link-bg: var(--aether-spectrum);
+    --dlux-fill-accent: var(--aether-spectrum);
     --dlux-hover-bg: rgba(255, 255, 255, 0.08);
-    --dlux-bs-table-bg-type: var(--aether-graphite);
+    --dlux-stripe-odd: var(--aether-graphite);
     --dlux-strip-bg: linear-gradient(180deg, rgba(42, 47, 56, 0.96), rgba(34, 38, 47, 0.94));
     --dlux-tool-hover-bg: rgba(255, 255, 255, 0.07);
     --dlux-recess-bg: var(--table-row);
@@ -133,7 +135,7 @@
     --dlux-accordion-button-bg: rgba(255, 255, 255, 0.05);
     --dlux-user-role-bg: rgba(255, 255, 255, 0.06);
     --dlux-driver-popover-next-btn-bg: var(--aether-spectrum);
-    --dlux-any-focus-visible-outline: 2px solid rgba(var(--primal-rgb), 0.58);
+    --dlux-focus-outline: 2px solid rgba(var(--primal-rgb), 0.58);
 
     /* Shadows and glows */
     --dlux-glass-shadow: inset 0 1px 0 var(--aether-line-soft), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
@@ -256,6 +258,7 @@
     --dlux-setup-muted: var(--aether-muted);
 
     /* Tutorial */
+    --dlux-tut-next-shadow: rgba(0, 0, 0, 0.28);
     --dlux-tut-bar-bg: rgba(34, 38, 47, 0.98);
     --dlux-tut-next-bg: var(--aether-spectrum);
     --dlux-tut-next-bg-hover: var(--aether-spectrum);
@@ -358,27 +361,13 @@
 }
 
 /* --- Forms and fields --- */
-:root.theme-aether .form-control:focus,
-:root.theme-aether .form-select:focus {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.18rem var(--dlux-document-form-focus-ring) !important;
-}
-
 /* --- Filter bar --- */
-:root.theme-aether .dlux-filter :is(.form-control, .form-select),
-:root.theme-aether .dlux-filter textarea {
-    border-color: var(--aether-line) !important;
-}
-
 /* --- Tables and pagination --- */
 :root.theme-aether .pagination .page-link {
     box-shadow: inset 0 1px 0 var(--aether-line-soft) !important;
 }
 
 /* --- Sidebar --- */
-:root.theme-aether .theme-preview.active {
-    outline-color: var(--title) !important;
-}
-
 :root.theme-aether .sidebar-toolbar {
     border-top: 1px solid var(--aether-line) !important;
 }
@@ -408,10 +397,6 @@
 }
 
 /* --- Tutorial --- */
-:root.theme-aether #tutorial-controls {
-    --tut-next-shadow: rgba(0, 0, 0, 0.28);
-}
-
 @keyframes aetherFacetDrift {
     0% {
         background-position: 0% 12%, 0 0, 0 0;
@@ -434,18 +419,6 @@
     100% {
         background-position: 180% 0, 0 120%;
         opacity: 0.38;
-    }
-}
-
-@media print {
-    :root.theme-aether * {
-        text-shadow: none !important;
-        box-shadow: none !important;
-    }
-
-    :root.theme-aether body::after,
-    :root.theme-aether::before {
-        display: none !important;
     }
 }
 
