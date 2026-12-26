@@ -417,7 +417,7 @@ All modes retain a guarded fallback rather than returning an empty address. See
 [Getting Started](getting-started.md#behind-a-front-proxy--tls-terminator) for the
 required front-proxy headers.
 
-The same category controls login lockout, the browser check on public forms
+The same category controls login lockout, the DjangoLux captcha on public forms
 (`captcha_enabled`), strong-password policy, browser-close and
 inactivity sign-out, public registration, email/TOTP 2FA, trusted devices, and
 privacy-consent presentation. Its **Emailed codes** section sets how long an emailed

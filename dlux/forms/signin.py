@@ -164,10 +164,21 @@ def signin_settings_layout(form, strings):
 
     stored = _stored(form)
 
+    def greyed(name, css_class):
+        """The wrapper of a provider's field: greyed while the provider's switch is off, with the switch named."""
+        switch = f"signin_{name.split('_')[1]}_enabled"
+        if not form.fields[name].disabled:
+            return form._needs_switch(switch, css_class)
+        # Locked by the server: following the switch, the script would unlock it.
+        reason = getattr(form.fields[switch], 'dlux_lock_reason', '')
+        return {
+            'css_class': f'{css_class} dlux-dependent-settings is-disabled'.strip(),
+            'aria_disabled': 'true',
+            **({'data_dlux_tooltip': reason} if reason else {}),
+        }
+
     def field(name, css_class=''):
-        # The shared greyed look, for a relay that is missing.
-        greyed = 'dlux-dependent-settings is-disabled' if form.fields[name].disabled else ''
-        return Div(Field(name), css_class=f'{css_class} {greyed}'.strip())
+        return Div(Field(name), **greyed(name, css_class))
 
     remove_label = escape(strings.get('signin_secret_remove', 'Remove the saved secret'))
     confirm_label = escape(strings.get('signin_secret_remove_confirm', 'Click again to remove the saved secret'))
@@ -187,7 +198,7 @@ def signin_settings_layout(form, strings):
             f"data-remove-label='{remove_label}' data-confirm-label='{confirm_label}' data-failed-label='{failed_label}'>"
             f"<i class='bi bi-trash3' aria-hidden='true'></i></button>"
         )
-        return Div(Field(name), button, css_class=css_class)
+        return Div(Field(name), button, **greyed(name, css_class))
 
     def callback(provider):
         uri = _redirect_uri(form, provider)

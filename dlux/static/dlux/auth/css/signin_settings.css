@@ -74,3 +74,9 @@
     opacity: 0.5;
     cursor: progress;
 }
+
+/* Greyed with its field, the icon lets the field's tooltip name the switch. */
+.dlux-dependent-settings.is-disabled .dlux-secret-remove {
+    opacity: 1;
+    pointer-events: none;
+}

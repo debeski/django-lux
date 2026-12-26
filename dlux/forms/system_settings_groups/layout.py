@@ -131,7 +131,7 @@ from ...utils import (
 from django.urls import reverse
 from django.utils.html import conditional_escape
 from ...utils.markup import FinishedHTML
-from ..builders import EMAIL_DEPENDENT_SETTING_FIELDS, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_effective_panel, build_email_relay_certificate_warning, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
+from ..builders import EMAIL_DEPENDENT_SETTING_FIELDS, _bind_choice_selector_widget, _boolean_field_checked, _build_file_widget, _get_ui_direction, build_file_field, build_email_effective_panel, build_email_relay_certificate_warning, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
 
 
 class _Prerendered:
@@ -240,9 +240,9 @@ class LayoutMixin:
 
     def _needs_switch(self, switch, css_class):
         """What a ``Div`` needs to be greyed out while ``switch`` is off: `initSwitchDependents()` in setup/js/dom.js."""
-        on = bool(self.initial.get(switch, False))
+        on = _boolean_field_checked(self, switch)
         return {
-            'css_class': f"{css_class} dlux-dependent-settings{'' if on else ' is-disabled'}",
+            'css_class': f"{css_class} dlux-dependent-settings{'' if on else ' is-disabled'}".strip(),
             'data_settings_needs_switch': switch,
             'aria_disabled': 'false' if on else 'true',
         }
