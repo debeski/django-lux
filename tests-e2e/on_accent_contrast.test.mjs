@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {themes,sheetsOf} from './theme_sheets.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dlux/static');
-const themes=fs.readdirSync(path.join(root,'dlux/themes/css')).filter(f=>f.endsWith('.css')&&f!=='previews.css').map(f=>f.slice(0,-4));
 const server=http.createServer((req,res)=>{
  const file=path.join(root,decodeURIComponent(req.url));
  if(!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404).end();return;}
@@ -47,7 +47,7 @@ test('Text on accent-filled controls, form footer actions and form cards meets W
  try {
   for(const [shell,{css,body}] of Object.entries(shells))for(const theme of themes)for(const dir of ['ltr','rtl']){
    const page=await browser.newPage();
-   const links=[...css.slice(0,1),...(shell!=='public'?css.slice(1):[]),`dlux/themes/css/${theme}.css`,...(shell==='public'?css.slice(1):[])];
+   const links=[...css.slice(0,1),...(shell!=='public'?css.slice(1):[]),...sheetsOf(theme),...(shell==='public'?css.slice(1):[])];
    await page.setContent(`<html class="theme-${theme}" dir="${dir}"><head>${links.map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body class="${body}">${shell==='controls'?controls:''}<button class="btn btn-primary" data-probe data-hover>${dir==='rtl'?'تطبيق':'Apply'}</button>${shell==='public'?'<ul class="nav nav-pills"><li class="nav-item"><a class="nav-link active" data-probe href="#">All</a></li></ul><ul class="pagination"><li class="page-item active"><a class="page-link" data-probe href="#">2</a></li></ul><div class="list-group"><a class="list-group-item active" data-probe href="#">Item</a></div><span class="badge text-bg-primary" data-probe>3</span>'+publicMenu:shell==='controls'?'':'<div class="dlux-form-actions"><button type="submit" class="dlux-form-action dlux-form-action-primary" data-fill aria-label="Add"><span class="dlux-form-action-icon"><i class="bi bi-check-lg" data-probe data-hover>✓</i></span></button><button type="button" class="dlux-form-action dlux-form-action-neutral" data-fill aria-label="Cancel"><span class="dlux-form-action-icon"><i class="bi bi-x-lg" data-probe data-hover>×</i></span></button></div>'+['dlux-form-card'].map(c=>`<div class="dlux-form-cards">${['primary','secondary','neutral'].map(r=>`<button type="button" class="${c} ${c}-${r}" data-fill><span class="${c}-icon" data-fill><i class="bi bi-check-lg" data-probe ${r==='primary'?'':'data-min="3"'}>✓</i></span><span class="${c}-copy"><span class="${c}-title" data-probe>${dir==='rtl'?'حفظ':'Save'}</span></span></button>`).join('')}</div>`).join('')}</body></html>`);
    await page.waitForLoadState('networkidle');
    await page.addStyleTag({content:'*,*::before,*::after{transition:none!important;animation:none!important}'});

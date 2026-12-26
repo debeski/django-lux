@@ -1,99 +1,10 @@
-/* Component overrides moved from base/css/buttons.css; loaded ahead of this file's own rules. */
-:root.theme-gothic .btn-primary > .bi,
-.theme-gothic .btn-primary > .bi {
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-    color: currentColor !important;
-}
-
-:root.theme-gothic .btn-outline-secondary:not(:hover):not(:focus-visible):not(:active) {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025)),
-        color-mix(in srgb, var(--hbody, #111827) 88%, transparent) !important;
-    border-color: rgba(var(--primal-rgb, 203, 213, 225), 0.26) !important;
-    color: color-mix(in srgb, var(--title, #e5e7eb) 88%, var(--primal, #cbd5e1)) !important;
-}
-
-.theme-gothic .btn-outline-secondary:not(:hover):not(:focus-visible):not(:active) > .bi {
-    color: currentColor !important;
-}
-
-/* Component overrides moved from setup/css/main.css; loaded ahead of this file's own rules. */
-:root.theme-gothic .dlux-setup-builder .btn[class*="btn-outline-"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.16rem;
-  background:
-    linear-gradient(135deg, rgba(var(--primal-rgb), 0.07), rgba(255, 255, 255, 0.018)) !important;
-  border-color: rgba(var(--primal-rgb), 0.26) !important;
-  color: color-mix(in srgb, var(--primal) 78%, var(--title)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn[class*="btn-outline-"] i {
-  color: currentColor !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-primary:hover,
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-primary:focus-visible {
-  background:
-    linear-gradient(135deg, rgba(var(--primal-rgb), 0.15), rgba(255, 255, 255, 0.032)) !important;
-  border-color: rgba(var(--primal-rgb), 0.45) !important;
-  color: color-mix(in srgb, var(--primal) 90%, var(--htitle, var(--title))) !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(var(--primal-rgb), 0.1),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-secondary {
-  color: color-mix(in srgb, var(--title) 86%, var(--primal)) !important;
-  border-color: rgba(var(--primal-rgb), 0.18) !important;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(var(--primal-rgb), 0.018)) !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-secondary:hover,
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-secondary:focus-visible {
-  color: color-mix(in srgb, var(--title) 92%, var(--primal)) !important;
-  border-color: rgba(var(--primal-rgb), 0.34) !important;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(var(--primal-rgb), 0.035)) !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(var(--primal-rgb), 0.075),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-danger {
-  background:
-    linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(255, 255, 255, 0.018)) !important;
-  border-color: rgba(248, 113, 113, 0.34) !important;
-  color: #fca5a5 !important;
-}
-
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-danger:hover,
-:root.theme-gothic .dlux-setup-builder .btn.btn-outline-danger:focus-visible {
-  background:
-    linear-gradient(135deg, rgba(248, 113, 113, 0.16), rgba(255, 255, 255, 0.032)) !important;
-  border-color: rgba(248, 113, 113, 0.52) !important;
-  color: #fecaca !important;
-  box-shadow:
-    0 0 0 0.14rem rgba(248, 113, 113, 0.1),
-    0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-/* --- Gothic / Darkwave Theme --- */
-/* Fuses 60s/70s vintage visions of the future with modern tech */
-/* Bold gradients, chrome textures, purple-teal cyber-noir aesthetic */
+/* --- Gothic Theme --- */
+/* Near-black violet with a teal accent and a purple glow.
+   The tokens below dress the shared components in components.css; the rules after
+   them are what only this theme does. */
 
 :root.theme-gothic {
-    /* Bootstrap leaves its muted text colour at the light-mode grey; every muted
-       label (ribbon, table hints, form help) takes a muted title colour instead. */
-    --bs-secondary-color: color-mix(in srgb, var(--title) 75%, transparent);
-    /* Core Palette - Chrome & Neon */
+    /* Palette */
     --gothic-purple: #9d4edd;
     --gothic-violet: #7b2cbf;
     --gothic-teal: #00b4d8;
@@ -101,15 +12,12 @@
     --gothic-chrome: #c0c0c0;
     --gothic-silver: #e0e0e0;
     --gothic-magenta: #e0aaff;
-    
-    /* Dark Base Colors - Deep Void */
     --gothic-black: #0a0510;
-    --gothic-void: #05030a;
     --gothic-shadow: #120a1a;
     --gothic-panel: #1a1025;
     --gothic-border: #251a35;
-    
-    /* Theme Variables Mapped */
+
+    /* Page and accent */
     --title: #e0e0ff;
     --body: var(--gothic-black);
     --htitle: #f0f0ff;
@@ -121,1571 +29,268 @@
     --primal-rgb: 0, 180, 216;
     --on-primal: var(--gothic-black);
     --on-primal_dark: #ffffff;
-    --dlux-btn-outline-bg: rgba(255, 255, 255, 0.06);
-    --dlux-profile-row-bg: rgba(255, 255, 255, 0.05);
-    --dlux-danger-text: color-mix(in srgb, var(--bs-danger, #dc3545) 50%, var(--title));
-    --dlux-success-text: color-mix(in srgb, var(--bs-success, #198754) 50%, var(--title));
-    --dlux-warning-text: var(--bs-warning, #ffc107);
-    --dlux-btn-primary-end: var(--gothic-cyan);
     --btn-primary-shadow: rgba(0, 180, 216, 0.4);
     --nav-item-color: var(--gothic-teal);
     color-scheme: dark;
-
-    /* Bootstrap Overrides with Chrome Accents */
-    --bs-primary: var(--gothic-teal);
-    --bs-primary-rgb: 0, 180, 216;
-    --bs-btn-bg: var(--gothic-teal);
-    --bs-btn-border-color: var(--gothic-teal);
-    --bs-btn-hover-bg: var(--gothic-violet);
-    --bs-btn-hover-border-color: var(--gothic-violet);
-    --bs-link-color: var(--gothic-teal);
-    --bs-link-hover-color: var(--gothic-violet);
-    --bs-body-bg: var(--gothic-black);
-    --bs-body-color: var(--title);
-    --bs-tertiary-bg: color-mix(in srgb, var(--title) 6%, var(--body));
-    --bs-secondary-bg: color-mix(in srgb, var(--title) 12%, var(--body));
-    --bs-code-color: color-mix(in srgb, #d63384 45%, var(--title));
-
-    /* Login Theme Variables */
     --bg-gradient: linear-gradient(135deg, var(--gothic-black) 0%, var(--gothic-shadow) 50%, #0f0518 100%);
-    --right-bg: var(--title);
-    --primary-color: var(--gothic-teal);
-    
-    /* Setup Builder Theme Tokens - Gothic Edition */
-    --dlux-setup-shell-bg: linear-gradient(180deg, rgba(18, 10, 26, 0.98), rgba(10, 5, 16, 0.98));
-    --dlux-setup-shell-border: rgba(157, 78, 221, 0.15);
-    --dlux-setup-card-bg: rgba(26, 16, 37, 0.95);
-    --dlux-setup-card-border: rgba(0, 180, 216, 0.12);
-    --dlux-setup-pane-bg: rgba(157, 78, 221, 0.03);
-    --dlux-setup-pane-border: rgba(0, 180, 216, 0.1);
-    --dlux-setup-item-bg: rgba(26, 16, 37, 0.9);
-    --dlux-setup-item-border: rgba(0, 180, 216, 0.12);
-    --dlux-setup-item-hover-bg: rgba(0, 180, 216, 0.06);
-    --dlux-setup-item-shadow: 0 0 25px rgba(157, 78, 221, 0.15);
-    --dlux-setup-item-active-bg: rgba(0, 180, 216, 0.08);
-    --dlux-setup-item-active-ring: rgba(0, 180, 216, 0.25);
-    --dlux-setup-tree-bg: linear-gradient(180deg, rgba(10, 5, 16, 0.95), rgba(18, 10, 26, 0.95));
-    --dlux-setup-tree-accent: rgba(157, 78, 221, 0.3);
-    --dlux-setup-connector: rgba(0, 180, 216, 0.2);
-    --dlux-setup-badge-bg: rgba(157, 78, 221, 0.15);
-    --dlux-setup-badge-color: #e0e0ff;
-    --dlux-setup-text: var(--title);
-    --dlux-setup-muted: #a090c0;
-    /* Dlux Table Tokens */
-    --dlux-table-surface:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.1), transparent 66%),
-        linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.99));
-    --dlux-table-border: rgba(0, 180, 216, 0.18);
+
+    /* Text */
+    --dlux-ink-muted: #a090c0;
+    --dlux-ink-hover: var(--gothic-cyan);
+    --dlux-ink-tool: rgba(224, 224, 255, 0.8);
+    --dlux-ink-quiet: #a394b3;
+    --dlux-ink-accent: var(--primal);
+    --dlux-alert-warning-ink: var(--gothic-magenta);
+    --dlux-ink-success: var(--gothic-cyan);
+    --dlux-module-card-module-name-ink: #eef4ff;
+    --dlux-module-card-module-desc-ink: #acb1d2;
+    --dlux-titlebar-p-ink: #fff;
+    --dlux-titlebar-btn-light-hover-ink: var(--gothic-purple);
+    --dlux-lang-ink: #acb1d2;
+    --dlux-filter-form-control-ink: #eef4ff;
+    --dlux-filter-form-control-placeholder-ink: rgba(172, 177, 210, 0.86);
+    --dlux-file-tag-ink: var(--gothic-cyan);
+    --dlux-file-tool-ink: var(--gothic-cyan);
+    --dlux-file-tool-clear-ink: #ffb3ca;
+    --dlux-menu-danger-hover-ink: #ff8fb1;
+    --dlux-accordion-button-ink: #fff;
+    --dlux-timeline-title-ink: #e0e0ff;
+    --dlux-driver-popover-description-ink: #e0e0ff;
+    --dlux-driver-popover-prev-btn-ink: #d5d1eb;
+    --dlux-theme-popup-small-ink: var(--gothic-cyan);
+    --dlux-titlebar-btn-ink: #acb1d2;
+    --dlux-titlebar-btn-hover-ink: var(--gothic-cyan);
+    --dlux-driver-popover-close-btn-hover-ink: var(--gothic-magenta);
+    --dlux-badge-bg-danger-ink: #fff;
+
+    /* Lines */
+    --dlux-line-soft: rgba(var(--primal-rgb), 0.14);
+    --dlux-line-faint: rgba(var(--primal-rgb), 0.2);
+    --dlux-line: rgba(192, 192, 192, 0.15);
+    --dlux-alert-info-line: rgba(var(--primal-rgb), 0.35);
+    --dlux-line-solid: var(--gothic-border);
+    --dlux-alert-success-line: rgba(var(--primal-rgb), 0.35);
+    --dlux-titlebar-border-bottom: 1px solid rgba(157, 78, 221, 0.25);
+    --dlux-filter-clear-btn-warning-line: rgba(157, 78, 221, 0.35);
+    --dlux-line-drop: rgba(var(--primal-rgb), 0.42);
+    --dlux-btn-primary-hover-line: var(--gothic-purple);
+    --dlux-alert-warning-line: rgba(157, 78, 221, 0.35);
+    --dlux-alert-danger-line: rgba(157, 78, 221, 0.35);
+    --dlux-driver-popover-prev-btn-line: rgba(var(--primal-rgb), 0.14);
+    --dlux-titlebar-btn-line: rgba(157, 78, 221, 0.18);
+
+    /* Surfaces and fills */
+    --dlux-tip-bg: rgba(10, 5, 16, 0.95);
+    --dlux-btn-primary-end: var(--gothic-cyan);
+    --dlux-panel-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98));
+    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, var(--gothic-cyan) 100%);
+    --dlux-hover-bg: rgba(var(--primal-rgb), 0.12);
+    --dlux-strip-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.96), rgba(18, 10, 26, 0.94));
+    --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.1);
+    --dlux-alert-danger-bg: rgba(123, 44, 191, 0.15);
+    --dlux-well-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.96), rgba(10, 5, 16, 0.96));
+    --dlux-alert-success-bg: rgba(144, 224, 239, 0.12);
+    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #150820 100%);
+    --dlux-chart-container-sys-bg: linear-gradient(180deg, rgba(28, 16, 40, 0.98) 0%, rgba(10, 5, 16, 0.98) 100%);
+    --dlux-module-card-module-icon-wrapper-bg: radial-gradient(circle at 30% 30%, rgba(var(--primal-rgb), 0.22), transparent 68%), linear-gradient(180deg, rgba(23, 16, 34, 0.98), rgba(11, 8, 20, 0.94));
+    --dlux-bg-white-bg: var(--table-row);
+    --dlux-lang-hover-bg: rgba(34, 20, 48, 0.96);
+    --dlux-filter-submit-btn-secondary-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 58%), linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(14, 9, 22, 0.96));
+    --dlux-filter-clear-btn-warning-bg: radial-gradient(circle at top, rgba(224, 170, 255, 0.12), transparent 58%), linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(14, 9, 22, 0.96));
+    --dlux-file-card-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.08), transparent 62%), linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.97));
+    --dlux-file-tool-scan-bg: rgba(157, 78, 221, 0.16);
+    --dlux-file-tool-clear-bg: rgba(255, 143, 177, 0.14);
+    --dlux-tbody-tr-hover-td-bg: rgba(157, 78, 221, 0.08);
+    --dlux-menu-item-hover-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-menu-danger-hover-bg: rgba(164, 61, 92, 0.2);
+    --dlux-menu-danger-focus-bg: rgba(164, 61, 92, 0.2);
+    --dlux-btn-primary-hover-bg: linear-gradient(135deg, var(--gothic-purple) 0%, var(--primal_dark) 100%);
+    --dlux-scrollbar-thumb-bg: linear-gradient(180deg, var(--primal), var(--gothic-purple));
+    --dlux-scrollbar-thumb-hover-bg: linear-gradient(180deg, var(--gothic-purple), var(--primal));
+    --dlux-modern-tabs-nav-link-active-bg: linear-gradient(135deg, var(--primal) 0%, var(--gothic-purple) 100%);
+    --dlux-alert-warning-bg: rgba(224, 170, 255, 0.1);
+    --dlux-progress-bar-bg: linear-gradient(90deg, var(--primal) 0%, var(--gothic-cyan) 100%);
+    --dlux-list-group-item-active-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.1) 0%, rgba(157, 78, 221, 0.05) 100%);
+    --dlux-user-trigger-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.1), rgba(157, 78, 221, 0.08));
+    --dlux-user-trigger-hover-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.16), rgba(157, 78, 221, 0.14));
+    --dlux-driver-popover-next-btn-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.92), rgba(157, 78, 221, 0.84));
+    --dlux-driver-popover-next-btn-hover-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(157, 78, 221, 0.94));
+    --dlux-badge-bg-success-bg: linear-gradient(135deg, var(--gothic-cyan) 0%, #5ce1e6 100%);
+    --dlux-badge-bg-warning-bg: linear-gradient(135deg, var(--gothic-magenta) 0%, #f0b0ff 100%);
+    --dlux-badge-bg-danger-bg: linear-gradient(135deg, var(--primal_dark) 0%, #a050d0 100%);
+
+    /* Shadows and glows */
+    --dlux-field-focus-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.2), 0 0 15px rgba(var(--primal-rgb), 0.2);
+    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(157, 78, 221, 0.08);
+    --dlux-float-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--primal-rgb), 0.12);
+    --dlux-lift-shadow: 0 12px 30px rgba(0, 0, 0, 0.44), 0 0 20px rgba(var(--primal-rgb), 0.08), inset 0 1px 0 rgba(224, 170, 255, 0.05), inset 0 -1px 0 rgba(var(--primal-rgb), 0.16);
+    --dlux-picker-ring: 0 0 0 2px var(--body), 0 0 0 4px var(--primal), 0 0 18px rgba(var(--primal-rgb), 0.28);
+    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 40px rgba(157, 78, 221, 0.1);
+    --dlux-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 20px rgba(157, 78, 221, 0.05);
+    --dlux-card-hover-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1);
+    --dlux-lang-shadow: 0 6px 14px rgba(0, 0, 0, 0.24);
+    --dlux-module-card-hover-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 26px rgba(var(--primal-rgb), 0.12), 0 0 10px rgba(157, 78, 221, 0.08), inset 0 1px 0 rgba(224, 170, 255, 0.06), inset 0 -1px 0 rgba(144, 224, 239, 0.18);
+    --dlux-chart-container-sys-hover-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 26px rgba(var(--primal-rgb), 0.12), 0 0 10px rgba(157, 78, 221, 0.08), inset 0 1px 0 rgba(224, 170, 255, 0.06), inset 0 -1px 0 rgba(144, 224, 239, 0.18);
+    --dlux-module-card-module-icon-wrapper-shadow: 0 0 18px rgba(var(--primal-rgb), 0.12), inset 0 0 16px rgba(157, 78, 221, 0.08);
+    --dlux-titlebar-shadow: 0 2px 20px rgba(0, 0, 0, 0.4), 0 0 15px rgba(var(--primal-rgb), 0.1);
+    --dlux-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.3);
+    --dlux-titlebar-btn-light-hover-shadow: 0 0 15px rgba(157, 78, 221, 0.3);
+    --dlux-titlebar-halo-titlebar-logo-filter: drop-shadow(0 0 0.45rem rgba(var(--primal-rgb), 0.52)) drop-shadow(0 0 0.8rem rgba(157, 78, 221, 0.28));
+    --dlux-theme-preview-active-shadow: 0 0 18px rgba(var(--primal-rgb), 0.24);
+    --dlux-filter-form-control-shadow: inset 0 1px 0 rgba(224, 224, 255, 0.04), 0 10px 22px -18px rgba(0, 0, 0, 0.42);
+    --dlux-filter-submit-btn-secondary-shadow: inset 0 1px 0 rgba(224, 224, 255, 0.04), 0 12px 24px -18px rgba(0, 0, 0, 0.46);
+    --dlux-accent-glow: 0 0 8px rgba(var(--primal-rgb), 0.32);
+    --dlux-filter-clear-btn-warning-shadow: inset 0 1px 0 rgba(224, 224, 255, 0.04), 0 12px 24px -18px rgba(0, 0, 0, 0.46);
+    --dlux-file-card-shadow: inset 0 1px 0 rgba(224, 224, 255, 0.04), 0 16px 34px -28px rgba(0, 0, 0, 0.76);
+    --dlux-file-field-dragover-file-card-shadow: inset 0 1px 0 rgba(224, 224, 255, 0.06), 0 0 0 0.14rem rgba(var(--primal-rgb), 0.08), 0 18px 36px -28px rgba(157, 78, 221, 0.32);
+    --dlux-heading-glow: 0 0 8px rgba(var(--primal-rgb), 0.3);
+    --dlux-menu-hover-glow: 0 0 6px rgba(var(--primal-rgb), 0.32);
+    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(157, 78, 221, 0.1);
+    --dlux-menu-danger-shadow: inset 3px 0 0 rgba(255, 143, 177, 0.8), inset 0 0 0 1px rgba(255, 143, 177, 0.16);
+    --dlux-btn-primary-hover-shadow: 0 0 30px rgba(157, 78, 221, 0.5);
+    --dlux-h1-glow: 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-nav-link-active-shadow: inset 0 -2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
+    --dlux-modern-tabs-nav-link-active-shadow: 0 10px 30px rgba(var(--primal-rgb), 0.3), 0 0 0 1px rgba(var(--primal-rgb), 0.2);
+    --dlux-alert-success-shadow: 0 0 20px rgba(var(--primal-rgb), 0.15);
+    --dlux-badge-bg-primary-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3);
+    --dlux-progress-bar-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(224, 170, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.24), 0 0 18px rgba(var(--primal-rgb), 0.12);
+    --dlux-avatar-preview-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 24px rgba(var(--primal-rgb), 0.12);
+
+    /* Form fields */
+    --dlux-form-surface: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(15, 10, 20, 0.96));
+    --dlux-form-border: rgba(var(--primal-rgb), 0.15);
+    --dlux-form-border-strong: rgba(157, 78, 221, 0.4);
+    --dlux-form-muted: #a090c0;
+    --dlux-form-control-file-file-selector-button-hover-bg: linear-gradient(135deg, var(--gothic-purple) 0%, var(--primal_dark) 100%);
+    --dlux-form-check-input-checked-shadow: 0 0 10px rgba(var(--primal-rgb), 0.4);
+
+    /* Tables */
+    --dlux-table-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.1), transparent 66%), linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.99));
     --dlux-table-border-strong: rgba(157, 78, 221, 0.26);
-    --dlux-table-shadow: 0 22px 44px -30px rgba(0, 0, 0, 0.72);
     --dlux-table-header-surface: linear-gradient(180deg, rgba(34, 20, 44, 0.98), rgba(26, 16, 37, 0.98));
     --dlux-table-header-text: #f1f4ff;
     --dlux-table-row-odd: rgba(10, 5, 16, 0.98);
     --dlux-table-row-even: rgba(26, 16, 37, 0.98);
     --dlux-table-row-hover: rgba(37, 21, 48, 0.98);
-    --dlux-table-cell-border: rgba(192, 192, 192, 0.12);
     --dlux-table-sort-muted: rgba(224, 224, 255, 0.72);
     --dlux-table-empty-muted: rgba(172, 177, 210, 0.86);
     --dlux-table-empty-surface: linear-gradient(180deg, rgba(18, 10, 26, 0.98), rgba(10, 5, 16, 0.99));
-    --dlux-table-empty-icon-bg: rgba(0, 180, 216, 0.08);
     --dlux-table-empty-icon-color: #e8f7ff;
-    --dlux-table-empty-icon-shadow: inset 0 0 0 1px rgba(0, 180, 216, 0.14);
     --dlux-table-footer-surface: linear-gradient(180deg, rgba(14, 8, 21, 0.96), rgba(10, 5, 16, 0.98));
     --dlux-table-footer-text: rgba(224, 224, 255, 0.82);
-    --dlux-density-card-border: rgba(0, 180, 216, 0.14);
-    --dlux-density-card-surface:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.08), transparent 68%),
-        linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.99));
-    --dlux-density-card-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 18px 34px -28px rgba(0, 0, 0, 0.72);
-    --dlux-density-card-hover-border: rgba(0, 180, 216, 0.24);
-    --dlux-density-card-hover-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.05),
-        0 20px 36px -28px rgba(0, 0, 0, 0.76);
-    --dlux-density-card-active-border: rgba(0, 180, 216, 0.3);
-    --dlux-density-card-active-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.05),
-        0 0 0 0.18rem rgba(0, 180, 216, 0.12);
-    --dlux-density-card-icon-bg: rgba(0, 180, 216, 0.08);
+    --dlux-density-card-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.08), transparent 68%), linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.99));
     --dlux-density-card-icon-color: #eef8ff;
     --dlux-density-card-title: #f1f4ff;
     --dlux-density-card-copy: rgba(172, 177, 210, 0.9);
-    --dlux-table-chip-bg: rgba(0, 180, 216, 0.06);
-    --dlux-table-chip-border: rgba(0, 180, 216, 0.16);
+    --dlux-table-chip-border: rgba(var(--primal-rgb), 0.16);
     --dlux-table-chip-text: #eef4ff;
-    --dlux-table-chip-hover-bg: rgba(0, 180, 216, 0.12);
-    --dlux-table-chip-active-bg: rgba(0, 180, 216, 0.18);
-    --dlux-table-chip-active-border: rgba(0, 180, 216, 0.34);
-    --dlux-table-page-bg: rgba(0, 180, 216, 0.05);
-    --dlux-table-page-border: rgba(192, 192, 192, 0.14);
     --dlux-table-page-text: #eef4ff;
-    --dlux-table-page-hover-bg: rgba(0, 180, 216, 0.12);
-    --dlux-table-page-hover-border: rgba(0, 180, 216, 0.32);
-    --dlux-table-page-active-bg: rgba(0, 180, 216, 0.92);
-    --dlux-table-page-active-border: rgba(0, 180, 216, 0.92);
-    --dlux-table-page-active-text: #0a0510;
-    --dlux-table-page-disabled-bg: rgba(255, 255, 255, 0.03);
-    --dlux-table-page-disabled-border: rgba(192, 192, 192, 0.08);
     --dlux-table-page-disabled-text: rgba(224, 224, 255, 0.44);
-    --dlux-table-sticky-shadow: 10px 0 26px -20px rgba(0, 0, 0, 0.8);
-    --dlux-table-row-deleted-bg: rgba(255, 255, 255, 0.03);
     --dlux-table-row-deleted-text: #8d82a8;
     --dlux-table-row-danger-bg: rgba(92, 28, 48, 0.84);
     --dlux-table-row-danger-hover-bg: rgba(118, 36, 60, 0.9);
+    --dlux-page-right-bg: linear-gradient(135deg, var(--hbody) 0%, #0f0820 100%);
+
+    /* Sidebar */
+    --dlux-sidebar-edge-color: rgba(157, 78, 221, 0.2);
+    --dlux-sidebar-folder-bg: rgba(20, 18, 36, 0.38);
+    --dlux-sidebar-shadow: -5px 0 30px rgba(0, 0, 0, 0.5), -2px 0 20px rgba(157, 78, 221, 0.1);
+    --dlux-sidebar-list-group-item-active-glow: 0 0 10px rgba(var(--primal-rgb), 0.4);
+    --dlux-sidebar-toolbar-bg: linear-gradient(180deg, rgba(224, 170, 255, 0.05), rgba(255, 255, 255, 0)), linear-gradient(to top, rgba(var(--primal-rgb), 0.18), rgba(10, 5, 16, 0.94));
+    --dlux-sidebar-toolbar-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 -10px 24px rgba(0, 0, 0, 0.28);
+    --dlux-sidebar-toolbar-before-bg: linear-gradient(180deg, rgba(224, 170, 255, 0.07), rgba(255, 255, 255, 0.015)), repeating-linear-gradient( 90deg, rgba(var(--primal-rgb), 0.05) 0 1px, transparent 1px 24px );
+    --dlux-sidebar-density-indicator-hover-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%), rgba(255, 255, 255, 0.08);
+    --dlux-sidebar-density-popup-bg: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98));
+    --dlux-sidebar-density-popup-small-ink: var(--gothic-cyan);
+    --dlux-sidebar-density-chip-ink: rgba(224, 224, 255, 0.55);
+
+    /* Setup builder */
+    --dlux-setup-shell-bg: linear-gradient(180deg, rgba(18, 10, 26, 0.98), rgba(10, 5, 16, 0.98));
+    --dlux-setup-shell-border: rgba(157, 78, 221, 0.15);
+    --dlux-setup-card-bg: rgba(26, 16, 37, 0.95);
+    --dlux-setup-card-border: rgba(var(--primal-rgb), 0.12);
+    --dlux-setup-pane-bg: rgba(157, 78, 221, 0.03);
+    --dlux-setup-item-bg: rgba(26, 16, 37, 0.9);
+    --dlux-setup-item-border: rgba(var(--primal-rgb), 0.12);
+    --dlux-setup-item-shadow: 0 0 25px rgba(157, 78, 221, 0.15);
+    --dlux-setup-tree-bg: linear-gradient(180deg, rgba(10, 5, 16, 0.95), rgba(18, 10, 26, 0.95));
+    --dlux-setup-tree-accent: rgba(157, 78, 221, 0.3);
+    --dlux-setup-connector: rgba(var(--primal-rgb), 0.2);
+    --dlux-setup-badge-bg: rgba(157, 78, 221, 0.15);
+    --dlux-setup-muted: #a090c0;
+
+    /* Tutorial */
+    --dlux-tut-bar-bg: rgba(18, 10, 26, 0.96);
+    --dlux-tut-progress-color: var(--gothic-chrome);
+    --dlux-tut-next-bg: linear-gradient(135deg, var(--primal), var(--gothic-cyan));
+    --dlux-tut-next-bg-hover: linear-gradient(135deg, var(--gothic-purple), var(--primal_dark));
+    --dlux-tut-prev-bg-hover: rgba(255, 255, 255, 0.1);
+    --dlux-tut-prev-color: var(--gothic-silver);
+    --dlux-tut-prev-border: var(--gothic-border);
+    --dlux-tut-skip-color: #f87171;
+    --dlux-tut-skip-border: rgba(248, 113, 113, 0.2);
+    --dlux-tut-skip-bg-hover: rgba(248, 113, 113, 0.08);
 }
 
-/* Chrome Gradient Background Effect */
+/* --- Cards and surfaces --- */
 :root.theme-gothic::before {
-    content: '';
+    content: "";
     position: fixed;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: 
-        radial-gradient(ellipse at 20% 80%, rgba(157, 78, 221, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 20%, rgba(0, 180, 216, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 50% 50%, rgba(123, 44, 191, 0.04) 0%, transparent 70%);
+    background: radial-gradient(ellipse at 20% 80%, rgba(157, 78, 221, 0.08) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(var(--primal-rgb), 0.08) 0%, transparent 50%), radial-gradient(ellipse at 50% 50%, rgba(123, 44, 191, 0.04) 0%, transparent 70%);
     pointer-events: none;
     z-index: -1;
 }
 
-/* Chrome grid texture overlay */
 :root.theme-gothic body::after {
-    content: '';
+    content: "";
     position: fixed;
+    background: linear-gradient(90deg, rgba(192, 192, 192, 0.02) 1px, transparent 1px), linear-gradient(rgba(192, 192, 192, 0.02) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 9998;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: 
-        linear-gradient(90deg, rgba(192, 192, 192, 0.02) 1px, transparent 1px),
-        linear-gradient(rgba(192, 192, 192, 0.02) 1px, transparent 1px);
-    background-size: 50px 50px;
-    pointer-events: none;
-    z-index: 9998;
 }
 
-/* Force options to inherit gothic theme colors */
-:root.theme-gothic select option {
-    background-color: var(--gothic-panel);
-    color: var(--title);
-}
-
-/* --- Global Elements with Chrome & Neon --- */
-
-/* 1. Global, Cards & Modals - Chrome Panels */
-:root.theme-gothic .card:not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-gothic .card-body:not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-gothic .dashboard-card:not([class*="text-bg-"]):not([class*="bg-"]), 
-:root.theme-gothic .option-section:not([class*="text-bg-"]):not([class*="bg-"]),
-:root.theme-gothic .list-group-item:not([class*="text-bg-"]):not([class*="bg-"]):not(.active),
-:root.theme-gothic .modal-content,
-:root.theme-gothic .chart-container-sys {
-    background: linear-gradient(135deg, var(--gothic-panel) 0%, rgba(26, 16, 37, 0.9) 100%) !important;
-    color: var(--title) !important;
-    /* border: 1px solid rgba(0, 180, 216, 0.15) !important; */
-    box-shadow: 
-        0 4px 20px rgba(0, 0, 0, 0.4),
-        0 0 20px rgba(157, 78, 221, 0.05) !important;
-}
-
-:root.theme-gothic .card:hover,
-:root.theme-gothic .dashboard-card:hover {
-    box-shadow: 
-        0 8px 30px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(0, 180, 216, 0.1) !important;
-    border-color: rgba(0, 180, 216, 0.25) !important;
-}
-
-/* Chrome border effect */
-:root.theme-gothic .card:not([class*="border-"]),
-:root.theme-gothic .card-body:not([class*="border-"]),
-:root.theme-gothic .dashboard-card:not([class*="border-"]),
-:root.theme-gothic .list-group-item:not([class*="border-"]),
-:root.theme-gothic .modal-content:not([class*="border-"]),
-:root.theme-gothic .chart-container-sys:not([class*="border-"]) {
-    border-color: rgba(192, 192, 192, 0.1) !important;
-}
-
-/* Chart Fix */
-:root.theme-gothic .chart-container-sys {
-    background-color: transparent !important;
-    border-color: rgba(0, 180, 216, 0.2) !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic .module-card,
-:root.theme-gothic .chart-container-sys {
-    background:
-        linear-gradient(180deg, rgba(28, 16, 40, 0.98) 0%, rgba(10, 5, 16, 0.98) 100%) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    box-shadow:
-        0 12px 30px rgba(0, 0, 0, 0.44),
-        0 0 20px rgba(0, 180, 216, 0.08),
-        inset 0 1px 0 rgba(224, 170, 255, 0.05),
-        inset 0 -1px 0 rgba(0, 180, 216, 0.16) !important;
-}
-
-:root.theme-gothic .module-card:hover,
-:root.theme-gothic .chart-container-sys:hover {
-    border-color: rgba(0, 180, 216, 0.28) !important;
-    box-shadow:
-        0 16px 36px rgba(0, 0, 0, 0.5),
-        0 0 26px rgba(0, 180, 216, 0.12),
-        0 0 10px rgba(157, 78, 221, 0.08),
-        inset 0 1px 0 rgba(224, 170, 255, 0.06),
-        inset 0 -1px 0 rgba(144, 224, 239, 0.18) !important;
-}
-
-:root.theme-gothic .module-card .module-icon-wrapper {
-    background:
-        radial-gradient(circle at 30% 30%, rgba(0, 180, 216, 0.22), transparent 68%),
-        linear-gradient(180deg, rgba(23, 16, 34, 0.98), rgba(11, 8, 20, 0.94)) !important;
-    border: 1px solid rgba(0, 180, 216, 0.2) !important;
-    box-shadow:
-        0 0 18px rgba(0, 180, 216, 0.12),
-        inset 0 0 16px rgba(157, 78, 221, 0.08) !important;
-}
-
-:root.theme-gothic .module-card .module-name,
-:root.theme-gothic .chart-container-sys h5,
-:root.theme-gothic .chart-container-sys h6 {
-    color: #eef4ff !important;
-    text-shadow: 0 0 10px rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .module-card .module-desc,
-:root.theme-gothic .module-card .text-muted,
-:root.theme-gothic .chart-container-sys .text-muted,
-:root.theme-gothic .chart-container-sys small {
-    color: #acb1d2 !important;
-}
-
-:root.theme-gothic .module-card .module-action,
-:root.theme-gothic .chart-container-sys .module-action {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 8px rgba(0, 180, 216, 0.18) !important;
-}
-
-:root.theme-gothic .module-card .border-top,
-:root.theme-gothic .chart-container-sys .border-top {
-    border-top-color: rgba(0, 180, 216, 0.14) !important;
-    box-shadow: inset 0 1px 0 rgba(224, 170, 255, 0.04);
-}
-
-:root.theme-gothic .module-card .display-6,
-:root.theme-gothic .chart-container-sys .display-6 {
-    text-shadow: 0 0 14px rgba(0, 180, 216, 0.16) !important;
-}
-
-:root.theme-gothic .list-group-item.bg-transparent {
-    background-color: transparent !important;
-}
-
-/* Sidebar - Darkwave Edition */
-:root.theme-gothic #sidebar {
-    background: linear-gradient(180deg, var(--gothic-shadow) 0%, var(--gothic-black) 100%) !important;
-    --sidebar-edge-color: rgba(157, 78, 221, 0.2);
-    box-shadow: 
-        -5px 0 30px rgba(0, 0, 0, 0.5),
-        -2px 0 20px rgba(157, 78, 221, 0.1) !important;
-}
-
-:root.theme-gothic .text-muted,
-:root.theme-gothic .text-secondary {
-    color: #a394b3 !important;
-}
-
-/* Bootstrap's dark ink is for light fills; on this theme's surfaces it is the title colour. */
-:root.theme-gothic .text-dark:not([class*="bg-"]),
-:root.theme-gothic .text-dark.bg-light {
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .bg-light {
-    background-color: var(--gothic-shadow) !important;
-    border-color: rgba(192, 192, 192, 0.1) !important;
-}
-
-:root.theme-gothic .bg-white {
-    background-color: var(--gothic-panel) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .border-white {
-    border-color: rgba(192, 192, 192, 0.15) !important;
-}
-
-/* 2. Titlebar - Chrome Header */
-:root.theme-gothic .titlebar {
-    background: linear-gradient(90deg, var(--gothic-black) 0%, var(--gothic-shadow) 50%, #150820 100%) !important;
-    border-bottom: 1px solid rgba(157, 78, 221, 0.25) !important;
-    box-shadow: 
-        0 2px 20px rgba(0, 0, 0, 0.4),
-        0 0 15px rgba(0, 180, 216, 0.1) !important;
-}
-
-:root.theme-gothic .titlebar p,
-:root.theme-gothic .titlebar .btn-light,
-:root.theme-gothic .titlebar .btn-light .bi {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 10px rgba(0, 180, 216, 0.3) !important;
-}
-
-:root.theme-gothic .titlebar .btn-light:hover {
-    background-color: rgba(0, 180, 216, 0.1) !important;
-    color: var(--gothic-purple) !important;
-    box-shadow: 0 0 15px rgba(157, 78, 221, 0.3) !important;
-}
-
-:root.theme-gothic .titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {
-    background:
-        linear-gradient(135deg, rgba(0, 180, 216, 0.16), rgba(157, 78, 221, 0.08)),
-        rgba(224, 224, 224, 0.9) !important;
-    border-color: rgba(0, 180, 216, 0.35) !important;
-}
-
-:root.theme-gothic .titlebar[data-titlebar-logo-treatment="halo"] .titlebar__logo {
-    filter:
-        drop-shadow(0 0 0.45rem rgba(0, 180, 216, 0.52))
-        drop-shadow(0 0 0.8rem rgba(157, 78, 221, 0.28)) !important;
-}
-
-:root.theme-gothic .titlebar[data-titlebar-logo-treatment="contrast"] .titlebar__logo {
-    filter:
-        brightness(1.16)
-        contrast(1.18)
-        drop-shadow(0 0 0.5rem rgba(0, 180, 216, 0.42)) !important;
-}
-
-:root.theme-gothic .lang-option,
-.theme-gothic .lang-option {
-    background-color: rgba(26, 16, 37, 0.92) !important;
-    border-color: rgba(0, 180, 216, 0.14) !important;
-    color: #acb1d2 !important;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24) !important;
-}
-
-:root.theme-gothic .lang-option:hover,
-.theme-gothic .lang-option:hover {
-    background-color: rgba(34, 20, 48, 0.96) !important;
-    border-color: rgba(0, 180, 216, 0.28) !important;
-    color: var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .lang-option.lang-active,
-:root.theme-gothic .lang-option.active,
-:root.theme-gothic .lang-active,
-.theme-gothic .lang-option.lang-active,
-.theme-gothic .lang-option.active,
-.theme-gothic .lang-active {
-    background-color: rgba(0, 180, 216, 0.12) !important;
-    border-color: var(--gothic-teal) !important;
-    color: var(--gothic-teal) !important;
-    box-shadow: 0 0 0 3px rgba(0, 180, 216, 0.14) !important;
-}
-
-:root.theme-gothic .theme-preview,
-.theme-gothic .theme-preview {
-    border: none !important;
-    box-shadow: none !important;
-    outline: 2px solid rgba(0, 180, 216, 0.2) !important;
-    outline-offset: 2px !important;
-}
-
-:root.theme-gothic .theme-preview.active,
-.theme-gothic .theme-preview.active {
-    outline-color: var(--gothic-teal) !important;
-    box-shadow: 0 0 18px rgba(0, 180, 216, 0.24) !important;
-}
-
-/* dlux-settings-toggle-field card (bg-light override) */
-:root.theme-gothic .dlux-settings-toggle-field {
-    background-color: rgba(26, 16, 37, 0.92) !important;
-    border-color: rgba(0, 180, 216, 0.14) !important;
-    color: var(--title) !important;
-}
-/* 3. Forms & Inputs - Chrome Glowing Fields */
-:root.theme-gothic .dlux-form,
-:root.theme-gothic .dlux-document-form,
-:root.theme-gothic .dlux-filter {
-    --dlux-document-form-surface: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(15, 10, 20, 0.96));
-    --dlux-document-form-border: rgba(0, 180, 216, 0.15);
-    --dlux-document-form-border-strong: rgba(157, 78, 221, 0.4);
-    --dlux-document-form-focus-ring: rgba(0, 180, 216, 0.2);
-    --dlux-document-form-muted: #a090c0;
-}
-
-:root.theme-gothic .form-control,
-:root.theme-gothic .form-select,
-:root.theme-gothic .input-group-text {
-    background-color: var(--gothic-panel) !important;
-    border-color: rgba(192, 192, 192, 0.15) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .form-control:focus,
-:root.theme-gothic .form-select:focus {
-    background-color: var(--gothic-shadow) !important;
-    border-color: var(--gothic-teal) !important;
-    color: #fff !important;
-    box-shadow: 
-        0 0 0 0.2rem rgba(0, 180, 216, 0.2),
-        0 0 15px rgba(0, 180, 216, 0.2) !important;
-    outline: none !important;
-}
-
-:root.theme-gothic .dlux-filter .form-control,
-:root.theme-gothic .dlux-filter .form-select,
-:root.theme-gothic .dlux-filter textarea {
-    background: var(--dlux-document-form-surface) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    color: #eef4ff !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 10px 22px -18px rgba(0, 0, 0, 0.42) !important;
-}
-
-:root.theme-gothic .dlux-filter .form-control::placeholder,
-:root.theme-gothic .dlux-filter textarea::placeholder {
-    color: rgba(172, 177, 210, 0.86) !important;
-}
-
-:root.theme-gothic .dlux-filter .form-control:hover,
-:root.theme-gothic .dlux-filter .form-select:hover,
-:root.theme-gothic .dlux-filter textarea:hover {
-    border-color: rgba(0, 180, 216, 0.28) !important;
-}
-
-:root.theme-gothic .dlux-filter .form-control:focus,
-:root.theme-gothic .dlux-filter .form-select:focus,
-:root.theme-gothic .dlux-filter textarea:focus {
-    background: linear-gradient(180deg, rgba(28, 18, 40, 0.98), rgba(18, 11, 28, 0.96)) !important;
-    color: #ffffff !important;
-}
-
-:root.theme-gothic .dlux-filter .btn.dlux-filter-submit.btn-secondary {
-    background:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.12), transparent 58%),
-        linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(14, 9, 22, 0.96)) !important;
-    border-color: rgba(0, 180, 216, 0.24) !important;
-    color: var(--gothic-teal) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 12px 24px -18px rgba(0, 0, 0, 0.46) !important;
-}
-
-:root.theme-gothic .dlux-filter .btn.dlux-filter-submit.btn-secondary i {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 8px rgba(0, 180, 216, 0.32) !important;
-}
-
-:root.theme-gothic .dlux-filter .btn.dlux-filter-clear.btn-warning {
-    background:
-        radial-gradient(circle at top, rgba(224, 170, 255, 0.12), transparent 58%),
-        linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(14, 9, 22, 0.96)) !important;
-    border-color: rgba(157, 78, 221, 0.35) !important;
-    color: var(--gothic-magenta) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 12px 24px -18px rgba(0, 0, 0, 0.46) !important;
-}
-
-:root.theme-gothic .form-control[type="file"]::file-selector-button {
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    color: var(--gothic-black) !important;
-    border: none !important;
-    border-inline-end: 1px solid rgba(0, 180, 216, 0.2) !important;
-    padding: 0.375rem 0.75rem;
-    margin-inline-end: 0.75rem;
+/* --- Buttons --- */
+:root.theme-gothic :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light) {
     font-weight: 600 !important;
-    transition: all 0.3s ease !important;
-    cursor: pointer;
 }
 
-:root.theme-gothic .form-control[type="file"]::file-selector-button:hover {
-    background: linear-gradient(135deg, var(--gothic-purple) 0%, var(--gothic-violet) 100%) !important;
-    box-shadow: 0 0 15px rgba(157, 78, 221, 0.4) !important;
-}
-
-/* 4. Tables - Chrome Data Grid */
-:root.theme-gothic .table {
-    color: var(--title) !important;
-    --bs-table-color: var(--title) !important;
-    --bs-table-striped-color: var(--title) !important;
-    --bs-table-active-color: var(--title) !important;
-}
-
-:root.theme-gothic .table thead th {
-    background: var(--dlux-table-header-surface) !important;
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 8px rgba(0, 180, 216, 0.3) !important;
-    border-color: rgba(0, 180, 216, 0.15) !important;
-    border-bottom: 2px solid var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .table>tbody>tr:nth-child(odd)>td, 
-:root.theme-gothic .table>tbody>tr:nth-child(odd)>th {
-    --bs-table-bg-type: var(--gothic-black) !important; 
-    background-color: var(--gothic-black) !important;
-    color: var(--htitle) !important;
-}
-
-:root.theme-gothic .table>tbody>tr:nth-child(even)>td, 
-:root.theme-gothic .table>tbody>tr:nth-child(even)>th {
-    --bs-table-bg-type: var(--gothic-panel) !important;
-    background-color: var(--gothic-panel) !important;
-    color: var(--htitle) !important;
-}
-
-:root.theme-gothic .table>tbody>tr:hover>td,
-:root.theme-gothic .table>tbody>tr:hover>th {
-    background-color: rgba(157, 78, 221, 0.08) !important;
-}
-
-/* 5. Dropdowns - Holographic Menu */
-:root.theme-gothic .dropdown-menu {
-    background-color: var(--gothic-panel) !important;
-    border-color: rgba(0, 180, 216, 0.2) !important;
-    border: 1px solid rgba(0, 180, 216, 0.2) !important;
-    box-shadow: 
-        0 10px 40px rgba(0, 0, 0, 0.5),
-        0 0 30px rgba(157, 78, 221, 0.1) !important;
-}
-
-:root.theme-gothic .dropdown-item {
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .dropdown-item:hover,
-:root.theme-gothic .dropdown-item:focus,
-:root.theme-gothic .dropdown-item:active,
-:root.theme-gothic .dropdown-item.active {
-    background-color: rgba(0, 180, 216, 0.08) !important;
-    color: var(--gothic-cyan) !important;
-    border-color: transparent !important;
-    box-shadow:
-        inset 3px 0 0 rgba(0, 180, 216, 0.85),
-        inset 0 0 0 1px rgba(0, 180, 216, 0.16) !important;
-    text-shadow: 0 0 6px rgba(0, 180, 216, 0.32) !important;
-}
-
-:root.theme-gothic .dropdown-item:hover i,
-:root.theme-gothic .dropdown-item:focus i,
-:root.theme-gothic .dropdown-item:active i,
-:root.theme-gothic .dropdown-item.active i {
-    color: var(--gothic-teal) !important;
-    opacity: 1 !important;
-}
-
-:root.theme-gothic .context-menu {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.99)) !important;
-    border: 1px solid rgba(0, 180, 216, 0.2) !important;
-    box-shadow:
-        0 14px 34px rgba(0, 0, 0, 0.42),
-        0 0 24px rgba(157, 78, 221, 0.1) !important;
-}
-
-:root.theme-gothic .context-menu-item {
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .context-menu-item:hover,
-:root.theme-gothic .context-menu-item:focus,
-:root.theme-gothic .context-menu-item:active {
-    background-color: rgba(0, 180, 216, 0.08) !important;
-    color: var(--gothic-cyan) !important;
-    box-shadow:
-        inset 3px 0 0 rgba(0, 180, 216, 0.85),
-        inset 0 0 0 1px rgba(0, 180, 216, 0.16) !important;
-    text-shadow: 0 0 6px rgba(0, 180, 216, 0.32) !important;
-}
-
-:root.theme-gothic .context-menu-item:hover i,
-:root.theme-gothic .context-menu-item:focus i,
-:root.theme-gothic .context-menu-item:active i {
-    color: var(--gothic-teal) !important;
-    opacity: 1 !important;
-}
-
-:root.theme-gothic .context-menu-item.text-danger:hover,
-:root.theme-gothic .context-menu-item.text-danger:focus,
-:root.theme-gothic .context-menu-item.text-danger:active {
-    background-color: rgba(164, 61, 92, 0.2) !important;
-    color: #ff8fb1 !important;
-    box-shadow:
-        inset 3px 0 0 rgba(255, 143, 177, 0.8),
-        inset 0 0 0 1px rgba(255, 143, 177, 0.16) !important;
-    text-shadow: none !important;
-}
-
-:root.theme-gothic .context-menu-divider {
-    border-top-color: rgba(0, 180, 216, 0.14) !important;
-}
-
-:root.theme-gothic .dlux-file-card {
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    background:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.08), transparent 62%),
-        linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.97)) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        0 16px 34px -28px rgba(0, 0, 0, 0.76) !important;
-}
-
-:root.theme-gothic .dlux-file-field.is-dragover .dlux-file-card,
-:root.theme-gothic .dlux-file-card:hover,
-:root.theme-gothic .dlux-file-card:focus-visible {
-    border-color: rgba(0, 180, 216, 0.42) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.06),
-        0 0 0 0.14rem rgba(0, 180, 216, 0.08),
-        0 18px 36px -28px rgba(157, 78, 221, 0.32) !important;
-}
-
-:root.theme-gothic .dlux-file-tag {
-    background: rgba(0, 180, 216, 0.12) !important;
-    color: var(--gothic-cyan) !important;
-    border: 1px solid rgba(0, 180, 216, 0.2) !important;
-}
-
-:root.theme-gothic .dlux-file-tool {
-    background: rgba(224, 224, 255, 0.07) !important;
-    color: var(--gothic-cyan) !important;
-    border: 1px solid rgba(0, 180, 216, 0.14) !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic .dlux-file-tool-upload {
-    background: rgba(0, 180, 216, 0.16) !important;
-    color: var(--gothic-cyan) !important;
-}
-
-:root.theme-gothic .dlux-file-tool-scan {
-    background: rgba(157, 78, 221, 0.16) !important;
-    color: var(--gothic-magenta) !important;
-}
-
-:root.theme-gothic .dlux-file-tool-clear {
-    background: rgba(255, 143, 177, 0.14) !important;
-    color: #ffb3ca !important;
-}
-
-:root.theme-gothic .dlux-file-icon {
-    background: rgba(0, 180, 216, 0.11) !important;
-    color: var(--gothic-cyan) !important;
-    box-shadow: inset 0 0 0 1px rgba(0, 180, 216, 0.16) !important;
-}
-
-:root.theme-gothic .dlux-file-name {
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .dlux-file-meta {
-    color: var(--dlux-setup-muted) !important;
-}
-
-/* 6. Buttons - Chrome & Neon */
-:root.theme-gothic .btn-primary, 
-:root.theme-gothic .btn-primary *,
-:root.theme-gothic .btn-primary:hover,
-:root.theme-gothic .btn-primary:active,
-.theme-gothic .btn-primary,
-.theme-gothic .btn-primary * {
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    border-color: var(--gothic-teal) !important;
-    color: var(--gothic-black) !important;
-    font-weight: 600 !important;
-    box-shadow: 0 0 20px rgba(0, 180, 216, 0.4) !important;
-}
-
-:root.theme-gothic .btn-primary:hover {
-    background: linear-gradient(135deg, var(--gothic-purple) 0%, var(--gothic-violet) 100%) !important;
-    border-color: var(--gothic-purple) !important;
-    box-shadow: 0 0 30px rgba(157, 78, 221, 0.5) !important;
-    transform: translateY(-1px);
-}
-
-:root.theme-gothic .btn-primary:hover,
 :root.theme-gothic .btn-primary:hover * {
     color: var(--on-primal_dark) !important;
 }
 
-:root.theme-gothic .dlux-filter .dlux-filter-action.btn-primary > .bi,
-.theme-gothic .dlux-filter .dlux-filter-action.btn-primary > .bi {
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-    color: inherit !important;
+/* --- Forms and fields --- */
+:root.theme-gothic .form-control[type="file"]::file-selector-button:hover {
+    box-shadow: 0 0 15px rgba(157, 78, 221, 0.4) !important;
 }
 
-:root.theme-gothic .btn-secondary,
-:root.theme-gothic .btn-success,
-:root.theme-gothic .btn-info,
-:root.theme-gothic .btn-warning,
-:root.theme-gothic .btn-danger,
-:root.theme-gothic .btn-light {
-    font-weight: 600 !important;
+/* --- Filter bar --- */
+/* --- Menus --- */
+:root.theme-gothic .context-menu-item.text-danger:is(:hover, :focus, :active) {
+    text-shadow: none !important;
 }
 
-:root.theme-gothic .btn-success,
-:root.theme-gothic .btn-info,
-:root.theme-gothic .btn-warning,
-:root.theme-gothic .btn-danger,
-:root.theme-gothic .btn-light {
-    color: var(--gothic-black) !important;
-}
-
-:root.theme-gothic .btn-secondary .bi,
-:root.theme-gothic .btn-success .bi,
-:root.theme-gothic .btn-info .bi,
-:root.theme-gothic .btn-warning .bi,
-:root.theme-gothic .btn-danger .bi,
-:root.theme-gothic .btn-light .bi {
-    color: inherit !important;
-}
-
-:root.theme-gothic .glass-profile .action-btn,
-:root.theme-gothic .glass-card .action-btn {
-    min-height: 42px;
-    padding: 10px 20px;
-    font-size: 0.95rem;
-    line-height: 1.2;
-}
-
-/* 7. Sidebar Active State */
-:root.theme-gothic .sidebar,
-.theme-gothic .sidebar {
-    --sidebar-divider-color: rgba(0, 180, 216, 0.075);
-    --sidebar-hover-bg: rgba(0, 180, 216, 0.055);
-    --sidebar-folder-bg: rgba(20, 18, 36, 0.38);
-    --sidebar-folder-active-bg: rgba(0, 180, 216, 0.1);
-    --sidebar-root-active-bg: rgba(0, 180, 216, 0.08);
-    --sidebar-folder-indicator-border: rgba(0, 180, 216, 0.18);
-}
-
-:root.theme-gothic .sidebar .list-group-item.active,
-.theme-gothic .sidebar .list-group-item.active,
-:root.theme-gothic .sidebar.collapsed .accordion-button.has-active-child,
-.theme-gothic .sidebar.collapsed .accordion-button.has-active-child {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 10px rgba(0, 180, 216, 0.4) !important;
-    background: rgba(0, 180, 216, 0.08) !important;
-    border-left: 3px solid var(--gothic-teal) !important;
-    box-shadow: 
-        inset 5px 0 15px rgba(0, 180, 216, 0.1),
-        0 0 15px rgba(0, 180, 216, 0.1) !important;
-}
-
-:root.theme-gothic ::-webkit-scrollbar-track {
-    background: var(--gothic-black); 
-}
-
-:root.theme-gothic ::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, var(--gothic-teal), var(--gothic-purple)) !important;
-    border: 3px solid var(--gothic-black);
-    border-radius: 10px;
-}
-
-:root.theme-gothic ::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, var(--gothic-purple), var(--gothic-teal)) !important;
-}
-
-/* 8. Text Elements - Neon Typography */
-:root.theme-gothic h1, 
-:root.theme-gothic h2, 
-:root.theme-gothic h3, 
-:root.theme-gothic h4, 
-:root.theme-gothic h5, 
-:root.theme-gothic h6,
-:root.theme-gothic .header-title,
-:root.theme-gothic .stat-value,
-:root.theme-gothic .form-text,
-:root.theme-gothic .accordion-button,
-:root.theme-gothic label,
-:root.theme-gothic .form-label,
-:root.theme-gothic .titlebar p,
-:root.theme-gothic .card-title-sys,
-.theme-gothic h1, 
-.theme-gothic h2, 
-.theme-gothic h3, 
-.theme-gothic h4, 
-.theme-gothic h5, 
-.theme-gothic h6,
-.theme-gothic .header-title,
-.theme-gothic .stat-value,
-.theme-gothic .form-text,
-.theme-gothic .accordion-button,
-.theme-gothic label,
-.theme-gothic .form-label,
-.theme-gothic .titlebar p,
-.theme-gothic .card-title-sys {
-    color: #ffffff !important;
-}
-
-:root.theme-gothic h1, 
-:root.theme-gothic h2, 
-:root.theme-gothic .page-title,
-.theme-gothic h1, 
-.theme-gothic h2, 
-.theme-gothic .page-title {
-    text-shadow: 0 0 15px rgba(0, 180, 216, 0.3) !important;
-}
-
-:root.theme-gothic .card-text-sys {
-    color: #b0a0c0 !important;
-}
-
-/* 9. Glass Components - Chrome Glass */
-:root.theme-gothic .glass-profile,
-:root.theme-gothic .glass-card,
-:root.theme-gothic .glass-detail {
-    background: rgba(26, 16, 37, 0.95) !important;
-    border: 1px solid rgba(0, 180, 216, 0.15) !important;
-    box-shadow: 
-        0 4px 20px rgba(0, 0, 0, 0.4),
-        0 0 30px rgba(157, 78, 221, 0.08) !important;
-}
-
-/* 10. Nav Tabs - Chrome Tabs */
-:root.theme-gothic .nav-link {
-    color: #a394b3 !important;
-}
-
-:root.theme-gothic .nav-link:hover {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 8px rgba(0, 180, 216, 0.3) !important;
-}
-
-:root.theme-gothic .nav-link.active {
-    color: var(--gothic-teal) !important;
-    background-color: rgba(0, 180, 216, 0.1) !important;
-    border-color: var(--gothic-teal) !important;
-    border-bottom-color: transparent !important;
-    box-shadow: 
-        inset 0 -2px 0 var(--gothic-teal),
-        0 0 15px rgba(0, 180, 216, 0.15) !important;
-}
-
-:root.theme-gothic .modern-tabs .nav-link.active {
-    color: var(--gothic-black) !important;
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-purple) 100%) !important;
-    border-color: var(--gothic-teal) !important;
-    box-shadow: 
-        0 10px 30px rgba(0, 180, 216, 0.3),
-        0 0 0 1px rgba(0, 180, 216, 0.2) !important;
-}
-
-/* 11. Alerts - Neon Notifications */
-:root.theme-gothic .alert-success {
-    background-color: rgba(144, 224, 239, 0.12) !important;
-    border-color: rgba(0, 180, 216, 0.35) !important;
-    color: var(--gothic-cyan) !important;
-    box-shadow: 0 0 20px rgba(0, 180, 216, 0.15) !important;
-}
-
+/* --- Badges and alerts --- */
 :root.theme-gothic .alert-warning {
-    background-color: rgba(224, 170, 255, 0.1) !important;
-    border-color: rgba(157, 78, 221, 0.35) !important;
-    color: var(--gothic-magenta) !important;
     box-shadow: 0 0 20px rgba(157, 78, 221, 0.15) !important;
 }
 
 :root.theme-gothic .alert-danger {
-    background-color: rgba(123, 44, 191, 0.15) !important;
-    border-color: rgba(157, 78, 221, 0.35) !important;
-    color: var(--gothic-violet) !important;
     box-shadow: 0 0 20px rgba(123, 44, 191, 0.2) !important;
 }
 
-:root.theme-gothic .alert-info {
-    background-color: rgba(0, 180, 216, 0.12) !important;
-    border-color: rgba(0, 180, 216, 0.35) !important;
-    color: var(--gothic-teal) !important;
-    box-shadow: 0 0 20px rgba(0, 180, 216, 0.15) !important;
-}
-
-/* 12. Pagination - Chrome Navigation */
-:root.theme-gothic .pagination .page-link {
-    background-color: var(--gothic-panel) !important;
-    border-color: rgba(192, 192, 192, 0.15) !important;
-    color: #a394b3 !important;
-}
-
-:root.theme-gothic .pagination .page-link:hover {
-    background-color: rgba(0, 180, 216, 0.1) !important;
-    color: var(--gothic-teal) !important;
-    box-shadow: 0 0 15px rgba(0, 180, 216, 0.1) !important;
-}
-
-:root.theme-gothic .pagination .page-item.active .page-link {
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    border-color: var(--gothic-teal) !important;
-    color: var(--on-primal) !important;
-    box-shadow: 0 0 20px rgba(0, 180, 216, 0.4) !important;
-}
-
-/* 13. Badges - Chrome Indicators */
-:root.theme-gothic .badge.bg-primary {
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    color: var(--gothic-black) !important;
-    box-shadow: 0 0 10px rgba(0, 180, 216, 0.3) !important;
-}
-
-:root.theme-gothic .badge.bg-success {
-    background: linear-gradient(135deg, var(--gothic-cyan) 0%, #5ce1e6 100%) !important;
-    color: var(--gothic-black) !important;
-}
-
-:root.theme-gothic .badge.bg-warning {
-    background: linear-gradient(135deg, var(--gothic-magenta) 0%, #f0b0ff 100%) !important;
-    color: var(--gothic-black) !important;
-}
-
-:root.theme-gothic .badge.bg-danger {
-    background: linear-gradient(135deg, var(--gothic-violet) 0%, #a050d0 100%) !important;
-    color: #fff !important;
-}
-
 :root.theme-gothic .badge.bg-info {
-    background: linear-gradient(135deg, var(--gothic-purple) 0%, var(--gothic-teal) 100%) !important;
+    background: linear-gradient(135deg, var(--gothic-purple) 0%, var(--primal) 100%) !important;
     color: #fff !important;
 }
 
-/* 14. Login Screen - Darkwave Terminal */
-:root.theme-gothic .page .left {
-    background: rgba(26, 16, 37, 0.98) !important;
-    border: 1px solid rgba(0, 180, 216, 0.2) !important;
-    box-shadow: 
-        0 8px 32px 0 rgba(0, 0, 0, 0.5),
-        0 0 40px rgba(157, 78, 221, 0.1) !important;
-}
-
-:root.theme-gothic .page .right {
-    background: linear-gradient(135deg, var(--gothic-shadow) 0%, #0f0820 100%) !important;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5) !important;
-    color: var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .page input:where(:not([type="checkbox"], [type="radio"])) {
-    background: var(--gothic-shadow) !important;
-    border-color: rgba(192, 192, 192, 0.18) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .page input:where(:not([type="checkbox"], [type="radio"])):focus {
-    border-color: var(--gothic-teal) !important;
-    box-shadow: 0 0 0 0.2rem rgba(0, 180, 216, 0.2) !important;
-}
-
-/* 15. Progress Bars - Chrome Fill */
-:root.theme-gothic .progress-bar {
-    background: linear-gradient(90deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    box-shadow: 0 0 15px rgba(0, 180, 216, 0.3) !important;
-}
-
-/* 16. Form Check */
-:root.theme-gothic .form-check-input {
-    background-color: var(--gothic-panel) !important;
-    border-color: rgba(0, 180, 216, 0.3) !important;
-}
-
-:root.theme-gothic .form-check-input:checked {
-    background-color: var(--gothic-teal) !important;
-    border-color: var(--gothic-teal) !important;
-    box-shadow: 0 0 10px rgba(0, 180, 216, 0.4) !important;
-}
-
-/* 17. Tooltip - Holographic */
-:root.theme-gothic .tooltip-inner {
-    background-color: var(--gothic-panel) !important;
-    color: var(--gothic-teal) !important;
-    border: 1px solid rgba(0, 180, 216, 0.25) !important;
-    box-shadow: 0 0 20px rgba(0, 180, 216, 0.15) !important;
-}
-
-/* 18. Modal - Chrome Popup */
-:root.theme-gothic .btn-close {
-    filter: invert(1) grayscale(100%) brightness(200%) !important;
-}
-
-:root.theme-gothic .modal-header {
-    background: linear-gradient(90deg, var(--gothic-shadow) 0%, var(--gothic-panel) 100%) !important;
-    border-bottom: 1px solid rgba(0, 180, 216, 0.15) !important;
-}
-
-:root.theme-gothic .modal-header .modal-title {
-    color: var(--gothic-teal) !important;
-    text-shadow: 0 0 8px rgba(0, 180, 216, 0.3) !important;
-}
-
-/* 19. List Group */
-:root.theme-gothic .list-group-item.active {
-    background: linear-gradient(90deg, rgba(0, 180, 216, 0.1) 0%, rgba(157, 78, 221, 0.05) 100%) !important;
-    border-color: var(--gothic-teal) !important;
-    color: var(--gothic-teal) !important;
-}
-
-/* 20. Accordion */
-:root.theme-gothic .accordion-button:not(.collapsed) {
-    background: linear-gradient(90deg, rgba(0, 180, 216, 0.08) 0%, transparent 100%) !important;
-    color: var(--gothic-teal) !important;
-    box-shadow: inset 0 -1px 0 rgba(0, 180, 216, 0.15) !important;
-}
-
-/* 21. User Hub, Activity, Tutorial, and System Settings */
-:root.theme-gothic .dlux-user-trigger {
-    background: linear-gradient(135deg, rgba(0, 180, 216, 0.1), rgba(157, 78, 221, 0.08)) !important;
-    border-color: rgba(0, 180, 216, 0.2) !important;
-    box-shadow: 0 0 18px rgba(0, 180, 216, 0.08) !important;
-}
-
-:root.theme-gothic .dlux-user-trigger:hover {
-    background: linear-gradient(135deg, rgba(0, 180, 216, 0.16), rgba(157, 78, 221, 0.14)) !important;
-    border-color: rgba(0, 180, 216, 0.34) !important;
-}
-
-:root.theme-gothic .dlux-user-dropdown-card,
-:root.theme-gothic .stats-card,
-:root.theme-gothic .timeline-content,
-:root.theme-gothic .driver-popover {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98)) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .dlux-user-dropdown-card,
-:root.theme-gothic .driver-popover {
-    box-shadow:
-        0 18px 44px rgba(0, 0, 0, 0.55),
-        0 0 30px rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .dlux-dropdown-header,
-:root.theme-gothic #activityLogDetailModal .modal-footer,
-:root.theme-gothic #activityLogDetailModal .modal-header {
-    border-color: rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .dlux-dropdown-toolbar,
-:root.theme-gothic .completeness-container,
-:root.theme-gothic .glass-profile .bg-light.border,
-:root.theme-gothic .glass-card .bg-light.border,
-:root.theme-gothic #activityLogDetailModal .bg-light,
-:root.theme-gothic #backupCodesModal .alert.alert-warning,
-:root.theme-gothic #otpSetupSuccess .alert.alert-warning {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.96), rgba(18, 10, 26, 0.94)) !important;
-    border-color: rgba(0, 180, 216, 0.16) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-gothic .dlux-user-role,
-:root.theme-gothic #activityLogDetailModal .badge.bg-secondary {
-    background: rgba(0, 180, 216, 0.12) !important;
-    color: var(--gothic-teal) !important;
-    border: 1px solid rgba(0, 180, 216, 0.18) !important;
-}
-
-:root.theme-gothic .dlux-tool-btn,
-:root.theme-gothic .dlux-avatar-preview.bg-light {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.96), rgba(10, 5, 16, 0.96)) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    color: var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .dlux-tool-btn:hover,
-:root.theme-gothic .driver-popover-prev-btn:hover {
-    background: rgba(0, 180, 216, 0.12) !important;
-    border-color: rgba(0, 180, 216, 0.34) !important;
-    color: var(--gothic-cyan) !important;
-}
-
-:root.theme-gothic .dlux-avatar-preview,
-:root.theme-gothic .dlux-trigger-avatar,
-:root.theme-gothic .profile-img-container,
-:root.theme-gothic .preview-img,
-:root.theme-gothic .dlux-image-preview-circle {
-    border-color: rgba(0, 180, 216, 0.24) !important;
-    box-shadow:
-        0 12px 28px rgba(0, 0, 0, 0.4),
-        0 0 24px rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .stats-card:hover {
-    box-shadow:
-        0 12px 30px rgba(0, 0, 0, 0.45),
-        0 0 24px rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .stats-value,
-:root.theme-gothic .stats-icon,
-:root.theme-gothic #activityLogDetailModal .modal-title,
-:root.theme-gothic #activityLogDetailModal h6,
-:root.theme-gothic #activityLogDetailModal .text-secondary,
-:root.theme-gothic .driver-popover-title {
-    color: var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .stats-label,
-:root.theme-gothic .timeline-time,
-:root.theme-gothic .driver-popover-progress-text,
-:root.theme-gothic .driver-popover-close-btn,
-:root.theme-gothic .text-white-50 {
-    color: #a090c0 !important;
-}
-
-:root.theme-gothic .activity-timeline {
-    border-color: rgba(0, 180, 216, 0.2) !important;
-}
-
-:root.theme-gothic .timeline-title,
-:root.theme-gothic .driver-popover-description {
-    color: #e0e0ff !important;
-}
-
-:root.theme-gothic .timeline-dot {
-    border-color: var(--gothic-black) !important;
-    box-shadow:
-        0 0 0 2px rgba(0, 180, 216, 0.2),
-        0 0 12px rgba(0, 180, 216, 0.18) !important;
-}
-
-:root.theme-gothic .progress-custom {
-    background-color: rgba(0, 180, 216, 0.08) !important;
-}
-
-:root.theme-gothic .activitylog-page-card,
-:root.theme-gothic #activityLogDetailModal .table-responsive {
-    background: transparent !important;
-}
-
-:root.theme-gothic .dlux-tooltip {
-    --dlux-tooltip-bg: rgba(10, 5, 16, 0.95);
-    --dlux-tooltip-color: var(--gothic-teal);
-    --dlux-tooltip-border: rgba(0, 180, 216, 0.22);
-    background: rgba(10, 5, 16, 0.95) !important;
-    color: var(--gothic-teal) !important;
-    border-color: rgba(0, 180, 216, 0.22) !important;
-}
-
-:root.theme-gothic .driver-popover-next-btn {
-    background: linear-gradient(90deg, rgba(0, 180, 216, 0.92), rgba(157, 78, 221, 0.84)) !important;
-    border-color: rgba(0, 180, 216, 0.28) !important;
-    color: var(--gothic-black) !important;
-}
-
-:root.theme-gothic .driver-popover-next-btn:hover {
-    background: linear-gradient(90deg, rgba(0, 180, 216, 1), rgba(157, 78, 221, 0.94)) !important;
-}
-
-:root.theme-gothic .driver-popover-prev-btn {
-    background: rgba(26, 16, 37, 0.95) !important;
-    color: #d5d1eb !important;
-    border-color: rgba(0, 180, 216, 0.14) !important;
-}
-
-:root.theme-gothic .driver-popover-close-btn:hover {
-    color: var(--gothic-magenta) !important;
-}
-
-:root.theme-gothic .driver-popover-arrow {
-    color: rgba(26, 16, 37, 0.98) !important;
-}
-
-:root.theme-gothic .text-bg-primary,
-:root.theme-gothic .badge.text-bg-primary,
-:root.theme-gothic .dlux-system-settings-shell .text-bg-primary {
-    background: linear-gradient(135deg, var(--gothic-teal) 0%, var(--gothic-cyan) 100%) !important;
-    color: var(--on-primal) !important;
-    border: 1px solid rgba(0, 180, 216, 0.24) !important;
-    text-shadow: none !important;
-}
-
-:root.theme-gothic .sidebar-toolbar {
-    border-top-color: rgba(0, 180, 216, 0.08) !important;
-    background:
-        linear-gradient(180deg, rgba(224, 170, 255, 0.05), rgba(255, 255, 255, 0)),
-        linear-gradient(to top, rgba(0, 180, 216, 0.18), rgba(10, 5, 16, 0.94)) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.04),
-        0 -10px 24px rgba(0, 0, 0, 0.28) !important;
-}
-
-:root.theme-gothic .sidebar-toolbar::before {
-    border-color: rgba(0, 180, 216, 0.12) !important;
-    background:
-        linear-gradient(180deg, rgba(224, 170, 255, 0.07), rgba(255, 255, 255, 0.015)),
-        repeating-linear-gradient(
-            90deg,
-            rgba(0, 180, 216, 0.05) 0 1px,
-            transparent 1px 24px
-        ) !important;
-    box-shadow: inset 0 1px 0 rgba(224, 170, 255, 0.06) !important;
-}
-
-:root.theme-gothic .sidebar-toolbar-link,
-:root.theme-gothic .reorder-toggle {
-    color: rgba(224, 224, 255, 0.8) !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(0, 180, 216, 0.14) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 170, 255, 0.05),
-        0 5px 14px rgba(0, 0, 0, 0.22) !important;
-}
-
-:root.theme-gothic .sidebar-toolbar-link:hover,
-:root.theme-gothic .reorder-toggle:hover,
-:root.theme-gothic .reorder-toggle.active {
-    color: var(--gothic-teal) !important;
-    background:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.18), transparent 70%),
-        rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(0, 180, 216, 0.28) !important;
-}
-
-:root.theme-gothic .theme-arrow {
-    color: var(--gothic-teal) !important;
-}
-
-:root.theme-gothic .sidebar-density-indicator {
-    color: rgba(224, 224, 255, 0.8) !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 170, 255, 0.04),
-        0 5px 14px rgba(0, 0, 0, 0.22) !important;
-}
-
-:root.theme-gothic .sidebar-density-indicator:hover {
-    color: var(--gothic-teal) !important;
-    background:
-        radial-gradient(circle at top, rgba(0, 180, 216, 0.14), transparent 70%),
-        rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(0, 180, 216, 0.32) !important;
-}
-
-:root.theme-gothic .sidebar-density-popup {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98)) !important;
-    border-color: rgba(0, 180, 216, 0.2) !important;
-    color: var(--title) !important;
-    box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.48),
-        0 0 20px rgba(0, 180, 216, 0.08) !important;
-}
-
-:root.theme-gothic .sidebar-density-popup .small {
-    color: var(--gothic-cyan) !important;
-    border-bottom-color: rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .sidebar-density-chip {
-    background: rgba(255, 255, 255, 0.04) !important;
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    color: rgba(224, 224, 255, 0.55) !important;
-}
-
-:root.theme-gothic .sidebar-density-chip.is-active,
-:root.theme-gothic .sidebar-density-chip:hover {
-    color: var(--gothic-teal) !important;
-    border-color: rgba(0, 180, 216, 0.32) !important;
-    background: rgba(0, 180, 216, 0.1) !important;
-}
-
-:root.theme-gothic .current-theme-indicator {
-    border-color: rgba(0, 180, 216, 0.42) !important;
-    box-shadow:
-        inset 0 0 0 1px rgba(224, 170, 255, 0.08),
-        0 6px 16px rgba(0, 0, 0, 0.24),
-        0 0 18px rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .theme-popup {
-    background: linear-gradient(180deg, rgba(26, 16, 37, 0.98), rgba(10, 5, 16, 0.98)) !important;
-    border-color: rgba(0, 180, 216, 0.2) !important;
-    color: var(--title) !important;
-    box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.48),
-        0 0 26px rgba(0, 180, 216, 0.1) !important;
-}
-
-:root.theme-gothic .theme-popup .small {
-    color: var(--gothic-cyan) !important;
-    border-bottom-color: rgba(0, 180, 216, 0.12) !important;
-}
-
-:root.theme-gothic .theme-option-circle {
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    box-shadow: inset 0 0 0 1px rgba(0, 180, 216, 0.16) !important;
-}
-
-:root.theme-gothic .theme-option-circle.active {
-    border-color: var(--gothic-teal) !important;
-    box-shadow:
-        0 0 0 2px var(--gothic-black),
-        0 0 0 4px var(--gothic-teal),
-        0 0 18px rgba(0, 180, 216, 0.28) !important;
-}
-
-.theme-gothic .theme-option-circle {
-    border-color: rgba(0, 180, 216, 0.18) !important;
-    box-shadow: inset 0 0 0 1px rgba(0, 180, 216, 0.16) !important;
-}
-
-.theme-gothic .theme-option-circle.active {
-    border-color: var(--gothic-teal) !important;
-    box-shadow:
-        0 0 0 2px var(--gothic-black),
-        0 0 0 4px var(--gothic-teal),
-        0 0 18px rgba(0, 180, 216, 0.28) !important;
-}
-
-:root.theme-gothic .sidebar .list-group-item,
-:root.theme-gothic .sidebar .accordion-button,
-:root.theme-gothic .sidebar .accordion-item,
-:root.theme-gothic .sidebar .accordion-body,
-:root.theme-gothic .sidebar .group-url-btn,
-.theme-gothic .sidebar .list-group-item,
-.theme-gothic .sidebar .accordion-button,
-.theme-gothic .sidebar .accordion-item,
-.theme-gothic .sidebar .accordion-body,
-.theme-gothic .sidebar .group-url-btn {
-    border-width: 0 !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic .sidebar .list-group-item.active,
-:root.theme-gothic .sidebar .accordion-button:not(.collapsed),
-.theme-gothic .sidebar .list-group-item.active,
-.theme-gothic .sidebar .accordion-button:not(.collapsed) {
-    border-left: none !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic .sidebar.collapsed .accordion-button.has-active-child,
-.theme-gothic .sidebar.collapsed .accordion-button.has-active-child,
-:root.theme-gothic .sidebar .list-group-item.active,
-.theme-gothic .sidebar .list-group-item.active {
-    border-left: none !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic .sidebar .accordion-button:not(.collapsed),
-.theme-gothic .sidebar .accordion-button:not(.collapsed) {
-    background:
-        linear-gradient(180deg, rgba(224, 224, 255, 0.02), rgba(224, 224, 255, 0.006)),
-        rgba(255, 255, 255, 0.018) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.045),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.16) !important;
-}
-
-:root.theme-gothic .sidebar.collapsed .accordion-button.has-active-child,
-.theme-gothic .sidebar.collapsed .accordion-button.has-active-child {
-    background:
-        linear-gradient(180deg, rgba(224, 224, 255, 0.03), rgba(224, 224, 255, 0.008)),
-        rgba(0, 180, 216, 0.055) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(224, 224, 255, 0.04),
-        inset 0 -1px 0 rgba(0, 180, 216, 0.055) !important;
-}
-
-/* 23. Tutorial Controls Bar */
-:root.theme-gothic #tutorial-controls {
-    --tut-bar-bg: rgba(18, 10, 26, 0.96);
-    --tut-bar-border: var(--gothic-border);
-    --tut-bar-shadow: rgba(10, 5, 16, 0.4);
-    --tut-progress-color: var(--gothic-chrome);
-    --tut-next-bg: linear-gradient(135deg, var(--gothic-teal), var(--gothic-cyan));
-    --tut-next-bg-hover: linear-gradient(135deg, var(--gothic-purple), var(--gothic-violet));
-    --tut-next-color: var(--gothic-black);
-    --tut-next-shadow: rgba(0, 180, 216, 0.3);
-    --tut-prev-bg: rgba(255, 255, 255, 0.05);
-    --tut-prev-bg-hover: rgba(255, 255, 255, 0.1);
-    --tut-prev-color: var(--gothic-silver);
-    --tut-prev-border: var(--gothic-border);
-    --tut-skip-color: #f87171;
-    --tut-skip-border: rgba(248, 113, 113, 0.2);
-    --tut-skip-bg-hover: rgba(248, 113, 113, 0.08);
-}
-
-:root.theme-gothic .tut-btn-next {
-    background: var(--tut-next-bg) !important;
-}
-
-:root.theme-gothic .tut-btn-next:hover {
-    background: var(--tut-next-bg-hover) !important;
-}
-
-/* 24. Titlebar Home Button */
-:root.theme-gothic :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn {
-    color: #acb1d2 !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(157, 78, 221, 0.18) !important;
-    box-shadow: none !important;
-}
-
-:root.theme-gothic :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:hover,
-:root.theme-gothic :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus,
-:root.theme-gothic :is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus-visible {
-    color: var(--gothic-cyan) !important;
-    background: rgba(0, 180, 216, 0.12) !important;
-    border-color: rgba(0, 180, 216, 0.3) !important;
-    box-shadow: 0 0 14px rgba(0, 180, 216, 0.15) !important;
-}
-
-/* Print - Disable effects */
-@media print {
-    :root.theme-gothic * {
-        text-shadow: none !important;
-        box-shadow: none !important;
-    }
-
-    :root.theme-gothic body::after,
-    :root.theme-gothic::before {
-        display: none !important;
-    }
-}
-
-/* Component overrides moved from system/css/options.css. */
-:root.theme-gothic .dlux-options-panel {
-    background:
-        linear-gradient(160deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.02)) !important;
-    border-color: rgba(var(--primal-rgb), 0.18) !important;
-}
-
-:root.theme-gothic .dlux-options-panel--danger {
-    background:
-        linear-gradient(160deg, rgba(248, 113, 113, 0.075), rgba(255, 255, 255, 0.016)) !important;
-    border-color: rgba(248, 113, 113, 0.22) !important;
-}
-
-:root.theme-gothic .dlux-options-card-handle {
-    background: rgba(var(--primal-rgb), 0.08);
-    border-color: rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-gothic .dlux-options-card-handle:hover,
-:root.theme-gothic .dlux-options-card-handle:focus-visible {
-    background: rgba(var(--primal-rgb), 0.15);
-    border-color: rgba(var(--primal-rgb), 0.34);
-}
-
-:root.theme-gothic .dlux-options-switch-row,
-:root.theme-gothic .dlux-options-toggle-shell,
-:root.theme-gothic .dlux-options-reset-action-shell,
-:root.theme-gothic .dlux-system-backup-feature,
-:root.theme-gothic .dlux-system-backup-metric {
-    background:
-        linear-gradient(145deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.016)) !important;
-}
-
-:root.theme-gothic .dlux-options-reset-action-shell {
-    border-color: rgba(248, 113, 113, 0.24) !important;
-}
-
-:root.theme-gothic .dlux-system-settings-actions .dlux-system-settings-tile {
-    background:
-        linear-gradient(135deg, rgba(var(--primal-rgb), 0.075), rgba(255, 255, 255, 0.018)) !important;
-    border-color: rgba(var(--primal-rgb), 0.26) !important;
-    color: color-mix(in srgb, var(--primal) 78%, var(--title)) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.035),
-        0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-gothic .dlux-system-settings-tile-icon {
-    background: rgba(var(--primal-rgb), 0.12);
-    box-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-gothic .dlux-system-settings-actions .dlux-system-settings-tile i {
-    color: currentColor !important;
-}
-
-:root.theme-gothic .dlux-system-settings-actions .dlux-system-settings-tile:hover,
-:root.theme-gothic .dlux-system-settings-actions .dlux-system-settings-tile:focus-visible {
-    background:
-        linear-gradient(135deg, rgba(var(--primal-rgb), 0.14), rgba(255, 255, 255, 0.032)) !important;
-    border-color: rgba(var(--primal-rgb), 0.42) !important;
-    color: color-mix(in srgb, var(--primal) 88%, var(--htitle, var(--title))) !important;
-    box-shadow:
-        0 0 0 0.14rem rgba(var(--primal-rgb), 0.1),
-        0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-gothic .dlux-system-settings-actions .dlux-system-settings-action--secondary {
-    color: color-mix(in srgb, var(--title) 86%, var(--primal)) !important;
-    border-color: rgba(var(--primal-rgb), 0.18) !important;
-    background:
-        linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(var(--primal-rgb), 0.018)) !important;
-}
-
-:root.theme-gothic .dlux-options-reset-action {
-    background:
-        linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(255, 255, 255, 0.018)) !important;
-    border-color: rgba(248, 113, 113, 0.34) !important;
-    color: #fca5a5 !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.035),
-        0 8px 18px -18px rgba(0, 0, 0, 0.72) !important;
-}
-
-:root.theme-gothic .dlux-options-reset-action:hover,
-:root.theme-gothic .dlux-options-reset-action:focus-visible {
-    background:
-        linear-gradient(135deg, rgba(248, 113, 113, 0.16), rgba(255, 255, 255, 0.032)) !important;
-    border-color: rgba(248, 113, 113, 0.52) !important;
-    color: #fecaca !important;
-    box-shadow:
-        0 0 0 0.14rem rgba(248, 113, 113, 0.1),
-        0 12px 24px -20px rgba(0, 0, 0, 0.8) !important;
-}
-
-:root.theme-gothic .dlux-options-reset-action i {
-    color: currentColor !important;
-}
-
-:root.theme-gothic .dlux-admin-tile {
-    background:
-        linear-gradient(145deg, rgba(var(--primal-rgb), 0.08), rgba(255, 255, 255, 0.016));
-    border-color: rgba(var(--primal-rgb), 0.2);
-}
-
-:root.theme-gothic .dlux-options-reset-bar {
-    border-color: rgba(248, 113, 113, 0.24);
-    background:
-        linear-gradient(145deg, rgba(220, 53, 69, 0.12), rgba(255, 255, 255, 0.016));
-}
-
-/* Component overrides moved from users/css/permissions.css. */
-:root.theme-gothic .dlux-staff-tier-preview {
-    --dlux-tier-preview-panel-bg: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
-    --dlux-tier-preview-panel-border: rgba(148, 163, 184, 0.22);
-    --dlux-tier-preview-panel-shadow: 0 16px 34px rgba(2, 6, 23, 0.34);
-    --dlux-tier-preview-title-color: #f8fafc;
-    --dlux-tier-preview-body-color: rgba(226, 232, 240, 0.94);
-    --dlux-tier-preview-list-color: rgba(226, 232, 240, 0.9);
-    --dlux-tier-preview-muted-color: rgba(148, 163, 184, 0.95);
-}
-
-:root.theme-gothic .dlux-staff-tier-preview .badge.bg-primary {
-    background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%) !important;
-    color: #eff6ff !important;
-    border-color: rgba(147, 197, 253, 0.4) !important;
-}
-
-:root.theme-gothic .dlux-staff-tier-preview__warning {
-    background: rgba(255, 193, 7, 0.18);
-    color: #ffe69c;
-    border-color: rgba(255, 193, 7, 0.22);
-}
-
-/* The active segment is painted with --primal, which
-   is light in this theme, so its label takes the page colour instead of
-   ribbon.css's white. */
-:root.theme-gothic .dlux-ribbon-segment.active {
-    color: var(--body);
-}
+/* --- Sidebar --- */

@@ -3,6 +3,8 @@ from pathlib import Path
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 
+from .theme_css import effective_css
+
 from dlux.system.constants import (
     TITLEBAR_ACTIONS_LAYOUT_GROUPED,
     TITLEBAR_ACTIONS_LAYOUT_SCATTERED,
@@ -336,8 +338,8 @@ class TitlebarActionRailStyleTests(TestCase):
         self.assertIn('.titlebar[data-titlebar-buttons-shape="square"] .sidebar-toggle', self.css)
 
         for theme in ('dark', 'gothic', 'retro', 'neon', 'prism', 'aether'):
-            theme_css = _read(STATIC, 'themes', 'css', f'{theme}.css')
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn {', theme_css)
+            for place in ('.titlebar', '.dlux-titlebar-rail'):
+                self.assertRegex(effective_css(theme), rf':root\.theme-{theme} \{place} \.dlux-titlebar-btn \{{')
 
     def test_titlebar_actions_layout_hides_the_hub_trigger_by_name(self):
         # It used to ride inside the dropdown action group, which that layout hides

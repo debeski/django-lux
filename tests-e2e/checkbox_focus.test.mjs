@@ -9,9 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {themes,sheetsOf} from './theme_sheets.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dlux/static');
-const themes=fs.readdirSync(path.join(root,'dlux/themes/css')).filter(f=>f.endsWith('.css')&&f!=='previews.css').map(f=>f.slice(0,-4));
 const server=http.createServer((req,res)=>{
  const file=path.join(root,decodeURIComponent(req.url));
  if(!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404).end();return;}
@@ -40,7 +40,7 @@ test('A clicked checkbox or switch keeps its look while it has focus, in every t
  const run=async(theme)=>{
   for(const [shell,{late,controls,body}] of Object.entries(shells)){
    const page=await browser.newPage();
-   await page.setContent(`<html class="theme-${theme}"><head>${[...early,`dlux/themes/css/${theme}.css`,...late].map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body><button id="start">s</button>${body}<p id="away">away</p></body></html>`);
+   await page.setContent(`<html class="theme-${theme}"><head>${[...early,...sheetsOf(theme),...late].map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body><button id="start">s</button>${body}<p id="away">away</p></body></html>`);
    await page.waitForLoadState('networkidle');
    await page.addStyleTag({content:'*,*::before,*::after{transition:none!important;animation:none!important}'});
    for(const id of controls){

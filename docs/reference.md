@@ -923,7 +923,8 @@ Theme runtime:
 - runtime theme changes dispatch the `dlux:theme-changed` event so secondary UI such
   as the sidebar indicator can sync without a refresh
 - a page links only the active theme's stylesheet (`DLUX_ACTIVE_THEME`,
-  `link[data-dlux-theme-css]`); the other allowed themes' links sit in the inert
+  `link[data-dlux-theme-css]`), after `themes/css/components.css`
+  (`link[data-dlux-theme-components]`) for the seven themes that share it; the other allowed themes' links sit in the inert
   `<template id="dlux-theme-stylesheets">`
 - `window.setTheme(slug)` loads the target theme's stylesheet beside the active one
   and switches once it has loaded; only the latest of several quick switches applies

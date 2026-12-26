@@ -50,6 +50,38 @@ feature CSS styles every theme through `--dlux-*` tokens whose defaults sit in
 `base/css/main.css`. `test_theme_tokens` enforces this for the package. Custom
 themes follow the same rule in their own CSS file.
 
+Mono, Dark, Gothic, Retro, Neon, Prism and Aether dress many more components than the
+light themes do. They share those rules in `themes/css/components.css`, which reads
+tokens; each theme's own file sets the values and holds what only that theme does. The
+sheet is linked ahead of the theme, so the theme's own rules win a tie. Light, Royal,
+Gold, Green, Red and custom themes do not load it.
+
+- A new component gets its rules in its feature stylesheet, on the component roles
+  below. It then needs no rule per theme.
+- A rule in `components.css` reads the component's own token first and a role after it:
+  `var(--dlux-file-card-shadow, none)`. A theme that wants another value sets the token.
+- A rule that only some of the seven have stands under `&:where(.theme-…)`, which adds no
+  weight to the selector.
+
+### Component roles
+
+Every theme has these, so a component that uses them fits all twelve. The light values
+are in `base/css/main.css`.
+
+| Token | Role |
+| --- | --- |
+| `--title`, `--dlux-ink-muted` | Text, and its quiet variant. |
+| `--dlux-ink-mark`, `--dlux-ink-hover` | Text that stands out (a value, an active entry), and text under the pointer. |
+| `--dlux-line`, `--dlux-line-soft` | The edge of a card, menu or field, and a divider inside one. |
+| `--dlux-line-hover`, `--dlux-line-focus` | That edge under the pointer, and with the cursor in it. |
+| `--dlux-panel-bg` | A panel that stands on the page: a card, a menu, a popup. May be a gradient, so use `background`. |
+| `--dlux-strip-bg`, `--dlux-recess-bg` | A band inside a panel, and a sunken area. |
+| `--dlux-hover-bg` | The fill of a row or button under the pointer. |
+| `--dlux-fill-accent` | The accent as a fill, with `--on-primal` text. May be a gradient. |
+| `--dlux-float-shadow` | The shadow of something that floats: a popup, an open menu. |
+
+### Accent and text tokens
+
 Every theme's `:root.theme-<slug>` block declares its accent pair and the text
 colour for each:
 
@@ -94,18 +126,23 @@ in every theme, and samples of what pages show only with data:
 status colours, badges, outline buttons, session rows, home page tiles, page numbers.
 It measures every kind of button under the pointer and after a click too.
 
-A page links only the active theme's stylesheet. The server resolves the reader's
-theme (their preference, the scope or system default, or the forced public-page
-theme), and `base.html` emits that one `<link data-dlux-theme-css="<slug>">`.
+A page links only the active theme's stylesheet, and `components.css` before it for the
+seven themes that use it. The server resolves the reader's theme (their preference, the
+scope or system default, or the forced public-page theme), and `base.html` emits that one
+`<link data-dlux-theme-css="<slug>">`.
 
 - The other allowed themes are listed in an inert
   `<template id="dlux-theme-stylesheets">`.
 - `window.setTheme(slug)` loads the chosen sheet beside the active one before it
-  switches, so a custom theme's CSS is fetched only by readers who use it.
+  switches, so a custom theme's CSS is fetched only by readers who use it. It brings
+  `components.css` too, once, when the first of the seven is chosen.
 - Project CSS keyed to one theme (`:root.theme-neon .x`) applies whenever that
   theme is active.
 - Script that needs another theme's rules without switching to it (a test, a
   preview) awaits `window.dluxLoadThemeStylesheet(slug)` first.
+
+Two tokens every theme sets are for project CSS only, DjangoLux itself does not read
+them: `--btn-primary-shadow` (the glow of a primary button) and `--nav-item-color`.
 
 Each custom theme must have a stable slug, translated display name, and a static CSS
 path. Each custom font must identify its family and available WOFF2 variants. Keep

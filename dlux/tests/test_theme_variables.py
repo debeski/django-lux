@@ -14,6 +14,8 @@ setup_test_environment()
 
 from django.test import SimpleTestCase
 
+from .theme_css import read_css, theme_files
+
 _STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
 _BOOTSTRAP = Path(__file__).resolve().parents[1] / 'static' / 'bootstrap'
 
@@ -110,7 +112,7 @@ class FilterClearChipFollowsDarkThemesTests(SimpleTestCase):
 
     @staticmethod
     def _rules(path):
-        css = re.sub(r'/\*.*?\*/', '', path.read_text(encoding='utf-8'), flags=re.S)
+        css = re.sub(r'/\*.*?\*/', '', read_css(path), flags=re.S)
         for prelude, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
             for selector in prelude.split(','):
                 yield ' '.join(selector.split()), body
@@ -128,7 +130,7 @@ class FilterClearChipFollowsDarkThemesTests(SimpleTestCase):
 
     def _dark_themes(self):
         themes = {}
-        for path in sorted((_STATIC / 'themes' / 'css').glob('*.css')):
+        for path in theme_files():
             for selector, body in self._rules(path):
                 if selector == f':root.theme-{path.stem}' and re.search(r'color-scheme:\s*dark', body):
                     themes[path.stem] = path
@@ -166,7 +168,7 @@ class FilterClearChipFollowsDarkThemesTests(SimpleTestCase):
                     and self._specificity(selector) > light
                 ]
                 self.assertTrue(winning, f'{path.name} has no Clear chip rule that out-ranks {self.LIGHT_SELECTOR}')
-                body = winning[-1]
+                body = ''.join(winning)
                 self.assertRegex(body, r'background:[^;]*!important')
                 self.assertRegex(body, r'(?<![\w-])color:[^;]*!important')
 
@@ -306,8 +308,7 @@ class MutedAndSuccessTextMeetContrastTests(SimpleTestCase):
         return (light + 0.05) / (dark + 0.05)
 
     def _themes(self):
-        return {path.stem: path for path in sorted((_STATIC / 'themes' / 'css').glob('*.css'))
-                if path.stem != 'previews'}
+        return {path.stem: path for path in theme_files()}
 
     def test_muted_labels_read_the_themed_secondary_colour(self):
         for css, selector in (('users/css/profile.css', '.info-label'),
