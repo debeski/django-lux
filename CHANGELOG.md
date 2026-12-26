@@ -8,8 +8,15 @@ This file owns the release history for `django-lux`.
 
 ## v1.20.2
 
-- **Stable 1.20.2**: Promote the published and accepted 1.20.2b1, fixes for 1.20.1: the Updates window shows the result of the image update it started, not of an earlier one or of a service restart, and says why an update ended before it really started; the activity log sorts by the person and shows the column with scopes on; `fetch_excel()` takes records without a file.
+- **Stable 1.20.2**: Promote the published and accepted 1.20.2b2, fixes for 1.20.1: the Updates window belongs to one update at a time, so an image update shows its own result and not that of an earlier one or of a service restart, says why it ended before it really started, and a closed window stays closed; the activity log sorts by the person and shows the column with scopes on; `fetch_excel()` takes records without a file.
 - **Runs With Composer 1.11.0b1 Or Later**; the steps of an update need Composer 1.13.1. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.19 and 1.20 and rolls back to them.
+
+## v1.20.2b2
+
+For servers on 1.20.2b1 and 1.20.1. No migration. Runs with Composer 1.11.0b1 or later.
+
+- **The Updates Window Shows One Thing At A Time**: it belongs to the update started or watched in it, and to nobody once it is closed. After an image update that failed, the window opened again about two seconds after it was closed (1.20.2b1); the window of a failed DjangoLux update or rollback opened again every minute; the log, the reason or the warnings of an earlier update could appear in the next one's window; a refused password stayed in red under the running update; the card kept "Creating pre-update backup…" after the update had ended.
+- **No Update By Enter While The Button Is Off**: in the Updates window, Enter in the password field sends nothing while the button cannot be pressed, for example before "retry anyway" is ticked or while the first request is on its way.
 
 ## v1.20.2b1
 
