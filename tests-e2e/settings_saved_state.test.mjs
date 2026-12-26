@@ -4,7 +4,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, chromium, BASE } from './server.mjs';
+import { startServer, chromium, BASE, shownAgain } from './server.mjs';
 import { CREDENTIALS } from './routes.mjs';
 
 const MODAL = '#universalDynamicModal';
@@ -50,9 +50,7 @@ async function submit(page) {
 }
 
 async function save(page) {
-  const reloaded = page.waitForEvent('load');
-  assert.equal((await submit(page)).status(), 200);
-  await reloaded;
+  await shownAgain(page, async () => assert.equal((await submit(page)).status(), 200));
 }
 
 test('a step opened after a save shows what another admin stored since', async () => {

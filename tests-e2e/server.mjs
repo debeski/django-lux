@@ -220,3 +220,14 @@ export const chromium = {
     return browser;
   },
 };
+
+/** Do `action`, then wait until the page is shown again: by a load, or in place. */
+export async function shownAgain(page, action) {
+  await page.evaluate(() => {
+    Array.from(document.getElementById('mainContent').children).forEach((child) => child.setAttribute('data-e2e-before', ''));
+  });
+  await action();
+  await page.waitForFunction(() => document.readyState === 'complete' && document.querySelector('#mainContent > *')
+    && !document.querySelector('[data-e2e-before]') && !document.documentElement.hasAttribute('data-dlux-inplace-busy')
+    && !document.querySelector('.modal.show, .modal-backdrop'), null, { timeout: 30000 });
+}
