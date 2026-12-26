@@ -74,6 +74,8 @@ let server;
 let browser;
 let page;
 let loads = {};
+// What the status file says at its nth reading; by default a progress phase, then `ready`.
+let deploy = null;
 
 before(async () => {
   server = http.createServer((req, res) => {
@@ -82,9 +84,7 @@ before(async () => {
     if (url === '/updater') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); return; }
     if (url === '/_update/status.json') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      // The modal is opened on a real update: a progress phase, then `ready`.
-      const status = loads[url] <= 2 ? 'pulling' : 'ready';
-      res.end(JSON.stringify({ status, updated_at: '2026-10-06T10:00:00Z' }));
+      res.end(JSON.stringify(deploy ? deploy(loads[url]) : { status: loads[url] <= 2 ? 'pulling' : 'ready', updated_at: '2026-10-06T10:00:00Z' }));
       return;
     }
     if (url === '/_update/log.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('pulled; recreated'); return; }
@@ -104,12 +104,13 @@ after(async () => {
 
 // The app API is stubbed in the page so a reply can be a 503 (web recreating or
 // still behind maintenance); /_update/* and the page itself come from the server.
-async function openUpdater(outcome) {
+async function openUpdater(outcome, statusFile = null, activeFor = 0, midway = false) {
   loads = {};
+  deploy = statusFile;
   page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(({ state, outcome }) => {
+  await page.addInitScript(({ state, outcome, activeFor, midway }) => {
     window.bootstrap = { Modal: class {
       constructor(e) {
         this.e = e;
@@ -126,7 +127,10 @@ async function openUpdater(outcome) {
         this.e.dispatchEvent(new Event('hidden.bs.modal'));
       }
     } };
-    const s = { state, started: false, polls: 0 };
+    const s = { state, started: midway, polls: midway ? 3 : 0, toasts: [] };
+    window.showToast = (text) => s.toasts.push(text);
+    const clock = Date.now.bind(Date);
+    Date.now = () => clock() + (s.ahead || 0);
     window.__s = s;
     const realFetch = window.fetch.bind(window);
     const reply = (status, payload) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(payload) });
@@ -135,19 +139,23 @@ async function openUpdater(outcome) {
       if (key.startsWith('/_update/')) return realFetch(url, options);
       if (key === '/u/image') {
         s.started = true;
-        return reply(200, { ok: true, image_update: { token: 'img1', status: 'backing_up', active: true, progress_log: 'Creating pre-update backup.' } });
+        s.tries = (s.tries || 0) + 1;
+        return reply(200, { ok: true, image_update: { token: `img${s.tries}`, status: 'backing_up', active: true, progress_log: 'Creating pre-update backup.' } });
       }
       if (key === '/u/state') {
         if (!s.started) return reply(200, { ok: true, state: s.state, run: null, image_update: null });
         s.polls += 1;
         if (s.polls <= 3) return reply(503, {});
+        if (outcome === 'signed out') return reply(200, {});
+        if (s.polls <= 3 + activeFor) return reply(200, { ok: true, state: s.state, run: null, image_update: { token: 'img1', status: 'pending', active: true } });
         const last = { token: 'img1', status: outcome, target: '2.1.21', error: outcome === 'failed' ? 'Pull failed.' : '' };
         return reply(200, { ok: true, state: { ...s.state, image: { ...s.state.image, last_update: last } }, run: null, image_update: null });
       }
       return reply(200, { ok: true });
     };
-  }, { state: STATE(), outcome });
-  await page.goto(`${BASE}/updater`, { waitUntil: 'networkidle' });
+  }, { state: STATE(), outcome, activeFor, midway });
+  await page.goto(`${BASE}/updater`, { waitUntil: midway ? 'load' : 'networkidle' });
+  if (midway) return errors;
   await page.locator('[data-dlux-update-image]').click();
   await page.locator('input[name="current_password"]').fill('pw');
   await page.locator('[data-dlux-update-submit]').click();
@@ -180,6 +188,127 @@ describe('the update modal at the end of an image update', () => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  const FIRST_TRY = { status: 'failed', error: 'Reason of the first try.', updated_at: '2026-10-05T10:00:00Z' };
+  const says = () => page.locator('[data-dlux-update-progress-status]').textContent();
+  const unlocked = () => page.waitForFunction(() => !document.querySelector('[data-dlux-update-dismiss]').disabled, null, { timeout: 25000 });
+
+  for (const [title, first] of [['without a token', FIRST_TRY], ['with its token', { ...FIRST_TRY, request_token: 'img0' }]]) {
+    test(`the reason of an earlier update is not shown for this one (${title})`, async () => {
+      const errors = await openUpdater('completed', (n) => (n <= 2 ? first : { status: n <= 4 ? 'pulling' : 'ready', updated_at: `2026-10-06T10:00:0${Math.min(n, 5)}Z` }));
+      const seen = [];
+      for (let look = 0; look < 40; look += 1) {
+        seen.push(await says());
+        assert.doesNotMatch(await page.locator('[data-dlux-update-progress-bar]').getAttribute('class'), /bg-danger/);
+        await page.waitForTimeout(100);
+      }
+      assert.deepEqual(seen.filter((text) => text.includes('first try')), []);
+      assert.equal(await dismiss().isDisabled(), true, 'the modal stays locked');
+      await page.waitForFunction(() => document.querySelector('[data-dlux-update-dismiss]').textContent === 'Finish', null, { timeout: 25000 });
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+
+  test('a failure of this update is shown at once', async () => {
+    const errors = await openUpdater('failed', () => ({ status: 'failed', error: 'Refused by the version gate.', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' }));
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-dismiss]').disabled, null, { timeout: 6000 });
+    assert.equal(await says(), 'Refused by the version gate.');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('the failure of a service restart is not taken for this update', async () => {
+    const restart = { status: 'failed', error: 'worker is unhealthy', operation_id: 'op-1', updated_at: '2026-10-06T10:00:01Z' };
+    const errors = await openUpdater('completed', (n) => (n <= 1 ? { status: 'preparing', updated_at: '2026-10-06T10:00:00Z' } : n <= 3 ? restart
+      : { status: n <= 4 ? 'pulling' : 'ready', request_token: 'img1', updated_at: `2026-10-06T10:01:0${Math.min(n, 5)}Z` }));
+    const seen = [];
+    while (!/Finish/.test(await dismiss().textContent()) && seen.length < 250) {
+      seen.push([await says(), await dismiss().isDisabled()]);
+      await page.waitForTimeout(100);
+    }
+    assert.deepEqual(seen.filter(([text]) => /unhealthy/.test(text)), []);
+    assert.ok(seen.length > 60 && seen.slice(5, 60).every(([, locked]) => locked), 'the modal stays locked');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('a session that ended during the update leads to the sign-in page', async () => {
+    const errors = await openUpdater('signed out');
+    await page.waitForFunction(() => window.__s.polls >= 3, null, { timeout: 20000 });
+    assert.equal(loads['/updater'], 1, 'a 503 is only the site restarting');
+    await page.waitForFunction(() => document.readyState === 'complete' && !window.__s.started, null, { timeout: 10000 });
+    assert.equal(loads['/updater'], 2);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('a page opened during an update shows that it failed', async () => {
+    const errors = await openUpdater('failed', () => ({ status: 'failed', error: 'Pull failed.', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' }), 2, true);
+    const running = () => page.evaluate(() => document.querySelector('[data-dlux-updater]').classList.contains('is-running'));
+    assert.equal(await running(), true);
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-updater]').classList.contains('is-running'), null, { timeout: 15000 });
+    assert.deepEqual(await page.evaluate(() => window.__s.toasts), ['Pull failed.']);
+    assert.equal(await page.locator('[data-dlux-update-image]').isEnabled(), true);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('the log of the last inline update is not shown for this one', async () => {
+    let own = false;
+    const errors = await openUpdater('completed', () => (own ? { status: 'pulling', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' }
+      : { kind: 'inline', status: 'completed', updated_at: '2026-10-05T10:00:00Z' }));
+    const log = () => page.locator('[data-dlux-update-progress-log]').textContent();
+    await page.waitForTimeout(4500);
+    assert.doesNotMatch(await log(), /pulled/);
+    own = true;
+    await page.waitForFunction(() => /pulled/.test(document.querySelector('[data-dlux-update-progress-log]').textContent), null, { timeout: 6000 });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('a second try in the same window starts clean', async () => {
+    const refused = { status: 'failed', error: 'Refused by the version gate.', request_token: 'img1', updated_at: '2026-10-06T10:00:01Z' };
+    let second = false;
+    const errors = await openUpdater('completed', () => (second ? { status: 'pulling', request_token: 'img2', updated_at: '2026-10-06T10:02:00Z' } : refused));
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-dismiss]').disabled, null, { timeout: 6000 });
+    await dismiss().click();
+    await page.locator('[data-dlux-update-image]').click();
+    await page.locator('input[name="current_password"]').fill('pw');
+    await page.locator('[data-dlux-update-submit]').click();
+    await page.waitForFunction(() => window.__s.tries === 2 && document.querySelector('[data-dlux-update-dismiss]').disabled);
+    const look = () => page.evaluate(() => [
+      document.querySelector('[data-dlux-update-progress-title]').textContent,
+      document.querySelector('[data-dlux-update-progress-bar]').classList.contains('bg-danger'),
+      document.querySelector('[data-dlux-update-progress-bar]').style.width,
+      document.querySelector('[data-dlux-update-progress-status]').textContent.includes('version gate'),
+    ]);
+    assert.deepEqual(await look(), ['عملية تحديث قيد التنفيذ', false, '4%', false]);
+    await page.waitForTimeout(2500);
+    assert.deepEqual(await look(), ['عملية تحديث قيد التنفيذ', false, '4%', false], 'the first try is still in the file');
+    second = true;
+    await page.waitForFunction(() => document.querySelector('[data-dlux-update-progress-bar]').style.width === '38%', null, { timeout: 6000 });
+    assert.equal(await dismiss().isDisabled(), true);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  for (const [title, statusFile] of [
+    ['before the file is touched', () => ({ ...FIRST_TRY, request_token: 'img0' })],
+    ['during the backup before it', () => ({ status: 'preparing', updated_at: '2026-10-06T10:00:00Z' })],
+  ]) {
+    test(`an update that ends ${title} says its own reason`, async () => {
+      const errors = await openUpdater('failed', statusFile, 2);
+      await page.waitForTimeout(4500);
+      assert.equal(await dismiss().isDisabled(), true, 'nobody knows yet');
+      await page.evaluate(() => { window.__s.ahead = 21000; });
+      await unlocked();
+      assert.equal(await says(), 'Pull failed.');
+      assert.equal(await page.evaluate(() => window.__s.polls), 6, 'a running update keeps the page waiting');
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
 
   test('a failed update unlocks the modal without offering Finish or reloading', async () => {
     const errors = await openUpdater('failed');

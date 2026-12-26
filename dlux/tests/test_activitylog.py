@@ -6,9 +6,10 @@ import uuid
 from functools import partial
 from unittest.mock import patch
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import models
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.test.utils import isolate_apps
 from django.urls import reverse
 
@@ -62,6 +63,55 @@ class ActivityLogTabCountTests(TestCase):
         counts = {tab.key: tab.count for tab in response.context['ribbon'].tabs}
         self.assertEqual(counts.get('user'), 4)
         self.assertEqual(counts.get('system'), 2)
+
+
+class LogUserColumnTests(TestCase):
+    """The person is a column of the log itself: always there and sortable, whatever the audit columns setting says."""
+
+    def setUp(self):
+        settings = SystemSettings.load()
+        settings.is_configured = True
+        settings.save()
+        people = [User.objects.create_user(name, f'{name}@example.org', 'pw') for name in ('zoe', 'adam', 'mia')]
+        self.client.force_login(User.objects.create_superuser('admin', 'admin@example.org', 'pw'))
+        ActivityLog.objects.all().delete()
+        for person in people:
+            ActivityLog.objects.create(created_by=person, action='CREATE', model_name='Paper', category='user')
+
+    def scopes(self, on):
+        scope_settings = apps.get_model('dlux', 'ScopeSettings').load()
+        scope_settings.is_enabled = on
+        scope_settings.save()
+
+    def table(self, **query):
+        return self.client.get(reverse('user_activity_log'), query).context['table']
+
+    def test_it_is_shown_and_sorts_by_the_name_it_shows(self):
+        for on in (False, True):
+            self.scopes(on)
+            with self.subTest(scopes=on):
+                names = [column.name for column in self.table().columns]
+                self.assertEqual(names[:3], ['timestamp', 'created_by', 'full_name'])
+                self.assertEqual('scope' in names, on)
+                for sort, expected in (('created_by', ['adam', 'mia', 'zoe']), ('-created_by', ['zoe', 'mia', 'adam'])):
+                    table = self.table(sort=sort)
+                    self.assertEqual([row.get_cell('created_by').username for row in table.rows], expected)
+                    self.assertTrue(table.columns['created_by'].is_ordered)
+
+    def test_a_table_that_leaves_the_person_out_still_does(self):
+        from dlux.tables import UserActivityLogTable, UserActivityLogTableNoUser
+
+        for table in (UserActivityLogTable([], exclude=('created_by',)), UserActivityLogTableNoUser([])):
+            self.assertNotIn('created_by', [column.name for column in table.columns])
+
+    def test_hiding_the_scope_brings_no_audit_column_back(self):
+        with override_settings(DLUX_AUDIT_COLUMNS=('last_login', 'number')):
+            for on in (False, True):
+                self.scopes(on)
+                with self.subTest(scopes=on):
+                    users = self.client.get(reverse('manage_users')).context['table']
+                    self.assertNotIn('last_login', [column.name for column in users.columns])
+                    self.assertNotIn('number', [column.name for column in self.table().columns])
 
 
 class KeysTheLogCannotHoldTests(TestCase):

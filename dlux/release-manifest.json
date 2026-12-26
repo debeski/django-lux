@@ -1,14 +1,15 @@
 {
   "schema_version": 2,
-  "version": "1.20.1",
+  "version": "1.20.2b1",
   "display": {
-    "summary": "The Google and Apple sign-in fields open only once their own switch is on. The captcha switch says that it is DjangoLux's own. The disk space a restore needs is counted more exactly before it changes anything.",
+    "summary": "The Updates window shows the result of the image update you started, not of an earlier one. The activity log can be sorted by the person. An Excel export no longer fails on a record without a file.",
     "highlights": [
-      "Access & Security: the Google and Apple fields are greyed out until their own switch is on. A tooltip says which one to turn on.",
-      "Access & Security: “Browser check on public forms” is now “DjangoLux captcha on public forms”. Its help text says when people meet it.",
-      "Backup & Restore: the space the files of a restore need is counted more exactly, so a disk that is too small stops it before anything changes."
+      "Updates: after an image update that failed, the next one is no longer shown as failed while it runs, with the old reason.",
+      "Updates: when an image update ends before it really starts, such as after a failed backup, the window says why and can be closed.",
+      "Activity log: a click on “Created By” sorts the list by username, and the column is there when scopes are on.",
+      "Excel exports: a record with an empty file or picture field no longer ends the export with an error page."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.2b1"
   },
   "requires": {
     "updater_schema": ">=1",

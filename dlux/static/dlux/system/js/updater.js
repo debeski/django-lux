@@ -224,6 +224,8 @@
         const DEPLOY_INPROG = { preparing: 1, starting: 1, pulling: 1, recreating: 1, migrating: 1, restarting: 1 };
         let imgStarted = 0;
         let imgSawProgress = false;
+        let imgSaid = '';
+        let imgQuietSince = 0;
 
         function imageActive(iu) {
             return Boolean(iu && iu.active);
@@ -441,8 +443,9 @@
             }
             if (progressLog) progressLog.replaceChildren();
             renderDeployWarnings([]);
+            setProgressTitle('running');
             if (progressBar) {
-                progressBar.style.width = '100%';
+                progressBar.style.width = '4%';
                 progressBar.classList.add('progress-bar-animated');
                 progressBar.classList.remove('bg-danger', 'bg-success', 'bg-warning');
             }
@@ -470,11 +473,15 @@
 
         async function awaitImageCompletion() {
             let payload = null;
+            const tracked = imageUpdate;
             try {
                 payload = await jsonRequest(root.dataset.stateUrl, { method: 'GET' });
             } catch (_error) { /* web still recreating or behind maintenance */ }
-            if (!payload?.state) { scheduleImagePoll(); return; }
-            const tracked = imageUpdate;
+            // Another update was started from here meanwhile; it follows itself.
+            if (tracked?.token && imageUpdate?.token && imageUpdate.token !== tracked.token) return;
+            if (!payload) { scheduleImagePoll(); return; }
+            // An answer without a state is the sign-in page: the session ended meanwhile.
+            if (!payload.state) { window.location.reload(); return; }
             imageUpdate = payload.image_update || null;
             if (imageActive(imageUpdate)) { scheduleImagePoll(); return; }
             // The state view only carries an active update; the finished one is
@@ -541,7 +548,7 @@
         function renderDeployProgress(doc, logText) {
             if (!modal) return;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
-            const pct = DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100;
+            const pct = st ? (DEPLOY_PCT[st] != null ? DEPLOY_PCT[st] : 100) : 4;
             setProgressTitle(st === 'failed' ? 'failed' : 'running');
             if (progressBar) {
                 progressBar.style.width = `${pct}%`;
@@ -557,34 +564,51 @@
             renderDeployWarnings(doc && doc.warnings);
         }
 
+        // Whether the status file is about this update, by the token Composer writes
+        // into it; null when the file or the page has none.
+        function isOwnDeploy(doc) {
+            if (!doc?.request_token || !imageUpdate?.token) return null;
+            return String(doc.request_token) === String(imageUpdate.token);
+        }
+
         // Poll the proxy-served deploy status/log (works whether or not web is up).
         async function pollImageState() {
-            if (!imgStarted) imgStarted = Date.now();
+            if (!imgStarted) imgStarted = imgQuietSince = Date.now();
             let doc = null;
             let logText = '';
             try {
                 const response = await fetch(deployStatusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                 if (response.ok) doc = await response.json();
             } catch (_error) { /* web/proxy briefly unreachable — keep polling */ }
-            // An inline update writes the same file with a different vocabulary;
-            // never let a lingering inline doc drive the image progress bar.
-            if (doc && (doc.kind === 'inline' || doc.kind === 'package')) doc = null;
             try {
                 const logResponse = await fetch(deployLogUrl, { cache: 'no-store' });
                 if (logResponse.ok) logText = (await logResponse.text()).trim();
             } catch (_error) { /* no console yet */ }
 
+            // The file keeps the end of the last update until this one writes to it, and an
+            // inline update or a service restart writes to it too. Composer names the
+            // request in every failure of an image update.
+            const own = isOwnDeploy(doc);
+            const inline = doc?.kind === 'inline' || doc?.kind === 'package';
+            if (inline || own === false || (doc?.status === 'failed' && !own)) {
+                doc = null;
+                logText = '';
+            }
+            const settled = own || imgSawProgress || Date.now() - imgStarted > 20000;
             const st = doc && typeof doc.status === 'string' ? doc.status : '';
             if (DEPLOY_INPROG[st]) imgSawProgress = true;
+            const said = st && `${st} ${doc.updated_at}`;
+            if (said !== imgSaid) {
+                imgSaid = said;
+                imgQuietSince = Date.now();
+            }
             renderDeployProgress(doc, logText);
 
-            if (st === 'failed') {
-                setModalLocked(false);
-                return; // stop polling; operator dismisses
-            }
-            // Honor 'ready' only after real progress this session (ignore a stale
-            // 'ready' from a previous update) or after a safety timeout.
-            if (st === 'ready' && (imgSawProgress || Date.now() - imgStarted > 20000)) {
+            // The card follows once DjangoLux has closed the update too.
+            if (st === 'failed') setModalLocked(false);
+            // An update that ends before Composer starts leaves no word in the file, so
+            // a quiet file means: ask DjangoLux. It answers "still running" just as well.
+            if (st === 'failed' || (st === 'ready' && settled) || Date.now() - imgQuietSince > 20000) {
                 await awaitImageCompletion();
                 return;
             }
@@ -1434,6 +1458,7 @@
                 password.value = '';
                 imgStarted = Date.now();
                 imgSawProgress = false;
+                imgQuietSince = imgStarted;
                 showImageStarted();
                 scheduleImagePoll();
             } catch (requestError) {

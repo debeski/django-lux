@@ -6,6 +6,15 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.2b1
+
+Fixes for 1.20.1. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.1 does.
+
+- **An Image Update Shows Its Own Result**: after an image update that failed, the next one was shown as failed at once, with the old reason and an unlocked window, while it was running. The Updates window goes by the `request_token` in `deploy-status.json`, so neither an earlier update nor a service restart from the Operations card ends it. An update that ends before Composer starts, such as after a failed backup, says why instead of staying at "Preparing…". A page that was open while the update failed follows it, the log of the last inline update is not shown, a second try in the same window starts clean, and a session that ended meanwhile leads to the sign-in page.
+- **The Person In The Activity Log**: a click on the "Created By" column of the activity log sorts it, by the username it shows; while audit columns are off, which is the default, it did nothing, and with scopes on the column was missing for everybody without a scope of their own. `UserActivityLogTable` treats it as its own column, not as an audit column.
+- **Audit Columns In The Users List**: hiding the scope column there no longer brings back a column that `DLUX_AUDIT_COLUMNS` names while audit columns are off.
+- **Excel Export With An Empty File Field**: `fetch_excel()` ended with an error page when a record had an empty file or picture field, or linked to a stored file (`ManagedAsset`). An empty field is an empty cell, a file is its stored name, and a linked stored file is its title, as for every linked record.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.
