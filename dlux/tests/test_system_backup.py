@@ -1,5 +1,7 @@
+import bisect
 import io
 import json
+import math
 import zipfile
 
 from dlux.tests.harness import setup_test_environment, expect_logs
@@ -858,6 +860,131 @@ class RestoreProgressTests(TestCase):
                 # Progress only ever moves forward while the run is live.
                 percents = [percent for percent, _stage in seen]
                 self.assertEqual(percents, sorted(percents), percents)
+
+
+class RestoreSpaceTests(TestCase):
+    """The space asked for before a restore is the most its files take up on the way, in whole disk blocks."""
+
+    BLOCK = 4096
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+        self.root = folder.name
+
+    def put(self, name, size, *links):
+        path = os.path.join(self.root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as stream:
+            stream.write(b'o' * size)
+        for link in links:
+            os.link(path, os.path.join(self.root, link))
+
+    def used(self):
+        found, folders = {}, 0
+        for folder, inner, names in os.walk(self.root):
+            folders += len(inner)
+            for name in names:
+                there = os.lstat(os.path.join(folder, name))
+                size = 0 if os.path.islink(os.path.join(folder, name)) else there.st_size
+                found[there.st_dev, there.st_ino] = math.ceil(size / self.BLOCK)
+        return (folders + sum(found.values())) * self.BLOCK
+
+    def check(self, *backups, refused=()):
+        """Restore a chain of ``[(name, size)]`` for real and compare the most it used with what was asked for."""
+        from dlux.backup import restore
+        from dlux.backup.errors import BackupError
+
+        archives, manifests = [], []
+        for files in backups:
+            payload = io.BytesIO()
+            with zipfile.ZipFile(payload, 'w') as archive:
+                for name, size in files:
+                    archive.writestr(f'files/{name}', b'n' * size)
+            archives.append(zipfile.ZipFile(payload))
+            manifests.append({'files': [{'path': f'files/{name}', 'name': name} for name, _ in files]})
+
+        def fits(free):
+            with mock.patch.object(restore, '_storage_free_bytes', return_value=free):
+                try:
+                    restore._ensure_space_for_files(archives, manifests)
+                except BackupError:
+                    return False
+            return True
+
+        asked = bisect.bisect_left(range(100 * self.BLOCK), True, key=fits)
+        before, seen, replace = self.used(), [], os.replace
+
+        def watched(source, target):
+            seen.append(self.used() - before)
+            replace(source, target)
+
+        with mock.patch('dlux.backup.restore.os.replace', watched):
+            for archive, manifest in zip(archives, manifests):
+                self.assertEqual(restore._restore_files(archive, manifest)[1], list(refused))
+        self.assertEqual(asked, max(seen))
+        return asked / self.BLOCK
+
+    def test_a_file_replaced_by_its_like_needs_room_for_one_copy(self):
+        self.put('a', self.BLOCK)
+        self.put('b', 3 * self.BLOCK)
+        self.assertEqual(self.check([('a', self.BLOCK), ('b', 3 * self.BLOCK)]), 3)
+
+    def test_files_that_share_their_content_free_it_only_with_the_last_one(self):
+        self.put('0', 10, *'123456789')
+        self.assertEqual(self.check([(name, 10) for name in '0123456789']), 10)
+
+    def test_content_shared_with_a_file_outside_the_backup_is_never_freed(self):
+        self.put('a', 10, 'kept')
+        self.put('b', 10)
+        self.assertEqual(self.check([('a', 10), ('b', 10)]), 2)
+
+    def test_a_file_in_two_backups_of_a_chain_is_freed_once(self):
+        self.put('a', 5 * self.BLOCK)
+        self.assertEqual(self.check([('a', 1)], [('a', 1), ('b', 9 * self.BLOCK)]), 5)
+
+    def test_space_freed_later_does_not_help_the_files_before_it(self):
+        self.put('big', 9 * self.BLOCK)
+        self.assertEqual(self.check([('new', 6 * self.BLOCK), ('big', 1)]), 7)
+
+    def test_small_files_take_a_whole_block_each(self):
+        self.assertEqual(self.check([(str(number), 5) for number in range(20)] + [('large', 5 * self.BLOCK + 1)]), 26)
+
+    def test_a_new_folder_takes_a_block_of_its_own(self):
+        self.assertEqual(self.check([('2026/01/a', 1), ('2026/02/b', 1), ('2026/02/c', 1)]), 6)
+
+    def test_a_file_reached_through_a_linked_folder_is_one_file(self):
+        self.put('files/a', self.BLOCK)
+        os.symlink(os.path.join(self.root, 'files'), os.path.join(self.root, 'uploads'))
+        self.assertEqual(self.check([('files/a', self.BLOCK), ('uploads/a', self.BLOCK)]), 1)
+
+    def test_a_link_to_a_file_elsewhere_frees_nothing(self):
+        self.put('elsewhere', self.BLOCK)
+        os.symlink(os.path.join(self.root, 'elsewhere'), os.path.join(self.root, 'a'))
+        self.assertEqual(self.check([('a', 1), ('b', 1)]), 2)
+
+    def test_the_backup_folders_are_read_once_for_all_files(self):
+        """Outside a page every read of the settings costs queries, and a site can have 200,000 files."""
+        from dlux.backup import restore
+
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, 'w') as archive:
+            for number in range(50):
+                archive.writestr(f'files/{number}', b'n')
+        manifest = {'files': [{'path': f'files/{number}', 'name': str(number)} for number in range(50)]}
+        with mock.patch.object(restore, 'get_system_backup_storage_prefix', return_value='saved') as read:
+            restore._ensure_space_for_files([zipfile.ZipFile(payload)], [manifest])
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(restore._restore_files(zipfile.ZipFile(payload), manifest), (50, []))
+            self.assertEqual(read.call_count, 2)
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_backup_inside_the_backup_frees_nothing(self):
+        self.put('dlux_backups/x.dlb', 9 * self.BLOCK)
+        self.assertEqual(self.check([('dlux_backups/x.dlb', 1), ('a', 1), ('b', 1)], refused=['dlux_backups/x.dlb']), 2)
 
 
 class DamagedRestoreTests(TestCase):

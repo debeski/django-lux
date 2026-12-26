@@ -1,19 +1,14 @@
 {
   "schema_version": 2,
-  "version": "1.20.0",
+  "version": "1.20.1b1",
   "display": {
-    "summary": "Phone and desktop apps can be linked to the site, and everybody sees and signs out their own devices in the profile. On most lists, saving in a window no longer reloads the page. Pages show their text sooner on a slow connection. An update names each step, and why it failed. The password is asked for once in ten minutes, not every time. Uploaded pictures lose their hidden data. Backups are counted apart by kind. Security fixes for filter bars, for the records of your own scope, and for old registration links.",
+    "summary": "The Google and Apple sign-in fields open only once their own switch is on. The captcha switch says that it is DjangoLux's own. The disk space a restore needs is counted more exactly before it changes anything.",
     "highlights": [
-      "Links, in Options, replaces the Central panel page: link a phone or desktop app to the site, choose what it may do, and see its devices.",
-      "Profile: your devices with an app stand beside your browsers. Rename or sign out each one, or link a new one with a QR code.",
-      "Lists: after a save in a window, most pages draw only their list again. A long row of categories fits on a phone.",
-      "Deleted records: with “Show soft-deleted entries” on, they are struck through, with who deleted them and when.",
-      "Passwords: once typed, yours is not asked for again for ten minutes. Changing the email connection or a sign-in secret now asks for it.",
-      "Pictures: uploads are stored upright, smaller and without hidden data, such as where they were taken. File cards show the picture.",
-      "Backup & Restore: the maximum counts scheduled, manual and update backups apart. Up to three times as many can stay, so check the disk.",
-      "Updates: the card names each step and never goes back. When an update fails, it says why and that the earlier version is running."
+      "Access & Security: the Google and Apple fields are greyed out until their own switch is on. A tooltip says which one to turn on.",
+      "Access & Security: “Browser check on public forms” is now “DjangoLux captcha on public forms”. Its help text says when people meet it.",
+      "Backup & Restore: the space the files of a restore need is counted more exactly, so a disk that is too small stops it before anything changes."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.0"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.1b1"
   },
   "requires": {
     "updater_schema": ">=1",
