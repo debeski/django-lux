@@ -13,6 +13,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from ..access import hidden_fields
 from .registry import get_document_file
 
 VIEW_ACTIONS = ('view', 'download', 'history')
@@ -65,6 +66,8 @@ def document_file_urls(document, field_name='pdf_file'):
 
 
 def can_access(request, spec, document, action):
+    if spec.field_name in hidden_fields(request.user, type(document)):
+        return False
     decision = spec.can_access(request, document, action) if spec.can_access else None
     if decision is not None:
         return bool(decision)

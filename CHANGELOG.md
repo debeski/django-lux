@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Permissions For Single Fields**: a model names the fields that need a permission of their own in `dlux_field_permissions = {'cost': 'catalog.change_product'}`, and every general reader of records leaves them out for a user without it: record windows, autofill routes, generated forms, tables, filters, data search, ribbon tabs, Excel exports, stored files, and the values in the activity log and in notices. A form that leaves a field out keeps its stored value. `dlux.access.hidden_fields(user, model)` answers the same question for a project's own view; the system checks `dlux.E401`, `dlux.E402` and `dlux.W403` report mistakes. A model that names none behaves as before.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.

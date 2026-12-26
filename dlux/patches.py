@@ -695,6 +695,19 @@ def _patch_table_init():
         except Exception:
             pass
 
+        # Fields the model hides from this viewer (`dlux_field_permissions`), whatever the
+        # column is called: a column shows a field through its accessor.
+        if hasattr(model, '_meta'):
+            from dlux.access import hidden_fields, hides_lookup
+            from dlux.middleware import get_current_user
+            hidden = hidden_fields(getattr(request, 'user', None) or get_current_user(), model)
+            if hidden:
+                columns = [*getattr(table_cls, 'base_columns', {}).items(), *(kwargs.get('extra_columns') or ())]
+                kwargs['exclude'] = (
+                    *(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()),
+                    *(name for name, column in columns if hides_lookup(hidden, getattr(column, 'accessor', None) or name)),
+                )
+
         # Dedicated row-actions column (three-dot trigger). Appended last so it
         # sits at the end of the table. Mode-driven: 'column' or 'both'. Must be
         # added before _original_init since extra_columns is consumed there.

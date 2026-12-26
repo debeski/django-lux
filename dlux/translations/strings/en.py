@@ -2389,6 +2389,7 @@ STRINGS = {
     'log_change_info': 'Info',
     'log_value_empty': 'Empty',
     'no_details': 'No specific details recorded.',
+    'log_fields_hidden': 'Some of the changed fields are not shown: you have no permission to see them.',
     'btn_close': 'Close',
 
     # Profile

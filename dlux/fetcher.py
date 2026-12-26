@@ -7,6 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from io import BytesIO
 import openpyxl
 import zipfile
+from .access import hidden_fields as fields_hidden_from
 from .files.serving import serve_file
 from .notifications import notify
 from .system.media_folders import is_original_picture
@@ -82,7 +83,7 @@ def fetch_file(request, data, file_type=None):
         # Introspect for FileFields
         model_file_fields = [
             f.name for f in record._meta.get_fields() 
-            if isinstance(f, FileField)
+            if isinstance(f, FileField) and f.name not in fields_hidden_from(request.user, type(record))
         ]
         
         for field_name in model_file_fields:
@@ -257,7 +258,8 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
     
     Args:
     - queryset: Data to export.
-    - exclude_fields: List of field names to completely omit.
+    - exclude_fields: List of field names to completely omit, on top of the ones the
+                      model hides from this user (`dlux_field_permissions`).
     - hidden_fields: List of field names to include but hide the column.
                      (FileFields and Auto-Timestamps are automatically hidden).
     - sheet_title: Title of the worksheet.
@@ -295,7 +297,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
     from django.db.models import FileField, DateTimeField
 
     # Prepare Field Lists
-    exclude_fields = set(exclude_fields or [])
+    exclude_fields = set(exclude_fields or []) | fields_hidden_from(request.user, model)
     user_hidden_fields = set(hidden_fields or [])
     
     final_fields = [] # List of (field_name, verbose_name, is_hidden)

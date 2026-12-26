@@ -1,4 +1,4 @@
-"""Row-level access hooks a project can add without patching dlux.
+"""Row and field access hooks a project can add without patching dlux.
 
 Django permissions are model-level ("can view invoices"). Which *rows* a user
 may see is the project's business — ownership, territory, department — and dlux
@@ -25,7 +25,17 @@ runs *after* scope filtering, so it narrows an already-scoped set and can never
 widen one — a filter that returns something larger than it was given still
 cannot reveal a row from another scope, because that row was gone before it was
 called.
+
+A model names the fields that not everybody who may view a record may see:
+
+    class Product(models.Model):
+        dlux_field_permissions = {'cost': 'catalog.change_product'}
+
+Every general reader of records leaves such a field out for a user without the
+permission; ``hidden_fields(user, model)`` is the one question they all ask.
 """
+
+from functools import lru_cache
 
 _MODAL_QUERYSET_FILTERS = []
 
@@ -78,6 +88,85 @@ def apply_modal_queryset_filters(queryset, user):
         if narrowed is not None:
             queryset = narrowed
     return queryset
+
+
+@lru_cache(maxsize=None)
+def field_permissions(model):
+    """``{field name: tokens}`` of ``model``: whoever has any one of the tokens may see the field.
+
+    Declarations add up along the class's parents, so a proxy or a child cannot lose
+    one by declaring its own. A translated field takes its language columns with it.
+    """
+    from django.conf import settings
+
+    declared = {}
+    for cls in reversed(model.__mro__):
+        for name, tokens in (vars(cls).get('dlux_field_permissions') or {}).items():
+            declared[name] = (tokens,) if isinstance(tokens, str) else tuple(tokens or ())
+    if declared:
+        names = {field.name for field in model._meta.get_fields()}
+        languages = [code.replace('-', '_') for code, _label in settings.LANGUAGES]
+        for base in getattr(model, 'translated_fields', None) or ():
+            if base in declared:
+                for name in {f'{base}_{code}' for code in languages} & names:
+                    declared.setdefault(name, declared[base])
+    return declared
+
+
+def hidden_fields(user, model):
+    """The names of the fields of ``model`` that ``user`` may not see.
+
+    A field declared without any token is hidden from everybody.
+    """
+    declared = field_permissions(model)
+    if not declared:
+        return frozenset()
+    from .utils.authorization import user_has_any_permission_tokens
+
+    return frozenset(
+        name for name, tokens in declared.items()
+        if not user_has_any_permission_tokens(user, tokens)
+    )
+
+
+def hides_lookup(hidden, path):
+    """Does ``path``, a table accessor or a filter lookup, start at one of the ``hidden`` fields?"""
+    name = str(path or '').replace('.', '__').split('__')[0]
+    return name in hidden or name.removeprefix('t_') in hidden or name.removesuffix('_id') in hidden
+
+
+@lru_cache(maxsize=1)
+def declaring_models():
+    """The models of the project that name a field in ``dlux_field_permissions``."""
+    from django.apps import apps
+
+    return tuple(model for model in apps.get_models() if field_permissions(model))
+
+
+def _hidden_in_log(user, model_key):
+    from django.apps import apps
+
+    if not declaring_models():
+        return frozenset()
+    try:
+        return hidden_fields(user, apps.get_model(model_key))
+    except (LookupError, ValueError, TypeError, AttributeError):
+        # No model to ask (accounts, older entries): any model's hidden name counts.
+        return frozenset().union(*(hidden_fields(user, model) for model in declaring_models()))
+
+
+def is_log_model(model):
+    from django.apps import apps
+
+    return issubclass(model, apps.get_model('dlux', 'ActivityLog'))
+
+
+def visible_log_details(user, model_key, details):
+    """``details`` of a log entry or a notice about ``model_key`` without the values of hidden fields."""
+    if not isinstance(details, dict) or not details:
+        return details
+    hidden = _hidden_in_log(user, model_key)
+    return {name: value for name, value in details.items() if name not in hidden} if hidden else details
 
 
 _PERMISSION_VISIBILITY_FILTERS = []

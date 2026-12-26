@@ -120,3 +120,28 @@ class PushTopic(models.Model):
 
     class Meta:
         app_label = 'document_files_app'
+
+
+class Ware(models.Model):
+    """Some of its fields need the change permission to be seen."""
+    dlux_field_permissions = {
+        'cost': 'document_files_app.change_ware',
+        'margin': ('document_files_app.change_ware', 'is_superuser'),
+        'supplier_note': 'document_files_app.change_ware',
+        'grade': 'document_files_app.change_ware',
+        'contract': 'document_files_app.change_ware',
+    }
+
+    name = models.CharField(max_length=50)
+    price = models.IntegerField(default=0)
+    cost = models.IntegerField(default=0)
+    margin = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    supplier_note = models.CharField(max_length=100, blank=True)
+    grade = models.CharField(max_length=10, blank=True, choices=[('a', 'Grade A'), ('b', 'Grade B')])
+    contract = models.FileField(upload_to='wares/', blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.name

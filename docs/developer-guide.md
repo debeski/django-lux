@@ -876,6 +876,52 @@ class SyncPosition(models.Model):
     dlux_logged = False
 ```
 
+### Fields that need a permission
+
+Who may view a record sees all of its fields, unless the model names some that need
+a permission of their own:
+
+```python
+class Product(models.Model):
+    dlux_field_permissions = {
+        'cost': 'catalog.change_product',
+        'margin': ('catalog.change_product', 'is_superuser'),
+    }
+```
+
+A value is a permission, `is_staff` or `is_superuser`, or a list of which one is
+enough. Declarations add up along a model's parents and proxies, and a field in
+`translated_fields` takes its language columns (`name_ar`) with it.
+
+For a user without the permission DjangoLux leaves the field out of:
+
+- the record window, section details, and the autofill details and last-entry routes
+- forms that DjangoLux builds or draws in its windows; a save keeps the stored value
+- columns of any table of the model, also when a column reaches the field through its
+  accessor, and sorting by them
+- the search box of a generated filter, data search, and ribbon tabs made from the field
+- the Excel exports (`fetch_excel()` and the report's entries) and `fetch_file()`
+- the stored-file routes and `/media/`, when the field holds a file
+- the old and new values in the activity log and in notices. The log says that some
+  fields are not shown.
+
+What stays the project's own work: its views, templates, forms and filters, a text search
+added with `register_model_text_search()`, a ribbon tab with a hand-written lookup, and the
+record's name (`__str__`), which is shown to everybody who may view the record. Names of
+changed fields may appear in a notice's message. A backup holds every field, so
+`dlux.download_backup` belongs to people who may see them all.
+
+```python
+from dlux.access import hidden_fields
+
+if 'cost' not in hidden_fields(request.user, Product):
+    ...
+```
+
+The system check reports a name that is no field of the model (`dlux.E401`), a value that is
+no permission (`dlux.E402`), and a required field without a default (`dlux.W403`), because
+somebody without its permission cannot add a record with a generated form.
+
 ## Translation and Scope Behavior
 
 Two behaviours are first-class features, not side effects:

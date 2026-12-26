@@ -413,14 +413,25 @@ def resolve_form_class_for_model(model):
                 if isinstance(field.widget, forms.Textarea):
                     if field.widget.attrs.get('rows') in (None, 10, '10'):
                         field.widget.attrs['rows'] = 2
-            if has_scope_field and 'scope' in self.fields and not is_scope_enabled():
-                del self.fields['scope']
+            from ..access import hidden_fields
+            from ..middleware import get_current_user
+
+            # Left out, a hidden field also keeps its stored value on save.
+            user = get_current_user()
+            unwanted = set(hidden_fields(user, model)) if user is not None else set()
+            if has_scope_field and not is_scope_enabled():
+                unwanted.add('scope')
+            unwanted &= set(self.fields)
+            if unwanted:
                 helper = getattr(self, 'helper', None)
                 layout = getattr(helper, 'layout', None)
                 if layout is not None:
                     self.helper = copy(helper)
                     self.helper.layout = deepcopy(layout)
-                    _remove_crispy_layout_field(self.helper.layout, 'scope')
+                for name in unwanted:
+                    del self.fields[name]
+                    if layout is not None:
+                        _remove_crispy_layout_field(self.helper.layout, name)
     form_class = DluxDynamicModelForm
 
     return form_class

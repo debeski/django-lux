@@ -244,6 +244,23 @@ def _attachment_decision(request, name):
     return False if found else None
 
 
+def _field_hidden(user, name):
+    """Is ``name`` the file of a field that its model hides from ``user`` (`dlux_field_permissions`)?
+
+    Without regard to case, like the document check.
+    """
+    from django.db.models import FileField
+
+    from dlux.access import declaring_models, hidden_fields
+
+    return any(
+        model._base_manager.filter(**{f'{field}__iexact': name}).exists()
+        for model in declaring_models()
+        for field in sorted(hidden_fields(user, model))
+        if isinstance(model._meta.get_field(field), FileField)
+    )
+
+
 def _document_decision(request, name):
     """True or False when ``name`` is or was among registered document files, else None.
 
@@ -345,6 +362,7 @@ def media_decision(request, name):
     else:
         decision = _document_decision(request, name)
         allowed = request.user.is_authenticated if decision is None else decision
+        allowed = allowed and not _field_hidden(request.user, name)
     # Looked up only when the answer would be yes, so refusals stay query-free.
     return allowed and not _is_backup(name)
 

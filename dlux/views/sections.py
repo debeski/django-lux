@@ -21,6 +21,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Submit
 from django_tables2 import RequestConfig
 
+from ..access import hidden_fields
 from ..forms.builders import build_settings_toggle_field
 from ..notifications import notify
 from ..utils import (
@@ -1015,6 +1016,8 @@ def get_section_details(request):
         
         fields_data = {}
         exclude_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by', 'scope', 'polymorphic_ctype', 'password']
+        hidden = hidden_fields(request.user, model)
+        exclude_fields += hidden
         
         for field in model._meta.fields:
             if field.name not in exclude_fields:
@@ -1027,7 +1030,7 @@ def get_section_details(request):
                 except:
                     pass
 
-        related_objects = collect_related_objects(instance)
+        related_objects = collect_related_objects(instance, ignore_relations=hidden)
         
         return JsonResponse({
             'success': True,

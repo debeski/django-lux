@@ -2386,6 +2386,7 @@ STRINGS = {
     'log_change_info': 'معلومة',
     'log_value_empty': 'فارغ',
     'no_details': 'لا توجد تفاصيل مسجلة.',
+    'log_fields_hidden': 'بعض الحقول المتغيّرة غير معروضة: لا تملك صلاحية الاطلاع عليها.',
     'btn_close': 'إغلاق',
 
     # Profile
