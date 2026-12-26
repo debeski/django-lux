@@ -86,6 +86,9 @@
 @media (max-width: 991.98px) {
     :root[data-dlux-page-scroll].accessibility-large-text body {
         height: auto !important;
+    }
+
+    :root[data-dlux-page-scroll].accessibility-large-text body:not(.modal-open) {
         overflow: visible !important;
     }
 

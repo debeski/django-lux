@@ -609,6 +609,29 @@ body {
     padding: 0 var(--dlux-safe-right) var(--dlux-safe-bottom) var(--dlux-safe-left);
 }
 
+/* Bootstrap makes these as wide as the screen, which is more than that padding leaves. */
+.modal-fullscreen { width: 100%; }
+
+@media (max-width: 575.98px) {
+    .modal-fullscreen-sm-down { width: 100%; }
+}
+
+@media (max-width: 767.98px) {
+    .modal-fullscreen-md-down { width: 100%; }
+}
+
+@media (max-width: 991.98px) {
+    .modal-fullscreen-lg-down { width: 100%; }
+}
+
+@media (max-width: 1199.98px) {
+    .modal-fullscreen-xl-down { width: 100%; }
+}
+
+@media (max-width: 1399.98px) {
+    .modal-fullscreen-xxl-down { width: 100%; }
+}
+
 #mainContent {
     height: calc(100vh - var(--header-height, 60px));
     height: calc(100dvh - var(--header-height, 60px));

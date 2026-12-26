@@ -110,8 +110,9 @@ if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
     settings.DLUX_INPLACE_NAVIGATION = True
     sample_routes += [
         path('shop/', marked_page(login_required(shop_page), template='e2e/shop.html')),
-        path('shop/<int:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
         path('shop/plain/', login_required(lambda request: shop_page(request, 0))),
+        path('shop/<slug:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
+        path('shop/منتج/<int:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
     ]
 
 if os.environ.get('DLUX_E2E_INPLACE_PAGES'):

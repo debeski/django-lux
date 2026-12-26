@@ -172,6 +172,27 @@ describe('the page scrolls on a phone', { concurrency: 1 }, () => {
     assert.equal(await place(page), at);
   }));
 
+  test('on a tablet the user menu opens where one is, and stays in sight', () => on(TABLET, async (page) => {
+    await page.setViewportSize({ width: 820, height: 600 });
+    await goTo(page, 400);
+    await page.locator('.titlebar .dlux-user-trigger, .titlebar [data-user-hub-toggle]').first().click();
+    const card = page.locator('.dlux-user-dropdown-card.show');
+    await card.waitFor();
+    await page.waitForTimeout(600);
+    const box = await card.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 600, JSON.stringify(box));
+  }));
+
+  test('with large text the page stays still behind a dialog', () => on(PHONE, async (page) => {
+    await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      document.documentElement.classList.add('accessibility-large-text');
+      document.querySelector('.dlux-system-settings-tile[data-dlux-settings-step="branding"]').click();
+    });
+    await page.locator('#universalDynamicModal.show').waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflowY), 'hidden');
+  }));
+
   test('a tablet turned on its side stays about where it was', () => on(TABLET, async (page) => {
     await page.setViewportSize({ width: 820, height: 600 });
     await goTo(page, 400);
@@ -214,6 +235,15 @@ describe('the page scrolls on a phone', { concurrency: 1 }, () => {
       assert.ok(seen.item >= 47, `a menu entry at ${seen.item}`);
       assert.ok(seen.tools >= 47, `a menu button at ${seen.tools}`);
       assert.equal(seen.sideways, 0);
+      await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.querySelector('.dlux-system-settings-tile[data-dlux-settings-step="branding"]').click());
+      await page.locator('#universalDynamicModal.show .dlux-btn-submit').waitFor();
+      await page.waitForTimeout(500);
+      const dialog = await page.evaluate(() => {
+        const at = document.querySelector('#universalDynamicModal .modal-content').getBoundingClientRect();
+        return [at.left, window.innerWidth - at.right, window.innerHeight - at.bottom].map(Math.round);
+      });
+      assert.deepEqual(dialog, [47, 47, 21]);
     }
   }));
 });

@@ -30,6 +30,7 @@
     const REGION = 'data-dlux-inplace-region';
     const LABEL = 'data-dlux-inplace-label';
     const PAGE_DATA = 'dlux-inplace-page';
+    const PLACES = 'dlux-inplace-places';
     const TOKEN = 'input[name="csrfmiddlewaretoken"]';
     const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 
@@ -45,8 +46,10 @@
     let visit = null;
     let entryCount = 0;
     let entry = (window.history.state && window.history.state.dluxInplace) || newEntry();
-    const scrolled = new Map();
+    // Where each history entry was left. Kept for the tab, as a reload ends this page.
+    const scrolled = new Map(storedPlaces());
     let placesKept = false;
+    let placeNow = 0;
 
     const status = document.createElement('div');
     status.className = 'visually-hidden';
@@ -57,6 +60,23 @@
     executableScripts(document).forEach((script) => {
         if (script.src) window.DluxAssets.script(script.src);
     });
+
+    function storedPlaces() {
+        try {
+            return JSON.parse(window.sessionStorage.getItem(PLACES)) || [];
+        } catch (_error) {
+            return [];
+        }
+    }
+
+    function storePlaces() {
+        scrolled.set(entry, window.DluxDom.scroller().scrollTop);
+        try {
+            window.sessionStorage.setItem(PLACES, JSON.stringify(Array.from(scrolled).slice(-100)));
+        } catch (_error) {
+            // Without storage a reload starts at the top.
+        }
+    }
 
     function newEntry() {
         entryCount += 1;
@@ -542,7 +562,14 @@
 
     /** Whether the click or form leads to a page that may be shown in place. */
     function leadsHere(url) {
-        return url.origin === window.location.origin && (addresses.paths.includes(url.pathname) || addresses.patterns.some((pattern) => pattern.test(url.pathname)));
+        if (url.origin !== window.location.origin) return false;
+        let path = url.pathname;
+        try {
+            path = decodeURIComponent(path); // As Django matches it.
+        } catch (_error) {
+            return false;
+        }
+        return addresses.paths.includes(url.pathname) || addresses.patterns.some((pattern) => pattern.test(path));
     }
 
     /** Send a filter form (method="get") in place. False when it has to be sent as usual. */
@@ -583,10 +610,18 @@
     });
 
     // A page that is loaded again is the browser's to restore.
-    window.addEventListener('pagehide', () => keepPlaces(false));
+    window.addEventListener('pagehide', () => {
+        storePlaces();
+        keepPlaces(false);
+    });
     window.addEventListener('pageshow', () => {
         if (placesKept) keepPlaces(true);
     });
+
+    // An anchor has already moved the page when `popstate` comes, and this event has not.
+    document.addEventListener('scroll', () => {
+        placeNow = window.DluxDom.scroller().scrollTop;
+    }, { capture: true, passive: true });
 
     window.addEventListener('popstate', (event) => {
         const target = event.state && event.state.dluxInplace;
@@ -595,7 +630,9 @@
             if (visit) visit.abort();
             visit = null;
             root.removeAttribute('data-dlux-inplace-busy');
+            scrolled.set(entry, placeNow);
             entry = target || newEntry();
+            if (target && placesKept && scrolled.has(target)) window.DluxDom.scroller().scrollTop = scrolled.get(target);
             if (!target) window.history.replaceState({ ...event.state, dluxInplace: entry }, '');
             return;
         }
