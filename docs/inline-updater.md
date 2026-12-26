@@ -597,6 +597,12 @@ runtime volume (`proxy/maintenance/`).
   `preparing`) and `deploy-log.txt`, so the modal never shows the previous
   update's log while the backup runs. It then takes the pre-update backup, raises
   the maintenance flag and writes `state/image-update-request.json`.
+- Until then the file holds the end of the last update. The modal compares its
+  `request_token` with the update it started and ignores another update's status; a
+  `failed` without a token counts only after progress, or after 20 seconds. When the
+  file has not changed for 20 seconds, the modal asks the state endpoint, so an update
+  that ends before Composer starts (a failed backup, a refused policy) shows its own
+  reason.
 - An update Composer does not acknowledge within two minutes fails, as does one
   that has not completed within an hour; either way the maintenance flag is
   lowered.
