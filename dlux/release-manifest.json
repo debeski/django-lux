@@ -2,11 +2,11 @@
   "schema_version": 2,
   "version": "1.20.1b1",
   "display": {
-    "summary": "The Google and Apple sign-in fields open only once their own switch is on, like every other setting. The captcha switch says that it is DjangoLux's own. A restore checks the free disk space more exactly before it changes anything.",
+    "summary": "The Google and Apple sign-in fields open only once their own switch is on. The captcha switch says that it is DjangoLux's own. The disk space a restore needs is counted more exactly before it changes anything.",
     "highlights": [
       "Access & Security: the Google and Apple fields are greyed out until their own switch is on. A tooltip says which one to turn on.",
       "Access & Security: “Browser check on public forms” is now “DjangoLux captcha on public forms”. Its help text says when people meet it.",
-      "Backup & Restore: a restore whose files do not fit on the disk stops before it changes anything, also when stored files share their content."
+      "Backup & Restore: the space the files of a restore need is counted more exactly, so a disk that is too small stops it before anything changes."
     ],
     "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.20.1b1"
   },

@@ -500,6 +500,14 @@ def _is_backup_file(name):
     return any(first.startswith(f"{folder.strip('/')}/") for folder in ("dlux_backups", get_system_backup_storage_prefix()))
 
 
+_DISK_BLOCK = 4096
+
+
+def _on_disk(size):
+    """What a file of ``size`` bytes takes up: a disk fills in whole blocks."""
+    return -(-size // _DISK_BLOCK) * _DISK_BLOCK
+
+
 def _space_given_back(target, written, links):
     """Bytes that replacing ``target`` frees: none while another hard link still holds the content."""
     if target in written:
@@ -509,7 +517,7 @@ def _space_given_back(target, written, links):
     except OSError:
         return 0
     links[there.st_dev, there.st_ino] += 1
-    return there.st_size if links[there.st_dev, there.st_ino] == there.st_nlink else 0
+    return _on_disk(there.st_size) if links[there.st_dev, there.st_ino] == there.st_nlink else 0
 
 
 def _ensure_space_for_files(archives, manifests):
@@ -518,29 +526,34 @@ def _ensure_space_for_files(archives, manifests):
     Follows the restore in its own order: each file is written beside the one it
     replaces, so what counts is the most the volume holds at any moment.
     """
-    used, most, folders = Counter(), Counter(), {}
+    used, most, folders, made = Counter(), Counter(), {}, set()
     written, links = {}, Counter()
     for zf, manifest in zip(archives, manifests):
         sizes = {info.filename: info.file_size for info in zf.infolist()}
         for path, name in _file_entries(manifest):
-            if path not in sizes:
+            if path not in sizes or _is_backup_file(name):
                 continue
             try:
-                target = default_storage.path(name)
+                folder, base = os.path.split(default_storage.path(name))
             except (NotImplementedError, AttributeError, ValueError):
                 return
-            folder = os.path.dirname(target)
             if folder not in folders:
-                there = folder
+                real = there = os.path.realpath(folder)
+                missing = set()
                 while not os.path.isdir(there) and os.path.dirname(there) != there:
+                    missing.add(there)
                     there = os.path.dirname(there)
-                folders[folder] = (os.stat(there).st_dev, name)
-            volume = folders[folder][0]
-            used[volume] += sizes[path]
+                volume = os.stat(there).st_dev
+                folders[folder] = (real, volume, name)
+                used[volume] += len(missing - made) * _DISK_BLOCK
+                made |= missing
+            real, volume, _ = folders[folder]
+            target, size = os.path.join(real, base), _on_disk(sizes[path])
+            used[volume] += size
             most[volume] = max(most[volume], used[volume])
             used[volume] -= _space_given_back(target, written, links)
-            written[target] = sizes[path]
-    for volume, name in folders.values():
+            written[target] = size
+    for _, volume, name in folders.values():
         needed, free = most[volume], _storage_free_bytes(name)
         if free is not None and free < needed:
             raise BackupError(
