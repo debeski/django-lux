@@ -2776,10 +2776,8 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
 
         self.assertIn('.dlux-staff-tier-preview .badge.bg-primary {', contents)
         self.assertIn('linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%)', contents)
-        themes = stylesheet.parents[2] / 'themes' / 'css'
         for theme in ('dark', 'gothic', 'neon', 'retro', 'prism'):
-            theme_css = (themes / f'{theme}.css').read_text(encoding='utf-8')
-            self.assertRegex(theme_css, rf':root\.theme-{theme} \.dlux-staff-tier-preview\s*[,{{]', theme)
+            self.assertRegex(effective_css(theme), rf':root\.theme-{theme} \.dlux-staff-tier-preview\s*[,{{]', theme)
 
     def test_tables_css_hardens_staff_tier_badges_for_manage_users(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'tables' / 'css' / 'main.css'
@@ -2897,22 +2895,26 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('dlux-titlebar-btn dlux-notifications__trigger', notifications_markup)
         self.assertIn('dlux-titlebar-btn dlux-login-round', titlebar_markup)
         for theme_name in ('dark', 'gothic', 'retro', 'neon', 'prism', 'aether'):
-            theme_css = (static_root / 'themes' / 'css' / f'{theme_name}.css').read_text(encoding='utf-8')
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn {', theme_css)
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:hover,', theme_css)
-            self.assertIn(':is(.titlebar, .dlux-titlebar-rail) .dlux-titlebar-btn:focus-visible {', theme_css)
+            theme_css = effective_css(theme_name)
+            for place in ('.titlebar', '.dlux-titlebar-rail'):
+                for state in ('', ':hover', ':focus-visible'):
+                    self.assertIn(f':root.theme-{theme_name} {place} .dlux-titlebar-btn{state} {{', theme_css)
             self.assertNotIn('.titlebar .dlux-login-round {', theme_css)
             self.assertIn('.titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {', theme_css)
 
     def test_neon_theme_excludes_options_panels_from_generic_option_section_overlays(self):
-        stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'neon.css'
-        contents = stylesheet.read_text(encoding='utf-8')
+        contents = effective_css('neon')
 
-        self.assertIn('.option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"]),', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel)::before,', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel):hover::before,', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel),', contents)
-        self.assertIn('.option-section:not(.dlux-options-panel) > *,', contents)
+        for selector in (
+            '.option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"])',
+            '.option-section:not(.dlux-options-panel)::before',
+            '.option-section:not(.dlux-options-panel):hover::before',
+            '.option-section:not(.dlux-options-panel)',
+            '.option-section:not(.dlux-options-panel) > *',
+        ):
+            self.assertRegex(contents, re.escape(f':root.theme-neon {selector}') + r'\s*[,{]', selector)
+        # No shared rule reaches the options panels in Neon either.
+        self.assertNotRegex(contents, r':root\.theme-neon \.option-section(?!:not\(\.dlux-options-panel\))')
 
     def test_aether_sheen_reverses_at_endpoints_without_a_loop_jump(self):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'themes' / 'css' / 'aether.css'
