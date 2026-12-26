@@ -27,6 +27,7 @@ from ..utils import (
     restrict_log_rows,
     restrict_user_rows,
     user_can_view_user_directory,
+    has_view_permission,
     user_has_model_permission,
     user_has_section_view_permission,
 )
@@ -61,7 +62,7 @@ def _may_know_record(user, record):
             return True
         own_rows = restrict_user_rows(user, model, model._default_manager.filter(pk=record.pk))
         return _can_view_model(user, model) and own_rows.exists()
-    if "view" not in meta.default_permissions and f"view_{meta.model_name}" not in dict(meta.permissions):
+    if not has_view_permission(model):
         # No permission to ask for: the log's own row already names the record, unless its model keeps it out.
         return logs_field_values(model)
     return _can_view_model(user, model)

@@ -1131,6 +1131,7 @@ def complaint(request):
 | `visible_rows(user, model, queryset=None)` (`dlux.utils.users`) | The rows of a model that a generic read may show: `restrict_user_rows()`, `restrict_log_rows()`, scope, then the project's row filters. The model's `view` permission is the caller's to check |
 | `target_outranks_actor(actor, target)` | `True` when the target holds a permission (direct or through groups, active or not) that the actor lacks, or is a superuser the actor is not |
 | `get_visible_group_presets(user)` | Preset Groups (auth.Group + GroupProfile) a user may see/assign: global + own-scope for scoped staff, all for superuser/Global Staff |
+| `presets_beyond_actor(actor, presets, target=None)` | Those of `presets` that the actor may not hand to `target`: one that makes somebody staff over others beyond the actor's own rights, and, on the actor's own account, any with a permission the actor lacks. Superusers hand out every preset |
 | `can_manage_group_preset(actor, group)` | `True` if actor may CRUD/manage-membership on a preset (global presets are superuser/Global-Staff only; scoped staff manage own-scope presets) |
 | `set_user_group_presets(user, groups, actor, manageable_groups=None)` | Reconcile a user's preset membership within the manageable set — syncs native `user.groups` and the `GroupMembership` audit rows |
 | `set_group_members(group, users, actor, manageable_users=None)` | Group-centric inverse of the above: set one preset's members, syncing `group.user_set` and audit rows |

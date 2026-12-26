@@ -851,8 +851,10 @@ def own_rows(queryset, user):
 register_modal_queryset_filter(own_rows)
 ```
 
-The filter applies to the dynamic modal (view, edit, delete), the stored-file
-routes, the autofill details and last-entry APIs, and data search. Superusers are
+The filter applies to the dynamic modal (view, edit, delete), the sections page with its
+details, edits and deletes, the stored-file routes, the autofill details and last-entry
+APIs, data search, the report's Excel export of entries and its ZIP, and the tabs a ribbon
+strip draws from related records without a `queryset` of its own. Superusers are
 not exempt: the filter decides. A filter that raises is logged and shows no row.
 Project views that read rows themselves call
 `dlux.access.apply_modal_queryset_filters(queryset, request.user)`.
@@ -903,7 +905,8 @@ For a user without the permission DjangoLux leaves the field out of:
   with nobody signed in, in a script or a task, has every field
 - the start of a sticky form (`sticky_form_initial()`)
 - the names of related records, on both ends of a hidden relation. A record that such a
-  relation keeps from being deleted is still not deleted
+  relation keeps from being deleted is still not deleted. Related records that the user may not
+  view are not named either
 - columns of any table, also when a column reaches the field through its accessor or through a
   related record (`product.cost`), and sorting by them. A list that the model itself would order
   by the field comes newest first

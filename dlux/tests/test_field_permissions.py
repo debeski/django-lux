@@ -250,6 +250,16 @@ class FieldPermissionTests(TestCase):
                 self.assertIn('95', text)
                 self.assertEqual('4177' in text, seen)
 
+            def none_of_them(queryset, user):
+                return queryset.none() if queryset.model is Ware and user == self.seller else queryset
+
+            access.register_modal_queryset_filter(none_of_them)
+            self.addCleanup(access.unregister_modal_queryset_filter, none_of_them)
+            for user, seen in ((self.seller, False), (self.buyer, True)):
+                book = load_workbook(BytesIO(build_model_entries_xlsx(user, build_reports_overview(user, window='all'))))
+                self.assertEqual('Zanzibar' in str([row for sheet in book for row in sheet.values]) or
+                                 'Lamp' in str([row for sheet in book for row in sheet.values]), seen)
+
     def test_a_notice_follows_its_reader(self):
         notice = DluxNotification.objects.create(
             title='Updated', message='Updated', source_model_key='document_files_app.ware',
@@ -315,6 +325,24 @@ class HiddenRelationAndWindowTests(TestCase):
         self.assertFalse(refused['success'])
         self.assertTrue(refused['related'])
         self.assertNotIn('SECRETLABEL', str(refused))
+        self.assertTrue(Shelf.objects.filter(pk=self.shelf.pk).exists())
+
+    def test_the_sections_page_follows_the_row_filters(self):
+        def none_of_them(queryset, user):
+            return queryset.none() if queryset.model is Shelf and not user.is_superuser else queryset
+
+        page = reverse('manage_sections') + '?model=shelf'
+        self.assertContains(self.client.get(page), 'Top')
+        access.register_modal_queryset_filter(none_of_them)
+        self.addCleanup(access.unregister_modal_queryset_filter, none_of_them)
+        self.assertNotContains(self.client.get(page), 'Top')
+        self.assertEqual(self.client.get(reverse('get_section_details'), {'model': 'shelf', 'pk': self.shelf.pk}).status_code, 404)
+        self.shelf.best_ware = None
+        self.shelf.save()
+        self.shelf.labels.clear()
+        gone = self.client.post(
+            reverse('delete_section'), json.dumps({'model': 'shelf', 'pk': self.shelf.pk}), content_type='application/json')
+        self.assertEqual(gone.status_code, 404)
         self.assertTrue(Shelf.objects.filter(pk=self.shelf.pk).exists())
 
     def test_the_other_end_of_a_hidden_relation_names_no_row(self):
@@ -544,6 +572,34 @@ class FieldPermissionReachTests(TestCase):
                 self.assertEqual(list(visible_rows(user, Ware)), order)
                 self.assertEqual(list(visible_rows(user, Ware, Ware.objects.order_by('name'))), [self.chair, third, self.lamp])
 
+    def test_a_single_related_record_in_the_trash_is_named(self):
+        from django.utils import timezone
+
+        from dlux.models import Profile
+        from dlux.utils import collect_related_objects
+
+        name = str(Profile._meta.verbose_name)
+        self.assertEqual(collect_related_objects(self.seller, user=self.buyer)[name], [str(self.seller.profile)])
+        Profile._base_manager.filter(user=self.seller).update(deleted_at=timezone.now())
+        self.assertFalse(Profile.objects.filter(user=self.seller).exists())
+        seller = User.objects.get(pk=self.seller.pk)
+        self.assertEqual(collect_related_objects(seller, user=self.buyer)[name], [str(seller.profile)])
+
+    def test_a_strip_names_only_records_its_reader_may_see(self):
+        config = {'default': str(self.buyer.pk), 'sources': [{'type': 'field', 'field': 'created_by'}]}
+        for user, names in ((self.seller, ['seller']), (self.buyer, ['seller', 'buyer'])):
+            tabs = build_ribbon_tabs(config, model=ActivityLog, request=self.request(user))
+            self.assertEqual(sorted(tab.label for tab in tabs.items), sorted(names))
+
+        def no_lamps(queryset, user):
+            return queryset.exclude(name='Lamp') if queryset.model is Ware else queryset
+
+        access.register_modal_queryset_filter(no_lamps)
+        self.addCleanup(access.unregister_modal_queryset_filter, no_lamps)
+        tabs = build_ribbon_tabs(
+            {'sources': [{'type': 'field', 'field': 'ware'}]}, model=WareLine, request=self.request(self.seller))
+        self.assertEqual([tab.label for tab in tabs.items], ['Chair'])
+
     def test_an_order_through_a_related_record_or_an_expression_does_not_tell(self):
         from dlux.utils.authorization import hides_order
 
@@ -563,6 +619,33 @@ class FieldPermissionReachTests(TestCase):
             self.assertEqual(sorted(row['total'] for row in without_hidden_order(self.seller, totals)), [20, 100])
             names = without_hidden_order(self.seller, Ware.objects.values_list('name', flat=True).distinct())
             self.assertEqual(sorted(names), ['Chair', 'Lamp'])
+
+    def test_related_records_are_named_to_those_who_may_view_them(self):
+        from dlux.utils import collect_related_objects
+
+        def related(user):
+            return list(collect_related_objects(self.lamp, user=User.objects.get(pk=user.pk)).values())
+
+        self.assertEqual(related(self.seller), [['line Lamp']])
+        self.seller.user_permissions.remove(Permission.objects.get(codename='view_wareline'))
+        self.assertEqual(related(self.seller), [[]])
+        self.assertEqual(related(self.buyer), [['line Lamp']])
+
+        # A model without a view permission has nothing to ask for, unless it keeps its values out of the log.
+        with mock.patch.object(WareLine._meta, 'default_permissions', ()):
+            self.assertEqual(related(self.seller), [['line Lamp']])
+            with mock.patch.object(WareLine, 'dlux_log_values', False, create=True):
+                self.assertEqual(related(self.seller), [[]])
+
+        def no_lines(queryset, user):
+            return queryset.none() if queryset.model is WareLine and not user.is_superuser else queryset
+
+        with mock.patch.object(WareLine, '__str__', side_effect=ValueError):
+            self.assertEqual(related(self.buyer), [[]])
+        self.seller.user_permissions.add(Permission.objects.get(codename='view_wareline'))
+        access.register_modal_queryset_filter(no_lines)
+        self.addCleanup(access.unregister_modal_queryset_filter, no_lines)
+        self.assertEqual(related(self.seller), [[]])
 
     def test_ribbon_tabs_from_a_related_record_are_not_drawn(self):
         for user, keys in ((self.seller, []), (self.buyer, ['a', 'b'])):
@@ -602,7 +685,7 @@ class FieldPermissionReachTests(TestCase):
         with mock.patch.object(field, 'upload_to', lambda ware, name: f'wares/{ware.name[0]}/{name}'):
             self.assertIsNone(upload_folder(Ware, 'contract', True))
         _upload_folder.cache_clear()
-        with mock.patch.object(field, 'upload_to', lambda ware, name: f'{ware.name}/{name}'):
+        with mock.patch.object(field, 'upload_to', lambda ware, name: f'{ware.name}-{ware.grade}/{name}'):
             # Any folder could be one of this field: only its current files are known.
             self.assertTrue(media_decision(self.request(self.seller), 'elsewhere/free.txt'))
             self.assertFalse(media_decision(self.request(self.seller), 'deals/lamp/two.txt'))

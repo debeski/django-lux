@@ -7,6 +7,7 @@ from decimal import Decimal
 from io import BytesIO
 from django.db import models
 from django.utils import timezone
+from ..access import apply_modal_queryset_filters
 from ..utils.authorization import hidden_fields, visible_value
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
@@ -140,7 +141,7 @@ def _entry_export_queryset(model, actor, criteria, overview):
         # Reuse the already-filtered activity queryset so the operation selection
         # applies here as on screen and in the ZIP. The rows themselves follow the log
         # page, so an export may hold fewer than the totals count.
-        return restrict_log_rows(actor, model, overview["activity_qs"])
+        return apply_modal_queryset_filters(restrict_log_rows(actor, model, overview["activity_qs"]), actor)
     qs = _backup_model_queryset(
         model,
         actor,
@@ -148,6 +149,7 @@ def _entry_export_queryset(model, actor, criteria, overview):
         custom_start=criteria.get("custom_start"),
         custom_end=criteria.get("custom_end"),
     )
+    qs = apply_modal_queryset_filters(qs, actor)
     related = [
         field.name for field in model._meta.concrete_fields
         if field.is_relation and field.related_model is not None

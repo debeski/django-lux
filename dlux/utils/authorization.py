@@ -216,6 +216,11 @@ def user_has_section_manage_permission(user):
         return True
     return user.has_perm('dlux.manage_sections')
 
+# Authorization - Function tells whether a model has a view permission to ask for.
+def has_view_permission(model):
+    meta = model._meta
+    return "view" in meta.default_permissions or f"view_{meta.model_name}" in dict(meta.permissions)
+
 # Authorization - Function checks a Django model action permission.
 def user_has_model_permission(user, model, action):
     """Return True when the user has the Django model permission for the given action."""

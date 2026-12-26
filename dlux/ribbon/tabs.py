@@ -24,7 +24,9 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 from typing import Any, List, Optional
 
+from ..access import apply_modal_queryset_filters
 from ..utils.authorization import hides_path
+from ..utils.users import restrict_user_rows
 
 #: A tab's query value identifies it. For a field source that is the field's own
 #: value, so `?kind=employee` keeps working; for a flag it is the field name.
@@ -284,7 +286,13 @@ def _field_tabs(model, source, strings, request=None):
             # which a config written once at import time cannot know.
             queryset = queryset(request)
         if queryset is None:
-            queryset = django_field.related_model._default_manager.all()
+            # A tab names a record: an account only to those who may see it, and any
+            # record only as far as the project's row filters go.
+            user = getattr(request, 'user', None)
+            related = django_field.related_model
+            queryset = related._default_manager.all()
+            if user is not None:
+                queryset = apply_modal_queryset_filters(restrict_user_rows(user, related, queryset), user)
         for obj in queryset:
             if not wanted(obj.pk):
                 continue
@@ -381,6 +389,8 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
             withheld = True
             continue
         kind = source.get('type', SOURCE_FIELD)
+        # Which records a reader gets a tab for differs, and so may the default be missing.
+        withheld = withheld or (kind == SOURCE_FIELD and source.get('queryset') is None)
         if kind == SOURCE_ALL:
             items.append(RibbonTab(
                 key='',

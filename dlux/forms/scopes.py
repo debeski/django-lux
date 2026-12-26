@@ -218,10 +218,16 @@ class GroupMembersForm(forms.Form):
         self.user_context = kwargs.pop('user', None)
         self.group = kwargs.pop('group', None)
         super().__init__(*args, **kwargs)
-        from dlux.utils import get_manageable_users_queryset
+        from dlux.utils import get_manageable_users_queryset, presets_beyond_actor
 
         s = get_strings()
         manageable = get_manageable_users_queryset(self.user_context)
+        preset = Group.objects.filter(pk=getattr(self.group, 'pk', None))
+        if self.user_context is not None:
+            if presets_beyond_actor(self.user_context, preset).exists():
+                manageable = manageable.none()
+            elif presets_beyond_actor(self.user_context, preset, self.user_context).exists():
+                manageable = manageable.exclude(pk=self.user_context.pk)
         self.fields['members'].queryset = manageable
         self.fields['members'].label = s.get('group_members_label', 'Members')
         if self.group is not None and getattr(self.group, 'pk', None):

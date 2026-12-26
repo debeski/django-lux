@@ -197,6 +197,25 @@ def get_visible_group_presets(user):
     return qs.filter(dlux_profile__scope__isnull=True)
 
 
+# Group Presets - Function names the presets an actor may not hand out.
+def presets_beyond_actor(actor, presets, target=None):
+    """Those of ``presets`` that ``actor`` may neither give to nor take from ``target``.
+
+    ``manage_groups`` delegates handing out presets, also ones with permissions the actor
+    lacks. Two things stay with a superuser: a preset that makes somebody staff over others
+    beyond the actor's own rights, and one that would give the actor's own account a
+    permission it lacks.
+    """
+    if getattr(actor, 'is_superuser', False):
+        return presets.none()
+    Permission = apps.get_model('auth', 'Permission')
+    lacking = Permission.objects.exclude(Q(user=actor) | Q(group__user=actor))
+    if target is None or target.pk is None or target.pk != actor.pk:
+        lacking = lacking.filter(
+            content_type__app_label='dlux', codename__in=('manage_staff', 'manage_scopes', 'manage_groups'))
+    return presets.filter(permissions__in=lacking).distinct()
+
+
 # Group Presets - Function checks whether an actor may CRUD/manage a specific preset.
 def can_manage_group_preset(actor, group):
     """

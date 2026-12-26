@@ -18,6 +18,7 @@ from ..utils import (
     can_manage_group_preset,
     collect_related_objects,
     get_visible_group_presets,
+    presets_beyond_actor,
     set_group_home_url,
 )
 
@@ -225,6 +226,9 @@ def toggle_group_public_registration_default(request, pk):
     _require_manage_groups(request)
     group = get_object_or_404(Group, pk=pk)
     if not can_manage_group_preset(request.user, group):
+        raise PermissionDenied
+    # Whoever registers gets it, the actor included.
+    if presets_beyond_actor(request.user, Group.objects.filter(pk=group.pk), request.user).exists():
         raise PermissionDenied
     GroupProfile = import_string('dlux.models.GroupProfile')
     profile, _created = GroupProfile.objects.get_or_create(group=group)

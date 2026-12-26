@@ -156,7 +156,7 @@ def _folder_pattern(model, field_name, text):
          for item in model._meta.concrete_fields],
     )
     folder = posixpath.dirname(field.generate_filename(record, 'file.pdf'))
-    if text and all(part.lower() == text for part in folder.split('/')):
+    if text and not re.search(r'[^\W_]', re.sub(text, '', folder, flags=re.IGNORECASE)):
         raise ValueError(f'{model._meta.label}.{field_name}: any folder could be one of this field')
     pattern = re.sub(text, '[^/]+', re.escape(folder), flags=re.IGNORECASE) if text else re.escape(folder)
     for written in (re.escape(str(key)), getattr(key, 'hex', None)):

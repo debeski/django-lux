@@ -35,6 +35,7 @@ celerybeat-*
 .claude
 .codex
 db.sqlite3
+default_*.sqlite3
 *plan.md
 
 # Browser test harness: the code is versioned (see tests-e2e/), only the
