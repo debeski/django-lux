@@ -155,6 +155,16 @@ def main():
              'items': [entry(name) for name in ('sample_unsure', 'sample_data', 'sample_move', 'sample_gone')]},
         ]}
     s.save()
+    many_logs = next((int(arg.partition('=')[2]) for arg in sys.argv if arg.startswith('--many-logs=')), 0)
+    if many_logs:
+        # Enough rows for several pages of the activity log.
+        from django.contrib.auth import get_user_model
+
+        from dlux.models import ActivityLog
+
+        author = get_user_model().objects.filter(is_superuser=True).first()
+        for number in range(many_logs):
+            ActivityLog.objects.create(created_by=author, action='UPDATE', model_name='Record', number=f'R{number}')
 
     print(
         f'seeded: {STATE / "harness.sqlite3"} '

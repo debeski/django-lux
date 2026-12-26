@@ -52,6 +52,7 @@ export async function startServer({
   captcha = false,
   storedSecrets = false,
   sidebarFolder = false,
+  manyLogs = 0,
   publicTitlebar = false,
   relayPort = 0,
   environment = {},
@@ -68,6 +69,7 @@ export async function startServer({
   if (captcha) args.push('--captcha');
   if (storedSecrets) args.push('--stored-secrets');
   if (sidebarFolder) args.push('--sidebar-folder');
+  if (manyLogs) args.push(`--many-logs=${manyLogs}`);
   if (publicTitlebar) args.push('--public-titlebar');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');

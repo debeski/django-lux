@@ -238,5 +238,7 @@
     // The dialog opening and its content arriving are two different moments;
     // the fetch that fills a dynamic modal usually lands after the first.
     document.addEventListener('dlux:modal-content-loaded', function (event) { scan(event.target); });
-    document.addEventListener('dlux:page-content-loaded', function (event) { event.detail.parts.forEach(scan); });
+    ['dlux:page-content-loaded', 'dlux:page-part-loaded'].forEach(function (name) {
+        document.addEventListener(name, function (event) { event.detail.parts.forEach(scan); });
+    });
 })();

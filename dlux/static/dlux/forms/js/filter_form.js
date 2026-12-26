@@ -12,7 +12,7 @@ document.addEventListener('change', function (event) {
         return;
     }
 
-    form.submit();
+    if (!window.DluxInplace || !window.DluxInplace.submit(form)) form.submit();
 });
 
 // The advanced panel remembers whether it was left open, per list page, so
@@ -82,7 +82,7 @@ document.addEventListener('change', function (event) {
     } else {
         prepare(document);
     }
-    document.addEventListener('dlux:page-content-loaded', function (event) {
-        event.detail.parts.forEach(prepare);
+    ['dlux:page-content-loaded', 'dlux:page-part-loaded'].forEach(function (name) {
+        document.addEventListener(name, function (event) { event.detail.parts.forEach(prepare); });
     });
 })();

@@ -9,6 +9,8 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **DjangoLux's Pages Switch Without A Load**: Options, Reports, users, the activity log, the profile, backups and sections open in place from the sidebar, the titlebar, the user menu and the navbar trail. It is on by itself, except on a site whose `custom_head.html` or `custom_scripts.html` brings scripts to every page: there `DLUX_INPLACE_NAVIGATION = True` turns it on once those scripts are ready, and `False` turns it off anywhere. A project's own pages, and pages it replaced, load as before.
+- **Tabs, Filters, Sorting And Paging Without A Load**: on those pages the ribbon's tabs and filters, a table's sort links, pages and number of rows show the new rows in place. The place on the page, the focus and the caret stay, Back and Forward work, and a click that another script has taken is left alone.
+- **One Element Drawn Again**: `DluxInplace.refresh('.my-card')` fetches the page and replaces only the elements of that selector. It resolves to `false`, with nothing changed, when that is not certain, and `dlux:page-part-loaded` names the new elements.
 - **Backups Page Stops Asking**: the lists of backups and restores are no longer asked for after the page was left in place, and a late answer starts nothing new.
 - **Profile Page Markup**: two closing tags too many ended the page before its windows. They sit in the `page_modals` block now.
 

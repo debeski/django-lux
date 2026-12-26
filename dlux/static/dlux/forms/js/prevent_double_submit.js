@@ -43,5 +43,7 @@
 
     document.addEventListener('DOMContentLoaded', () => scan(document));
     // The parts of a page switched in place (base/js/inplace.js).
-    document.addEventListener('dlux:page-content-loaded', event => event.detail.parts.forEach(scan));
+    ['dlux:page-content-loaded', 'dlux:page-part-loaded'].forEach(name => {
+        document.addEventListener(name, event => event.detail.parts.forEach(scan));
+    });
 })();
