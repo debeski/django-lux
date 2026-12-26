@@ -8,10 +8,6 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-- **An Image Update Shows Its Own Result**: after an image update that failed, the next one was shown as failed at once, with the old reason and an unlocked window, while it was running. The Updates window compares the `request_token` in `deploy-status.json` with the update it started. An update that ends before Composer starts, such as after a failed backup, says why instead of staying at "Preparing…"; a refusal by Composer is still shown at once.
-- **The Person In The Activity Log**: a click on the "Created By" column of the activity log sorts it, by the username it shows; it did nothing. With scopes on, the column was missing for everybody without a scope of their own, and only the full name was left. `UserActivityLogTable` treats it as its own column, not as an audit column.
-- **Audit Columns In The Users List**: hiding the scope column there no longer brings back a column that `DLUX_AUDIT_COLUMNS` names while audit columns are off.
-- **Excel Export With An Empty File Field**: `fetch_excel()` ended with an error page when a record had an empty file or picture field, or linked to a stored file (`ManagedAsset`). An empty field is an empty cell, a file is its stored name, and a linked stored file is its title, as for every linked record.
 - **Large Themes On Shared Component Rules**: Mono, Dark, Gothic, Retro, Neon, Prism and Aether take the rules for menus, forms, tables, alerts, cards, tabs and the rest from one stylesheet, `themes/css/components.css`, and their own files set the values. They look as they did. The seven files held 11,816 lines and hold 5,860 with the shared one. A page links the shared sheet ahead of such a theme (`components_path` in `dlux/themes.py`), `window.setTheme()` brings it on a switch, and the light themes do not load it.
 - **Component Roles**: thirteen tokens with a value in all twelve themes (`--dlux-line`, `--dlux-panel-bg`, `--dlux-hover-bg`, `--dlux-ink-muted` and more), so a new component needs no rule per theme. Listed in `docs/project-configuration.md`.
 - **Unused Theme Rules Removed**: rules for classes that neither DjangoLux nor a known project draws (`.header-title`, `.card-title-sys`, `.card-text-sys`, `.form-control-glass`, `.form-label-custom`, `.dlux-filter-action`, `.permissions-card-footer`, `.tooltip-custom`, `.drop-indicator`, `.module-dark`, `.activitylog-page-card`; in Neon also `.toast-header`, `.toast-body`, `.breadcrumb-item`, `.figure-caption`), and variables nothing read (`--sidebar-guide-color`, `--sidebar-active-underline`, `--hover-shift`, `--dlux-series-2`, `--aether-plate`, `--aether-spectral`, `--prism-spectral`, `--prism-void`, `--gothic-void`, `--retro-void`, `--cyber-darker`, `--neon-orange`).
@@ -27,6 +23,27 @@ This file owns the release history for `django-lux`.
 - **Backups Page Stops Asking**: the lists of backups and restores are no longer asked for after the page was left in place, and a late answer starts nothing new.
 - **Profile Page Markup**: two closing tags too many ended the page before its windows. They sit in the `page_modals` block now.
 - **Add To Home Screen**: every page links a web manifest, a touch icon and a bar colour, so a phone puts the site on its home screen with its own name and icon and opens it in a window of its own. The name (in the page's language), the icon and the theme come from System Settings; `dlux/home_screen.py` draws square PNG icons from the icon or the logo, whichever is large enough. The browser's bar takes the colour of the titlebar and follows a change of theme. A manifest, touch icon or `theme-color` in a project's `custom_head.html` takes the place of ours. There is no service worker: the site still needs its connection.
+
+## v1.20.2
+
+- **Stable 1.20.2**: Promote the published and accepted 1.20.2b2, fixes for 1.20.1: the Updates window belongs to one update at a time, so an image update shows its own result and not that of an earlier one or of a service restart, says why it ended before it really started, and a closed window stays closed; the activity log sorts by the person and shows the column with scopes on; `fetch_excel()` takes records without a file.
+- **Runs With Composer 1.11.0b1 Or Later**; the steps of an update need Composer 1.13.1. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.19 and 1.20 and rolls back to them.
+
+## v1.20.2b2
+
+For servers on 1.20.2b1 and 1.20.1. No migration. Runs with Composer 1.11.0b1 or later.
+
+- **The Updates Window Shows One Thing At A Time**: it belongs to the update started or watched in it, and to nobody once it is closed. After an image update that failed, the window opened again about two seconds after it was closed (1.20.2b1); the window of a failed DjangoLux update or rollback opened again every minute; the log, the reason or the warnings of an earlier update could appear in the next one's window; a refused password stayed in red under the running update; the card kept "Creating pre-update backup…" after the update had ended.
+- **No Update By Enter While The Button Is Off**: in the Updates window, Enter in the password field sends nothing while the button cannot be pressed, for example before "retry anyway" is ticked or while the first request is on its way.
+
+## v1.20.2b1
+
+Fixes for 1.20.1. No migration. Runs with Composer 1.11.0b1 or later, as 1.20.1 does.
+
+- **An Image Update Shows Its Own Result**: after an image update that failed, the next one was shown as failed at once, with the old reason and an unlocked window, while it was running. The Updates window goes by the `request_token` in `deploy-status.json`, so neither an earlier update nor a service restart from the Operations card ends it. An update that ends before Composer starts, such as after a failed backup, says why instead of staying at "Preparing…". A page that was open while the update failed follows it, the log of the last inline update is not shown, a second try in the same window starts clean, and a session that ended meanwhile leads to the sign-in page.
+- **The Person In The Activity Log**: a click on the "Created By" column of the activity log sorts it, by the username it shows; while audit columns are off, which is the default, it did nothing, and with scopes on the column was missing for everybody without a scope of their own. `UserActivityLogTable` treats it as its own column, not as an audit column.
+- **Audit Columns In The Users List**: hiding the scope column there no longer brings back a column that `DLUX_AUDIT_COLUMNS` names while audit columns are off.
+- **Excel Export With An Empty File Field**: `fetch_excel()` ended with an error page when a record had an empty file or picture field, or linked to a stored file (`ManagedAsset`). An empty field is an empty cell, a file is its stored name, and a linked stored file is its title, as for every linked record.
 
 ## v1.20.1
 

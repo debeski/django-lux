@@ -763,6 +763,22 @@ describe('closing the dialog after an inline update', () => {
     assert.equal(loads['/updater'], 1);
     await closePage();
   });
+
+  test('the window of a failed update stays closed when the page asks for news', async () => {
+    await applyUpdate('failed');
+    await page.locator('[data-dlux-update-dismiss]').click();
+    const asked = await page.evaluate(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 120000;
+      const before = window.__calls['/u/state'];
+      document.dispatchEvent(new Event('visibilitychange'));
+      return before;
+    });
+    await page.waitForFunction((before) => window.__calls['/u/state'] > before, asked, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => document.getElementById('dluxUpdateReviewModal').dataset.open), 'false');
+    await closePage();
+  });
 });
 
 describe('the application image row', () => {
