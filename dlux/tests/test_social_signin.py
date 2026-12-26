@@ -24,6 +24,7 @@ from django.utils.html import escape
 
 from dlux.auth import social, typed_password
 from dlux.forms import SystemSettingsForm
+from dlux.forms.signin import PROVIDER_FIELDS
 from dlux.models import PublicRegistration, SocialIdentity, SystemSettings
 from dlux.system.constants import (
     REGISTRATION_STATUS_ACTIVATED,
@@ -854,6 +855,58 @@ class SettingsTests(TestCase):
         self.assertFalse(config['google']['enabled'])
         self.assertTrue(config['apple']['enabled'])
 
+    def step_html(self, data=None):
+        from django.template import Context, Template
+
+        request = RequestFactory().get('/?step=' + str(SETUP_STEP_SECURITY))
+        request.user = self.admin
+        form = SystemSettingsForm(instance=SystemSettings.load(), request=request) if data is None else self.form(data)
+        if data is not None:
+            self.assertFalse(form.is_valid())
+        return Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
+
+    def wrappers(self, html):
+        """``{field: attributes of the wrapper that greys it}`` for every field of both providers."""
+        found = {}
+        for name in [name for names in PROVIDER_FIELDS.values() for name in names if not name.endswith('_enabled')]:
+            before = html[:html.index(f'id="div_id_{name}"')]
+            found[name] = re.findall(r'<div([^>]*)>', before)[-1]
+            self.assertIn('dlux-dependent-settings', found[name], name)
+        return found
+
+    def test_each_provider_s_fields_follow_its_own_switch_from_the_first_paint(self):
+        for google in (False, True):
+            for apple in (False, True):
+                with self.subTest(google=google, apple=apple):
+                    self.save(self.full())
+                    on = {'google': google, 'apple': apple}
+                    self.save({f'signin_{provider}_enabled': 'on' for provider in on if on[provider]} | {
+                        name: value for name, value in self.full().items() if on[name.split('_')[1]] and not name.endswith('_enabled')})
+                    html = self.step_html()
+                    for name, attributes in self.wrappers(html).items():
+                        provider = name.split('_')[1]
+                        self.assertIn(f'data-settings-needs-switch="signin_{provider}_enabled"', attributes, name)
+                        self.assertEqual('is-disabled' in attributes, not on[provider], name)
+                        self.assertIn(f'aria-disabled="{"false" if on[provider] else "true"}"', attributes, name)
+                    # Registered with the provider before the switch goes on, so never greyed.
+                    self.assertEqual(html.count('data-signin-redirect-uri'), 2)
+                    self.assertEqual(html.count('data-settings-needs-switch="signin_'), 6)
+
+    def test_a_refused_save_paints_the_fields_by_the_switch_as_posted(self):
+        attributes = self.wrappers(self.step_html({'signin_google_enabled': 'on'}))
+        self.assertNotIn('is-disabled', attributes['signin_google_client_id'])
+        self.assertIn('is-disabled', attributes['signin_apple_client_id'])
+
+    def test_fields_locked_by_a_missing_relay_say_why_and_do_not_follow_the_switch(self):
+        self.save(self.full())
+        self.publish_relay(['signin.google.token', 'signin.google.keys'])
+        for name, attributes in self.wrappers(self.step_html()).items():
+            apple = name.startswith('signin_apple_')
+            # Following a switch stored as on, the page's script would unlock them.
+            self.assertEqual('data-settings-needs-switch' in attributes, not apple, name)
+            self.assertEqual('Composer 1.12.4' in attributes, apple, name)
+            self.assertEqual('is-disabled' in attributes, apple, name)
+
     def test_switching_on_needs_every_field(self):
         form = self.form({'signin_google_enabled': 'on', 'signin_apple_enabled': 'on'})
         self.assertFalse(form.is_valid())
@@ -869,11 +922,12 @@ class SettingsTests(TestCase):
                          {'signin_apple_private_key', 'signin_apple_team_id', 'signin_google_client_id'})
 
     def test_switching_off_keeps_the_rest_and_other_steps_leave_it_alone(self):
-        self.save(self.full())
+        before = self.save(self.full())
+        self.assertTrue(before['google']['encrypted_client_secret'] and before['apple']['encrypted_private_key'])
         config = self.save({})
         self.assertFalse(config['google']['enabled'] or config['apple']['enabled'])
-        self.assertEqual(config['google']['client_id'], GOOGLE_CLIENT)
-        self.assertTrue(config['google']['encrypted_client_secret'])
+        self.assertEqual(config, {
+            'google': {**before['google'], 'enabled': False}, 'apple': {**before['apple'], 'enabled': False}})
         self.save(self.full(signin_google_client_secret='', signin_apple_private_key=''))
         from dlux.system.constants import SETUP_STEP_EXTRAS
         config = self.save({}, step=SETUP_STEP_EXTRAS)

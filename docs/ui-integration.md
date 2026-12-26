@@ -596,10 +596,11 @@ follows the theme.
 
 #### Text in a form layout
 
-Crispy compiles what `HTML`, `Hidden`, `Submit`, `Button`, `Fieldset` and `Alert` are
-given as a Django template. Use them for text written in the code. A name, label,
-translation or value that was typed, stored or sent by the browser goes into the pieces
-of `dlux.utils.markup`, which draw it as it is:
+Crispy compiles the text given to `HTML`, `Hidden`, `Submit`, `Button`, `Reset` and
+`StrictButton`, and the legend of a `Fieldset`, as a Django template. `Alert` does not
+compile its text but shows it without escaping. Use them for text written in the code. A
+name, label, translation or value that was typed, stored or sent by the browser goes into
+the pieces of `dlux.utils.markup`:
 
 ```python
 from django.utils.html import format_html

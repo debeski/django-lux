@@ -5,6 +5,7 @@ import json
 import os
 import posixpath
 import secrets
+import stat
 import tempfile
 import zipfile
 import zlib
@@ -494,38 +495,73 @@ def _file_entries(manifest):
     ]
 
 
-def _is_backup_file(name):
+def _backup_folders():
+    """The folders that hold backups. Read once per restore: the settings are built anew on every read here."""
+    return tuple(f"{folder.strip('/')}/" for folder in ("dlux_backups", get_system_backup_storage_prefix()))
+
+
+def _is_backup_file(name, backup_folders):
     """Does ``name`` lie in a folder that holds backups? No backup carries another one."""
-    first = posixpath.normpath(name.replace("\\", "/")) + "/"
-    return any(first.startswith(f"{folder.strip('/')}/") for folder in ("dlux_backups", get_system_backup_storage_prefix()))
+    return (posixpath.normpath(name.replace("\\", "/")) + "/").startswith(backup_folders)
+
+
+_DISK_BLOCK = 4096
+
+
+def _on_disk(size):
+    """What a file of ``size`` bytes takes up: a disk fills in whole blocks."""
+    return -(-size // _DISK_BLOCK) * _DISK_BLOCK
+
+
+def _space_given_back(target, written, links):
+    """Bytes that replacing ``target`` frees: none while another hard link still holds the content."""
+    if target in written:
+        return written[target]
+    try:
+        there = os.lstat(target)
+    except OSError:
+        return 0
+    if not stat.S_ISREG(there.st_mode):
+        return 0
+    links[there.st_dev, there.st_ino] += 1
+    return _on_disk(there.st_size) if links[there.st_dev, there.st_ino] == there.st_nlink else 0
 
 
 def _ensure_space_for_files(archives, manifests):
-    """Refuse, before anything is replaced, a restore whose files cannot fit."""
-    growth, largest, folders = Counter(), Counter(), {}
+    """Refuse, before anything is replaced, a restore whose files cannot fit.
+
+    Follows the restore in its own order: each file is written beside the one it
+    replaces, so what counts is the most the volume holds at any moment.
+    """
+    used, most, folders, made = Counter(), Counter(), {}, set()
+    written, links, backup_folders = {}, Counter(), _backup_folders()
     for zf, manifest in zip(archives, manifests):
         sizes = {info.filename: info.file_size for info in zf.infolist()}
         for path, name in _file_entries(manifest):
-            if path not in sizes:
+            if path not in sizes or _is_backup_file(name, backup_folders):
                 continue
             try:
-                folder = os.path.dirname(default_storage.path(name))
+                folder, base = os.path.split(default_storage.path(name))
             except (NotImplementedError, AttributeError, ValueError):
                 return
             if folder not in folders:
-                there = folder
+                real = there = os.path.realpath(folder)
+                missing = set()
                 while not os.path.isdir(there) and os.path.dirname(there) != there:
+                    missing.add(there)
                     there = os.path.dirname(there)
-                folders[folder] = (os.stat(there).st_dev, name)
-            volume = folders[folder][0]
-            try:
-                replaced = default_storage.size(name)
-            except OSError:
-                replaced = 0
-            growth[volume] += sizes[path] - replaced
-            largest[volume] = max(largest[volume], sizes[path])
-    for volume, name in folders.values():
-        needed, free = growth[volume] + largest[volume], _storage_free_bytes(name)
+                volume = os.stat(there).st_dev
+                folders[folder] = (real, volume, name)
+                used[volume] += len(missing - made) * _DISK_BLOCK
+                made |= missing
+            real, volume, _ = folders[folder]
+            target, size = os.path.join(real, base), _on_disk(sizes[path])
+            used[volume] += size
+            most[volume] = max(most[volume], used[volume])
+            used[volume] -= _space_given_back(target, written, links)
+            written[target] = size
+    for _, volume, name in folders.values():
+        needed, free = most[volume], _storage_free_bytes(name)
         if free is not None and free < needed:
             raise BackupError(
                 "sysrestore_error_no_space",
@@ -580,10 +616,10 @@ def _restore_files(zf, manifest, reporter=None, *, span=(70, 92)):
         f"{label} (0/{_format_count(len(entries))})",
         stage="files",
     )
-    restored, failed = 0, []
+    restored, failed, backup_folders = 0, [], _backup_folders()
     for index, (archive_path, storage_name) in enumerate(entries):
         try:
-            if _is_backup_file(storage_name):
+            if _is_backup_file(storage_name, backup_folders):
                 raise ValueError("a backup does not hold other backups")
             _replace_file(zf, archive_path, storage_name)
             restored += 1

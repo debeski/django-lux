@@ -318,7 +318,10 @@ For a field that needs one switch, build its `Div` as
 `Div(Field('<field>'), **self._needs_switch('<switch field>', '<css classes>'))`
 (`system_settings_groups/layout.py`). The server draws the first state and
 `initSwitchDependents()` in `setup/js/dom.js` follows the switch; no script of its own is
-needed.
+needed. A field the server locks for another reason (`field.disabled`, such as a missing
+relay) must not use it, or the script unlocks the field whenever the switch is on: draw it
+greyed with that reason as its `data-dlux-tooltip` (`signin_settings_layout()` in
+`forms/signin.py`).
 
 Variant switches (email transport, client-IP mode, login style) still hide their
 inapplicable fields — they are not on/off dependencies. The cross-step public page

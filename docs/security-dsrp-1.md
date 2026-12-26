@@ -294,11 +294,11 @@ fallbacks when runtime configuration cannot be resolved.
   sender in each window.
   `DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS` and `DLUX_LOGIN_LOCKOUT_SECONDS` are legacy
   fallbacks used only when resolved System Settings cannot be read.
-- **Browser check (captcha).** `captcha_enabled` (System Settings → Access &
-  Security, default off) puts a self-hosted proof-of-work check on sign-up, sending
-  the link again, asking for an emailed code or a new one, password reset, and
-  sign-in once two wrong passwords came from the same address or for the same
-  username within 15 minutes (`dlux/auth/captcha.py`). The page carries a signed
+- **Captcha.** `captcha_enabled` (System Settings → Access & Security → DjangoLux
+  captcha on public forms, default off) puts a self-hosted proof-of-work check on
+  sign-up, sending the link again, asking for an emailed code or a new one, password
+  reset, and sign-in once two wrong passwords came from the same address or for the
+  same username within 15 minutes (`dlux/auth/captcha.py`). The page carries a signed
   challenge: a random salt and the SHA-256 of the salt followed by a secret number
   below 250,000. `auth/js/captcha.js` tries numbers in short slices, with its own
   SHA-256 because browsers offer theirs only on HTTPS pages, and writes the answer

@@ -24,7 +24,7 @@ tags and helpers are in the [Reference](reference.md).
 
 ## Security and accounts
 
-- **Sign-in:** password policy, lockout, a self-hosted browser check (captcha), email and TOTP two-factor authentication,
+- **Sign-in:** password policy, lockout, a self-hosted captcha, email and TOTP two-factor authentication,
   trusted devices, session controls and password reset. See
   [DSRP-1](security-dsrp-1.md).
 - **Optional public registration** with mandatory email verification and optional

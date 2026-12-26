@@ -2145,11 +2145,13 @@ class SystemSettingsForm(
             'help_sys_purge_session_on_exit',
             'Keep the session only until the browser is fully closed. Closing one tab does not end the browser-wide session.',
         )
-        self.fields['captcha_enabled'].label = s.get('form_sys_captcha_enabled', 'Browser check on public forms')
+        self.fields['captcha_enabled'].label = s.get('form_sys_captcha_enabled', 'DjangoLux captcha on public forms')
         self.fields['captcha_enabled'].help_text = s.get(
             'help_sys_captcha_enabled',
-            'Before sign-up, emailed codes, a password reset, and sign-in after failed passwords, the browser '
-            'works on a short calculation. It slows automated attacks; it does not prove a person is there. '
+            'Built in: no outside service, account or key, and no puzzle. The browser does the work by itself, usually '
+            'within a second, before sign-up, signing in with an emailed code and a password reset. Signing in with a '
+            'password shows nothing of it until there were two wrong passwords within 15 minutes, from the same '
+            'address or for the same username. It slows automated attacks but does not prove that a person is there. '
             'These forms need JavaScript while it is on.',
         )
         self.fields['inactivity_timeout_enabled'].label = s.get('form_sys_inactivity_timeout', 'Sign out after inactivity')
@@ -2474,7 +2476,7 @@ class SystemSettingsForm(
         self.fields['honeypot_enabled'].label = s.get('form_sys_honeypot_enabled', 'Enable registration honeypot')
         self.fields['honeypot_enabled'].help_text = s.get(
             'help_sys_honeypot_enabled',
-            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. It works beside the browser check.',
+            'Add a hidden bot-trap field to the registration form; submissions that fill it are silently dropped. It works beside the captcha.',
         )
         self.fields['privacy_policy_url'].label = s.get('form_sys_privacy_policy_url', 'Privacy policy URL')
         self.fields['privacy_policy_url'].help_text = s.get(

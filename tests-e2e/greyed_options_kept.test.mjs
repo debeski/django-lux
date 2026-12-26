@@ -29,6 +29,8 @@ const SWITCHES = [
   ['security', 'enforce_strong_passwords', null, ['auth_config.enforce_strong_passwords']],
   ['security', 'inactivity_timeout_enabled', null, ['auth_config.inactivity_timeout_enabled']],
   ['security', 'public_registration_enabled', null, ['registration_config.public_registration_enabled']],
+  ['security', 'signin_google_enabled', null, ['extra_config.signin.google.enabled']],
+  ['security', 'signin_apple_enabled', null, ['extra_config.signin.apple.enabled']],
   ['login_page', 'login_style', ['fullpage', 'split'], ['login_config.style']],
   ['login_page', 'login_logo_treatment', ['plate', 'none'], ['login_config.logo_treatment']],
   ['search', 'titlebar_global_search_mode', ['always', 'disabled'],
@@ -41,7 +43,9 @@ const SWITCHES = [
 
 let server, browser;
 before(async () => {
-  server = await startServer({ everyOption: true, weather: true, ocrModels: true });
+  server = await startServer({
+    everyOption: true, weather: true, ocrModels: true, environment: { DLUX_E2E_SOCIAL: 'google,apple' },
+  });
   browser = await chromium.launch();
 }, { timeout: 120000 });
 after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });

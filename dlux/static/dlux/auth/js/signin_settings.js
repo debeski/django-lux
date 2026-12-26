@@ -109,6 +109,12 @@
         const wrap = button.closest('.dlux-secret-remove-wrap');
         const input = wrap && wrap.querySelector('input, textarea');
         button.disabled = true;
+        button.dataset.removing = 'true';
+        // The provider's switch may have greyed the field in the meantime.
+        const release = () => {
+            delete button.dataset.removing;
+            button.disabled = Boolean(button.closest('.dlux-dependent-settings.is-disabled'));
+        };
         window.dluxConfirmPassword.whenAsked((password) => fetch(button.dataset.signinSecretRemove, {
             method: 'POST',
             credentials: 'same-origin',
@@ -117,7 +123,7 @@
         }).then((response) => response.json()))
             .then((data) => {
                 if (!data) {
-                    button.disabled = false;
+                    release();
                     return;
                 }
                 if (!data.ok) throw new Error(data.message);
@@ -129,7 +135,7 @@
                 if (input) input.focus();
             })
             .catch(() => {
-                button.disabled = false;
+                release();
                 status(button, button.dataset.failedLabel || '', true);
             });
     }
@@ -147,7 +153,7 @@
             return;
         }
         event.preventDefault();
-        if (removeButton.disabled) return;
+        if (removeButton.disabled || removeButton.dataset.removing) return;
         if (armed === removeButton) {
             remove(removeButton);
         } else {

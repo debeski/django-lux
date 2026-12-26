@@ -138,6 +138,38 @@ for (const [language, width] of [['en', 1280], ['ar', 390]]) {
   });
 }
 
+test('a removal under way is not sent twice, and a failed one leaves the icon as its switch says', async () => {
+  const { ctx, page } = await openSecurity();
+  try {
+    const asked = [];
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route((url) => url.pathname.includes('/google/') && url.pathname.includes('secret'), async (route) => {
+      asked.push(route.request().method());
+      await held;
+      await route.fulfill({ json: { ok: false, message: 'refused' } });
+    });
+    const button = page.locator(GOOGLE);
+    await button.click();
+    await button.click();
+    await page.waitForFunction((selector) => document.querySelector(selector).disabled, GOOGLE);
+    // Any other change makes the page's script open every field whose switch is on.
+    await page.locator('[name="captcha_enabled"]').click();
+    await button.dispatchEvent('click');
+    await button.dispatchEvent('click');
+    await page.locator('[name="signin_google_enabled"]').click();
+    answer();
+    await page.locator('[data-signin-secret-status].text-danger').waitFor({ state: 'attached' });
+    assert.deepEqual(asked, ['POST']);
+    assert.equal(await button.isDisabled(), true, 'greyed with its field');
+    await page.locator('[name="signin_google_enabled"]').click();
+    assert.equal(await button.isDisabled(), false);
+    assert.notEqual(storedSettings()[SECRET], '""');
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('the second click removes the secret at once and says so', async () => {
   const { ctx, page, section, errors } = await openSecurity();
   try {

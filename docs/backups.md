@@ -404,7 +404,9 @@ A restore runs on the task worker when one is running, otherwise inline. It:
    DjangoLux versions, how many migrations each side has that the other lacks, and
    a few of them. A chain whose members span a schema change is always refused.
    Damaged contents, a row of another model, or media files that would not fit on the
-   disk also stop the restore here, with nothing changed.
+   disk also stop the restore here, with nothing changed. The space is counted for the
+   media files, in whole disk blocks and at the fullest moment of step 4; a database on
+   the same disk needs room of its own while step 3 loads it.
 3. Replaces the data in one transaction with foreign-key checks deferred. A full
    backup replaces every backed-up model, so a model with no rows in the archive is
    emptied. Implicit many-to-many tables are cleared first, and integrity is

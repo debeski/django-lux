@@ -166,8 +166,10 @@ def main():
 
 def every_option(s):
     """Every main switch on, and nothing under it at its default (greyed_options_kept.test.mjs)."""
+    from dlux.auth.social import encrypt_secret
     from dlux.ocr import normalize_ocr_config
     from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
+    from dlux.system.signin import normalize_signin_config
     from dlux.utils import encrypt_email_secret
 
     s.theme_picker_location = 'disabled'
@@ -224,6 +226,13 @@ def every_option(s):
     s.extra_config['ocr'] = normalize_ocr_config({
         'enabled': True, 'auto_on_save': False, 'search': False, 'mode': 'ocr', 'threads': 3, 'max_file_mb': 20,
         'background_enabled': True, 'background_interval': 600, 'background_batch_size': 2,
+    })
+    # Editable only where the test server's relay offers them (DLUX_E2E_SOCIAL).
+    s.extra_config['signin'] = normalize_signin_config({
+        'google': {'enabled': True, 'client_id': 'e2e.apps.googleusercontent.com',
+                   'encrypted_client_secret': encrypt_secret('GOCSPX-e2e-secret')},
+        'apple': {'enabled': True, 'client_id': 'com.example.e2e', 'team_id': 'TEAM123456', 'key_id': 'KEY1234567',
+                  'encrypted_private_key': encrypt_secret('e2e-apple-key')},
     })
 
 

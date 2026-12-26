@@ -131,6 +131,13 @@ class SettingTests(SimpleTestCase):
         self.assertIs(normalize_auth_config({})['captcha_enabled'], False)
         self.assertIs(normalize_auth_config({'captcha_enabled': 'true'})['captcha_enabled'], True)
 
+    def test_the_help_text_states_when_sign_in_asks(self):
+        from dlux.translations.strings import DLUX_STRINGS
+
+        self.assertEqual((captcha.LOGIN_FAILURES_BEFORE_CAPTCHA, captcha.LOGIN_FAILURE_WINDOW_SECONDS), (2, 15 * 60))
+        self.assertIn('two wrong passwords within 15 minutes', DLUX_STRINGS['en']['help_sys_captcha_enabled'])
+        self.assertIn('مرتين خلال 15 دقيقة', DLUX_STRINGS['ar']['help_sys_captcha_enabled'])
+
     def test_refusals_are_an_audit_event(self):
         self.assertTrue(default_log_config()['audit']['events']['captcha_failed'])
 
