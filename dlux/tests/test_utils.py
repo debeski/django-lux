@@ -394,8 +394,8 @@ class UtilsTests(TestCase):
         with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
             settings_obj = SystemSettings.load()
             SystemSettings.objects.filter(pk=settings_obj.pk).update(
-                logo='microsys/branding/missing-logo.png',
-                favicon='microsys/branding/missing-favicon.png',
+                logo='dlux/branding/missing-logo.png',
+                favicon='dlux/branding/missing-favicon.png',
             )
             cache.clear()
 

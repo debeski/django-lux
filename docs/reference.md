@@ -157,13 +157,6 @@ Generated app scaffold baseline:
 | `python manage.py dlux_worker --burst` | Run what is due now in this process, then exit. |
 | `python manage.py dlux_worker --check` | Exit 0 when a worker on this host has a fresh heartbeat (container healthcheck). Runs without Django's system checks. |
 
-### Migrating from microsys
-
-| Command | Purpose |
-| --- | --- |
-| `python manage.py dlux_migrate_from_microsys` | Dry-run the supported Microsys 2.4.1 database relabel. |
-| `python manage.py dlux_migrate_from_microsys --yes` | Apply the database relabel after an external backup. |
-
 ### `dlux_seed` behaviour
 
 `dlux_seed` excludes Django/Dlux internals, unmanaged/proxy/auto-created models, and
