@@ -18,9 +18,9 @@ from django.urls import reverse
 from django.utils.html import conditional_escape
 from django.views import View
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit
 from django_tables2 import RequestConfig
 
+from ..utils.authorization import hidden_fields as fields_hidden_from
 from ..forms.builders import build_settings_toggle_field
 from ..notifications import notify
 from ..utils import (
@@ -48,6 +48,8 @@ from ..utils import (
     resolve_detail_field_label,
 )
 from ..utils.common import has_dlux_scope
+from ..utils.discovery import hide_form_fields
+from ..utils.markup import PlainSubmit
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
 
@@ -219,6 +221,13 @@ def _scope_filtered_modal_queryset(model, user):
     return apply_modal_queryset_filters(queryset, user)
 
 
+def _section_rows(model, user):
+    """The rows of a section model that ``user`` may read: the model's own manager, then the project's row filters."""
+    from ..access import apply_modal_queryset_filters
+
+    return apply_modal_queryset_filters(model._default_manager.all(), user)
+
+
 def _scope_only_modal_queryset(model, user):
     queryset = model._default_manager.all()
     if not is_scope_enabled() or getattr(user, 'is_superuser', False):
@@ -361,14 +370,14 @@ def core_models_view(request):
         return render(request, 'dlux/sections/manage_sections.html', {
             'error': 'هناك خطأ في تحميل المودل.',
             'active_model': model_param,
-            'models': [{'name': sm['model_name'], 'verbose_name_plural': sm['verbose_name_plural'], 'count': sm['model'].objects.count()} for sm in section_models],
+            'models': [{'name': sm['model_name'], 'verbose_name_plural': sm['verbose_name_plural'], 'count': _section_rows(sm['model'], request.user).count()} for sm in section_models],
         })
     
     instance_id = request.GET.get('id')
     instance = None
     if instance_id:
         try:
-            instance = selected_model._default_manager.get(pk=instance_id)
+            instance = _section_rows(selected_model, request.user).get(pk=instance_id)
         except selected_model.DoesNotExist:
             instance = None
 
@@ -402,12 +411,12 @@ def core_models_view(request):
             and not _declared_section_footer_fields(form)
             and not getattr(form.helper, "inputs", None)
         ):
-            form.helper.add_input(Submit("submit", save_label, css_class="btn btn-primary rounded-pill"))
+            form.helper.add_input(PlainSubmit("submit", save_label, css_class="btn btn-primary rounded-pill"))
 
     # Soft-deleted rows are handled by the scoped manager itself: it includes
     # them transparently while a superadmin has the "show soft-deleted" review
     # mode on, and hides them otherwise. No view-level branch needed.
-    queryset = selected_model._default_manager.all()
+    queryset = _section_rows(selected_model, request.user)
     # Initialised because a section model need not declare a FilterSet, and both
     # the context and the ribbon read this either way.
     filter_obj = None
@@ -455,6 +464,8 @@ def core_models_view(request):
         child_model_name = sub['model_name']
         related_field = sub['related_field']
         child_model = sub['model']
+        if related_field in fields_hidden_from(request.user, selected_model):
+            continue
 
         if related_field not in form.fields:
             # Use the normal manager which applies scope filtering when enabled
@@ -532,7 +543,7 @@ def core_models_view(request):
              child_form_instance.helper.form_tag = True
         child_form_instance.helper.form_action = f"{target_url}?model={child_model_name}&parent={model_param}"
         if not getattr(child_form_instance.helper, "inputs", None):
-             child_form_instance.helper.add_input(Submit("submit", save_label, css_class="btn btn-primary rounded-pill"))
+             child_form_instance.helper.add_input(PlainSubmit("submit", save_label, css_class="btn btn-primary rounded-pill"))
 
         subsection_forms.append({
             'name': child_model_name,
@@ -626,7 +637,7 @@ def core_models_view(request):
                 RibbonTab(
                     key=sm['model_name'],
                     label=sm['verbose_name_plural'],
-                    count=sm['model']._default_manager.count(),
+                    count=_section_rows(sm['model'], request.user).count(),
                 )
                 for sm in section_models
             ],
@@ -665,7 +676,7 @@ def core_models_view(request):
             {
                 'name': sm['model_name'], 
                 'verbose_name_plural': sm['verbose_name_plural'],
-                'count': sm['model']._default_manager.count()
+                'count': _section_rows(sm['model'], request.user).count()
             } 
             for sm in section_models
         ],
@@ -731,6 +742,11 @@ def add_subsection(request):
     parent_id = request.GET.get('parent_id')
     parent_field = request.GET.get('parent_field')
     
+    if parent_field:
+        parent_definition = _resolve_allowed_section_definition(parent_model_name)
+        if parent_definition and parent_field in fields_hidden_from(request.user, parent_definition['model']):
+            return _section_permission_denied(json_response=is_ajax)
+
     if not child_model_name:
         _notify_section_error(request, 'err_subsection_id_missing', 'subsection_model_missing')
         return redirect('manage_sections')
@@ -766,7 +782,7 @@ def add_subsection(request):
                     parent_definition = _resolve_allowed_section_definition(parent_model_name)
                     if parent_definition:
                         parent_model = parent_definition['model']
-                        parent_instance = parent_model._default_manager.get(pk=parent_id)
+                        parent_instance = _section_rows(parent_model, request.user).get(pk=parent_id)
                         try:
                             rel_manager = getattr(parent_instance, parent_field)
                             through_defaults = _get_m2m_through_defaults(parent_model, parent_field, request)
@@ -818,7 +834,7 @@ def edit_subsection(request, pk):
         return redirect('manage_sections')
     model = subsection_definition['model']
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
@@ -875,7 +891,7 @@ def delete_subsection(request, pk):
         return redirect('manage_sections')
     model = subsection_definition['model']
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         if is_ajax:
             return JsonResponse({'success': False, 'error': 'Subsection not found'}, status=404)
@@ -885,7 +901,7 @@ def delete_subsection(request, pk):
     if request.method == 'POST':
         related_objects = collect_related_objects(
             instance,
-            ignore_relations=['affiliates', 'affiliatedepartment_set'],
+            ignore_relations=['affiliates', 'affiliatedepartment_set'], user=request.user,
         )
         if related_objects:
             s = get_strings()
@@ -949,12 +965,12 @@ def delete_section(request):
     model = section_definition['model']
     
     try:
-        instance = model._default_manager.get(pk=pk)
+        instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
     
     # Use generic helper to find WHAT is related
-    related_objects = collect_related_objects(instance)
+    related_objects = collect_related_objects(instance, user=request.user)
     
     if related_objects:
         return JsonResponse({
@@ -1009,12 +1025,14 @@ def get_section_details(request):
         model = section_definition['model']
         
         try:
-            instance = model._default_manager.get(pk=pk)
+            instance = _section_rows(model, request.user).get(pk=pk)
         except model.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
         
         fields_data = {}
         exclude_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by', 'scope', 'polymorphic_ctype', 'password']
+        hidden = fields_hidden_from(request.user, model)
+        exclude_fields += hidden
         
         for field in model._meta.fields:
             if field.name not in exclude_fields:
@@ -1027,7 +1045,7 @@ def get_section_details(request):
                 except:
                     pass
 
-        related_objects = collect_related_objects(instance)
+        related_objects = {name: rows for name, rows in collect_related_objects(instance, user=request.user).items() if rows}
         
         return JsonResponse({
             'success': True,
@@ -1317,6 +1335,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         except TypeError:
             # Form doesn't accept the extra kwargs — retry without them
             form = form_class(*args, **kwargs)
+        hide_form_fields(form, self.request.user)
         _compact_section_form_fields(form)
         from ..files.forms import apply_document_file_fields
 
@@ -1612,7 +1631,7 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         instance = get_object_or_404(_scope_filtered_modal_queryset(model_class, request.user), pk=pk)
         
         # Protection check (Generic helper from utils)
-        related = collect_related_objects(instance)
+        related = collect_related_objects(instance, user=request.user)
         if related:
             return JsonResponse({
                 'success': False, 

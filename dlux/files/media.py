@@ -127,7 +127,20 @@ def _any_key(model):
 
 
 @lru_cache(maxsize=None)
-def _upload_folder(model, field_name):
+def _upload_folder(model, field_name, any_text):
+    """With ``any_text`` two different texts are tried: a folder that shows more of a text than
+    the text itself, such as its first letter, has no pattern."""
+    if any_text:
+        first, second = (_folder_pattern(model, field_name, text) for text in ('dluxanytext', 'xanyothertext'))
+        if first != second:
+            raise ValueError(f'{model._meta.label}.{field_name}: the folder depends on more than the record can tell')
+        return first
+    return _folder_pattern(model, field_name, None)
+
+
+def _folder_pattern(model, field_name, text):
+    from django.db.models import CharField, TextField
+
     field = model._meta.get_field(field_name)
     if not callable(field.upload_to):
         folder = posixpath.dirname(posixpath.normpath(posixpath.join(str(field.upload_to), 'file.pdf')))
@@ -139,26 +152,45 @@ def _upload_folder(model, field_name):
     # Not `model()`: a default may count, query or write.
     record = model.from_db(
         None, [item.attname for item in model._meta.concrete_fields],
-        [key if item.primary_key else None for item in model._meta.concrete_fields],
+        [key if item.primary_key else text if isinstance(item, (CharField, TextField)) else None
+         for item in model._meta.concrete_fields],
     )
-    pattern = re.escape(posixpath.dirname(field.generate_filename(record, 'file.pdf')))
+    folder = posixpath.dirname(field.generate_filename(record, 'file.pdf'))
+    if text and not re.search(r'[^\W_]', re.sub(text, '', folder, flags=re.IGNORECASE)):
+        raise ValueError(f'{model._meta.label}.{field_name}: any folder could be one of this field')
+    pattern = re.sub(text, '[^/]+', re.escape(folder), flags=re.IGNORECASE) if text else re.escape(folder)
     for written in (re.escape(str(key)), getattr(key, 'hex', None)):
         if written:
             pattern = pattern.replace(written, key_pattern)
     return re.compile(pattern, re.IGNORECASE)
 
 
-def upload_folder(model, field_name):
+def upload_folder(model, field_name, any_text=False):
     """A pattern for the folder the field uploads to, whatever the date or the record, or None when unknown.
 
-    An ``upload_to`` function gets a record that is empty but for its key. One
-    that needs more than that has no folder that can be told in advance. A
-    failure is not remembered: the function may have met a passing error.
+    An ``upload_to`` function gets a record that is empty but for its key, with
+    ``any_text`` also for its texts, which then stand for any text. One that needs
+    more than that has no folder that can be told in advance. A failure is not
+    remembered: the function may have met a passing error.
     """
     try:
-        return _upload_folder(model, field_name)
+        return _upload_folder(model, field_name, any_text)
     except Exception:  # noqa: BLE001 - project code, asked for something it was not written for
         return None
+
+
+def _held_by_a_record(name):
+    from django.apps import apps
+    from django.db.models import FileField
+
+    from dlux.models import FileVersion
+
+    return any(
+        model._base_manager.filter(**{field.name: name}).exists()
+        for model in apps.get_models()
+        if model._meta.managed and not model._meta.proxy and model is not FileVersion
+        for field in model._meta.local_concrete_fields if isinstance(field, FileField)
+    )
 
 
 def _left_behind(name):
@@ -168,8 +200,7 @@ def _left_behind(name):
     such a document's file is in or document files are uploaded to: a PDF's own
     upload stays there when the document file is stored elsewhere.
     """
-    from django.apps import apps
-    from django.db.models import FileField, Q
+    from django.db.models import Q
 
     from dlux.models import FileVersion
 
@@ -187,12 +218,7 @@ def _left_behind(name):
             Q(field_name__in={f'{REMOVED}{spec.field_name}'[:64] for spec in specs}) | Q(active_name_before__iexact=name))
         if not _directly_in(notes, 'active_name_before', folder):
             return False
-    return not any(
-        model._base_manager.filter(**{field.name: name}).exists()
-        for model in apps.get_models()
-        if model._meta.managed and not model._meta.proxy and model is not FileVersion
-        for field in model._meta.local_concrete_fields if isinstance(field, FileField)
-    )
+    return not _held_by_a_record(name)
 
 
 def _earlier_document_file(name):
@@ -242,6 +268,28 @@ def _attachment_decision(request, name):
                     if can_access(request, spec, document, 'view'):
                         return True
     return False if found else None
+
+
+def _field_hidden(user, name):
+    """Is ``name`` the file of a field that its model hides from ``user`` (`dlux_field_permissions`)?
+
+    Without regard to case, like the document check. A file that no record holds any more
+    counts too when it lies where such a field uploads: it may be one that was replaced.
+    """
+    from django.db.models import FileField
+
+    from dlux.access import declaring_models
+    from dlux.utils.authorization import hidden_fields
+
+    fields = [
+        (model, field.name) for model in declaring_models() for hidden in (hidden_fields(user, model),) if hidden
+        for field in model._meta.concrete_fields if field.name in hidden and isinstance(field, FileField)
+    ]
+    if any(model._base_manager.filter(**{f'{field}__iexact': name}).exists() for model, field in fields):
+        return True
+    patterns = (upload_folder(model, field, any_text) for model, field in fields for any_text in (False, True))
+    folder = posixpath.dirname(name)
+    return any(pattern is not None and pattern.fullmatch(folder) for pattern in patterns) and not _held_by_a_record(name)
 
 
 def _document_decision(request, name):
@@ -345,6 +393,7 @@ def media_decision(request, name):
     else:
         decision = _document_decision(request, name)
         allowed = request.user.is_authenticated if decision is None else decision
+        allowed = allowed and not _field_hidden(request.user, name)
     # Looked up only when the answer would be yes, so refusals stay query-free.
     return allowed and not _is_backup(name)
 

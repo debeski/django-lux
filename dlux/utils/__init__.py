@@ -196,6 +196,9 @@ from .twofactor import (
 from ..framework_tables import is_framework_table
 from .authorization import (
     audit_fields_visible,
+    hidden_fields,
+    hides_path,
+    visible_log_details,
     soft_deleted_visible,
     user_can_view_audit_fields,
     user_can_download_backup,
@@ -207,6 +210,7 @@ from .authorization import (
     USER_REPORT_ACTIVITY,
     USER_REPORT_FULL,
     user_has_any_permission_tokens,
+    has_view_permission,
     user_has_model_permission,
     user_has_section_manage_permission,
     user_has_section_view_permission,
@@ -226,6 +230,7 @@ from .users import (
     get_user_management_tier_state,
     get_user_management_tier_state_for_user,
     get_visible_group_presets,
+    presets_beyond_actor,
     is_central_staff,
     is_global_staff,
     is_soft_deleted_user,
@@ -396,7 +401,11 @@ __all__ = [
     "get_user_profile",
     "get_user_scope",
     "get_visible_group_presets",
+    "presets_beyond_actor",
     "has_related_records",
+    "hidden_fields",
+    "hides_path",
+    "has_view_permission",
     "has_section_models",
     "has_submit_button",
     "is_central_staff",
@@ -486,4 +495,5 @@ __all__ = [
     "user_has_section_manage_permission",
     "user_has_section_view_permission",
     "user_matches_permission_token",
+    "visible_log_details",
 ]

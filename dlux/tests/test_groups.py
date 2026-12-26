@@ -12,6 +12,7 @@ from dlux.models import GroupProfile, GroupMembership, Scope, ScopeSettings, Sys
 from dlux.utils import (
     can_manage_group_preset,
     get_visible_group_presets,
+    presets_beyond_actor,
     set_group_members,
     set_user_group_presets,
 )
@@ -186,6 +187,82 @@ class GroupPresetScopeVisibilityTests(TestCase):
         self.assertTrue(can_manage_group_preset(staff, self.a_preset))
         self.assertFalse(can_manage_group_preset(staff, self.global_preset))
         self.assertFalse(can_manage_group_preset(staff, self.b_preset))
+
+
+class GroupPresetHandOutTests(TestCase):
+    """Handing out presets is delegated; what the actor lacks does not come back to the actor."""
+
+    def setUp(self):
+        settings = SystemSettings.load()
+        settings.is_configured = True
+        settings.save()
+        self.p_view, self.p_down = _assignable_perms()
+        self.reports = self._preset('Reports', self.p_view)
+        self.backups = self._preset('Backups', self.p_down)
+        self.administrators = self._preset(
+            'Administrators', Permission.objects.get(content_type__app_label='dlux', codename='manage_scopes'))
+        self.staff = User.objects.create_user('staff', 'staff@example.com', 'pw', is_staff=True)
+        self.staff.user_permissions.add(
+            self.p_view, *Permission.objects.filter(content_type__app_label='dlux', codename__in=['manage_groups', 'manage_staff']))
+        self.staff = User.objects.get(pk=self.staff.pk)
+        self.member = User.objects.create_user('member', 'member@example.com', 'pw')
+
+    @staticmethod
+    def _preset(name, *permissions):
+        group = Group.objects.create(name=name)
+        group.permissions.set(permissions)
+        GroupProfile.objects.create(group=group, scope=None)
+        return group
+
+    def offered(self, actor, target):
+        presets = get_visible_group_presets(actor)
+        beyond = presets_beyond_actor(actor, presets, target)
+        return set(presets.exclude(pk__in=beyond.values('pk')).values_list('name', flat=True))
+
+    def test_what_may_be_handed_out(self):
+        self.assertEqual(self.offered(self.staff, self.member), {'Reports', 'Backups'})
+        self.assertEqual(self.offered(self.staff, User()), {'Reports', 'Backups'})
+        self.assertEqual(self.offered(self.staff, self.staff), {'Reports'})
+        boss = User.objects.create_superuser('boss', 'boss@example.com', 'pw')
+        self.assertEqual(self.offered(boss, boss), {'Reports', 'Backups', 'Administrators'})
+
+    def test_nobody_raises_the_own_account_through_the_window(self):
+        self.client.force_login(self.staff)
+        address = f'/sys/modals/users/{self.staff.pk}/permissions/'
+        for preset in (self.administrators, self.backups):
+            self.client.post(address, {'groups': [preset.pk]})
+            self.assertFalse(User.objects.get(pk=self.staff.pk).groups.exists(), preset.name)
+
+    def test_a_preset_that_is_not_offered_stays_on_the_account(self):
+        from dlux.forms.users import CustomUserPermissionsForm
+
+        self.member.groups.add(self.administrators, self.backups)
+        form = CustomUserPermissionsForm({'groups': [self.reports.pk]}, instance=self.member, user=self.staff)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(set(self.member.groups.values_list('name', flat=True)), {'Administrators', 'Reports'})
+
+    def test_a_preset_for_everybody_who_registers(self):
+        scope = ScopeSettings.load()
+        scope.is_enabled = True
+        scope.save()
+        own = Scope.objects.create(name='Own')
+        self.staff.profile.scope = own
+        self.staff.profile.save()
+        GroupProfile.objects.filter(group__in=[self.reports, self.backups]).update(scope=own)
+        self.client.force_login(self.staff)
+        for preset, status in ((self.reports, 200), (self.backups, 403)):
+            answer = self.client.post(reverse('toggle_group_public_registration_default', args=[preset.pk]))
+            self.assertEqual(answer.status_code, status, preset.name)
+
+    def test_the_members_window_follows_the_same_rule(self):
+        def candidates(group):
+            return set(GroupMembersForm(group=group, user=self.staff).fields['members'].queryset.values_list('username', flat=True))
+
+        everybody = candidates(self.reports)
+        self.assertIn('member', everybody)
+        self.assertEqual(candidates(self.backups), everybody - {'staff'})
+        self.assertEqual(candidates(self.administrators), set())
 
 
 class GroupPresetPublicRegistrationDefaultViewTests(TestCase):

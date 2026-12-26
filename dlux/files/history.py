@@ -14,11 +14,9 @@ from io import BytesIO
 
 from django.core.files.base import ContentFile
 
+from ..system.constants import REMOVED_FILE_PREFIX as REMOVED
 from ..utils.common import get_instance_scope_id
 from .specs import file_field_names, get_document_file
-
-#: ``FileVersion.field_name`` prefix of the rows that name a removed document's files. No history view shows them.
-REMOVED = 'removed:'
 
 
 def _messages(key, default):

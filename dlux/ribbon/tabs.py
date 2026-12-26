@@ -24,6 +24,10 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 from typing import Any, List, Optional
 
+from ..access import apply_modal_queryset_filters
+from ..utils.authorization import hides_path
+from ..utils.users import restrict_user_rows
+
 #: A tab's query value identifies it. For a field source that is the field's own
 #: value, so `?kind=employee` keeps working; for a flag it is the field name.
 #: Keys must be unique across sources — `validate` says so rather than letting
@@ -176,7 +180,7 @@ def _resolve_field(model, path):
     return None
 
 
-def _relation_label(obj, source):
+def _relation_label(obj, source, user=None):
     """A related row's tab label: `label_attr` if the source names one.
 
     `__str__` is written for a global context and often qualifies itself — a zone
@@ -185,7 +189,7 @@ def _relation_label(obj, source):
     the strip ask for the short form its parent already qualifies.
     """
     attr = source.get('label_attr')
-    if attr:
+    if attr and not hides_path(user, type(obj), attr):
         value = getattr(obj, attr, None)
         if callable(value):
             value = value()
@@ -282,13 +286,19 @@ def _field_tabs(model, source, strings, request=None):
             # which a config written once at import time cannot know.
             queryset = queryset(request)
         if queryset is None:
-            queryset = django_field.related_model._default_manager.all()
+            # A tab names a record: an account only to those who may see it, and any
+            # record only as far as the project's row filters go.
+            user = getattr(request, 'user', None)
+            related = django_field.related_model
+            queryset = related._default_manager.all()
+            if user is not None:
+                queryset = apply_modal_queryset_filters(restrict_user_rows(user, related, queryset), user)
         for obj in queryset:
             if not wanted(obj.pk):
                 continue
             tabs.append(RibbonTab(
                 key=str(obj.pk),
-                label=_relation_label(obj, source),
+                label=_relation_label(obj, source, getattr(request, 'user', None)),
                 icon=_icon_for(obj.pk, source),
                 lookup=_with_scope({name: obj.pk}, source),
             ))
@@ -333,6 +343,16 @@ def _source_permitted(source, request):
     return bool(user.has_perm(required))
 
 
+def _source_hidden(model, source, request):
+    """Do these tabs come from a field its model hides from this viewer (``dlux_field_permissions``)?
+
+    Which tabs hold a record tells the field's value as well as the value itself.
+    """
+    if model is None or not source.get('field'):
+        return False
+    return hides_path(getattr(request, 'user', None), model, source['field'])
+
+
 def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=None,
                       overlay=None, locked=False, scope_queryset=None):
     """Turn a tab config into a `RibbonTabs`.
@@ -358,15 +378,19 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
     when = (when,) if isinstance(when, str) else tuple(when or ())
     strip_label = config.get('label') or ''
     items = []
+    withheld = False
 
     for source in (config.get('sources') or []):
         # A source may name the permission its viewer needs. Without this a strip
         # that shows some tabs only to some people had to be assembled in Python,
         # which is why a view like that overrode `get_ribbon_strips()` and stopped
         # merging configured strips entirely.
-        if not _source_permitted(source, request):
+        if not _source_permitted(source, request) or _source_hidden(model, source, request):
+            withheld = True
             continue
         kind = source.get('type', SOURCE_FIELD)
+        # Which records a reader gets a tab for differs, and so may the default be missing.
+        withheld = withheld or (kind == SOURCE_FIELD and source.get('queryset') is None)
         if kind == SOURCE_ALL:
             items.append(RibbonTab(
                 key='',
@@ -412,11 +436,12 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
     # than to an unfiltered page the strip never offers.
     fallback = str(config.get('default') or '')
     if fallback and not any(t.key == fallback for t in items):
-        # Hiding the default is an ordinary thing to do in Settings, so it falls
-        # back to the first tab still standing rather than raising on a list page.
+        # Hiding the default is an ordinary thing to do in Settings, and a reader may
+        # lack its permission, so it falls back to the first tab still standing
+        # rather than raising on a list page.
         # A default naming a tab the strip never had is still a developer error.
         declared = config.get('items') or config.get('sources')
-        if declared is not None and (overlay or scope_queryset is not None):
+        if declared is not None and (overlay or withheld or scope_queryset is not None):
             fallback = items[0].key if items else ''
         else:
             raise ValueError(

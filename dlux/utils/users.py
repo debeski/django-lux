@@ -34,6 +34,7 @@ from ..system.constants import (
     DEFAULT_TABLE_DENSITY,
     REGISTRATION_ACTIVATION_AUTO_LOGIN,
     REGISTRATION_ACTIVATION_VALUES,
+    REMOVED_FILE_PREFIX,
     NAVBAR_MODE_VALUES,
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_DENSITY_VALUES,
@@ -196,6 +197,25 @@ def get_visible_group_presets(user):
     return qs.filter(dlux_profile__scope__isnull=True)
 
 
+# Group Presets - Function names the presets an actor may not hand out.
+def presets_beyond_actor(actor, presets, target=None):
+    """Those of ``presets`` that ``actor`` may neither give to nor take from ``target``.
+
+    ``manage_groups`` delegates handing out presets, also ones with permissions the actor
+    lacks. Two things stay with a superuser: a preset that makes somebody staff over others
+    beyond the actor's own rights, and one that would give the actor's own account a
+    permission it lacks.
+    """
+    if getattr(actor, 'is_superuser', False):
+        return presets.none()
+    Permission = apps.get_model('auth', 'Permission')
+    lacking = Permission.objects.exclude(Q(user=actor) | Q(group__user=actor))
+    if target is None or target.pk is None or target.pk != actor.pk:
+        lacking = lacking.filter(
+            content_type__app_label='dlux', codename__in=('manage_staff', 'manage_scopes', 'manage_groups'))
+    return presets.filter(permissions__in=lacking).distinct()
+
+
 # Group Presets - Function checks whether an actor may CRUD/manage a specific preset.
 def can_manage_group_preset(actor, group):
     """
@@ -352,17 +372,36 @@ def restrict_scoped_rows(user, queryset):
 
 
 # Access - Function gives the rows of a model that somebody may read, for every generic read surface.
+def _without_hidden_files(user, model, queryset):
+    """The history and the read text of files, without the files of fields hidden from the user."""
+    from ..access import declaring_models
+
+    if model._meta.label not in {'dlux.FileVersion', 'dlux.FileText'}:
+        return queryset
+    from .authorization import hidden_fields
+
+    for owner in declaring_models():
+        hidden = hidden_fields(user, owner)
+        if hidden:
+            queryset = queryset.exclude(
+                content_type__app_label=owner._meta.app_label, content_type__model=owner._meta.model_name,
+                field_name__in={*hidden, *(f'{REMOVED_FILE_PREFIX}{name}'[:64] for name in hidden)})
+    return queryset
+
+
 def visible_rows(user, model, queryset=None):
     """The rows of `model` the user may read: user and log rows, scope, then the
     project's row filters (`dlux.access.register_modal_queryset_filter`)."""
     from ..access import apply_modal_queryset_filters
+    from .authorization import without_hidden_order
 
     if queryset is None:
         queryset = model._default_manager.all()
     queryset = restrict_user_rows(user, model, queryset)
     queryset = restrict_log_rows(user, model, queryset)
     queryset = restrict_scoped_rows(user, queryset)
-    return apply_modal_queryset_filters(queryset, user)
+    queryset = _without_hidden_files(user, model, queryset)
+    return without_hidden_order(user, apply_modal_queryset_filters(queryset, user))
 
 
 # Group Presets - Function reconciles a single preset's membership (group-centric).

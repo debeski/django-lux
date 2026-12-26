@@ -583,6 +583,69 @@ def _patch_filterset_init():
 # 3. Table patch
 # ──────────────────────────────────────────────────────────
 
+def _changes_column(column, path, user):
+    """``column``, which shows what a log entry or a notice keeps of another record, without hidden values."""
+    from django_tables2 import A
+    from django_tables2.utils import call_with_appropriate
+    from dlux.utils.authorization import visible_changes
+
+    column = copy.deepcopy(column)
+    draw = column.render
+
+    def render(**kwargs):
+        holder, name = A(path).penultimate(kwargs['record'], quiet=True)
+        kwargs['value'] = visible_changes(user, holder, name, kwargs['value'])
+        return call_with_appropriate(draw, kwargs)
+
+    column.render, column.orderable = render, False
+    return column
+
+
+def _without_hidden_columns(table_cls, model, request, args, kwargs):
+    """Leave the columns out of ``kwargs`` that show a hidden field, and the ways to sort by one. Returns ``args``."""
+    from dlux.middleware import get_current_user
+    from dlux.utils.authorization import (
+        _hidden_in_log, hides_order, hides_path, leads_to_changes, without_hidden_order,
+    )
+
+    user = getattr(request, 'user', None) or get_current_user()
+    if not _hidden_in_log(user, None):
+        return args  # Nothing in the project is hidden from this person.
+    rows = args[0] if args else kwargs.get('data')
+    given = rows
+    if hasattr(rows, '__next__'):
+        rows = list(rows)
+    if not hasattr(model, '_meta'):
+        listed = getattr(rows, 'data', rows)
+        model = getattr(rows, 'model', None) or (type(listed[0]) if isinstance(listed, (list, tuple)) and listed else None)
+    if hasattr(model, '_meta'):
+        extra = dict(kwargs.get('extra_columns') or ())
+        columns = {**getattr(table_cls, 'base_columns', {}), **extra}
+        hidden = []
+        for name, column in columns.items():
+            path = getattr(column, 'accessor', None) or name
+            if column is None:
+                continue
+            if hides_path(user, model, path):
+                hidden.append(name)
+            elif leads_to_changes(model, path):
+                extra[name] = _changes_column(column, path, user)
+            elif any(hides_order(user, model, by) for by in getattr(column, 'order_by', None) or (path,)):
+                # A column that stays may still sort by a hidden field.
+                extra[name] = copy.deepcopy(column)
+                extra[name].orderable = False
+        if hidden:
+            kwargs['exclude'] = (*(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()), *hidden)
+        if extra:
+            kwargs['extra_columns'] = list(extra.items())
+        rows = without_hidden_order(user, rows)
+    if rows is not given:
+        if args:
+            return (rows, *args[1:])
+        kwargs['data'] = rows
+    return args
+
+
 def _patch_table_init():
     """Patch Table.__init__ to auto-manage scope column and Dlux rendering."""
     try:
@@ -694,6 +757,15 @@ def _patch_table_init():
                 kwargs['exclude'] = exclude
         except Exception:
             pass
+
+        # Fields hidden from this viewer (`dlux_field_permissions`), whatever the column is
+        # called: a column shows a field through its accessor, also one of a related record.
+        # A table that names no model has the one of its rows.
+        from dlux.access import declaring_models
+        if declaring_models():
+            if kwargs.get('extra_columns'):
+                kwargs['extra_columns'] = list(kwargs['extra_columns'])
+            args = _without_hidden_columns(table_cls, model, request, args, kwargs)
 
         # Dedicated row-actions column (three-dot trigger). Appended last so it
         # sits at the end of the table. Mode-driven: 'column' or 'both'. Must be

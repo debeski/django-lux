@@ -15,7 +15,8 @@ from dlux.utils import (
 
 register = template.Library()
 
-from dlux.middleware import get_current_request
+from dlux.utils.authorization import visible_log_details
+from dlux.middleware import get_current_request, get_current_user
 
 @register.filter
 def translate_log(value, prefix=''):
@@ -52,12 +53,14 @@ def dlux_column_label(value):
 
 
 @register.simple_tag
-def format_log_details(details):
+def format_log_details(details, model_key=None):
     """
-    Format the details JSON into a readable HTML string.
+    Format the details JSON into a readable HTML string, without the fields that the
+    entry's model (``log.model_key``) hides from the reader.
     """
     if not details or not isinstance(details, dict):
         return ""
+    details = visible_log_details(get_current_user(), model_key, details)
 
     dlux_strings = current_strings()
     html_parts = []
@@ -163,13 +166,18 @@ def _render_detail_value(kind, label, value):
 
 
 @register.simple_tag
-def render_log_details_panel(details):
-    """Render a structured activity-log details panel for the detail modal."""
+def render_log_details_panel(details, model_key=None):
+    """Render a structured activity-log details panel for the detail modal, without the
+    fields that the entry's model (``log.model_key``) hides from the reader."""
     if not details or not isinstance(details, dict):
         return ""
 
     dlux_strings = current_strings()
     items = []
+    recorded, details = details, visible_log_details(get_current_user(), model_key, details)
+    if len(details) < len(recorded):
+        items.append(format_html('<p class="dlux-log-detail-empty">{}</p>', dlux_strings.get(
+            'log_fields_hidden', 'Some of the changed fields are not shown: you have no permission to see them.')))
 
     if 'filename' in details:
         filename = _prepare_log_value('filename', details.get('filename'))

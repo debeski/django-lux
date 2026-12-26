@@ -851,8 +851,10 @@ def own_rows(queryset, user):
 register_modal_queryset_filter(own_rows)
 ```
 
-The filter applies to the dynamic modal (view, edit, delete), the stored-file
-routes, the autofill details and last-entry APIs, and data search. Superusers are
+The filter applies to the dynamic modal (view, edit, delete), the sections page with its
+details, edits and deletes, the stored-file routes, the autofill details and last-entry
+APIs, data search, the report's Excel export of entries and its ZIP, and the tabs a ribbon
+strip draws from related records without a `queryset` of its own. Superusers are
 not exempt: the filter decides. A filter that raises is logged and shows no row.
 Project views that read rows themselves call
 `dlux.access.apply_modal_queryset_filters(queryset, request.user)`.
@@ -875,6 +877,78 @@ The Logging step does not offer it, and data search leaves it out:
 class SyncPosition(models.Model):
     dlux_logged = False
 ```
+
+### Fields that need a permission
+
+Who may view a record sees all of its fields, unless the model names some that need
+a permission of their own:
+
+```python
+class Product(models.Model):
+    dlux_field_permissions = {
+        'cost': 'catalog.change_product',
+        'margin': ('catalog.change_product', 'is_superuser'),
+    }
+```
+
+A value is a permission, `is_staff` or `is_superuser`, or a list of which one is
+enough. Declarations add up along a model's parents and proxies, and a field in
+`translated_fields` takes its language columns (`name_ar`) with it. Declare a field on the
+model it belongs to: a declaration on a child or a proxy does not cover the parent.
+
+For a user without the permission DjangoLux leaves the field out of:
+
+- the record window, section details, and the autofill details and last-entry routes
+- forms that DjangoLux builds or draws in its windows and on the sections page; a save keeps the
+  stored value. A form's own `clean()` must not count on the field being there. A rule of the
+  model that names the field still counts, and is reported for the form as a whole. A form built
+  with nobody signed in, in a script or a task, has every field
+- the start of a sticky form (`sticky_form_initial()`)
+- the names of related records, on both ends of a hidden relation. A record that such a
+  relation keeps from being deleted is still not deleted. Related records that the user may not
+  view are not named either
+- columns of any table, also when a column reaches the field through its accessor or through a
+  related record (`product.cost`), and sorting by them. A list that the model itself would order
+  by the field comes newest first
+- the search box of a generated filter, data search, the text OCR read from a hidden file, and
+  ribbon tabs made from the field, also through a related record
+- the Excel exports (`fetch_excel()` and the report's entries), and `fetch_file()` with the names
+  it gives to files. The log entry of a download names no such field for anybody
+- the stored-file routes, the file history and `/media/`, when the field holds a file. In the folder
+  such a field uploads to, a file that no record holds any more is refused too. An `upload_to`
+  function may name the folder after the record's key or its texts; with anything else, or with
+  nothing fixed in the folder's name, only the files that records hold are known
+- the old and new values in the activity log and in notices. The log says that some
+  fields are not shown.
+
+What stays the project's own work: its views, templates, forms and filters, a property or a
+method that works a value out from the field, a text search added with
+`register_model_text_search()`, a ribbon tab with a hand-written lookup, and the record's name
+(`__str__`), which is shown to everybody who may view the record. Names of changed fields may
+appear in a notice's message. A backup holds every field, so `dlux.download_backup` belongs to
+people who may see them all.
+
+A rule of the model or the database that ties such a field to a visible one, such as
+"the price is at least the cost", answers questions about it to whoever may change the record.
+Give the field the change permission then, or leave the rule out.
+
+With nobody signed in, tables, filters, exports and log values leave the fields out. A task that
+builds one passes the request or the user it works for.
+
+```python
+from dlux.utils import hidden_fields
+
+if 'cost' not in hidden_fields(request.user, Product):
+    ...
+```
+
+`hides_path(user, model, path)` beside it answers for a path such as `product__cost`.
+
+The system check reports a name that is no field of the model or the other end of a relation
+(`dlux.E401`), a value that is no permission (`dlux.E402`), a required field without a default
+(`dlux.W403`), because somebody without its permission cannot add a record with a generated form,
+a field that belongs to a parent model which does not declare it (`dlux.W404`), and a model
+ordered by such a field (`dlux.W405`), because the order of a choice list tells about the values.
 
 ## Translation and Scope Behavior
 

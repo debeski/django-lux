@@ -173,7 +173,7 @@ def _maybe_add_group_presets_field(form, user_context, *, initial_groups=None):
     when the field was added. Non-breaking: actors without the permission — or
     systems with no presets defined — see the form exactly as before.
     """
-    from ..utils import get_visible_group_presets
+    from ..utils import get_visible_group_presets, presets_beyond_actor
 
     can_assign = bool(
         user_context
@@ -184,6 +184,7 @@ def _maybe_add_group_presets_field(form, user_context, *, initial_groups=None):
         return False
 
     presets = get_visible_group_presets(user_context)
+    presets = presets.exclude(pk__in=presets_beyond_actor(user_context, presets, getattr(form, 'instance', None)).values('pk'))
     if not presets.exists():
         return False
 

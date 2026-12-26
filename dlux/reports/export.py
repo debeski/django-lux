@@ -7,6 +7,8 @@ from decimal import Decimal
 from io import BytesIO
 from django.db import models
 from django.utils import timezone
+from ..access import apply_modal_queryset_filters
+from ..utils.authorization import hidden_fields, visible_value
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
 from ..utils.spreadsheets import append_text_safe_row
@@ -88,9 +90,9 @@ def _configured_export_exclusions(model):
     return {str(value).strip() for value in values or [] if str(value or "").strip()}
 
 
-def get_report_entry_fields(model):
-    """Concrete fields exported for one model, minus credential-bearing ones."""
-    excluded = _configured_export_exclusions(model)
+def get_report_entry_fields(model, actor=None):
+    """Concrete fields exported for one model, minus credential-bearing ones and those hidden from ``actor``."""
+    excluded = _configured_export_exclusions(model) | hidden_fields(actor, model)
     return [
         field for field in model._meta.concrete_fields
         if field.name not in excluded and not _is_sensitive_export_field(field)
@@ -139,7 +141,7 @@ def _entry_export_queryset(model, actor, criteria, overview):
         # Reuse the already-filtered activity queryset so the operation selection
         # applies here as on screen and in the ZIP. The rows themselves follow the log
         # page, so an export may hold fewer than the totals count.
-        return restrict_log_rows(actor, model, overview["activity_qs"])
+        return apply_modal_queryset_filters(restrict_log_rows(actor, model, overview["activity_qs"]), actor)
     qs = _backup_model_queryset(
         model,
         actor,
@@ -147,6 +149,7 @@ def _entry_export_queryset(model, actor, criteria, overview):
         custom_start=criteria.get("custom_start"),
         custom_end=criteria.get("custom_end"),
     )
+    qs = apply_modal_queryset_filters(qs, actor)
     related = [
         field.name for field in model._meta.concrete_fields
         if field.is_relation and field.related_model is not None
@@ -179,7 +182,7 @@ def build_model_entries_xlsx(actor, overview, progress_callback=None):
     index_rows = []
     report_models = list(_models_for_report_criteria(criteria))
     for position, model in enumerate(report_models):
-        fields = get_report_entry_fields(model)
+        fields = get_report_entry_fields(model, actor)
         if not fields:
             continue
         if progress_callback is not None:
@@ -200,7 +203,10 @@ def build_model_entries_xlsx(actor, overview, progress_callback=None):
         for record in _iter_queryset_by_pk(qs, chunk_size=200):
             if exported >= row_limit:
                 break
-            row = [_xlsx_cell_value(_export_field_value(record, field)) for field in fields]
+            row = [
+                _xlsx_cell_value(visible_value(actor, record, field.name, _export_field_value(record, field)))
+                for field in fields
+            ]
             append_text_safe_row(ws, row)
             exported += 1
             for column, value in enumerate(row):
