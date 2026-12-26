@@ -9,6 +9,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Project Image With Newer Stack Files**: the Updates card held back an image whose project files were written for a newer stack schema even when the DjangoLux in it runs on the stack as it is, while Composer deployed it. The card goes by what that DjangoLux needs, as Composer does; the `org.dlux.stack-schema` label counts only for an image that does not name its DjangoLux. `required_stack_schema()` in `dlux/contracts/stack.py`.
+- **A Second Try Of An Image Update**: after an image update that failed, the card showed the next one as failed at once, with the old reason, while it was still running. An old result in the status file is left alone until the new update has written to it.
 - **Repairs That Leave Findings**: after "Apply repairs", the Operations window says that the repairs were applied and how many findings are still open, instead of the plain count of a check. Composer 1.14 reports such a repair as done; with an older Composer it still reads as failed.
 
 ## v1.20.1
