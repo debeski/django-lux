@@ -163,6 +163,61 @@ See [Composer Agent Integration](https://github.com/debeski/django-lux/blob/main
 [Outbound Requests](https://github.com/debeski/django-lux/blob/main/docs/outbound-requests.md)
 and the [Composer image](https://hub.docker.com/r/debeski/composer).
 
+## Updating an Older Deployment
+
+Two routes update a server. An **inline update** (the Updates card's DjangoLux row, or
+`./start.sh dlux update`) swaps only the DjangoLux package in the running project
+image. The **image route** installs a new project image from the shell, and it is the
+one for a server that was left behind.
+It may jump straight to the newest release: migrations are cumulative, so no
+version in between is needed (tested from 1.12 to 1.20).
+
+### Compatibility map
+
+What the server must already have before it moves to a DjangoLux line:
+
+| To DjangoLux | For an inline update, the project image needs | Composer | Stack schema |
+|:--|:--|:--|:--|
+| 1.13 | DjangoLux 1.11 or later | 1.5.3 or later | any |
+| 1.14 | DjangoLux 1.11 or later | 1.8.0 or later | any |
+| 1.15 | DjangoLux 1.15 | 1.9.0 or later | any; 4 keeps stored files private |
+| 1.16 | DjangoLux 1.16 or later | 1.10.0 or later | 5 (the `worker` service) |
+| 1.17 to 1.18 | DjangoLux 1.16 or later | 1.11.0 or later | 5 |
+| 1.19 | DjangoLux 1.16 or later | 1.11.0 or later; 1.13.0 for schema 6 | 5; 6 lets the proxy send downloads |
+| 1.20 | DjangoLux 1.17 or later | 1.11.0 or later; 1.13.0 for schema 6 | 5; 6 lets the proxy send downloads |
+
+The image route has no such floor for the old image. The stack schema is the
+`DLUX_STACK_SCHEMA` line in `compose.yml`; a file without that line comes from an
+older layout. [Stack Schema](https://github.com/debeski/django-lux/blob/main/docs/stack-schema.md)
+lists what each number changes.
+
+### The safe order
+
+1. Create a full backup under **Options > Backups**, download it, and copy the whole
+   deployment folder with `media/` and `.secrets/`. A snapshot of the whole server, if
+   you can take one, is the quickest way back.
+2. `./start.sh self update` brings in the newest Composer. Write it in this word order:
+   a launcher from before Composer 1.9.1 does not know `update self` and answers
+   `no such service: self`.
+3. `./start.sh pull web` downloads the new project image. Nothing restarts.
+4. Replace `compose.yml`, `start.sh`, `start.ps1` and `.proxy/` with the files of the
+   project's new release. Keep `.secrets/`, `media/`, `logs/` and other data folders.
+5. `./start.sh check --fix` repairs the files and removes services the stack no longer
+   has. It can still report that `worker` has no container: the next step starts it.
+6. `./start.sh` deploys the new image and applies the migrations.
+7. `./start.sh check` must report no problem. Then open the address of a stored file
+   while signed out: the answer must be 403.
+
+### Things to avoid
+
+| Do not | What happens | Instead |
+|:--|:--|:--|
+| Install a new project image from the Updates card while the stack still has a `celery` service and no `worker` | An image on DjangoLux 1.16 or later has no Celery. The update never finishes, the site stays on its maintenance page and scheduled work stops. The data is not harmed. The card itself refuses this from DjangoLux 1.17.1 on; an older one offers the button. | Follow the order above. If it already happened: `./start.sh self update`, then `./start.sh check --fix`, and the site comes back. |
+| Trust a quiet Updates card on DjangoLux 1.15 or earlier | It cannot read the requirements of 1.16 and later. It offers nothing, or says `unsupported requirements: stack_schema`, and can look up to date. | Compare the version with the [changelog](https://github.com/debeski/django-lux/blob/main/CHANGELOG.md) and use the image route. |
+| Keep the old files in `.proxy/`, or skip the signed-out test in step 7 | Up to stack schema 3 the proxy hands a stored file to anyone who knows its address. Private files arrive with the newer proxy files. | Take the proxy files of the project's release, or start from those of a fresh `python -m dlux startproject`, then test for the 403. |
+| Go back by starting the old image | Migrations do not run backwards, so Composer refuses. | Return to the server snapshot, or start the old release on empty volumes and restore the backup from step 1 there. After `dlux_key relock`, run `./start.sh run -m web dlux_key revert` before going below 1.19. |
+| Move a backup to another server without the old server's keys | Two-factor and mail secrets stay locked with the old `DLUX_KEY` or `DJANGO_SECRET_KEY`, also in a backup with a passphrase. The restore stops and changes nothing. | Keep both keys with the backup and enter the old one in the restore form. A backup from an older DjangoLux also needs "Ignore database version mismatch". |
+
 ## Built with DjangoLux
 
 | Project | What it shows |
