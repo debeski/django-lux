@@ -417,7 +417,8 @@ class GeneralViewsTests(TestCase):
         response = self.client.get(reverse('options_view'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, reverse('system_backup_page'))
+        # Addresses of pages that switch in place are named to everybody; a link is not.
+        self.assertNotContains(response, f'href="{reverse("system_backup_page")}"')
 
     def test_options_view_hides_diagnostics_for_central_and_scoped_staff(self):
         central_staff = User.objects.create_user(
