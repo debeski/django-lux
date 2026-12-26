@@ -114,6 +114,8 @@ class DluxConfig(AppConfig):
         import dlux.signals
         import dlux.discovery
 
+        import dlux.inplace_checks
+
         # Dismissible-dialog registry (Options → reset dialog prompts).
         from dlux.dialogs import register_builtin_dialogs
         register_builtin_dialogs()

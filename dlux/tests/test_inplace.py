@@ -15,12 +15,43 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.conf import settings
+from django.http import HttpResponse
+from django.shortcuts import render
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.urls import include, path, re_path
+from django.views.generic import TemplateView, View
 
 from dlux import inplace, options
 from dlux.models import SystemSettings
 
 PAGE = {'user_profile': 'dlux/users/profile.html'}
+
+
+@inplace.inplace_page
+class ShopView(TemplateView):
+    template_name = 'shop/page.html'
+
+
+@inplace.inplace_page(template='shop/page.html')
+def shop_item(request, pk, name='-'):
+    return render(request, 'shop/other.html' if 'other' in request.GET else 'shop/page.html')
+
+
+def unmarked(request):
+    return render(request, 'shop/page.html')
+
+
+urlpatterns = [
+    path('shop/', include([
+        path('', ShopView.as_view()),
+        path('item/<int:pk>/', shop_item),
+        path('item-a.b/<int:pk>/<slug:name>/', shop_item),
+        path('unmarked/', unmarked),
+        re_path(r'^old/(?P<pk>\d+)/$', shop_item),
+    ])),
+    path('', include('dlux.urls')),
+]
+
 MARK = re.compile(r'<script id="dlux-inplace-page" type="application/json">(.*?)</script>', re.S)
 
 
@@ -65,7 +96,7 @@ class PageMarkTests(MarkedPageCase):
     @mock.patch.dict(inplace.READY_PAGES, {**PAGE, 'no_such_page': 'dlux/users/profile.html'}, clear=True)
     def test_a_listed_page_names_the_addresses_to_ask_for(self):
         html = self._page()
-        self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/']})
+        self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/'], 'patterns': []})
         self.assertIn('base/js/inplace.js', html)
         self.assertEqual(
             re.findall(r'data-dlux-inplace-region="([\w-]+)"', html), ['modals', 'form-tools', 'scripts', 'tools'])
@@ -157,3 +188,83 @@ class OptionsAndReportsTests(MarkedPageCase):
         self.addCleanup(options.unregister_card, 'sample')
         self.assertIsNone(self._paths('/sys/options/'))
         self.assertEqual(self._paths('/sys/reports/'), [path for path in self.ALL if path != '/sys/options/'])
+
+
+@override_settings(ROOT_URLCONF='dlux.tests.test_inplace')
+class ProjectPagesTests(MarkedPageCase):
+    """Pages a project marks with ``inplace_page``."""
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self._write('shop/page.html', '{% extends "dlux/base.html" %}{% block content %}Shop{% endblock %}')
+        self._write('shop/other.html', '{% extends "dlux/base.html" %}{% block content %}Other{% endblock %}')
+        changed = override_settings(
+            TEMPLATES=[{**settings.TEMPLATES[0], 'DIRS': [self.folder]}], STATICFILES_DIRS=[self.folder / 'static'])
+        (self.folder / 'static').mkdir()
+        changed.enable()
+        self.addCleanup(changed.disable)
+
+    def _write(self, name, source):
+        target = self.folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source, encoding='utf-8')
+
+    def _state(self, address):
+        response = self.client.get(address)
+        self.assertEqual(response.status_code, 200)
+        mark = MARK.search(response.content.decode())
+        return json.loads(mark[1]) if mark else None
+
+    def test_marked_pages_and_djangolux_pages_name_each_other(self):
+        state = self._state('/shop/')
+        self.assertEqual(self._state('/shop/item/5/'), state)
+        self.assertEqual(self._state('/accounts/profile/'), state)
+        self.assertIn('/sys/options/', state['paths'])
+        found = {address: [pattern for pattern in state['patterns'] if re.search(pattern, address)] for address in (
+            '/shop/', '/shop/item/5/', '/shop/item-a.b/5/red/', '/shop/item/x/', '/shop/item-axb/5/red/', '/shop/unmarked/', '/shop/old/5/')}
+        self.assertEqual({address for address, patterns in found.items() if patterns},
+                         {'/shop/', '/shop/item/5/', '/shop/item-a.b/5/red/'})
+        self.assertFalse(any('?P<' in pattern or r'\Z' in pattern for pattern in state['patterns']))
+
+    def test_other_pages_and_other_templates_load(self):
+        self.assertIsNone(self._state('/shop/unmarked/'))
+        self.assertIsNone(self._state('/shop/item/5/?other'))
+        with override_settings(DLUX_INPLACE_NAVIGATION=False):
+            self.assertIsNone(self._state('/shop/'))
+        self.client.logout()
+        self.assertIsNone(self._state('/shop/'))
+
+    def test_a_mark_needs_a_template(self):
+        for view in (View, lambda request: HttpResponse()):
+            with self.subTest(view=view), self.assertRaises(TypeError):
+                inplace.inplace_page(view)
+
+    def _found(self):
+        from dlux.inplace_checks import check_marked_pages
+        return [(message.id, message.msg.split(' ')[0]) for message in check_marked_pages()]
+
+    def test_the_check_names_scripts_that_would_stay_silent(self):
+        self._write('shop/tools.html', """{% load static %}
+            <script src="{% static 'a.js' %}"></script><script src="{% static 'b.js' %}" defer></script>
+            <script src="{% static 'c.js' %}"></script><script src="{% static 'd.js' %}"></script>
+            <script src="{% static 'missing.js' %}"></script><script type="application/json">{"a": 1}</script>
+            {# <script>one()</script> #}""")
+        self._write('shop/page.html', '''{% extends "shop/frame.html" %}{% block scripts %}{% include 'shop/tools.html' %}{% endblock %}''')
+        self._write('shop/frame.html', '''{% extends "dlux/base.html" %}{% block extra_head %}<script>two()</script>{% endblock %}''')
+        self._write('static/a.js', "document.addEventListener('DOMContentLoaded', start);")
+        self._write('static/b.js', "document.addEventListener('DOMContentLoaded', () => DluxDom.component('.b', start));")
+        self._write('static/c.js', "// waits for DOMContentLoaded\n/* window.onload */\ndocument.addEventListener('click', act);")
+        self._write('static/d.js', "window.addEventListener('beforeunload', ask);")
+        self.assertEqual(sorted(self._found()), [
+            ('dlux.W501', 'a.js'), ('dlux.W502', 'shop/frame.html'), ('dlux.W504', 'd.js')])
+
+    def test_the_check_says_when_marks_do_nothing(self):
+        self._write('dlux/includes/custom_scripts.html', '<script src="/static/a.js"></script>')
+        self.assertEqual([number for number, _name in self._found()], ['dlux.W503'])
+        self.assertIsNone(self._state('/shop/'))
+        with override_settings(DLUX_INPLACE_NAVIGATION=True):
+            self.assertEqual(self._found(), [])
+            self.assertIsNotNone(self._state('/shop/'))

@@ -557,7 +557,8 @@ Below 992px the page itself scrolls, so a phone's browser can put its own bars a
 ### In-place navigation
 
 DjangoLux switches between its own pages without a page load: Options, Reports, users, the
-activity log, the profile, backups and sections. A project's pages load as usual.
+activity log, the profile, backups and sections. A project's page loads as usual until the
+project [marks it](#a-projects-own-pages-in-place).
 
 - `DLUX_INPLACE_NAVIGATION` left unset does this wherever it is safe. A project whose
   `custom_head.html` or `custom_scripts.html` holds more than links and meta tags has scripts on
@@ -590,6 +591,48 @@ activity log, the profile, backups and sections. A project's pages load as usual
   outside the replaced parts that this page does not have, or a
   listener that cancels `dlux:page-leave`. `dlux:page-content-loaded` follows a switch,
   with the replaced elements in `detail.parts`.
+
+#### A project's own pages in place
+
+A page switches in place once its view is marked:
+
+```python
+from dlux.inplace import inplace_page
+
+@inplace_page
+class CatalogueView(ListView):
+    template_name = "catalogue/list.html"
+
+@inplace_page(template="catalogue/item.html")
+def item(request, pk): ...
+```
+
+A class-based view with a `template_name` takes the mark bare; any other view names the template
+it renders. The page takes part when it extends `dlux/base.html`, renders that template, and its
+address is a `path()`, with or without arguments. An address made with `re_path()` or
+`i18n_patterns()` loads.
+
+The mark is the project's word that the page's scripts are ready:
+
+1. **A script file runs once** until the next page load, and the page can come and go many times.
+   Start what belongs to an element with `DluxDom.component(selector, (element, scope) => { … })`.
+   Timers, polls and listeners outside the element go on the scope (`scope.every()`,
+   `scope.after()`, `{ signal: scope.signal }`) and end with the element.
+2. **One listener on `document`** that looks at `event.target`, added as the file runs, needs no
+   change.
+3. **No inline scripts.** Such a page is always loaded. Data in `json_script` is fine.
+4. **Unsaved work.** `beforeunload` does not come. Cancel `dlux:page-leave` while something is
+   unsaved: the page is then left with a load, and `beforeunload` asks.
+5. **Windows** (`.modal`) of the page go inside `content` or `page_modals`, and every `<div>`
+   that a block opens it closes.
+6. A script that scrolls asks [`DluxDom.scroller()`](#authenticated-page-scroll-boundaries).
+
+`manage.py check` reads the marked pages' templates and script files. `dlux.W501` names a script
+that waits for the load of the page, `dlux.W502` a template with an inline script, and `dlux.W504`
+a `beforeunload` without `dlux:page-leave`. `dlux.W503` says that pages are marked while
+`DLUX_INPLACE_NAVIGATION` is off, as it is by itself on a site with scripts in `custom_head.html` or
+`custom_scripts.html`. It cannot see a script that reads the page as the file runs, without
+waiting: open the page from another marked page, leave it, come back, and use it.
 - A script on such a page starts with its markup and ends with it:
 
 ```js

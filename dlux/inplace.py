@@ -5,7 +5,7 @@ whose own scripts run on every page has to say that they are ready (``True``), a
 ``False`` turns it off.
 
 ``dlux/base/js/inplace.js`` swaps the page only between two pages listed in
-``READY_PAGES``. Their scripts start and stop with their markup
+``READY_PAGES`` or marked by a project with ``inplace_page``. Their scripts start and stop with their markup
 (``DluxDom.component()``); a page whose scripts run once at load cannot be left
 in place, because nothing would undo their timers and listeners. So a page also
 loses the mark when a project replaced its template or puts its own cards on Options.
@@ -14,13 +14,15 @@ A page is ready when the shared scripts that prepare its markup at load do the s
 for ``dlux:page-content-loaded``.
 """
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.template.loader_tags import ExtendsNode
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, get_resolver, get_script_prefix, get_urlconf, reverse
+from django.urls.resolvers import RoutePattern
 
 from .options import has_cards
 
@@ -77,18 +79,70 @@ def _is_ours(name):
     return False
 
 
+def inplace_page(view=None, template=None):
+    """Mark a project's own page as ready to be switched in place.
+
+    A class-based view with a ``template_name`` takes it bare; any other view names the
+    template it renders, ``@inplace_page(template='shop/item.html')``. A project answers for
+    the page's scripts: ``docs/developer-guide.md``, "A project's own pages".
+    """
+    if view is None:
+        return lambda marked: inplace_page(marked, template)
+    template = template or getattr(getattr(view, 'view_class', view), 'template_name', None)
+    if not isinstance(template, str):
+        raise TypeError("inplace_page: name the template the view renders, template='app/page.html'.")
+    view.dlux_inplace_template = template
+    return view
+
+
+def marked_template(view):
+    """The template of a page that ``inplace_page`` marked, or ``None``."""
+    mark = getattr(view, 'dlux_inplace_template', None)
+    return mark or getattr(getattr(view, 'view_class', None), 'dlux_inplace_template', None)
+
+
+def _marked(patterns, before=''):
+    for entry in patterns:
+        route = entry.pattern
+        if not isinstance(route, RoutePattern):
+            # A regular expression or a language prefix may say anything; such a page loads.
+            if str(route) not in ('', '^'):
+                continue
+            here = before
+        else:
+            here = before + route.regex.pattern.removeprefix('^').removesuffix(r'\Z').removesuffix('$')
+        if hasattr(entry, 'url_patterns'):
+            yield from _marked(entry.url_patterns, here)
+        elif marked_template(entry.callback):
+            yield re.sub(r'\(\?P<\w+>', '(?:', here), entry.callback
+
+
+@lru_cache(maxsize=None)
+def _marked_in(urlconf):
+    return tuple(_marked(get_resolver(urlconf).url_patterns))
+
+
+def marked_pages():
+    """``(address, view)`` of every marked page; the address as a pattern a browser reads too."""
+    return _marked_in(get_urlconf() or settings.ROOT_URLCONF)
+
+
 def page_state(context):
     """What the page tells ``inplace.js``, or ``None`` when it takes no part.
 
-    ``paths`` are the addresses worth asking for in place. Any other link is a
-    full load from the start, so no page is rendered twice.
+    ``paths`` are the addresses worth asking for in place, ``patterns`` those of a
+    project's marked pages. Any other link is a full load from the start, so no page is
+    rendered twice.
     """
     request = context.get('request')
     if request is None or not is_enabled():
         return None
     match = getattr(request, 'resolver_match', None)
-    template = getattr(context, 'template', None)
-    if getattr(template, 'name', None) is None or READY_PAGES.get(getattr(match, 'view_name', None)) != getattr(template, 'name', None):
+    template = getattr(getattr(context, 'template', None), 'name', None)
+    if match is None or template is None:
+        return None
+    ours = READY_PAGES.get(match.view_name) == template
+    if not ours and marked_template(match.func) != template:
         return None
     if not request.user.is_authenticated:
         return None
@@ -100,6 +154,10 @@ def page_state(context):
             paths[url_name] = reverse(url_name)
         except NoReverseMatch:
             continue
-    if match.view_name not in paths:
+    if ours and match.view_name not in paths:
         return None
-    return {'paths': sorted(paths.values())}
+    prefix = re.escape(get_script_prefix())
+    return {
+        'paths': sorted(paths.values()),
+        'patterns': [f'^{prefix}{address}$' for address, _view in marked_pages()],
+    }
