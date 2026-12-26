@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Add To Home Screen**: every page links a web manifest, a touch icon and a bar colour, so a phone puts the site on its home screen with its own name and icon and opens it in a window of its own. The name (in the page's language), the icon and the theme come from System Settings; `dlux/home_screen.py` draws square PNG icons from the icon or the logo, whichever is large enough. The browser's bar takes the colour of the titlebar and follows a change of theme. A manifest, touch icon or `theme-color` in a project's `custom_head.html` takes the place of ours. There is no service worker: the site still needs its connection.
+
 ## v1.20.1
 
 - **Stable 1.20.1**: Promote the published and accepted 1.20.1b1, fixes for 1.20.0: the Google and Apple fields in Access & Security follow their own switch and name it in a tooltip; the captcha switch says that it is DjangoLux's own; the check of the free space before a restore counts what the restore really takes up on the way.

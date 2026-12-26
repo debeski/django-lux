@@ -35,6 +35,7 @@ TEST_LABELS = [
     'dlux.tests.test_accent_edges',
     'dlux.tests.test_control_names',
     'dlux.tests.test_light_pages',
+    'dlux.tests.test_home_screen',
     'dlux.tests.test_icon_font',
     'dlux.tests.test_joined_styles',
     'dlux.tests.test_deleted_rows',
