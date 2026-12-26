@@ -39,7 +39,7 @@
     const root = document.documentElement;
     // Before any other script has touched the page.
     let frame = frameOf(document);
-    let paths = window.dluxParseJson(pageData.textContent, {}).paths || [];
+    let addresses = addressesIn(pageData);
     let bodyMark = attributesOf(document.body);
     let shown = addressOf(window.location);
     let visit = null;
@@ -61,6 +61,21 @@
     function newEntry() {
         entryCount += 1;
         return `${Date.now().toString(36)}-${entryCount}`;
+    }
+
+    /** The pages worth asking for in place: DjangoLux's by address, a project's by pattern. */
+    function addressesIn(data) {
+        const { paths = [], patterns = [] } = window.dluxParseJson(data.textContent, {});
+        return {
+            paths,
+            patterns: patterns.flatMap((pattern) => {
+                try {
+                    return [new RegExp(pattern)];
+                } catch (_error) {
+                    return []; // A converter of a project's own that only Python reads.
+                }
+            }),
+        };
     }
 
     function addressOf(url) {
@@ -458,7 +473,7 @@
             entry = moved || newEntry();
             if (!moved) window.history.pushState({ dluxInplace: entry }, '', url.href);
             shown = addressOf(url);
-            paths = window.dluxParseJson(next.getElementById(PAGE_DATA).textContent, {}).paths || [];
+            addresses = addressesIn(next.getElementById(PAGE_DATA));
             bodyMark = attributesOf(next.body);
             const place = moved ? scrolled.get(moved) || 0 : kept && kept.top;
             settle(url, place);
@@ -527,7 +542,7 @@
 
     /** Whether the click or form leads to a page that may be shown in place. */
     function leadsHere(url) {
-        return url.origin === window.location.origin && paths.includes(url.pathname);
+        return url.origin === window.location.origin && (addresses.paths.includes(url.pathname) || addresses.patterns.some((pattern) => pattern.test(url.pathname)));
     }
 
     /** Send a filter form (method="get") in place. False when it has to be sent as usual. */

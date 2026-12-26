@@ -97,6 +97,23 @@ else:
 
 INPLACE_SLUGS = ()
 
+if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
+    # A project's own pages, marked for the in-place mechanism, and one that is not.
+    from django.contrib.auth.decorators import login_required
+    from django.shortcuts import render
+
+    from dlux.inplace import inplace_page as marked_page
+
+    def shop_page(request, item=None):
+        return render(request, 'e2e/shop.html', {'item': item, 'items': range(1, 60)})
+
+    settings.DLUX_INPLACE_NAVIGATION = True
+    sample_routes += [
+        path('shop/', marked_page(login_required(shop_page), template='e2e/shop.html')),
+        path('shop/<int:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
+        path('shop/plain/', login_required(lambda request: shop_page(request, 0))),
+    ]
+
 if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
     from django.apps import apps
 

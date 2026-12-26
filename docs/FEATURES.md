@@ -144,6 +144,9 @@ tags and helpers are in the [Reference](reference.md).
 - **Thin public shell:** `dlux/public_base.html` for citizen-facing pages under a
   strict content security policy, driven by the public page settings. See
   [Template Customization](template-customization.md#public-page-and-layout-behavior).
+- **Pages without a load:** DjangoLux's own pages, their tabs, filters and tables switch in
+  place, and so do the pages a project marks. See
+  [Developer Guide](developer-guide.md#in-place-navigation).
 - **Public pages without Bootstrap:** a block leaves it out for pages with styles of their own.
   See [Template Customization](template-customization.md#a-public-page-without-bootstrap).
 - **Add to home screen:** a manifest, icons and a bar colour made from System Settings, so

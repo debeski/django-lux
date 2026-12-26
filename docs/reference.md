@@ -1100,6 +1100,7 @@ def complaint(request):
 | Helper | Purpose |
 | --- | --- |
 | `build_file_field('field_name', css_class='...')` | Render the Dlux custom file widget explicitly instead of relying on template shadowing. Field validation errors render visibly below the file card; set `field.widget.attrs['data-max-file-bytes']` for immediate client size validation while retaining server-side validation. |
+| `{% block lean_page %}` in `dlux/public_base.html` | Any text in it leaves Bootstrap and its icons out of the page. See [Template Customization](template-customization.md#a-public-page-without-bootstrap). |
 | `{% block nav %}` in `dlux/public_base.html` | Links and buttons for the public header, in a row while they fit and behind a menu button when they do not. Script: `dlux/public/js/public_nav.js`, loaded only when the block has content. See [Template Customization](template-customization.md#header-links). |
 | `{% include "dlux/public/modal.html" %}` | The public modal for pages on `dlux/public_base.html`, included once in the `scripts` block of the list page and of the item page. Links marked `data-dlux-public-modal` open their page's `data-dlux-public-modal-body` fragment in a dialog (title from `data-dlux-public-modal-title` or the fragment's `<h1>`); width from `homepage_config.public.modal_size`. Script: `dlux/public/js/public_modal.js`. See [Template Customization](template-customization.md#public-modal). |
 | `apply_picture_field(form, 'field_name', max_edge=1600, original='')` | Make a file field store pictures upright, small and without hidden data, and show them on the file card. `PictureField` is the same for a form without a model. See [UI Integration](ui-integration.md#picture-fields). |
@@ -1163,6 +1164,8 @@ def complaint(request):
 | `dlux.access.apply_modal_queryset_filters(queryset, user)` | Run every registered filter, for a project view that reads rows itself. |
 | `dlux_field_permissions = {'field': 'app.codename'}` (model attribute) | Fields that need a permission of their own; every general reader leaves them out for a user without it. See [Developer Guide](developer-guide.md#fields-that-need-a-permission). |
 | `dlux.utils.hidden_fields(user, model)` | The names of the fields of `model` that `user` may not see, for a project's own view. |
+| `inplace_page(view, template=None)` | Decorator from `dlux.inplace`: the page may switch without a load. See [A project's own pages in place](developer-guide.md#a-projects-own-pages-in-place). |
+| `DluxDom.scroller()` | In the browser: the element that scrolls the page, `#mainContent` or the document on a phone. |
 | `dlux.utils.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
 | `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |
