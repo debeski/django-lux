@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.20.3
+
+- **Stable 1.20.3**: Promote the published and accepted 1.20.3b2, which carries 1.20.3b1: a model names fields that need a permission of their own (`dlux_field_permissions`), and DjangoLux leaves them out everywhere for people without it; a project's row filters also decide the sections page, the report's export of entries and the tabs of a ribbon strip; related records are named to those who may view them. Security fixes for what staff accounts can reach: the preview of a ribbon strip belongs to superusers, nobody gains rights by adding the own account to a stronger preset, and a preset that makes somebody staff over others is handed out only by those with the same right.
+- **For A Project That Hides A Field On Its Own Pages**: name it in `dlux_field_permissions` too. Until then the autofill routes, the record window and the Excel exports answer with it, as in every earlier version. A value that is copied into another model needs its own line there.
+- **Runs With Composer 1.11.0b1 Or Later**; the steps of an update need Composer 1.13.1. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.19 and 1.20 and rolls back to them.
+
 ## v1.20.3b2
 
 For servers on 1.20.3b1 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. The code that serves a site is that of 1.20.3b1, but for the first point.
