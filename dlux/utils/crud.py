@@ -115,12 +115,19 @@ def filter_context_actions(user, actions, manage_sections_perm=None):
     return filtered
 
 # Generic Detail - Function gathers reverse and many-to-many related objects.
-def collect_related_objects(instance, ignore_relations=None):
+def collect_related_objects(instance, ignore_relations=None, user=None):
     """
     Introspects a model instance to find all related objects (Reverse FK, M2M).
     Returns a dictionary: { 'Verbose Name Plural': ['Item 1', 'Item 2'] }
     Used for Smart Delete functionality and Smart View.
+
+    A relation hidden from ``user`` (the signed-in user by default) counts, so it still
+    stops a delete, but its records are not named: its list is empty.
     """
+    from .authorization import hidden_fields
+    from ..middleware import get_current_user
+
+    user = user or get_current_user()
     related_data = {}
     ignored = set(ignore_relations or ())
     
@@ -140,6 +147,9 @@ def collect_related_objects(instance, ignore_relations=None):
         if getattr(field, 'related_model', None) in through_models:
             continue
 
+        source = getattr(field, 'field', None) if field.auto_created and not field.concrete else field
+        unnamed = getattr(source, 'model', None) is not None and source.name in hidden_fields(user, source.model)
+
         if field.auto_created and not field.concrete:
             # Reverse Relations (OneToMany, OneToOne)
             # e.g. department.affiliate_set
@@ -156,7 +166,7 @@ def collect_related_objects(instance, ignore_relations=None):
                         # Limit to reasonable amount
                         qs = related_msg.all()[:20] 
                         if qs:
-                            items = [str(obj) for obj in qs]
+                            items = [] if unnamed else [str(obj) for obj in qs]
                             name = str(field.related_model._meta.verbose_name_plural)
                             if name not in related_data:
                                 related_data[name] = items
@@ -164,7 +174,7 @@ def collect_related_objects(instance, ignore_relations=None):
                         # OneToOne
                         name = str(field.related_model._meta.verbose_name)
                         if name not in related_data:
-                            related_data[name] = [str(related_msg)]
+                            related_data[name] = [] if unnamed else [str(related_msg)]
             except Exception:
                 pass
                 
@@ -177,7 +187,7 @@ def collect_related_objects(instance, ignore_relations=None):
                 if manager:
                     qs = manager.all()[:20]
                     if qs:
-                        items = [str(obj) for obj in qs]
+                        items = [] if unnamed else [str(obj) for obj in qs]
                         name = str(field.related_model._meta.verbose_name_plural)
                         if name not in related_data:
                             related_data[name] = items
@@ -210,7 +220,11 @@ def _build_generic_detail_context(instance, request=None):
     # {% dlux_audit_trail %} tag (gated by the show_audit_fields setting +
     # view_audit_fields permission), so they stay out of the flat field loop.
     from ..system.constants import record_visibility_column_names
-    exclude_fields = ['password', *record_visibility_column_names(), *_original_picture_fields(instance)]
+    from .authorization import hidden_fields, is_log_model, visible_log_details
+    user = getattr(request, 'user', None)
+    exclude_fields = ['password', *record_visibility_column_names(), *_original_picture_fields(instance),
+                      *hidden_fields(user, type(instance))]
+    is_log = is_log_model(type(instance))
 
     if not is_scope_enabled():
         exclude_fields.append('scope')
@@ -225,6 +239,8 @@ def _build_generic_detail_context(instance, request=None):
 
         try:
             value = getattr(instance, field.name, None)
+            if is_log and field.name == 'details':
+                value = visible_log_details(user, instance.model_key, value)
             # Formatting
             if isinstance(field, ManyToManyField):
                 if value is not None:
@@ -422,10 +438,20 @@ def _build_generic_filter_class(model, *, keyword_only=False):
         except (InvalidOperation, ValueError):
             return None
 
+    # Generic Filters - Helper names the fields the reader may not search or sort by.
+    def _hidden(self):
+        from .authorization import hidden_fields
+        from ..middleware import get_current_user
+
+        return hidden_fields(getattr(self.request, 'user', None) or get_current_user(), model)
+
     # Generic Filters - Method patches generated filters with translated labels.
     def _init(self, *args, **kwargs):
         super(self.__class__, self).__init__(*args, **kwargs)
         s = get_strings()
+        if date_field and date_field in _hidden(self):
+            for name in ('year', 'date_gte', 'date_lte'):
+                self.filters.pop(name, None)
 
         if date_field and 'year' in self.filters:
             year_label = s.get('filter_year', 'السنة')
@@ -447,6 +473,9 @@ def _build_generic_filter_class(model, *, keyword_only=False):
         if not value:
             return queryset
 
+        hidden = _hidden(self)
+        text_fields, int_fields, num_fields = (
+            [name for name in names if name not in hidden] for names in (text_fields, int_fields, num_fields))
         q_obj = Q()
         for field_name in text_fields:
             q_obj |= Q(**{f"{field_name}__icontains": value})

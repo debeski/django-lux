@@ -393,7 +393,10 @@ def _searchable_models(user):
     return models
 
 
-def _text_field_names(model):
+def _text_field_names(model, user):
+    from .utils.authorization import hidden_fields
+
+    hidden = hidden_fields(user, model)
     names = []
     for field in model._meta.get_fields():
         if not isinstance(field, (dj_models.CharField, dj_models.TextField)):
@@ -401,7 +404,7 @@ def _text_field_names(model):
         if getattr(field, 'primary_key', False):
             continue
         lname = field.name.lower()
-        if any(hint in lname for hint in _EXCLUDE_FIELD_HINTS):
+        if field.name in hidden or any(hint in lname for hint in _EXCLUDE_FIELD_HINTS):
             continue
         names.append(field.name)
     return names
@@ -446,7 +449,7 @@ def search_data(user, query, lang_code=None, limit=DATA_TOTAL_LIMIT):
     for model in _searchable_models(user):
         if remaining <= 0:
             break
-        text_fields = _text_field_names(model)
+        text_fields = _text_field_names(model, user)
         condition = Q()
         for field_name in text_fields:
             condition |= Q(**{f'{field_name}__icontains': q})

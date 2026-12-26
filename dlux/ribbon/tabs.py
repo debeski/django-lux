@@ -24,6 +24,9 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 from typing import Any, List, Optional
 
+from ..access import hides_lookup
+from ..utils.authorization import hidden_fields
+
 #: A tab's query value identifies it. For a field source that is the field's own
 #: value, so `?kind=employee` keeps working; for a flag it is the field name.
 #: Keys must be unique across sources — `validate` says so rather than letting
@@ -333,6 +336,16 @@ def _source_permitted(source, request):
     return bool(user.has_perm(required))
 
 
+def _source_hidden(model, source, request):
+    """Do these tabs come from a field its model hides from this viewer (``dlux_field_permissions``)?
+
+    Which tabs hold a record tells the field's value as well as the value itself.
+    """
+    if model is None or not source.get('field'):
+        return False
+    return hides_lookup(hidden_fields(getattr(request, 'user', None), model), source['field'])
+
+
 def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=None,
                       overlay=None, locked=False, scope_queryset=None):
     """Turn a tab config into a `RibbonTabs`.
@@ -358,13 +371,15 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
     when = (when,) if isinstance(when, str) else tuple(when or ())
     strip_label = config.get('label') or ''
     items = []
+    withheld = False
 
     for source in (config.get('sources') or []):
         # A source may name the permission its viewer needs. Without this a strip
         # that shows some tabs only to some people had to be assembled in Python,
         # which is why a view like that overrode `get_ribbon_strips()` and stopped
         # merging configured strips entirely.
-        if not _source_permitted(source, request):
+        if not _source_permitted(source, request) or _source_hidden(model, source, request):
+            withheld = True
             continue
         kind = source.get('type', SOURCE_FIELD)
         if kind == SOURCE_ALL:
@@ -412,11 +427,12 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
     # than to an unfiltered page the strip never offers.
     fallback = str(config.get('default') or '')
     if fallback and not any(t.key == fallback for t in items):
-        # Hiding the default is an ordinary thing to do in Settings, so it falls
-        # back to the first tab still standing rather than raising on a list page.
+        # Hiding the default is an ordinary thing to do in Settings, and a reader may
+        # lack its permission, so it falls back to the first tab still standing
+        # rather than raising on a list page.
         # A default naming a tab the strip never had is still a developer error.
         declared = config.get('items') or config.get('sources')
-        if declared is not None and (overlay or scope_queryset is not None):
+        if declared is not None and (overlay or withheld or scope_queryset is not None):
             fallback = items[0].key if items else ''
         else:
             raise ValueError(

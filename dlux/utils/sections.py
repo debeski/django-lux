@@ -310,8 +310,12 @@ def _create_minimal_instance_from_post(model, data, request):
     inline add is used (e.g., just a `name` field).
     Only proceeds if all required concrete fields are present.
     """
+    from .authorization import hidden_fields
+
     field_map = {}
     missing_required = []
+    hidden = hidden_fields(getattr(request, 'user', None), model)
+    data = {name: data[name] for name in data if name not in hidden}
 
     # Identify truly required fields (skip auto-managed and optional ones)
     for field in model._meta.fields:

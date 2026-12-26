@@ -1,4 +1,4 @@
-"""Row-level access hooks a project can add without patching dlux.
+"""Row and field access hooks a project can add without patching dlux.
 
 Django permissions are model-level ("can view invoices"). Which *rows* a user
 may see is the project's business — ownership, territory, department — and dlux
@@ -25,7 +25,18 @@ runs *after* scope filtering, so it narrows an already-scoped set and can never
 widen one — a filter that returns something larger than it was given still
 cannot reveal a row from another scope, because that row was gone before it was
 called.
+
+A model names the fields that not everybody who may view a record may see:
+
+    class Product(models.Model):
+        dlux_field_permissions = {'cost': 'catalog.change_product'}
+
+Every general reader of records leaves such a field out for a user without the
+permission. ``dlux.utils.hidden_fields(user, model)`` is the one question they all ask; this
+module only reads what the models say.
 """
+
+from functools import lru_cache
 
 _MODAL_QUERYSET_FILTERS = []
 
@@ -78,6 +89,43 @@ def apply_modal_queryset_filters(queryset, user):
         if narrowed is not None:
             queryset = narrowed
     return queryset
+
+
+@lru_cache(maxsize=None)
+def field_permissions(model):
+    """``{field name: tokens}`` of ``model``: whoever has any one of the tokens may see the field.
+
+    Declarations add up along the class's parents, so a proxy or a child cannot lose
+    one by declaring its own. A translated field takes its language columns with it.
+    """
+    from django.conf import settings
+
+    declared = {}
+    for cls in reversed(model.__mro__):
+        for name, tokens in (vars(cls).get('dlux_field_permissions') or {}).items():
+            declared[name] = (tokens,) if isinstance(tokens, str) else tuple(tokens or ())
+    if declared:
+        names = {field.name for field in model._meta.get_fields()}
+        languages = [code.replace('-', '_') for code, _label in settings.LANGUAGES]
+        for base in getattr(model, 'translated_fields', None) or ():
+            if base in declared:
+                for name in {f'{base}_{code}' for code in languages} & names:
+                    declared.setdefault(name, declared[base])
+    return declared
+
+
+def hides_lookup(hidden, path):
+    """Does ``path``, a table accessor or a filter lookup, start at one of the ``hidden`` fields?"""
+    name = str(path or '').replace('.', '__').split('__')[0]
+    return name in hidden or name.removeprefix('t_') in hidden or name.removesuffix('_id') in hidden
+
+
+@lru_cache(maxsize=1)
+def declaring_models():
+    """The models of the project that name a field in ``dlux_field_permissions``."""
+    from django.apps import apps
+
+    return tuple(model for model in apps.get_models() if field_permissions(model))
 
 
 _PERMISSION_VISIBILITY_FILTERS = []

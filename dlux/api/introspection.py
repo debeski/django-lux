@@ -3,8 +3,9 @@
 Any authenticated user can call these with an arbitrary ``app_label`` /
 ``model_name``, so authorization is enforced here rather than by the URL: the
 model permission is checked (:func:`_can_view_model`), the queryset is narrowed
-to what the caller may see (``utils.users.visible_rows``), and sensitive fields are
-stripped from the serialized output (:func:`_is_sensitive_api_field`).
+to what the caller may see (``utils.users.visible_rows``), and sensitive fields and the
+ones the caller may not see (``access.hidden_fields``) are stripped from the serialized
+output (:func:`_serialize_instance`).
 
 Read those three together before changing any one of them.
 """
@@ -100,12 +101,16 @@ def _is_sensitive_api_field(field_name):
     )
     return lowered in {"id", "pk"} or any(marker in lowered for marker in sensitive_markers)
 
-def _serialize_instance(instance, depth=0):
-    """Serialize model instance to a dictionary for autofill."""
+def _serialize_instance(instance, user=None, depth=0):
+    """Serialize model instance to a dictionary for autofill, without the fields hidden from ``user``."""
+    from ..utils.authorization import hidden_fields, is_log_model, visible_log_details
+
     if depth > 1:
         return {}
     
     data = {}
+    hidden = hidden_fields(user, type(instance))
+    is_log = is_log_model(type(instance))
 
     for field in instance._meta.get_fields():
         if field.auto_created and not field.concrete:
@@ -118,10 +123,12 @@ def _serialize_instance(instance, depth=0):
             field_name = field.name
             
             # Skip sensitive or system fields
-            if _is_sensitive_api_field(field_name) or field.auto_created:
+            if _is_sensitive_api_field(field_name) or field.auto_created or field_name in hidden:
                 continue
                 
             value = getattr(instance, field_name)
+            if is_log and field_name == 'details':
+                value = visible_log_details(user, instance.model_key, value)
             
             # Handle different field types
             if value is None:
@@ -175,7 +182,7 @@ def get_last_entry(request, app_label, model_name):
     if not instance:
         return JsonResponse({'error': 'No record found'}, status=404)
         
-    return JsonResponse(_serialize_instance(instance))
+    return JsonResponse(_serialize_instance(instance, request.user))
 
 @login_required
 def get_model_details(request, app_label, model_name, pk):
@@ -200,10 +207,10 @@ def get_model_details(request, app_label, model_name, pk):
         # getattr(instance, reverse_one_to_one) will likely be None or Error.
         # So we might miss clearing profile fields.
         # Use a workaround: Iterate fields and set empty string if not found.
-        data = _serialize_instance(instance)
+        data = _serialize_instance(instance, request.user)
         # Manually ensure we return None/Empty for all fields?
         # _serialize_instance handles None -> "".
         return JsonResponse(data)
 
     instance = get_object_or_404(_visible_queryset(request.user, model), pk=pk)
-    return JsonResponse(_serialize_instance(instance))
+    return JsonResponse(_serialize_instance(instance, request.user))

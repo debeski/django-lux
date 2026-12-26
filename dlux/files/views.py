@@ -1,6 +1,5 @@
 """HTTP endpoints for document files: conversion, source/download, page editor and history."""
 
-import hashlib
 import json
 import os
 
@@ -11,8 +10,10 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_POST
 
+from ..utils.authorization import hidden_fields
 from .registry import get_document_file
 
 VIEW_ACTIONS = ('view', 'download', 'history')
@@ -44,7 +45,8 @@ def convert_to_pdf(request):
 def document_revision(document):
     """A string that changes whenever any stored value of the document changes."""
     values = {field.attname: str(getattr(document, field.attname)) for field in document._meta.concrete_fields}
-    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+    # Keyed, because the page shows it: nobody can try values of a field they may not see against it.
+    return salted_hmac('dlux.files.revision', json.dumps(values, sort_keys=True), algorithm='sha256').hexdigest()
 
 
 def _route_kwargs(document, field_name):
@@ -65,6 +67,8 @@ def document_file_urls(document, field_name='pdf_file'):
 
 
 def can_access(request, spec, document, action):
+    if spec.field_name in hidden_fields(request.user, type(document)):
+        return False
     decision = spec.can_access(request, document, action) if spec.can_access else None
     if decision is not None:
         return bool(decision)
@@ -83,7 +87,7 @@ def document_file_context(request, document, field_name='pdf_file'):
     features = get_pdf_features()
     if not can_access(request, spec, document, 'history'):
         features = {**features, 'history_enabled': False}
-    has_file = bool(file_field and file_field.name)
+    has_file = bool(file_field and file_field.name) and field_name not in hidden_fields(request.user, type(document))
     return {
         **urls,
         'source_url': urls['source_url'] if has_file else '',

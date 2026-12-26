@@ -24,7 +24,7 @@ from django.db.models.fields.related import ManyToManyField
 from django.forms import modelform_factory
 from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
-from django.core.exceptions import FieldDoesNotExist
+from django.core.exceptions import NON_FIELD_ERRORS, FieldDoesNotExist, ValidationError
 from django.utils.module_loading import import_string
 from ..system.constants import (
     DEFAULT_HOME_URL,
@@ -78,6 +78,28 @@ def _remove_crispy_layout_field(layout_object, field_name):
 
     layout_object.fields = retained
     return bool(retained)
+
+
+def leave_out_fields(form, names):
+    """Take fields out of a form that is already built: its layout and its footer go along.
+
+    A field that is not in the form keeps its stored value on save.
+    """
+    names = set(names) & set(form.fields)
+    if not names:
+        return form
+    layout = getattr(getattr(form, 'helper', None), 'layout', None)
+    if layout is not None:
+        form.helper = copy(form.helper)
+        form.helper.layout = deepcopy(layout)
+    for name in names:
+        del form.fields[name]
+        if layout is not None:
+            _remove_crispy_layout_field(form.helper.layout, name)
+    if getattr(form, 'dlux_footer_bound_fields', None):
+        form.dlux_footer_bound_fields = [
+            field for field in form.dlux_footer_bound_fields if getattr(field, 'name', '') not in names]
+    return form
 
 
 # Model Discovery - Helper casefolds names for fuzzy model lookup.
@@ -413,14 +435,41 @@ def resolve_form_class_for_model(model):
                 if isinstance(field.widget, forms.Textarea):
                     if field.widget.attrs.get('rows') in (None, 10, '10'):
                         field.widget.attrs['rows'] = 2
-            if has_scope_field and 'scope' in self.fields and not is_scope_enabled():
-                del self.fields['scope']
-                helper = getattr(self, 'helper', None)
-                layout = getattr(helper, 'layout', None)
-                if layout is not None:
-                    self.helper = copy(helper)
-                    self.helper.layout = deepcopy(layout)
-                    _remove_crispy_layout_field(self.helper.layout, 'scope')
+            from .authorization import hidden_fields
+            from ..middleware import get_current_user
+
+            # Nobody signed in means a script or a task, which may set every field.
+            user = get_current_user()
+            self._dlux_hidden = hidden_fields(user, model) if user is not None else frozenset()
+            scope = {'scope'} if has_scope_field and not is_scope_enabled() else set()
+            leave_out_fields(self, self._dlux_hidden | scope)
+
+        # Django skips a uniqueness rule that names a field the form lacks, and the
+        # database would then refuse the save with an error page.
+        def validate_unique(self):
+            self._check_with_hidden(super().validate_unique)
+
+        def validate_constraints(self):
+            self._check_with_hidden(super().validate_constraints)
+
+        def _check_with_hidden(self, check):
+            self._dlux_checked_too = self._dlux_hidden
+            try:
+                check()
+            finally:
+                self._dlux_checked_too = frozenset()
+
+        def _get_validation_exclusions(self):
+            return super()._get_validation_exclusions() - getattr(self, '_dlux_checked_too', frozenset())
+
+        def _update_errors(self, errors):
+            if self._dlux_hidden and hasattr(errors, 'error_dict'):
+                mine = {name: found for name, found in errors.error_dict.items() if name not in self._dlux_hidden}
+                hidden = [error for name, found in errors.error_dict.items() if name in self._dlux_hidden for error in found]
+                if hidden:
+                    mine.setdefault(NON_FIELD_ERRORS, []).extend(hidden)
+                    errors = ValidationError(mine)
+            super()._update_errors(errors)
     form_class = DluxDynamicModelForm
 
     return form_class
