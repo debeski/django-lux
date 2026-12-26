@@ -32,6 +32,7 @@ has no navigation, no menu button and no script.
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap.min.css' %}">
     {% endif %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap-icons.css' %}">
+    {% if dlux_public.theme.components_path %}<link rel="stylesheet" href="{% dlux_static dlux_public.theme.components_path %}">{% endif %}
     {% if dlux_public.theme %}<link rel="stylesheet" href="{% dlux_static dlux_public.theme.css_path %}">{% endif %}
     {% if dlux_public.font %}<link rel="stylesheet" href="{% url 'font_stylesheet' dlux_public.font %}">{% endif %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/footer.css' %}">

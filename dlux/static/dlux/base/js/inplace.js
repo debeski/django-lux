@@ -165,7 +165,7 @@
 
     function stylesheets(doc) {
         return Array.from(doc.querySelectorAll('link[rel="stylesheet"][href]'))
-            .filter((link) => !link.hasAttribute('data-dlux-theme-css'));
+            .filter((link) => !link.matches('[data-dlux-theme-css], [data-dlux-theme-components]'));
     }
 
     function fileOf(element, name) {

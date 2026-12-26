@@ -5,6 +5,9 @@ from pathlib import Path
 from django.conf import settings
 
 
+# The component rules the seven large themes share; linked ahead of such a theme.
+THEME_COMPONENTS_CSS = 'dlux/themes/css/components.css'
+
 _THEME_REGISTRY = (
     {
         'slug': 'light',
@@ -47,6 +50,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_mono',
         'preview_style': 'background: linear-gradient(135deg, #f8fafc 0%, #64748b 52%, #0f172a 100%);',
         'css_path': 'dlux/themes/css/mono.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'dark',
@@ -54,6 +58,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_dark',
         'preview_style': 'background: #0f172a;',
         'css_path': 'dlux/themes/css/dark.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'gothic',
@@ -61,6 +66,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_gothic',
         'preview_style': 'background: linear-gradient(135deg, #00b4d8 0%, #9d4edd 55%, #0a0510 100%);',
         'css_path': 'dlux/themes/css/gothic.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'retro',
@@ -68,6 +74,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_retro',
         'preview_style': 'background: linear-gradient(135deg, #d4a574 0%, #b87333 55%, #0d0b0a 100%);',
         'css_path': 'dlux/themes/css/retro.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'neon',
@@ -75,6 +82,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_neon',
         'preview_style': 'background: linear-gradient(135deg, #00ffff 0%, #ff00ff 50%, #0a0a0f 100%);',
         'css_path': 'dlux/themes/css/neon.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'prism',
@@ -82,6 +90,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_prism',
         'preview_style': 'background: linear-gradient(145deg, #eef2f7 0%, #9aa8bc 24%, #3a4150 52%, #181b22 100%);',
         'css_path': 'dlux/themes/css/prism.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
     {
         'slug': 'aether',
@@ -89,6 +98,7 @@ _THEME_REGISTRY = (
         'label_key': 'theme_aether',
         'preview_style': 'background: linear-gradient(135deg, #0d1116 0%, #19212b 34%, #a8ffe4 56%, #83c9ff 72%, #c8a4ff 100%);',
         'css_path': 'dlux/themes/css/aether.css',
+        'components_path': THEME_COMPONENTS_CSS,
     },
 )
 

@@ -35,21 +35,15 @@
     --bg-gradient: linear-gradient(135deg, var(--cyber-black) 0%, var(--cyber-dark) 50%, #1a0a2e 100%);
 
     /* Text */
-    --dlux-ink-dim: #9fb0cb;
-    --dlux-ink-hover: #eaffff;
     --dlux-ink-muted: #9bb8d1;
+    --dlux-ink-hover: #eaffff;
     --dlux-ink-tool: rgba(var(--primal-rgb), 0.7);
     --dlux-ink-quiet: #a0a0c0;
-    --dlux-ink-warning: var(--neon-yellow);
-    --dlux-ink-item: var(--primal);
-    --dlux-ink-placeholder: #e0e0ff;
-    --dlux-ink-field-focus: #e0e0ff;
-    --dlux-ink-title-hover: #fff;
-    --dlux-ink-icon: var(--primal);
+    --dlux-ink-accent: var(--primal);
+    --dlux-alert-warning-ink: var(--neon-yellow);
     --dlux-ink-success: var(--neon-lime);
-    --dlux-ink-title: var(--primal);
     --dlux-module-card-module-name-ink: #f5fbff;
-    --dlux-chart-container-sys-h5-ink: #f5fbff;
+    --dlux-module-card-module-desc-ink: #9fb0cb;
     --dlux-text-dark-ink: #fff;
     --dlux-titlebar-btn-light-hover-ink: var(--primal_dark);
     --dlux-ink-label: var(--primal);
@@ -57,151 +51,147 @@
     --dlux-file-meta-ink: #9090b0;
     --dlux-menu-item-ink: var(--htitle);
     --dlux-menu-danger-hover-ink: #ffd4ff;
-    --dlux-menu-danger-focus-ink: #ffd4ff;
     --dlux-accordion-button-ink: var(--title);
     --dlux-nav-link-ink: #9090b0;
-    --dlux-alert-warning-ink: var(--neon-yellow);
     --dlux-tool-btn-hover-ink: var(--body);
     --dlux-driver-popover-prev-btn-hover-ink: var(--primal);
     --dlux-driver-popover-progress-text-ink: #8fb4cb;
     --dlux-driver-popover-description-ink: #c7d4ea;
     --dlux-driver-popover-prev-btn-ink: #c7d4ea;
-    --dlux-reorder-toggle-active-ink: rgba(0, 255, 255, 0.7);
-    --dlux-theme-popup-small-ink: #e0e0ff;
     --dlux-titlebar-btn-hover-ink: var(--primal_dark);
-    --dlux-input-placeholder-ink: #606080;
-    --dlux-tbody-tr-table-danger-td-ink: var(--primal_dark);
+    --dlux-a-hover-ink: var(--primal_dark);
+    --dlux-decreeTabs-nav-link-active-ink: var(--primal);
 
     /* Lines */
     --dlux-line-soft: rgba(var(--primal-rgb), 0.12);
     --dlux-line-faint: rgba(var(--primal-rgb), 0.22);
     --dlux-line: rgba(var(--primal-rgb), 0.2);
-    --dlux-line-accent: rgba(var(--primal-rgb), 0.35);
+    --dlux-alert-info-line: rgba(var(--primal-rgb), 0.35);
     --dlux-line-solid: var(--cyber-border);
-    --dlux-line-drop: var(--primal);
-    --dlux-line-control: rgba(0, 255, 255, 0.3);
     --dlux-alert-success-line: rgba(57, 255, 20, 0.35);
+    --dlux-line-accent: rgba(var(--primal-rgb), 0.35);
     --dlux-titlebar-border-bottom: 1px solid rgba(var(--primal-rgb), 0.3);
     --dlux-filter-form-control-hover-line: rgba(var(--primal-rgb), 0.4);
-    --dlux-filter-textarea-hover-line: rgba(var(--primal-rgb), 0.4);
     --dlux-filter-clear-btn-warning-line: rgba(255, 255, 0, 0.3);
+    --dlux-line-drop: var(--primal);
+    --dlux-dropdown-menu-line: rgba(var(--primal-rgb), 0.3);
     --dlux-btn-primary-hover-line: var(--primal_dark);
-    --dlux-btn-outline-dark-line: rgba(var(--primal-rgb), 0.4);
     --dlux-alert-warning-line: rgba(255, 255, 0, 0.35);
     --dlux-alert-danger-line: rgba(255, 0, 255, 0.35);
+    --dlux-badge-bg-primary-line: var(--primal);
+    --dlux-tooltip-inner-line: rgba(var(--primal-rgb), 0.3);
+    --dlux-user-trigger-hover-line: rgba(var(--primal-rgb), 0.34);
     --dlux-user-dropdown-card-line: rgba(var(--primal-rgb), 0.24);
+    --dlux-tool-btn-hover-line: rgba(var(--primal-rgb), 0.36);
+    --dlux-theme-popup-line: rgba(var(--primal-rgb), 0.3);
     --dlux-current-theme-indicator-line: rgba(var(--primal-rgb), 0.5);
     --dlux-titlebar-btn-hover-line: rgba(255, 0, 255, 0.4);
-    --dlux-filter-toggle-true-line: rgba(var(--primal-rgb), 0.4);
+    --dlux-filter-chip-hover-line: var(--primal);
     --dlux-permissions-card-header-border-bottom: 1px solid rgba(var(--primal-rgb), 0.25);
-    --dlux-datepicker-controls-btn-hover-line: rgba(0, 255, 255, 0.25);
-    --dlux-accordion-item-line: rgba(var(--primal-rgb), 0.15);
-    --dlux-toast-line: rgba(var(--primal-rgb), 0.25);
-    --dlux-line-rule: rgba(var(--primal-rgb), 0.2);
 
     /* Surfaces and fills */
     --dlux-btn-primary-end: #00cccc;
     --dlux-panel-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.98));
-    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
-    --dlux-strip-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.95), rgba(12, 12, 20, 0.92));
-    --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.15);
+    --dlux-pagination-page-item-active-page-link-bg: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-hover-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-strip-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05), rgba(255, 0, 255, 0.04));
     --dlux-tool-hover-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.14), transparent 70%), rgba(var(--primal-rgb), 0.08);
-    --dlux-danger-hover-bg: rgba(255, 0, 255, 0.18);
-    --dlux-tile-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%);
-    --dlux-filter-clear-bg: radial-gradient(circle at top, rgba(255, 255, 0, 0.12), transparent 56%), linear-gradient(180deg, rgba(40, 40, 10, 0.98), rgba(25, 25, 5, 0.96));
-    --dlux-fill-badge: linear-gradient(135deg, var(--primal) 0%, #00d7d7 100%);
-    --dlux-danger-bg: rgba(255, 0, 255, 0.15);
-    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #1a0a2e 100%);
+    --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.15);
+    --dlux-alert-danger-bg: rgba(255, 0, 255, 0.12);
+    --dlux-well-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96), rgba(10, 10, 15, 0.96));
     --dlux-alert-success-bg: rgba(57, 255, 20, 0.12);
+    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #1a0a2e 100%);
+    --dlux-chart-container-sys-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%);
+    --dlux-tile-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96) 0%, rgba(9, 11, 24, 0.98) 100%);
     --dlux-logo-plate-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.18), rgba(255, 0, 255, 0.08)), rgba(224, 224, 255, 0.88);
     --dlux-titlebar-contrast-titlebar-logo-filter: brightness(1.16) contrast(1.2) drop-shadow(0 0 0.48rem rgba(var(--primal-rgb), 0.52));
-    --dlux-lang-hover-bg: rgba(20, 24, 40, 0.96);
     --dlux-theme-preview-outline: 2px solid rgba(var(--primal-rgb), 0.3);
     --dlux-input-group-text-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.1) 0%, rgba(var(--primal-rgb), 0.05) 100%);
+    --dlux-filter-form-control-focus-bg: linear-gradient(180deg, rgba(20, 20, 35, 0.98), rgba(12, 12, 20, 0.96));
+    --dlux-filter-clear-btn-warning-bg: radial-gradient(circle at top, rgba(255, 255, 0, 0.12), transparent 56%), linear-gradient(180deg, rgba(40, 40, 10, 0.98), rgba(25, 25, 5, 0.96));
     --dlux-file-tag-bg: rgba(var(--primal-rgb), 0.15);
     --dlux-file-tool-bg: rgba(var(--primal-rgb), 0.1);
     --dlux-file-tool-scan-bg: rgba(255, 255, 0, 0.15);
     --dlux-file-icon-bg: rgba(var(--primal-rgb), 0.15);
     --dlux-tbody-tr-hover-td-bg: rgba(var(--primal-rgb), 0.08);
-    --dlux-modern-tabs-nav-link-active-bg: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-menu-item-focus-bg: rgba(var(--primal-rgb), 0.08);
+    --dlux-menu-danger-hover-bg: rgba(255, 0, 255, 0.18);
+    --dlux-menu-danger-focus-bg: rgba(255, 0, 255, 0.18);
+    --dlux-btn-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-btn-primary-active-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
     --dlux-alert-warning-bg: rgba(255, 255, 0, 0.1);
     --dlux-alert-info-bg: rgba(var(--primal-rgb), 0.12);
-    --dlux-pagination-page-item-active-page-link-bg: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-badge-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-text-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00d7d7 100%);
+    --dlux-badge-text-bg-primary-bg: linear-gradient(135deg, var(--primal) 0%, #00d7d7 100%);
     --dlux-btn-close-filter: invert(0.8) sepia(1) hue-rotate(170deg) saturate(5);
     --dlux-list-group-item-active-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.15) 0%, rgba(255, 0, 255, 0.1) 100%);
-    --dlux-accordion-button-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.1) 0%, transparent 100%);
     --dlux-user-trigger-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.1), rgba(255, 0, 255, 0.08));
     --dlux-user-trigger-hover-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.16), rgba(255, 0, 255, 0.12));
-    --dlux-dropdown-toolbar-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05), rgba(255, 0, 255, 0.04));
     --dlux-completeness-container-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.07), rgba(255, 0, 255, 0.05));
-    --dlux-tool-btn-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.96), rgba(10, 10, 15, 0.96));
+    --dlux-glass-note-bg: linear-gradient(180deg, rgba(18, 18, 31, 0.95), rgba(12, 12, 20, 0.92));
     --dlux-tool-btn-hover-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.18), rgba(255, 0, 255, 0.14));
     --dlux-driver-popover-next-btn-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.9), rgba(255, 0, 255, 0.78));
     --dlux-titlebar-btn-bg: rgba(var(--primal-rgb), 0.08);
     --dlux-titlebar-btn-hover-bg: rgba(255, 0, 255, 0.15);
-    --dlux-js-plotly-plot-xgrid-stroke: rgba(var(--primal-rgb), 0.15);
-    --dlux-modern-tabs-nav-link-bg: rgba(var(--primal-rgb), 0.03);
+    --dlux-any-focus-visible-outline: 2px solid var(--primal);
+    --dlux-filter-submit-bg: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96));
     --dlux-model-header-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.1) 0%, transparent 100%);
-    --dlux-permission-item-hover-bg: rgba(var(--primal-rgb), 0.08);
-    --dlux-tbody-tr-table-danger-td-bg: rgba(255, 0, 255, 0.15);
-    --dlux-accordion-item-bg: var(--table-row);
-    --dlux-modal-foot-bg: var(--hbody);
-    --dlux-card-before-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
+    --dlux-driver-popover-next-btn-hover-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(255, 0, 255, 0.9));
+    --dlux-btn-primary-any-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
+    --dlux-badge-bg-success-bg: linear-gradient(135deg, var(--neon-lime) 0%, #2de010 100%);
+    --dlux-badge-bg-warning-bg: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%);
 
     /* Shadows and glows */
-    --dlux-raised-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 20px rgba(var(--primal-rgb), 0.14);
-    --dlux-chip-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1);
-    --dlux-glow-soft: 0 0 12px rgba(var(--primal-rgb), 0.15);
-    --dlux-fill-shadow: 0 0 20px rgba(var(--primal-rgb), 0.4);
-    --dlux-tile-hover-shadow: 0 0 30px rgba(var(--primal-rgb), 0.14), 0 0 10px rgba(255, 0, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    --dlux-tool-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 0 10px rgba(var(--primal-rgb), 0.08);
+    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
+    --dlux-tool-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 0 10px rgba(var(--primal-rgb), 0.06);
     --dlux-float-shadow: 0 20px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--primal-rgb), 0.12);
     --dlux-lift-shadow: 0 0 24px rgba(var(--primal-rgb), 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.03);
-    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
-    --dlux-text-glow: 0 0 15px rgba(var(--primal-rgb), 0.3);
-    --dlux-glow-hover: 0 0 14px rgba(var(--primal-rgb), 0.16);
-    --dlux-text-glow-soft: 0 0 10px rgba(var(--primal-rgb), 0.12);
-    --dlux-hover-mark: inset 3px 0 0 rgba(var(--primal-rgb), 0.92), inset 0 0 0 1px rgba(var(--primal-rgb), 0.18);
-    --dlux-logo-halo: drop-shadow(0 0 0.5rem rgba(var(--primal-rgb), 0.68)) drop-shadow(0 0 0.9rem rgba(255, 0, 255, 0.32));
-    --dlux-active-mark: inset 0 2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
-    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 40px rgba(var(--primal-rgb), 0.1);
-    --dlux-btn-primary-hover-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
     --dlux-picker-ring: 0 0 0 2px var(--body), 0 0 0 4px var(--primal), 0 0 20px rgba(var(--primal-rgb), 0.5);
-    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(var(--primal-rgb), 0.12);
+    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 40px rgba(var(--primal-rgb), 0.1);
     --dlux-card-hover-shadow: 0 0 30px rgba(var(--primal-rgb), 0.12);
-    --dlux-module-card-module-action-glow: 0 0 8px rgba(var(--primal-rgb), 0.18);
     --dlux-titlebar-shadow: 0 2px 20px rgba(var(--primal-rgb), 0.15);
     --dlux-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.5);
     --dlux-titlebar-btn-light-hover-shadow: 0 0 15px rgba(255, 0, 255, 0.3);
-    --dlux-lang-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.24);
+    --dlux-logo-plate-shadow: 0 0 16px rgba(var(--primal-rgb), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    --dlux-titlebar-halo-titlebar-logo-filter: drop-shadow(0 0 0.5rem rgba(var(--primal-rgb), 0.68)) drop-shadow(0 0 0.9rem rgba(255, 0, 255, 0.32));
     --dlux-theme-preview-active-shadow: 0 0 20px rgba(var(--primal-rgb), 0.5);
-    --dlux-filter-form-control-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.03), 0 0 10px rgba(var(--primal-rgb), 0.05);
     --dlux-file-card-shadow: 0 0 15px rgba(var(--primal-rgb), 0.08);
     --dlux-file-field-dragover-file-card-shadow: 0 0 25px rgba(var(--primal-rgb), 0.2);
+    --dlux-file-icon-shadow: 0 0 15px rgba(var(--primal-rgb), 0.15);
     --dlux-heading-glow: 0 0 10px rgba(var(--primal-rgb), 0.3);
     --dlux-dropdown-menu-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1);
     --dlux-menu-hover-glow: 0 0 8px rgba(var(--primal-rgb), 0.38);
+    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(var(--primal-rgb), 0.12);
     --dlux-menu-danger-shadow: inset 3px 0 0 rgba(255, 0, 255, 0.88), inset 0 0 0 1px rgba(255, 0, 255, 0.2);
+    --dlux-btn-primary-hover-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+    --dlux-btn-dark-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1);
+    --dlux-h1-glow: 0 0 20px rgba(var(--primal-rgb), 0.3);
     --dlux-label-glow: 0 0 5px rgba(var(--primal-rgb), 0.3);
     --dlux-icon-glow: 0 0 5px rgba(var(--primal-rgb), 0.3);
+    --dlux-nav-link-active-shadow: inset 0 2px 0 var(--primal), 0 0 15px rgba(var(--primal-rgb), 0.15);
     --dlux-modern-tabs-nav-link-active-shadow: 0 10px 30px rgba(var(--primal-rgb), 0.3), 0 0 0 1px rgba(var(--primal-rgb), 0.3);
     --dlux-alert-success-shadow: 0 0 20px rgba(57, 255, 20, 0.15);
+    --dlux-progress-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+    --dlux-progress-bar-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-list-group-item-active-shadow: inset 3px 0 0 var(--primal), 0 0 20px rgba(var(--primal-rgb), 0.15);
+    --dlux-stats-card-shadow: 0 0 16px rgba(var(--primal-rgb), 0.06);
+    --dlux-timeline-content-shadow: 0 0 14px rgba(var(--primal-rgb), 0.05);
+    --dlux-stats-value-glow: 0 0 12px rgba(var(--primal-rgb), 0.28);
+    --dlux-activityLogDetailModal-modal-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.16);
     --dlux-driver-popover-title-glow: 0 0 10px rgba(var(--primal-rgb), 0.22);
     --dlux-driver-popover-next-btn-shadow: 0 0 18px rgba(var(--primal-rgb), 0.2);
     --dlux-theme-popup-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1);
     --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.2), 0 0 15px rgba(var(--primal-rgb), 0.3);
+    --dlux-titlebar-btn-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1);
+    --dlux-titlebar-sidebar-toggle-hover-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16);
     --dlux-a-glow: 0 0 5px rgba(var(--primal-rgb), 0.2);
-    --dlux-filter-toggle-true-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.1), 0 0 15px rgba(var(--primal-rgb), 0.2);
+    --dlux-any-focus-visible-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3);
     --dlux-filter-chip-shadow: 0 0 10px rgba(var(--primal-rgb), 0.08);
     --dlux-filter-chip-hover-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2);
     --dlux-titlebar-btn-hover-shadow: 0 0 25px rgba(255, 0, 255, 0.3);
-    --dlux-decreeTabs-nav-link-active-shadow: inset 0 -2px 0 var(--primal);
     --dlux-glass-container-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 30px rgba(var(--primal-rgb), 0.08);
-    --dlux-menu-danger-hover-glow: 0 0 8px rgba(255, 0, 255, 0.34);
-    --dlux-active-glow: 0 0 10px rgba(var(--primal-rgb), 0.5);
-    --dlux-info-value-glow: 0 0 15px rgba(var(--primal-rgb), 0.3);
-    --dlux-code-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
-    --dlux-avatar-preview-shadow: 0 0 20px rgba(var(--primal-rgb), 0.12);
+    --dlux-raised-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 20px rgba(var(--primal-rgb), 0.14);
 
     /* Form fields */
     --dlux-form-surface: linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(10, 10, 15, 0.96));
@@ -209,16 +199,10 @@
     --dlux-form-border-strong: rgba(var(--primal-rgb), 0.5);
     --dlux-form-focus-ring: rgba(var(--primal-rgb), 0.25);
     --dlux-form-muted: #a0a0c0;
-    --dlux-form-control-file-file-selector-button-bg: rgba(0, 255, 255, 0.15);
     --dlux-form-check-input-bg: rgba(30, 30, 50, 0.8);
-    --dlux-form-check-input-line: rgba(var(--primal-rgb), 0.4);
     --dlux-form-check-input-checked-bg: rgba(0, 200, 200, 0.85);
     --dlux-form-check-input-checked-line: rgba(var(--primal-rgb), 0.6);
     --dlux-form-check-input-checked-shadow: 0 0 8px rgba(var(--primal-rgb), 0.35);
-    --dlux-form-control-hover-line: rgba(var(--primal-rgb), 0.4);
-    --dlux-form-textarea-hover-line: rgba(var(--primal-rgb), 0.4);
-    --dlux-form-control-hover-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1);
-    --dlux-form-floating-form-control-focus-label-ink: var(--primal);
 
     /* Tables */
     --dlux-table-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 64%), linear-gradient(180deg, rgba(18, 18, 31, 0.98), rgba(5, 5, 8, 0.99));
@@ -255,25 +239,21 @@
     --dlux-page-right-bg: linear-gradient(135deg, var(--hbody) 0%, #1a0a2e 100%);
     --dlux-page-input-bg: rgba(10, 10, 15, 0.6);
     --dlux-page-input-focus-shadow: 0 0 0 3px rgba(var(--primal-rgb), 0.2), 0 0 20px rgba(var(--primal-rgb), 0.2);
-    --dlux-page-link-hover-line: rgba(var(--primal-rgb), 0.4);
-    --dlux-page-link-hover-glow: 0 0 10px rgba(var(--primal-rgb), 0.3);
 
     /* Sidebar */
     --dlux-sidebar-edge-color: rgba(var(--primal-rgb), 0.2);
     --dlux-sidebar-folder-bg: rgba(10, 14, 32, 0.3);
     --dlux-sidebar-folder-active-bg: rgba(var(--primal-rgb), 0.09);
     --dlux-sidebar-shadow: -5px 0 30px rgba(var(--primal-rgb), 0.1);
+    --dlux-sidebar-list-group-item-active-glow: 0 0 10px rgba(var(--primal-rgb), 0.5);
     --dlux-sidebar-toolbar-bg: linear-gradient(180deg, rgba(var(--primal-rgb), 0.02), rgba(var(--primal-rgb), 0)), linear-gradient(to top, rgba(var(--primal-rgb), 0.12), rgba(10, 10, 15, 0.94));
+    --dlux-sidebar-toolbar-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.06), 0 -10px 20px rgba(0, 0, 0, 0.3);
     --dlux-sidebar-toolbar-before-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.04);
     --dlux-sidebar-toolbar-link-bg: rgba(var(--primal-rgb), 0.04);
     --dlux-sidebar-density-indicator-bg: rgba(var(--primal-rgb), 0.04);
     --dlux-sidebar-density-popup-line: rgba(var(--primal-rgb), 0.3);
     --dlux-sidebar-density-popup-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--primal-rgb), 0.08);
     --dlux-sidebar-density-chip-ink: rgba(var(--primal-rgb), 0.5);
-    --dlux-sidebar-density-chip-active-line: rgba(var(--primal-rgb), 0.4);
-    --dlux-sidebar-list-group-item-ink: #a0a0c0;
-    --dlux-sidebar-accordion-button-collapsed-ink: #a0a0c0;
-    --dlux-sidebar-toolbar-link-hover-shadow: 0 0 16px rgba(var(--primal-rgb), 0.15);
 
     /* Setup builder */
     --dlux-setup-shell-bg: linear-gradient(180deg, rgba(15, 15, 26, 0.98), rgba(10, 10, 15, 0.98));
@@ -302,16 +282,21 @@
 }
 
 /* --- Page and text --- */
-:root.theme-neon ::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, var(--primal_dark), var(--primal)) !important;
+:root.theme-neon .col-form-label {
+    color: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon :is(.info-label, .info-label-sm, .filter-label, .stat-title) {
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon :is(.info-value, .info-value-lg, .section-header) {
+    text-shadow: 0 0 15px rgba(var(--primal-rgb), 0.3) !important;
 }
 
 :root.theme-neon .text-light {
     color: var(--table-row) !important;
-}
-
-:root.theme-neon .progress {
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5) !important;
 }
 
 :root.theme-neon .progress-bar.bg-success {
@@ -331,6 +316,7 @@
 
 :root.theme-neon .spinner-border {
     border-color: var(--primal) !important;
+    border-right-color: transparent !important;
 }
 
 :root.theme-neon .spinner-grow {
@@ -340,13 +326,16 @@
 
 :root.theme-neon code {
     border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
-    color: var(--primal) !important;
     background-color: var(--hbody) !important;
+    color: var(--primal) !important;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5) !important;
 }
 
 :root.theme-neon pre {
-    border-width: 1px !important;
-    border-style: solid !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    background-color: var(--hbody) !important;
+    color: var(--primal) !important;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5) !important;
     border-left: 3px solid var(--primal) !important;
 }
 
@@ -364,13 +353,19 @@
 }
 
 :root.theme-neon a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(:where(.dlux-ribbon-segment, .dlux-login-round, .dlux-public-nav__links a)):hover {
-    color: var(--primal_dark) !important;
     text-shadow: 0 0 10px rgba(255, 0, 255, 0.4) !important;
 }
 
+:root.theme-neon hr {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+    border-top-width: 1px !important;
+}
+
 :root.theme-neon blockquote {
-    background: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05) 0%, transparent 100%) !important;
     border-left: 3px solid var(--primal) !important;
+    background: linear-gradient(90deg, rgba(var(--primal-rgb), 0.05) 0%, transparent 100%) !important;
+    color: var(--title) !important;
 }
 
 :root.theme-neon .stats-card:hover {
@@ -383,8 +378,16 @@
     background: radial-gradient(ellipse at 20% 80%, rgba(255, 0, 255, 0.08) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(var(--primal-rgb), 0.08) 0%, transparent 50%), radial-gradient(ellipse at 50% 50%, rgba(191, 0, 255, 0.03) 0%, transparent 70%), var(--body) !important;
 }
 
+:root.theme-neon .option-section:not(.dlux-options-panel):not([class*="text-bg-"]):not([class*="bg-"]) {
+    background-color: var(--table-row) !important;
+    color: var(--title) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.05) !important;
+}
+
 :root.theme-neon .list-group-item {
     border-color: rgba(var(--primal-rgb), 0.1) !important;
+    background-color: var(--table-row) !important;
+    color: var(--title) !important;
 }
 
 :root.theme-neon .list-group-item:hover {
@@ -393,45 +396,58 @@
 }
 
 :root.theme-neon .list-group-item.active {
-    box-shadow: inset 3px 0 0 var(--primal), 0 0 20px rgba(var(--primal-rgb), 0.15) !important;
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
 }
 
 :root.theme-neon .modal-footer {
+    background-color: var(--hbody) !important;
     border-top: 1px solid rgba(var(--primal-rgb), 0.15) !important;
 }
 
-:root.theme-neon .card::before {
-    position: absolute;
-    opacity: 0;
+:root.theme-neon .modal-body {
+    background-color: var(--table-row) !important;
+}
+
+:root.theme-neon .card::before,
+:root.theme-neon .option-section:not(.dlux-options-panel)::before {
     content: "";
+    position: absolute;
     top: -1px;
     left: -1px;
     right: -1px;
     bottom: -1px;
+    background: linear-gradient(135deg, rgba(var(--primal-rgb), 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
     border-radius: inherit;
     z-index: 0;
+    opacity: 0;
     transition: opacity 0.3s ease;
     pointer-events: none;
 }
 
-:root.theme-neon .card {
+:root.theme-neon .card:hover::before,
+:root.theme-neon .option-section:not(.dlux-options-panel):hover::before {
+    opacity: 1;
+}
+
+:root.theme-neon .card,
+:root.theme-neon .option-section:not(.dlux-options-panel) {
+    position: relative;
     isolation: isolate;
 }
 
-:root.theme-neon .card > * {
+:root.theme-neon .card > *,
+:root.theme-neon .option-section:not(.dlux-options-panel) > * {
     position: relative;
     z-index: 1;
 }
 
-:root.theme-neon *:focus-visible {
-    outline: 2px solid var(--primal) !important;
-}
-
 :root.theme-neon select[multiple] option:checked {
     background: linear-gradient(90deg, rgba(var(--primal-rgb), 0.2) 0%, rgba(255, 0, 255, 0.1) 100%) !important;
+    color: var(--primal) !important;
 }
 
 :root.theme-neon .popover {
+    border: 1px solid rgba(var(--primal-rgb), 0.25) !important;
     background-color: var(--table-row) !important;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1) !important;
 }
@@ -439,6 +455,15 @@
 :root.theme-neon .popover-header {
     background: linear-gradient(90deg, var(--hbody) 0%, var(--table-row) 100%) !important;
     border-bottom: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+    color: var(--primal) !important;
+}
+
+:root.theme-neon .popover-body {
+    color: var(--title) !important;
+}
+
+:root.theme-neon .popover .popover-arrow::before {
+    border-color: transparent !important;
 }
 
 :root.theme-neon .popover .popover-arrow::after {
@@ -451,13 +476,12 @@
 
 /* --- Buttons --- */
 :root.theme-neon .btn-primary,
-:root.theme-neon .btn-primary *,
 :root.theme-neon .btn-primary:is(:hover, :active) {
     font-weight: 600 !important;
 }
 
 :root.theme-neon .btn {
-    border: 1px solid rgba(var(--primal-rgb), 0.25) !important;
+    border-color: rgba(var(--primal-rgb), 0.25) !important;
     transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease !important;
 }
 
@@ -470,10 +494,6 @@
     font-weight: 500 !important;
 }
 
-:root.theme-neon .btn-dark {
-    border-color: rgba(var(--primal-rgb), 0.3) !important;
-}
-
 :root.theme-neon .btn-dark:hover {
     border-color: var(--primal) !important;
     background-color: var(--hbody) !important;
@@ -482,6 +502,7 @@
 
 :root.theme-neon .btn-outline-dark:hover {
     border-color: var(--primal) !important;
+    box-shadow: 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
 }
 
 :root.theme-neon .btn-secondary:hover {
@@ -524,19 +545,17 @@
 }
 
 :root.theme-neon .dlux-form :is(.form-control, .form-select),
+:root.theme-neon :is(.dlux-form, .dlux-document-form) textarea,
 :root.theme-neon .dlux-document-form :is(.form-control, .form-select) {
-    border-color: var(--dlux-document-form-border) !important;
-    background: var(--dlux-document-form-surface) !important;
-    color: var(--title) !important;
-}
-
-:root.theme-neon :is(.dlux-form, .dlux-document-form) textarea {
     border-color: var(--dlux-document-form-border) !important;
     background: var(--dlux-document-form-surface) !important;
     box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.03), 0 0 10px rgba(var(--primal-rgb), 0.05) !important;
 }
 
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-control:hover,
+:root.theme-neon :is(.dlux-form, .dlux-document-form) .form-select:hover,
 :root.theme-neon :is(.dlux-form, .dlux-document-form) textarea:hover {
+    border-color: rgba(var(--primal-rgb), 0.4) !important;
     box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
 }
 
@@ -548,8 +567,14 @@
     box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.05), 0 0 0 0.22rem var(--dlux-document-form-focus-ring), 0 0 20px rgba(var(--primal-rgb), 0.2) !important;
 }
 
-:root.theme-neon textarea::placeholder {
+:root.theme-neon input::placeholder,
+:root.theme-neon textarea::placeholder,
+:root.theme-neon .form-control::placeholder {
     color: #606080 !important;
+}
+
+:root.theme-neon input[type="file"]::file-selector-button {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
 }
 
 :root.theme-neon :is(.disabled, :disabled) {
@@ -560,13 +585,20 @@
     color: #9090b0 !important;
 }
 
+:root.theme-neon .form-floating > .form-control:focus ~ label,
+:root.theme-neon .form-floating > .form-control:not(:placeholder-shown) ~ label {
+    color: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
 :root.theme-neon .form-range::-webkit-slider-thumb {
     background: var(--primal) !important;
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
 }
 
 :root.theme-neon .form-range::-webkit-slider-runnable-track {
-    border-width: 1px !important;
-    border-style: solid !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    background-color: var(--hbody) !important;
 }
 
 :root.theme-neon .is-valid {
@@ -595,6 +627,12 @@
     border-color: var(--dlux-document-form-border) !important;
 }
 
+:root.theme-neon .dlux-filter .form-control:hover,
+:root.theme-neon .dlux-filter .form-select:hover,
+:root.theme-neon .dlux-filter textarea:hover {
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
+}
+
 :root.theme-neon .dlux-filter .form-control:focus,
 :root.theme-neon .dlux-filter .form-select:focus,
 :root.theme-neon .dlux-filter textarea:focus {
@@ -603,19 +641,20 @@
 }
 
 :root.theme-neon .dlux-filter .btn.dlux-filter-toggle[aria-expanded="true"] {
+    border-color: rgba(var(--primal-rgb), 0.4) !important;
     color: var(--primal) !important;
     background: linear-gradient(180deg, rgba(0, 40, 40, 0.98), rgba(0, 25, 25, 0.96)) !important;
+    box-shadow: inset 0 1px 0 rgba(var(--primal-rgb), 0.1), 0 0 15px rgba(var(--primal-rgb), 0.2) !important;
 }
 
 :root.theme-neon .dlux-filter .btn.dlux-filter-submit {
-    background: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96)) !important;
     box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.15) !important;
 }
 
 :root.theme-neon .dlux-filter .btn.dlux-filter-toggle {
     border-color: rgba(255, 0, 255, 0.2) !important;
-    background: linear-gradient(180deg, rgba(25, 18, 31, 0.98), rgba(15, 10, 20, 0.96)) !important;
     color: #c0c0e0 !important;
+    background: linear-gradient(180deg, rgba(25, 18, 31, 0.98), rgba(15, 10, 20, 0.96)) !important;
 }
 
 :root.theme-neon .dlux-filter .dlux-filter-chip:focus-visible {
@@ -628,6 +667,14 @@
 }
 
 /* --- File cards --- */
+:root.theme-neon .dlux-file-tag {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-file-tool-upload {
+    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.2) !important;
+}
+
 :root.theme-neon .dlux-file-tool-scan {
     border: 1px solid rgba(255, 255, 0, 0.3) !important;
 }
@@ -639,20 +686,18 @@
 /* --- Language and choice cards --- */
 :root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle) {
     border-color: rgba(var(--primal-rgb), 0.16) !important;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24) !important;
     background-color: rgba(18, 18, 31, 0.92) !important;
+    color: #9fb0cb !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24) !important;
 }
 
 :root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):hover {
     border-color: rgba(var(--primal-rgb), 0.3) !important;
     background-color: rgba(20, 24, 40, 0.96) !important;
+    color: var(--primal) !important;
 }
 
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).lang-active {
-    border-color: var(--primal) !important;
-}
-
-:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle).active {
+:root.theme-neon .lang-option:not(.dlux-choice-option__surface--toggle):is(.lang-active, .active) {
     border-color: var(--primal) !important;
     background-color: rgba(var(--primal-rgb), 0.12) !important;
     color: var(--primal) !important;
@@ -670,25 +715,41 @@
     box-shadow: inset 0 0 20px rgba(var(--primal-rgb), 0.05) !important;
 }
 
-:root.theme-neon .pagination .page-item.active .page-link {
-    font-weight: 600 !important;
+:root.theme-neon .pagination .page-link:hover {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
 }
 
-:root.theme-neon .pagination .page-item.disabled .page-link {
-    color: #404060 !important;
+:root.theme-neon .pagination .page-item.active .page-link {
+    font-weight: 600 !important;
 }
 
 :root.theme-neon .table > tbody > tr.table-danger > td,
 :root.theme-neon .table > tbody > tr.table-danger > th {
     --bs-table-bg-type: rgba(255, 0, 255, 0.15) !important;
+    background-color: rgba(255, 0, 255, 0.15) !important;
+    color: var(--primal_dark) !important;
 }
 
 :root.theme-neon .table-hover > tbody > tr.table-danger:hover > * {
     --bs-table-accent-bg: rgba(255, 0, 255, 0.25) !important;
 }
 
+:root.theme-neon .table-bordered {
+    border-color: rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .table-bordered th,
+:root.theme-neon .table-bordered td {
+    border-color: rgba(var(--primal-rgb), 0.15) !important;
+}
+
 /* --- Menus --- */
+:root.theme-neon .context-menu-item.text-danger:is(:hover, :focus, :active) {
+    text-shadow: 0 0 8px rgba(255, 0, 255, 0.34) !important;
+}
+
 :root.theme-neon .toast {
+    border: 1px solid rgba(var(--primal-rgb), 0.25) !important;
     background-color: var(--table-row) !important;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 30px rgba(var(--primal-rgb), 0.1) !important;
 }
@@ -700,13 +761,18 @@
 
 :root.theme-neon .offcanvas {
     background-color: var(--hbody) !important;
-    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5) !important;
     border-left: 1px solid rgba(var(--primal-rgb), 0.2) !important;
+    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5) !important;
 }
 
 :root.theme-neon .offcanvas-header {
     background: linear-gradient(90deg, var(--table-row) 0%, var(--hbody) 100%) !important;
     border-bottom: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+}
+
+:root.theme-neon .offcanvas-title {
+    color: var(--primal) !important;
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
 }
 
 :root.theme-neon .dlux-tooltip {
@@ -726,29 +792,33 @@
     border-color: transparent !important;
 }
 
+:root.theme-neon .nav-link.active {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
+}
+
 :root.theme-neon .modern-tabs .nav-link:hover {
-    border-color: rgba(var(--primal-rgb), 0.4) !important;
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.1) !important;
 }
 
 :root.theme-neon .modern-tabs .nav-link.active {
+    text-shadow: none !important;
     font-weight: 600 !important;
 }
 
-:root.theme-neon #decreeTabs .nav-link.active {
-    background-color: rgba(var(--primal-rgb), 0.15) !important;
-}
-
-:root.theme-neon .accordion-button:not(.collapsed) {
-    box-shadow: inset 0 -1px 0 rgba(var(--primal-rgb), 0.15) !important;
+:root.theme-neon .accordion-item {
+    border-color: rgba(var(--primal-rgb), 0.15) !important;
+    background-color: var(--table-row) !important;
 }
 
 :root.theme-neon .accordion-body {
     background-color: var(--body) !important;
+    color: var(--title) !important;
 }
 
 :root.theme-neon .breadcrumb {
-    border-width: 1px !important;
-    border-style: solid !important;
+    border: 1px solid rgba(var(--primal-rgb), 0.15) !important;
+    background-color: var(--table-row) !important;
+    box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.05) !important;
 }
 
 /* --- Badges and alerts --- */
@@ -781,23 +851,16 @@
     box-shadow: 0 0 8px rgba(var(--primal-rgb), 0.15) !important;
 }
 
-:root.theme-neon .badge.bg-primary {
-    border-color: var(--primal) !important;
-}
-
 :root.theme-neon .badge.bg-success {
     border-color: var(--neon-lime) !important;
-    background: linear-gradient(135deg, var(--neon-lime) 0%, #2de010 100%) !important;
 }
 
 :root.theme-neon .badge.bg-warning {
     border-color: var(--neon-yellow) !important;
-    background: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%) !important;
 }
 
 :root.theme-neon .badge.bg-danger {
     border-color: var(--primal_dark) !important;
-    background: linear-gradient(135deg, var(--primal_dark) 0%, #cc00cc 100%) !important;
 }
 
 :root.theme-neon .badge.bg-info {
@@ -806,23 +869,18 @@
     color: var(--body) !important;
 }
 
+:root.theme-neon .text-bg-primary,
+:root.theme-neon .badge.text-bg-primary {
+    box-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16) !important;
+}
+
 /* --- Titlebar and user menu --- */
 :root.theme-neon .titlebar .btn-light:hover .bi {
     color: var(--primal_dark) !important;
 }
 
-:root.theme-neon .titlebar[data-titlebar-logo-treatment="plate"] .titlebar__logo {
-    box-shadow: 0 0 16px rgba(var(--primal-rgb), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
-}
-
 :root.theme-neon .titlebar .sidebar-toggle {
-    border-color: transparent !important;
     color: var(--primal) !important;
-    box-shadow: none !important;
-}
-
-:root.theme-neon .titlebar .sidebar-toggle:focus {
-    border-color: transparent !important;
 }
 
 :root.theme-neon .dlux-user-trigger:hover {
@@ -831,6 +889,14 @@
 
 :root.theme-neon .dlux-dropdown-header {
     border-bottom: 1px solid rgba(var(--primal-rgb), 0.1) !important;
+}
+
+:root.theme-neon .dlux-dropdown-toolbar {
+    border-top-color: rgba(var(--primal-rgb), 0.12) !important;
+}
+
+:root.theme-neon .dlux-user-role {
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.1) !important;
 }
 
 :root.theme-neon .dlux-tool-btn {
@@ -853,20 +919,32 @@
 }
 
 /* --- Sidebar --- */
-:root.theme-neon .sidebar .accordion-button {
+:root.theme-neon .sidebar .list-group-item:not(.active),
+:root.theme-neon .sidebar .accordion-button.collapsed {
     color: #a0a0c0 !important;
 }
 
 :root.theme-neon .sidebar .group-url-btn:hover {
+    color: var(--primal) !important;
     background-color: rgba(var(--primal-rgb), 0.1) !important;
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
 }
 
 :root.theme-neon .theme-preview.active {
     outline-color: var(--primal) !important;
 }
 
+:root.theme-neon .sidebar-toolbar-link:hover,
+:root.theme-neon .reorder-toggle:hover {
+    box-shadow: 0 0 16px rgba(var(--primal-rgb), 0.15) !important;
+}
+
 :root.theme-neon .sidebar-density-indicator:hover {
     box-shadow: 0 0 18px rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .sidebar-density-chip:is(.is-active, :hover) {
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.15) !important;
 }
 
 :root.theme-neon .current-theme-indicator:hover {
@@ -880,8 +958,20 @@
 }
 
 /* --- Users, profile and activity --- */
+:root.theme-neon .permissions-card-header {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .permission-item:hover {
+    box-shadow: inset 0 0 10px rgba(var(--primal-rgb), 0.05) !important;
+}
+
 html[dir="rtl"] :root.theme-neon .activity-timeline {
     border-color: rgba(var(--primal-rgb), 0.2) !important;
+}
+
+:root.theme-neon .timeline-title {
+    text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.2) !important;
 }
 
 /* --- Reports and dashboard --- */
@@ -890,12 +980,14 @@ html[dir="rtl"] :root.theme-neon .activity-timeline {
     isolation: isolate;
 }
 
-:root.theme-neon .module-card .module-icon-wrapper {
-    background: radial-gradient(circle at 30% 30%, rgba(var(--primal-rgb), 0.24), transparent 68%), linear-gradient(180deg, rgba(8, 18, 34, 0.98), rgba(18, 10, 30, 0.94)) !important;
-}
-
 :root.theme-neon .js-plotly-plot text {
     fill: var(--primal) !important;
+    text-shadow: 0 0 5px rgba(var(--primal-rgb), 0.3) !important;
+}
+
+:root.theme-neon .js-plotly-plot :is(.xgrid, .ygrid),
+:root.theme-neon .js-plotly-plot .zerolinelayer path {
+    stroke: rgba(var(--primal-rgb), 0.15) !important;
 }
 
 :root.theme-neon .js-plotly-plot .bg {
@@ -903,17 +995,22 @@ html[dir="rtl"] :root.theme-neon .activity-timeline {
 }
 
 :root.theme-neon .chart-container-sys::before {
-    position: absolute;
-    opacity: 0;
     content: "";
+    position: absolute;
     top: -1px;
     left: -1px;
     right: -1px;
     bottom: -1px;
+    background: linear-gradient(135deg, rgba(var(--primal-rgb), 0.3) 0%, transparent 30%, transparent 70%, rgba(255, 0, 255, 0.3) 100%);
     border-radius: inherit;
     z-index: 0;
+    opacity: 0;
     transition: opacity 0.3s ease;
     pointer-events: none;
+}
+
+:root.theme-neon .chart-container-sys:hover::before {
+    opacity: 1;
 }
 
 :root.theme-neon .chart-container-sys > * {
@@ -922,46 +1019,29 @@ html[dir="rtl"] :root.theme-neon .activity-timeline {
 }
 
 /* --- Setup, options and system pages --- */
-:root.theme-neon .option-section:not(.dlux-options-panel)::before {
-    position: absolute;
-    opacity: 0;
-    content: "";
-    top: -1px;
-    left: -1px;
-    right: -1px;
-    bottom: -1px;
-    border-radius: inherit;
-    z-index: 0;
-    transition: opacity 0.3s ease;
-    pointer-events: none;
-}
-
-:root.theme-neon .option-section:not(.dlux-options-panel) {
-    position: relative;
-    isolation: isolate;
-}
-
-:root.theme-neon .option-section:not(.dlux-options-panel) > * {
-    position: relative;
-    z-index: 1;
+:root.theme-neon .dlux-system-settings-shell .text-bg-primary {
+    box-shadow: 0 0 14px rgba(var(--primal-rgb), 0.16) !important;
 }
 
 /* --- Tutorial --- */
 :root.theme-neon .driver-popover-next-btn:hover {
-    background: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(255, 0, 255, 0.9)) !important;
     box-shadow: 0 0 22px rgba(var(--primal-rgb), 0.28), 0 0 18px rgba(255, 0, 255, 0.18) !important;
-}
-
-:root.theme-neon .driver-popover-close-btn:hover {
-    color: var(--primal_dark) !important;
 }
 
 :root.theme-neon #tutorial-controls {
     --tut-bar-shadow: rgba(var(--primal-rgb), 0.08);
 }
 
+:root.theme-neon .tut-btn-next {
+    text-shadow: none !important;
+}
+
 :root.theme-neon .tut-btn-next:hover {
     box-shadow: 0 0 16px rgba(255, 0, 255, 0.4) !important;
+}
+
+:root.theme-neon .tut-btn-prev:hover {
+    box-shadow: 0 0 12px rgba(var(--primal-rgb), 0.15) !important;
 }
 
 @media print {

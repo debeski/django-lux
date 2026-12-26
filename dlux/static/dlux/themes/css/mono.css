@@ -51,144 +51,118 @@
 
     /* Text */
     --dlux-ink-mark: var(--primal_dark);
-    --dlux-ink-dim: var(--mono-muted);
-    --dlux-ink-action: #334155;
-    --dlux-ink-hover: var(--primal_dark);
     --dlux-ink-muted: var(--mono-muted);
-    --dlux-ink-accent: #1e293b;
+    --dlux-ink-action: var(--title);
+    --dlux-ink-hover: var(--primal_dark);
     --dlux-ink-tool: var(--primal);
-    --dlux-ink-chosen: var(--mono-900);
     --dlux-ink-quiet: var(--primal);
-    --dlux-ink-warning: #8a5a00;
-    --dlux-btn-success-ink: var(--mono-900);
-    --dlux-ink-placeholder: #334155;
-    --dlux-ink-field-focus: #0f172a;
-    --dlux-ink-icon: #334155;
-    --dlux-ink-active: #fff;
-    --dlux-ink-heading: var(--primal_dark);
+    --dlux-alert-warning-ink: #854d0e;
     --dlux-ink-success: var(--title);
-    --dlux-module-card-module-name-ink: #2b2b2b;
     --dlux-text-muted-ink: var(--mono-muted);
-    --dlux-text-dark-ink: #212529;
     --dlux-titlebar-btn-light-hover-ink: var(--mono-900);
+    --dlux-choice-chosen-ink: var(--mono-900);
     --dlux-btn-filter-submit-btn-secondary-i-ink: var(--primal_dark);
-    --dlux-file-tool-scan-ink: #9a6700;
-    --dlux-file-tool-clear-ink: #b42318;
-    --dlux-file-meta-ink: rgba(33, 37, 41, 0.75);
     --dlux-btn-primary-ink: var(--mono-900);
     --dlux-btn-primary-hover-ink: var(--mono-950);
     --dlux-btn-primary-active-ink: var(--mono-950);
-    --dlux-alert-warning-ink: #854d0e;
+    --dlux-btn-success-ink: var(--mono-900);
+    --dlux-ink-active: #fff;
     --dlux-alert-danger-ink: #991b1b;
     --dlux-alert-info-ink: #1e40af;
     --dlux-timeline-title-ink: var(--title);
+    --dlux-driver-popover-description-ink: var(--title);
     --dlux-btn-primary-any-ink: currentColor;
-    --dlux-info-label-sm-ink: var(--primal);
-    --dlux-decreeTabs-nav-link-active-ink: #fff;
+    --dlux-pagination-page-item-disabled-page-link-ink: var(--mono-400);
     --dlux-theme-popup-ink: var(--primal_dark);
-    --dlux-btn-secondary-ink: var(--mono-900);
+    --dlux-badge-bg-warning-ink: #111827;
+    --dlux-tooltip-ink: #fff;
 
     /* Lines */
     --dlux-line-soft: rgba(148, 163, 184, 0.28);
-    --dlux-line-hover: rgba(71, 85, 105, 0.2);
+    --dlux-line-hover: rgba(var(--primal-rgb), 0.3);
     --dlux-line-faint: var(--mono-300);
     --dlux-line-focus: var(--mono-500);
     --dlux-line: var(--mono-300);
+    --dlux-alert-info-line: #3b82f6;
     --dlux-line-solid: var(--mono-200);
-    --dlux-line-drop: rgba(71, 85, 105, 0.48);
-    --dlux-line-control: var(--mono-300);
     --dlux-alert-success-line: var(--mono-400);
     --dlux-card-line: var(--mono-200);
-    --dlux-module-card-line: #334155;
-    --dlux-module-card-hover-line: #334155;
-    --dlux-logo-plate-line: rgba(71, 85, 105, 0.18);
-    --dlux-lang-active-line: rgba(71, 85, 105, 0.1);
-    --dlux-filter-textarea-hover-line: #767676;
-    --dlux-dropdown-menu-line: var(--mono-200);
     --dlux-btn-primary-line: var(--mono-400);
     --dlux-alert-warning-line: #eab308;
     --dlux-alert-danger-line: #ef4444;
-    --dlux-alert-info-line: #3b82f6;
     --dlux-tool-btn-hover-line: var(--mono-400);
     --dlux-driver-popover-prev-btn-hover-line: var(--mono-400);
     --dlux-driver-popover-next-btn-line: var(--title);
     --dlux-theme-option-circle-active-line: var(--title);
-    --dlux-titlebar-btn-line: rgba(71, 85, 105, 0.12);
+    --dlux-modern-tabs-nav-link-hover-line: var(--mono-400);
     --dlux-btn-btn-outline-line: var(--mono-400);
     --dlux-decreeTabs-nav-link-active-line: var(--primal);
     --dlux-permissions-card-header-border-bottom: 1px solid var(--mono-200);
     --dlux-btn-primary-any-line: transparent;
     --dlux-tooltip-line: var(--title);
-    --dlux-card-table-card-card-body-line: transparent;
-    --dlux-btn-btn-outline-active-line: var(--mono-500);
 
     /* Surfaces and fills */
     --dlux-panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
-    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%);
-    --dlux-hover-bg: #f8f9fa;
-    --dlux-strip-bg: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(241, 245, 249, 0.98));
+    --dlux-pagination-page-item-active-page-link-bg: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%);
+    --dlux-hover-bg: var(--body);
     --dlux-bs-table-bg-type: #fff;
     --dlux-bs-table-bg-type-2: var(--hbody);
-    --dlux-control-hover-bg: var(--body);
+    --dlux-strip-bg: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(241, 245, 249, 0.98));
     --dlux-tool-hover-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 70%), rgba(255, 255, 255, 0.96);
-    --dlux-danger-hover-bg: rgba(220, 53, 69, 0.1);
-    --dlux-chosen-bg: linear-gradient(180deg, #dde4ee, #c8d4e0);
-    --dlux-tile-bg: #fff;
-    --dlux-filter-clear-bg: radial-gradient(circle at 50% 0%, rgba(255, 193, 7, 0.08), transparent 56%), linear-gradient(rgba(255, 251, 235, 0.98), rgba(250, 246, 227, 0.94));
-    --dlux-fill-badge: linear-gradient(135deg, var(--title) 0%, var(--primal) 100%);
-    --dlux-danger-bg: rgba(220, 53, 69, 0.1);
-    --dlux-titlebar-bg: linear-gradient(90deg, #ffffff 0%, var(--hbody) 100%);
+    --dlux-control-hover-bg: var(--body);
+    --dlux-alert-danger-bg: #fef2f2;
+    --dlux-well-bg: #fff;
     --dlux-alert-success-bg: var(--body);
-    --dlux-chart-container-sys-bg: transparent;
-    --dlux-theme-preview-outline: 3px none #334155;
-    --dlux-filter-form-control-focus-bg: #fff;
-    --dlux-file-card-bg: radial-gradient(circle at 50% 0%, rgba(71, 85, 105, 0.075), transparent 60%), linear-gradient(rgba(255, 255, 255, 0.98), rgba(248, 249, 250, 0.96));
-    --dlux-file-tool-bg: rgba(255, 255, 255, 0.88);
-    --dlux-context-menu-bg: #f1f5f9;
+    --dlux-titlebar-bg: linear-gradient(90deg, #ffffff 0%, var(--hbody) 100%);
+    --dlux-choice-chosen-bg: linear-gradient(180deg, #dde4ee, #c8d4e0);
+    --dlux-filter-submit-btn-secondary-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.08), transparent 58%), linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.98));
     --dlux-btn-primary-bg: linear-gradient(135deg, #ffffff 0%, var(--body) 100%);
     --dlux-btn-primary-hover-bg: linear-gradient(135deg, var(--hbody) 0%, var(--mono-200) 100%);
     --dlux-btn-primary-active-bg: linear-gradient(135deg, var(--body) 0%, var(--mono-200) 100%);
-    --dlux-btn-outline-dark-hover-bg: rgba(71, 85, 105, 0.12);
     --dlux-scrollbar-thumb-bg: var(--mono-400);
+    --dlux-scrollbar-thumb-hover-bg: var(--mono-500);
     --dlux-nav-link-active-bg: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%);
     --dlux-alert-warning-bg: #fefce8;
-    --dlux-alert-danger-bg: #fef2f2;
+    --dlux-text-bg-primary-bg: linear-gradient(135deg, var(--title) 0%, var(--primal) 100%);
+    --dlux-badge-text-bg-primary-bg: linear-gradient(135deg, var(--title) 0%, var(--primal) 100%);
     --dlux-progress-bar-bg: linear-gradient(90deg, var(--primal) 0%, var(--title) 100%);
-    --dlux-btn-close-filter: none;
-    --dlux-modal-header-bg: transparent;
-    --dlux-list-group-item-active-bg: transparent;
+    --dlux-user-trigger-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(241, 245, 249, 0.96));
+    --dlux-user-trigger-hover-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
     --dlux-activityLogDetailModal-badge-bg-secondary-bg: rgba(var(--primal-rgb), 0.1);
-    --dlux-avatar-preview-bg-light-bg: #fff;
-    --dlux-titlebar-btn-hover-bg: rgba(255, 255, 255, 0.9);
+    --dlux-modern-tabs-nav-link-bg: var(--hbody);
+    --dlux-decreeTabs-nav-link-active-bg: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%);
+    --dlux-driver-popover-next-btn-hover-bg: linear-gradient(90deg, var(--primal_dark), var(--title));
     --dlux-btn-primary-any-bg: transparent;
+    --dlux-badge-bg-danger-bg: #dc2626;
     --dlux-tooltip-bg: rgba(15, 23, 42, 0.94);
 
     /* Shadows and glows */
-    --dlux-raised-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
-    --dlux-fill-shadow: 0 0 0 0.18rem rgba(var(--primal-rgb), 0.16);
-    --dlux-chosen-ring: 0 0 0 3px rgba(var(--primal-rgb), 0.22), 0 4px 12px rgba(var(--primal-rgb), 0.14);
-    --dlux-tile-hover-shadow: none;
-    --dlux-tool-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.44), 0 4px 10px 0 rgba(64, 88, 122, 0.08);
+    --dlux-glass-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    --dlux-tool-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 5px 14px rgba(15, 23, 42, 0.08);
     --dlux-float-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
     --dlux-lift-shadow: none;
-    --dlux-glass-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
-    --dlux-hover-mark: inset 0 0 0 1px rgba(var(--primal-rgb), 0.1);
-    --dlux-logo-halo: drop-shadow(rgba(71, 85, 105, 0.42) 0px 0px 5.6px) drop-shadow(rgba(15, 23, 42, 0.16) 0px 5.6px 13.6px);
-    --dlux-active-mark: 0 4px 12px rgba(var(--primal-rgb), 0.2);
-    --dlux-menu-shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.06);
-    --dlux-btn-primary-hover-shadow: 0 2px 12px rgba(var(--primal-rgb), 0.16);
     --dlux-picker-ring: 0 0 0 2px #ffffff, 0 0 0 4px var(--title);
-    --dlux-context-menu-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.15);
+    --dlux-menu-shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.06);
+    --dlux-option-section-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
     --dlux-lang-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    --dlux-choice-chosen-shadow: 0 0 0 3px rgba(var(--primal-rgb), 0.22), 0 4px 12px rgba(var(--primal-rgb), 0.14);
     --dlux-theme-preview-active-shadow: 0 0 0 3px #ffffff, 0 0 0 5px var(--primal);
     --dlux-filter-submit-btn-secondary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 8px 18px -16px rgba(15, 23, 42, 0.18);
     --dlux-dropdown-menu-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --dlux-menu-item-hover-shadow: inset 0 0 0 1px rgba(var(--primal-rgb), 0.1);
+    --dlux-btn-primary-hover-shadow: 0 2px 12px rgba(var(--primal-rgb), 0.16);
+    --dlux-btn-primary-active-shadow: 0 0 0 0.18rem rgba(var(--primal-rgb), 0.16);
+    --dlux-nav-link-active-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.2);
     --dlux-modern-tabs-nav-link-active-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.2);
-    --dlux-pagination-page-item-active-page-link-shadow: none;
+    --dlux-user-trigger-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
     --dlux-timeline-dot-shadow: 0 0 0 2px rgba(var(--primal-rgb), 0.16);
+    --dlux-theme-popup-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
     --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 6px 14px rgba(15, 23, 42, 0.1);
-    --dlux-titlebar-btn-hover-shadow: 0 6px 16px 0 rgba(15, 23, 42, 0.08);
+    --dlux-decreeTabs-nav-link-active-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.2);
     --dlux-btn-primary-any-shadow: none;
+    --dlux-avatar-preview-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    --dlux-profile-img-container-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    --dlux-raised-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
 
     /* Form fields */
     --dlux-form-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96));
@@ -196,9 +170,7 @@
     --dlux-form-border-strong: var(--mono-400);
     --dlux-form-focus-ring: rgba(var(--primal-rgb), 0.12);
     --dlux-form-muted: var(--mono-muted);
-    --dlux-form-control-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 3px 10px 0 rgba(15, 23, 42, 0.027);
     --dlux-form-control-focus-ink: var(--mono-900);
-    --dlux-form-control-file-file-selector-button-bg: #f1f5f9;
 
     /* Tables */
     --dlux-table-header-surface: linear-gradient(180deg, rgba(var(--primal-rgb), 0.055), rgba(255, 255, 255, 0.985));
@@ -207,23 +179,18 @@
     --dlux-table-row-even: rgba(241, 245, 249, 0.98);
     --dlux-table-row-hover: rgba(225, 232, 240, 0.98);
     --dlux-table-thead-th-border-bottom: 2px solid var(--mono-400);
-    --dlux-table-card-bg: transparent;
-    --dlux-table-columns-header-btn-hover-ink: var(--mono-950);
 
     /* Sidebar */
     --dlux-sidebar-edge-color: var(--mono-200);
     --dlux-sidebar-folder-bg: rgba(255, 255, 255, 0.52);
     --dlux-sidebar-bg: linear-gradient(180deg, var(--hbody) 0%, #ffffff 100%);
+    --dlux-sidebar-shadow: -2px 0 12px rgba(15, 23, 42, 0.04);
+    --dlux-sidebar-collapsed-accordion-button-has-active-child-ink: var(--mono-900);
     --dlux-sidebar-toolbar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.08)), linear-gradient(to top, rgba(var(--primal-rgb), 0.12), rgba(248, 250, 252, 0.96));
     --dlux-sidebar-toolbar-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 -10px 20px rgba(15, 23, 42, 0.08);
     --dlux-sidebar-toolbar-before-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.34)), repeating-linear-gradient( 90deg, rgba(var(--primal-rgb), 0.035) 0 1px, transparent 1px 24px );
     --dlux-sidebar-toolbar-link-bg: rgba(255, 255, 255, 0.88);
-    --dlux-sidebar-density-popup-shadow: 0 10px 30px 0 rgba(0, 0, 0, 0.25);
-    --dlux-sidebar-density-chip-active-line: rgba(71, 85, 105, 0.32);
     --dlux-sidebar-accordion-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1px 0 rgba(var(--primal-rgb), 0.05);
-    --dlux-sidebar-root-item-active-ink: #fff;
-    --dlux-sidebar-root-item-active-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.16);
-    --dlux-sidebar-root-item-hover-ink: var(--primal_dark);
 
     /* Setup builder */
     --dlux-setup-shell-bg: linear-gradient(180deg, rgba(248, 250, 252, 0.98), rgba(241, 245, 249, 0.96));
@@ -260,10 +227,6 @@
 }
 
 /* --- Page and text --- */
-:root.theme-mono ::-webkit-scrollbar-thumb:hover {
-    background: var(--mono-500) !important;
-}
-
 :root.theme-mono h1,
 :root.theme-mono h2,
 :root.theme-mono .page-title {
@@ -294,21 +257,21 @@
     font-weight: 500 !important;
 }
 
-:root.theme-mono .btn-primary:focus {
+:root.theme-mono .btn-primary:is(:focus, .active) {
     border-color: var(--mono-500) !important;
     background: linear-gradient(135deg, var(--body) 0%, var(--mono-200) 100%) !important;
     color: var(--mono-950) !important;
     box-shadow: 0 0 0 0.18rem rgba(var(--primal-rgb), 0.16) !important;
 }
 
-:root.theme-mono .btn-primary.active {
-    background: linear-gradient(135deg, var(--body) 0%, var(--mono-200) 100%) !important;
-    color: var(--mono-950) !important;
+:root.theme-mono .btn-secondary {
+    color: var(--mono-900) !important;
 }
 
 :root.theme-mono .btn-link {
     border: 0 !important;
     border-radius: 0 !important;
+    background: transparent !important;
     box-shadow: none !important;
     color: var(--primal_dark) !important;
 }
@@ -317,20 +280,11 @@
     color: var(--primal_dark) !important;
 }
 
-:root.theme-mono .btn[class*="btn-outline-"]:is(:hover, :focus) {
-    border-color: var(--mono-500) !important;
-    background: linear-gradient(135deg, var(--hbody) 0%, var(--mono-200) 100%) !important;
-    color: var(--mono-950) !important;
-}
-
-:root.theme-mono .btn[class*="btn-outline-"]:is(:active, .active) {
-    background: linear-gradient(135deg, var(--hbody) 0%, var(--mono-200) 100%) !important;
-    color: var(--mono-950) !important;
-}
-
+:root.theme-mono .btn[class*="btn-outline-"]:is(:hover, :focus, :active, .active),
 :root.theme-mono .btn-check:checked + .btn {
     border-color: var(--mono-500) !important;
     background: linear-gradient(135deg, var(--hbody) 0%, var(--mono-200) 100%) !important;
+    color: var(--mono-950) !important;
 }
 
 :root.theme-mono .btn[class*="btn-outline-"] *,
@@ -344,19 +298,19 @@
     box-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.1) !important;
 }
 
-/* --- Filter bar --- */
-:root.theme-mono .dlux-filter .btn.dlux-filter-submit.btn-secondary {
-    background: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.08), transparent 58%), linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.98)) !important;
-}
-
 /* --- Language and choice cards --- */
 :root.theme-mono .lang-option:hover {
     box-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.08) !important;
 }
 
 /* --- Tables and pagination --- */
-:root.theme-mono .card.dlux-table-card:not([class*="text-bg-"]):not([class*="bg-"]) {
+:root.theme-mono .card.dlux-table-card:not([class*="text-bg-"]):not([class*="bg-"]),
+:root.theme-mono .card.dlux-table-card > .card-body:not([class*="text-bg-"]):not([class*="bg-"]),
+:root.theme-mono .card.dlux-table-card:hover,
+:root.theme-mono .card.dlux-table-card:hover > .card-body {
     border-color: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
 }
 
 :root.theme-mono .table thead th {
@@ -365,25 +319,24 @@
 
 :root.theme-mono .dlux-table-columns__header {
     border-color: var(--mono-300);
+    background: var(--hbody);
 }
 
 :root.theme-mono .dlux-table-columns__header .btn {
     border-color: transparent !important;
-    box-shadow: none;
     background: var(--hbody) !important;
+    color: var(--mono-900) !important;
+    box-shadow: none;
 }
 
 :root.theme-mono .dlux-table-columns__header .btn:hover:not(:disabled),
 :root.theme-mono .dlux-table-columns__header .btn:is(:focus-visible, :active) {
     background: var(--mono-200) !important;
+    color: var(--mono-950) !important;
 }
 
 :root.theme-mono .dlux-table-columns__header .btn .bi {
     color: inherit !important;
-}
-
-:root.theme-mono .pagination .page-item.disabled .page-link {
-    color: var(--mono-400) !important;
 }
 
 /* --- Menus --- */
@@ -394,41 +347,28 @@
 }
 
 /* --- Tabs and links --- */
-:root.theme-mono .nav-link.active {
+:root.theme-mono .nav-link.active,
+:root.theme-mono #decreeTabs .nav-link.active {
     font-weight: 500 !important;
 }
 
 :root.theme-mono .nav-tabs .nav-link.active {
     border-color: var(--primal) !important;
-    font-weight: 500 !important;
+    color: #ffffff !important;
     background: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%) !important;
-}
-
-:root.theme-mono #decreeTabs .nav-link.active {
-    background: linear-gradient(135deg, var(--primal) 0%, var(--title) 100%) !important;
+    box-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.2) !important;
     font-weight: 500 !important;
 }
 
 :root.theme-mono .nav-link.active i,
+:root.theme-mono .nav-tabs .nav-link.active i,
 :root.theme-mono #decreeTabs .nav-link.active i {
     color: #ffffff !important;
 }
 
-:root.theme-mono .modern-tabs .nav-link:hover {
-    border-color: var(--mono-400) !important;
-}
-
-/* --- Badges and alerts --- */
-:root.theme-mono .badge.bg-success {
-    background-color: #15803d !important;
-}
-
-:root.theme-mono .badge.bg-warning {
-    background-color: #eab308 !important;
-}
-
-:root.theme-mono .badge.bg-danger {
-    background-color: #dc2626 !important;
+/* --- Titlebar and user menu --- */
+:root.theme-mono .dlux-user-trigger:hover {
+    color: var(--title) !important;
 }
 
 /* --- Sidebar --- */
@@ -442,7 +382,9 @@
 
 :root.theme-mono .sidebar .sidebar-root-item.active,
 :root.theme-mono .sidebar .sidebar-group-item.active {
+    color: #ffffff !important;
     background: linear-gradient(135deg, var(--mono-500) 0%, var(--primal) 100%) !important;
+    box-shadow: 0 4px 12px rgba(var(--primal-rgb), 0.16) !important;
 }
 
 :root.theme-mono .sidebar .sidebar-root-item.active i,
@@ -453,14 +395,16 @@
 :root.theme-mono .sidebar .sidebar-root-item:not(.active):hover,
 :root.theme-mono .sidebar .sidebar-group-item:not(.active):hover {
     background-color: var(--sidebar-hover-bg) !important;
+    color: var(--primal_dark) !important;
+}
+
+:root.theme-mono .sidebar .accordion-button:not(.collapsed) {
+    color: var(--mono-900) !important;
 }
 
 :root.theme-mono .sidebar .list-group-item::before,
+:root.theme-mono .sidebar .accordion-button::before,
 :root.theme-mono .sidebar .group-url-btn::before {
-    height: 1px !important;
-}
-
-:root.theme-mono .sidebar .accordion-button::before {
     height: 1px !important;
     background: rgba(148, 163, 184, 0.055) !important;
 }
@@ -474,15 +418,6 @@
     border: 1px solid rgba(var(--primal-rgb), 0.12);
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(var(--primal-rgb), 0.055));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 16px 30px -28px rgba(15, 23, 42, 0.28);
-}
-
-/* --- Tutorial --- */
-:root.theme-mono .driver-popover-next-btn:hover {
-    background: linear-gradient(90deg, var(--primal_dark), var(--title)) !important;
-}
-
-:root.theme-mono .driver-popover-close-btn:hover {
-    color: var(--primal_dark) !important;
 }
 
 @media print {

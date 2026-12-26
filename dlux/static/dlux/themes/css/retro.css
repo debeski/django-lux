@@ -35,96 +35,99 @@
     --bg-gradient: linear-gradient(135deg, var(--retro-black) 0%, var(--retro-shadow) 50%, #1a1412 100%);
 
     /* Text */
-    --dlux-ink-dim: #b7a48f;
-    --dlux-ink-hover: #f0d6ba;
     --dlux-ink-muted: #a09084;
+    --dlux-ink-hover: #f0d6ba;
     --dlux-ink-tool: rgba(232, 221, 212, 0.82);
     --dlux-ink-quiet: #a8988a;
-    --dlux-ink-warning: var(--retro-gold);
-    --dlux-ink-field: #f3e7db;
-    --dlux-ink-placeholder: rgba(183, 164, 143, 0.88);
-    --dlux-ink-field-focus: #fff8ef;
-    --dlux-ink-icon: var(--primal);
+    --dlux-ink-accent: var(--primal);
+    --dlux-alert-warning-ink: var(--primal);
     --dlux-ink-success: var(--retro-gold);
-    --dlux-ink-title: var(--primal);
+    --dlux-module-card-module-desc-ink: #b7a48f;
+    --dlux-titlebar-p-ink: #fff;
     --dlux-titlebar-btn-light-hover-ink: #cc8f55;
+    --dlux-lang-ink: #b7a48f;
+    --dlux-filter-form-control-ink: #f3e7db;
+    --dlux-filter-form-control-placeholder-ink: rgba(183, 164, 143, 0.88);
+    --dlux-filter-form-control-focus-ink: #fff8ef;
+    --dlux-filter-clear-btn-warning-ink: var(--retro-gold);
     --dlux-file-tool-scan-ink: #f0d060;
     --dlux-menu-danger-hover-ink: #f2b9b0;
-    --dlux-menu-danger-focus-ink: #f2b9b0;
+    --dlux-accordion-button-ink: #fff;
     --dlux-alert-danger-ink: var(--retro-crimson);
     --dlux-alert-info-ink: #cc8f55;
     --dlux-tool-btn-hover-ink: #f5ebe0;
     --dlux-driver-popover-prev-btn-hover-ink: #f5ebe0;
-    --dlux-driver-popover-prev-btn-ink: #e8ddd4;
     --dlux-titlebar-btn-hover-ink: #f5ebe0;
-    --dlux-filter-submit-ink: var(--primal);
+    --dlux-driver-popover-close-btn-hover-ink: var(--retro-gold);
 
     /* Lines */
     --dlux-line-soft: rgba(var(--primal-rgb), 0.14);
     --dlux-line-faint: rgba(var(--primal-rgb), 0.2);
     --dlux-line: rgba(var(--primal-rgb), 0.15);
-    --dlux-line-solid: var(--retro-border);
-    --dlux-line-drop: rgba(var(--primal-rgb), 0.3);
-    --dlux-alert-success-line: rgba(201, 162, 39, 0.3);
-    --dlux-alert-danger-line: rgba(139, 58, 58, 0.3);
     --dlux-alert-info-line: rgba(184, 115, 51, 0.3);
+    --dlux-line-solid: var(--retro-border);
+    --dlux-alert-success-line: rgba(201, 162, 39, 0.3);
+    --dlux-filter-clear-btn-warning-line: rgba(201, 162, 39, 0.26);
+    --dlux-alert-danger-line: rgba(139, 58, 58, 0.3);
 
     /* Surfaces and fills */
     --dlux-panel-bg: linear-gradient(180deg, rgba(26, 22, 20, 0.98), rgba(13, 11, 10, 0.98));
-    --dlux-fill-accent: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-pagination-page-item-active-page-link-bg: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
+    --dlux-hover-bg: rgba(var(--primal-rgb), 0.12);
     --dlux-strip-bg: linear-gradient(180deg, rgba(26, 22, 20, 0.96), rgba(21, 18, 16, 0.94));
     --dlux-control-hover-bg: rgba(var(--primal-rgb), 0.1);
-    --dlux-danger-hover-bg: rgba(139, 58, 58, 0.24);
-    --dlux-tile-bg: linear-gradient(180deg, rgba(29, 24, 21, 0.98) 0%, rgba(13, 11, 10, 0.98) 100%);
-    --dlux-filter-clear-bg: radial-gradient(circle at top, rgba(201, 162, 39, 0.12), transparent 58%), linear-gradient(180deg, rgba(29, 24, 21, 0.98), rgba(16, 13, 12, 0.96));
-    --dlux-fill-badge: linear-gradient(135deg, var(--primal) 0%, var(--primal_dark) 100%);
-    --dlux-danger-bg: rgba(139, 58, 58, 0.16);
-    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #1a1512 100%);
+    --dlux-alert-danger-bg: rgba(139, 58, 58, 0.15);
+    --dlux-well-bg: linear-gradient(180deg, rgba(26, 22, 20, 0.96), rgba(13, 11, 10, 0.96));
     --dlux-alert-success-bg: rgba(201, 162, 39, 0.12);
+    --dlux-titlebar-bg: linear-gradient(90deg, var(--body) 0%, var(--hbody) 50%, #1a1512 100%);
+    --dlux-module-card-module-icon-wrapper-bg: radial-gradient(circle at 30% 30%, rgba(var(--primal-rgb), 0.22), transparent 68%), linear-gradient(180deg, rgba(36, 28, 24, 0.98), rgba(16, 13, 11, 0.94));
     --dlux-logo-plate-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.18), rgba(184, 115, 51, 0.08)), rgba(245, 235, 224, 0.92);
+    --dlux-titlebar-contrast-titlebar-logo-filter: brightness(1.12) contrast(1.14) drop-shadow(0 0 0.42rem rgba(var(--primal-rgb), 0.42));
+    --dlux-filter-submit-btn-secondary-bg: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 58%), linear-gradient(180deg, rgba(29, 24, 21, 0.98), rgba(16, 13, 12, 0.96));
+    --dlux-filter-clear-btn-warning-bg: radial-gradient(circle at top, rgba(201, 162, 39, 0.12), transparent 58%), linear-gradient(180deg, rgba(29, 24, 21, 0.98), rgba(16, 13, 12, 0.96));
     --dlux-file-tool-scan-bg: rgba(201, 162, 39, 0.16);
+    --dlux-menu-danger-hover-bg: rgba(139, 58, 58, 0.24);
+    --dlux-menu-danger-focus-bg: rgba(139, 58, 58, 0.24);
     --dlux-btn-primary-hover-bg: linear-gradient(135deg, var(--primal_dark) 0%, color-mix(in srgb, var(--primal_dark) 50%, var(--retro-bronze)) 100%);
     --dlux-alert-info-bg: rgba(184, 115, 51, 0.12);
-    --dlux-accordion-button-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.08) 0%, transparent 100%);
+    --dlux-user-trigger-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.1), rgba(184, 115, 51, 0.08));
     --dlux-user-trigger-hover-bg: linear-gradient(135deg, rgba(var(--primal-rgb), 0.16), rgba(184, 115, 51, 0.12));
     --dlux-driver-popover-next-btn-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.94), rgba(184, 115, 51, 0.86));
 
     /* Shadows and glows */
-    --dlux-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-    --dlux-raised-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(var(--primal-rgb), 0.1);
-    --dlux-chip-shadow: inset 0 1px 0 0 rgba(245, 235, 224, 0.04), 0 10px 22px -18px rgba(0, 0, 0, 0.38);
-    --dlux-fill-shadow: none;
-    --dlux-tile-hover-shadow: 0 16px 34px rgba(0, 0, 0, 0.48), 0 0 24px rgba(var(--primal-rgb), 0.12), inset 0 1px 0 rgba(245, 235, 224, 0.05), inset 0 -1px 0 rgba(201, 162, 39, 0.16);
+    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
     --dlux-float-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 26px rgba(var(--primal-rgb), 0.1);
     --dlux-lift-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 18px rgba(var(--primal-rgb), 0.08), inset 0 1px 0 rgba(245, 235, 224, 0.04), inset 0 -1px 0 rgba(184, 115, 51, 0.14);
-    --dlux-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-    --dlux-text-glow: 0 2px 10px rgba(0, 0, 0, 0.5);
-    --dlux-text-glow-soft: 0 0 10px rgba(var(--primal-rgb), 0.1);
-    --dlux-hover-mark: inset 3px 0 0 rgba(var(--primal-rgb), 0.82), inset 0 0 0 1px rgba(var(--primal-rgb), 0.18);
-    --dlux-logo-halo: brightness(1.12) contrast(1.14) drop-shadow(0 0 0.42rem rgba(var(--primal-rgb), 0.42));
-    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
-    --dlux-btn-primary-hover-shadow: 0 0 20px rgba(var(--primal-rgb), 0.3);
     --dlux-picker-ring: 0 0 0 2px var(--body), 0 0 0 4px var(--primal), 0 0 18px rgba(var(--primal-rgb), 0.24);
-    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    --dlux-menu-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+    --dlux-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
     --dlux-card-hover-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--primal-rgb), 0.08);
-    --dlux-module-card-module-icon-wrapper-shadow: 0 0 16px rgba(var(--primal-rgb), 0.1), inset 0 0 14px rgba(184, 115, 51, 0.07);
+    --dlux-lang-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+    --dlux-module-card-hover-shadow: 0 16px 34px rgba(0, 0, 0, 0.48), 0 0 24px rgba(var(--primal-rgb), 0.12), inset 0 1px 0 rgba(245, 235, 224, 0.05), inset 0 -1px 0 rgba(201, 162, 39, 0.16);
+    --dlux-chart-container-sys-hover-shadow: 0 16px 34px rgba(0, 0, 0, 0.48), 0 0 24px rgba(var(--primal-rgb), 0.12), inset 0 1px 0 rgba(245, 235, 224, 0.05), inset 0 -1px 0 rgba(201, 162, 39, 0.16);
     --dlux-titlebar-shadow: 0 2px 20px rgba(0, 0, 0, 0.4);
     --dlux-titlebar-btn-light-hover-shadow: 0 0 15px rgba(var(--primal-rgb), 0.2);
+    --dlux-titlebar-halo-titlebar-logo-filter: brightness(1.12) contrast(1.14) drop-shadow(0 0 0.42rem rgba(var(--primal-rgb), 0.42));
     --dlux-theme-preview-active-shadow: 0 0 18px rgba(var(--primal-rgb), 0.24);
+    --dlux-filter-form-control-shadow: inset 0 1px 0 rgba(245, 235, 224, 0.04), 0 10px 22px -18px rgba(0, 0, 0, 0.38);
+    --dlux-filter-submit-btn-secondary-shadow: inset 0 1px 0 rgba(245, 235, 224, 0.04), 0 12px 24px -18px rgba(0, 0, 0, 0.4);
+    --dlux-filter-clear-btn-warning-shadow: inset 0 1px 0 rgba(245, 235, 224, 0.04), 0 12px 24px -18px rgba(0, 0, 0, 0.4);
     --dlux-dropdown-menu-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    --dlux-context-menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
     --dlux-menu-danger-shadow: inset 3px 0 0 rgba(201, 107, 107, 0.76), inset 0 0 0 1px rgba(201, 107, 107, 0.16);
+    --dlux-h1-glow: 0 2px 10px rgba(0, 0, 0, 0.5);
     --dlux-icon-glow: 0 0 5px rgba(var(--primal-rgb), 0.22);
-    --dlux-modern-tabs-nav-link-active-shadow: inset 0 -2px 0 0 #d4a574;
-    --dlux-tooltip-inner-shadow: none;
-    --dlux-user-trigger-shadow: 0 0 18px rgba(var(--primal-rgb), 0.08);
     --dlux-current-theme-indicator-shadow: inset 0 0 0 1px rgba(245, 235, 224, 0.06), 0 6px 16px rgba(0, 0, 0, 0.24), 0 0 18px rgba(var(--primal-rgb), 0.12);
+    --dlux-avatar-preview-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(var(--primal-rgb), 0.1);
+    --dlux-profile-img-container-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(var(--primal-rgb), 0.1);
 
     /* Form fields */
     --dlux-form-surface: linear-gradient(180deg, rgba(26, 22, 20, 0.98), rgba(15, 13, 12, 0.96));
     --dlux-form-border: rgba(var(--primal-rgb), 0.15);
     --dlux-form-border-strong: rgba(var(--primal-rgb), 0.35);
     --dlux-form-muted: #a09084;
-    --dlux-form-control-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 3px 10px 0 rgba(15, 23, 42, 0.027);
+    --dlux-form-control-file-file-selector-button-hover-bg: linear-gradient(135deg, var(--primal_dark) 0%, var(--retro-bronze) 100%);
+    --dlux-form-check-input-line: rgba(var(--primal-rgb), 0.3);
 
     /* Tables */
     --dlux-table-surface: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.08), transparent 66%), linear-gradient(180deg, rgba(29, 24, 21, 0.98), rgba(13, 11, 10, 0.99));
@@ -156,13 +159,14 @@
     --dlux-table-row-deleted-text: #a08a75;
     --dlux-table-row-danger-bg: rgba(78, 28, 28, 0.82);
     --dlux-table-row-danger-hover-bg: rgba(98, 36, 36, 0.9);
-    --dlux-page-label-ink: #fff;
+    --dlux-page-title-glow: 0 2px 10px rgba(0, 0, 0, 0.5);
 
     /* Sidebar */
     --dlux-sidebar-edge-color: rgba(var(--primal-rgb), 0.15);
     --dlux-sidebar-folder-bg: rgba(42, 28, 18, 0.28);
     --dlux-sidebar-shadow: -5px 0 30px rgba(0, 0, 0, 0.5);
     --dlux-sidebar-toolbar-bg: linear-gradient(180deg, rgba(245, 235, 224, 0.04), rgba(255, 255, 255, 0)), linear-gradient(to top, rgba(var(--primal-rgb), 0.18), rgba(13, 11, 10, 0.95));
+    --dlux-sidebar-toolbar-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 -10px 24px rgba(0, 0, 0, 0.3);
     --dlux-sidebar-density-chip-ink: rgba(232, 221, 212, 0.55);
 
     /* Setup builder */
@@ -217,16 +221,8 @@
 
 /* --- Buttons --- */
 :root.theme-retro :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light),
-:root.theme-retro .btn-primary *,
 :root.theme-retro .btn-primary:is(:hover, :active) {
     font-weight: 600 !important;
-}
-
-:root.theme-retro .glass-card .action-btn {
-    min-height: 42px;
-    padding: 10px 20px;
-    font-size: 0.95rem;
-    line-height: 1.2;
 }
 
 /* --- Forms and fields --- */
@@ -235,14 +231,7 @@
     box-shadow: 0 0 0 0.2rem rgba(var(--primal-rgb), 0.2) !important;
 }
 
-:root.theme-retro .form-control[type="file"]::file-selector-button {
-    padding: 0.375rem 0.75rem;
-    transition: all 0.3s ease !important;
-    cursor: pointer;
-}
-
 :root.theme-retro .form-control[type="file"]::file-selector-button:hover {
-    background: linear-gradient(135deg, var(--primal_dark) 0%, var(--retro-bronze) 100%) !important;
     box-shadow: 0 0 15px rgba(var(--primal-rgb), 0.2) !important;
 }
 
@@ -250,14 +239,6 @@
 :root.theme-retro .dlux-filter :is(.form-control, .form-select),
 :root.theme-retro .dlux-filter textarea {
     border-color: rgba(var(--primal-rgb), 0.18) !important;
-}
-
-:root.theme-retro .dlux-filter .btn.dlux-filter-submit.btn-secondary {
-    background: radial-gradient(circle at top, rgba(var(--primal-rgb), 0.12), transparent 58%), linear-gradient(180deg, rgba(29, 24, 21, 0.98), rgba(16, 13, 12, 0.96)) !important;
-}
-
-:root.theme-retro .dlux-filter .btn.dlux-filter-submit {
-    background: linear-gradient(180deg, rgba(28, 22, 18, 0.98), rgba(18, 15, 12, 0.96)) !important;
 }
 
 /* --- Menus --- */
@@ -272,28 +253,7 @@
     outline-color: var(--primal) !important;
 }
 
-/* --- Users, profile and activity --- */
-:root.theme-retro .glass-profile .action-btn {
-    min-height: 42px;
-    padding: 10px 20px;
-    font-size: 0.95rem;
-    line-height: 1.2;
-}
-
-/* --- Reports and dashboard --- */
-:root.theme-retro .module-card .module-icon-wrapper {
-    background: radial-gradient(circle at 30% 30%, rgba(var(--primal-rgb), 0.22), transparent 68%), linear-gradient(180deg, rgba(36, 28, 24, 0.98), rgba(16, 13, 11, 0.94)) !important;
-}
-
 /* --- Tutorial --- */
-:root.theme-retro .driver-popover-next-btn:hover {
-    background: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(184, 115, 51, 0.94)) !important;
-}
-
-:root.theme-retro .driver-popover-close-btn:hover {
-    color: var(--retro-gold) !important;
-}
-
 :root.theme-retro #tutorial-controls {
     --tut-next-shadow: rgba(184, 115, 51, 0.3);
 }

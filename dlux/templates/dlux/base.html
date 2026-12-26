@@ -78,10 +78,11 @@
     {% block settings_styles %}{% endblock %}
     <meta name="dlux-lazy-styles">
     {% if DLUX_ACTIVE_THEME %}
-    <link rel="stylesheet" href="{% dlux_static DLUX_ACTIVE_THEME.css_path %}" data-dlux-theme-css="{{ DLUX_ACTIVE_THEME.slug }}">
+    {% if DLUX_ACTIVE_THEME.components_path %}<link rel="stylesheet" href="{% dlux_static DLUX_ACTIVE_THEME.components_path %}" data-dlux-theme-components>
+    {% endif %}<link rel="stylesheet" href="{% dlux_static DLUX_ACTIVE_THEME.css_path %}" data-dlux-theme-css="{{ DLUX_ACTIVE_THEME.slug }}">
     {% endif %}
     <template id="dlux-theme-stylesheets">{% for theme in DLUX_THEMES %}
-        <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}">{% endfor %}
+        <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}"{% if theme.components_path %} data-dlux-theme-components="{% dlux_static theme.components_path %}"{% endif %}>{% endfor %}
     </template>
     {% dlux_join_styles %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/card_edges.css' %}">
