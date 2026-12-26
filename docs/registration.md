@@ -228,7 +228,7 @@ Django email behavior to change.
   (default on), toggleable from *System Settings → Security* — disable it and the
   bounce is skipped.
 - With `captcha_enabled` on, every sign-up form, both resend forms and the emailed
-  code form carry the browser check described in
+  code form carry the captcha described in
   [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). A filled trap field
   still gets the generic sent response without the check.
 - Publicly registered users are not automatically assigned a generated scope by

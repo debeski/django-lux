@@ -9,6 +9,7 @@ This file owns the release history for `django-lux`.
 ## Unreleased
 
 - **Google And Apple Fields Follow Their Switch**: in Access & Security the client ID, secret and key fields of a provider, and the trash icon of a saved secret, are greyed out until its own switch is on, like every other setting, with a tooltip that names the switch, in Options and in the setup wizard. They open at once when the switch is clicked, and turning it off keeps what is stored. The redirect URI can be copied either way. Where the Composer agent does not offer a sign-in, its locked fields say so too; only the switch did. `signin_settings_layout()` in `dlux/forms/signin.py`.
+- **Captcha Switch Says What It Is**: "Browser check on public forms" in Access & Security is called "DjangoLux captcha on public forms", in English and Arabic. Its help text says that it is built in and needs no outside service, account or key, that nobody solves a puzzle, and that signing in with a password shows nothing of it until there were two wrong passwords within 15 minutes, from the same address or for the same username. The activity log and the bot-trap setting use the same word. The setting `captcha_enabled` and how it works are unchanged.
 
 ## v1.20.0
 
