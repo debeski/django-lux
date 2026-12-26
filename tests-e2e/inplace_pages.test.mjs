@@ -189,18 +189,18 @@ test('the menus close, the current page is marked and Back returns', () => onPag
 
 test('Back and Forward keep the place while the page fills in', () => onPage(REPORTS, async (page, errors) => {
   const place = () => page.evaluate(() => [
-    Math.round(document.getElementById('mainContent').scrollTop),
+    Math.round(window.DluxDom.scroller().scrollTop),
     document.documentElement.hasAttribute('data-dlux-inplace-place'),
   ]);
   await follow(page, OPTIONS);
   await page.waitForTimeout(500);
   const bottom = await page.evaluate(() => {
-    const main = document.getElementById('mainContent');
-    return Math.round(main.scrollHeight - main.clientHeight);
+    const box = window.DluxDom.scroller();
+    return Math.round(box.scrollHeight - box.clientHeight);
   });
   assert.ok(bottom > 500);
   for (const wanted of [500, 500, bottom]) {
-    await page.evaluate((top) => { document.getElementById('mainContent').scrollTop = top; }, wanted);
+    await page.evaluate((top) => { window.DluxDom.scroller().scrollTop = top; }, wanted);
     await page.goBack();
     await arrived(page, REPORTS);
     await page.goForward();
