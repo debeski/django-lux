@@ -32,6 +32,11 @@ const wear = async (theme) => {
   await page.evaluate((name) => window.setTheme(name), theme);
   await page.waitForFunction((name) => document.documentElement.classList.contains(`theme-${name}`), theme);
 };
+// As a click in the picker does: the next page opens on it.
+const choose = async (theme) => {
+  await wear(theme);
+  await page.evaluate((name) => window.updatePreferences({ theme: name }), theme);
+};
 const look = () => page.evaluate(() => {
   const of = (selector) => { const s = getComputedStyle(document.querySelector(selector)); return [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.boxShadow]; };
   return ['.titlebar', '#sidebar', '.dlux-ribbon', '.table thead th', '.table tbody td', '.btn'].filter((s) => document.querySelector(s)).map(of);
@@ -39,7 +44,7 @@ const look = () => page.evaluate(() => {
 
 test('a switch to a large theme brings the shared sheet, once and first', async () => {
   await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
-  await wear('light');
+  await choose('light');
   await page.reload({ waitUntil: 'networkidle' });
   assert.deepEqual(await sheets(), ['light']);
 
@@ -52,21 +57,33 @@ test('a switch to a large theme brings the shared sheet, once and first', async 
 
 test('a theme switched to looks as it does when the page opens on it', async () => {
   for (const theme of ['dark', 'aether', 'mono']) {
-    await wear('light');
-    await page.waitForTimeout(300);
+    await choose('light');
     await page.reload({ waitUntil: 'networkidle' });
-    await wear(theme);
+    await choose(theme);
     const switched = await look();
-    await page.waitForTimeout(400);
     await page.reload({ waitUntil: 'networkidle' });
     assert.ok(await page.evaluate((name) => document.documentElement.classList.contains(`theme-${name}`), theme), `the page kept ${theme}`);
     assert.deepEqual(await look(), switched, theme);
   }
 });
 
+test('a large theme the page does not list still gets the shared sheet', async () => {
+  await choose('light');
+  await page.reload({ waitUntil: 'networkidle' });
+  const address = await page.evaluate(() => document.getElementById('dlux-theme-stylesheets').content.querySelector('link[data-dlux-theme-css="retro"]').getAttribute('href'));
+  await page.route('**/sys/users/', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/<link[^>]*data-dlux-theme-css="retro"[^>]*>/, '');
+    await route.fulfill({ response, body });
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(await page.evaluate((url) => window.dluxLoadThemeStylesheet('retro', url), address), true);
+  assert.deepEqual(await sheets(), ['components', 'light', 'retro']);
+  await page.unroute('**/sys/users/');
+});
+
 test('the shared sheet leaves a light theme alone', async () => {
-  await wear('light');
-  await page.waitForTimeout(300);
+  await choose('light');
   await page.reload({ waitUntil: 'networkidle' });
   const before = await look();
   await wear('gothic');

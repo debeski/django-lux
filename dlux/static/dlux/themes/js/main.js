@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function() {
         : ['light'];
     const defaultTheme = (window.DLUX_CONFIG && window.DLUX_CONFIG.default_theme) || themes[0] || 'light';
     const themeCssUrls = {};
-    const themeComponentUrls = {};
+    const lightThemes = new Set();
     let componentsLoading = null;
     const themeStylesheets = new Map();
     const previewThemes = new Set();
@@ -20,8 +20,12 @@ document.addEventListener('DOMContentLoaded', function() {
         .querySelectorAll('link[data-dlux-theme-css]')
         .forEach((link) => {
             themeCssUrls[link.dataset.dluxThemeCss] = link.getAttribute('href');
-            themeComponentUrls[link.dataset.dluxThemeCss] = link.dataset.dluxThemeComponents || '';
+            if (!link.hasAttribute('data-dlux-theme-components')) {
+                lightThemes.add(link.dataset.dluxThemeCss);
+            }
         });
+    const componentsUrl = document.getElementById('dlux-theme-stylesheets')?.content
+        .querySelector('link[data-dlux-theme-shared]')?.getAttribute('href') || '';
 
     // Load saved theme
     const savedTheme = ((window.USER_PREFS && window.USER_PREFS.theme) || localStorage.getItem('appTheme') || defaultTheme);
@@ -32,10 +36,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // The large themes share their component rules in one sheet, which has to
     // stand ahead of every theme's own. A page that opened on a light theme has
-    // not linked it yet.
+    // not linked it yet. A theme the page does not list, previewed from an address,
+    // gets it as well: its rules name their themes, so another one is left alone.
     function loadThemeComponents(theme) {
-        const href = themeComponentUrls[theme];
-        if (!href) {
+        if (!componentsUrl || lightThemes.has(theme)) {
             return Promise.resolve(true);
         }
         if (componentsLoading) {
@@ -52,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const stylesheet = document.createElement('link');
         stylesheet.rel = 'stylesheet';
-        stylesheet.href = href;
+        stylesheet.href = componentsUrl;
         stylesheet.dataset.dluxThemeComponents = '';
         componentsLoading = new Promise((resolve) => {
             stylesheet.addEventListener('load', () => resolve(true), { once: true });

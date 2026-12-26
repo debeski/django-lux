@@ -82,7 +82,8 @@
     {% endif %}<link rel="stylesheet" href="{% dlux_static DLUX_ACTIVE_THEME.css_path %}" data-dlux-theme-css="{{ DLUX_ACTIVE_THEME.slug }}">
     {% endif %}
     <template id="dlux-theme-stylesheets">{% for theme in DLUX_THEMES %}
-        <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}"{% if theme.components_path %} data-dlux-theme-components="{% dlux_static theme.components_path %}"{% endif %}>{% endfor %}
+        <link rel="stylesheet" href="{% dlux_static theme.css_path %}" data-dlux-theme-css="{{ theme.slug }}"{% if theme.components_path %} data-dlux-theme-components{% endif %}>{% endfor %}
+        <link data-dlux-theme-shared href="{% dlux_static 'dlux/themes/css/components.css' %}">
     </template>
     {% dlux_join_styles %}
     <link rel="stylesheet" href="{% dlux_static 'dlux/base/css/card_edges.css' %}">
