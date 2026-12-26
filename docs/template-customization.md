@@ -206,8 +206,8 @@ hand-code a third public page chrome.
   `--primal`. See
   [Project Configuration](project-configuration.md#themes-and-fonts) for the tokens.
 
-Its blocks are `title`, `meta`, `extra_css`, `home_screen`, `header`, `nav`, `content`, `footer`
-and `scripts`. Overriding `title` replaces the whole title, and an empty `home_screen` leaves
+Its blocks are `lean_page`, `title`, `meta`, `extra_css`, `home_screen`, `header`, `nav`,
+`content`, `footer` and `scripts`. Overriding `title` replaces the whole title, and an empty `home_screen` leaves
 the manifest, the touch icon and the bar colour out. A project's own scripts go
 in `scripts` as same-origin files (`<script src="..." defer>`), which a strict
 policy allows without a nonce:
@@ -222,6 +222,25 @@ policy allows without a nonce:
 
 The shell does not decide who may see a page: the project's view does. The public
 page's **Enabled** switch governs DjangoLux's own public homepage route only.
+
+### A public page without Bootstrap
+
+Bootstrap and its icons are most of what a small public page downloads. A page that brings its
+own styles leaves both out with any text in the `lean_page` block, best in the project's own
+public base page:
+
+```django
+{% block lean_page %}yes{% endblock %}
+```
+
+- The header with its links and menu button, the [public modal](#public-modal), the footer and
+  the skip link look and work the same. `container`, `visually-hidden`,
+  `visually-hidden-focusable` and `spinner-border` stay.
+- Every other Bootstrap class (`btn`, `row`, `form-control`, `d-flex`) and every `bi` icon has no
+  effect. Text keeps the theme's colours and font, and the browser's own sizes and margins.
+- A few icons: draw them as SVG files, or link `bootstrap/bootstrap-icons.css` in `extra_css`.
+- The shared component rules of a large theme are left out too, as they dress Bootstrap's classes.
+  The theme's own stylesheet, with its colours, stays.
 
 ### Header links
 

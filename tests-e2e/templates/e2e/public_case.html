@@ -1,4 +1,5 @@
 {% extends 'dlux/public_base.html' %}
+{% block lean_page %}{% if request.GET.lean %}yes{% endif %}{% endblock %}
 {% block title %}Case {{ name }}{% endblock %}
 {% block content %}
 <div class="container py-4">

@@ -43,6 +43,12 @@ urlpatterns = [
         '{% extends middle %}{% block nav %}{{ block.super }}<a href="/contact/">Contact</a>{% endblock %}',
         middle=NAV_PAGE,
     )),
+    path('lean/', _page(
+        '{% extends middle %}{% block lean_page %}yes{% endblock %}', middle=NAV_PAGE,
+    )),
+    path('lean/empty/', _page(
+        '{% extends middle %}{% block lean_page %} {% if False %}yes{% endif %} {% endblock %}', middle=NAV_PAGE,
+    )),
     path('nav/header/', _page(
         '{% extends middle %}{% block header %}<header>Own header</header>{% endblock %}', middle=NAV_PAGE,
     )),
@@ -96,6 +102,18 @@ class PublicBaseTests(TestCase):
         for marker in RUNTIME_BLOCKS:
             self.assertNotIn(marker, html)
         self.assertNotIn('smtp.sentinel.example', html)
+
+    def test_a_lean_page_leaves_bootstrap_out(self):
+        _configure(theme='dark', show_titlebar=True)
+        usual, lean, empty = (self._page(address=address) for address in ('/nav/', '/lean/', '/lean/empty/'))
+        self.assertEqual(empty, usual)
+        for part in ('bootstrap/', 'themes/css/components.css'):
+            self.assertIn(part, usual)
+            self.assertNotIn(part, lean)
+        self.assertNotIn('public/css/lean.css', usual)
+        self.assertLess(lean.index('public/css/lean.css'), lean.index('themes/css/dark.css'))
+        self.assertLess(lean.index('themes/css/dark.css'), lean.index('public/css/public_base.css'))
+        self.assertEqual(lean.split('<body', 1)[1], usual.split('<body', 1)[1])
 
     def test_the_page_passes_a_policy_without_inline_code(self):
         html = self._page()
