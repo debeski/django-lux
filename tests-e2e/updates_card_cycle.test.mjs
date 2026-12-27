@@ -210,7 +210,7 @@ const closePage = async () => { await page?.close(); };
 const UPDATER_STATE = (over = {}) => ({
   active_version: '1.10.0', latest_version: '1.10.0', latest_compatible: false, last_checked_at: null,
   last_check_error: '', previous_version: '', skipped_versions: [], update_channel: 'stable', can_manage: true,
-  image: { image: 'debeski/dlux-crm:sales', app_version: '0.9.0', running_digest: 'sha256:aaaaaaaaaaaaaaaa', checked_at: '' },
+  image: { image: 'example/shop:latest', app_version: '0.9.0', running_digest: 'sha256:aaaaaaaaaaaaaaaa', checked_at: '' },
   image_update_available: false, image_update_target: '', ...over,
 });
 
@@ -785,7 +785,7 @@ describe('the application image row', () => {
   test('a locally built image is not offered the registry image as an update', async () => {
     await open('/updater', UPDATER_SCRIPT, { state: UPDATER_STATE({
       last_checked_at: '2026-09-30T10:00:00Z',
-      image: { image: 'debeski/dlux-crm:sales', app_version: '0.9.0', running_digest: '', local_build: true, checked_at: '' },
+      image: { image: 'example/shop:latest', app_version: '0.9.0', running_digest: '', local_build: true, checked_at: '' },
     }) });
     assert.equal(await page.locator('[data-dlux-update-image]').isVisible(), false);
     const ok = page.locator('[data-dlux-image-ok]');

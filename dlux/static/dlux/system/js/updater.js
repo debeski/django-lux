@@ -287,7 +287,7 @@
             return 'sha256:' + String(digest).replace(/^sha256:/, '').slice(0, 12);
         }
         function shortImageName(ref) {
-            // "debeski/sales:latest" -> "debeski/sales"
+            // "example/shop:latest" -> "example/shop"
             if (!ref) return '';
             return String(ref).split('@')[0].replace(/:[^/:]+$/, '');
         }
