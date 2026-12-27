@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.0b3
+
+For servers on 1.21.0b1, 1.21.0b2 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. What changed is what happens when two requests about one account arrive at the same moment.
 
 - **Two Devices Signing In At The Same Moment**: when two devices of one person signed in to a linked app at the same moment, one of them could lose its new sign-in, however few devices the person had. With 20 devices linked, the one used longest ago still goes; if it signs in again at that very moment, it keeps the new sign-in.
 - **Linked Devices That Must Sign In Again**: an app's request that was under way at the moment its device had to sign in again could keep the old sign-in going. The same request could undo a shorter number of days without use. Neither happens any more.
