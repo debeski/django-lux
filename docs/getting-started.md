@@ -323,10 +323,14 @@ touch an existing `admin` account. See
 
 On a fresh install, Dlux protects ordinary requests until the system is configured. In practice, an anonymous visitor can be redirected toward `/sys/setup/`, then on to login, and the first superuser who signs in is guided through the wizard.
 
+![The sign-in page of a fresh installation, with the DjangoLux logo](images/sign-in.webp)
+
 The setup flow first asks the superuser to choose the setup language. That choice
 controls only the first-launch setup UI language and direction. The saved system
 default language is selected separately in the Languages step and can be
 different.
+
+![The setup wizard on its first step, Branding, with all nineteen steps listed above](images/setup-wizard.webp)
 
 The wizard then walks through every System Settings step in order, from Branding
 and Languages to Backups and Extra Features, plus a final Project Settings step

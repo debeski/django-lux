@@ -9,7 +9,7 @@ tags and helpers are in the [Reference](reference.md).
 - **Setup wizard and System Settings:** a 19-step first-run wizard (plus a Project
   Settings step when a project registers settings tiles) and live editors whose
   previews render real pages with the unsaved form. See
-  [System Configuration](system-configuration.md).
+  [System Configuration](system-configuration.md), with a page for each step.
 - **Layered configuration:** database-backed `SystemSettings` over the `DLUX_CONFIG`
   fallback, portable settings import/export and `config.json` bootstrap, with user
   preferences kept per profile. See [Project Configuration](project-configuration.md).
@@ -159,7 +159,7 @@ tags and helpers are in the [Reference](reference.md).
   in a dialog over the list, with the address bar following and Back closing it,
   under the same strict policy. See
   [Template Customization](template-customization.md#public-modal).
-- **Adding a system setting:** the procedure for framework contributors. See
+- **Adding a system setting:** the procedure for contributors. See
   [Adding System Settings](adding-system-settings.md).
 - **Upgrading:** removed and deprecated APIs with their removal targets. See
   [Deprecation Countdown](deprecation-countdown.md).

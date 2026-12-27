@@ -34,7 +34,7 @@ Practical implications:
 To **add a new first-class setting** to the `SystemSettings` pipeline (schema →
 normalizer → export whitelist → form → runtime), follow the step-by-step procedure
 and trap list in [`adding-system-settings.md`](adding-system-settings.md). To store
-**project-owned** config without touching the framework, use the
+**project-owned** config without touching DjangoLux, use the
 `extra_config['app']` namespace described in
 [Project-wide app config](ui-integration.md#project-wide-app-config).
 
@@ -364,7 +364,7 @@ permissions.
 
 ## Dlux-owned UI primitives
 
-Dlux-owned screens must reuse the framework primitive before falling back to a raw
+Dlux-owned screens must reuse the DjangoLux primitive before falling back to a raw
 Django widget or generic Bootstrap structure:
 
 - `DluxFileInput` from `dlux.widgets` for ordinary file uploads. Inside Crispy
@@ -661,7 +661,7 @@ leave it, come back, and use it.
 
 ## The list page
 
-`dlux/list_page.html` is the framework's arrangement of a records screen: the
+`dlux/list_page.html` is DjangoLux's arrangement of a records screen: the
 Ribbon, then the table, inside a `.dlux-list-page` wrapper. It extends
 `dlux/list_base.html`, so the filter assets come with it.
 
@@ -769,7 +769,7 @@ modal-manager deletes independent from any CRUD listener on the page behind it. 
 address does not delete accounts or DjangoLux's and Django's own tables: a manager over
 one of those needs a delete view of its own.
 
-Back is the framework's Back control: `btn btn-outline-secondary rounded-pill
+Back is DjangoLux's Back control: `btn btn-outline-secondary rounded-pill
 dlux-back-link` with `bi bi-arrow-left`. Author a back arrow pointing left, as the
 page reads in LTR, and give the control `dlux-back-link` — `base/css` mirrors the
 icon under `[dir="rtl"]`, the same idiom as the table pagination chevrons.
@@ -1049,7 +1049,7 @@ translation object. A step that asks for an unprefixed name (`sidebar_title`
 instead of the catalog key `tut_sidebar_title`), or a control that reads its own
 strings object, silently falls back to its English literal in every language.
 
-Keep these invariants when extending the framework tour:
+Keep these invariants when extending the DjangoLux tour:
 
 - pass exact catalog keys, including the `tut_` prefix, to the tutorial text helper
 - define every new `tut_*` key in every shipped language;
@@ -1117,7 +1117,7 @@ The table contract:
 - only sizes in `Meta.dlux_per_page_options` reach the paginator; invalid or oversized
   URL values fall back through that precedence. Prefixes and a custom
   `Meta.per_page_field` are supported; a fixed `Meta.dlux_per_page` wins over the URL.
-- built-in per-page controls and the density switcher live in the framework-owned footer
+- built-in per-page controls and the density switcher live in the DjangoLux-owned footer
 - tables with forced `dlux_density` intentionally hide the footer density switcher
 - `Meta.dlux_show_footer = False` (or the `dlux_show_footer=False` constructor kwarg)
   removes the footer entirely and renders every row, because the footer owns the

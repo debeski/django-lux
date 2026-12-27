@@ -1,8 +1,8 @@
-# DjangoLux — A Modern UX/UI Framework for Django
+# DjangoLux — A UI Platform for Django
 
 [![PyPI version](https://img.shields.io/pypi/v/django-lux?color=blue)](https://pypi.org/project/django-lux/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-lux)](https://pypi.org/project/django-lux/)
-[![Django versions](https://img.shields.io/badge/Django-5.1%20%7C%206-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
+[![Django versions](https://img.shields.io/badge/Django-5.2%20%7C%206-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
 [![License](https://img.shields.io/pypi/l/django-lux?color=green)](https://github.com/debeski/django-lux/blob/main/LICENSE)
 [![Downloads](https://img.shields.io/pypi/dm/django-lux?color=orange)](https://pypi.org/project/django-lux/)
 
@@ -10,7 +10,7 @@
   <img src="https://raw.githubusercontent.com/debeski/django-lux/main/dlux/static/img/login_logo.svg" alt="DjangoLux Logo" width="450"/>
 </p>
 
-DjangoLux is a design-first UX/UI framework for Django. It ships a themeable design
+DjangoLux is a design-first UI Platform for Django. It ships a themeable design
 system on Bootstrap 5 (built-in and custom themes, custom fonts, full RTL/LTR and
 multilingual rendering) together with the infrastructure a real application needs:
 a first-launch setup wizard, users, scopes and two-factor sign-in, an audit trail,
@@ -22,6 +22,39 @@ code on its own features.
 Docker Compose stack that [Composer](https://github.com/debeski/composer) deploys,
 checks and updates. The long-form manual lives in
 [`docs/`](https://github.com/debeski/django-lux/blob/main/docs/README.md).
+
+![A library's list of books: sidebar, titlebar with search, a ribbon with tabs and filters, and a table with status badges](https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/library-books.webp)
+
+## One platform, many projects
+
+DjangoLux is not built for one purpose or one product. It is a shared UI/UX base: each
+project brings its models and its rules, and DjangoLux brings the rest. These are
+different projects on the same release, in different themes and languages:
+
+| A shop's orders | A clinic's appointments, in Arabic |
+|---|---|
+| ![A home-goods shop's orders in the Gold theme](https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/shop-orders.webp) | ![A clinic's appointments in Arabic, from right to left, in the Green theme](https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/clinic-appointments-arabic.webp) |
+| **An engineering office's contracts** | **A language school's courses** |
+| ![An engineering office's contracts in the Dark theme](https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/studio-contracts-dark.webp) | ![A language school's courses in Arabic in the Neon theme](https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/school-courses.webp) |
+
+It works the same on a phone:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/phone-shop.webp" alt="The shop's orders on a phone" width="260"/>
+  &nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/debeski/django-lux/main/docs/images/phone-clinic-arabic.webp" alt="The clinic's overview on a phone, in Arabic" width="260"/>
+</p>
+
+What guides it:
+
+- **Its own parts, few others.** DjangoLux keeps third-party dependencies to a minimum and
+  replaces them with its own where it can: its task runner took the place of Celery, and
+  Composer's own agent that of a Docker socket proxy.
+- **Modular.** Features have switches and stay out of the way while they are off. Larger
+  ones are optional extras.
+- **Changed by settings, not by code.** Look, navigation, tables, sign-in and more are
+  chosen in the browser, so projects share one platform with few code changes and few
+  image builds. See [how different one site can look](https://github.com/debeski/django-lux/blob/main/docs/system-configuration.md#the-same-platform-different-looks).
 
 ## Highlights
 

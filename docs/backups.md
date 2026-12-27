@@ -13,6 +13,8 @@ setup wizard (step 18 of 19) and the same group in System Settings. It is stored
 
 ## What a backup contains
 
+![The Backup and Restore page: the form for a new backup, the policy and the finished backups](images/backups.webp)
+
 A backup is a snapshot of every concrete, managed model in the project. Rows are
 written as Django JSON fixtures with natural foreign keys, in dependency order
 (foreign-key and many-to-many targets before the rows that point at them).

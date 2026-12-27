@@ -44,6 +44,8 @@ source. It persists only edited values in `language_config.translations_override
 code-owned values remain the fallback. This makes imports portable and lets a
 project upgrade its source catalog without copying stale rows into the database.
 
+![A clinic's overview page in Arabic, mirrored from right to left](images/clinic-home-arabic.webp)
+
 Language catalogs define the display name, direction, and optional flag. A language
 is available to users only after an administrator includes it in the system catalog.
 Keep the source string complete for both LTR and RTL languages; CSS handles

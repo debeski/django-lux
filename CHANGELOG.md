@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Pictures In The Manual**: the README and the docs show real screens of five invented projects (a library, a shop, a clinic, an engineering office and a language school), in English and Arabic, several themes and on a phone. `node tests-e2e/doc_pictures/take.mjs` takes them again, all or by name, into `docs/images/`.
+- **A Page For Each System Settings Step**: `docs/settings/` explains every toggle, field, selector and builder, one page per step and one for a project's own tiles. `docs/system-configuration.md` is their parent, grouped by purpose, and opens with how different one site can look. `test_docs_hygiene` fails when a setting is missing there, and when a picture is missing, unused or without alt text.
+- **UI Platform**: DjangoLux calls itself a UI Platform instead of a framework in the README, the docs, the package description and the setup tour (`tut_setup_intro_desc`), and the README says what guides it. The Django badge names 5.2, the oldest supported version.
+
 ## v1.21.0b2
 
 For servers on 1.21.0b1 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too.

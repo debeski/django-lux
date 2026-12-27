@@ -5,6 +5,8 @@ default and separate from optional SSO.
 
 ## What It Does
 
+![The sign-up page of a language school with a consent box and Google and Apple buttons](images/sign-up.webp)
+
 When enabled, anonymous users can request a local Dlux account at:
 
 ```text
@@ -30,6 +32,8 @@ Pending approvals are managed at:
 ```
 
 Approve and reject actions are POST-only and superuser-only.
+
+![Pending registrations with Approve and Reject beside each person](images/registrations.webp)
 
 Users created through this path are marked as public-registration-originated in Dlux runtime surfaces so operators can distinguish them from manually created local accounts.
 
@@ -150,7 +154,7 @@ Public registration requires Dlux email delivery. Until it is ready the sign-in
 page shows no sign-up link or emailed-code button, and the sign-up form answers
 that email delivery is not configured. An internal relay without a provider login
 is not ready until a test email has passed; see
-[Ready to send](system-configuration.md#ready-to-send).
+[Ready to send](settings/email.md#ready-to-send).
 
 Setup/System Settings
 step 3 includes an **Email delivery** subsection with two independent choices:
@@ -162,7 +166,7 @@ step 3 includes an **Email delivery** subsection with two independent choices:
 | Provider settings: Entered here (`encrypted_db`) | The provider server is entered on the step and the SMTP password is stored encrypted in `SystemSettings.email_config`. This works with both direct delivery and relay delivery. Exports include only a redacted “password configured” marker, so imported setups must re-enter the secret. |
 | Provider settings: Environment (`env`) | The provider comes from the deployment: the relay's `SMTP_RELAY_*` variables, or the web service's `EMAIL_*` settings for direct delivery. The step shows them read-only and asks only for the sender, which defaults to `DEFAULT_FROM_EMAIL`. |
 
-See [System Configuration](system-configuration.md#email-delivery) for the step
+See [System Configuration](settings/email.md#email-delivery) for the step
 itself. Direct delivery with environment settings reads the standard Django email
 settings:
 

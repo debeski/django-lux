@@ -7,6 +7,10 @@ settings.
 
 ## Users, staff, and permissions
 
+![The user list of a library: full names, scopes, staff tiers and two-factor methods](images/users.webp)
+
+![One person's permissions: group presets, a preview of the staff tier and grouped permissions](images/user-permissions.webp)
+
 User management is available at `/sys/users/`. Staff access is governed by the same
 backend permissions that control its UI: visibility is never authorization. Use
 groups/presets for repeatable permission bundles and scopes when access must be
@@ -14,7 +18,7 @@ limited to an organizational subset of records.
 
 The relevant tiers are:
 
-- **Superuser** — framework-wide administration, including security-sensitive configuration and update approval.
+- **Superuser** — administration of the whole platform, including security-sensitive configuration and update approval.
 - **Global staff** — staff access across scopes, limited by assigned permissions.
 - **Scoped staff** — staff access constrained to the user's active scope.
 
@@ -23,6 +27,8 @@ editing a System Settings field. Mark one landing scope and any applicable group
 presets; DjangoLux applies them after registration activation.
 
 ## Account security in daily use
+
+![A profile page with completeness, account health, two-factor sign-in and signed-in devices](images/profile.webp)
 
 Users can configure TOTP, recover backup codes, manage trusted devices, and end
 recorded sessions from Profile. Trusted sessions take precedence over untrusted
@@ -74,6 +80,8 @@ login/logout, merged User/Profile changes, masked sensitive values, and
 download/export activity. Scope-aware staff see only the activity they are
 authorized to inspect.
 
+![The activity log with tabs for user, system and audit entries](images/activity-log.webp)
+
 The User Report is available to authorized staff from the user directory. It
 combines account/security facts, activity, known devices, and IP observations; the
 modal can be printed through the browser or exported as XLSX.
@@ -92,9 +100,11 @@ year or custom range) gets its own tab in the modal (`report.selected_period_tab
 ### General Reports
 
 General Reports (`/sys/reports/`) count business activity
-(`ActivityLog.category = "user"`) rather than framework infrastructure events. They
+(`ActivityLog.category = "user"`) rather than DjangoLux's own infrastructure events. They
 need `dlux.view_reports` (superusers always pass). The page, its workbook, its print
 view and its archive share one set of criteria:
+
+![The report builder with its period, models and operations](images/reports.webp)
 
 - `window`, with optional inclusive `custom_start`/`custom_end`;
 - repeated `models` and repeated `operations`;
@@ -142,6 +152,8 @@ General Reports produce three outputs:
 - **Archive ZIP**: `entries.xlsx` (the Export Entries workbook), the referenced media
   under `files/`, and `manifest.json`, whose `selection` records the exact
   normalized criteria. Downloading it needs `dlux.download_backup`.
+
+![The printable report with totals and a chart of entries per day](images/reports-print.webp)
 
 The archive is a periodic deliverable, never a restore source, so it carries no
 `data/*.json`: `stream_model_into_zip(include_records=False)` leaves the JSON out
@@ -216,6 +228,8 @@ browser helper probes a local workstation service, which would otherwise produce
 refused-connection noise for every user without the tray application.
 
 ## Deployment operations
+
+![The Operations window with the last deployment check and the list of services](images/operations-window.webp)
 
 Operations is available to superusers from the admin command rail even when inline
 DjangoLux updates are disabled, including Composer development mode. The panel uses

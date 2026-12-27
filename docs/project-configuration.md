@@ -31,7 +31,7 @@ Project-owned application settings belong below `extra_config['app'][namespace]`
 edited through a registered app settings tile rather than by extending the core
 System Settings form; see [Project-wide app config](ui-integration.md#project-wide-app-config)
 and [Settings tiles in Options](ui-integration.md#settings-tiles-in-options).
-`extra_config` itself must not be seeded with framework defaults: doing so can
+`extra_config` itself must not be seeded with DjangoLux defaults: doing so can
 overwrite host-project data.
 
 ## Themes and fonts
@@ -195,7 +195,7 @@ that is down, full or read-only answers 503 instead of a 500 or a hung request.
 `DLUX_DB_FAIL_FAST = False` turns this off. See
 [Database outages](deployment-configuration.md#database-outages).
 
-To add a first-class framework setting, follow
+To add a first-class DjangoLux setting, follow
 [Adding a System Setting](adding-system-settings.md); it must participate in the
 schema, normalization, forms, import/export, and tests.
 
