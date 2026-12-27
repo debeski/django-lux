@@ -11,6 +11,13 @@ This file owns the release history for `django-lux`.
 - **Two Devices Signing In At The Same Moment**: when two devices of one person signed in to a linked app at the same moment, one of them could lose its new sign-in, however few devices the person had. With 20 devices linked, the one used longest ago still goes; if it signs in again at that very moment, it keeps the new sign-in.
 - **Linked Devices That Must Sign In Again**: an app's request that was under way at the moment its device had to sign in again could keep the old sign-in going. The same request could undo a shorter number of days without use. Neither happens any more.
 
+## v1.21.0b2
+
+For servers on 1.21.0b1 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too.
+
+- **Home Screen Icon Of A Site Without A Logo**: a site that keeps DjangoLux's own logo had no touch icon and only a vector picture in its manifest, because static addresses carry the release on a running server. It gets the drawn icons.
+- **Problems First In The Operations Window**: the findings of a check list problems, then warnings, then what is fine. The short list showed the first two in the order of the check, so an open problem could sit behind "Show all" under a green line.
+
 ## v1.21.0b1
 
 For servers on 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later, as 1.20.3 does; the names of Composer's containers and the count of open findings after a repair need Composer 1.14. A project with a bar that sticks to the top of a page, or a script that reads `#mainContent.scrollTop`, reads "The Page Scrolls On A Phone" first; one that still sets an old key name reads "Old Key Names Removed".
