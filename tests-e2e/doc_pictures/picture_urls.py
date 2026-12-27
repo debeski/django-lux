@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 from django.conf import settings
+from django.core.servers.basehttp import WSGIServer
 from django.urls import include, path, re_path
 from django.views.static import serve
 
@@ -17,6 +18,9 @@ weather.current_weather = lambda config, location, language: {
     'location': location['name'], 'temperature': 17, 'feels_like': 16, 'unit': '°C', 'icon': 'cloud-sun',
     'description': 'غيوم متفرقة' if language == 'ar' else 'Scattered clouds', 'observed_at': 1794996600, 'stale': False,
 }
+
+# The development server lets ten connections wait and drops the rest; the pages here load side by side.
+WSGIServer.request_queue_size = 256
 
 # The numbers of a small server, not of the computer that takes the pictures.
 options.psutil = SimpleNamespace(

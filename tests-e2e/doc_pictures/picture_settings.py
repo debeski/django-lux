@@ -46,3 +46,10 @@ DLUX_APP_VERSION = '2.4.0'
 # The Updates card and the Operations window as a deployment shows them; seed_site.py
 # writes what the worker and Composer's agent would have recorded.
 DLUX_INLINE_UPDATES_ENABLED = True
+# The stylesheets of a page come joined, as on a server.
+DLUX_JOIN_STYLES = True
+
+# As in every project: puts dlux in front of the packages whose templates it replaces.
+from dlux.utils import dlux_settings  # noqa: E402
+
+dlux_settings(globals())

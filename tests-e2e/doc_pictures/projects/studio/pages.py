@@ -3,7 +3,6 @@ from django.urls import path
 from dlux.views import DynamicModalManagerView
 
 from ..common import Page, urls_for
-from .forms import ContractForm
 from .models import Contract, Job
 
 PAGES = [
@@ -20,6 +19,5 @@ urlpatterns = urls_for(PAGES, [
 urlpatterns += [
     path('contracts/<int:pk>/window/', DynamicModalManagerView.as_view(
         model=Contract, show_form=False, show_table=False, template_name='projects/contract.html'), name='contract_window'),
-    path('contracts/<int:pk>/form/', DynamicModalManagerView.as_view(
-        model=Contract, form_class=ContractForm, show_table=False), name='contract_form'),
+    path('contracts/<int:pk>/form/', DynamicModalManagerView.as_view(model=Contract, show_table=False), name='contract_form'),
 ]

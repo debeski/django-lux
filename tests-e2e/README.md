@@ -250,16 +250,25 @@ you commit it.
 - **`LOOKS` in `data.py`** are the settings behind the showcase in
   `docs/system-configuration.md`.
 - **The same picture every time.** Fixed window sizes, a clock that stands still
-  (`picture_settings.py`), a seeded random generator and no animation.
+  (`picture_settings.py`), a seeded random generator and no animation. The browser may still
+  round a column line by a pixel.
+- **Set up like a real project**, through `dlux_settings(globals())` and with joined
+  stylesheets. `dlux.tests.settings` alone lists the apps in another order and then shows
+  other templates.
+- **Nothing missing.** A page that lost a stylesheet, picture or script is loaded again, up
+  to three times; after that the script fails and keeps the old picture.
 - **Stand-ins.** These sites have no Composer, worker or internet. `picture_urls.py` answers
   for the weather, the providers' relay and the server's disk; `seed_site.py` writes the
   backups, the deployment check and the service list a real stack would have recorded.
 - Each site has its own database under `doc_pictures/state/` and its own port from 8860
   (`E2E_PORT` moves it). Three sites run at once; `DOC_SITES_AT_ONCE=1` is gentler.
 
-**Retake before 1.22.0 is released:** the ones `--list` marks. System Settings, the
-translation editor, Options, the sidebar and the phone layout change in that release, so
-take every page picture with a sidebar again too: run it without names.
+**To retake**, as `--list` marks them:
+
+- after 1.21.1, the ones that show a fault fixed there: the arrows of the PDF viewer, the
+  Operations window, and zebra stripes and button height in the restyled library;
+- before 1.22.0 is released, all of them: run it without names. System Settings, the
+  translation editor, Options, the sidebar and the phone layout change in that release.
 
 ## Page weight
 

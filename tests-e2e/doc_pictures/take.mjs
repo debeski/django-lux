@@ -29,7 +29,7 @@ const run = promisify(execFile);
 
 const args = process.argv.slice(2);
 if (args.includes('--list')) {
-  PICTURES.forEach((picture) => console.log(`${picture.name}${picture.retake ? '  (retake before 1.22.0)' : ''}`));
+  PICTURES.forEach((picture) => console.log(`${picture.name}${picture.retake ? `  (retake ${picture.retake})` : ''}`));
   process.exit(0);
 }
 const unknown = args.filter((name) => !PICTURES.some((picture) => picture.name === name));
@@ -93,19 +93,29 @@ async function prefer(page, values) {
 const failed = [];
 const taken = [];
 
-async function take(browser, base, state, picture) {
+/** Take one picture. A file the page asked for and did not get spoils it, so it is taken again. */
+async function take(browser, base, state, picture, tries = 3) {
   const page = await open(browser, base, picture, state);
+  const lost = [];
+  page.on('requestfailed', (request) => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') lost.push(`${request.failure()?.errorText} ${request.url()}`); });
+  page.on('response', (response) => { if (response.status() >= 400) lost.push(`${response.status()} ${response.url()}`); });
   try {
     await page.goto(picture.path);
     await quiet(page);
     await picture.do?.(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
+    if (lost.length) throw new Error(`the page lost ${lost.length} file(s), first ${lost[0]}`);
     const target = picture.part ? page.locator(picture.part).first() : page;
     await target.screenshot({ path: path.join(STATE, 'png', `${picture.name}.png`), animations: 'disabled', caret: 'hide' });
     taken.push(picture.name);
     console.log(`taken  ${picture.name}`);
   } catch (error) {
+    if (tries > 1) {
+      console.log(`again  ${picture.name}: ${error.message.split('\n')[0]}`);
+      await take(browser, base, state, picture, tries - 1);
+      return;
+    }
     await page.screenshot({ path: path.join(STATE, 'failed', `${picture.name}.png`) }).catch(() => {});
     failed.push(`${picture.name}: ${error.message.split('\n')[0]}`);
   } finally {
