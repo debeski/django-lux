@@ -76,20 +76,11 @@
 
         function updateCurrentThemeIndicator(theme) {
             const resolvedTheme = theme || (window.DLUX_CONFIG && window.DLUX_CONFIG.default_theme) || 'light';
-            const activeOption = Array.from(options).find(
-                (opt) => opt.getAttribute('data-theme') === resolvedTheme
-            );
-            const activeSwatch = Array.from(swatches).find(
-                (swatch) => swatch.getAttribute('data-theme') === resolvedTheme
-            );
-            const preview = activeOption || activeSwatch;
-
-            if (preview?.dataset.themeColor) {
-                indicator.style.background = preview.dataset.themeColor;
-            } else if (preview) {
-                indicator.style.background = window.getComputedStyle(preview).background;
-            } else {
-                indicator.style.background = '';
+            // The swatch of the theme (themes/css/previews.css), which the server draws from the start.
+            const swatchClass = `dlux-theme-preview--${resolvedTheme}`;
+            if (!indicator.classList.contains(swatchClass)) {
+                indicator.classList.remove(...Array.from(indicator.classList).filter((name) => name.startsWith('dlux-theme-preview--')));
+                indicator.classList.add(swatchClass);
             }
 
             if (isDirectToggle && themeNames.length === 2) {
