@@ -619,6 +619,9 @@ def check_identity_code(request, raw_code, *, second_factor):
             cache.delete(_otp_cooldown_key(user, IDENTITY_INTENT))
     if not valid and second_factor:
         valid = _consume_backup_code(profile, code)
+        if valid:
+            log_audit_event(request, '2fa_change', 'UPDATE', instance=user, model_name='2fa',
+                            details={'method': 'backup_code', 'intent': IDENTITY_INTENT})
     if valid:
         cache.delete(_twofa_user_key(user))
         return True
