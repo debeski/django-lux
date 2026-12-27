@@ -739,6 +739,7 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
     from django.utils import timezone
 
     from ..models import SocialIdentity
+    from .client_apps import still_the_same_account
     from .registration import (
         RegistrationConsentRequired, public_registration_config, registration_consent,
         registration_throttle_allows,
@@ -757,10 +758,14 @@ def resolve(request, provider, claims, *, consent_agreed=False, first_name='', l
             # keep their own password and second factor as the only way in.
             if user.is_staff or user.is_superuser:
                 return Outcome('error', code='staff')
-            SocialIdentity.objects.create(
-                user=user, provider=provider, subject=claims['sub'],
-                email=claims.get('email', ''), private_email=bool(claims.get('private_email')),
-            )
+            with transaction.atomic():
+                # Not one that becomes staff at this moment, either.
+                if not still_the_same_account(user):
+                    return Outcome('error', code='state')
+                SocialIdentity.objects.create(
+                    user=user, provider=provider, subject=claims['sub'],
+                    email=claims.get('email', ''), private_email=bool(claims.get('private_email')),
+                )
             from ..utils import log_audit_event
 
             log_audit_event(request, 'connected_account_change', 'ACCOUNT_CONNECT', instance=user,

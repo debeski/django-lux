@@ -18,9 +18,9 @@ from django.urls import reverse
 
 from dlux.auth import approval_session, client_apps, social
 from dlux.auth.trust import enforce_single_active_session, sync_session_device_metadata
-from dlux.models import Profile, SocialIdentity
+from dlux.models import ActivityLog, Profile, SocialIdentity
 from dlux.tests.client_app_case import ClientAppCase
-from dlux.tests.test_connected_accounts import NEW, Base, claims
+from dlux.tests.test_connected_accounts import NEW, PASSWORD, Base, claims
 from dlux.views import twofa
 
 User = get_user_model()
@@ -168,6 +168,34 @@ class ConnectedAccountTests(Base):
         self.assertEqual(social.connect(user, 'google', claims()), 'state')
         self.assertFalse(SocialIdentity.objects.exists())
         self.assertEqual(social.connect(same, 'google', claims()), '')
+
+    def test_somebody_becomes_staff_while_an_account_is_linked_by_its_address(self):
+        user = self.user()
+        real = social._existing_user_for
+
+        def found(*args):
+            answer = real(*args)
+            staff = User.objects.get(pk=user.pk)
+            staff.is_staff = True
+            staff.save()
+            return answer
+
+        with patch.object(social, '_existing_user_for', found):
+            self.assertEqual(self.resolve().code, 'state')
+        self.assertFalse(SocialIdentity.objects.exists())
+        self.assertEqual(self.resolve().code, 'staff')
+
+    def test_a_backup_code_that_says_who_it_is_goes_into_the_log(self):
+        user = self.user()
+        user.profile.is_email_2fa_enabled = True
+        user.profile.backup_codes = twofa._hash_backup_code_values(['11111111'])
+        user.profile.save()
+        client = self.sign_in_as(user)
+        log = ActivityLog.objects.filter(action='UPDATE', model_name='2fa')
+        self.assertNotIn('success', self.connect(client, current_password=PASSWORD, code='22222222').json())
+        self.assertFalse(log.exists())
+        self.assertTrue(self.connect(client, current_password=PASSWORD, code='11111111').json()['success'])
+        self.assertEqual(log.get().details['method'], 'backup_code')
 
 
 class ApprovalInTwoTabsTests(ClientAppCase):
