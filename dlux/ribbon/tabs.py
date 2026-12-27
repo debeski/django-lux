@@ -26,6 +26,7 @@ from typing import Any, List, Optional
 
 from ..access import apply_modal_queryset_filters
 from ..utils.authorization import hides_path
+from ..utils.authorization import without_hidden_order
 from ..utils.users import restrict_user_rows
 
 #: A tab's query value identifies it. For a field source that is the field's own
@@ -293,6 +294,7 @@ def _field_tabs(model, source, strings, request=None):
             queryset = related._default_manager.all()
             if user is not None:
                 queryset = apply_modal_queryset_filters(restrict_user_rows(user, related, queryset), user)
+                queryset = without_hidden_order(user, queryset)
         for obj in queryset:
             if not wanted(obj.pk):
                 continue

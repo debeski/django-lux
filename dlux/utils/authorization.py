@@ -9,7 +9,7 @@ import os
 import re
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
-from functools import lru_cache
+from functools import lru_cache, partial
 import inspect
 from pathlib import Path
 import unicodedata
@@ -19,15 +19,16 @@ from django.conf import settings
 from django.contrib.messages import constants as messages
 from django.db import models as dj_models
 from django.db.models import ManyToManyRel, Q
-from django.db.models.expressions import Col, ResolvedOuterRef
 from django.db.models.fields.files import FieldFile
 from django.db.models.fields.related import ManyToManyField
-from django.db.models.sql.query import Query
 from django.forms import modelform_factory
 from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.module_loading import import_string
+from .row_order import in_visible_order as _in_visible_order
+from .row_order import order_tells as _order_tells
+from .row_order import without_hidden_order as _without_hidden_order
 from ..system.constants import (
     DEFAULT_HOME_URL,
     DEFAULT_NAVBAR_MODE,
@@ -385,114 +386,19 @@ def hides_order(user, model, path, seen=()):
     return any(hides_order(user, target, name, (*seen, target)) for name in default_order_names(target))
 
 
-def _read_by(term, query, outer=()):
-    """``(model, path or field)`` for everything ``term`` goes by: an order, or a part of one.
-
-    ``query`` is what names in it belong to, ``outer`` the queries around that one. Raw SQL
-    says nothing about itself and gives nothing.
-    """
-    if term is None:
-        return
-    if isinstance(term, str):
-        name = term.lstrip('+-')
-        annotation = query.annotations.get(name)
-        if annotation is not None:
-            # Its own expression may use the name of the field it stands for.
-            yield from _read_by(annotation, query, outer)
-        elif name != '?':
-            yield query.model, name
-    elif isinstance(term, Col):
-        yield term.target.model, term.target
-        if issubclass(query.model or object, term.target.model):
-            # A field of a parent model may be declared on the child.
-            yield query.model, term.target.name
-    elif isinstance(term, ResolvedOuterRef):
-        if outer:
-            yield from _read_by(term.name, outer[0], outer[1:])
-    elif isinstance(term, dj_models.F):
-        yield from _read_by(term.name, query, outer)
-    elif isinstance(term, Q):
-        for child in term.children:
-            if isinstance(child, tuple):
-                yield from _read_by(child[0], query, outer)
-                if hasattr(child[1], 'get_source_expressions') or isinstance(child[1], (dj_models.F, dj_models.QuerySet)):
-                    yield from _read_by(child[1], query, outer)
-            else:
-                yield from _read_by(child, query, outer)
-    elif isinstance(term, (dj_models.QuerySet, Query, dj_models.Subquery)):
-        inner = term if isinstance(term, Query) else term.query
-        around = (query, *outer)
-        for part in (*inner.select, *inner.annotation_select.values(), inner.where, *inner.order_by, *inner.combined_queries):
-            yield from _read_by(part, inner, around)
-    elif hasattr(term, 'get_source_expressions'):
-        for part in term.get_source_expressions():
-            yield from _read_by(part, query, outer)
-
-
-def _order_is_hidden(user, query, term):
-    """Does the order ``term`` of ``query`` go by a field hidden from ``user``?"""
-    for model, by in _read_by(term, query):
-        if isinstance(by, str) and hides_order(user, model, by):
-            return True
-        if not isinstance(by, str) and _step_hidden(user, model, by, by.name):
-            return True
-    return False
-
-
-def _raw_order_is_hidden(user, query):
-    """The same for ``extra(order_by=…)``, whose terms are names of columns."""
-    names = {name.replace('"', '').lstrip('-').split('.')[-1] for name in query.extra_order_by}
-    hidden = hidden_fields(user, query.model)
-    return bool(names & hidden) or any(field.column in names for field in query.model._meta.fields if field.name in hidden)
-
-
-def hidden_order_terms(user, rows):
-    """``(all, hidden)``: the terms ``rows`` are ordered by, and those that go by a field hidden from ``user``."""
-    query = rows.query
-    terms = query.extra_order_by or query.order_by
-    if query.extra_order_by:
-        return list(terms), list(terms) if _raw_order_is_hidden(user, query) else []
-    # Django leaves the model's order out of a grouped query by itself.
-    if not terms and query.default_ordering and query.group_by is None:
-        terms = rows.model._meta.ordering
-    return list(terms), [term for term in terms if _order_is_hidden(user, query, term)]
-
-
 def without_hidden_order(user, rows):
-    """``rows`` without the parts of their order that go by a field hidden from ``user``; newest first when none is left.
-
-    The order the view gave counts like the model's own. What cannot be ordered again keeps
-    its order: a list, a slice, a combined query. ``in_visible_order`` settles those.
-    """
-    if not isinstance(rows, dj_models.QuerySet) or not declaring_models():
-        return rows
-    query = rows.query
-    if query.is_sliced or query.combinator or query.distinct_fields:
-        return rows
-    terms, hidden = hidden_order_terms(user, rows)
-    if not hidden:
-        return rows
-    kept = [term for term in terms if not any(term is one for one in hidden)]
-    # Another key would change what a grouped or a distinct query gives.
-    plain = not (query.distinct or query.values_select or isinstance(query.group_by, tuple))
-    return rows.order_by(*kept) if kept or not plain else rows.order_by('-pk')
+    """``rows`` without the parts of their order that go by a field hidden from ``user`` (see ``row_order``)."""
+    return _without_hidden_order(partial(hidden_fields, user), rows)
 
 
 def in_visible_order(user, rows):
-    """``without_hidden_order()`` for a table or a file: the records of a slice are sorted once they are read."""
-    if not isinstance(rows, dj_models.QuerySet) or not declaring_models():
-        return rows
-    query = rows.query
-    if not (query.is_sliced or query.combinator or query.distinct_fields):
-        return without_hidden_order(user, rows)
-    parts = (query, *query.combined_queries)
-    if not any(hidden_order_terms(user, _queryset_of(rows, part))[1] for part in parts):
-        return rows
-    return sorted(rows, key=lambda record: record.pk, reverse=True)
+    """The same for a table or a file, where a slice or a combined query is read and then sorted."""
+    return _in_visible_order(partial(hidden_fields, user), rows)
 
 
-def _queryset_of(rows, query):
-    return rows if query is rows.query else dj_models.QuerySet(model=query.model, query=query)
+def order_tells(user, rows, term):
+    """Would sorting ``rows`` by ``term``, a name or an expression, go by a field hidden from ``user``?"""
+    return _order_tells(partial(hidden_fields, user), rows, term)
 
 
 def _hidden_in_log(user, model_key):

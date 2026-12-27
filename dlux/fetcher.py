@@ -276,6 +276,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
     - sheet_title: Title of the worksheet.
     """
     s = get_strings()
+    model = queryset.model if isinstance(queryset, QuerySet) else None
     # Before the rows are read: their order tells about a field that is left out below.
     queryset = in_visible_order(request.user, queryset)
     if not queryset:
@@ -290,10 +291,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
 
     # Normalize to iterable if list passed
     data_list = queryset
-    model = None
-    if isinstance(queryset, QuerySet):
-        model = queryset.model
-    elif isinstance(queryset, list) and queryset:
+    if model is None and isinstance(queryset, list):
         model = queryset[0].__class__
         
     if not model:

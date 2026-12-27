@@ -124,6 +124,7 @@ def _nameable_rows(user, rows):
     from .activity_log import logs_field_values
     from .authorization import (
         has_view_permission, user_can_view_user_directory, user_has_model_permission, user_has_section_view_permission,
+        without_hidden_order,
     )
     from .users import restrict_log_rows, restrict_user_rows
     from ..access import apply_modal_queryset_filters
@@ -141,7 +142,8 @@ def _nameable_rows(user, rows):
         allowed = logs_field_values(model)
     if not allowed:
         return rows.none()
-    return apply_modal_queryset_filters(restrict_log_rows(user, model, restrict_user_rows(user, model, rows)), user)
+    rows = apply_modal_queryset_filters(restrict_log_rows(user, model, restrict_user_rows(user, model, rows)), user)
+    return without_hidden_order(user, rows)
 
 
 # Generic Detail - Function gathers reverse and many-to-many related objects.
@@ -251,7 +253,7 @@ def _build_generic_detail_context(instance, request=None):
     # {% dlux_audit_trail %} tag (gated by the show_audit_fields setting +
     # view_audit_fields permission), so they stay out of the flat field loop.
     from ..system.constants import record_visibility_column_names
-    from .authorization import hidden_fields, visible_value
+    from .authorization import hidden_fields, visible_value, without_hidden_order
     user = getattr(request, 'user', None)
     exclude_fields = ['password', *record_visibility_column_names(), *_original_picture_fields(instance),
                       *hidden_fields(user, type(instance))]
@@ -273,7 +275,7 @@ def _build_generic_detail_context(instance, request=None):
             if isinstance(field, ManyToManyField):
                 if value is not None:
                     # evaluate M2M manager
-                    qs = value.all()
+                    qs = without_hidden_order(user, value.all())
                     value = ", ".join(str(item) for item in qs)
                     if not value:
                         value = "-"

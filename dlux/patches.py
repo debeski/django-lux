@@ -604,8 +604,9 @@ def _changes_column(column, path, user):
 def _without_hidden_columns(table_cls, model, request, args, kwargs):
     """Leave the columns out of ``kwargs`` that show a hidden field, and the ways to sort by one. Returns ``args``."""
     from dlux.middleware import get_current_user
+    from django.db.models import QuerySet
     from dlux.utils.authorization import (
-        _hidden_in_log, hides_order, hides_path, in_visible_order, leads_to_changes,
+        _hidden_in_log, hides_order, hides_path, in_visible_order, leads_to_changes, order_tells,
     )
 
     user = getattr(request, 'user', None) or get_current_user()
@@ -622,6 +623,13 @@ def _without_hidden_columns(table_cls, model, request, args, kwargs):
         extra = dict(kwargs.get('extra_columns') or ())
         columns = {**getattr(table_cls, 'base_columns', {}), **extra}
         hidden = []
+        annotations = rows.query.annotations if isinstance(rows, QuerySet) else {}
+
+        def sorts_by_hidden(path):
+            name = str(path).lstrip('-').replace('.', '__')
+            # An annotation of the view stands before a field of that name.
+            return order_tells(user, rows, name) if name.split('__')[0] in annotations else hides_order(user, model, path)
+
         for name, column in columns.items():
             path = getattr(column, 'accessor', None) or name
             if column is None:
@@ -630,7 +638,7 @@ def _without_hidden_columns(table_cls, model, request, args, kwargs):
                 hidden.append(name)
             elif leads_to_changes(model, path):
                 extra[name] = _changes_column(column, path, user)
-            elif any(hides_order(user, model, by) for by in getattr(column, 'order_by', None) or (path,)):
+            elif any(sorts_by_hidden(by) for by in getattr(column, 'order_by', None) or (path,)):
                 # A column that stays may still sort by a hidden field.
                 extra[name] = copy.deepcopy(column)
                 extra[name].orderable = False

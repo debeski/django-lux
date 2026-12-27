@@ -1,5 +1,6 @@
 """Fields a model shows only with a permission (`dlux_field_permissions`), in every general reader of records."""
 import json
+from functools import partial
 from io import BytesIO
 from types import SimpleNamespace
 from unittest import mock
@@ -17,6 +18,7 @@ from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce, Lower, Rank
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase, TestCase
@@ -628,6 +630,17 @@ class FieldPermissionReachTests(TestCase):
             ('a subquery that asks for it', C.order_by(models.Exists(same.filter(cost__gt=50)).desc()), True),
             ('a subquery that compares it', C.annotate(m=models.Exists(C.filter(price__lt=models.OuterRef('cost')))).order_by('m'), True),
             ('a window', C.annotate(m=models.Window(Rank(), order_by=F('cost').asc())).order_by('m'), True),
+            ('a link hidden itself', Shelf.objects.annotate(m=F('best_ware__name')).order_by('m'), True),
+            ('a number of hidden links', Shelf.objects.annotate(m=models.Count('labels')).order_by('-m'), True),
+            ('the year of an annotation', C.annotate(m=F('cost')).order_by(models.Case(models.When(m__gt=50, then=1), default=0)), True),
+            ('a range', C.order_by(models.Case(models.When(price__range=(F('cost') - 9, 100), then=1), default=0)), True),
+            ('a filtered relation', C.annotate(few=models.FilteredRelation('lines', condition=Q(cost__gt=50))).order_by('few__label'), True),
+            ('two subqueries deep', C.order_by(models.Exists(WareLine.objects.filter(models.Exists(
+                ShelfLabel.objects.filter(pk__lt=models.OuterRef(models.OuterRef('cost'))))))), True),
+            ('the first of a subquery', WareLine.objects.order_by(models.Case(models.When(
+                ware__in=C.order_by('cost')[:1], then=1), default=0)), True),
+            ('raw SQL', C.order_by(RawSQL('cost + 1', ())), True),
+            ('raw names that lead on', WareLine.objects.extra(order_by=['ware__cost']), True),
             ('raw columns', C.extra(order_by=['-cost']), True),
             ('raw columns with their table', C.extra(order_by=['-document_files_app_ware.cost']), True),
             ('a link', WareLine.objects.order_by('-ware__cost'), True),
@@ -637,16 +650,19 @@ class FieldPermissionReachTests(TestCase):
             ('another expression', C.annotate(m=F('price') * 2).order_by('-m', Lower('name')), False),
             ('a number of lines', C.annotate(m=models.Count('lines')).order_by('-m'), False),
             ('a subquery about something else', C.annotate(m=models.Subquery(line.values('label')[:1])).order_by('m'), False),
+            ('a number of rows that a hidden field picks', C.filter(cost__gt=1).order_by('name'), False),
+            ('raw columns of another field', C.extra(order_by=['-document_files_app_ware.price']), False),
             ('by chance', C.order_by('?'), False),
         ]
 
     def test_an_order_of_the_view_does_not_tell_either(self):
-        from dlux.utils.authorization import hidden_order_terms, without_hidden_order
+        from dlux.utils.authorization import without_hidden_order
+        from dlux.utils.row_order import split_order
 
         for name, rows, tells in self.orders():
             with self.subTest(name):
                 list(rows)  # The order itself works.
-                self.assertEqual(bool(hidden_order_terms(self.seller, rows)[1]), tells)
+                self.assertEqual(bool(split_order(partial(hidden_fields, self.seller), rows)[1]), tells)
                 shown = without_hidden_order(self.seller, rows)
                 self.assertEqual([row.pk for row in shown] if tells else shown is rows,
                                  sorted((row.pk for row in rows), reverse=True) if tells else True)
@@ -656,9 +672,53 @@ class FieldPermissionReachTests(TestCase):
         from dlux.utils.authorization import without_hidden_order
 
         rows = without_hidden_order(self.seller, Ware.objects.order_by('-cost', 'name', Lower('supplier_note')))
-        self.assertEqual(rows.query.order_by, ('name',))
+        self.assertEqual(rows.query.order_by, ('name', '-pk'))
         with mock.patch.object(Ware._meta, 'ordering', ['cost', '-name']):
-            self.assertEqual(without_hidden_order(self.seller, Ware.objects.all()).query.order_by, ('-name',))
+            self.assertEqual(without_hidden_order(self.seller, Ware.objects.all()).query.order_by, ('-name', '-pk'))
+
+    def test_values_and_groups_keep_what_they_give(self):
+        from dlux.utils.authorization import in_visible_order, without_hidden_order
+
+        values = Ware.objects.order_by('-cost').values('name')
+        self.assertEqual(in_visible_order(self.seller, values[:2]), sorted(values[:2], key=repr))
+        self.assertEqual(sorted(row['name'] for row in without_hidden_order(self.seller, values)), sorted(row['name'] for row in values))
+        self.assertEqual(fetch_excel(self.request(self.seller), Ware.objects.order_by('-cost')[:2]).status_code, 200)
+
+    def test_rows_that_were_read_keep_what_the_view_put_on_them(self):
+        from dlux.utils.authorization import without_hidden_order
+
+        rows = Ware.objects.order_by('cost')
+        for row in rows:
+            row.badge = 'seen'
+        self.assertEqual([row.badge for row in without_hidden_order(self.seller, rows)], ['seen'] * len(rows))
+
+    def test_lists_of_the_framework_itself_do_not_tell(self):
+        from dlux.utils import collect_related_objects
+
+        Ware.objects.all().delete()
+        wares = [Ware.objects.create(name=name, cost=cost) for name, cost in (('mid', 50), ('top', 90), ('low', 10))]
+        config = {'sources': [{'type': 'field', 'field': 'ware'}]}
+        with mock.patch.object(Ware._meta, 'ordering', ['cost']):
+            for user, names in ((self.buyer, ['low', 'mid', 'top']), (self.seller, ['low', 'top', 'mid'])):
+                tabs = build_ribbon_tabs(config, model=WareLine, request=self.request(user))
+                self.assertEqual([tab.label for tab in tabs.items], names)
+        for ware in wares:
+            WareLine.objects.create(label=ware.name, ware=wares[0])
+        with mock.patch.object(WareLine._meta, 'ordering', ['ware__cost', 'label']):
+            shown = list(collect_related_objects(wares[0], user=User.objects.get(pk=self.seller.pk)).values())
+        self.assertEqual(shown, [['low', 'mid', 'top']])
+
+    def test_a_column_that_sorts_by_an_annotation(self):
+        class WareTable(DluxTable):
+            name = tables.Column(order_by=('m',))
+
+            class Meta(DluxTable.Meta):
+                model = Ware
+                fields = ('name',)
+
+        rows = Ware.objects.annotate(m=models.F('cost'))
+        for user, sorts in ((self.seller, False), (self.buyer, True)):
+            self.assertIs(WareTable(rows, request=self.request(user)).columns['name'].orderable, sorts)
 
     def test_files_and_tables_come_in_an_order_that_does_not_tell(self):
         Ware.objects.all().delete()
