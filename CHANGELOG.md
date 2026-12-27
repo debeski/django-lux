@@ -10,8 +10,22 @@ This file owns the release history for `django-lux`.
 
 - **Pictures In The Manual**: the README and the docs show real screens of five invented projects (a library, a shop, a clinic, an engineering office and a language school), in English and Arabic, several themes and on a phone. `node tests-e2e/doc_pictures/take.mjs` takes them again, all or by name, into `docs/images/`.
 - **A Page For Each System Settings Step**: `docs/settings/` explains every toggle, field, selector and builder, one page per step and one for a project's own tiles. `docs/system-configuration.md` is their parent, grouped by purpose, and opens with how different one site can look. `test_docs_hygiene` fails when a setting is missing there, and when a picture is missing, unused or without alt text.
-- **No Private Names In Public Files**: docs, comments, examples, tests and this changelog no longer name the projects, sites and files of the people who use DjangoLux. `test_private_names` checks every tracked file against a list that stays outside the repository, and `test_docs_hygiene` refuses working files and local paths in the docs.
 - **UI Platform**: DjangoLux calls itself a UI Platform instead of a framework in the README, the docs, the package description and the setup tour (`tut_setup_intro_desc`), and the README says what guides it. The Django badge names 5.2, the oldest supported version.
+
+## v1.21.0b3
+
+For servers on 1.21.0b1, 1.21.0b2 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. What changed is what happens when two requests about one account arrive at the same moment.
+
+- **Two Devices Signing In At The Same Moment**: when two devices of one person signed in to a linked app at the same moment, one of them could lose its new sign-in, however few devices the person had. With 20 devices linked, the one used longest ago still goes; if it signs in again at that very moment, it keeps the new sign-in.
+- **Linked Devices That Must Sign In Again**: an app's request that was under way at the moment its device had to sign in again could keep the old sign-in going. The same request could undo a shorter number of days without use. Neither happens any more.
+- **Backup Codes Work Once**: a two-factor backup code sent from two browsers at the same moment signed in both, two codes used at once could leave one of them good, and an old code sent while new ones were made could bring the old list back. A code is spent only if the stored list is still the one it was checked against; otherwise the new list decides.
+- **One Session For Each Person, Two Sign-Ins At Once**: with `prevent_multiple_active_sessions` on, two sign-ins of one person within some milliseconds left both signed in, or signed out both browsers. They take turns now, and exactly one stays. The rule also applies when somebody signs in where another account was signed in before.
+- **A New Password And A Google Or Apple Account**: an account that was being connected at the moment the password changed stayed connected. It is refused now, and the person starts again. So is one that finds its account by the email address at the moment that account becomes staff.
+- **Sessions Kept In The Cache**: a page that was saving its session at the moment the session was ended put it back into the cache, so its forms still worked. It stays ended.
+- **App Codes Used While A New One Is Made**: asking for another QR code no longer deletes one that is allowed at that moment, and approving an app again no longer deletes a code that is being used, so a second use of it still ends the sign-in. "Not mine" also stops a scan that is under way.
+- **Smaller Sign-In Timing Faults**: an app's sign-in that is being finished while the password is stored with a newer hash goes on; a tab that opens a page while a phone's sign-in is approved in another one stays signed in; a device that signs in while its account is deleted is told to erase its copy; a new device with two codes at once takes the place of one device only.
+- **Neutral Examples**: docs, comments, tests and this changelog use neutral examples and wording. `test_docs_hygiene` refuses working files and local paths in the docs.
+- **What's New Page**: `WHATS_NEW.md` tells in plain words what each release line and each stable version brought, linked from the README and the manual. `test_whats_new` fails when a stable version has no row. The sections of 1.10.2, 1.10.3 and 1.14.1, which were released from their own branches, are in this changelog too.
 
 ## v1.21.0b2
 
@@ -1101,6 +1115,10 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **OCR Service In The Project Image**: Optional `django-lux[ocr]` installs the pinned engine dependencies; scaffold builds bake models with `python -m dlux.ocr.fetch_models --if-installed`. The internal-only `ocr` service runs `python -m dlux.ocr.serve` from `WEB_IMAGE`, with offline model loading, resource limits and Composer lifecycle controls. No separate image or registry credentials. Adding/changing engine dependencies requires a project image rebuild.
 - **ASCII Windows Launcher**: The scaffold's `start.ps1` (wrapper version 4, mirroring Composer 1.9) replaces an em dash that Windows PowerShell 5.1 misread as a string terminator; `start.sh` moves to version 4 with no other change.
 
+## v1.14.1
+
+- **Stable Personal Table Preferences**: Promotes 1.14.1b1's per-user column ordering and visibility and the server-owned sticky-form marker. Administrator and developer visibility limits remain enforced. No runtime code, dependency or migration changes from the beta; the paired Composer remains 1.8.0. Released from its own branch; the same work is in 1.15.
+
 ## v1.14.0
 
 - **Stable 1.14**: Promote the 1.14.0b4 implementation: table column inspector and ordering, safe pagination, selectable incremental backup chains, usable Backup Details, Section Manager keyword search and auxiliary service controls. Operations remains available with inline updates disabled. Requires Composer `>=1.8.0b1`; paired stable Composer is 1.8.0. No runtime, dependency or migration changes from b4. Updates-card manifests/history and OCR are outside this release.
@@ -1387,6 +1405,17 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **Custom-Form Assisted Header**: Add the translated Assisted entry legend to clipboard-only forms without model metadata; retain capability gating for sticky reuse.
 - **Clipboard User Isolation**: Purge other users' tab-local snippets on account changes and all snippets on anonymous pages; clear/reload clipboard state when browser history restores a page for a different user, and refuse initialization without a user ID. Sticky-form expansion and live-preview integration remain outside this release.
 - **Stack Schema Stamps**: `dlux startproject` stamps the generated stack files with the stack contract's `schema_version`: `DLUX_STACK_SCHEMA` in `compose.yml`'s `x-environment` (so it reaches web/celery), `LABEL org.dlux.stack-schema` in the `Dockerfile`, and a `dlux stack schema N` header in `compose.dev.yml`, `entrypoint.sh`, `gunicorn.py`, `.secrets/.env` and `.proxy/*`. `dlux.contracts.stack` gains `stack_schema()`, `read_stamp()`, `STACK_SCHEMA_ENV` and `STACK_SCHEMA_LABEL` for Composer to share. New doctor check `stack.schema`: unstamped is `skipped` (informational), mismatch is a `warning`, never an error. `start.sh`/`start.ps1` keep Composer's own `composer-wrapper` marker. Existing projects are unaffected until stamped. No migration.
+
+## v1.10.3
+
+- **Stable PDF Toolkit**: Same implementation and dependency metadata as 1.10.3b1: the optional `dlux.pdf` viewer, editor and history, bounded assembly, and the Settings and Options controls. Requires an image rebuild; no schema migration or data backfill. Released from its own branch; the same work is in 1.11.
+- **Stable Image Floor**: `requires.baked_image` is `>=1.10.3` for this image-rebuild-only release.
+
+## v1.10.2
+
+- **Inline Updates Back Up Again**: An inline apply or rollback takes the pre-update backup before the Composer hand-off, and a failed backup stops the update. Lost in 1.10.0 with the in-container executor. Applies to updates started on 1.10.2 or later.
+- **`dlux_backup` Management Command**: The foreground backup Composer runs before an operator's `dlux update` or `dlux rollback`.
+- **Image Row Check Icon**: Leads its row like the DjangoLux one. No migration.
 
 ## v1.10.2b1
 

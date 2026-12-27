@@ -1,7 +1,8 @@
 # DjangoLux Features
 
 What DjangoLux gives a project, one line per capability, with a link to the doc that
-explains it. Release history is in [CHANGELOG.md](../CHANGELOG.md); commands, routes,
+explains it. Release history is in [What's New](../WHATS_NEW.md) and,
+in detail, in [CHANGELOG.md](../CHANGELOG.md); commands, routes,
 tags and helpers are in the [Reference](reference.md).
 
 ## Configuration

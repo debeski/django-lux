@@ -5,7 +5,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 
 ## Part 1: Project Related
 ### Current Verified Snapshot:
-- 2026-12-27 **1.21.0b2** (#278): home screen icon of a site without a logo, problems first in the Operations window. **1.21.0b1** (#276): pages, tabs, filters and tables switch without a load, the page scrolls on phones, add to home screen, public pages without Bootstrap, large themes on shared rules, a project's own pages in place, old key names removed. Pairs with **Composer 1.14.0b2**; no migration since 1.20.0.
+- 2026-12-27 **1.21.0b3**: two sign-in requests about one account at the same moment (backup codes, app codes, connected accounts, one session for each person, linked devices). **1.21.0b2** (#278): home screen icon of a site without a logo, problems first in the Operations window. **1.21.0b1** (#276): pages, tabs, filters and tables switch without a load, the page scrolls on phones, add to home screen, public pages without Bootstrap, large themes on shared rules, a project's own pages in place, old key names removed. Pairs with **Composer 1.14.0b2**; no migration since 1.20.0.
 - 2026-12-26 **1.20.3 stable** (#273, #274), pairs with Composer 1.13.3, no migration: fields that need a permission of their own, row filters on the sections page and in the entries export, who hands out a preset, the ribbon preview for superusers; security fixes. A release skips the tests that its pull request passed on identical code (`scripts/ci_passed.py`).
 - 2026-12-26 **1.20.0 stable** (#265), one additive migration (`0038_client_apps`), runs with Composer 1.11.0b1 or later: linked apps and devices, saves in a window without a page load, public modal, clean pictures, password once in ten minutes, backups counted by kind, an update that names its steps; security fixes (GHSA-fpfc-hm7v-c96r). 1.20.1 and 1.20.2 followed the same day with fixes.
 - 2026-12-23 **1.19.0 stable** (#247) with **Composer 1.13.0**: `DLUX_KEY`, restore with another server's key, sessions kept in the database, stack schema 6 (the proxy sends downloads), optional HTTPS in the stack's Caddy, a check before every start. 1.19.1 to 1.19.4 are fixes.
@@ -47,6 +47,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-27 1.21.0b3: the Python suite, its sign-in tests on PostgreSQL 17 too, the whole browser suite 804/804.
 - 2026-12-27 1.21.0b2: the Python suite and the browser tests of the Operations window; on b1 the whole browser suite 803/803.
 - 2026-12-26 1.20.3: the whole Python suite 5,390 OK (9 skipped), the whole browser suite 737/737 on its first beta, `release_check` bare + v1.20.2 + `--classify`.
 ### One-line info about last time edited Docs:

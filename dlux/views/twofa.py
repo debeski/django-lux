@@ -108,11 +108,29 @@ def _hash_backup_code_values(codes):
 
 
 def _consume_backup_code(profile, raw_code):
+    """Is ``raw_code`` a backup code of ``profile``? A right one is spent.
+
+    The hashes take seconds. If another request changed the codes meanwhile, the new list decides.
+    """
     normalized = str(raw_code or '').strip()
     if not normalized:
         return False
+    # Each new round means that another request has just used or replaced codes.
+    for _round in range(10):
+        as_read = profile.backup_codes
+        matched, remaining_codes = _match_backup_code(as_read or [], normalized)
+        if remaining_codes is None:
+            return False
+        profiles = type(profile)._base_manager.filter(pk=profile.pk)
+        if profiles.filter(backup_codes=as_read).update(backup_codes=remaining_codes):
+            profile.backup_codes = remaining_codes
+            return matched
+        profile.refresh_from_db(fields=['backup_codes'], from_queryset=profiles)
+    return False
 
-    stored_codes = list(profile.backup_codes or [])
+
+def _match_backup_code(stored_codes, normalized):
+    """``(found, the codes to store now)``; ``None`` for the codes when nothing is to be stored."""
     remaining_codes = []
     matched = False
     saw_legacy_value = False
@@ -134,16 +152,7 @@ def _consume_backup_code(profile, raw_code):
             continue
         remaining_codes.append(make_password(stored_code))
 
-    if matched:
-        profile.backup_codes = remaining_codes
-        profile.save(update_fields=['backup_codes'])
-        return True
-
-    if saw_legacy_value:
-        profile.backup_codes = remaining_codes
-        profile.save(update_fields=['backup_codes'])
-
-    return False
+    return matched, remaining_codes if matched or saw_legacy_value else None
 
 
 def _resolve_safe_login_redirect(request):
@@ -610,6 +619,9 @@ def check_identity_code(request, raw_code, *, second_factor):
             cache.delete(_otp_cooldown_key(user, IDENTITY_INTENT))
     if not valid and second_factor:
         valid = _consume_backup_code(profile, code)
+        if valid:
+            log_audit_event(request, '2fa_change', 'UPDATE', instance=user, model_name='2fa',
+                            details={'method': 'backup_code', 'intent': IDENTITY_INTENT})
     if valid:
         cache.delete(_twofa_user_key(user))
         return True

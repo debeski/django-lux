@@ -4078,7 +4078,7 @@ class ProfileSessionDeviceTests(TestCase):
         other_key = other.session.session_key
         # A request with no resolvable current session key must evict nothing — otherwise
         # it would delete every session for the user, including the live one.
-        fake_request = SimpleNamespace(session=SimpleNamespace(session_key=None))
+        fake_request = SimpleNamespace(session=None)
         self.assertEqual(enforce_single_active_session(fake_request, self.user), 0)
         self.assertTrue(Session.objects.filter(session_key=other_key).exists())
 

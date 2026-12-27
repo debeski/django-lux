@@ -546,7 +546,13 @@ def remember_a_deleted_device(sender, instance, **kwargs):
     """Also for an account or an app that is deleted: the app on the device still erases its copy."""
     from .auth.linked_devices import remember_signed_out
 
-    remember_signed_out(instance)
+    if instance.token_hash is None:
+        return
+    # It may have signed in again since the list was read: the token it has now is the one that ends.
+    # Its codes first, the order in which a sign-in takes them.
+    codes = apps.get_model('dlux', 'ClientGrant').objects.filter(user=instance.user_id, app=instance.app_id)
+    list(codes.select_for_update().order_by('pk').values_list('pk', flat=True))
+    remember_signed_out(sender.objects.select_for_update().filter(pk=instance.pk).first() or instance)
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)

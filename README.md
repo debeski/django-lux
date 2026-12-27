@@ -267,7 +267,8 @@ lists what each number changes.
 - [Deployment Configuration](https://github.com/debeski/django-lux/blob/main/docs/deployment-configuration.md): every `DLUX_*` setting and environment variable
 - [Reference](https://github.com/debeski/django-lux/blob/main/docs/reference.md): commands, routes, template tags and helpers
 - [Standalone .dlb Backup Viewer](https://github.com/debeski/django-lux/blob/main/tools/dlb-viewer/README.md)
-- [Changelog](https://github.com/debeski/django-lux/blob/main/CHANGELOG.md) and [Releasing](https://github.com/debeski/django-lux/blob/main/docs/RELEASING.md)
+- [What's New](https://github.com/debeski/django-lux/blob/main/WHATS_NEW.md): each version in plain words
+- [Changelog](https://github.com/debeski/django-lux/blob/main/CHANGELOG.md): every change in detail, and [Releasing](https://github.com/debeski/django-lux/blob/main/docs/RELEASING.md)
 - [Security Policy](https://github.com/debeski/django-lux/blob/main/SECURITY.md), [Contributing Guide](https://github.com/debeski/django-lux/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/debeski/django-lux/blob/main/CODE_OF_CONDUCT.md)
 
 ## License

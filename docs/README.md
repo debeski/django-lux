@@ -1,9 +1,9 @@
 # DjangoLux Documentation
 
 The [package README](../README.md) is the landing page. This folder is the manual: it
-describes how DjangoLux works now. Release history is in the
-[changelog](../CHANGELOG.md), and [Features](FEATURES.md) is the one-page capability
-map.
+describes how DjangoLux works now. [What's New](../WHATS_NEW.md) tells in plain words what
+each version brought, the [changelog](../CHANGELOG.md) has every change in detail, and
+[Features](FEATURES.md) is the one-page capability map.
 
 ## Start here
 
