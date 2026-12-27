@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Smaller Ribbon On Phones**: below 768px every ribbon has a smaller title, tabs, buttons and spacing, no icon tile and a subtitle on one line, and the buttons stand beside the title when both fit. On a 390px phone the default layout takes 78 to 185px less, 9 to 22% of the screen. Buttons still answer on 44px and tabs on no less than before, and fields keep the text size at which an iPhone does not zoom in. The phone rules of `ribbon.css`, at 767px and 575px until now, share one limit; wider screens and printing do not change. No setting, and nothing for a project to do.
+
 ## v1.21.1
 
 - **Stable 1.21.1**: Promote the published and accepted 1.21.1b1: fixes, and settings that do what they say. Email switched off sends nothing, and administrators are told when a feature had something to send; the days set in the Logging step are applied by themselves; "Full" notifications list every changed field; renamed and removed buttons of a project reach its list pages; High Contrast can be read in the dark themes; messages from scripts appear; the line under a notification is words, not codes.

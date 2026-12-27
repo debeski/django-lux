@@ -287,10 +287,12 @@ def project_scripts(request):
 
 
 def ribbon_strips(request):
-    """A list page's ribbon: tabs, tabs under them and, with ?many, a long row of categories."""
+    """A list page's ribbon: tabs, tabs under them, with ?many a long row of categories and
+    with ?own a subtitle and the markup a project may pass as an action."""
     import django_filters
     from django.contrib.auth import get_user_model
     from django.shortcuts import render
+    from django.utils.safestring import mark_safe
     from dlux.ribbon import build_ribbon
     from dlux.ribbon.spec import RibbonAction
     from dlux.ribbon.tabs import RibbonTab, RibbonTabs
@@ -315,10 +317,19 @@ def ribbon_strips(request):
     words = ['All', 'Hidden', 'Withdrawal decision', 'Cancellation', 'Amendment', 'قرار تنظيم', 'Staff affairs', 'لجان',
              'Appointments and transfers', 'Budget', 'Regulation of working hours', 'Donaudampfschifffahrtsgesellschaftskapitaen']
     count = int(request.GET.get('many', 0))
+    actions = [RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')]
+    if request.GET.get('own'):
+        actions = [RibbonAction(label='Add', url='#add')] + [RibbonAction(html=mark_safe(html)) for html in (
+            '<a href="#glyph" class="btn btn-outline-primary bi bi-star" aria-label="Star"></a>',
+            '<div class="btn-group"><a href="#day" class="btn btn-secondary">Day</a><a href="#week" class="btn btn-secondary">Week</a></div>',
+            '<div class="dropdown"><button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">More</button>'
+            '<ul class="dropdown-menu"><li><a class="dropdown-item" href="#archive">Archive</a></li></ul></div>',
+        )]
     ribbon = build_ribbon(
         People(request.GET, queryset=get_user_model().objects.all()), request=request, title='District records',
         title_icon='bi bi-file-earmark', clear_url='?', primary=['keyword', 'year'],
-        actions=[RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')],
+        subtitle='The records of every district, with their decisions, their amendments and their files' if request.GET.get('own') else '',
+        actions=actions,
         tabs=[strip('source', ['Director', "District (formerly the Joint Board for the Northern Towns)"]),
               strip('zone', ['First zone', 'Second zone', 'A third zone with a longer name'], relation='child')]
         + ([strip('category', words[:count], relation='axis', label='Category')] if count else []),

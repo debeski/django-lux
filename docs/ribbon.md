@@ -43,10 +43,10 @@ system-data switch and create button as a row immediately under
 compact triggers.
 
 The actions sit at the inline end: right in English, left in Arabic. On a phone
-they move below the title and wrap, and every line stays at that end. Keep rows of
-your own the same: `justify-content: space-between` drops a lone button to the
-start once the row wraps, so add Bootstrap's `ms-auto` to the button, or
-`justify-content-end ms-auto` to a group.
+they go below a title that leaves them no room and wrap, and every line stays at
+that end. Keep rows of your own the same: `justify-content: space-between` drops a
+lone button to the start once the row wraps, so add Bootstrap's `ms-auto` to the
+button, or `justify-content-end ms-auto` to a group.
 
 ## What is derived, and how
 
@@ -676,6 +676,33 @@ radius.
 Adding a fourth is a block of CSS under a new `dlux-ribbon-skin-*` class plus a
 choice in `RIBBON_STYLE_CHOICES` and a matching `option_meta` entry — no
 template and no Python branch.
+
+## On a phone
+
+Below 768px the ribbon is drawn smaller, in every layout and style. There is
+nothing to switch on, and a page or a project adds nothing for it. That width is
+the one limit of all phone rules in `ribbon.css`.
+
+- The title, the tabs, the buttons and the space around them are smaller.
+- The icon tile is not shown, and the subtitle takes one line: what does not fit
+  ends in "…". A screen reader reads all of it. Put what a reader must not miss
+  into the title or the page.
+- The buttons stand beside the title when both fit, and on the next line when they
+  do not.
+- What a finger presses stays large. A button is drawn 36px high and answers on
+  44px, a tab also answers in half the space to the next line of tabs, and fields
+  with their search button are 44px high. **Form density** still decides the height
+  of the fields.
+- Fields keep the text size at which an iPhone does not zoom in.
+
+Buttons a project passes as `html` follow when the `.btn` is the action itself or
+sits directly in its outer element (`.btn-group`, `.dropdown`, a form); a `.btn`
+deeper inside keeps its size. The room for the finger is the button's `::after`, or
+`::before` on a `.dropdown-toggle`, with no specificity of its own.
+
+Printing keeps the full heading, since a sheet of paper is about as wide as this
+limit. Between 768px and 991px the row of the `compact` layout wraps, because a
+sidebar can stand beside it there.
 
 ## Files
 
