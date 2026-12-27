@@ -316,10 +316,10 @@ def ribbon_strips(request):
              'Appointments and transfers', 'Budget', 'Regulation of working hours', 'Donaudampfschifffahrtsgesellschaftskapitaen']
     count = int(request.GET.get('many', 0))
     ribbon = build_ribbon(
-        People(request.GET, queryset=get_user_model().objects.all()), request=request, title='Ministry records',
+        People(request.GET, queryset=get_user_model().objects.all()), request=request, title='District records',
         title_icon='bi bi-file-earmark', clear_url='?', primary=['keyword', 'year'],
         actions=[RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')],
-        tabs=[strip('source', ['Minister', "Ministry (formerly the People's Committee for the Economy)"]),
+        tabs=[strip('source', ['Director', "District (formerly the Joint Board for the Northern Towns)"]),
               strip('zone', ['First zone', 'Second zone', 'A third zone with a longer name'], relation='child')]
         + ([strip('category', words[:count], relation='axis', label='Category')] if count else []),
         layout={**get_system_config(), 'ribbon_nesting': request.GET.get('nesting', 'chain'),

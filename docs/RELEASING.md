@@ -58,6 +58,9 @@ $EDITOR dlux/release-manifest.json
 # 2. add a CHANGELOG section for it (newest at top): "## vX.Y.Z"
 $EDITOR CHANGELOG.md
 
+#    for a stable version, also add its row to WHATS_NEW.md (see "The plain summary")
+$EDITOR WHATS_NEW.md
+
 # 3. commit, tag, push
 git commit -am "release: vX.Y.Z"
 git tag -a vX.Y.Z -m "vX.Y.Z"
@@ -342,6 +345,21 @@ notes but hides an authoring mistake, so `release_check` refuses it: every form
 naming the field, the highlight's index and its length. Shorten the text rather
 than relying on the trim.
 
+### The plain summary (`WHATS_NEW.md`)
+
+[What's New](../WHATS_NEW.md) is for people who do not read code. A stable version is not finished without its
+row there; a beta gets none.
+
+- **The row:** version and date, what it is (`New`, `Improvements`, `Bug fixes`, `Security fixes`) and one short
+  sentence. Name at most three things people notice; the rest is "and other bug fixes".
+- **The list above the table:** one line for each new feature or big change of the release line. A fix never goes
+  there.
+- **The counts:** the folded part says how many versions the line has and how many of them are security fixes.
+- **A new release line** also gets its sentence under "At a glance". A line that is still a beta stands there as "in
+  testing", without a table.
+- **Security fixes:** always marked, in general words. Say what is protected, never how it could be attacked.
+- **To do:** add this only when someone must do something, such as moving to a newer Python.
+
 ### State-only field changes (`SeparateDatabaseAndState`)
 
 `AlterField` is rejected by the gate outright, and that is deliberate: Django
@@ -458,9 +476,8 @@ API value after cryptographic attestation verification.
   release. A version already on PyPI can never be re-uploaded; then bump instead.
 - **Keep changelog entries short.** One bullet per change: a bold title, then one
   to three sentences on what changed for a user or operator, naming the setting,
-  route, command or model involved. Aim for under 60 words. Test counts, testbed
-  evidence and implementation walk-throughs go in the PR description and
-  `.xclude/validation/`, not the changelog. The manual under `docs/` describes the
+  route, command or model involved. Aim for under 60 words. Test counts, test
+  evidence and implementation walk-throughs go in the PR description, not the changelog. The manual under `docs/` describes the
   result in the present tense and never repeats the changelog.
 
 ---

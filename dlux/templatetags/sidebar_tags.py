@@ -53,7 +53,7 @@ def sidebar_item_class(context, url_name):
     Return 'active' class if current path matches the given URL name.
     
     Usage:
-        <a href="{% url 'decree_list' %}" class="list-group-item {% sidebar_item_class 'decree_list' %}">
+        <a href="{% url 'contract_list' %}" class="list-group-item {% sidebar_item_class 'contract_list' %}">
     """
     request = context.get('request')
     try:

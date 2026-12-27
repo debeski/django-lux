@@ -516,9 +516,9 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                     'label': 'Archive',
                     'items': [{
                         'kind': 'item',
-                        'id': 'archive:decree_list',
-                        'url_name': 'archive:decree_list',
-                        'label': 'Decrees',
+                        'id': 'archive:contract_list',
+                        'url_name': 'archive:contract_list',
+                        'label': 'Contracts',
                     }],
                 }],
             },
@@ -529,7 +529,7 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
         self.assertEqual(archive['kind'], 'manual')
         self.assertEqual(archive['labels'], {'en': 'Archive'})
         self.assertEqual(archive['children'][0]['kind'], 'route')
-        self.assertEqual(archive['children'][0]['url_name'], 'archive:decree_list')
+        self.assertEqual(archive['children'][0]['url_name'], 'archive:contract_list')
 
         preserved = seed_navbar_config_from_sidebar(
             {
@@ -594,8 +594,8 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
         self.assertTrue(crumbs[2]['clickable'])
 
     def test_navbar_hierarchy_keeps_manual_url_ancestor_clickable_for_current_route(self):
-        request = RequestFactory().get('/archive/decrees/')
-        request.resolver_match = SimpleNamespace(view_name='archive:decree_list', url_name='decree_list')
+        request = RequestFactory().get('/archive/contracts/')
+        request.resolver_match = SimpleNamespace(view_name='archive:contract_list', url_name='contract_list')
         config = {
             'enabled': True,
             'hierarchy': {
@@ -604,22 +604,22 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                     'id': 'archive',
                     'labels': {'en': 'Archive'},
                     'url': '/archive/',
-                    'children': [{'kind': 'route', 'id': 'decree_list', 'url_name': 'decree_list'}],
+                    'children': [{'kind': 'route', 'id': 'contract_list', 'url_name': 'contract_list'}],
                 }],
             },
         }
-        catalog = [{'url_name': 'decree_list', 'label': 'Decrees', 'url': '/archive/decrees/'}]
+        catalog = [{'url_name': 'contract_list', 'label': 'Contracts', 'url': '/archive/contracts/'}]
 
         with patch('dlux.navbar.discover_routes_for', return_value=catalog):
             crumbs = build_navbar_hierarchy_crumbs(request, config, 'en', {'navbar_root': 'Root'})
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Archive', 'Decrees'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Archive', 'Contracts'])
         self.assertTrue(crumbs[1]['clickable'])
         self.assertEqual(crumbs[1]['url'], '/archive/')
 
     def test_navbar_hierarchy_keeps_root_level_manual_index_url_clickable(self):
-        request = RequestFactory().get('/archive/decrees/')
-        request.resolver_match = SimpleNamespace(view_name='archive:decree_list', url_name='decree_list')
+        request = RequestFactory().get('/archive/contracts/')
+        request.resolver_match = SimpleNamespace(view_name='archive:contract_list', url_name='contract_list')
         config = {
             'enabled': True,
             'hierarchy': {
@@ -628,22 +628,22 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                     'id': 'archive-index',
                     'labels': {'en': 'Index'},
                     'url': '/archive/',
-                    'children': [{'kind': 'route', 'id': 'decree_list', 'url_name': 'decree_list'}],
+                    'children': [{'kind': 'route', 'id': 'contract_list', 'url_name': 'contract_list'}],
                 }],
             },
         }
-        catalog = [{'url_name': 'decree_list', 'label': 'Decrees', 'url': '/archive/decrees/'}]
+        catalog = [{'url_name': 'contract_list', 'label': 'Contracts', 'url': '/archive/contracts/'}]
 
         with patch('dlux.navbar.discover_routes_for', return_value=catalog):
             crumbs = build_navbar_hierarchy_crumbs(request, config, 'en', {'navbar_root': 'Root'})
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Index', 'Decrees'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Index', 'Contracts'])
         self.assertTrue(crumbs[1]['clickable'])
         self.assertEqual(crumbs[1]['url'], '/archive/')
 
     def test_navbar_hierarchy_keeps_discovered_index_route_clickable_when_label_is_specific(self):
-        request = RequestFactory().get('/archive/decrees/')
-        request.resolver_match = SimpleNamespace(view_name='archive:decree_list', url_name='decree_list')
+        request = RequestFactory().get('/archive/contracts/')
+        request.resolver_match = SimpleNamespace(view_name='archive:contract_list', url_name='contract_list')
         config = {
             'enabled': True,
             'hierarchy': {
@@ -654,27 +654,27 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                     'labels': {'en': 'Archive'},
                     'children': [{
                         'kind': 'route',
-                        'id': 'archive:decree_list',
-                        'url_name': 'archive:decree_list',
+                        'id': 'archive:contract_list',
+                        'url_name': 'archive:contract_list',
                     }],
                 }],
             },
         }
         catalog = [
             {'url_name': 'archive:index', 'label': 'Archive Index', 'url': '/archive/'},
-            {'url_name': 'archive:decree_list', 'label': 'Decree List', 'url': '/archive/decrees/'},
+            {'url_name': 'archive:contract_list', 'label': 'Contract List', 'url': '/archive/contracts/'},
         ]
 
         with patch('dlux.navbar.discover_routes_for', return_value=catalog):
             crumbs = build_navbar_hierarchy_crumbs(request, config, 'en', {'navbar_root': 'Root'})
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Archive', 'Decree List'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'Archive', 'Contract List'])
         self.assertTrue(crumbs[1]['clickable'])
         self.assertEqual(crumbs[1]['url'], '/archive/')
 
     def test_navbar_specific_root_trims_nested_ancestors_for_descendants(self):
-        request = RequestFactory().get('/archive/decrees/')
-        request.resolver_match = SimpleNamespace(view_name='archive:decree_list', url_name='decree_list')
+        request = RequestFactory().get('/archive/contracts/')
+        request.resolver_match = SimpleNamespace(view_name='archive:contract_list', url_name='contract_list')
         config = {
             'enabled': True,
             'root': {'mode': 'route', 'url_name': 'archive:index'},
@@ -689,8 +689,8 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                         'url_name': 'archive:index',
                         'children': [{
                             'kind': 'route',
-                            'id': 'archive:decree_list',
-                            'url_name': 'archive:decree_list',
+                            'id': 'archive:contract_list',
+                            'url_name': 'archive:contract_list',
                         }],
                     }],
                 }],
@@ -698,13 +698,13 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
         }
         catalog = [
             {'url_name': 'archive:index', 'label': 'Archive', 'url': '/archive/'},
-            {'url_name': 'archive:decree_list', 'label': 'Decrees', 'url': '/archive/decrees/'},
+            {'url_name': 'archive:contract_list', 'label': 'Contracts', 'url': '/archive/contracts/'},
         ]
 
         with patch('dlux.navbar.discover_routes_for', return_value=catalog):
             crumbs = build_navbar_hierarchy_crumbs(request, config, 'en', {'navbar_root': 'Root'})
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Archive', 'Decrees'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Archive', 'Contracts'])
         self.assertEqual(crumbs[0]['url'], '/archive/')
         self.assertTrue(crumbs[0]['clickable'])
 
@@ -736,8 +736,8 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
         self.assertFalse(crumbs[0]['clickable'])
 
     def test_navbar_home_root_follows_configured_home_and_uses_route_label(self):
-        request = RequestFactory().get('/archive/decrees/')
-        request.resolver_match = SimpleNamespace(view_name='archive:decree_list', url_name='decree_list')
+        request = RequestFactory().get('/archive/contracts/')
+        request.resolver_match = SimpleNamespace(view_name='archive:contract_list', url_name='contract_list')
         config = {
             'enabled': True,
             'root': {'mode': 'home'},
@@ -748,15 +748,15 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                     'url_name': 'archive:index',
                     'children': [{
                         'kind': 'route',
-                        'id': 'archive:decree_list',
-                        'url_name': 'archive:decree_list',
+                        'id': 'archive:contract_list',
+                        'url_name': 'archive:contract_list',
                     }],
                 }],
             },
         }
         catalog = [
             {'url_name': 'archive:index', 'label': 'Archive', 'url': '/archive/'},
-            {'url_name': 'archive:decree_list', 'label': 'Decrees', 'url': '/archive/decrees/'},
+            {'url_name': 'archive:contract_list', 'label': 'Contracts', 'url': '/archive/contracts/'},
         ]
 
         with patch('dlux.navbar.discover_routes_for', return_value=catalog):
@@ -768,7 +768,7 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
                 home_url='/archive/',
             )
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Archive', 'Decrees'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Archive', 'Contracts'])
 
     def test_navbar_custom_home_root_uses_home_fallback_without_reparenting_other_branch(self):
         request = RequestFactory().get('/documents/')
@@ -2978,16 +2978,16 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertNotIn('.dlux-form label:not(.form-check-label):not(.visually-hidden),', fields)
 
         html = DluxMultipleChoiceSelectorWidget(
-            choices=[('documents.decree', 'Decree'), ('documents.report', 'Report')],
+            choices=[('documents.contract', 'Contract'), ('documents.report', 'Report')],
             searchable=True,
-        ).render('models', ['documents.decree'])
+        ).render('models', ['documents.contract'])
         self.assertIn('class="dlux-choice-selector dlux-choice-selector--card is-searchable"', html)
         self.assertIn('class="dlux-choice-selector__options"', html)
 
     def test_searchable_selector_placeholder_follows_ui_language(self):
         from dlux.widgets import DluxMultipleChoiceSelectorWidget
 
-        choices = [('documents.decree', 'Decree')]
+        choices = [('documents.contract', 'Contract')]
         with patch('dlux.translations.runtime.get_current_language_code', return_value='ar'):
             html = DluxMultipleChoiceSelectorWidget(choices=choices, searchable=True).render('models', [])
             custom = DluxMultipleChoiceSelectorWidget(

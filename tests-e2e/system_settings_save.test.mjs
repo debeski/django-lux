@@ -32,12 +32,12 @@ test('unchanged settings save from every Options category with a display-name se
       await page.click(`.dlux-system-settings-tile[data-dlux-settings-step="${category}"]`);
       const sender = page.locator('#universalDynamicModal form:not(.e2e-last) [name="email_config_default_from_email"]');
       await sender.waitFor({ state: 'attached' });
-      assert.equal(await sender.inputValue(), 'Debeski <info@debeski.ly>');
+      assert.equal(await sender.inputValue(), 'Office <info@example.com>');
       assert.equal(await sender.getAttribute('type'), 'text');
       if (category !== 'email') {
         await sender.evaluate((input) => {
           input.type = 'email';
-          input.value = 'Debeski <info@debeski.ly>';
+          input.value = 'Office <info@example.com>';
         });
         assert.equal(await sender.evaluate((input) => input.checkValidity()), false);
       }

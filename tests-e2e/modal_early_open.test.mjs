@@ -1,7 +1,7 @@
 // A page script that asks for the dynamic modal while the page loads.
 //
 // A project opening a modal from a ?modal= deep link dispatched
-// dlux:dynamic_modal:open on DOMContentLoaded (Trademarks), or as its own
+// dlux:dynamic_modal:open on DOMContentLoaded, or as its own
 // non-deferred script ran. The modal's script is deferred and used to start
 // listening inside its own DOMContentLoaded handler, so both requests were lost
 // and the modal never opened. base_head.js now keeps early requests and
@@ -27,7 +27,7 @@ const BASE = `http://localhost:${PORT}`;
 const PROJECT_SCRIPTS = {
   // A non-deferred script in the scripts block, asking as it runs.
   load: `document.dispatchEvent(new CustomEvent('dlux:dynamic_modal:open', { detail: { data: { url: '/records/7/?action=view', title: 'Record 7' } } }));`,
-  // The Trademarks shape: asks on DOMContentLoaded.
+  // Asks on DOMContentLoaded.
   ready: `document.addEventListener('DOMContentLoaded', function () {
     document.dispatchEvent(new CustomEvent('dlux:dynamic_modal:open', { detail: { data: { url: '/records/7/?action=view', title: 'Record 7' } } }));
   });`,

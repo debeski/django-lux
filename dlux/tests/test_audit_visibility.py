@@ -106,7 +106,7 @@ class AuditColumnGatingTests(TestCase):
         self.assertNotIn('deleted_at', self._columns_for(self.su))
 
     def test_custom_table_with_explicit_fields_also_gains_audit_columns(self):
-        """The decrees case: a project table lists only business columns in
+        """A project table lists only business columns in
         Meta.fields; audit columns are added (not merely un-hidden)."""
         import django_tables2 as tables
 

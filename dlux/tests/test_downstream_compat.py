@@ -154,7 +154,7 @@ class StaticCompatTests(SimpleTestCase):
 
 
 class EmbeddedStringsBlockTests(SimpleTestCase):
-    """Trademarks' dashboard parses ``#dlux-strings-data``; base_head.js keeps an
+    """Some project scripts parse ``#dlux-strings-data``; base_head.js keeps an
     element by that id that serialises ``window.DLUX_STRINGS`` until v2.0."""
 
     def test_base_head_keeps_the_legacy_strings_element(self):
@@ -270,7 +270,7 @@ class OnDemandAssetCompatTests(SimpleTestCase):
         assets = (PACKAGE / 'templates' / 'dlux/pdf/assets.html').read_text(encoding='utf-8')
         self.assertIn('dlux/pdf/js/pdfjs.js', assets)
         shim = (PACKAGE / 'static' / 'dlux/pdf/js/pdfjs.js').read_text(encoding='utf-8')
-        # Archive's composition/js/paper.js: window.pdfjsLib.getDocument({data}).promise
+        # Project scripts call window.pdfjsLib.getDocument({data}).promise
         self.assertIn('if (!window.pdfjsLib) {', shim)
         self.assertIn('getDocument: function (source)', shim)
         self.assertIn('promise: promise', shim)
@@ -283,7 +283,7 @@ class OnDemandAssetCompatTests(SimpleTestCase):
         self.assertEqual(html.strip(), '')
 
     def test_locked_toggle_dimming_still_loads_on_every_page(self):
-        # Archive and Decrees forms render server-locked build_settings_toggle_field() cards.
+        # Project forms render server-locked build_settings_toggle_field() cards.
         toggle_css = (PACKAGE / 'static' / 'dlux/helpers/toggle/css/main.css').read_text(encoding='utf-8')
         self.assertIn('.dlux-dependent-settings.is-disabled,', toggle_css)
         base = (PACKAGE / 'templates' / 'dlux/base.html').read_text(encoding='utf-8')
@@ -302,9 +302,8 @@ class OnDemandAssetCompatTests(SimpleTestCase):
 
 class SingletonCacheKeyTests(TestCase):
     """Projects invalidate the cached System Settings row with
-    ``cache.delete("SystemSettings")``: CRM sales in migrations after a raw update
-    (``machinery/0002``, ``public_catalog/0001`` and ``0003``), and Archive and
-    CRM sales in their tests. The key must stay the class name."""
+    ``cache.delete("SystemSettings")``, in migrations after a raw update and in
+    their tests. The key must stay the class name."""
 
     def test_deleting_the_class_name_key_invalidates_the_row(self):
         from django.core.cache import cache

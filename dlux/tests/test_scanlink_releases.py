@@ -1,4 +1,4 @@
-"""ScanLink installer distribution, centralized from project-archive.
+"""ScanLink installer distribution.
 
 The risky parts are all about the bytes: an installer is an executable, so it
 must never be reachable over MEDIA_URL, the SHA-256 the manifest publishes must

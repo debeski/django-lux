@@ -39,7 +39,7 @@ class ActivityLog(ScopedModel):
     # Human-readable label (the model's translated verbose name at log time). Used for
     # display. NOTE: this is locale-dependent, so never key reports/grouping off it.
     model_name = models.CharField(max_length=100, blank=True, null=True, verbose_name="Model Name")
-    # Stable, locale-independent identity ("app_label.model_name", e.g. "documents.decree").
+    # Stable, locale-independent identity ("app_label.model_name", e.g. "documents.contract").
     # This is what reports/eligibility should group and resolve on. Null for legacy rows
     # and for non-model events (login, password, session, ...).
     model_key = models.CharField(max_length=100, blank=True, null=True, db_index=True, verbose_name="Model Key")

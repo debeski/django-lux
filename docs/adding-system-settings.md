@@ -404,8 +404,8 @@ updater's migration-safety gate.
 ### Step 11 — Tests, docs, changelog (same turn)
 - **Test through the save path** (§6). A test that only sets `layout_config`
   directly proves nothing (Trap 3).
-- Update `docs/` (the topic doc, `reference.md` and `FEATURES.md` as relevant),
-  `CHANGELOG.md`, and `tracker.md`. Check `git tag` first — never append to a
+- Update `docs/` (the topic doc, `reference.md` and `FEATURES.md` as relevant) and
+  `CHANGELOG.md`. Check `git tag` first — never append to a
   published version.
 
 ---
