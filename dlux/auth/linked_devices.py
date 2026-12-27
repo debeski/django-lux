@@ -123,24 +123,24 @@ def _make_room(user, app):
     from ..models import LinkedDevice
 
     mine = LinkedDevice.objects.filter(user=user, app=app)
-    kept = list(mine.order_by(Coalesce('last_used_at', 'signed_in_at').desc(), '-pk')
-                .values_list('pk', flat=True)[:DEVICES_PER_APP - 1])
-    for device in mine.exclude(pk__in=kept):
+    # One query: a device that signs in right after it is not among the ones to go.
+    for device in mine.order_by(Coalesce('last_used_at', 'signed_in_at').desc(), '-pk')[DEVICES_PER_APP - 1:]:
         forget(device)
 
 
 def was_used(device):
     """Writes the last use now and then, and moves the end with it.
 
-    Only while the sign-in still works in the database: a request that is under way when it
-    ends must not bring it back.
+    Only if the end is still the one ``device`` was read with: a request that is under way when
+    the sign-in ends, or gets fewer days, must not move it.
     """
     from ..models import LinkedDevice
 
     now = timezone.now()
     if device.last_used_at and now - device.last_used_at <= LAST_USED_EVERY:
         return
-    LinkedDevice.objects.filter(pk=device.pk, token_hash=device.token_hash, expires_at__gt=now).update(
+    as_read = {'token_hash': device.token_hash, 'expires_at': device.expires_at}
+    LinkedDevice.objects.filter(pk=device.pk, expires_at__gt=now, **as_read).update(
         last_used_at=now, expires_at=_until(device.app, device.signed_in_at, now))
 
 
@@ -195,7 +195,9 @@ def _delete(device):
 
 
 def _end_token(device):
-    type(device).objects.filter(pk=device.pk).update(token_hash=None, expires_at=timezone.now())
+    """Only the token ``device`` was read with: a sign-in made since then goes on."""
+    type(device).objects.filter(pk=device.pk, token_hash=device.token_hash).update(
+        token_hash=None, expires_at=timezone.now())
     device.token_hash = None
 
 

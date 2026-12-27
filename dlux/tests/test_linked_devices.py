@@ -103,6 +103,38 @@ class LengthTests(DeviceCase):
             linked_devices.was_used(old)
         self.assertEqual(self.fresh().expires_at, end)
 
+    def use_while(self, happens):
+        """A request writes the last use, ten minutes after the sign-in; ``happens`` right before that."""
+        real = linked_devices._until
+
+        def until(*args):
+            happens()
+            return real(*args)
+
+        LinkedDevice.objects.update(last_used_at=self.start - timedelta(minutes=10))
+        device = LinkedDevice.objects.select_related('app').get(pk=self.device.pk)
+        with patch.object(linked_devices, '_until', until):
+            linked_devices.was_used(device)
+
+    def test_a_sign_in_that_ends_while_its_last_use_is_written_stays_ended(self):
+        self.use_while(lambda: linked_devices.must_sign_in_again(user=self.user))
+        self.assertLocked()
+
+    def test_fewer_days_while_a_last_use_is_written(self):
+        def fewer():
+            app = ClientApp.objects.get(pk=self.app.pk)
+            app.idle_days = 7
+            app.save()
+            linked_devices.days_changed(app)
+
+        self.use_while(fewer)
+        self.assertLessEqual(self.fresh().expires_at, self.start + timedelta(days=7))
+
+    def test_the_last_use_is_written_when_nothing_happens(self):
+        self.use_while(lambda: None)
+        self.assertGreaterEqual(self.fresh().last_used_at, self.start)
+        self.assertGreater(self.device.expires_at, self.start + timedelta(days=90))
+
     def test_another_number_of_days(self):
         self.app.idle_days = 7
         self.app.save()
@@ -161,6 +193,32 @@ class NameAndLimitTests(DeviceCase):
         with patch.object(linked_devices, 'DEVICES_PER_APP', 1):
             again, _ = self.sign_in(device_id='phone-0001')
         self.assertEqual(again.pk, self.device.pk)
+
+    def test_another_device_signs_in_while_room_is_made(self):
+        """Its row is there right after the devices were read, and there is room for all three."""
+        other = []
+
+        def right_after(execute, sql, *args):
+            answer = execute(sql, *args)
+            if sql.startswith('SELECT') and 'ORDER BY COALESCE' in sql and not other:
+                other.append(None)
+                other[0] = self.sign_in(device_id='laptop-0001')[1]
+            return answer
+
+        with connection.execute_wrapper(right_after):
+            _, mine = self.sign_in(device_id='tablet-0001')
+        self.assertEqual([self.works(raw) for raw in (self.raw, other[0], mine)], [True] * 3)
+
+    def test_the_one_that_has_to_go_signs_in_again_first(self):
+        real, again = linked_devices.forget, []
+
+        def forget(device):
+            again.append(self.sign_in(device_id=device.device_uid)[1])
+            real(device)
+
+        with patch.object(linked_devices, 'DEVICES_PER_APP', 1), patch.object(linked_devices, 'forget', forget):
+            _, mine = self.sign_in(device_id='tablet-0001')
+        self.assertEqual([self.works(raw) for raw in (*again, mine)], [True] * 2)
 
 
 class SignedOutTests(DeviceCase):
