@@ -13,11 +13,12 @@ from django.contrib.auth.models import Group, update_last_login
 from django.db import connection
 from django.db.models import Value
 from django.db.models.signals import post_delete
-from django.test import override_settings
+from django.test import override_settings, skipUnlessDBFeature
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from dlux.auth import linked_devices
+from dlux.auth import link_codes, linked_devices
 from dlux.auth.linked_devices import APP_OFF, SIGN_IN_AGAIN, SIGNED_OUT, digest
 from dlux.backup import run_system_backup, run_system_restore
 from dlux.backup.chain import open_chain_head
@@ -103,6 +104,38 @@ class LengthTests(DeviceCase):
             linked_devices.was_used(old)
         self.assertEqual(self.fresh().expires_at, end)
 
+    def use_while(self, happens):
+        """A request writes the last use, ten minutes after the sign-in; ``happens`` right before that."""
+        real = linked_devices._until
+
+        def until(*args):
+            happens()
+            return real(*args)
+
+        LinkedDevice.objects.update(last_used_at=self.start - timedelta(minutes=10))
+        device = LinkedDevice.objects.select_related('app').get(pk=self.device.pk)
+        with patch.object(linked_devices, '_until', until):
+            linked_devices.was_used(device)
+
+    def test_a_sign_in_that_ends_while_its_last_use_is_written_stays_ended(self):
+        self.use_while(lambda: linked_devices.must_sign_in_again(user=self.user))
+        self.assertLocked()
+
+    def test_fewer_days_while_a_last_use_is_written(self):
+        def fewer():
+            app = ClientApp.objects.get(pk=self.app.pk)
+            app.idle_days = 7
+            app.save()
+            linked_devices.days_changed(app)
+
+        self.use_while(fewer)
+        self.assertLessEqual(self.fresh().expires_at, self.start + timedelta(days=7))
+
+    def test_the_last_use_is_written_when_nothing_happens(self):
+        self.use_while(lambda: None)
+        self.assertGreaterEqual(self.fresh().last_used_at, self.start)
+        self.assertGreater(self.device.expires_at, self.start + timedelta(days=90))
+
     def test_another_number_of_days(self):
         self.app.idle_days = 7
         self.app.save()
@@ -162,6 +195,46 @@ class NameAndLimitTests(DeviceCase):
             again, _ = self.sign_in(device_id='phone-0001')
         self.assertEqual(again.pk, self.device.pk)
 
+    def test_another_device_signs_in_while_room_is_made(self):
+        """Its row is there right after the devices were read, and there is room for all three."""
+        other = []
+
+        def right_after(execute, sql, *args):
+            answer = execute(sql, *args)
+            if sql.startswith('SELECT') and 'ORDER BY COALESCE' in sql and not other:
+                other.append(None)
+                other[0] = self.sign_in(device_id='laptop-0001')[1]
+            return answer
+
+        with connection.execute_wrapper(right_after):
+            _, mine = self.sign_in(device_id='tablet-0001')
+        self.assertEqual([self.works(raw) for raw in (self.raw, other[0], mine)], [True] * 3)
+
+    def test_the_same_new_device_with_two_codes_needs_room_once(self):
+        _, second = self.sign_in(device_id='laptop-0001')
+        real, first = linked_devices._make_room, []
+
+        def make_room(*args):
+            if not first:
+                first.append(None)
+                first[0] = self.sign_in(device_id='tablet-0001')[1]
+            real(*args)
+
+        with patch.object(linked_devices, 'DEVICES_PER_APP', 2), patch.object(linked_devices, '_make_room', make_room):
+            _, mine = self.sign_in(device_id='tablet-0001')
+        self.assertEqual([self.works(raw) for raw in (second, mine)], [True] * 2)
+
+    def test_the_one_that_has_to_go_signs_in_again_first(self):
+        real, again = linked_devices.forget, []
+
+        def forget(device):
+            again.append(self.sign_in(device_id=device.device_uid)[1])
+            real(device)
+
+        with patch.object(linked_devices, 'DEVICES_PER_APP', 1), patch.object(linked_devices, 'forget', forget):
+            _, mine = self.sign_in(device_id='tablet-0001')
+        self.assertEqual([self.works(raw) for raw in (*again, mine)], [True] * 2)
+
 
 class SignedOutTests(DeviceCase):
     """Somebody ended it on purpose."""
@@ -191,6 +264,32 @@ class SignedOutTests(DeviceCase):
         self.assertErased(theirs)
         self.app.delete()
         self.assertErased(self.raw)
+
+    def test_it_signs_in_again_while_its_account_is_deleted(self):
+        again = []
+
+        def right_after(execute, sql, *args):
+            answer = execute(sql, *args)
+            if sql.startswith('SELECT') and 'FROM "dlux_linkeddevice"' in sql and not again:
+                again.append(None)
+                again[0] = self.sign_in(device_id='phone-0001')[1]
+            return answer
+
+        with connection.execute_wrapper(right_after):
+            self.user.delete()
+        self.assertErased(again[0])
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_a_code_used_at_this_moment_is_not_deleted_for_a_new_one(self):
+        """Its row is locked and looked at again, or its second use would no longer end the sign-in."""
+        with CaptureQueriesContext(connection) as queries:
+            self.approve()
+            link_codes.make(self.user)
+        reads = [query['sql'] for query in queries if 'dlux_clientgrant' in query['sql'] and '"used_at" IS NULL' in query['sql']
+                 or '"approved_at" IS NULL' in query['sql']]
+        self.assertGreaterEqual(len(reads), 2)
+        for sql in reads:
+            self.assertIn('FOR UPDATE', sql)
 
     def test_the_account_is_switched_off(self):
         code, _ = self.approve()
@@ -308,6 +407,21 @@ class LockedTests(DeviceCase):
         self.user.save()
         self.assertIs(self.works(self.raw), True)
         self.assertEqual(self.exchange(code).status_code, 200)
+
+    def test_a_sign_in_that_ends_during_a_rehash(self):
+        """It held its code, so the codes' new mark waited for it."""
+        before, late = User.objects.get(pk=self.user.pk), []
+
+        def right_after(execute, sql, *args):
+            answer = execute(sql, *args)
+            if sql.startswith('UPDATE "dlux_clientgrant"') and not late:
+                late.append(self.sign_in(before, device_id='laptop-0001')[1])
+            return answer
+
+        with connection.execute_wrapper(right_after), patch(
+                'django.contrib.auth.hashers.MD5PasswordHasher.must_update', return_value=True):
+            self.assertTrue(self.user.check_password('testpass123'))
+        self.assertIs(self.works(late[0]), True)
 
     def test_a_password_written_past_the_signals(self):
         hashed = make_password('another-pass-9')

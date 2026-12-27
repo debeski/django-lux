@@ -10,6 +10,7 @@ Imports nothing of DjangoLux: the middleware reads it for every page.
 
 from django.contrib.auth import logout
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.backends.base import UpdateError
 from django.urls import Resolver404, resolve
 
 SESSION_KEY = 'dlux_sign_in_for_app'
@@ -58,6 +59,12 @@ def becomes_ordinary(request):
         _as_visitor(request)
         return False
     del request.session[SESSION_KEY]
+    try:
+        # Now, not after the page: the answer may be given in another tab meanwhile.
+        request.session.save()
+    except UpdateError:
+        # It was, and the session is over. The page says so when the session is saved again.
+        return False
     return True
 
 
@@ -72,6 +79,11 @@ def _as_visitor(request):
 
 
 def end(request):
-    """The answer was given. An ordinary session goes on."""
-    if is_one(request):
+    """The answer was given. An ordinary session goes on, also one that became it during this request."""
+    if not is_one(request):
+        return
+    stored = type(request.session)(request.session.session_key)
+    if stored.get(SESSION_KEY) or not stored.session_key:
         logout(request)
+    else:
+        del request.session[SESSION_KEY]

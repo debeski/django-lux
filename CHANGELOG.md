@@ -6,8 +6,18 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.0b3
 
+For servers on 1.21.0b1, 1.21.0b2 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. What changed is what happens when two requests about one account arrive at the same moment.
+
+- **Two Devices Signing In At The Same Moment**: when two devices of one person signed in to a linked app at the same moment, one of them could lose its new sign-in, however few devices the person had. With 20 devices linked, the one used longest ago still goes; if it signs in again at that very moment, it keeps the new sign-in.
+- **Linked Devices That Must Sign In Again**: an app's request that was under way at the moment its device had to sign in again could keep the old sign-in going. The same request could undo a shorter number of days without use. Neither happens any more.
+- **Backup Codes Work Once**: a two-factor backup code sent from two browsers at the same moment signed in both, two codes used at once could leave one of them good, and an old code sent while new ones were made could bring the old list back. A code is spent only if the stored list is still the one it was checked against; otherwise the new list decides.
+- **One Session For Each Person, Two Sign-Ins At Once**: with `prevent_multiple_active_sessions` on, two sign-ins of one person within some milliseconds left both signed in, or signed out both browsers. They take turns now, and exactly one stays. The rule also applies when somebody signs in where another account was signed in before.
+- **A New Password And A Google Or Apple Account**: an account that was being connected at the moment the password changed stayed connected. It is refused now, and the person starts again. So is one that finds its account by the email address at the moment that account becomes staff.
+- **Sessions Kept In The Cache**: a page that was saving its session at the moment the session was ended put it back into the cache, so its forms still worked. It stays ended.
+- **App Codes Used While A New One Is Made**: asking for another QR code no longer deletes one that is allowed at that moment, and approving an app again no longer deletes a code that is being used, so a second use of it still ends the sign-in. "Not mine" also stops a scan that is under way.
+- **Smaller Sign-In Timing Faults**: an app's sign-in that is being finished while the password is stored with a newer hash goes on; a tab that opens a page while a phone's sign-in is approved in another one stays signed in; a device that signs in while its account is deleted is told to erase its copy; a new device with two codes at once takes the place of one device only.
 - **Neutral Examples**: docs, comments, tests and this changelog use neutral examples and wording. `test_docs_hygiene` refuses working files and local paths in the docs.
 - **What's New Page**: `WHATS_NEW.md` tells in plain words what each release line and each stable version brought, linked from the README and the manual. `test_whats_new` fails when a stable version has no row. The sections of 1.10.2, 1.10.3 and 1.14.1, which were released from their own branches, are in this changelog too.
 

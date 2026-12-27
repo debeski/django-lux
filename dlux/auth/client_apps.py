@@ -120,7 +120,7 @@ def issue_code(user, asked):
         if not still_the_same_account(user):
             raise ClientRequestError('account_changed')
         forget_old_codes(now)
-        ClientGrant.objects.filter(user=user, app=asked.app, used_at=None).delete()
+        linked_devices.end_codes(user=user, app=asked.app, used_at=None)
         grant = ClientGrant.objects.create(
             app=asked.app, user=user, code_hash=digest(code), code_challenge=asked.code_challenge,
             redirect_uri=asked.redirect_uri, password_mark=digest(user.password),

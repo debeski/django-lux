@@ -106,7 +106,7 @@ def sign_in(app, user, details):
     with transaction.atomic():
         device = LinkedDevice.objects.select_for_update(of=('self',)).filter(user=user, app=app, device_uid=uid).first()
         if device is None:
-            _make_room(user, app)
+            _make_room(user, app, uid)
             name = free_name(user, app, clean_text(details.get('device_name'), 80) or facts['model'] or app.name)
             device, created = LinkedDevice.objects.get_or_create(
                 user=user, app=app, device_uid=uid, defaults={**fresh, 'name': name, 'linked_at': now})
@@ -119,28 +119,29 @@ def sign_in(app, user, details):
     return device, raw
 
 
-def _make_room(user, app):
+def _make_room(user, app, uid):
     from ..models import LinkedDevice
 
-    mine = LinkedDevice.objects.filter(user=user, app=app)
-    kept = list(mine.order_by(Coalesce('last_used_at', 'signed_in_at').desc(), '-pk')
-                .values_list('pk', flat=True)[:DEVICES_PER_APP - 1])
-    for device in mine.exclude(pk__in=kept):
+    # The device itself may be there by now, from another code: it needs no room.
+    mine = LinkedDevice.objects.filter(user=user, app=app).exclude(device_uid=uid)
+    # One query: a device that signs in right after it is not among the ones to go.
+    for device in mine.order_by(Coalesce('last_used_at', 'signed_in_at').desc(), '-pk')[DEVICES_PER_APP - 1:]:
         forget(device)
 
 
 def was_used(device):
     """Writes the last use now and then, and moves the end with it.
 
-    Only while the sign-in still works in the database: a request that is under way when it
-    ends must not bring it back.
+    Only if the end is still the one ``device`` was read with: a request that is under way when
+    the sign-in ends, or gets fewer days, must not move it.
     """
     from ..models import LinkedDevice
 
     now = timezone.now()
     if device.last_used_at and now - device.last_used_at <= LAST_USED_EVERY:
         return
-    LinkedDevice.objects.filter(pk=device.pk, token_hash=device.token_hash, expires_at__gt=now).update(
+    as_read = {'token_hash': device.token_hash, 'expires_at': device.expires_at}
+    LinkedDevice.objects.filter(pk=device.pk, expires_at__gt=now, **as_read).update(
         last_used_at=now, expires_at=_until(device.app, device.signed_in_at, now))
 
 
@@ -195,7 +196,9 @@ def _delete(device):
 
 
 def _end_token(device):
-    type(device).objects.filter(pk=device.pk).update(token_hash=None, expires_at=timezone.now())
+    """Only the token ``device`` was read with: a sign-in made since then goes on."""
+    type(device).objects.filter(pk=device.pk, token_hash=device.token_hash).update(
+        token_hash=None, expires_at=timezone.now())
     device.token_hash = None
 
 
@@ -229,20 +232,28 @@ def must_sign_in_again(**which):
     return LinkedDevice.objects.filter(expires_at__gt=now, **which).update(expires_at=now)
 
 
+def end_codes(**which):
+    """Delete these codes. One that is used or allowed at this moment is looked at again and stays."""
+    from ..models import ClientGrant
+
+    with transaction.atomic():
+        # ``delete()`` alone reads the rows first and then deletes them whatever they have become.
+        locked = ClientGrant.objects.select_for_update().filter(**which).order_by('pk').values_list('pk', flat=True)
+        ClientGrant.objects.filter(pk__in=list(locked)).delete()
+
+
 def sign_out_everyone(*, user=None, app=None):
     """Sign out every device of a person or of an app, and end the codes still waiting."""
-    from ..models import ClientGrant, LinkedDevice
+    from ..models import LinkedDevice
 
     owner = {'user': user} if user is not None else {'app': app}
-    ClientGrant.objects.filter(used_at=None, **owner).delete()
+    end_codes(used_at=None, **owner)
     return sign_out(LinkedDevice.objects.filter(**owner))
 
 
 def lock_everyone(user):
     """Every device of ``user`` signs in again, and codes still waiting are worth nothing."""
-    from ..models import ClientGrant
-
-    ClientGrant.objects.filter(user=user, used_at=None).delete()
+    end_codes(user=user, used_at=None)
     return must_sign_in_again(user=user)
 
 
@@ -250,7 +261,8 @@ def keep_everyone(user, stored_before):
     """The same password is stored another way: what fitted the old hash goes on with the new one."""
     from ..models import ClientGrant, LinkedDevice
 
-    for model in (LinkedDevice, ClientGrant):
+    # The codes first: a sign-in under way holds its code, so its device is there when the devices follow.
+    for model in (ClientGrant, LinkedDevice):
         model.objects.filter(user=user, password_mark=digest(stored_before)).update(password_mark=digest(user.password))
 
 
