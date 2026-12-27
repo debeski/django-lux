@@ -15,7 +15,7 @@ linked as it is, without a touch icon. A `<link rel="manifest">`, `apple-touch-i
 worker, so the site still needs its connection.
 
 These are extension points, not replacements for `dlux/base.html` assets. Avoid
-duplicating the framework form asset partials: `dlux/base.html` loads them once
+duplicating the DjangoLux form asset partials: `dlux/base.html` loads them once
 for dynamic-modal forms.
 
 Bootstrap and the form-field scripts (`dlux/forms/assets_scripts.html`: ScanLink, and
@@ -23,7 +23,7 @@ the file widget and asset picker on a page that shows such a field) load without
 `defer`, just before `{% block scripts %}`, so a project script there can use
 `bootstrap` as it loads. The script
 that [shows a save on the page](ui-integration.md#showing-a-save-on-the-page) loads
-before them, straight after the content. Every other framework script is `defer` and
+before them, straight after the content. Every other DjangoLux script is `defer` and
 runs in document order once the page is parsed, after every non-deferred script. Project
 scripts that use a `Dlux*` global run their code from `DOMContentLoaded`.
 
@@ -369,7 +369,7 @@ Fetch Metadata sees a same-origin `cors`-mode request (`Sec-Fetch-Site: same-ori
 admits only navigations must allow that for the item views, and a list page with its
 own content policy must allow `connect-src 'self'`.
 
-Use logical CSS properties and framework classes so layout mirrors in RTL. In
+Use logical CSS properties and DjangoLux classes so layout mirrors in RTL. In
 particular, do not position title actions, back links, or rails with physical
 left/right assumptions. See [Translations](translation-guide.md) for validation.
 

@@ -23,6 +23,8 @@ component catalog and import paths live in the
 
 ## Sections and dynamic modals
 
+![A record's form in the dynamic modal, over the list it was opened from](images/record-form.webp)
+
 Register small project-owned configuration or CRUD surfaces as sections and serve
 modal content through the Dlux dynamic-modal contract. Modal endpoints return
 `JsonResponse({"html": ...})`; returning raw HTML makes the client render the
@@ -803,6 +805,8 @@ global default.
 
 ## Global search
 
+![The global search with matching records under the titlebar](images/global-search.webp)
+
 Global search has its own System Settings step and canonical `search_config`
 JSON:
 
@@ -1255,6 +1259,8 @@ trigger reuses that same payload.
 
 ### Row actions
 
+![The context menu of a row with View and Edit](images/row-menu.webp)
+
 A row action is a dictionary: a `label`, an `icon`, and a `type` that says what a
 click does.
 
@@ -1469,7 +1475,7 @@ a valid tutorial target.
 For loading buttons, file inputs, icon pickers, toggles, choice selectors, and
 dynamic modal lifecycle events, use the shipped Dlux components rather than raw
 controls. This preserves RTL behavior, accessibility, CSP-safe external assets,
-and the framework's event conventions.
+and DjangoLux's event conventions.
 
 ### URL and JSON helpers
 

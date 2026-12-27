@@ -273,7 +273,7 @@ shipped pages call are left out; `dlux/urls.py` has every route.
   subsection CRUD endpoints require the section permissions. Section detail, delete
   and subsection CRUD accept only a discovered Dlux section or section child model,
   never an arbitrary `model=` token.
-- Section Manager searches the selected model through one framework-owned `keyword`
+- Section Manager searches the selected model through one DjangoLux-owned `keyword`
   field, with no Advanced controls. It keeps the discovered FilterSet's unbound
   queryset restrictions and the model manager's scope; project-specific filter
   fields apply only on their own list pages.
@@ -612,11 +612,11 @@ Common keys in `get_system_config()`:
   (`source` `database`, `relay_env` or `django`; never the password, only
   `password_set`; `internal_relay` when the web service's `EMAIL_*` names the internal
   relay), `dlux.utils.email_flow_ready()` whether a page may tell someone to wait for
-  an email (see [Ready to send](system-configuration.md#ready-to-send)), and `dlux.utils.describe_mail_failure(exc)` names the failed hop
+  an email (see [Ready to send](settings/email.md#ready-to-send)), and `dlux.utils.describe_mail_failure(exc)` names the failed hop
   and step of a send. `dlux.utils.queue_dlux_mail(subject, message, recipients,
   from_email=, alert_on_failure=)` sends DjangoLux mail off the request path: queued
   for `dlux_worker`, or sent in-process after commit when no worker runs (see
-  [How mail leaves](system-configuration.md#how-mail-leaves));
+  [How mail leaves](settings/email.md#how-mail-leaves));
   `dlux.utils.send_dlux_mail` sends synchronously.
   The `relay` option is offered only while the internal relay answers on
   `smtp-relay:1025` (`dlux.utils.internal_smtp_relay_available`; its greeting via
@@ -946,7 +946,7 @@ Options page:
 
 ## Tables
 
-### Framework-Owned Table Surface
+### DjangoLux-Owned Table Surface
 
 Dlux owns the default table chrome for standard `django_tables2` tables.
 
@@ -962,13 +962,13 @@ Dlux owns the default table chrome for standard `django_tables2` tables.
   when the URL supplies another size; invalid sizes fall back to the saved/default
   value, including prefixed and custom `Meta.per_page_field` query parameters
 - the recommended handwritten-table base class is `dlux.tables.DluxTable`
-- the framework list-screen arrangement is `dlux/list_page.html` (Ribbon over table,
+- DjangoLux's list-screen arrangement is `dlux/list_page.html` (Ribbon over table,
   no card); blocks `list_before_table`, `list_body`, `list_after_table`,
   `list_modals`, `list_page_attrs`
 
 Supported table Meta overrides:
 
-- `dlux_table = False` to opt out of the framework-owned renderer
+- `dlux_table = False` to opt out of the DjangoLux renderer
 - `dlux_density = "dense" | "balanced" | "roomy"` to force density for one table
 - `dlux_per_page = 20` to force a fixed default page size for one table
 - `dlux_per_page_options = (10, 20, 50, 100)` to override the built-in page-size choices

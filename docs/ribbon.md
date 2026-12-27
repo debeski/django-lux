@@ -3,6 +3,8 @@
 The ribbon is the band at the top of a list page carrying its **title**, its
 **filters** and its **actions**.
 
+![A ribbon with a title, two buttons, tabs with counts, a search field and open advanced filters](images/ribbon.webp)
+
 It is page chrome, like the navbar and the titlebar: the administrator chooses
 how it looks in *System Settings → Ribbon*, and a view gets a correct one
 without configuring anything. It supersedes `advanced_filter_helper`, which

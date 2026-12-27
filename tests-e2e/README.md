@@ -229,6 +229,47 @@ Judge the **shape** of a red run, not just its exit code:
 | any palette theme (light/blue/gold/green/red) at all | real — they have no glow to be noisy |
 
 `shots/diff/` is always written. Look at it.
+## Pictures of the docs
+
+```bash
+node tests-e2e/doc_pictures/take.mjs                 # every picture, a little over a minute
+node tests-e2e/doc_pictures/take.mjs library-books   # one, or several by name
+node tests-e2e/doc_pictures/take.mjs --list          # the names
+```
+
+It fills `docs/images/`, which the README and the docs link to. Look at each picture before
+you commit it.
+
+- **The projects are invented.** `doc_pictures/projects/` holds a library, a shop, a clinic,
+  an engineering office and a language school, one Django app each. Their data is in
+  `data.py`: made-up names, `example.com` addresses. Never put a real project, person,
+  host, key or QR code there; this repository is public.
+- **`pictures.mjs` is the list**: the site, the address, what to open first, the theme,
+  language and size. A new picture is one line there and one link in a page. The docs test
+  fails when a picture is missing, unused or has no alt text.
+- **`LOOKS` in `data.py`** are the settings behind the showcase in
+  `docs/system-configuration.md`.
+- **The same picture every time.** Fixed window sizes, a clock that stands still
+  (`picture_settings.py`), a seeded random generator and no animation. The browser may still
+  round a column line by a pixel.
+- **Set up like a real project**, through `dlux_settings(globals())` and with joined
+  stylesheets. `dlux.tests.settings` alone lists the apps in another order and then shows
+  other templates.
+- **Nothing missing.** A page that lost a stylesheet, picture or script is loaded again, up
+  to three times; after that the script fails and keeps the old picture.
+- **Stand-ins.** These sites have no Composer, worker or internet. `picture_urls.py` answers
+  for the weather, the providers' relay and the server's disk; `seed_site.py` writes the
+  backups, the deployment check and the service list a real stack would have recorded.
+- Each site has its own database under `doc_pictures/state/` and its own port from 8860
+  (`E2E_PORT` moves it). Three sites run at once; `DOC_SITES_AT_ONCE=1` is gentler.
+
+**To retake**, as `--list` marks them:
+
+- after 1.21.1, the ones that show a fault fixed there: the arrows of the PDF viewer, the
+  Operations window, and zebra stripes and button height in the restyled library;
+- before 1.22.0 is released, all of them: run it without names. System Settings, the
+  translation editor, Options, the sidebar and the phone layout change in that release.
+
 ## Page weight
 
 ```bash

@@ -31,6 +31,8 @@ off.
 
 ## Button and popover
 
+![The entry clipboard open over a product form with three saved snippets](images/entry-clipboard.webp)
+
 The icon-only Bootstrap `bi-clipboard` button has a translated tooltip and
 accessible label. It sits in the same assisted-entry header row as **Reuse my
 last entry** on forms that support sticky reuse; other eligible forms receive a

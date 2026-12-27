@@ -3099,7 +3099,7 @@ STRINGS = {
 
     # Setup Tutorial
     'tut_setup_intro_title': 'إعداد النظام',
-    'tut_setup_intro_desc': 'اضبط إطار العمل من مساحة إرشادية واحدة.',
+    'tut_setup_intro_desc': 'اضبط المنصة من مساحة إرشادية واحدة.',
     'tut_setup_nav_title': 'خطوات الإعداد',
     'tut_setup_nav_desc': 'انتقل إلى أي مجال إعداد؛ لا يظهر إلا المحرر النشط.',
     'tut_setup_editor_title': 'المحرر النشط',

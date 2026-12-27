@@ -1,6 +1,6 @@
 # django-lux — package development
 
-This is the framework itself (`dlux`), not a consumer project. The ecosystem
+This is the UI Platform itself (`dlux`), not a consumer project. The ecosystem
 conventions for projects that *consume* dlux apply here too:
 
 @~/.claude/dlux.md
@@ -11,6 +11,16 @@ cannot read them. The second one holds what must not be public: the names of the
 logins, customers, and what waits for the owner. The rules below are therefore self-contained — keep them that way.
 
 Project state, tasks and known bugs: see `tracker.md`.
+
+## What DjangoLux is (owner, 2026-12-27)
+
+A **UI Platform**: a shared UI/UX base that many projects use with few code changes and few
+image builds. Call it that, not a framework. Weigh every design by three questions:
+
+- **Own parts.** Can DjangoLux do it without a new third-party dependency? Its task runner
+  replaced Celery, and Composer's agent the Docker socket proxy.
+- **Modular and dynamic.** Can it be switched off, and is it chosen in settings instead of code?
+- **For every project.** Nothing is built for a single purpose or project.
 
 ## Package-development rules (do not move to `~/.claude/dlux.md`)
 
@@ -84,6 +94,18 @@ Project state, tasks and known bugs: see `tracker.md`.
   entry (command, route, template tag, helper, config key) and `FEATURES.md` only
   gains or loses a line when a capability is added or removed. A new doc gets a line
   in `docs/README.md`.
+- **One doc file per feature** (owner, 2026-12-27). Each feature has its own file under
+  `docs/`, and one parent file lists them all, grouped by what they are for and where they
+  are found: `docs/FEATURES.md` for the platform, `docs/system-configuration.md` for the
+  System Settings steps. A new feature gets a new file and a line in its parent, never a
+  section in a page about something else. Pages from before the rule that still hold
+  several features are split when they are next reworked.
+- **Every setting is explained.** Each System Settings step has a page in `docs/settings/`
+  with every toggle, field, selector and builder. `test_docs_hygiene.py` fails when a
+  field has no line there.
+- **Pictures are taken by a script.** The ones in `docs/images/` come from invented
+  projects (`tests-e2e/doc_pictures/`), never from a real one. Change the script and take
+  the picture again; see `tests-e2e/README.md`.
 - **The manual describes the present.** No version narration ("since", "before",
   "until", "now"), beta or candidate notes, dates or acceptance evidence in `docs/`.
   Release history goes in `CHANGELOG.md`, evidence in `.xclude/validation/`.
@@ -107,7 +129,7 @@ Project state, tasks and known bugs: see `tracker.md`.
 - Never use `eval`, `new Function` or string timers.
 - UI visibility is never authorization. Enforce the same permission on the backend, through `user_matches_permission_token()` rather than ad hoc `is_staff` checks.
 - State-changing security flows are POST-only.
-- All user-facing strings go through the dlux translation framework. Templates, CSS and JS stay theme-, language- and RTL-aware.
+- All user-facing strings go through the DjangoLux translation catalogs. Templates, CSS and JS stay theme-, language- and RTL-aware.
 - Deployments sit behind Caddy, which terminates TLS. Keep `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` in the scaffolded settings so secure cookies, redirects and CSRF work.
 
 ## Releases

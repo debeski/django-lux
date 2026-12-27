@@ -189,9 +189,9 @@ The Mono theme's column-builder and disclosure styling lives in
 ### System items
 
 Like Ribbon, Sidebar and Navbar, the builder starts with **Show system items**
-off. Users, activity logs and other framework tables appear only when it is on.
+off. Users, activity logs and other DjangoLux tables appear only when it is on.
 
-Catalog entries carry `is_system`. Framework and Django infrastructure models, the
+Catalog entries carry `is_system`. DjangoLux and Django infrastructure models, the
 configured user model and tables supplied by a `dlux` module are system items. If
 any table variant of a model is a system variant, the model is a system item.
 Project tables generated through Dlux's shared manager or section views stay
@@ -230,7 +230,7 @@ formatting included, so closing skips the unsaved-changes prompt. This holds whe
 an existing saved overlay is edited and reverted; any remaining change still
 prompts.
 
-Labels, status announcements and controls use the dlux translation framework. The
+Labels, status announcements and controls use the DjangoLux translation catalogs. The
 assets are external, CSP compliant and theme- and RTL-aware.
 
 ## Pagination
@@ -246,6 +246,8 @@ template, so builder header overrides apply to them. Their page size is fixed by
 `Meta.dlux_per_page`, whatever the URL asks for.
 
 ## Personal column layouts
+
+![The Arrange columns window over a list of orders](images/table-columns-personal.webp)
 
 Signed-in viewers can open **Arrange columns** for a Dlux table and change, for
 themselves, which columns show and in what order.

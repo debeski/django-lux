@@ -24,7 +24,7 @@ authorization decision.
   authenticated users may retain their own personal preference controls.
 - Sensitive stored security material must be hashed or externally protected
   where practical; Dlux backup codes are hashed at rest.
-- All user-facing UI strings must be resolved through the Dlux translation framework. Hardcoded English or Arabic literals are prohibited in Python, templates, and JavaScript to ensure consistent localization and prevent information leakage via untranslated internal labels.
+- All user-facing UI strings must be resolved through the DjangoLux translation catalogs. Hardcoded English or Arabic literals are prohibited in Python, templates, and JavaScript to ensure consistent localization and prevent information leakage via untranslated internal labels.
 
 ## Applied Dlux Measures
 
@@ -130,7 +130,7 @@ authorization decision.
   diagnostic context values.
 - All new security surfaces (2FA, Trusted Devices, IP resolution) strictly
   follow the translation-first policy, utilizing the Dlux translation
-  framework for all user-facing copy and challenge messages.
+  catalogs for all user-facing copy and challenge messages.
 - Inline updater state is readable only to superusers/Global Staff; check/apply/
   rollback mutations are superuser-only CSRF-protected POSTs, and apply/rollback
   also require the [current-password guard](#when-the-current-password-is-asked-for) and
@@ -392,7 +392,7 @@ fallbacks when runtime configuration cannot be resolved.
   without a form, its own `template_name`), because an auto-built form carries every
   column: the superuser flag, the password hash, the scope and the 2FA switches. This
   holds for superusers too.
-- **Neither do the framework's own tables.** Jobs, backups, sessions, groups, sign-ins and
+- **Neither do DjangoLux's own tables.** Jobs, backups, sessions, groups, sign-ins and
   the like open on their own pages, with the checks those pages make, and never by name in
   the generic window or its delete (`is_framework_table()`). The record readers of the API
   do not read sessions.
@@ -525,7 +525,7 @@ you sure" opens all the same.
 - For the settings in the table the check follows the value and not the page: the settings
   window, **Apply email settings**, the trash icon of a secret, a settings import and its
   undo all ask (`dlux/forms/settings_password.py`). Of the email settings it covers what a
-  [test email](system-configuration.md#email-delivery) verifies: delivery path, provider
+  [test email](settings/email.md#email-delivery) verifies: delivery path, provider
   settings source, host, port, TLS/SSL, certificate check, credentials and sender. The
   other settings, first-launch setup and a preview do not ask, and neither do management
   commands.
