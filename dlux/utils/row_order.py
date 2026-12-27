@@ -10,10 +10,12 @@ that take a user are in ``dlux.utils.authorization``.
 """
 import re
 
-from django.db.models import F, Model, QuerySet, Subquery
+from django.db.models import CharField, Exists, F, Func, Model, QuerySet, Subquery, Value
 from django.db.models.expressions import Col, RawSQL
 from django.db.models.fields.reverse_related import ForeignObjectRel
+from django.db.models.functions import MD5, Cast, Concat
 from django.db.models.sql.query import Query
+from django.utils.crypto import salted_hmac
 
 from ..access import declaring_models
 
@@ -56,9 +58,14 @@ def in_visible_order(hidden_of, rows):
     if not _hides_anything(hidden_of) or not split_order(hidden_of, rows)[1]:
         return rows
     read = list(rows)
-    if all(isinstance(row, Model) for row in read):
+    if all(isinstance(row, Model) for row in read) and not _term_tells(hidden_of, rows.query, 'pk', rows.db):
         return sorted(read, key=lambda row: row.pk, reverse=True)
-    return sorted(read, key=repr)
+    # The values themselves may tell: always the same order, and one that nobody can work out.
+    return sorted(read, key=lambda row: _scrambled(getattr(row, 'pk', row)))
+
+
+def _scrambled(value):
+    return salted_hmac('dlux.row_order', repr(value)).hexdigest()
 
 
 def order_tells(hidden_of, rows, term):
@@ -93,11 +100,15 @@ def split_order(hidden_of, rows):
 
 def _ties(hidden_of, rows, kept, raw=False):
     """What decides among equal rows, so that the database does not choose an order of its own."""
-    query, pk = rows.query, rows.model._meta.pk.name
-    if any(isinstance(term, str) and term.lstrip('+-') in ('pk', pk) for term in kept):
+    query, pk = rows.query, rows.model._meta.pk
+    if any(isinstance(term, str) and term.lstrip('+-') in ('pk', pk.name) for term in kept):
         return []
     if not isinstance(query.group_by, tuple) and not (query.distinct and query.has_select_fields):
-        return ['-pk']
+        if not _term_tells(hidden_of, query, 'pk', rows.db):
+            return ['-pk' if query.standard_ordering else 'pk']
+        if raw or query.distinct or pk.column is None:
+            return []
+        return [MD5(Concat(Value(_scrambled(rows.model._meta.label)), Cast(F(pk.name), CharField())))]
     if raw:
         return []
     # Another key would change the groups; the shown values are part of them.
@@ -106,9 +117,8 @@ def _ties(hidden_of, rows, kept, raw=False):
 
 
 def _term_tells(hidden_of, query, term, using):
-    while query.combinator:
-        # The first part names the columns of a combined query.
-        query = query.combined_queries[0]
+    if query.combinator:
+        return _combined_term_tells(hidden_of, query, term, using)
     raw = bool(query.extra_order_by) and isinstance(term, str) and term in query.extra_order_by
     query = query.clone()
     query.clear_ordering(force=True)
@@ -119,99 +129,152 @@ def _term_tells(hidden_of, query, term, using):
             query.add_ordering(term)
         except Exception:
             return True
-    return _order_of_query_tells(hidden_of, query, (), using)
+    return _order_tells(hidden_of, query, (), using)
 
 
-def _order_of_query_tells(hidden_of, query, around, using):
+def _combined_term_tells(hidden_of, query, term, using):
+    """The first part names the columns; in the others it is the place that counts."""
+    first, *others = query.combined_queries
+    if _term_tells(hidden_of, first, term, using):
+        return True
+
+    def names(part):
+        return [*part.values_select, *part.annotation_select]
+
+    return any(
+        _term_tells(hidden_of, part, term, using) if part.combinator or names(part) == names(first)
+        else any(_term_tells(hidden_of, part, F(name), using) for name in names(part))
+        for part in others)
+
+
+def _order_tells(hidden_of, query, around, using):
     try:
         terms = [resolved for resolved, _sql in query.get_compiler(using).get_order_by()]
     except Exception:
         # An order that cannot be looked into is not trusted.
         return True
-    return any(_tells(hidden_of, term, (*around, query), using) for term in terms)
+    reader = _Reader(hidden_of, using)
+    return any(reader.tells(term, (*around, query)) for term in terms)
 
 
-def _tells(hidden_of, term, queries, using):
-    """Does ``term``, resolved by Django in the last of ``queries``, read a hidden field?"""
-    if term is None:
-        return False
-    if isinstance(term, Col):
-        return _column_tells(hidden_of, term, queries, using)
-    if isinstance(term, Subquery):
-        term = term.query
-    if isinstance(term, Query):
-        inner = (*queries, term)
-        if any(_raw_tells(hidden_of, sql) for sql, _params in term.extra_select.values()):
+class _Reader:
+    """Looks for hidden fields in an expression that Django has resolved."""
+
+    def __init__(self, hidden_of, using):
+        self.hidden_of, self.using = hidden_of, using
+        self.conditions = set()
+
+    def tells(self, term, queries):
+        """Does ``term``, resolved in the last of ``queries``, read a hidden field?"""
+        if term is None:
+            return False
+        if isinstance(term, Col):
+            return self.column(term, queries)
+        if isinstance(term, Subquery):
+            return self.query(term.query, queries, ordered=not isinstance(term, Exists))
+        if isinstance(term, Query):
+            return self.query(term, queries, ordered=True)
+        if isinstance(term, RawSQL):
+            return self.raw(term.sql, queries)
+        if hasattr(term, 'sqls'):  # extra(where=…)
+            return any(self.raw(sql, queries) for sql in term.sqls)
+        if isinstance(term, F):  # Belongs to a query around the outermost one.
             return True
-        if _is_settled(term) and not term.combinator and _order_of_query_tells(hidden_of, term.clone(), queries, using):
+        if isinstance(term, Func) and any(self.raw(text, queries) for text in term.extra.values() if isinstance(text, str)):
             return True
-        parts = (*term.select, *term.annotation_select.values(), term.where, *term.combined_queries)
-        return any(_tells(hidden_of, part, inner, using) for part in parts)
-    if isinstance(term, RawSQL):
-        return _raw_tells(hidden_of, term.sql)
-    if hasattr(term, 'sqls'):  # extra(where=…)
-        return any(_raw_tells(hidden_of, sql) for sql in term.sqls)
-    if isinstance(term, F):  # Belongs to a query around the outermost one.
-        return True
-    return hasattr(term, 'get_source_expressions') and any(
-        _tells(hidden_of, part, queries, using) for part in term.get_source_expressions())
+        return hasattr(term, 'get_source_expressions') and any(
+            self.tells(part, queries) for part in term.get_source_expressions())
 
-
-def _column_tells(hidden_of, column, queries, using):
-    """The column itself, and every link on the way to its table."""
-    target = column.target
-    if target.name in hidden_of(target.model):
-        return True
-    query = next((one for one in reversed(queries) if column.alias in one.alias_map), None)
-    if query is None:
-        return True
-    join, same_record = query.alias_map[column.alias], True
-
-    def declared_on(model):
-        """A child, or a proxy, may declare the field of its parent."""
-        return same_record and issubclass(model, target.model) and target.name in hidden_of(model)
-
-    while getattr(join, 'parent_alias', None):
-        link = join.join_field
-        backwards = isinstance(link, ForeignObjectRel)
-        field = link.field if backwards else link
-        if _link_tells(hidden_of, field) or declared_on(field.model if backwards else field.related_model):
+    def query(self, query, around, ordered=False):
+        """``ordered``: the query gives one value, or a list of them, by the order of its rows."""
+        inner = (*around, query)
+        if any(self.raw(sql, inner) for sql, _params in query.extra_select.values()):
             return True
-        relation = join.filtered_relation
-        if relation is not None:
-            condition = getattr(relation, 'resolved_condition', None)
-            if condition is None or _tells(hidden_of, condition, queries, using):
+        if (ordered or _is_settled(query)) and not query.combinator and _own_terms(query):
+            if _order_tells(self.hidden_of, query.clone(), around, self.using):
                 return True
-        to_parent = not backwards and getattr(field.remote_field, 'parent_link', False)
-        same_record = same_record and to_parent
-        if to_parent and declared_on(field.model):
+        if any(self.query(part, inner) for part in query.combined_queries):
             return True
-        join = query.alias_map[join.parent_alias]
-    return declared_on(query.model)
+        return any(self.tells(part, inner) for part in (*query.select, *query.annotation_select.values(), query.where))
 
-
-def _link_tells(hidden_of, field):
-    if field.name in hidden_of(field.model):
-        return True
-    # A link of a table between two models belongs to the field that makes that table.
-    return any(
-        many.remote_field.through is field.model and many.name in hidden_of(model)
-        for model in declaring_models() for many in model._meta.many_to_many)
-
-
-def _raw_tells(hidden_of, sql):
-    """Does a piece of SQL name the column of a hidden field? By its words: nothing else can be known of it."""
-    sql = str(sql)
-    column = re.fullmatch(r'\W*(\w+)\W*\.\W*(\w+)\W*', sql)
-    words = set(re.findall(r'\w+', sql))
-    tables = {model._meta.db_table for model in declaring_models()}
-    for model in declaring_models():
-        hidden = hidden_of(model)
-        if not hidden:
-            continue
-        columns = {field.column for field in model._meta.concrete_fields if field.name in hidden}
-        if column and column[1] in tables and column[1] != model._meta.db_table:
-            continue
-        if words & (columns | hidden):
+    def column(self, column, queries):
+        """The column itself, and every link on the way to its table."""
+        target = column.target
+        if target.name in self.hidden_of(target.model) or self.links(target.model, queries):
             return True
-    return False
+        query = next((one for one in reversed(queries) if column.alias in one.alias_map), None)
+        if query is None:
+            return True
+        join, same_record = query.alias_map[column.alias], True
+
+        def declared_on(model):
+            """A child, or a proxy, may declare the field of its parent."""
+            return same_record and issubclass(model, target.model) and target.name in self.hidden_of(model)
+
+        while getattr(join, 'parent_alias', None):
+            link = join.join_field
+            backwards = isinstance(link, ForeignObjectRel)
+            field = link.field if backwards else link
+            if self.link(field, queries) or declared_on(field.model if backwards else field.related_model):
+                return True
+            if join.filtered_relation is not None and self.condition(join, queries):
+                return True
+            to_parent = not backwards and getattr(field.remote_field, 'parent_link', False)
+            same_record = same_record and to_parent
+            if to_parent and declared_on(field.model):
+                return True
+            join = query.alias_map[join.parent_alias]
+        return declared_on(query.model)
+
+    def condition(self, join, queries):
+        """The condition of a ``FilteredRelation``, whose own columns lie behind the same join."""
+        relation = join.filtered_relation
+        if id(relation) in self.conditions:
+            return False
+        self.conditions.add(id(relation))
+        condition = getattr(relation, 'resolved_condition', None)
+        return condition is None or self.tells(condition, queries)
+
+    def link(self, field, queries):
+        if field.name in self.hidden_of(field.model) or self.links(field.model, queries):
+            return True
+        # What a link without a column of its own goes by.
+        return any(local.name in self.hidden_of(local.model) for local in getattr(field, 'local_related_fields', ()))
+
+    def links(self, model, queries):
+        """Is ``model`` the table of a hidden many-to-many field? Not when its own rows are what is listed."""
+        return model is not queries[0].model and any(
+            many.remote_field.through is model for _model, many in self.hidden_links())
+
+    def hidden_links(self):
+        for model in declaring_models():
+            hidden = self.hidden_of(model)
+            for many in model._meta.many_to_many if hidden else ():
+                if many.name in hidden:
+                    yield model, many
+
+    def raw(self, sql, queries):
+        """Does a piece of SQL name a hidden field? By its words: nothing else can be known of it."""
+        sql = str(sql).casefold()
+        words = set(re.findall(r'\w+', sql))
+        if any(many.remote_field.through._meta.db_table.casefold() in words for _model, many in self.hidden_links()):
+            return True
+        named = {
+            table.casefold() for query in queries for table in (
+                *_tables(query.model), *(join.table_name for join in query.alias_map.values() if join.table_name))}
+        column = re.fullmatch(r'\W*(\w+)\W*\.\W*(\w+)\W*', sql)
+        for model in declaring_models():
+            hidden = self.hidden_of(model)
+            tables = {table.casefold() for table in _tables(model)}
+            if not hidden or model._meta.db_table.casefold() not in named | words:
+                continue
+            if column and column[1] in named and column[1] not in tables:
+                continue
+            columns = {field.column.casefold() for field in model._meta.concrete_fields if field.name in hidden and field.column}
+            if words & (columns | {name.casefold() for name in hidden}):
+                return True
+        return False
+
+
+def _tables(model):
+    return [model._meta.db_table, *(parent._meta.db_table for parent in model._meta.get_parent_list())] if model else []

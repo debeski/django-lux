@@ -604,9 +604,11 @@ def _changes_column(column, path, user):
 def _without_hidden_columns(table_cls, model, request, args, kwargs):
     """Leave the columns out of ``kwargs`` that show a hidden field, and the ways to sort by one. Returns ``args``."""
     from dlux.middleware import get_current_user
+    import django_tables2 as tables
     from django.db.models import QuerySet
     from dlux.utils.authorization import (
         _hidden_in_log, hides_order, hides_path, in_visible_order, leads_to_changes, order_tells,
+        without_hidden_order,
     )
 
     user = getattr(request, 'user', None) or get_current_user()
@@ -638,6 +640,9 @@ def _without_hidden_columns(table_cls, model, request, args, kwargs):
                 hidden.append(name)
             elif leads_to_changes(model, path):
                 extra[name] = _changes_column(column, path, user)
+            elif isinstance(column, tables.ManyToManyColumn):
+                extra[name] = copy.deepcopy(column)
+                extra[name].filter = lambda rows, shown=column.filter: without_hidden_order(user, shown(rows))
             elif any(sorts_by_hidden(by) for by in getattr(column, 'order_by', None) or (path,)):
                 # A column that stays may still sort by a hidden field.
                 extra[name] = copy.deepcopy(column)
