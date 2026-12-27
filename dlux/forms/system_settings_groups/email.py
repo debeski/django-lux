@@ -344,7 +344,7 @@ class EmailCleanMixin:
             if only_email:
                 lines.append(s.get('email_off_people').format(count=only_email, locked=locked_out))
         return format_html(
-            "<div class='alert alert-warning small{}' role='status' data-email-off-notice>{}</div>",
+            "<div class='dlux-settings-block alert alert-warning small{}' role='status' data-email-off-notice>{}</div>",
             ' d-none' if _boolean_field_checked(self, 'email_config_enabled') else '',
             format_html_join('', "<div>{}</div>", ((line,) for line in lines if line)),
         )
