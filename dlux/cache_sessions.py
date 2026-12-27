@@ -29,6 +29,7 @@ here when the session cache is one of the fail-fast Redis caches.
 """
 
 import logging
+from functools import partial
 
 from asgiref.sync import sync_to_async
 from django.apps import apps
@@ -217,6 +218,10 @@ class SessionStore(DjangoCacheSessionStore):
             if encoded is not None:
                 rows.update_or_create(session_key=self.session_key, defaults=values)
         self._cache.set(self.cache_key, session_data, age)
+        if _rows().filter(session_key=self.session_key, session_data=ENDED).exists():
+            # Ended while it was being saved.
+            self._cache.delete(self.cache_key)
+            raise UpdateError
 
     def exists(self, session_key):
         return super().exists(session_key) or (
@@ -232,6 +237,10 @@ class SessionStore(DjangoCacheSessionStore):
         super().delete(session_key)
         end_rows([session_key])
         super().delete(session_key)
+        using = router.db_for_write(_rows().model)
+        if transaction.get_connection(using).in_atomic_block:
+            # Until the commit other requests still read the row as it was.
+            transaction.on_commit(partial(super().delete, session_key), using=using)
 
     @classmethod
     def clear_expired(cls):

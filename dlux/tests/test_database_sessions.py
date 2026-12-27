@@ -46,12 +46,12 @@ class StoreTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual(SessionStore(key)["who"], "ali")
 
-    def test_a_cached_session_needs_no_query_and_a_save_one(self):
+    def test_a_cached_session_needs_no_query_and_a_save_two(self):
         key = self.saved()
         store = SessionStore(key)
         with self.assertNumQueries(0):
             store["n"] = 1
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):
             store.save()
 
     def test_the_cache_keeps_djangos_key_and_value(self):
@@ -93,6 +93,29 @@ class StoreTests(TestCase):
 
         with mock.patch.object(store._cache, "add", side_effect=ended_first):
             self.assertEqual(store.load(), {})
+        self.assertEqual(SessionStore(key).load(), {})
+
+    def test_a_session_ended_while_it_is_saved_is_not_put_back(self):
+        key = self.saved()
+        store = SessionStore(key)
+        store["n"] = 1
+        real_set = store._cache.set
+
+        def ended_first(*args, **kwargs):
+            SessionStore(key).delete()
+            return real_set(*args, **kwargs)
+
+        with mock.patch.object(store._cache, "set", side_effect=ended_first), self.assertRaises(UpdateError):
+            store.save()
+        self.assertEqual(SessionStore(key).load(), {})
+
+    def test_a_session_ended_in_a_transaction_goes_from_the_cache_after_it(self):
+        """Another request read the row before the commit, and put the session back."""
+        key = self.saved()
+        store = SessionStore(key)
+        with self.captureOnCommitCallbacks(execute=True):
+            store.delete(key)
+            store._cache.set(SessionStore(key).cache_key, {"who": "ali"})
         self.assertEqual(SessionStore(key).load(), {})
 
     def test_an_unreachable_cache_ends_nothing_by_halves(self):

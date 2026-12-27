@@ -1,12 +1,16 @@
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
 from importlib import import_module
 
 from django.apps import apps
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.sessions.models import Session
 from django.core.signing import BadSignature
+from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -22,6 +26,8 @@ from .session_history import (
     remember_request_presence,
 )
 
+
+logger = logging.getLogger('dlux')
 
 TRUSTED_DEVICE_COOKIE_NAME = 'dlux_trusted_device'
 TRUSTED_DEVICE_COOKIE_SALT = 'dlux.trusted_device'
@@ -206,14 +212,38 @@ def enforce_single_active_session(request, user):
         return 0
     if not bool(get_system_config().get('prevent_multiple_active_sessions', False)):
         return 0
-    keep_session_key = getattr(getattr(request, 'session', None), 'session_key', None)
+    if approval_session.is_one(request):
+        # The browser of a phone that is being linked: it is over after the answer.
+        return 0
+    try:
+        with transaction.atomic():
+            # Sign-ins of one person take turns: each finds the one before it, and none ends one that ended it.
+            get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).first()
+            return _end_the_others(request, user)
+    except DatabaseError:
+        logger.exception('The other sessions of an account could not be ended in turn.')
+        return _end_the_others(request, user)
+
+
+def _end_the_others(request, user):
+    session = getattr(request, 'session', None)
+    if session is not None:
+        try:
+            session.save()
+        except UpdateError:
+            # Another sign-in was faster and has ended this one.
+            return 0
+        try:
+            # Its errors stay inside it, and must not spoil the transaction around this.
+            with transaction.atomic():
+                remember_request_presence(request, force=True)
+        except DatabaseError:
+            logger.exception('A sign-in could not be written to the list of sessions.')
+    keep_session_key = getattr(session, 'session_key', None)
     # Safety: never run an eviction we can't anchor to the current session — without a
     # known key we'd delete *every* session for the user, including this just-logged-in
     # one, signing the user out of the device they're actively using.
     if not keep_session_key:
-        return 0
-    if approval_session.is_one(request):
-        # The browser of a phone that is being linked: it is over after the answer.
         return 0
     return terminate_other_user_sessions(user, keep_session_key=keep_session_key)
 

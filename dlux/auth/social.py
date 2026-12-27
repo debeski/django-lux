@@ -674,10 +674,14 @@ def unlink_on_password_change(user):
 
 
 def connect(user, provider, claims):
-    """Connect a verified provider account to ``user``. Returns ``''`` or an error code."""
+    """Connect a verified provider account to ``user``. Returns ``''`` or an error code.
+
+    A new password disconnects every account, so none is connected by a request that began before it.
+    """
     from django.db import IntegrityError, transaction
 
     from ..models import RemovedSocialIdentity, SocialIdentity
+    from .client_apps import still_the_same_account
 
     existing = SocialIdentity.objects.filter(provider=provider, subject=claims['sub']).first()
     if existing:
@@ -686,6 +690,8 @@ def connect(user, provider, claims):
         return 'already'
     try:
         with transaction.atomic():
+            if not still_the_same_account(user):
+                return 'state'
             SocialIdentity.objects.create(
                 user=user, provider=provider, subject=claims['sub'],
                 email=claims['email'] if claims.get('email_verified') else '',

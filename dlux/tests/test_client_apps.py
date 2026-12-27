@@ -367,6 +367,7 @@ class ApprovalSessionTests(ClientAppCase):
         config = {'is_configured': True, 'public_index': {'enabled': True, 'mode': 'separate'}}
         with override_settings(DLUX_CONFIG=config):
             for path_info in ('/', '/favicon.ico'):
+                self.client.logout()
                 self.sign_in_on_the_phone()
                 request = RequestFactory().get(path_info)
                 request.session, request.user = self.client.session, self.user

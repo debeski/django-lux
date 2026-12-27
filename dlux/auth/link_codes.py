@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from .client_apps import CODE_SECONDS, ClientRequestError, forget_old_codes, is_challenge, still_the_same_account
-from .linked_devices import digest, password_is_the_same
+from .linked_devices import digest, end_codes, password_is_the_same
 from .return_addresses import clean_app_id
 
 OPEN_SECONDS = 120
@@ -48,7 +48,7 @@ def make(user):
         if not still_the_same_account(user):
             raise ClientRequestError('account_changed')
         forget_old_codes(now)
-        _codes().filter(user=user, approved_at=None).delete()
+        end_codes(user=user, redirect_uri='', approved_at=None)
         grant = ClientGrant.objects.create(
             user=user, code_hash=digest(secret), password_mark=digest(user.password),
             expires_at=now + timedelta(seconds=OPEN_SECONDS),
@@ -90,7 +90,7 @@ def scan(params):
     if not app.is_active:
         raise ClientRequestError('app_off')
     if grant.app_id is None:
-        _codes().filter(pk=grant.pk, app=None, code_hash=digest(secret), expires_at__gt=now).update(
+        _codes().filter(pk=grant.pk, app=None, code_hash=digest(secret), used_at=None, expires_at__gt=now).update(
             app=app, code_challenge=challenge, code_hash=digest(code), expires_at=now + timedelta(seconds=CODE_SECONDS))
         # Not ours: another device was faster, or the person pressed Not mine in between.
         grant = alive.filter(mine).first()
@@ -133,5 +133,9 @@ def allow(grant):
 
 
 def refuse(grant):
-    """Not mine: the app gets nothing. An answer already given stays, so this is one statement too."""
-    _codes().filter(pk=grant.pk, approved_at=None).update(expires_at=timezone.now())
+    """Not mine: the app gets nothing. An answer already given stays, so this is one statement too.
+
+    ``used_at`` as well: a scan or an answer under way compares the end with a clock it read before.
+    """
+    now = timezone.now()
+    _codes().filter(pk=grant.pk, approved_at=None).update(expires_at=now, used_at=now)
