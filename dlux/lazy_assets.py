@@ -105,6 +105,14 @@ ASSET_BUNDLES = {
         'css': ('dlux/helpers/context_menu/css/main.css',),
         'js': ('dlux/helpers/context_menu/js/main.js',),
     },
+    # Lists put in order by hand. Not a tool of the page itself (no `markers`): a list can be
+    # read before its handles work.
+    'sortable': {
+        'selector': '[data-dlux-sortable]',
+        'on_arrival': True,
+        'css': ('dlux/helpers/sortable/css/main.css',),
+        'js': ('dlux/helpers/sortable/js/main.js',),
+    },
     # PDF.js, imported by DluxPdfJs when the PDF viewer or page editor opens a file.
     'pdf': {
         'module': 'dlux/pdf/vendor/pdf.min.js',

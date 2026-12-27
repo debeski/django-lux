@@ -302,6 +302,11 @@
     margin-bottom: 0.65rem;
 }
 
+[dir="rtl"] .dlux-notifications__detail-head .bi-arrow-left-short {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
 .dlux-notifications__detail-title {
     margin: 0 0 0.45rem;
     font-size: 0.98rem;

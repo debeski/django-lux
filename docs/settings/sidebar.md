@@ -12,7 +12,7 @@ Step 7 of [System Settings](../system-configuration.md).
 | **Sidebar accent edge** `sidebar_accent_edge` | off | A line in the theme's colour between the menu and the page. |
 | **Sidebar toggle icon** `sidebar_toggle_icon` | `bi-list` | The icon of the button that opens and closes the menu, from the icon picker. Locked while the menu is always expanded. |
 | **Enable sidebar toolbar** `sidebar_enable_toolbar` | on | The small bar at the foot of the menu with the theme picker, density, reorder and sections buttons. Greyed out when none of them is in use. Without the bar, the theme picker moves to the titlebar. |
-| **Enable sidebar reorder** `sidebar_enable_reorder` | on | People can put the entries in their own order. It changes only their view. Needs the toolbar. |
+| **Enable sidebar reorder** `sidebar_enable_reorder` | on | People can put the entries in their own order, with the arrows button in the toolbar: by mouse, by finger or with the arrow keys. It changes only their view. Needs the toolbar. |
 | **Show Sections Manager Shortcut** `sidebar_show_sections_manager` | on | A toolbar button to the page that manages sections, when the project has any. The page stays reachable either way. |
 | **Show Sidebar Icons** `sidebar_show_icons` | on | Icons beside entries and folders while the menu is open. Without them, *Icons Only* below becomes *Hide Completely*. |
 | **Show Notification Badges In Sidebar** `sidebar_show_notification_badges` | on | The number of unread notifications beside the entry they are about, and on its folder. Needs [notifications](notifications.md) on. |

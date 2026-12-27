@@ -9,7 +9,7 @@ import os
 import re
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
-from functools import lru_cache
+from functools import lru_cache, partial
 import inspect
 from pathlib import Path
 import unicodedata
@@ -26,6 +26,9 @@ from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.module_loading import import_string
+from .row_order import in_visible_order as _in_visible_order
+from .row_order import order_tells as _order_tells
+from .row_order import without_hidden_order as _without_hidden_order
 from ..system.constants import (
     DEFAULT_HOME_URL,
     DEFAULT_NAVBAR_MODE,
@@ -384,17 +387,18 @@ def hides_order(user, model, path, seen=()):
 
 
 def without_hidden_order(user, rows):
-    """``rows``, newest first when their model would order them by a field hidden from ``user``."""
-    if not isinstance(rows, dj_models.QuerySet) or not declaring_models():
-        return rows
-    query, model = rows.query, rows.model
-    # Django leaves the model's order out of a grouped query by itself.
-    if (query.order_by or query.extra_order_by or not query.default_ordering or query.is_sliced
-            or query.combinator or query.group_by is not None):
-        return rows
-    if not any(hides_order(user, model, name) for name in default_order_names(model)):
-        return rows
-    return rows.order_by() if query.distinct else rows.order_by('-pk')
+    """``rows`` without the parts of their order that go by a field hidden from ``user`` (see ``row_order``)."""
+    return _without_hidden_order(partial(hidden_fields, user), rows)
+
+
+def in_visible_order(user, rows):
+    """The same for a table or a file, where a slice or a combined query is read and then sorted."""
+    return _in_visible_order(partial(hidden_fields, user), rows)
+
+
+def order_tells(user, rows, term):
+    """Would sorting ``rows`` by ``term``, a name or an expression, go by a field hidden from ``user``?"""
+    return _order_tells(partial(hidden_fields, user), rows, term)
 
 
 def _hidden_in_log(user, model_key):

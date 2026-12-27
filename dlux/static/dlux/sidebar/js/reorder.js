@@ -1,323 +1,191 @@
-(function() {
+/* A person's own order of the sidebar.
+ *
+ * The button in the sidebar's toolbar turns the reorder mode on: each entry shows a grip
+ * in place of its icon, and DluxSortable (helpers/sortable), loaded at that moment, moves
+ * entries within a folder and between folders, with the mouse, a finger or the keyboard.
+ * Links lead nowhere meanwhile, folders open and close as usual. The button, Escape and a
+ * click outside the sidebar end the mode.
+ *
+ * What is saved is the order alone, `sidebar_tree: {entries: [{kind, id, items}]}`: names,
+ * icons and permissions stay those of the site (merge_sidebar_entries in discovery/merge.py).
+ */
+(function () {
     'use strict';
 
-    let isReorderMode = false;
-    let draggedNode = null;
-    let itemMap = new Map();
-    let groupMap = new Map();
+    const ENTRIES = '[data-entry-kind][data-entry-id]';
+    const FOLDERS = '[data-group-dropzone]';
+    let leave = null;
 
-    function parseTreeState() {
-        const script = document.getElementById('sidebarTreeData');
-        if (!script) return [];
-        try {
-            const parsed = JSON.parse(script.textContent || '[]');
-            return Array.isArray(parsed) ? parsed : [];
-        } catch (err) {
-            console.warn('Could not parse sidebar tree state:', err);
-            return [];
+    const isFolder = (entry) => entry.dataset.entryKind === 'group';
+    const nameOf = (entry) => {
+        const label = entry.querySelector(isFolder(entry) ? '.sidebar-folder-button .text-start' : '.sidebar-tree-label');
+        return (label || entry).textContent.trim();
+    };
+
+    /* Saving: one request at a time, because two at once could undo each other. */
+
+    const TIME_LIMIT = 10000;
+    let unsaved = null;
+    let running = null;
+
+    async function send(leaving) {
+        const request = { change: unsaved, leaving, controller: new AbortController() };
+        const { signal } = request.controller;
+        unsaved = null;
+        running = request;
+        const limit = window.setTimeout(() => {
+            request.controller.abort(new DOMException('No answer in time', 'TimeoutError'));
+        }, TIME_LIMIT);
+        request.answer = window.updatePreferences(request.change, { signal, keepalive: leaving });
+        await request.answer;
+        window.clearTimeout(limit);
+        if (running !== request) return;
+        running = null;
+        const waiting = Boolean(unsaved);
+        // Without an answer in time it goes along with the next change, or when the page is left.
+        if (signal.aborted) unsaved = { ...request.change, ...unsaved };
+        if (waiting) send(false);
+    }
+
+    function save(change) {
+        unsaved = { ...unsaved, ...change };
+        if (!running) send(false);
+    }
+
+    /** The page is left, or may be: what has no answer yet goes out at once, and outlives the page. */
+    function saveBeforeLeaving() {
+        if (!unsaved && (!running || running.leaving)) return;
+        if (running) {
+            unsaved = { ...running.change, ...unsaved };
+            running.controller.abort();
         }
+        send(true);
     }
+    // `beforeunload` comes before the next page is asked for, which then shows the new order.
+    window.addEventListener('beforeunload', saveBeforeLeaving);
+    window.addEventListener('pagehide', saveBeforeLeaving);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveBeforeLeaving();
+    });
 
-    function indexTreeState(entries) {
-        itemMap = new Map();
-        groupMap = new Map();
-
-        function walk(nodes) {
-            (nodes || []).forEach((entry) => {
-                if (!entry || typeof entry !== 'object') return;
-                const entryId = entry.id || entry.url_name || entry.url;
-                if (!entryId) return;
-
-                if (entry.kind === 'group') {
-                    groupMap.set(entryId, {
-                        kind: 'group',
-                        id: entryId,
-                        label: entry.label || 'Group',
-                        icon: entry.icon || 'bi-folder2-open',
-                        url_name: entry.url_name || '',
-                        url: entry.url || '',
-                    });
-                    walk(entry.items || []);
-                    return;
-                }
-
-                itemMap.set(entryId, {
-                    kind: 'item',
-                    id: entryId,
-                    url_name: entry.url_name || entryId,
-                    label: entry.label || entry.url_name || entryId,
-                    icon: entry.icon || 'bi-link-45deg',
-                    permissions: Array.isArray(entry.permissions) ? entry.permissions : [],
-                    group_key: entry.group_key || '',
-                    group_label: entry.group_label || '',
-                });
-            });
-        }
-
-        walk(entries);
-    }
-
-    function getTreeRoot() {
-        return document.getElementById('sidebarTreeRoot');
-    }
-
-    function getGroupContainer(groupNode) {
-        return groupNode ? groupNode.querySelector('[data-group-dropzone]') : null;
-    }
-
-    function getNodeContainer(node) {
-        if (!node) return null;
-        const parent = node.parentElement;
-        if (!parent) return null;
-        if (parent.id === 'sidebarTreeRoot' || parent.hasAttribute('data-group-dropzone')) {
-            return parent;
-        }
-        return null;
-    }
-
-    function clearDropClasses(root) {
-        (root || document).querySelectorAll('.sidebar-drop-target').forEach((el) => el.classList.remove('sidebar-drop-target'));
-        (root || document).querySelectorAll('.sidebar-drop-before').forEach((el) => el.classList.remove('sidebar-drop-before'));
-        (root || document).querySelectorAll('.sidebar-drop-after').forEach((el) => el.classList.remove('sidebar-drop-after'));
-    }
-
-    function setDraggingState(node, active) {
-        if (!node) return;
-        node.classList.toggle('dragging', active);
-        if (node.dataset.entryKind === 'group') {
-            const button = node.querySelector('.accordion-button');
-            if (button) {
-                button.classList.toggle('dragging', active);
-            }
-        }
-    }
-
-    function canDropOnNode(targetNode) {
-        if (!draggedNode || !targetNode || draggedNode === targetNode) return false;
-        if (draggedNode.dataset.entryKind === 'group') {
-            return getNodeContainer(targetNode) === getTreeRoot();
-        }
-        return true;
-    }
-
-    function syncDraggableHandles(root) {
-        const nodes = root.querySelectorAll('[data-entry-kind][data-entry-id]');
-        nodes.forEach((node) => {
-            if (node.dataset.reorderBound === 'true') {
-                const handle = node.dataset.entryKind === 'group' ? node.querySelector('.accordion-button') : node;
-                if (handle) {
-                    if (isReorderMode) {
-                        handle.setAttribute('draggable', 'true');
-                    } else {
-                        handle.removeAttribute('draggable');
-                    }
-                }
-                return;
-            }
-
-            node.dataset.reorderBound = 'true';
-            const handle = node.dataset.entryKind === 'group' ? node.querySelector('.accordion-button') : node;
-            if (!handle) return;
-
-            handle.addEventListener('dragstart', (event) => {
-                if (!isReorderMode) {
-                    event.preventDefault();
-                    return;
-                }
-                draggedNode = node;
-                setDraggingState(node, true);
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', node.dataset.entryId || '');
-            });
-
-            handle.addEventListener('dragend', () => {
-                setDraggingState(node, false);
-                draggedNode = null;
-                clearDropClasses(root);
-            });
-
-            handle.addEventListener('click', (event) => {
-                if (isReorderMode) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-            });
-
-            node.addEventListener('dragover', (event) => {
-                if (!isReorderMode || !canDropOnNode(node)) return;
-                event.preventDefault();
-                event.stopPropagation();
-                const rect = node.getBoundingClientRect();
-                const before = event.clientY < rect.top + rect.height / 2;
-                node.classList.toggle('sidebar-drop-before', before);
-                node.classList.toggle('sidebar-drop-after', !before);
-            });
-
-            node.addEventListener('dragleave', () => {
-                node.classList.remove('sidebar-drop-before', 'sidebar-drop-after');
-            });
-
-            node.addEventListener('drop', (event) => {
-                if (!isReorderMode || !canDropOnNode(node) || !draggedNode) return;
-                event.preventDefault();
-                event.stopPropagation();
-
-                const container = getNodeContainer(node);
-                if (!container) return;
-
-                const rect = node.getBoundingClientRect();
-                const before = event.clientY < rect.top + rect.height / 2;
-                container.insertBefore(draggedNode, before ? node : node.nextSibling);
-                node.classList.remove('sidebar-drop-before', 'sidebar-drop-after');
-                saveSidebarTree(root);
-            });
-
-            if (node.dataset.entryKind === 'group') {
-                const groupContainer = getGroupContainer(node);
-                if (groupContainer) {
-                    groupContainer.addEventListener('dragover', (event) => {
-                        if (!isReorderMode || !draggedNode || draggedNode.dataset.entryKind !== 'item') return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        groupContainer.classList.add('sidebar-drop-target');
-                    });
-
-                    groupContainer.addEventListener('dragleave', () => {
-                        groupContainer.classList.remove('sidebar-drop-target');
-                    });
-
-                    groupContainer.addEventListener('drop', (event) => {
-                        if (!isReorderMode || !draggedNode || draggedNode.dataset.entryKind !== 'item') return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        groupContainer.appendChild(draggedNode);
-                        groupContainer.classList.remove('sidebar-drop-target');
-                        saveSidebarTree(root);
-                    });
-                }
-            }
+    function read(list) {
+        return Array.from(list.children).filter((child) => child.matches(ENTRIES)).map((entry) => {
+            const { entryKind: kind, entryId: id } = entry.dataset;
+            if (!isFolder(entry)) return { kind, id };
+            const folder = entry.querySelector(FOLDERS);
+            return { kind, id, items: folder ? read(folder) : [] };
         });
     }
 
-    function fallbackItemFromNode(node) {
-        return {
-            kind: 'item',
-            id: node.dataset.entryId,
-            url_name: node.dataset.urlName || node.dataset.entryId,
-            label: node.querySelector('span') ? node.querySelector('span').textContent.trim() : (node.dataset.urlName || node.dataset.entryId),
-            icon: Array.from(node.querySelector('i')?.classList || []).find((cls) => cls.startsWith('bi-')) || 'bi-link-45deg',
-            permissions: [],
-            group_key: '',
-            group_label: '',
+    /** #sidebarTreeData holds the entries of the page in full; keep it in the order shown. */
+    function updateTreeData(entries) {
+        const data = document.getElementById('sidebarTreeData');
+        if (!data) return;
+        const known = new Map();
+        const learn = (entry) => {
+            known.set(`${entry.kind}:${entry.id}`, entry);
+            (entry.items || []).forEach(learn);
         };
+        JSON.parse(data.textContent).forEach(learn);
+        const full = ({ kind, id, items }) => ({ ...known.get(`${kind}:${id}`), kind, id, ...(items && { items: items.map(full) }) });
+        data.textContent = JSON.stringify(entries.map(full));
     }
 
-    function fallbackGroupFromNode(node) {
-        return {
-            kind: 'group',
-            id: node.dataset.entryId,
-            label: node.querySelector('.accordion-button span') ? node.querySelector('.accordion-button span').textContent.trim() : 'Group',
-            icon: Array.from(node.querySelector('.accordion-button i')?.classList || []).find((cls) => cls.startsWith('bi-')) || 'bi-folder2-open',
-            url_name: '',
-            url: '',
+    function gripFor(entry, label) {
+        const grip = document.createElement('button');
+        grip.type = 'button';
+        grip.className = 'sidebar-grip';
+        grip.setAttribute('aria-label', `${label}: ${nameOf(entry)}`);
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-grip-vertical';
+        icon.setAttribute('aria-hidden', 'true');
+        grip.append(icon);
+        return grip;
+    }
+
+    function enter(sidebar, toggle) {
+        const root = document.getElementById('sidebarTreeRoot');
+        if (!root) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const undo = [];
+        const each = (selector, change) => root.querySelectorAll(selector).forEach((element) => undo.push(change(element)));
+
+        leave = () => {
+            leave = null;
+            controller.abort();
+            undo.reverse().forEach((step) => step());
+            sidebar.classList.remove('reorder-mode');
+            toggle.classList.remove('active');
+            toggle.setAttribute('aria-pressed', 'false');
         };
-    }
 
-    function serializeItems(container) {
-        return Array.from(container.children)
-            .filter((node) => node.nodeType === 1 && node.matches('[data-entry-kind="item"][data-entry-id]'))
-            .map((node) => {
-                const itemId = node.dataset.entryId;
-                return { ...(itemMap.get(itemId) || fallbackItemFromNode(node)), id: itemId, kind: 'item' };
-            });
-    }
-
-    function serializeSidebarTree(root) {
-        return Array.from(root.children)
-            .filter((node) => node.nodeType === 1 && node.matches('[data-entry-kind][data-entry-id]'))
-            .map((node) => {
-                const entryId = node.dataset.entryId;
-                if (node.dataset.entryKind === 'group') {
-                    const group = { ...(groupMap.get(entryId) || fallbackGroupFromNode(node)), id: entryId, kind: 'group' };
-                    const groupContainer = getGroupContainer(node);
-                    group.items = groupContainer ? serializeItems(groupContainer) : [];
-                    return group;
-                }
-                return { ...(itemMap.get(entryId) || fallbackItemFromNode(node)), id: entryId, kind: 'item' };
-            });
-    }
-
-    function saveSidebarTree(root) {
-        const entries = serializeSidebarTree(root);
-        const payload = { entries };
-
-        const script = document.getElementById('sidebarTreeData');
-        if (script) {
-            script.textContent = JSON.stringify(entries);
-        }
-
-        indexTreeState(entries);
-
-        if (window.updatePreferences) {
-            window.updatePreferences({ sidebar_tree: payload });
-        }
-        if (window.USER_PREFS) {
-            window.USER_PREFS.sidebar_tree = payload;
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const sidebar = document.getElementById('sidebar');
-        const treeRoot = getTreeRoot();
-        const reorderToggle = document.getElementById('sidebarReorderToggle');
-
-        if (!sidebar || !treeRoot || !reorderToggle) return;
-
-        indexTreeState(parseTreeState());
-        syncDraggableHandles(treeRoot);
-
-        reorderToggle.addEventListener('click', (event) => {
-            event.stopPropagation();
-            isReorderMode = !isReorderMode;
-            reorderToggle.classList.toggle('active', isReorderMode);
-            sidebar.classList.toggle('reorder-mode', isReorderMode);
-            syncDraggableHandles(treeRoot);
-            if (!isReorderMode) {
-                clearDropClasses(treeRoot);
-                setDraggingState(draggedNode, false);
-                draggedNode = null;
-            }
+        sidebar.classList.add('reorder-mode');
+        toggle.classList.add('active');
+        toggle.setAttribute('aria-pressed', 'true');
+        // Without an address a long press offers no link menu, and a tap opens nothing.
+        each('a[href]', (link) => {
+            const href = link.getAttribute('href');
+            link.removeAttribute('href');
+            return () => link.setAttribute('href', href);
+        });
+        each('.sidebar-folder-button', (button) => {
+            button.setAttribute('data-dlux-sortable-open', '');
+            return () => button.removeAttribute('data-dlux-sortable-open');
+        });
+        each(ENTRIES, (entry) => {
+            const grip = gripFor(entry, toggle.getAttribute('aria-label'));
+            (isFolder(entry) ? entry.querySelector('.accordion-header') : entry).prepend(grip);
+            return () => grip.remove();
         });
 
         document.addEventListener('click', (event) => {
-            if (isReorderMode && !sidebar.contains(event.target)) {
-                isReorderMode = false;
-                reorderToggle.classList.remove('active');
-                sidebar.classList.remove('reorder-mode');
-                syncDraggableHandles(treeRoot);
-                clearDropClasses(treeRoot);
-                setDraggingState(draggedNode, false);
-                draggedNode = null;
-            }
-        });
+            if (!sidebar.contains(event.target)) leave();
+        }, { signal });
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || !(sidebar.contains(event.target) || event.target === document.body)) return;
+            leave();
+            toggle.focus();
+        }, { signal });
 
-        treeRoot.addEventListener('dragover', (event) => {
-            if (!isReorderMode || !draggedNode) return;
-            event.preventDefault();
-            treeRoot.classList.add('sidebar-drop-target');
+        const started = leave;
+        window.DluxAssets.load('sortable').then(() => {
+            if (!signal.aborted) sort(root, toggle, undo);
+        }).catch(() => {
+            if (leave === started) leave();
         });
+    }
 
-        treeRoot.addEventListener('dragleave', () => {
-            treeRoot.classList.remove('sidebar-drop-target');
+    function sort(root, toggle, undo) {
+        const onChange = ({ item, to }) => {
+            item.classList.toggle('sidebar-root-item', !isFolder(item) && to === root);
+            item.classList.toggle('sidebar-group-item', to !== root);
+            const entries = read(root);
+            updateTreeData(entries);
+            save({ sidebar_tree: { entries } });
+        };
+        const shared = {
+            items: ENTRIES,
+            handle: '.sidebar-grip',
+            key: (entry) => `${entry.dataset.entryKind}:${entry.dataset.entryId}`,
+            group: 'dlux-sidebar',
+            canDrop: ({ item, to }) => !isFolder(item) || to === root,
+            onChange,
+        };
+        [root, ...root.querySelectorAll(FOLDERS)].forEach((list) => {
+            const name = list === root ? toggle.dataset.outsideFolders : nameOf(list.closest('[data-entry-kind="group"]'));
+            undo.push(window.DluxSortable.create(list, { ...shared, labels: { item: nameOf, list: name } }).destroy);
         });
+    }
 
-        treeRoot.addEventListener('drop', (event) => {
-            if (!isReorderMode || !draggedNode) return;
-            event.preventDefault();
-            event.stopPropagation();
-            treeRoot.appendChild(draggedNode);
-            treeRoot.classList.remove('sidebar-drop-target');
-            saveSidebarTree(treeRoot);
-        });
+    window.DluxDom.component('#sidebar', (sidebar, { signal }) => {
+        sidebar.addEventListener('click', (event) => {
+            const toggle = event.target.closest('#sidebarReorderToggle');
+            if (!toggle) return;
+            if (leave) leave();
+            else enter(sidebar, toggle);
+        }, { signal });
     });
-})();
+    // The mode ends with the entries it was turned on for.
+    window.DluxDom.component('#sidebarTreeRoot', () => () => { if (leave) leave(); });
+}());

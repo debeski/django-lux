@@ -1,5 +1,7 @@
 // API Helper - Exposed Globally
-window.updatePreferences = function(data) {
+// `options` go to fetch(): {keepalive: true}, or a `signal`; a request ended by abort() is no error.
+// Resolves with true once the server has saved it.
+window.updatePreferences = function(data, options) {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
@@ -12,6 +14,7 @@ window.updatePreferences = function(data) {
         ? window.dluxEndpoint('preferencesUpdate', null, '/sys/api/preferences/update/')
         : (window.dluxUrl ? window.dluxUrl('/sys/api/preferences/update/') : '/sys/api/preferences/update/');
     return fetch(url, {
+        ...options,
         method: "POST",
         headers: {
             "X-CSRFToken": csrfToken,
@@ -24,7 +27,9 @@ window.updatePreferences = function(data) {
         } else if (window.USER_PREFS) {
             Object.assign(window.USER_PREFS, data);
         }
+        return response.ok;
     }).catch(error => {
+        if (error?.name === 'AbortError') return;
         console.error("Error updating preferences:", error);
     });
 };
@@ -337,9 +342,14 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
+    // While a person arranges the sidebar (sidebar/js/reorder.js) every folder stays as it was opened.
+    function isReordering() {
+        return sidebar.classList.contains('reorder-mode');
+    }
+
     function handleSidebarOverflow(event) {
         const scrollContainer = document.querySelector('.sidebar-items-wrapper');
-        if (!scrollContainer || sidebar.classList.contains('collapsed')) return;
+        if (!scrollContainer || sidebar.classList.contains('collapsed') || isReordering()) return;
         if (event && event.type === 'hidden.bs.collapse') return;
 
         const isOverflowing = scrollContainer.scrollHeight > (scrollContainer.clientHeight + 10);

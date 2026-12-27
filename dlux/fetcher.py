@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from io import BytesIO
 import openpyxl
 import zipfile
-from .utils.authorization import hidden_fields as fields_hidden_from, visible_value
+from .utils.authorization import hidden_fields as fields_hidden_from, in_visible_order, visible_value
 from .files.serving import serve_file
 from .notifications import notify
 from .system.media_folders import is_original_picture
@@ -52,7 +52,7 @@ def fetch_file(request, data, file_type=None):
     # 1. Normalize input to a list of instances
     records = []
     if isinstance(data, QuerySet):
-        records = list(data)
+        records = list(in_visible_order(request.user, data))
     elif isinstance(data, list):
         records = data
     else:
@@ -276,6 +276,9 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
     - sheet_title: Title of the worksheet.
     """
     s = get_strings()
+    model = queryset.model if isinstance(queryset, QuerySet) else None
+    # Before the rows are read: their order tells about a field that is left out below.
+    queryset = in_visible_order(request.user, queryset)
     if not queryset:
         notify.error(
             s.get('err_export_empty_data'),
@@ -288,10 +291,7 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
 
     # Normalize to iterable if list passed
     data_list = queryset
-    model = None
-    if isinstance(queryset, QuerySet):
-        model = queryset.model
-    elif isinstance(queryset, list) and queryset:
+    if model is None and isinstance(queryset, list):
         model = queryset[0].__class__
         
     if not model:

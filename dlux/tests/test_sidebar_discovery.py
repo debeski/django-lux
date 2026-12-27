@@ -797,6 +797,55 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertNotEqual(folder["label"], "Old name")
         self.assertEqual(folder["items"][0]["icon"], "bi-tools")
 
+    def _merged(self, *saved):
+        def folder(name, *names):
+            return {"kind": "group", "id": name, "label": name, "icon": "bi-folder", "items": [entry(one) for one in names]}
+
+        def entry(name):
+            return {"kind": "item", "id": name, "url_name": name, "label": name}
+
+        from dlux.discovery import merge_sidebar_entries
+        merged = merge_sidebar_entries([folder("A", "a1", "a2"), folder("B", "b1"), entry("r")], list(saved))
+        for shown in merged:
+            self.assertEqual(shown["label"], shown["id"])
+        return [(e["id"], [child["id"] for child in e["items"]]) if e["kind"] == "group" else e["id"] for e in merged]
+
+    @staticmethod
+    def _saved(name, *names, folder=False):
+        saved = {"kind": "group" if folder or names else "item", "id": name}
+        if folder or names:
+            saved["items"] = [{"kind": "item", "id": one} for one in names]
+        return saved
+
+    def test_a_personal_order_of_ids_moves_entries_in_both_directions(self):
+        saved = self._saved
+        with self.subTest('out of a folder, below it'):
+            self.assertEqual(self._merged(saved("A", "a2"), saved("a1"), saved("B", "b1"), saved("r")),
+                             [("A", ["a2"]), "a1", ("B", ["b1"]), "r"])
+        with self.subTest('into a folder further down'):
+            self.assertEqual(self._merged(saved("A", "a2"), saved("B", "b1", "a1"), saved("r")),
+                             [("A", ["a2"]), ("B", ["b1", "a1"]), "r"])
+        with self.subTest('into a folder further up'):
+            self.assertEqual(self._merged(saved("r"), saved("A", "b1", "a1", "a2")),
+                             ["r", ("A", ["b1", "a1", "a2"])])
+
+    def test_no_entry_is_lost_to_a_personal_order(self):
+        saved = self._saved
+        everything = {"a1", "a2", "b1", "r"}
+        orders = {
+            'the folder it was in is gone from the site': [saved("Gone", "a1", "a2"), saved("r")],
+            'a folder named twice': [saved("B", "b1"), saved("B", "a1"), saved("r")],
+            'an entry named twice': [saved("B", "b1", "a1"), saved("a1"), saved("a1")],
+            'an entry that is not of the site': [saved("x"), saved("B", "x", "b1")],
+            'a folder emptied into another': [saved("A", folder=True), saved("B", "a2", "b1", "a1")],
+        }
+        for name, order in orders.items():
+            with self.subTest(name):
+                shown = []
+                for entry in self._merged(*order):
+                    shown.extend(entry[1] if isinstance(entry, tuple) else [entry])
+                self.assertCountEqual(shown, everything)
+
     @patch("dlux.discovery.render.discover_sidebar_catalog")
     @patch("dlux.utils.get_system_config")
     def test_build_sidebar_navigation_exact_match_wins_over_parent_prefix(self, mock_get_system_config, mock_discover_sidebar_catalog):

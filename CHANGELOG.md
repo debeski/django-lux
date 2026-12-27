@@ -6,8 +6,17 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.0b4
 
+For servers on 1.21.0b1 to 1.21.0b3 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. Faults found on a real phone.
+
+- **Sidebar Order By Finger**: arranging the sidebar used the browser's own dragging, made for a mouse. On a phone a long press marked text or opened the link's menu, and a drag worked by luck. In the reorder mode an entry is now taken by its row, a line shows where it goes, a closed folder opens when the entry rests on it, and the list scrolls by itself at its ends. The arrow keys, Home, End, Page Up and Page Down do the same (`dlux/helpers/sortable`, loaded when the mode is turned on).
+- **An Entry Moved Into A Folder Further Down Stays There**: after the next load it was back in its old folder, also when it was moved with a mouse. Several quick moves are saved one after another, the last one also when the page is left at once.
+- **Notifications On A Phone**: with the titlebar's buttons grouped, the notifications, the weather and the search field were as narrow as the row of buttons above them, about 100px with two buttons, and the buttons at the top of the notifications lay outside the screen. They are at least 360px wide, or as wide as the screen allows. The back arrow of a notification points the right way in Arabic.
+- **Theme Button Without A Flash**: the sidebar's theme button was drawn without a colour and painted by a script after each load. The server draws it in its colour, and themes with a gradient show it there too.
+- **Security, The Order Of Rows And Hidden Fields**: a table, an Excel export, a ZIP, the ribbon's tabs or a list of linked records whose view or model sorted by a field that its reader may not see (`dlux_field_permissions`) left the field out but kept the order. The parts of an order that go by such a field are dropped now, also inside an expression, an annotation, a subquery or a link; the rest stays, and the newest records come first after that. A project that hides no fields sees no change.
+- **"Staff Tier" On The Users Page**: a click on the header ended in an error page. The column is worked out, not stored, and no longer offers to sort.
+- **Long Excel Exports**: each added row read the whole sheet again, so an export of 15,000 records took minutes and could end in a time-out. Adding a row reads nothing now (4,000 rows: 5 seconds before, 0.05 after). Text that starts with `=` is still written as text, never as a formula.
 - **Pictures In The Manual**: the README and the docs show real screens of five invented projects (a library, a shop, a clinic, an engineering office and a language school), in English and Arabic, several themes and on a phone. `node tests-e2e/doc_pictures/take.mjs` takes them again, all or by name, into `docs/images/`.
 - **A Page For Each System Settings Step**: `docs/settings/` explains every toggle, field, selector and builder, one page per step and one for a project's own tiles. `docs/system-configuration.md` is their parent, grouped by purpose, and opens with how different one site can look. `test_docs_hygiene` fails when a setting is missing there, and when a picture is missing, unused or without alt text.
 - **UI Platform**: DjangoLux calls itself a UI Platform instead of a framework in the README, the docs, the package description and the setup tour (`tut_setup_intro_desc`), and the README says what guides it. The Django badge names 5.2, the oldest supported version.

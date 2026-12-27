@@ -46,7 +46,7 @@
         </a>
         {% endif %}
         {% if sidebar_reorder_enabled %}
-        <button type="button" class="reorder-toggle" id="sidebarReorderToggle" title="{{ DLUX_STRINGS.sidebar_reorder }}" aria-label="{{ DLUX_STRINGS.sidebar_reorder }}">
+        <button type="button" class="reorder-toggle" id="sidebarReorderToggle" title="{{ DLUX_STRINGS.sidebar_reorder }}" aria-label="{{ DLUX_STRINGS.sidebar_reorder }}" aria-pressed="false" data-outside-folders="{{ DLUX_STRINGS.sidebar_outside_folders }}">
             <i class="bi bi-arrows-move"></i>
         </button>
         {% endif %}
@@ -77,8 +77,9 @@
         {% if not sidebar_theme_toggle_enabled %}
         <i class="bi bi-chevron-up theme-arrow" id="sidebarThemeArrow"></i>
         {% endif %}
+        {# In its colour from the first paint; theme_picker.js changes it with the theme. #}
         <button type="button"
-                class="current-theme-indicator"
+                class="current-theme-indicator{% if DLUX_ACTIVE_THEME %} dlux-theme-preview--{{ DLUX_ACTIVE_THEME.slug }}{% endif %}"
                 id="sidebarThemeIndicator"
                 title="{{ DLUX_STRINGS.theme_change }}"
                 aria-label="{{ DLUX_STRINGS.theme_change }}"
