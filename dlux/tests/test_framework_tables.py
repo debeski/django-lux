@@ -31,6 +31,18 @@ class FrameworkTableTests(TestCase):
         settings.save()
         self.client.force_login(get_user_model().objects.create_superuser('boss', 'boss@example.com', 'pass-123'))
 
+    def test_every_header_that_offers_to_sort_does(self):
+        for name in ('manage_users', 'user_activity_log'):
+            page = self.client.get(reverse(name))
+            self.assertEqual(page.status_code, 200)
+            table = page.context['table']
+            columns = [column.name for column in table.columns.iterall() if column.orderable]
+            self.assertGreater(len(columns), 3)
+            for column in columns:
+                for sort in (column, f'-{column}'):
+                    with self.subTest(page=name, sort=sort):
+                        self.assertEqual(self.client.get(reverse(name), {'sort': sort}).status_code, 200)
+
     def test_which_tables_are_the_frameworks_own(self):
         for model in apps.get_models():
             framework = model._meta.app_label in {'dlux', 'auth', 'sessions', 'contenttypes', 'admin'}

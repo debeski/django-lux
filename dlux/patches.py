@@ -605,7 +605,7 @@ def _without_hidden_columns(table_cls, model, request, args, kwargs):
     """Leave the columns out of ``kwargs`` that show a hidden field, and the ways to sort by one. Returns ``args``."""
     from dlux.middleware import get_current_user
     from dlux.utils.authorization import (
-        _hidden_in_log, hides_order, hides_path, leads_to_changes, without_hidden_order,
+        _hidden_in_log, hides_order, hides_path, in_visible_order, leads_to_changes,
     )
 
     user = getattr(request, 'user', None) or get_current_user()
@@ -638,7 +638,7 @@ def _without_hidden_columns(table_cls, model, request, args, kwargs):
             kwargs['exclude'] = (*(kwargs.get('exclude', _table_meta_value(table_cls, 'exclude', ()) or ()) or ()), *hidden)
         if extra:
             kwargs['extra_columns'] = list(extra.items())
-        rows = without_hidden_order(user, rows)
+        rows = in_visible_order(user, rows)
     if rows is not given:
         if args:
             return (rows, *args[1:])

@@ -126,7 +126,7 @@ class UserTable(DluxTable):
         accessor='profile.full_name',
         order_by='first_name'
     )
-    staff_tier = tables.Column(verbose_name=_lazy_label('tbl_staff_tier', 'Staff Tier'), empty_values=())
+    staff_tier = tables.Column(verbose_name=_lazy_label('tbl_staff_tier', 'Staff Tier'), empty_values=(), orderable=False)
     twofa_status = tables.Column(
         verbose_name=_lazy_label('tbl_2fa_status', '2FA'),
         empty_values=(),

@@ -1001,7 +1001,12 @@ For a user without the permission DjangoLux leaves the field out of:
 - the old and new values in the activity log and in notices. The log says that some
   fields are not shown.
 
-What stays the project's own work: its views, templates, forms and filters, a property or a
+- the order of rows in a table, an Excel export or a ZIP. The parts of an order that go
+  by such a field are dropped, the view's own order included; the rest stays, else the
+  newest records come first.
+
+What stays the project's own work: the order of a plain list and an order in raw SQL
+(`RawSQL`, `extra(select=…)`), its views, templates, forms and filters, a property or a
 method that works a value out from the field, a text search added with
 `register_model_text_search()`, a ribbon tab with a hand-written lookup, and the record's name
 (`__str__`), which is shown to everybody who may view the record. Names of changed fields may
