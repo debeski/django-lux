@@ -12,7 +12,9 @@ import io
 import json
 import re
 import zipfile
+from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -37,6 +39,10 @@ def _page_config(html):
     if match is None:
         raise AssertionError('the page has no dlux-config-data block')
     return json.loads(match.group(1))
+
+
+def _sheet_read(sheet, *args):
+    raise AssertionError('the sheet was read')
 
 
 def _sheets_have_formulas(content):
@@ -148,6 +154,22 @@ class SpreadsheetFormulaTests(TestCase):
 
         self.assertFalse(_sheets_have_formulas(stream.getvalue()))
         self.assertEqual(_text_cells(stream.getvalue(), FORMULA), ['s'])
+
+    def test_adding_a_row_never_reads_the_sheet(self):
+        """`max_row` and a row by its number go through every cell, so a long export took minutes."""
+        from openpyxl import Workbook
+        from openpyxl.worksheet.worksheet import Worksheet
+
+        sheet = Workbook().active
+        with patch.object(Worksheet, 'max_row', property(_sheet_read)), \
+                patch.object(Worksheet, '__getitem__', _sheet_read):
+            for number in range(3):
+                append_text_safe_row(sheet, [number, FORMULA, None, 2.5, True, date(2026, 12, 27), 'text'])
+        self.assertEqual([[(cell.value, cell.data_type) for cell in row] for row in sheet.iter_rows()], [
+            [(number, 'n'), (FORMULA, 's'), (None, 'n'), (2.5, 'n'), (True, 'b'),
+             (date(2026, 12, 27), 'd'), ('text', 's')]
+            for number in range(3)
+        ])
 
     def test_table_export_writes_record_values_as_text(self):
         from dlux.fetcher import fetch_excel
