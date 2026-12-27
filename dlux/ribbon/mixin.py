@@ -242,16 +242,18 @@ class RibbonMixin:
         return ''
 
     def get_ribbon(self, context=None):
-        from .build import build_ribbon
-        from .tabs import configured_action_order_for_key
+        from .build import _apply_action_overlays, build_ribbon
+        from .tabs import configured_action_order_for_key, configured_action_overlays_for_key
 
         filterset = (context or {}).get('filter') if context else None
         if filterset is None:
             filterset = self.get_ribbon_filterset()
-        actions = list(self.get_ribbon_actions() or [])
-        actions.extend(self.get_custom_ribbon_actions())
         model = getattr(self, 'model', None) or getattr(getattr(self, 'queryset', None), 'model', None)
-        order = configured_action_order_for_key(model._meta.label, self.get_ribbon_host_key()) if model else []
+        key = model._meta.label if model else ''
+        actions = _apply_action_overlays(
+            self.get_ribbon_actions() or [], configured_action_overlays_for_key(key), request=self.request)
+        actions.extend(self.get_custom_ribbon_actions())
+        order = configured_action_order_for_key(key, self.get_ribbon_host_key())
         return build_ribbon(
             filterset,
             request=self.request,

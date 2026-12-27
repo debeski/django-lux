@@ -629,11 +629,8 @@ def dlux_context(request):
     # system (and run the system-setup wizard), so they are excluded from this user-facing nudge.
     profile_config = final_config.get('profile_config') or {}
     profile_obj = getattr(request.user, 'profile', None) if request.user.is_authenticated else None
-    profile_preferences = getattr(profile_obj, 'preferences', {}) if profile_obj is not None else {}
-    force_password_change_required = bool(
-        isinstance(profile_preferences, dict)
-        and profile_preferences.get('force_password_change')
-    )
+    from .auth.forced_change import must_change_password
+    force_password_change_required = must_change_password(request.user)
     # ScanLink ships nothing to the page unless the deployment opted in; the
     # helper only exists on operator desktops that installed the tray app.
     from .utils import scanlink_enabled

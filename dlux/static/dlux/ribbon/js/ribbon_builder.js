@@ -116,11 +116,12 @@
         });
 
         function actionOverlayFor(modelKey, key) {
-            actionOverlayState[modelKey] = actionOverlayState[modelKey] || {};
-            if (!actionOverlayState[modelKey][key]) {
-                actionOverlayState[modelKey][key] = { enabled: true, labels: {}, icon: '' };
+            const storageKey = modelStateKey(modelKey);
+            actionOverlayState[storageKey] = actionOverlayState[storageKey] || {};
+            if (!actionOverlayState[storageKey][key]) {
+                actionOverlayState[storageKey][key] = { enabled: true, labels: {}, icon: '' };
             }
-            return actionOverlayState[modelKey][key];
+            return actionOverlayState[storageKey][key];
         }
 
         function actionOverlayDirty(overlay) {
@@ -131,10 +132,11 @@
         }
 
         function dropActionOverlay(modelKey, key) {
-            if (actionOverlayState[modelKey]) {
-                delete actionOverlayState[modelKey][key];
-                if (!Object.keys(actionOverlayState[modelKey]).length) {
-                    delete actionOverlayState[modelKey];
+            const storageKey = modelStateKey(modelKey);
+            if (actionOverlayState[storageKey]) {
+                delete actionOverlayState[storageKey][key];
+                if (!Object.keys(actionOverlayState[storageKey]).length) {
+                    delete actionOverlayState[storageKey];
                 }
             }
         }
@@ -682,7 +684,7 @@
             // an administrator's edits hang off, so one that has none (raw html)
             // stays as fixed as it ever was.
             const overlayKey = locked ? String(action.key || '') : '';
-            const overlay = overlayKey ? (actionOverlayState[modelKey] || {})[overlayKey] : null;
+            const overlay = overlayKey ? (actionOverlayState[modelStateKey(modelKey)] || {})[overlayKey] : null;
             const disabled = Boolean(overlay && overlay.enabled === false);
             const label = (overlay && overrideLabel(overlay.labels)) || action.label
                 || overrideLabel(action.labels);

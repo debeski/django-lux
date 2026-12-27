@@ -16,6 +16,8 @@ from django.db.models import Q
 from django.db.models.functions import SHA256
 from django.utils import timezone
 
+from ..auth.forced_change import NO_PASSWORD
+
 
 class ClientApp(models.Model):
     """An app a superuser linked to this site, and what it may do at most."""
@@ -73,7 +75,8 @@ class LinkedDeviceQuerySet(SignInQuerySet):
     def signed_in(self):
         """The devices whose sign-in works now. Ask this right before anything is sent to a device."""
         # Whoever must set a new password first gets nothing on request either.
-        waiting = get_user_model()._base_manager.filter(profile__preferences__force_password_change=True)
+        waiting = get_user_model()._base_manager.filter(
+            profile__preferences__force_password_change=True).exclude(**NO_PASSWORD)
         return self.still_good().filter(token_hash__isnull=False).exclude(user__in=waiting)
 
 

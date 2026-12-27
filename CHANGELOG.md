@@ -15,6 +15,8 @@ For 1.21.1: settings that do what they say, and display fixes. No migration.
 - **Zebra Stripes Off**: switching the stripes off did nothing in Mono, Dark, Gothic, Retro, Neon, Prism and Aether.
 - **Sidebar Entry For The Front Page**: an entry whose address is `/` was marked as the open page on every page.
 - **Ribbon Settings And `ribbon_actions` As A Property**: one view that declares its buttons as a property kept the Ribbon step of System Settings from opening. Its buttons are listed now, and a view whose property fails is listed without any.
+- **Changes To A Project's Own Buttons**: renaming, removing or giving another icon to a button that comes from the code did nothing on list pages. The Ribbon step stored the change where a save drops it, and those pages did not read it.
+- **Force Password Change Leaves Out Accounts Without A Password**: somebody who signed up with Google or Apple was asked for a current password that does not exist, and every other page stayed closed. Such accounts are skipped, and one that was marked already gets in again.
 - **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
 - **Operations Window**: "Show all" is drawn as a link, without a button's frame.
 - **Options Layout**: the description of Cards no longer calls it the default; Tabs is.

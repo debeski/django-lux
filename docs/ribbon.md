@@ -443,7 +443,8 @@ dlux's own `data-url`, a composite control's `data-start-url`, a submit button's
 `formaction`, or an href. The ribbon draws
 the first and drops the rest. That identity (`dest:<endpoint>`) is also what
 administrator edits to a code-declared button are keyed by, in
-`ribbon_config[<host>].actions`: `enabled: false` removes it, `labels` renames it
+`ribbon_config[<model or route key>].actions`, so pages that list the same records
+share them: `enabled: false` removes it, `labels` renames it
 per language, `icon` re-glyphs it, and dropping the entry restores it — the same
 overlay model the declared tab strips use. A button that is raw `html` has no
 destination, so it can be neither deduped nor edited.

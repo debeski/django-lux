@@ -581,6 +581,21 @@ class RibbonActionIdentityTests(TestCase):
         self.assertEqual(kept[0].label, 'Stats')
         self.assertEqual(original.label, 'Reports')
 
+    def test_a_list_page_draws_its_buttons_as_they_were_changed(self):
+        from django.contrib.auth import get_user_model
+        from dlux.models import SystemSettings
+
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.ribbon_config = {'auth.User': {'actions': {
+            'dest:/sys/modals/users/': {'labels': {'en': 'Invite'}, 'icon': 'bi-star'},
+            'dest:/sys/groups/manage/': {'enabled': False},
+        }}}
+        row.save()
+        self.client.force_login(get_user_model().objects.create_superuser('ribbon-admin', 'r@example.org', 'x'))
+        ribbon = self.client.get('/sys/users/').context['ribbon']
+        self.assertEqual([(action.label, action.icon) for action in ribbon.actions], [('Invite', 'bi-star')])
+
     def test_restoring_a_button_is_the_absence_of_an_overlay(self):
         from dlux.system.normalizers import _normalize_ribbon_action_overlays
 

@@ -12,6 +12,7 @@ setup_test_environment()
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from dlux.admin_actions.force_password_change import (
     force_password_change_for_all_non_superusers,
@@ -55,6 +56,32 @@ class ForcePasswordChangeTests(TestCase):
         self.assertIsNone(self._flag(root))
         self.assertTrue(self._flag(member))
         self.assertEqual(total, 1)
+
+    def test_an_account_without_a_password_is_left_out(self):
+        """Google and Apple accounts have no current password to type, so the change could never end."""
+        google = self._user('google')
+        google.set_unusable_password()
+        google.save()
+        self._user('typed')
+        self.assertEqual(force_password_change_for_all_non_superusers(), (1, 1))
+        self.assertIsNone(self._flag(google))
+
+    def test_an_account_without_a_password_that_is_marked_already_is_let_through(self):
+        from dlux.models import LinkedDevice, SystemSettings
+
+        SystemSettings.objects.filter(pk=SystemSettings.load().pk).update(is_configured=True)
+        for name, usable in (('typed', True), ('google', False)):
+            user = self._user(name, force_password_change=True)
+            if not usable:
+                user.set_unusable_password()
+                user.save()
+            self.client.force_login(user)
+            with self.subTest(name):
+                answer = self.client.get(reverse('options_view'))
+                self.assertEqual('force_password_change=1' in answer.headers.get('Location', ''), usable)
+                self.assertIs(self.client.get(reverse('user_profile')).context['force_password_change_required'], usable)
+        waiting = str(LinkedDevice.objects.signed_in().query)
+        self.assertIn('password', waiting)
 
     def test_an_already_marked_user_is_not_counted_again(self):
         """Re-running must be idempotent — the count reports newly marked only."""

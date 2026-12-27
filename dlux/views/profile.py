@@ -51,6 +51,7 @@ from ..translations import get_strings
 from ..models import ClientApp, LinkedDevice
 from .client_apps import may_link_device
 from .links import device_rows
+from ..auth.forced_change import must_change_password
 from ..auth.identity_check import confirmation_state
 from .connections import connected_accounts_context
 from .twofa import get_2fa_config
@@ -439,7 +440,6 @@ def user_profile(request):
     }
 
     _session_device_metadata_from_request(request)
-    profile_preferences = getattr(profile, 'preferences', {}) if profile is not None else {}
 
     profile_config = get_system_config().get('profile_config') or {}
 
@@ -453,10 +453,7 @@ def user_profile(request):
         'user': request.user, # Ensure user is passed if template uses it directly
         'profile': profile,
         'password_form': password_form,
-        'force_password_change_required': bool(
-            isinstance(profile_preferences, dict)
-            and profile_preferences.get('force_password_change')
-        ),
+        'force_password_change_required': must_change_password(request.user),
         'stats': stats,
         'recent_activity': recent_activity,
         'system_interactions': system_interactions,

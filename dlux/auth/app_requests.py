@@ -18,6 +18,7 @@ from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 
 from ..client_api import NOT_GIVEN, known, mark_of, refused_because
 from . import linked_devices
+from .forced_change import must_change_password
 from .linked_devices import APP_OFF, SIGN_IN_AGAIN, SIGNED_OUT, TOKEN_PREFIX
 
 logger = logging.getLogger('dlux')
@@ -290,8 +291,7 @@ def open_request(request):
     _detach_session(request, limited_user(device.user, device.app))
     if mark is None:
         return refusal('forbidden', 403, 'client_error_route')
-    preferences = getattr(getattr(request.user, 'profile', None), 'preferences', None)
-    if isinstance(preferences, dict) and preferences.get('force_password_change'):
+    if must_change_password(request.user):
         return refusal('password_change_required', 403, 'client_error_password')
     linked_devices.was_used(device)
     request.dlux_client = ClientSignIn(device.app, device)
