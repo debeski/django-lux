@@ -25,11 +25,11 @@ before(async () => {
 }, { timeout: 120000 });
 after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });
 
-async function open(query, width, language = 'en') {
+async function open(query, width, language = 'en', path = '/e2e-ribbon/') {
   const ctx = await browser.newContext({ viewport: { width, height: 1000 }, storageState: state, hasTouch: width < 768 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(10000);
-  await page.goto(`${BASE}/e2e-ribbon/?${query}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}${path}?${query}`, { waitUntil: 'networkidle' });
   if (await page.getAttribute('html', 'lang') !== language) {
     await page.evaluate((value) => fetch('/sys/api/preferences/update/', {
       method: 'POST',
@@ -150,6 +150,75 @@ const reach = (page, selector) => page.evaluate((controls) => [...document.query
   return { name: node.textContent.trim() || node.getAttribute('aria-label'), drawn: box.height, width: box.width, pressed: far(-0.5) + far(0.5) };
 }), selector);
 
+/** Takes the phone rules away, so that the same page shows what a wider screen gets. */
+const wide = (page) => page.evaluate(() => {
+  let taken = 0;
+  for (const sheet of document.styleSheets) {
+    if (!sheet.href?.includes('ribbon/css/ribbon.css')) continue;
+    [...sheet.cssRules].forEach((rule, index) => { if (rule.media?.mediaText.startsWith('screen')) { sheet.deleteRule(index); taken += 1; } });
+  }
+  if (taken !== 1) throw new Error(`phone blocks: ${taken}`);
+});
+
+const styled = (page, css) => page.evaluate((text) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(text);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}, css);
+
+const ribbonHeight = (page) => page.evaluate(() => {
+  const card = document.querySelector('.dlux-ribbon-header');
+  return card.getBoundingClientRect().height + parseFloat(getComputedStyle(card).marginBlockEnd);
+});
+
+// The last number is the most the header may take on a phone held upright.
+for (const [name, path, query, most, fields] of [
+  ['tabs, filters and buttons', '/e2e-ribbon/', 'many=0', 400], ['three filters', '/e2e-ribbon/', 'many=0', 452, 3],
+  ['stacked', '/e2e-ribbon/', 'many=0&layout=stacked', 400], ['compact', '/e2e-ribbon/', 'many=0&layout=compact', 360],
+  ['the activity log', '/sys/logs/', '', 245], ['the users page', '/sys/users/', '', 200],
+]) {
+  test(`a phone's header is low, held upright or sideways (${name})`, async () => {
+    const { ctx, page } = await open(query, 767, 'en', path);
+    try {
+      if (fields) await page.evaluate(() => { const year = document.querySelectorAll('.dlux-ribbon .form-group')[1]; year.after(year.cloneNode(true)); });
+      const widths = [390, 576, 640, 700, 767];
+      const heights = async () => {
+        const found = {};
+        for (const width of widths) { await page.setViewportSize({ width, height: 1000 }); found[width] = await ribbonHeight(page); }
+        return found;
+      };
+      const phone = await heights();
+      await wide(page);
+      const other = await heights();
+      assert.ok(phone[390] <= most, `390px: ${phone[390]}`);
+      for (const width of widths.slice(1)) assert.ok(phone[width] < other[width], `${width}px: ${other[width]} > ${phone[width]}`);
+    } finally { await ctx.close(); }
+  });
+}
+
+test('a phone draws the title, the tabs and the spaces smaller', async () => {
+  const { ctx, page } = await open('many=0', 390);
+  const measure = () => page.evaluate(() => {
+    const read = (selector, ...names) => names.map((name) => [`${selector} ${name}`, parseFloat(getComputedStyle(document.querySelector(selector))[name])]);
+    return Object.fromEntries([
+      ...read('.dlux-ribbon-header', 'paddingBlockStart', 'paddingInlineStart', 'marginBlockEnd'),
+      ...read('.dlux-ribbon-heading h1', 'fontSize'),
+      ...read('.dlux-ribbon-actions .btn', 'fontSize', 'paddingInlineStart'),
+      ...read('.dlux-ribbon-strips', 'marginBlockStart', 'paddingBlockStart', 'rowGap'),
+      ...read('.dlux-ribbon-tabs .nav-link', 'fontSize', 'paddingInlineStart'),
+      ...read('.dlux-ribbon-tabs--child .nav-link', 'fontSize', 'paddingInlineStart'),
+      ...read('.dlux-ribbon-filter', 'marginBlockStart'),
+      ...read('.dlux-ribbon [id^="div_id_"]', 'marginBlockEnd'),
+    ]);
+  });
+  try {
+    const phone = await measure();
+    await wide(page);
+    const other = await measure();
+    for (const [name, value] of Object.entries(phone)) assert.ok(value < other[name], `${name}: ${other[name]} > ${value}`);
+  } finally { await ctx.close(); }
+});
+
 for (const layout of ['default', 'stacked', 'compact']) for (const language of ['en', 'ar']) {
   test(`a phone draws the header smaller and keeps the room for a finger (${layout}, ${language})`, async () => {
     const { ctx, page } = await open(`own=1&many=4&is_staff=true&layout=${layout}`, 390, language);
@@ -158,11 +227,12 @@ for (const layout of ['default', 'stacked', 'compact']) for (const language of [
       const buttons = await reach(page, '.dlux-ribbon-actions > .btn, .dlux-ribbon-actions .btn-group .btn, .dlux-ribbon-actions .dropdown-toggle');
       assert.equal(buttons.length, 5);
       for (const button of buttons) {
-        assert.ok(button.drawn <= 36.5, JSON.stringify(button));
-        assert.ok(button.pressed >= 43 && button.width >= 44, JSON.stringify(button));
+        assert.ok(button.pressed >= 39.5 && button.width >= 44, JSON.stringify(button));
       }
       const tabs = await reach(page, '.dlux-ribbon-tabs .nav-link');
-      for (const tab of tabs) assert.ok(tab.pressed - tab.drawn >= 5 && tab.pressed >= 31, JSON.stringify(tab));
+      await wide(page);
+      const before = await reach(page, '.dlux-ribbon-tabs .nav-link');
+      tabs.forEach((tab, index) => assert.ok(tab.drawn >= before[index].drawn - 0.5 || tab.drawn >= 44, JSON.stringify([tab, before[index]])));
       const fields = await page.$$eval('.dlux-ribbon .form-control, .dlux-ribbon .form-select, .dlux-ribbon .dlux-filter-chip', (nodes) => nodes.map((node) => ({
         height: node.getBoundingClientRect().height, text: parseFloat(getComputedStyle(node).fontSize), field: !node.matches('.btn') })));
       assert.ok(fields.length >= 6);
@@ -183,6 +253,51 @@ test('a phone shows no icon tile and one line of the subtitle, a desktop all of 
       const got = await seen(page);
       for (const [key, value] of Object.entries(expected)) assert.equal(got[key], value, `${key} at ${width}px`);
     } finally { await ctx.close(); }
+  }
+});
+
+test('a subtitle that runs the other way from the page keeps its first word and its place', async () => {
+  const texts = { en: ['All records', 'The records of every district, with their decisions, their amendments and their files'],
+    ar: ['كل السجلات', 'نسخة كاملة مشفرة لكل بيانات وملفات النظام مع إمكانية الاستعادة الكاملة في أي وقت يحتاجها المدير'] };
+  for (const language of ['en', 'ar']) {
+    const { ctx, page } = await open('own=1', 390, language);
+    try {
+      for (const text of [...texts.en, ...texts.ar]) {
+        const drawn = await page.evaluate((words) => {
+          const line = document.querySelector('.dlux-ribbon-heading p');
+          line.textContent = words;
+          const range = document.createRange();
+          range.setStart(line.firstChild, 0);
+          range.setEnd(line.firstChild, words.indexOf(' '));
+          const word = range.getBoundingClientRect();
+          range.selectNodeContents(line);
+          const all = range.getBoundingClientRect();
+          const box = line.getBoundingClientRect();
+          return { word: word.left >= box.left - 1 && word.right <= box.right + 1, cut: line.scrollWidth > line.clientWidth,
+            start: document.dir === 'rtl' ? Math.abs(all.right - box.right) : Math.abs(all.left - box.left) };
+        }, text);
+        assert.ok(drawn.word, `${language}: ${text}`);
+        assert.equal(drawn.cut, text.length > 20);
+        if (!drawn.cut) assert.ok(drawn.start < 1, `${language}: ${text} ${drawn.start}`);
+      }
+    } finally { await ctx.close(); }
+  }
+});
+
+test('a tab with one letter is as wide as a finger needs', async () => {
+  const { ctx, page } = await open('many=0', 390);
+  try {
+    await page.$$eval('.dlux-ribbon-tabs .nav-link', (tabs) => tabs.forEach((tab, index) => { tab.textContent = ['All', '1', 'A', 'كل', 'B'][index]; }));
+    const tabs = await reach(page, '.dlux-ribbon-tabs .nav-link');
+    assert.equal(tabs.length, 5);
+    for (const tab of tabs) assert.ok(tab.width >= 43.5, JSON.stringify(tab));
+  } finally { await ctx.close(); }
+});
+
+test('an action that is only text shows, and no action takes no room', async () => {
+  for (const [query, shown] of [['actions=Updated+at+3+pm', true], ['actions=', false]]) {
+    const { ctx, page } = await open(query, 390);
+    try { assert.equal(await page.locator('.dlux-ribbon-actions').isVisible(), shown, query); } finally { await ctx.close(); }
   }
 });
 
@@ -219,16 +334,30 @@ test("a project's own buttons keep their marks and work", async () => {
   } finally { await ctx.close(); }
 });
 
+test("a project's mark on a button or a tab stays in the line of its text", async () => {
+  for (const mark of ['after', 'before']) {
+    const { ctx, page } = await open('many=0', 390);
+    const read = () => page.$$eval('.dlux-ribbon-actions .btn, .dlux-ribbon-tabs .active', (nodes, side) => nodes.map((node) => ({
+      width: node.getBoundingClientRect().width, position: getComputedStyle(node, `::${side}`).position })), mark);
+    try {
+      const plain = await read();
+      await styled(page, `.dlux-ribbon-actions .btn::${mark}, .dlux-ribbon-tabs .active::${mark} { content: " \\2192  \\2192"; }`);
+      const marked = await read();
+      assert.equal(marked.length, 4);
+      marked.forEach((node, index) => assert.ok(node.position === 'static' && node.width > plain[index].width, JSON.stringify([plain[index], node])));
+    } finally { await ctx.close(); }
+  }
+});
+
 test('a strip that a project lets slide sideways does not slide up and down', async () => {
-  const { ctx, page } = await open('many=0', 390);
-  try {
-    const room = await page.evaluate(() => [...document.querySelectorAll('.dlux-ribbon-tabs')].map((strip) => {
-      strip.style.setProperty('flex-wrap', 'nowrap');
-      strip.style.setProperty('overflow-x', 'auto');
-      strip.querySelectorAll('.nav-item').forEach((tab) => tab.style.setProperty('flex', 'none'));
-      return { down: strip.scrollHeight - strip.clientHeight, across: strip.scrollWidth > strip.clientWidth };
-    }));
-    assert.ok(room.some((strip) => strip.across));
-    for (const strip of room) assert.equal(strip.down, 0);
-  } finally { await ctx.close(); }
+  for (const path of ['/e2e-ribbon/', '/accounts/profile/']) {
+    const { ctx, page } = await open('many=0', 390, 'en', path);
+    try {
+      await styled(page, '.dlux-ribbon-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 9rem; } .dlux-ribbon-tabs .nav-item { flex: none; }');
+      const room = await page.$$eval('.dlux-ribbon-tabs', (strips) => strips.map((strip) => ({
+        down: strip.scrollHeight - strip.clientHeight, across: strip.scrollWidth > strip.clientWidth })));
+      assert.ok(room.length && room.every((strip) => strip.across), path);
+      for (const strip of room) assert.equal(strip.down, 0, path);
+    } finally { await ctx.close(); }
+  }
 });

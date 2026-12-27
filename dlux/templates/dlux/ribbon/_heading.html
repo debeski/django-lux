@@ -6,5 +6,5 @@
             {% if ribbon.subtitle %}<p>{{ ribbon.subtitle }}</p>{% endif %}
         </div>
     </div>
-    {% if not hide_actions %}<div class="dlux-ribbon-actions">{% include "dlux/ribbon/_actions.html" %}</div>{% endif %}
+    {% if not hide_actions %}<div class="dlux-ribbon-actions{% if not ribbon.actions %} dlux-ribbon-actions-empty{% endif %}">{% include "dlux/ribbon/_actions.html" %}</div>{% endif %}
 </div>

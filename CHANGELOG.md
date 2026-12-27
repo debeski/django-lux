@@ -8,7 +8,7 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-- **Smaller Ribbon On Phones**: below 768px every ribbon has a smaller title, tabs, buttons and spacing, no icon tile and a subtitle on one line, and the buttons stand beside the title when both fit. On a 390px phone the default layout takes 78 to 185px less, 9 to 22% of the screen. Buttons still answer on 44px and tabs on no less than before, and fields keep the text size at which an iPhone does not zoom in. The phone rules of `ribbon.css`, at 767px and 575px until now, share one limit; wider screens and printing do not change. No setting, and nothing for a project to do.
+- **Smaller Ribbon On Phones**: below 768px every ribbon has a smaller title, smaller texts on tabs and buttons, less space, no icon tile and a subtitle on one line, and the buttons stand beside the title when both fit. On a 390px phone the default layout takes 70 to 180px less, 8 to 21% of the screen, and between 576 and 767px, as on a phone held sideways, the filters keep to one line where they fit. Buttons and tabs keep their height, none is narrower than 44px, and fields keep the text size at which an iPhone does not zoom in. The phone rules of `ribbon.css`, at 767px and 575px until now, share one limit; wider screens and printing do not change. No setting, and nothing for a project to do.
 
 ## v1.21.1
 

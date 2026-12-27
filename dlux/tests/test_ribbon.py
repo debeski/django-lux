@@ -1002,6 +1002,15 @@ class RibbonChromeHookTests(TestCase):
         row = block[block.index('.dlux-ribbon-header-row {'):]
         self.assertIn('flex-wrap: wrap;', row[:row.index('}')])
 
+    def test_only_a_heading_without_actions_is_marked_empty(self):
+        from django.template.loader import render_to_string
+
+        from dlux.ribbon import RibbonAction
+
+        for actions, empty in (([], True), ([RibbonAction(html='Updated at 3 pm')], False)):
+            html = render_to_string('dlux/ribbon/_heading.html', {'ribbon': {'actions': actions}})
+            self.assertEqual('dlux-ribbon-actions-empty' in html, empty)
+
     def test_the_phone_rules_share_one_limit(self):
         import re
 

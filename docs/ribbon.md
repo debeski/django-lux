@@ -685,20 +685,23 @@ the one limit of all phone rules in `ribbon.css`.
 
 - The title, the tabs, the buttons and the space around them are smaller.
 - The icon tile is not shown, and the subtitle takes one line: what does not fit
-  ends in "…". A screen reader reads all of it. Put what a reader must not miss
-  into the title or the page.
+  ends in "…", also in a subtitle whose language runs the other way from the page.
+  A screen reader reads all of it. Put what a reader must not miss into the title or
+  the page.
 - The buttons stand beside the title when both fit, and on the next line when they
   do not.
-- What a finger presses stays large. A button is drawn 36px high and answers on
-  44px, a tab also answers in half the space to the next line of tabs, and fields
-  with their search button are 44px high. **Form density** still decides the height
-  of the fields.
+- What a finger presses stays large. A button is 40px high, a tab 33px and a tab of
+  a child strip 27px, as on a wider screen, and none of them is narrower than 44px.
+  Fields and their search button are 44px high. **Form density** still decides the
+  height of the fields.
+- The filters stand on one line with their buttons where they fit, for example on a
+  phone held sideways, and flow to the next line where they do not.
 - Fields keep the text size at which an iPhone does not zoom in.
 
 Buttons a project passes as `html` follow when the `.btn` is the action itself or
 sits directly in its outer element (`.btn-group`, `.dropdown`, a form); a `.btn`
-deeper inside keeps its size. The room for the finger is the button's `::after`, or
-`::before` on a `.dropdown-toggle`, with no specificity of its own.
+deeper inside keeps its size. The ribbon draws nothing in the `::before` and `::after`
+of buttons and tabs, so they are free for marks of your own.
 
 Printing keeps the full heading, since a sheet of paper is about as wide as this
 limit. Between 768px and 991px the row of the `compact` layout wraps, because a

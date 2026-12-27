@@ -454,9 +454,10 @@
 }
 
 /* --- Phones ------------------------------------------------------------------
-   One limit for every phone rule of the ribbon. What is drawn gets smaller; what
-   a finger can press does not: buttons and tabs also answer in the space around
-   them. Fields keep the text size of `form_fields.css`, or an iPhone zooms in.
+   One limit for every phone rule of the ribbon. Text and spaces get smaller; what
+   a finger can press does not: buttons and tabs keep their height, and it is their
+   own box, so their `::before` and `::after` stay free for a project's marks.
+   Fields keep the text size of `form_fields.css`, or an iPhone zooms in.
    Paper is about as wide as this, so printing keeps the full heading. */
 @media screen and (max-width: 767.98px) {
     .dlux-ribbon-header {
@@ -502,14 +503,18 @@
     }
 
     /* One line. It takes the width the title and the actions leave it and never
-       pushes the actions to the next line itself. */
+       pushes the actions to the next line itself. A subtitle whose language runs the
+       other way from the page is cut at its own end and stays under the title. */
     .dlux-ribbon-heading p {
         width: 0;
         min-width: 100%;
         margin-block-start: 0;
         overflow: hidden;
         font-size: .8125rem;
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
         text-overflow: ellipsis;
+        unicode-bidi: plaintext;
         white-space: nowrap;
     }
 
@@ -526,27 +531,16 @@
         margin-block-start: .5rem;
     }
 
-    .dlux-ribbon-header-row > .dlux-ribbon-actions:not(:has(*)) {
+    /* A script may still put a button there. */
+    .dlux-ribbon-actions-empty:not(:has(*)) {
         display: none;
     }
 
     .dlux-ribbon-actions > .btn,
     .dlux-ribbon-actions > :where(:not(.dropdown-menu, .btn-group-vertical)) > .btn {
-        position: relative;
         min-width: 2.75rem;
-        min-height: 2.25rem;
-        padding: .45rem .65rem;
+        padding: .575rem .65rem;
         font-size: .8125rem;
-    }
-
-    /* 36px drawn, 44px to press. `:where()` weighs nothing, so a mark that a
-       button already draws there wins; a dropdown's caret is such a mark.
-       The pixel is the border, which the inset does not count. */
-    :where(.dlux-ribbon-actions > .btn, .dlux-ribbon-actions > :not(.dropdown-menu, .btn-group-vertical) > .btn):where(:not(.dropdown-toggle))::after,
-    :where(.dlux-ribbon-actions > .dropdown-toggle, .dlux-ribbon-actions > :not(.dropstart) > .dropdown-toggle):where(:not(.bi))::before {
-        position: absolute;
-        inset: calc(-.25rem - 1px) 0;
-        content: "";
     }
 
     .dlux-ribbon-header-row + .dlux-ribbon-tabs,
@@ -564,32 +558,21 @@
     }
 
     .dlux-ribbon-tabs {
-        gap: .375rem .25rem;
+        gap: .125rem .25rem;
     }
 
     .dlux-ribbon-tabs .nav-link {
-        position: relative;
+        justify-content: center;
+        min-width: 2.75rem;
+        min-height: 2.05rem;
         padding: .25rem .65rem;
         font-size: .8125rem;
     }
 
     .dlux-ribbon-tabs--child .nav-link {
+        min-height: 1.7rem;
         padding: .2rem .55rem;
         font-size: .78rem;
-    }
-
-    /* Half the space between two lines of tabs belongs to each of them. The strip
-       holds it as its own padding, so one that scrolls sideways does not scroll
-       up and down as well. */
-    .dlux-ribbon-strips .dlux-ribbon-tabs {
-        margin-block: -.1875rem;
-        padding-block: .1875rem;
-    }
-
-    .dlux-ribbon-tabs .nav-link::after {
-        position: absolute;
-        inset: -.1875rem 0;
-        content: "";
     }
 
     .dlux-ribbon-tab-count {
@@ -621,39 +604,25 @@
 
     /* The rows of the form end where the heading and the tabs end. */
     .dlux-ribbon-filter .dlux-filter > .row:first-of-type {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: stretch;
+        flex-wrap: wrap;
         row-gap: .25rem;
         width: calc(100% + 1rem);
         max-width: none;
         margin-inline: -.5rem;
     }
 
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group:first-child {
-        grid-column: 1;
-        grid-row: 1;
+    /* On one line where they fit, else they flow to the next. The search field takes
+       what is left of its line, the other filters what a line without it leaves. */
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group {
+        flex: 99 1 auto;
     }
 
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-2"] {
-        grid-column: 2;
-        grid-row: 1;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group:nth-child(2) {
-        grid-column: 1;
-        grid-row: 2;
-        width: 100%;
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group.flex-fill {
+        flex: 9999 1 clamp(8rem, 50%, 10rem) !important;
     }
 
     .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"] {
-        grid-column: 2;
-        grid-row: 2;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"]:nth-child(3),
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-ribbon-actions-inline {
-        grid-column: 1 / -1;
+        flex-grow: 1;
     }
 
     .dlux-ribbon-filter .dlux-filter > .collapse,

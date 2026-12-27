@@ -325,6 +325,8 @@ def ribbon_strips(request):
             '<div class="dropdown"><button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">More</button>'
             '<ul class="dropdown-menu"><li><a class="dropdown-item" href="#archive">Archive</a></li></ul></div>',
         )]
+    if 'actions' in request.GET:
+        actions = [RibbonAction(html=request.GET['actions'])] if request.GET['actions'] else []
     ribbon = build_ribbon(
         People(request.GET, queryset=get_user_model().objects.all()), request=request, title='District records',
         title_icon='bi bi-file-earmark', clear_url='?', primary=['keyword', 'year'],
