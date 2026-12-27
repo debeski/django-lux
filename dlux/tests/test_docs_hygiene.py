@@ -13,7 +13,7 @@ from django.test import SimpleTestCase
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS = REPO_ROOT / 'docs'
 
-ROOT_DOCS = ('README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md')
+ROOT_DOCS = ('README.md', 'WHATS_NEW.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md')
 
 # Docs whose subject is versions themselves.
 VERSIONED_DOCS = {'RELEASING.md', 'deprecation-countdown.md', 'stack-schema.md'}
