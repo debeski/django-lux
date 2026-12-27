@@ -999,8 +999,7 @@ For a user without the permission DjangoLux leaves the field out of:
   function may name the folder after the record's key or its texts; with anything else, or with
   nothing fixed in the folder's name, only the files that records hold are known
 - the old and new values in the activity log and in notices. The log says that some
-  fields are not shown.
-
+  fields are not shown
 - the order of rows in a table, an Excel export or a ZIP. The parts of an order that go
   by such a field are dropped, the view's own order included; the rest stays, else the
   newest records come first.
