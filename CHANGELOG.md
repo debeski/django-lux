@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.21.0
+
+- **Stable 1.21.0**: Promote the published and accepted 1.21.0b4, which carries 1.21.0b1 to 1.21.0b3: DjangoLux's own pages, and their tabs, filters, sorting and paging, switch without a page load, and `@inplace_page` does the same for a project's pages; on a phone the whole page scrolls, the site can be put on the home screen, notifications fit, and the sidebar is arranged with a finger; the large themes share one stylesheet; public pages can go without Bootstrap; the Operations window lists problems first; long Excel exports are quick again.
+- **Security Fixes**: a two-factor backup code works once, also when it is sent from two browsers at the same moment, and requests about one account at the same moment no longer undo each other; rows no longer come in the order of a field that their reader may not see (`dlux_field_permissions`).
+- **Before The Update**: a project with a bar that sticks to the top of a page, or a script that reads `#mainContent.scrollTop`, reads "The Page Scrolls On A Phone" under 1.21.0b1. One that still sets `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` or `DLUX_EMAIL_SECRET_KEY` reads "Old Key Names Removed" there. The command `dlux_migrate_from_microsys` and the empty extra `django-lux[updater]` are gone.
+- **Runs With Composer 1.11.0b1 Or Later**; the names of Composer's containers and the count of open findings after a repair need Composer 1.14. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.20 and rolls back to it.
+
 ## v1.21.0b4
 
 For servers on 1.21.0b1 to 1.21.0b3 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. Faults found on a real phone.
