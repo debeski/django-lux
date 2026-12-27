@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import timedelta
 
 from dlux.tests.harness import setup_test_environment
 
@@ -11,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.template import Context, Template
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from dlux.discovery import is_active_path
 from dlux.middleware import _thread_locals
@@ -54,6 +56,15 @@ class LanguageTests(TestCase):
                 s = self.speak(language)
                 shown = str(_build_generic_detail_context(profile, request=_thread_locals.request))
                 self.assertIn(f"</i> {s['label_download']}</a>", shown)
+
+    def test_a_moment_ago_is_not_zero_minutes(self):
+        tag = Template('{% load dlux_tags %}{% dlux_timesince moment %}')
+        for language in ('en', 'ar'):
+            with self.subTest(language):
+                s = self.speak(language)
+                now = timezone.now()
+                self.assertEqual(tag.render(Context({'moment': now})), s['time_just_now'])
+                self.assertNotEqual(tag.render(Context({'moment': now - timedelta(minutes=2)})), s['time_just_now'])
 
     def test_what_a_section_request_answers(self):
         address = reverse('delete_section')

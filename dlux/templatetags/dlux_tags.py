@@ -217,6 +217,9 @@ def dlux_timesince(context, value, arg=None):
     # Normalize buffer (replace non-breaking spaces)
     ts = ts.replace('\xa0', ' ')
     
+    if ts.startswith('0 '):
+        return strings.get('time_just_now', 'Just now')
+
     # Replacement map (Order matters: plural first)
     replacements = [
         ("minutes", strings.get('duration_minutes', 'minutes')),

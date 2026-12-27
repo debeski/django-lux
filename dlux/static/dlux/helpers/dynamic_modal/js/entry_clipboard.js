@@ -71,7 +71,7 @@
                 option.value = field.name;
                 const label = field.labels?.[0]?.cloneNode(true);
                 label?.querySelectorAll('input, textarea, select').forEach(control => control.remove());
-                option.textContent = label?.textContent.trim() || field.name;
+                option.textContent = label?.textContent.trim() || field.getAttribute('aria-label') || field.placeholder || field.name;
                 select.append(option);
             }
             const targetRow = document.createElement('div');

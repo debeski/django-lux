@@ -18,6 +18,11 @@ For 1.21.1: display fixes, no migration.
 - **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
 - **Operations Window**: "Show all" is drawn as a link, without a button's frame.
 - **Options Layout**: the description of Cards no longer calls it the default; Tabs is.
+- **What Two Settings Do**: the help of "Enable email delivery" says that turning it off hides the settings and does not stop mail while the connection is complete. The Logging step says that nothing is deleted by itself, only by `dlux_prune_activity_log`. Neither behaves differently.
+- **Arabic In Small Places**: a long site name in the titlebar keeps the dots under its letters, the weather shows "16°C" in the right order, and the translation table's Arabic texts read from right to left.
+- **Entry Clipboard**: the list of fields shows the label a form writes inside the field, not the field's internal name.
+- **Profile Page**: "Just now" instead of "0 minutes", round marks, and a text about two-factor sign-in that fits every method.
+- **Small Alignments**: the server time in System Info stands under its label, a table's title in the column builder has no button frame, and a file field in an automatic form shows its label once.
 - **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
 
 ## v1.21.0b3

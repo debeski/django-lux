@@ -35,7 +35,8 @@
                   {{ DLUX_STRINGS.form_sys_log_retention_days|default:"Retention (days, 0 = keep)" }}
                 </label>
                 <input type="number" min="0" class="form-control form-control-sm dlux-log-retention-input"
-                       id="dlux-log-{{ section.key }}-retention" data-log-retention>
+                       id="dlux-log-{{ section.key }}-retention" data-log-retention
+                       aria-describedby="dlux-log-retention-help">
               </div>
             </div>
 
@@ -94,8 +95,9 @@
             {{ DLUX_STRINGS.form_sys_log_audit_retention|default:"Audit retention (days, 0 = keep forever)" }}
           </label>
           <input type="number" min="0" class="form-control form-control-sm dlux-log-retention-input"
-                 id="dlux-log-audit-retention" data-log-audit-retention>
+                 id="dlux-log-audit-retention" data-log-audit-retention aria-describedby="dlux-log-retention-help">
         </div>
+        <p class="text-muted small mb-0 mt-2" id="dlux-log-retention-help">{{ DLUX_STRINGS.help_sys_log_retention|default:"Nothing is deleted by itself." }}</p>
       </div>
     </div>
   </div>

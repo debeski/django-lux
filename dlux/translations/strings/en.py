@@ -331,6 +331,7 @@ STRINGS = {
     'form_sys_log_system': 'System activity (dlux)',
     'form_sys_log_default_actions': 'Default actions',
     'form_sys_log_retention_days': 'Retention (days, 0 = keep)',
+    'help_sys_log_retention': 'Nothing is deleted by itself. Entries older than their retention go when a server administrator runs the command \u2066dlux_prune_activity_log\u2069.',
     'form_sys_log_search_models': 'Search models…',
     'form_sys_log_no_models': 'No models discovered.',
     'form_sys_log_audit_title': 'Audit (security events)',
@@ -1317,7 +1318,7 @@ STRINGS = {
     'form_sys_email_timeout': 'SMTP timeout (seconds)',
     'help_sys_email_timeout': 'How long to wait for the provider server, through the relay or directly. Leave blank for the default: 60 seconds through the relay, 30 seconds direct. Raise it if your server accepts the connection quickly but is slow to accept the message.',
     'form_sys_email_config_enabled': 'Enable email delivery',
-    'help_sys_email_config_enabled': 'Turn on to configure SMTP. Features that send mail stay locked until a test email succeeds.',
+    'help_sys_email_config_enabled': 'Turn on to configure SMTP. Features that send mail stay locked until a test email succeeds. Turning it off hides these settings; it does not stop mail while the connection is complete.',
     'email_step_intro': 'Every mail setting lives here. Features that depend on email stay locked until a successful test email verifies the configuration.',
     'email_requires_verification_tooltip': 'Email is off. Turn it on under Email Service, then press Send test email.',
     'email_requires_test_tooltip': 'Email is on, but no test email has succeeded with the current settings. Open Email Service and press Send test email.',
@@ -2907,7 +2908,7 @@ STRINGS = {
 
     # 2FA
     '2fa_title': 'Two-Factor Authentication',
-    '2fa_desc': 'Secure your account with a verification code sent to your email.',
+    '2fa_desc': 'Protect your account with a second code at sign-in.',
     '2fa_enable': 'Enable 2FA',
     '2fa_disable': 'Disable 2FA',
     '2fa_enabled_msg': 'Two-Factor Authentication enabled successfully.',
@@ -3263,6 +3264,7 @@ STRINGS = {
     'restore_in_progress_title': 'Restore in progress',
     'restore_in_progress_message': 'An administrator is restoring this system from a backup. It will be available again when the restore finishes, and you will need to sign in again.',
     'err_unable_save_totp': 'Unable to save authenticator setup. Run database migrations and try again.',
+    'time_just_now': 'Just now',
     'device_unknown': 'Unknown device',
     'device_browser_generic': 'Browser',
     'device_platform_generic': 'device',

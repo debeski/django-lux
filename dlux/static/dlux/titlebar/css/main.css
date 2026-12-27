@@ -166,12 +166,15 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
+    /* Only the width is cut: Arabic letters keep the dots under them. */
+    overflow: clip visible;
     flex-shrink: 1;
 }
 
 .titlebar__title-name {
     min-width: 0;
     overflow: hidden;
+    overflow: clip visible;
     text-overflow: ellipsis;
     white-space: nowrap;
 }

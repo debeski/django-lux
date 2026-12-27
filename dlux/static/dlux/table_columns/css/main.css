@@ -12,6 +12,18 @@
     min-inline-size: 0;
 }
 
+.dlux-table-columns__title {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+}
+
+.dlux-table-columns__title:hover {
+    text-decoration: underline;
+}
+
 .dlux-table-columns__headers {
     display: flex;
     gap: .35rem;

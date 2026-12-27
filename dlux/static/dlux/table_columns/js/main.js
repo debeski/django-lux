@@ -176,7 +176,7 @@
                 const section = element('section', 'dlux-ribbon-builder__model');
                 section.dataset.tableModel = model.key;
                 const head = element('header', 'dlux-ribbon-builder__model-head');
-                const title = button('btn p-0 fw-semibold dlux-ribbon-builder__model-name', model.label);
+                const title = button('dlux-table-columns__title fw-semibold dlux-ribbon-builder__model-name', model.label);
                 title.dataset.tableSelect = '';
                 title.addEventListener('click', () => { selected = {modelKey:model.key}; render(); });
                 head.appendChild(title);
