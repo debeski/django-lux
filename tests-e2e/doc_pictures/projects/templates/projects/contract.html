@@ -1,0 +1,10 @@
+{% load dlux_files %}
+<div class="row g-4">
+    <dl class="col-lg-4 mb-0">
+        <dt class="small text-muted">Other party</dt><dd class="mb-3">{{ object.party }}</dd>
+        <dt class="small text-muted">Job</dt><dd class="mb-3">{{ object.job }}</dd>
+        <dt class="small text-muted">Date</dt><dd class="mb-3">{{ object.date|date:"Y-m-d" }}</dd>
+        <dt class="small text-muted">Status</dt><dd class="mb-3">{{ object.get_status_display }}</dd>
+    </dl>
+    <div class="col-lg-8">{% dlux_document_viewer object 'pdf_file' %}</div>
+</div>

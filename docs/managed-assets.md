@@ -5,6 +5,8 @@ Options admin-panel action rail. Its `sys/assets/` endpoint returns modal JSON r
 than a standalone page. It centralizes reusable branding images and WOFF2 font files
 while keeping each feature's semantic field in its own settings form.
 
+![The Asset Manager of a shop with its saved images](images/assets.webp)
+
 The *library* it manages is not superuser-only: any model can hold an asset through
 `ManagedAssetField`, and the field's own permission decides who may add to it — see
 [Using an asset field in a project](#using-an-asset-field-in-a-project).

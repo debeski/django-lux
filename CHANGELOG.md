@@ -30,6 +30,9 @@ For 1.21.1: settings that do what they say, and display fixes. No migration.
 - **Notifications On A Phone**: with the titlebar's buttons grouped, the notifications, the weather and the search field were as narrow as the row of buttons above them, about 100px with two buttons. They are at least 360px wide, or as wide as the screen allows. The back arrow of a notification points the right way in Arabic.
 - **Small Alignments**: the server time in System Info stands under its label, a table's title in the column builder has no button frame, and a file field in an automatic form shows its label once.
 - **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
+- **Pictures In The Manual**: the README and the docs show real screens of five invented projects (a library, a shop, a clinic, an engineering office and a language school), in English and Arabic, several themes and on a phone. `node tests-e2e/doc_pictures/take.mjs` takes them again, all or by name, into `docs/images/`.
+- **A Page For Each System Settings Step**: `docs/settings/` explains every toggle, field, selector and builder, one page per step and one for a project's own tiles. `docs/system-configuration.md` is their parent, grouped by purpose, and opens with how different one site can look. `test_docs_hygiene` fails when a setting is missing there, and when a picture is missing, unused or without alt text.
+- **UI Platform**: DjangoLux calls itself a UI Platform instead of a framework in the README, the docs, the package description and the setup tour (`tut_setup_intro_desc`), and the README says what guides it. The Django badge names 5.2, the oldest supported version.
 
 ## v1.21.0b3
 

@@ -1,18 +1,18 @@
 # Data & Privacy
 
-> **Not legal advice.** This page documents what personal data the DjangoLux
-> framework stores so that *you*, the operator, can meet your own obligations.
+> **Not legal advice.** This page documents what personal data DjangoLux
+> stores so that *you*, the operator, can meet your own obligations.
 > Data-protection law is jurisdiction-specific (GDPR/UK GDPR, CCPA/CPRA, PIPEDA,
 > LGPD, and local/public-sector rules). Confirm your obligations with your own
 > counsel or Data Protection Officer.
 
 ## Who is responsible
 
-DjangoLux is a **framework**. Under GDPR-style law the legal duties — publishing a
+DjangoLux is a **platform**. Under GDPR-style law the legal duties — publishing a
 privacy notice, having a lawful basis, capturing consent where required, and
 handling access/deletion requests — fall on the **data controller**: the
 organization that deploys DjangoLux and decides why it processes user data. The
-framework cannot write a legally-correct notice for your deployment because it
+platform cannot write a legally-correct notice for your deployment because it
 does not know your identity, purposes, retention, processors, or jurisdiction.
 What it does provide are the hooks to disclose and (optionally) capture consent —
 see [Operator controls](#operator-controls-what-djangolux-gives-you).

@@ -107,6 +107,8 @@ may be evidence. A form can ask for clean pictures on such a field with
 
 ## 3. What the registration provides
 
+![A contract's window with its details and the PDF viewer](images/document-window.webp)
+
 | Surface | Detail |
 |---|---|
 | Routes (in `dlux.urls`) | `/sys/files/<app>/<model>/<pk>/<field>/` + `source/` (inline), `download/`, `edit/` (page editor), `history/` (modal list), `history/<version>/download/`. Excluded from navigation discovery. |
@@ -121,6 +123,10 @@ may be evidence. A form can ask for clean pictures on such a field with
 
 The PDF tools settings (System Settings → Extra Features: editing, history,
 maximum pages and size) still apply to every surface.
+
+![A form with the file card of a signed copy: open, upload, scan and clear](images/document-file-card.webp)
+
+![The page editor with two pages that can be dragged, rotated and removed](images/document-editor.webp)
 
 ### Serving stored files
 
@@ -156,6 +162,8 @@ downloading; revalidation means reopening a record does not download an
 unchanged file again.
 
 ## 4. File history
+
+![The version history of a contract with the pages, the file and who changed it](images/document-history.webp)
 
 - `dlux.FileVersion` (migration `0026_file_versions`, additive and inline-safe):
   generic document link, `field_name`, `version_number`, `action_type`

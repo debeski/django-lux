@@ -14,10 +14,10 @@ There are **two** ways to add configuration, and picking the wrong one wastes ho
 | You want… | Use | Where it's documented |
 |:--|:--|:--|
 | A **project-owned** flag/value for *your* app (a downstream project using dlux) | The `extra_config['app'][<namespace>]` app-config namespace + `register_app_settings()` | [Project-wide app config](ui-integration.md#project-wide-app-config), [Settings tiles in Options](ui-integration.md#settings-tiles-in-options) |
-| A **framework-level** setting that ships with dlux, belongs to a settings group (layout, auth, titlebar…), and is exposed to every project | The full pipeline **in this document** | this file |
+| A **platform-level** setting that ships with dlux, belongs to a settings group (layout, auth, titlebar…), and is exposed to every project | The full pipeline **in this document** | this file |
 
 If you are building on top of dlux in your own project, you almost always want the
-**app-config namespace** — it needs zero framework edits, is superuser-guarded,
+**app-config namespace** — it needs no edits in DjangoLux, is superuser-guarded,
 audit-logged, size-capped, and gives you an Options tile for free. Do **not** patch
 the dlux internals below just to store one project flag. The rest of this document
 is for changes to the `dlux` package itself.
@@ -26,7 +26,7 @@ is for changes to the `dlux` package itself.
 
 ## 1. The mental model
 
-Framework-owned Extra Features flags can use a top-level namespace inside
+DjangoLux's own Extra Features flags can use a top-level namespace inside
 `extra_config`, as ScanLink and the entry clipboard do, without adding a model
 column. They still need a canonical default and normalizer, step-scoped form
 initialization/save guards, import/export and uploaded-file support, translated

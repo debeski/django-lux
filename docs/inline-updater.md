@@ -107,6 +107,8 @@ about the difference and the doctor names the fix: `./start.sh agent update`.
 
 ### What the Updates card shows
 
+![The Updates card: DjangoLux, the application, the Composer agent and the last backup](images/updates-card.webp)
+
 The rows keep their versions and update targets. A row whose path the policy refuses
 loses its update button. Checks and rollback stay. A note under the rows says what
 the policy turns off and where those updates come from, and names any mismatch.

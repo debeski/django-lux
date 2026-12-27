@@ -13,7 +13,8 @@ each version brought, the [changelog](../CHANGELOG.md) has every change in detai
 
 ## Running a deployment
 
-- [System Configuration](system-configuration.md): the 19-step setup wizard at
+- [System Configuration](system-configuration.md): how different one site can look, a page
+  for each of the 19 System Settings steps, the setup wizard at
   `/sys/setup/`, System Settings and the Options view at `/sys/options/`.
 - [Operations](operations.md): users, staff tiers, permissions, activity logs,
   reports, data reset and the Operations panel.
@@ -98,7 +99,7 @@ Rules for extensions:
   security-flow policy, and the no-inline asset rule.
 - [Deprecation Countdown](deprecation-countdown.md): removed and deprecated APIs with
   their removal targets.
-- [Adding a System Setting](adding-system-settings.md): the procedure for framework
+- [Adding a System Setting](adding-system-settings.md): the procedure for
   contributors.
 - [Releasing](RELEASING.md): versioning, betas, release gates and the changelog.
 - [Security Policy](../SECURITY.md), [Contributing](../CONTRIBUTING.md) and

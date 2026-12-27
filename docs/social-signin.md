@@ -5,6 +5,8 @@ is on, with a Google or Apple account. DjangoLux is an OpenID Connect client usi
 the authorization-code flow. It finds, links or creates a local user from the
 account's verified email, and checks every `id_token` itself.
 
+![A sign-in card with Continue with Google and Continue with Apple](images/sign-in-providers.webp)
+
 > **Requirement.** The code exchange and the signing keys come through the
 > [Composer relay](outbound-requests.md) (`signin.google.token`,
 > `signin.google.keys`, `signin.apple.token`, `signin.apple.keys`), which needs

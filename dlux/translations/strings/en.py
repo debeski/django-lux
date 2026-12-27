@@ -3113,7 +3113,7 @@ STRINGS = {
 
     # Setup Tutorial
     'tut_setup_intro_title': 'System Setup',
-    'tut_setup_intro_desc': 'Configure the framework from one guided workspace.',
+    'tut_setup_intro_desc': 'Configure the platform from one guided workspace.',
     'tut_setup_nav_title': 'Setup Steps',
     'tut_setup_nav_desc': 'Jump between every configuration area; only the active editor is shown.',
     'tut_setup_editor_title': 'Active Editor',

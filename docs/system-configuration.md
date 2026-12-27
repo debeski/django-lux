@@ -1,8 +1,57 @@
 # System Configuration
 
-Use this guide when configuring DjangoLux through `/sys/setup/` or `/sys/options/`.
-It is for operators; projects that need code-owned defaults should start with
+An administrator sets up a DjangoLux site in the browser: once in the wizard at
+`/sys/setup/`, and from then on under **Options → System Settings**. Nothing here needs
+code, a new image or a restart. Projects that need defaults in their code start with
 [Project Configuration](project-configuration.md).
+
+## The same platform, different looks
+
+One page of one site. The data and the code are the same; only System Settings changed.
+
+| As installed | After a few choices |
+|---|---|
+| ![A library's list of loans with the default settings: light theme, sidebar with icons, rounded table](images/look-library-default.webp) | ![The same list with a dark theme, a centred title, a trail above the page, a compact ribbon and dense square rows](images/look-library-restyled.webp) |
+
+The second one uses the Aether theme, a centred title and grouped actions in a dense
+[titlebar](settings/titlebar.md), a [navbar](settings/navbar.md), a compact flat
+[ribbon](settings/ribbon.md), and dense square [tables](settings/tables.md) with an
+actions column.
+
+Three more projects, each with its own work and its own mix of the same settings:
+
+| A shop | An engineering office | A language school, in Arabic |
+|---|---|---|
+| ![A home-goods shop's products in gold, with a stacked panel ribbon, accent edges and a sidebar without icons](images/look-shop.webp) | ![An engineering office's jobs in the Prism theme without a sidebar, with a trail and dense rows](images/look-studio.webp) | ![A language school's students from right to left in the Retro theme, with roomy rows and all filters open](images/look-school.webp) |
+
+And their sign-in pages:
+
+| Centered card | Full-page split | Floating |
+|---|---|---|
+| ![A sign-in card in the middle of the page under the shop's logo](images/look-sign-in-centered.webp) | ![A sign-in page with a welcome message on one half and the form on the other](images/look-sign-in-fullpage.webp) | ![A dark floating sign-in card in Arabic with Google and Apple buttons](images/look-sign-in-floating.webp) |
+
+## The steps
+
+Nineteen steps, and one more when the project brings settings of its own. Each page
+explains every switch, field, selector and builder of its step.
+
+| For | Steps |
+|---|---|
+| **The site's identity** | [Branding](settings/branding.md) · [Languages](settings/languages.md) |
+| **Its look** | [Themes & Fonts](settings/themes-and-fonts.md) · [Titlebar](settings/titlebar.md) · [Sidebar](settings/sidebar.md) · [Navbar](settings/navbar.md) · [Components](settings/components.md) |
+| **Its pages** | [Home & Public Pages](settings/home-and-public-pages.md) · [Login Page](settings/login-page.md) · [Profile Page](settings/profile-page.md) |
+| **Working with lists** | [Ribbon](settings/ribbon.md) · [Tables](settings/tables.md) · [Global Search](settings/global-search.md) |
+| **People and safety** | [Access & Security](settings/access-and-security.md) · [Logging](settings/logging.md) · [System Backup](settings/system-backup.md) |
+| **Messages** | [Email Service](settings/email.md) · [Notifications](settings/notifications.md) |
+| **Optional parts** | [Extra Features](settings/extra-features.md) |
+| **Your own project** | [Project Settings](settings/project-settings.md) |
+
+What all steps have in common:
+
+- A main switch that is off greys out what depends on it. The values are kept.
+- **Preview** shows the change on real pages before it is saved.
+- Closing a window with unsaved changes asks first.
+- Only superusers open System Settings.
 
 ## Configuration layers
 
@@ -44,42 +93,13 @@ Save validates settings on the server across all steps. A field hidden on the cu
 step cannot prevent the form from being submitted; validation errors return with the
 step that owns the field available for correction.
 
-The wizard has nineteen steps, in the order of `SETUP_STEPS`
-(`dlux/system/constants.py`):
+![The first-run wizard, open on Branding, with its nineteen steps and the project's own step above it](images/setup-wizard.webp)
 
-1. **Branding** — localized names, logo, favicon, footer, and configuration import.
-2. **Languages** — language catalog, default language, user overrides, and
-   translation overrides.
-3. **Email** — delivery path, provider settings source, provider server, test send, and failure
-   alerts.
-4. **Access and Security** — authentication, sessions, registration, consent, and
-   client-IP policy.
-5. **Themes and Fonts** — theme and font defaults, allowlists, overrides, and edge
-   styles.
-6. **Titlebar** — home/logo, actions, language switcher, geometry, and surface.
-7. **Sidebar** — navigation tree, visibility, toolbar, toggle icon, and personal
-   reordering policy.
-8. **Navbar** — hierarchy/history mode, navigation root, and user override policy.
-9. **Ribbon** — list-page ribbon behavior and tab configuration.
-10. **Tables** — density, accent edges, resizing, sticky headers, zebra stripes, row
-    actions, audit fields and soft-delete visibility. They are stored in
-    `tables_config`, with synchronized mirrors in `layout_config` and the flat keys
-    (see [Table columns](table-columns.md)).
-11. **Components** — forms, modals and Options-page layout.
-12. **Home and Public Pages** — authenticated homepage, per-user override, and
-    anonymous public homepage.
-13. **Login Page** — layout, logo treatment, color, and localized hero message: one Markdown field per enabled language, each with its language's direction and placeholder.
-    The card shows, top to bottom, the fields, **Forgot password?**, **Sign In**, the Google, Apple
-    and emailed-code buttons, **Create an account** and the policy links; it takes its height from
-    the ones that are switched on, in every layout.
-14. **Profile Page** — user modules, onboarding, devices, and activity feed.
-15. **Global Search** — titlebar search display and optional record search.
-16. **Notifications** — flash, drawer, badge, bridge, email, and CRUD behavior.
-17. **Logging** — activity and audit policy plus retention.
-18. **System Backup** — schedule, storage, retention, retry policy, and incremental
-    chains.
-19. **Extra Features** — opt-in integrations such as ScanLink, weather and the entry
-    clipboard.
+The wizard has nineteen steps, in the order of `SETUP_STEPS`
+(`dlux/system/constants.py`): Branding, Languages, Email Service, Access & Security,
+Themes & Fonts, Titlebar, Sidebar, Navbar, Ribbon, Tables, Components, Home & Public
+Pages, Login Page, Profile Page, Global Search, Notifications, Logging, System Backup and
+Extra Features. [The steps](#the-steps) links to the page of each.
 
 A project that registers app settings tiles with `register_app_settings()` adds a
 **Project Settings** step after these: each tile's own form, one section per tile.
@@ -123,32 +143,6 @@ with a notice, so the settings can be checked first.
 System names are stored without bidi embedding, override or isolate controls
 (U+202A–U+202E, U+2066–U+2069) or other control characters, which would reverse or
 hide the text around them in the titlebar and every page title.
-
-### Home pages and search
-
-`SystemSettings.homepage_config` and `SystemSettings.search_config` are the canonical
-homepage and global-search stores. The older flat, titlebar and public-page keys are
-compatibility mirrors scheduled for removal in v2.0 (see
-[Deprecation Countdown](deprecation-countdown.md)); new project code uses the
-canonical configurations.
-
-**Assigned landing pages.** With the per-user override on, an administrator can also
-choose a landing page for a user (Edit User → Landing Page, from the pages that user
-can open) or for everyone in a group preset (Groups → Members' Landing Page). The
-order is:
-
-1. the user's own Options choice;
-2. the user's assignment;
-3. the assignment of the user's first active group, by name;
-4. the system Home URL.
-
-A home page may be an address or the name of a page. When the project has no page of
-that name (an export from another project, or a page that was renamed), the profile
-page opens in its place, and the sign-in page for a visitor's public page. The import
-review names such a page, and the doctor reports it as `db.home_page`.
-
-An assigned page the user can no longer open is skipped at sign-in. Turning the
-override off ignores all of these without clearing them.
 
 ### Unsaved previews
 
@@ -220,386 +214,9 @@ always opens the popup, on the step's page. Email, Access and Security, Global
 Search, Notifications, Logging, System Backup and Extra Features have no page
 representation; their Preview is disabled with an explanatory tooltip.
 
-## Email delivery
-
-The Email step is grouped as:
-
-- **Email Delivery** — the main switch, the delivery path (Internal SMTP relay or
-  Direct SMTP), where the provider settings come from (Entered here or
-  Environment), and the provider preset (Entered here only);
-- **Provider Server** — STARTTLS/SSL, certificate check (Internal SMTP relay
-  only), host, port, credentials (Entered here only), and the timeout;
-- **Sender & Alerts** — default from address, failure recipients, then the
-  service status with **Apply email settings**, and the test email.
-
-The sender accepts one email address, optionally with a display name, for example
-`Office <info@example.com>`.
-
-The first selector decides the hop. **Internal SMTP relay** is the route for
-generated stacks: web and the task worker have no internet access and hand mail to
-the relay service, which connects to the provider. **Direct SMTP** has DjangoLux
-connect to the provider itself, from the task worker or, for the test email and
-when no worker runs, from the web service. The relay's own listener is an internal
-detail and never appears on the page; every other field describes the provider's
-server.
-
-The second selector decides where the provider settings come from:
-
-| Provider settings | Delivery path | The step shows | A send uses |
-|---|---|---|---|
-| Entered here | either | editable provider fields; the password is stored encrypted | the stored values |
-| Environment | Internal SMTP relay | read-only: the relay's host, port, encryption, user, password set or not set, certificate check | `SMTP_RELAY_*` in `.secrets/.env` |
-| Environment | Direct SMTP | read-only: the web service's `EMAIL_*` settings | Django's `EMAIL_*` settings |
-
-A generated stack's web service points `EMAIL_*` at the internal relay. There,
-Direct SMTP with Environment shows a notice instead of the relay's own host and
-port: mail sent that way goes through the relay with `SMTP_RELAY_*`, which the
-Internal SMTP relay option shows, and a failed send names the relay's hops.
-
-With Environment nothing is typed: the step reads what the relay or web service
-will use and checks readiness against those values. The password never reaches
-the page, only whether one is set. Values typed under Entered here stay stored, so
-switching back restores them. When web cannot see the relay's variables (a
-`compose.yml` that does not share them, see
-[Deployment Configuration](deployment-configuration.md#secret-and-email-settings)),
-the panel says how to fix it and a test send is still allowed: the relay holds its
-own settings.
-
-Each choice is a Dlux selector rather than a dropdown, so every option and its
-consequence is visible before it is picked. Provider presets (Gmail, Outlook /
-Office 365, Amazon SES, Mailgun) prefill a provider's host, port and encryption.
-When the internal SMTP relay is not listening, the relay option is locked with
-the reason attached — unless it is already the stored delivery path, which is
-never taken away. The page waits at most 1.5 seconds for that check; when the
-stack's name resolver does not answer in time, the relay reads as not listening.
-A check that finished in the last 10 seconds is reused, so a relay that has just
-started can take that long to unlock.
-
-**Verify the provider's certificate** is on by default and appears only for the
-internal relay with Entered here: the relay signs in only to a server whose
-certificate a trusted CA issued for the host entered. Turn it off only to accept an
-unverified provider; for a provider with a private CA, give the relay that CA with
-`SMTP_RELAY_CA_FILE` instead (see
-[Provider certificate](deployment-configuration.md#provider-certificate)). On the
-Environment route the panel shows the relay's own check: against the system CAs,
-against them and the CA file, or off (`SMTP_RELAY_TLS_VERIFY=False`). When the
-running relay is a DjangoLux older than 1.16.2 (its greeting has no `cert-check`),
-the panel and the switch both say the certificate is not checked, whatever is set:
-that relay signs in to any certificate until the stack runs a project image built on
-1.16.2 or later. Direct SMTP always verifies, against the web service's system CAs.
-
-**SMTP timeout** is how long to wait for the provider, through the relay or
-directly, on either settings route. Blank keeps the default: 60 seconds through
-the relay, 30 seconds direct. Through the relay it bounds the whole delivery, and
-web waits 15 seconds longer than the relay, so the relay's reason arrives first
-and a send web gave up on is never delivered later.
-
-**Apply email settings** saves the Email step, timeout included, without leaving
-it; an invalid value is reported with its field label. **Send test email** then
-sends with the applied configuration, which is the only way to validate the
-separate relay. The test address is an argument of the test, not a setting: it is
-never saved. The **Email service** status line above follows both buttons, so it shows
-at once what a passed or failed test changed. A successful send verifies the exact
-connection fingerprint; changing delivery path, provider settings source, host,
-port, TLS/SSL, certificate check, credentials, or sender requires another test.
-
-Saving or applying such a change [asks for your current
-password](security-dsrp-1.md#when-the-current-password-is-asked-for) once in ten
-minutes, and so does switching **Forgot password?** on or off. What was typed into
-the step stays while the question is open.
-
-With provider settings from the environment, the test vouches for the provider the
-environment named at the time: host, port, encryption, user, certificate check and
-sender. After a change to one of them in `.secrets/.env`, the email service card
-on the Options page reads **Not checked** and the dependent settings lock until a new
-test passes; going back to the tested values brings the verification back, unless a
-test ran in between. When web cannot see the relay's variables, a change to them is
-not noticed. A changed password there is not noticed either: send a test after
-changing it. Re-locking the stored secrets with
-[`dlux_key`](deployment-configuration.md#the-deployment-key) does not count as a change.
-
-### Switching email off
-
-**Enable email delivery** is on when an administrator turned it on, and also on a
-server whose environment names a mail server, so it always says whether the site
-sends. Switched off, DjangoLux sends nothing: no sign-in codes, password resets,
-sign-up mails, security notices, notification emails or test emails. The connection
-stays saved, and so do the switches of the features that need mail; they work again
-when email is back on.
-
-Under the switch, the step names the features that stop and counts the people who get
-their sign-in code only by email. Those without backup codes cannot sign in while
-email is off. An administrator in that position cannot switch it off.
-
-When a feature has mail to send while email is off, the superusers and the
-failure-alert recipients get a notification in the site, at most one a day for each
-feature, and the audit log an `EMAIL_HELD` entry. Neither names the message or its
-recipient. The held message is not sent later.
-
-A project's own `django.core.mail` calls are stopped too when they go through the
-internal relay. Calls that reach a provider directly are not; ask
-`dlux.utils.email_switched_off()` before them.
-
-### Ready to send
-
-Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone
-to wait for an email, so they are offered only when mail can be expected to arrive
-(`dlux.utils.email_flow_ready()`). The connection must be complete, and the internal
-relay must have a login for the provider: `SMTP_RELAY_USER` and
-`SMTP_RELAY_PASSWORD`. A generated stack starts without one, and the step then says
-so. Some providers take mail without a login; one passed test email proves that and
-opens the same features. Saving settings, the test email and notification emails do
-not wait for this.
-
-### A failed test
-
-A failed test names the hop and the SMTP step that failed, and the likeliest fix:
-
-| Hop | Steps |
-|---|---|
-| Internal relay (web to the relay service) | connect, greeting, send |
-| Provider server, through the internal relay | config, connect, TLS handshake, greeting, sign-in, send |
-| Provider server, over direct SMTP | connect, TLS handshake, greeting, sign-in, send |
-
-For example, a connection that gets no answer on port 465 reads "connecting to
-smtp.example.com:465 failed — no answer within 60 seconds", followed by a firewall
-hint; plain SMTP against an implicit-TLS port fails at the greeting with a hint to
-turn SSL on. The same text goes to the failure-alert recipients and the audit log
-when transactional mail fails.
-
-### How mail leaves
-
-No request waits on SMTP. Email 2FA codes, password-reset links, registration
-verification and notification emails are queued for the task worker
-(`dlux.utils.queue_dlux_mail`, tasks `dlux.tasks.send_mail` and
-`dlux.tasks.send_notification_emails`) once the request's transaction commits, and
-the response returns at once. The worker claims mail before any other run and
-keeps a thread for it, so mail does not wait behind backups or OCR: it leaves
-about a second after the request, the worker's poll interval (see
-[Task Runner](task-runner.md#priorities)). The queued arguments of a
-`send_mail` run, the code or link included, are encrypted at rest and cleared
-when the run ends.
-
-When no `dlux_worker` heartbeat is fresh, the web service sends the message itself
-after the transaction commits, so a slow provider still never holds a database
-transaction open. A failed send, queued or not, alerts the failure recipients
-and is never an error page: the user sees the usual "sent" response and can ask
-again. A failed queued send also fails its run, which the Options Tasks row
-counts.
-
-Each notification email goes to one recipient, so no recipient sees another's
-address. Its notification state records `queued`, then `sent` (with
-`emailed_at`) or `failed` (with the error); the failure recipients get one alert
-per notification, not one per address.
-
-Queueing also makes the password-reset and registration forms answer in the same
-time whether or not an account exists for the address, while a worker runs.
-
-**Send test email** stays synchronous, from the web service: it is a
-superuser's one-off check whose answer is the failed hop and step, read from the
-SMTP exception as it happens. It holds one web thread for at most the SMTP
-timeout.
-
-Email 2FA, password reset, public registration, and notification-email controls are
-locked until delivery is enabled and verified: saving the Email step is not enough,
-a test email has to succeed. The tooltip of a locked control says whether email is
-off or only untested. A passed **Send test email** verifies the connection it ran
-over; saving any settings step keeps that, the Email step with the same password
-still in its box included, and only changing a connection field, the password or the
-provider in the environment asks for a new test. An imported settings file never carries verification: importing the
-connection already in use keeps it, and importing another asks for a new test. Taking
-the import back restores the verification of the restored connection, unless a later
-test on it failed. Locked controls
-retain their saved values. At runtime the same features need working delivery: users
-are offered email 2FA on their profile only while Email 2FA is on and email can be
-sent, and enabling it is refused otherwise. Local debug backends are supported too; see
-[Deployment Configuration](deployment-configuration.md) for the runtime settings.
-
-## Access and security
-
-The step reads toggles first, then selectors, then the fields each one reveals: the
-sign-in and session switches, record visibility, client-IP resolution, public
-registration, and privacy policies (a URL or pasted Markdown text per language) with
-the policy version stored with each sign-up. Client IP source, sign-up method and
-registration activation mode are Dlux selectors; the trusted-hops and custom-header
-fields appear only for the mode that uses them.
-
-Configure client-IP resolution to match the proxy chain you control:
-
-- **Proxy-aware X-Forwarded-For** is the default; set trusted proxy hops to the
-  number of trusted hops at the right of the chain. The bundled Caddy passes on
-  forwarded addresses only from the proxies `DLUX_FRONT_PROXY` trusts (see
-  [Getting Started → Behind a Front Proxy](getting-started.md#behind-a-front-proxy--tls-terminator)).
-- **Direct** uses `REMOTE_ADDR` for a directly exposed web service.
-- **X-Real-IP**, **Cloudflare**, and **Custom header** select an explicit source.
-- **Auto-detect** is a compatibility fallback, not a substitute for correctly
-  configuring a reverse proxy.
-
-All modes retain a guarded fallback rather than returning an empty address. See
-[Getting Started](getting-started.md#behind-a-front-proxy--tls-terminator) for the
-required front-proxy headers.
-
-The same category controls login lockout, the DjangoLux captcha on public forms
-(`captcha_enabled`), strong-password policy, browser-close and
-inactivity sign-out, public registration, email/TOTP 2FA, trusted devices, and
-privacy-consent presentation. Its **Emailed codes** section sets how long an emailed
-code works, how many wrong tries end it, and how long before another can be sent
-(`email_code_lifetime_minutes`, `email_code_max_attempts`,
-`email_code_resend_cooldown_seconds`; see [Reference](reference.md)). Its **Sign in
-with Google and Apple** section switches each provider on and holds its client ID and
-secret (Google) or Services ID, Team ID, Key ID and `.p8` key (Apple), stored in
-`extra_config['signin']` with the secrets encrypted and never shown again, and shows
-the full redirect URI to copy into each provider, with a warning when the open
-address is not https or not a public domain. What is stored here wins; a value the server's
-environment also sets is used while its field here is empty, and the field says so; see
-[Sign in with Google and Apple](social-signin.md). Security mutations are POST-backed, and
-current-password checks protect destructive profile and administrator actions.
-
-## Titlebar
-
-The Titlebar step stores its layout in `titlebar_config`. Three keys decide where the
-titlebar's actions sit:
-
-| Key | Values | Default |
-| --- | --- | --- |
-| `user_hub_style` | `dropdown`, `titlebar_actions` | `dropdown` |
-| `actions_layout` | `scattered`, `grouped` | `scattered` |
-| `actions_order` | ordered action keys | `search`, `theme`, `language`, `notifications`, `weather`, `home`, `profile`, `help`, `users`, `activity`, `reports`, `settings`, `auth` |
-
-`actions_order` drops unknown and repeated keys; a key it lacks is inserted at its
-default position rather than appended. The step lets you reorder actions only under
-the Titlebar Actions style.
-
-### User hub styles
-
-- **`dropdown`** keeps the user shortcuts in the `dlux/users/user_hub.html` dropdown
-  card. Only the search, theme, language, notification and Home actions sit on the
-  bar. The card opens from the user hub trigger with a click, `Enter` or `Space`.
-- **`titlebar_actions`** suppresses the dropdown card and renders the available
-  shortcuts as `.dlux-titlebar-action` buttons, shaped by the shared
-  `titlebar.buttons_shape` setting.
-
-Every available action is rendered, and its `data-titlebar-action-scope` says which
-style shows it (`shared` under both styles); CSS hides the rest, so a style change
-previews without a round trip. Weather's scope follows its own placement setting.
-
-Users, activity and reports keep their permission gates in either style. A hidden
-Home button or a disabled notification drawer omits that action. Authenticated
-logout is always a POST form with CSRF.
-
-### Grouped actions
-
-`actions_layout` applies to the Titlebar Actions style; the Dropdown style never
-groups by choice, and the setting is locked while it is selected.
-
-- **`scattered`** leaves every action on the bar.
-- **`grouped`** moves the optional ones into `#dlux-titlebar-rail` under the
-  titlebar, behind the caret in `.titlebar__constants`. Home, that caret and the
-  user hub trigger never move.
-
-Either style groups regardless of the setting on viewports under 576px, and when a
-scattered row would leave the title less than a readable minimum width.
-
-The rail's buttons keep `dlux-titlebar-btn` styling because the shared rules are
-scoped to `:is(.titlebar, .dlux-titlebar-rail)`. The rail mirrors
-`data-titlebar-user-hub-style`, `data-titlebar-buttons-shape`,
-`data-titlebar-home-shape`, `data-titlebar-show-home` and
-`data-titlebar-show-language-switcher` from the titlebar.
-
-Action nodes are moved rather than cloned, so any panel nested inside a toggle keeps
-working. A project adding its own titlebar action gets the same treatment without
-registering anything.
-
-The rail, the user hub card and the admin command rail on Options are
-`visibility: hidden` while closed, so they take neither clicks nor the keyboard focus.
-`Escape` closes the open one and returns the focus to the control that opened it. A
-project menu hidden with `opacity` alone needs the same.
-
-### Keyboard shortcuts
-
-| Keys | Action |
-| --- | --- |
-| `Ctrl/Cmd+K` | Focuses the global search box, opening the rail that holds it when the actions are grouped. |
-| `Ctrl/Cmd+J` | Opens Options through the rendered Options link. |
-| `Ctrl/Cmd+H` | Opens Home through the rendered titlebar Home link. |
-| `Ctrl/Cmd+U` | Opens User Management through the rendered Users link. |
-
-The navigation shortcuts follow links the server rendered (for Users,
-`[data-dlux-users-link]` in the hub or `[data-titlebar-action-key="users"]` in
-Titlebar Actions mode), so a reader without the directory permission has no link and
-the key does nothing.
-
-## Navigation and appearance
-
-The sidebar and Navbar are runtime navigation, not setup-only previews. Saved sidebar
-visibility is permission-aware; a page does not become available merely because it
-appears in the tree. User reordering, if allowed, is a personal layer on top of the
-saved system tree: it decides positions only, and icons and names always come from
-the system tree. A folder shows the icon set for it in the builder; one stored
-without an icon takes the icon its items suggest.
-
-### Sidebar audience
-
-While the sidebar is on, **Show the sidebar to** (`sidebar_config.audience`, in
-step 7, **Sidebar**) chooses who sees it: `everyone` (the default) or `staff`, which
-draws it only for staff and superusers. For everyone else the page renders as if
-the sidebar were switched off: no sidebar, no sidebar toolbar, no Sidebar Density
-card on Options or in global search, and the main layout expands. Public page
-visitors count as everyone else. The audience hides navigation only: every page
-still checks its own permission, and users without the sidebar reach their pages
-through links, dashboards and search.
-
-### Sidebar toggle icon
-
-`toggle_icon` (in `sidebar_config`) is the glyph on the titlebar's sidebar-toggle
-button. It is set in step 7 (**Sidebar**) with the same searchable icon picker used
-for sidebar entry icons, and defaults to `bi-list`.
-
-The picker is disabled while the sidebar is off, and while `collapse_mode` is
-`locked_expanded`: that mode hides the toggle on desktop (it still renders below
-1100px).
-
-Any class from the bundled Bootstrap Icons font is accepted. Because the value is
-rendered straight into a `class` attribute, the normalizer requires a plain `bi-*`
-token (lowercase, no spaces, at most 64 characters) and falls back to the default
-for anything else, so a hand-edited or imported `sidebar_config` cannot inject
-markup.
-
-Icons listed in `SIDEBAR_TOGGLE_DIRECTIONAL_ICONS` (arrows, chevrons, sidebar
-panels) point *toward* the sidebar, so the template tags them
-`dlux-icon-directional`: CSS mirrors them under `[dir="rtl"]` and flips them while
-the sidebar is collapsed. Symmetric glyphs render as authored.
-
-### Navbar
-
-The Navbar can use a curated hierarchy or a browser-session history. Its Navigation
-Root can remain neutral, follow the configured homepage, or use a discovered route
-without rewriting the stored hierarchy. Dynamic views can supply
-`dlux_navbar_crumbs` when their object-level labels cannot be represented by the
-static tree.
-
-### Imported navigation
-
-Imported navigation is validated against the live URLconf. Sidebar entries and
-Navbar route nodes naming a route this project does not define are dropped on
-import — from a first-launch `config.json`, an Options-page settings import, or
-`dlux_settings import` — so the builders only ever show entries that can actually
-render.
-
-A menu entry's own `url` may be relative, `http(s):`, `mailto:` or `tel:`. The sidebar
-and the Navbar render no link for any other scheme, `javascript:` included.
-
-A stale Navbar node's children are kept and lifted into its place, and a stale
-Navigation Root falls back to neutral. Manual Navbar nodes and sidebar entries
-carrying a literal `url` are never route-checked.
-
-### Themes and fonts
-
-Themes and fonts use shared registries, so their setup choices, validation, previews,
-and runtime stylesheet selection remain aligned. Project-owned entries are
-documented in [Project Configuration](project-configuration.md#themes-and-fonts).
-
 ## Day-to-day Options
+
+![The Options page of a superuser: system information, updates, and a tile for each settings step](images/options.webp)
 
 `/sys/options/` is the operational hub after setup. It provides personal display
 preferences to ordinary users and superuser-only System Settings, setup export,
@@ -611,23 +228,6 @@ demand (see [Task Runner](task-runner.md)).
 For operational procedures, use [Operations](operations.md). For assets, use
 [Managed Assets](managed-assets.md). For deploy/update safety, use
 [Verified Inline Updates](inline-updater.md) and [Deployment Doctor](doctor.md).
-
-## Optional weather
-
-Weather is configured under **Extra Features → Weather**: enable it, enter the
-OpenWeather API key, search/add locations, choose a default, and select units,
-display style, and titlebar/user hub/floating placement (or project embeds only).
-Dependent controls remain visible but disabled with tooltips while the feature is
-off; saved values are retained. See [Weather](weather.md), including the two-line
-dashboard integration and API-key import/export behaviour.
-
-## Entry clipboard
-
-Extra Features offers **Enable entry clipboard**, off by default. It stores
-`extra_config.entry_clipboard.enabled` and preserves other Extra Features/project
-namespaces. Enabled deployments load the clipboard only for signed-in users. The
-popover button shares the assisted-entry row with **Reuse my last entry**; sticky
-forms continue to own automatic prefill. See [Entry clipboard](entry-clipboard.md).
 
 ## Settings persistence contracts
 

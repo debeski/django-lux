@@ -32,6 +32,8 @@ open to it when marked. Ask for a permission instead.
 
 ## Linking An App
 
+![The Links window with two linked apps and their devices](images/links.webp)
+
 The usual way starts in the app:
 
 1. Open the app, enter the site's address and sign in as a superuser.

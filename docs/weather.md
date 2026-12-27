@@ -1,6 +1,6 @@
 # Weather
 
-Weather is an opt-in framework feature. Configure it in **Options → System
+Weather is an opt-in DjangoLux feature. Configure it in **Options → System
 Settings → Extra Features → Weather**, or in the same step of first-run setup.
 
 1. Enable weather and enter an OpenWeather API key with access to
@@ -61,6 +61,8 @@ before saving. A disabled deployment's weather read endpoint returns 404.
 
 ## Add weather to a project dashboard
 
+![A library's overview page with the weather card beside the books due next](images/weather-card.webp)
+
 In a template extending `dlux/base.html`, such as a CRM dashboard:
 
 ```django
@@ -82,7 +84,7 @@ Choose **Project embeds only** to keep the dashboard card without shell weather.
 
 An optional `location="32.88720,13.19130"` chooses a configured location by its
 normalized five-decimal `lat,lon` ID; unknown IDs render nothing. Omit it to use
-the system default. The `placement` argument is reserved for the framework's
+the system default. The `placement` argument is reserved for DjangoLux's
 shell slots; project embeds should omit it.
 
 Floating offsets can be adjusted in project CSS to accommodate other controls:
