@@ -75,7 +75,7 @@ class DeletedRowsTests(TestCase):
                     self.assertIn('mine', attrs)
                     self.assertNotIn('row-deleted', attrs + cells)
                     self.assertNotIn('eraser', cells)
-                self.assertFalse([q for q in ran if 'deleted_at' in q['sql'].split('FROM')[0] and 'WHERE' in q['sql'] and '"id" =' in q['sql']],
+                self.assertFalse([q for q in ran if f'FROM "{Paper._meta.db_table}" WHERE' in q['sql'] and '"id" =' in q['sql']],
                                  'no query of its own for a row')
 
     def test_a_class_of_the_projects_own_stays(self):
