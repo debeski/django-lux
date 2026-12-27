@@ -793,7 +793,9 @@ class FieldPermissionReachTests(TestCase):
             return [row.record.name for row in WareTable(rows, request=self.request(user)).rows]
 
         wares = Ware.objects.order_by('-cost')
-        for name, rows in (('all', wares), ('a slice', wares[:3]), ('combined', wares.union(Ware.objects.none(), all=True).order_by('-cost'))):
+        # Its parts have no order of their own: Django 5.2 refuses that on SQLite.
+        combined = Ware.objects.filter(name='mid').union(Ware.objects.exclude(name='mid')).order_by('-cost')
+        for name, rows in (('all', wares), ('a slice', wares[:3]), ('combined', combined)):
             for read in (sheet, table):
                 with self.subTest(name, read=read.__name__):
                     self.assertEqual(read(rows.all() if name == 'all' else rows, self.buyer), by_cost)
