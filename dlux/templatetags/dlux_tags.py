@@ -34,6 +34,12 @@ def json_script_utf8(value, element_id):
     )
 
 
+@register.filter
+def json_text(value):
+    """``value`` as JSON for a ``data-*`` attribute; the template escapes it."""
+    return json.dumps(value or [], cls=DjangoJSONEncoder, ensure_ascii=False)
+
+
 @register.simple_tag
 def dlux_static(path):
     """Like ``{% static path %}`` with a ``?v=`` cache buster that changes with

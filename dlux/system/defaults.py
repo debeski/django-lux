@@ -90,6 +90,10 @@ def default_email_config():
         # forgot password, public registration, notification email) are only
         # editable while this is on AND a test send has verified the config.
         'enabled': False,
+        # An administrator turned the switch off: nothing is sent, whatever the
+        # connection. Without it, a server that names its provider in the
+        # environment sends although nobody opened the Email step.
+        'switched_off': False,
         'verified': False,
         'verified_at': '',
         # Fingerprint of the connection fields the successful test ran against;

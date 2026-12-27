@@ -163,6 +163,7 @@ class RoundTripTests(SetupImportCase):
             schedule_interval_hours=12, retention_days=99, max_backups_to_keep=9, full_every_days=10, max_chain_length=30,
             stall_timeout_minutes=77, max_attempts=4, retry_delay_minutes=11, auto_export_target='exports/nightly',
         )
+        row.email_config['switched_off'] = not enabled
         row.notification_config['flash'].update(position='bottom_end', size='compact', timeout_ms=9000, max_visible=7)
         row.notification_config['drawer']['preview_limit'] = 12
         row.notification_config['retention']['default_expiry_days'] = 90

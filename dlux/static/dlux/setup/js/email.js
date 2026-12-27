@@ -240,6 +240,7 @@
             const tlsVerifyToggle = section.querySelector('[data-dlux-email-toggle-field="email_config_tls_verify"]');
             const tlsVerifyColumn = tlsVerifyToggle ? tlsVerifyToggle.parentElement : null;
             const testRecipient = section.querySelector('[data-email-test-recipient]');
+            const offNotice = form.querySelector('[data-email-off-notice]');
 
             function syncEmailConfigVisibility() {
                 const enabled = Boolean(emailEnabledToggle && emailEnabledToggle.checked);
@@ -247,6 +248,9 @@
                 const transport = getNamedFieldValue(form, 'email_config_transport') || 'direct';
                 const enteredHere = secretStorage === 'encrypted_db';
                 setDependentSectionEnabled(form, section, enabled, [], dependentReason(emailEnabledToggle));
+                if (offNotice) {
+                    offNotice.classList.toggle('d-none', enabled);
+                }
                 STEP_FIELDS.forEach((name) => setNamedFieldDisabled(form, name, !enabled));
                 PROVIDER_FIELDS.forEach((name) => setNamedFieldDisabled(form, name, !(enabled && enteredHere)));
                 const relaySwitchLive = enabled && enteredHere && transport === 'relay';

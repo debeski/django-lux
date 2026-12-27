@@ -119,4 +119,4 @@ class DluxPasswordResetForm(PasswordResetForm):
         if not cache.add(_throttle_key('mail', to_email), 1, timeout=RESET_MAIL_ADDRESS_COOLDOWN_SECONDS):
             logger.info("Password reset mail skipped: address cooldown active")
             return
-        queue_dlux_mail(subject, body, [to_email], from_email=from_email)
+        queue_dlux_mail(subject, body, [to_email], from_email=from_email, feature='password_reset')

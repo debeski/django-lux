@@ -396,7 +396,7 @@ class VerificationSurvivesStepSavesTests(_IsolatedSettingsTestCase):
 
         strings = get_strings('en')
         for enabled, key in ((False, 'email_requires_verification_tooltip'), (True, 'email_requires_test_tooltip')):
-            _store_email_config(enabled=enabled)
+            _store_email_config(enabled=enabled, switched_off=not enabled)
             form = SystemSettingsForm(instance=SystemSettings.load())
             for name in EMAIL_DEPENDENT_SETTING_FIELDS:
                 with self.subTest(enabled=enabled, field=name):

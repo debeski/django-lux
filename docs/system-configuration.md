@@ -318,6 +318,28 @@ not noticed. A changed password there is not noticed either: send a test after
 changing it. Re-locking the stored secrets with
 [`dlux_key`](deployment-configuration.md#the-deployment-key) does not count as a change.
 
+### Switching email off
+
+**Enable email delivery** is on when an administrator turned it on, and also on a
+server whose environment names a mail server, so it always says whether the site
+sends. Switched off, DjangoLux sends nothing: no sign-in codes, password resets,
+sign-up mails, security notices, notification emails or test emails. The connection
+stays saved, and so do the switches of the features that need mail; they work again
+when email is back on.
+
+Under the switch, the step names the features that stop and counts the people who get
+their sign-in code only by email. Those without backup codes cannot sign in while
+email is off. An administrator in that position cannot switch it off.
+
+When a feature has mail to send while email is off, the superusers and the
+failure-alert recipients get a notification in the site, at most one a day for each
+feature, and the audit log an `EMAIL_HELD` entry. Neither names the message or its
+recipient. The held message is not sent later.
+
+A project's own `django.core.mail` calls are stopped too when they go through the
+internal relay. Calls that reach a provider directly are not; ask
+`dlux.utils.email_switched_off()` before them.
+
 ### Ready to send
 
 Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone

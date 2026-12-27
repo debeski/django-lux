@@ -112,7 +112,7 @@
 }
 
 /* Inside the rail the rail anchors the panel, exactly as it does for the
-   notifications panel: under the rail, across its width. */
+   notifications panel: under the rail, across its width or wider. */
 .dlux-titlebar-rail .dlux-weather {
     position: static;
     margin: 0;
@@ -121,8 +121,8 @@
 .dlux-titlebar-rail .dlux-weather__panel {
     position: absolute;
     inset-block-start: calc(100% + 0.5rem);
-    inset-inline: 0;
-    width: auto;
+    inset-inline: auto 0;
+    width: var(--dlux-titlebar-rail-panel, 100%);
 }
 
 /* User hub: the panel opens in the card's flow. */

@@ -316,6 +316,44 @@
     overflow-wrap: anywhere;
 }
 
+.dlux-notifications__changes {
+    margin: 0.65rem 0 0;
+    max-height: 40vh;
+    overflow-y: auto;
+    font-size: 0.82rem;
+}
+
+.dlux-notifications__changes dt {
+    color: color-mix(in srgb, var(--title) 72%, transparent);
+    font-weight: 700;
+}
+
+/* A value keeps its own reading direction and starts where its label does. */
+.dlux-notifications__changes dd {
+    display: grid;
+    justify-items: start;
+    gap: 0.1rem;
+    margin: 0 0 0.5rem;
+    padding-inline-start: 0.6rem;
+    border-inline-start: 2px solid color-mix(in srgb, var(--title) 18%, transparent);
+    color: var(--title);
+    overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .dlux-notifications__detail-head .bi-arrow-left-short {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
+.dlux-notifications__changes del {
+    opacity: 0.7;
+}
+
+.dlux-notifications__changes ins {
+    font-weight: 600;
+    text-decoration: none;
+}
+
 .dlux-notifications__detail-origin {
     margin: 0.65rem 0 0;
     color: color-mix(in srgb, var(--title) 62%, transparent);

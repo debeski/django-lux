@@ -101,6 +101,7 @@
         button.dataset.progress = String(metadata.progress || 0);
         button.dataset.progressMessage = metadata.progress_message || '';
         button.dataset.backupProgress = metadata.backup_progress ? 'true' : 'false';
+        button.dataset.changes = JSON.stringify(item.changes || []);
 
         const dot = document.createElement('span');
         dot.className = 'dlux-notifications__dot dlux-notifications__dot--' + (item.level || 'info');
@@ -227,6 +228,36 @@
         }
     }
 
+    // A "Full" notice: every changed field with its old and new value.
+    function fillChanges(box, item) {
+        if (!box) {
+            return;
+        }
+        let changes = [];
+        try {
+            changes = JSON.parse(item.dataset.changes || '[]') || [];
+        } catch (error) {
+            changes = [];
+        }
+        box.textContent = '';
+        box.hidden = !changes.length;
+        changes.forEach(function (change) {
+            const label = document.createElement('dt');
+            label.textContent = change.label;
+            const values = document.createElement('dd');
+            const before = document.createElement('del');
+            before.textContent = change.old;
+            const after = document.createElement('ins');
+            after.textContent = change.new;
+            [before, after].forEach(function (value) {
+                value.dir = 'auto';
+                values.appendChild(value);
+            });
+            box.appendChild(label);
+            box.appendChild(values);
+        });
+    }
+
     function showDetail(root, item) {
         const detail = root.querySelector('[data-dlux-notifications-detail]');
         const list = root.querySelector('[data-dlux-notifications-list]');
@@ -250,6 +281,7 @@
         if (message) {
             message.textContent = item.dataset.message || '';
         }
+        fillChanges(detail.querySelector('[data-dlux-notifications-detail-changes]'), item);
         if (origin) {
             origin.textContent = [item.dataset.origin, item.dataset.action].filter(Boolean).join(' · ');
         }

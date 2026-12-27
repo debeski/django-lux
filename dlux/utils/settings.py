@@ -200,6 +200,8 @@ DLUX_BUILTIN_TASK_SCHEDULE = {
     # it publishes; a cheap no-op when nothing is queued.
     "dlux-state-tick": {"task": "dlux.tasks.dlux_state_tick", "schedule": 5.0},
     "dlux-clear-expired-sessions": {"task": "dlux.tasks.clear_expired_sessions", "schedule": 86400.0, "options": {"priority": -9}},
+    # Does nothing until a retention is set under Logging: 0 days keeps every entry.
+    "dlux-prune-activity-log": {"task": "dlux.tasks.prune_activity_log", "schedule": 86400.0, "options": {"priority": -9}},
     "dlux-ocr-background": {"task": "dlux.tasks.ocr_background", "schedule": 60.0, "options": {"priority": -9}},
 }
 

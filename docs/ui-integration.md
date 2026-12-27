@@ -1414,8 +1414,10 @@ System Settings store `notification_config` with:
 - `retention.default_expiry_days`
 - `automatic.scoped_model_crud`: master switch for automatic `ScopedModel` CRUD notification sources
 - `automatic.create/delete`: per-action gates under the automatic CRUD source
-- `automatic.update`: `off`, `summary`, or `full`; summary emits quiet changed-field
-  summaries and full keeps richer update metadata
+- `automatic.update`: `off`, `summary`, or `full`; `summary` sends one line that names the
+  record; `full` also lists every changed field with its old and new value when the
+  notice is opened, without the fields hidden from its reader (`changes` in the
+  serialized notice)
 - `automatic.actor_flash_actions/watchable`: actor flash defaults and model-watch support
 - `automatic.include_actor`: defaults to `false`; rules or model policy must
   deliberately opt successful automatic CRUD into durable self-notification

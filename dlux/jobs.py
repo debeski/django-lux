@@ -305,6 +305,13 @@ def clear_expired_sessions():
     import_module(settings.SESSION_ENGINE).SessionStore.clear_expired()
 
 
+@task(name="dlux.tasks.prune_activity_log")
+def prune_activity_log():
+    from .utils.activity_log import prune_activity_log as prune
+
+    prune()
+
+
 @task(name="dlux.tasks.reap_stalled_system_backups")
 def reap_stalled_system_backups():
     from .backup import reap_stalled_system_backups as reap

@@ -1,4 +1,4 @@
-{% if user.is_authenticated %}
+{% load dlux_tags %}{% if user.is_authenticated %}
 <div
     class="dlux-notifications no-print{% if not dlux_notifications_enabled %} d-none{% endif %}"
     data-dlux-notifications
@@ -70,6 +70,7 @@
                 data-progress="{{ item.metadata.progress|default:0 }}"
                 data-progress-message="{{ item.metadata.progress_message|default:'' }}"
                 data-backup-progress="{{ item.metadata.backup_progress|yesno:'true,false' }}"
+                data-changes="{{ item.changes|json_text }}"
             >
                 <span class="dlux-notifications__dot dlux-notifications__dot--{{ item.level }}"></span>
                 <span class="dlux-notifications__item-body">
@@ -101,6 +102,7 @@
             </div>
             <h6 class="dlux-notifications__detail-title" data-dlux-notifications-detail-title></h6>
             <p class="dlux-notifications__detail-message" data-dlux-notifications-detail-message></p>
+            <dl class="dlux-notifications__changes" data-dlux-notifications-detail-changes hidden></dl>
             <div class="dlux-notifications__detail-progress" data-dlux-notifications-detail-progress hidden>
                 <progress class="dlux-notifications__progress" max="100" value="0" data-dlux-notifications-detail-progress-bar></progress>
                 <small class="dlux-notifications__progress-label" data-dlux-notifications-detail-progress-label></small>

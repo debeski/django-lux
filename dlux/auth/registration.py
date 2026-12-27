@@ -181,7 +181,7 @@ def send_registration_verification_email(request, registration, token):
         'system_name': identity.get('display_name') or 'DjangoLux',
     }
     text_body = render_to_string('registration/email/verify_registration.txt', context)
-    if not queue_dlux_mail(subject, text_body, [registration.email]):
+    if not queue_dlux_mail(subject, text_body, [registration.email], feature='registration'):
         logger.warning("Public registration verification email failed for registration id %s", registration.pk)
         return False
     return True

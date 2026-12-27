@@ -513,3 +513,52 @@ def log_user_action(request, action, instance=None, model_name=None, details=Non
         user_agent=request.META.get("HTTP_USER_AGENT", "") if request else "",
         category=category,
     )
+
+
+LOG_PRUNE_BATCH = 5000
+
+
+def prune_activity_log(*, dry_run=False):
+    """Delete the entries older than the retention set for their category in System Settings.
+
+    ``[(category, days, cutoff, count)]``. 0 days keeps a category for good. Audit
+    entries go only when they have a retention of their own; the guard that keeps them
+    from being changed is passed by here on purpose. What was deleted is itself logged.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    ActivityLog = apps.get_model('dlux', 'ActivityLog')
+    log_config = get_active_log_config()
+    now = timezone.now()
+    result = []
+    for category in ('user', 'system', 'audit'):
+        section = log_config.get(category) if isinstance(log_config, dict) else None
+        if not isinstance(section, dict):
+            continue
+        try:
+            days = max(0, int(section.get('retention_days', 0) or 0))
+        except (TypeError, ValueError):
+            days = 0
+        if not days:
+            result.append((category, 0, None, 0))
+            continue
+        cutoff = now - timedelta(days=days)
+        rows = ActivityLog.all_objects.filter(category=category, created_at__lt=cutoff)
+        if dry_run:
+            count = rows.count()
+        else:
+            count = 0
+            # In parts, so that a first run over years of entries holds no long lock.
+            while pks := list(rows.order_by('pk').values_list('pk', flat=True)[:LOG_PRUNE_BATCH]):
+                # Pruning really frees the rows; ScopedQuerySet.delete() would only soft-delete them.
+                ActivityLog.all_objects.filter(pk__in=pks).hard_delete()
+                count += len(pks)
+        result.append((category, days, cutoff, count))
+    deleted = {category: count for category, _days, _cutoff, count in result if count}
+    if deleted and not dry_run:
+        from .. import log_activity
+
+        log_activity('LOG_PRUNED', details=deleted, category='audit')
+    return result

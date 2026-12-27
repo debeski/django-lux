@@ -8,7 +8,7 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-For 1.21.1: display fixes, no migration.
+For 1.21.1: settings that do what they say, and display fixes. No migration.
 
 - **Texts In The Page's Language**: the download button of a record's window, the date fields of generated filters, the scope filter and column, and the messages for adding, changing and deleting sections and subsections were always Arabic, on English sites too. They follow the language of the page, as does the refusal to turn scopes off while users have one. A test keeps Arabic text out of the code.
 - **PDF Viewer Arrows**: Previous and Next pointed the wrong way on a page that reads from left to right. The user report's arrows pointed the wrong way on Arabic pages.
@@ -18,10 +18,16 @@ For 1.21.1: display fixes, no migration.
 - **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
 - **Operations Window**: "Show all" is drawn as a link, without a button's frame.
 - **Options Layout**: the description of Cards no longer calls it the default; Tabs is.
-- **What Two Settings Do**: the help of "Enable email delivery" says that turning it off hides the settings and does not stop mail while the connection is complete. The Logging step says that nothing is deleted by itself, only by `dlux_prune_activity_log`. Neither behaves differently.
+- **Email Off Means Off**: "Enable email delivery" turned off only hid the settings, and mail went on as long as the connection was complete. It stops everything DjangoLux sends now, and what a project sends through the internal relay (once the relay runs an image with this version). The switch also shows on where the server's environment sends without it, so after the update it can read on where it read off; nothing starts or stops by itself. Turning it off keeps the connection, also with emailed codes on, and the switches of the features that need mail (`email_config.switched_off`, `dlux.utils.email_switched_off()`).
+- **What Stops With Email Off**: the Email step names the features that need mail and counts the people whose sign-in code comes only by email. The code page says that no code comes and asks for a backup code. An administrator whose only way in is an emailed code cannot switch email off.
+- **Mail Held Back**: when a feature has mail to send while email is off, superusers and the failure recipients get a notification, one a day for each feature, and the audit log an `EMAIL_HELD` entry.
+- **Log Retention Works By Itself**: the days set in the Logging step were applied only by the command `dlux_prune_activity_log`. The worker does it once a day (`dlux-prune-activity-log`), and logs how many entries it deleted. Check the days before you update: where a number is set, older entries are deleted for good on the first run. 0, the default, keeps everything.
+- **"Full" Update Notifications**: they showed the same line as "Summary". Opening one lists every changed field with its old and new value, without the fields its reader may not see.
+- **Position Of Pop-Up Messages**: "Titlebar end" is gone; it was the same corner as "Top end". A site that chose it keeps the place.
 - **Arabic In Small Places**: a long site name in the titlebar keeps the dots under its letters, the weather shows "16°C" in the right order, and the translation table's Arabic texts read from right to left.
 - **Entry Clipboard**: the list of fields shows the label a form writes inside the field, not the field's internal name.
 - **Profile Page**: "Just now" instead of "0 minutes", round marks, and a text about two-factor sign-in that fits every method.
+- **Notifications On A Phone**: with the titlebar's buttons grouped, the notifications, the weather and the search field were as narrow as the row of buttons above them, about 100px with two buttons. They are at least 360px wide, or as wide as the screen allows. The back arrow of a notification points the right way in Arabic.
 - **Small Alignments**: the server time in System Info stands under its label, a table's title in the column builder has no button frame, and a file field in an automatic form shows its label once.
 - **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
 

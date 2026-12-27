@@ -93,4 +93,6 @@ STRING_ALIASES = {
     'user_report_total_actions': 'stats_total_actions',
     'user_report_username': 'username',
     'user_report_value': 'label_value',
+    'value_no': 'reports_export_truncated_no',
+    'value_yes': 'reports_export_truncated_yes',
 }

@@ -221,6 +221,8 @@ def upstream_config():
     config = django_upstream_config(email_config) or env_upstream_config()
     if email_config and email_config.get("transport") == "relay" and not config.get("timeout"):
         config["timeout"] = int(email_config.get("timeout") or 0)
+    if email_config and email_config.get("switched_off"):
+        config["switched_off"] = True
     return config
 
 
@@ -240,6 +242,8 @@ def deliver(mail_from, recipients, message_bytes):
     password = upstream.get("password", "")
     use_ssl = bool(upstream.get("use_ssl"))
     use_tls = bool(upstream.get("use_tls")) and not use_ssl
+    if upstream.get("switched_off"):
+        raise SMTPStepError(STEP_CONFIG, "switched_off", detail="Email is switched off in System Settings")
     if not host:
         raise SMTPStepError(STEP_CONFIG, "missing_host", detail="SMTP_RELAY_HOST is not configured")
     if not mail_from:
