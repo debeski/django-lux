@@ -43,7 +43,7 @@ class NormalizeArabicTests(TestCase):
     def test_empty_and_non_arabic_passthrough(self):
         self.assertEqual(normalize_arabic(""), "")
         self.assertEqual(normalize_arabic(None), "")
-        self.assertEqual(normalize_arabic("Decree 2024"), "Decree 2024")
+        self.assertEqual(normalize_arabic("Contract 2024"), "Contract 2024")
 
 
 class ArabicSearchPatternTests(TestCase):
@@ -69,7 +69,7 @@ class ArabicSearchPatternTests(TestCase):
 
     def test_matches_digit_variants(self):
         self.assertVariantMatch("123", "قرار رقم ١٢٣")
-        self.assertVariantMatch("١٢٣", "Decree 123")
+        self.assertVariantMatch("١٢٣", "Contract 123")
 
     def test_escapes_regex_metacharacters(self):
         pattern = arabic_search_pattern("قرار (1)")

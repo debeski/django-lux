@@ -1,8 +1,8 @@
 """A stand-in for the Composer agent, so project tests can exercise relay calls.
 
-    with FakeAgent(state_dir, {'finance.cbl_page': lambda params, secret: '<html>...</html>'}) as agent:
+    with FakeAgent(state_dir, {'finance.rates_page': lambda params, secret: '<html>...</html>'}) as agent:
         agent.step()                      # publishes capabilities and the public key
-        ticket = relay.submit('finance.cbl_page', store=store)
+        ticket = relay.submit('finance.rates_page', store=store)
         agent.step()                      # answers it
         assert relay.wait(ticket, store=store)
 

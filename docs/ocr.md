@@ -92,8 +92,8 @@ or running.
 ```python
 from dlux.files.registry import register_document_file
 
-register_document_file(Decree, 'pdf_file')             # OCR on (default)
-register_document_file(Decree, 'attachment', ocr=False)  # this field never read
+register_document_file(Contract, 'pdf_file')             # OCR on (default)
+register_document_file(Contract, 'attachment', ocr=False)  # this field never read
 ```
 
 - **Storage**: `dlux.FileText` (migration `0029_file_text`, additive). One row per
@@ -188,7 +188,7 @@ Settings in `extra_config['ocr']`:
 | `background_interval` | 60–86400 seconds | `300` |
 | `background_batch_size` | 1–100 | `5` |
 | `background_queue_limit` | 1–1000 | `10` |
-| `automatic_models` | registered model labels, e.g. `documents.decree` | unset: all registered models |
+| `automatic_models` | registered model labels, e.g. `documents.contract` | unset: all registered models |
 
 Saving with every model selected stores "all", so a model registered later is
 included. Any other selection is kept as it is, and a newly registered model stays
@@ -200,7 +200,7 @@ out of it until someone selects it. A full list stored by an older save becomes
 ```bash
 python manage.py dlux_ocr_backfill --dry-run
 python manage.py dlux_ocr_backfill --batch-size 50 --limit 500
-python manage.py dlux_ocr_backfill --files documents.decree.pdf_file --enqueue
+python manage.py dlux_ocr_backfill --files documents.contract.pdf_file --enqueue
 python manage.py dlux_ocr_backfill --retry-failed --restart
 python manage.py dlux_adopt_ocr_text documents.DocumentOCR            # dry run
 python manage.py dlux_adopt_ocr_text documents.DocumentOCR --apply

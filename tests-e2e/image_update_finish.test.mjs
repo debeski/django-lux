@@ -71,7 +71,7 @@ const LAST_RUN = {
 const STATE = (over = {}) => ({
   active_version: '1.11.0b2', latest_version: '1.11.0b2', latest_compatible: false, last_checked_at: '2026-10-06T10:00:00Z',
   last_check_error: '', previous_version: '', skipped_versions: [], update_channel: 'beta', can_manage: true,
-  image: { image: 'debeski/decrees', app_version: '2.1.20', running_digest: 'sha256:aaaa', checked_at: '', last_update: null },
+  image: { image: 'example/contracts', app_version: '2.1.20', running_digest: 'sha256:aaaa', checked_at: '', last_update: null },
   image_update_available: true, image_update_target: '2.1.21', ...over,
 });
 

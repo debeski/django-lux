@@ -62,18 +62,22 @@ image builds. Call it that, not a framework. Weigh every design by three questio
   image labels, the resident block) lands in both in the same paired release. Before
   tagging a paired beta, run Composer's `scripts/scaffold_alignment.py` against this
   checkout; it must report `aligned` (see `docs/RELEASING.md`).
+- **This repository is public** (owner, 2026-12-27). No name of a private or government
+  project, customer, public body, colleague or server in any file, commit message, pull
+  request or release text, and nothing about who runs what. Write "a project". The names
+  are in a list outside Git, and `dlux/tests/test_private_names.py` checks every tracked
+  file against it where the list is present.
 - **Consumers ship stable only.** Consumer projects (`../project-*`) are committed,
   tagged and published only against published stables of DjangoLux, Composer and
   ScanLink: never a `bN` pin, a `:beta`/`vX.Y.ZbN` image or a beta
-  `.composer-channel`, even though Decrees doubles as the testbed app. Betas are
+  `.composer-channel`, even though one of them doubles as the testbed app. Betas are
   accepted on `~/Desktop/depy/testbed-*` stacks through compose-level means (source
   mounts, `build-app.sh --wheel` overlays, beta-channel inline updates) that are
   never committed to a consumer. A consumer bumps its DjangoLux pin only after the
   stable is published.
 - **Downstream first.** Before moving or renaming a template, static file or public
-  symbol, grep the consumer projects (`../project-archive`, `../project-decrees`,
-  `../project-dhub`, `../project-dlux-crm`, `../project-dlux-panel`,
-  `../project-min-survey`, `../project-trademarks`), shim whatever they import, and
+  symbol, grep the consumer projects (every `../project-*` folder beside this
+  repository), shim whatever they import, and
   record it in `docs/deprecation-countdown.md` + `dlux/tests/test_downstream_compat.py`.
 - **Import cycles.** `scripts/import_cycles.py` is the detector;
   `dlux/tests/test_import_graph.py` guards it. The function-scope imports are

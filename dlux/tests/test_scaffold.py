@@ -317,7 +317,7 @@ class ScaffoldTests(unittest.TestCase):
             # stamp in the shared anchor does not recreate the database.
             db_block = compose_contents[compose_contents.index("\n  db:"):compose_contents.index("\n  redis:")]
             # Redis keeps RDB snapshots: a half-written append-only file after a
-            # hard stop leaves Redis refusing to start (CRM sales, 2026-11-25).
+            # hard stop leaves Redis refusing to start.
             redis_block = compose_contents[compose_contents.index("\n  redis:"):compose_contents.index("\n  redis:") + 600]
             self.assertIn('"--appendonly", "no", "--save", "60", "1", "--stop-writes-on-bgsave-error", "no"', redis_block)
             self.assertNotIn('"--appendonly", "yes"', redis_block)

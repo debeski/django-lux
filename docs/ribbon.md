@@ -286,7 +286,7 @@ create from JSON:
 ```
 
 It applies to the **built** tabs, not to the config that builds them. That is
-why it works everywhere: Fleet's strip narrows by `Q(disposition__isnull=True) |
+why it works everywhere: a vehicle list's strip narrows by `Q(disposition__isnull=True) |
 Q(disposition__deleted_at__isnull=False)`, which no stored config can express —
 but once it is a list of tabs, reordering it is trivial and touches no lookup.
 Nothing an overlay does can change what a tab *means*.

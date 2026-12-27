@@ -847,7 +847,7 @@ def _templates(*processors):
 
 
 class DoctorContextProcessorTests(SimpleTestCase):
-    """R2-113: a false 'context processor missing' on CRM sales."""
+    """R2-113: a false 'context processor missing' for a processor that wraps DjangoLux's."""
 
     def test_a_processor_that_calls_dlux_context_counts(self):
         with override_settings(TEMPLATES=_templates('dlux.tests.test_ops_resilience.crm_like_context')):
@@ -861,7 +861,7 @@ class DoctorContextProcessorTests(SimpleTestCase):
 
 
 class StartupContextProcessorWarningTests(SimpleTestCase):
-    """1.17.1: the start-up warning was name-only, so every CRM container warned."""
+    """1.17.1: the start-up warning was name-only, so every container of such a project warned."""
 
     def _context_warnings(self, *processors):
         import warnings

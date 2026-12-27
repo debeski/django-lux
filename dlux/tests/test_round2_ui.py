@@ -184,7 +184,7 @@ class ArabicStringsTests(TestCase):
         with _ArabicRequest():
             self.assertEqual(template.render(Context({'header': 'Updated By'})), 'آخر تعديل بواسطة')
             self.assertEqual(template.render(Context({'header': 'Updated at'})), 'تاريخ آخر تعديل')
-            self.assertEqual(template.render(Context({'header': 'Decree Number'})), 'Decree Number')
+            self.assertEqual(template.render(Context({'header': 'Contract Number'})), 'Contract Number')
 
     def test_djangos_blank_choice_label_is_translated(self):
         try:

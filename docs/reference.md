@@ -817,7 +817,7 @@ ActivityLog, the fieldless Section placeholder) are hard-excluded.
 the settings grid, declare it on the model:
 
 ```python
-class Decree(ScopedModel):
+class Contract(ScopedModel):
     dlux_log_actions = ["download", "export"]   # adds per-action toggles in the Logging step
 ```
 
@@ -833,14 +833,14 @@ Custom dev logging (zero boilerplate):
 ```python
 from dlux import log_activity
 log_activity("APPROVE", obj)                       # instance form
-log_activity("EXPORT", pk, model="documents.decree")  # pk + model form
+log_activity("EXPORT", pk, model="documents.contract")  # pk + model form
 ```
 
 It resolves model/scope/actor/IP from the current request, defaults to the `user` category,
 and honours `log_config` gating.
 
 Lists, reports and the Logging step name an action by the string `action_<name>` and a model by
-`model_<name>`, both in lower case (`action_approve`, `model_decree`), in the reader's language.
+`model_<name>`, both in lower case (`action_approve`, `model_contract`), in the reader's language.
 Add the ones your project introduces to its `translations.py`; a name without a string shows as
 written, and a model in the Logging step by its verbose name. DjangoLux translates every action
 and model name it writes itself.

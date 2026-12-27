@@ -28,10 +28,10 @@ class RelayTests(SimpleTestCase):
     def setUp(self):
         self.store = RuntimeStore(tempfile.mkdtemp()).ensure()
         self.agent = FakeAgent(self.store, {
-            "finance.cbl_page": page,
+            "finance.rates_page": page,
             "weather.current": lambda params, secret: {"main.temp": 21.5, "seen_secret": secret},
         }, operations={
-            "finance.cbl_page": {"response": "text", "auth": False, "params": []},
+            "finance.rates_page": {"response": "text", "auth": False, "params": []},
             "weather.current": {"response": "json", "auth": True, "params": ["lat", "lon"]},
         })
 
@@ -40,16 +40,16 @@ class RelayTests(SimpleTestCase):
 
     def test_no_agent_means_no_capabilities_and_a_message_naming_the_fix(self):
         self.assertEqual(relay.capabilities(self.store), {})
-        self.assertFalse(relay.available("finance.cbl_page", self.store))
+        self.assertFalse(relay.available("finance.rates_page", self.store))
         with self.assertRaises(RelayError) as caught:
-            relay.submit("finance.cbl_page", store=self.store)
+            relay.submit("finance.rates_page", store=self.store)
         self.assertEqual(caught.exception.code, "agent")
         self.assertIn("agent update", caught.exception.detail)
         self.assertEqual(self.request_files(), [])
 
     def test_capabilities_go_stale_when_the_agent_stops_answering(self):
         self.agent.publish()
-        self.assertTrue(relay.available("finance.cbl_page", self.store))
+        self.assertTrue(relay.available("finance.rates_page", self.store))
         path = relay.relay_root(self.store) / "capabilities.json"
         document = json.loads(path.read_text())
         document["updated_at"] = (timezone.now() - timedelta(seconds=relay.CAPABILITIES_MAX_AGE + 5)).isoformat()
@@ -60,7 +60,7 @@ class RelayTests(SimpleTestCase):
         self.assertEqual(relay.capabilities(self.store), {})
 
     def test_unavailable_operations_say_why(self):
-        agent = FakeAgent(self.store, {"finance.cbl_page": page}, unapproved=["finance.other"],
+        agent = FakeAgent(self.store, {"finance.rates_page": page}, unapproved=["finance.other"],
                           problems=[{"name": "finance.broken", "reason": "url must start with https://"}])
         agent.publish()
         for name, code in (("finance.other", "unapproved"), ("finance.broken", "invalid"), ("finance.nothing", "unsupported")):
@@ -72,18 +72,18 @@ class RelayTests(SimpleTestCase):
     def test_only_a_store_holder_can_write(self):
         self.agent.publish()
         with self.assertRaises(RelayError) as caught:
-            relay.submit("finance.cbl_page")
+            relay.submit("finance.rates_page")
         self.assertEqual(caught.exception.code, "writer")
 
     def test_submit_writes_a_bounded_request_naming_the_operation_never_a_url(self):
         self.agent.publish()
-        ticket = relay.submit("finance.cbl_page", {"q": "x"}, ttl=999, store=self.store)
+        ticket = relay.submit("finance.rates_page", {"q": "x"}, ttl=999, store=self.store)
         (path,) = self.request_files()
         raw = path.read_bytes()
         request = json.loads(raw)
         self.assertEqual(path.stem, ticket.id)
         self.assertEqual((request["op"], request["params"], request["sealed"], request["schema_version"]),
-                         ("finance.cbl_page", {"q": "x"}, None, 1))
+                         ("finance.rates_page", {"q": "x"}, None, 1))
         self.assertNotIn(b"http", raw)
         lifetime = (timezone.datetime.fromisoformat(request["expires_at"]) - timezone.datetime.fromisoformat(request["created_at"]))
         self.assertLessEqual(lifetime.total_seconds(), 120)
@@ -117,7 +117,7 @@ class RelayTests(SimpleTestCase):
         def stepping_sleep(_):
             calls.append(self.agent.step())
 
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         self.assertEqual(relay.wait(ticket, 5, self.store, sleep=stepping_sleep), "<html>rates</html>")
         self.assertEqual(calls, [1])
         self.assertEqual(list((relay.relay_root(self.store) / "results").glob("*.json")), [])
@@ -129,9 +129,9 @@ class RelayTests(SimpleTestCase):
         def refuse(params, secret):
             raise Refused("the server answered 401")
 
-        agent = FakeAgent(self.store, {"finance.cbl_page": refuse})
+        agent = FakeAgent(self.store, {"finance.rates_page": refuse})
         agent.publish()
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         agent.step()
         with self.assertRaises(RelayError) as caught:
             relay.wait(ticket, 1, self.store)
@@ -139,7 +139,7 @@ class RelayTests(SimpleTestCase):
 
     def test_waiting_times_out_with_a_useful_message(self):
         self.agent.publish()
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         ticks = iter(range(0, 100))
         with self.assertRaises(RelayError) as caught:
             relay.wait(ticket, 2, self.store, sleep=lambda _: None, clock=lambda: next(ticks))
@@ -148,7 +148,7 @@ class RelayTests(SimpleTestCase):
 
     def test_a_result_for_a_different_request_body_is_ignored(self):
         self.agent.publish()
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         results = relay.relay_root(self.store) / "results"
         results.mkdir(exist_ok=True)
         (results / f"{ticket.id}.json").write_text(json.dumps({
@@ -168,7 +168,7 @@ class RelayTests(SimpleTestCase):
     def test_hostile_results_are_bounded_and_never_raise_past_the_reader(self):
         # R2-096: a deep result raised RecursionError; a huge one was read whole.
         self.agent.publish()
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         self._plant_result(ticket, "[" * 200000 + "]" * 200000)
         self.assertEqual(relay.read_result(ticket, self.store), {})
         limit = relay._result_limit(ticket.op, self.store)
@@ -180,7 +180,7 @@ class RelayTests(SimpleTestCase):
 
     def test_an_unknown_error_code_and_escapes_never_reach_the_caller(self):
         self.agent.publish()
-        ticket = relay.submit("finance.cbl_page", store=self.store)
+        ticket = relay.submit("finance.rates_page", store=self.store)
         self._plant_result(ticket, {
             "operation_id": ticket.id, "request_digest": ticket.digest, "status": "error",
             "error": "<script>alert(1)</script>",
@@ -208,7 +208,7 @@ class RelayTests(SimpleTestCase):
         self.agent.publish()
         with patch("dlux.relay._atomic_json", side_effect=OSError(30, "Read-only file system")):
             with self.assertRaises(RelayError) as caught:
-                relay.submit("finance.cbl_page", store=self.store)
+                relay.submit("finance.rates_page", store=self.store)
         self.assertEqual(caught.exception.code, "writer")
         self.assertIn("run the call in a task", caught.exception.detail)
 
@@ -219,16 +219,16 @@ class RelayTests(SimpleTestCase):
         blocker.write_text("x")
         with override_settings(DLUX_UPDATE_RUNTIME_ROOT=str(blocker / "runtime")):
             with self.assertRaises(RelayError) as caught:
-                relay.fetch("finance.cbl_page")
+                relay.fetch("finance.rates_page")
         self.assertEqual(caught.exception.code, "writer")
         self.assertIn("run the call in a task", caught.exception.detail)
 
     def test_status_summarises_the_agent(self):
         self.assertFalse(relay.status(self.store)["answering"])
-        FakeAgent(self.store, {"finance.cbl_page": page}, unapproved=["x.y"]).publish()
+        FakeAgent(self.store, {"finance.rates_page": page}, unapproved=["x.y"]).publish()
         summary = relay.status(self.store)
         self.assertEqual((summary["answering"], summary["operations"], summary["unapproved"]),
-                         (True, ["finance.cbl_page"], ["x.y"]))
+                         (True, ["finance.rates_page"], ["x.y"]))
 
     @override_settings(DLUX_UPDATE_RUNTIME_ROOT="/nonexistent/dlux-runtime")
     def test_readers_never_create_directories(self):

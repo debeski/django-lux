@@ -4383,7 +4383,7 @@ class ProfileSessionDeviceTests(TestCase):
         from dlux.reports.users import build_user_report
 
         ActivityLog = apps.get_model('dlux', 'ActivityLog')
-        arabic_label = 'قرار'  # "decree" — a host-model verbose name in Arabic
+        arabic_label = 'عقد'  # "contract" — a host-model verbose name in Arabic
 
         # The label normalizes to '' yet must remain eligible (it is not a known
         # operational internal, so it falls through to the default-include path).
@@ -4413,11 +4413,11 @@ class ProfileSessionDeviceTests(TestCase):
         # Same logical host model, logged under two languages → identical stable key.
         ActivityLog.objects.create(
             created_by=self.user, action='CREATE',
-            model_key='documents.decree', model_name='قرار',
+            model_key='documents.contract', model_name='عقد',
         )
         ActivityLog.objects.create(
             created_by=self.user, action='UPDATE',
-            model_key='documents.decree', model_name='Decree',
+            model_key='documents.contract', model_name='Contract',
         )
         # A dlux-internal model stays excluded via its stable key.
         ActivityLog.objects.create(
@@ -4427,9 +4427,9 @@ class ProfileSessionDeviceTests(TestCase):
 
         overview = build_reports_overview(self.user, window='all')
         self.assertEqual(overview['all_total'], 2)
-        decree_rows = [m for m in overview['models'] if m['key'] == 'documents.decree']
-        self.assertEqual(len(decree_rows), 1)
-        self.assertEqual(decree_rows[0]['count'], 2)
+        contract_rows = [m for m in overview['models'] if m['key'] == 'documents.contract']
+        self.assertEqual(len(contract_rows), 1)
+        self.assertEqual(contract_rows[0]['count'], 2)
         self.assertNotIn(
             'dlux.systemsettings',
             {m['key'] for m in overview['models']},

@@ -1184,7 +1184,7 @@ class SettingsTests(TestCase):
 
         cases = {
             'https://app.example.com/accounts/social/google/callback/': [],
-            'https://portal.gov.ly/x/': [],
+            'https://portal.example.org/x/': [],
             'http://app.example.com/x/': ['not_https'],
             'http://localhost:8000/x/': ['not_https', 'not_public'],
             'https://10.0.0.5/x/': ['not_public'],

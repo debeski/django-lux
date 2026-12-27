@@ -1156,7 +1156,7 @@ interchangeably:
 from dlux.utils import arabic_search_q
 
 
-class DecreeFilter(django_filters.FilterSet):
+class ContractFilter(django_filters.FilterSet):
     keyword = django_filters.CharFilter(method="filter_keyword", label="")
 
     def filter_keyword(self, queryset, name, value):

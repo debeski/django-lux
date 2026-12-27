@@ -120,7 +120,7 @@ model or operation label, for instance). The field suggests the visible users'
 usernames and full names and the offered models and operations.
 
 Report model discovery is separate from navigation discovery, and each model has
-one entry. Activity logged under a legacy name (such as `decree`), a translated
+one entry. Activity logged under a legacy name (such as `contract`), a translated
 verbose name or an older key that resolves to an installed model counts under its
 `label_lower` (`dlux.reports.report_model_key`), with the label the sidebar and
 tables use (`report_model_label`). Configure the model list under

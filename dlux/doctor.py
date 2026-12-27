@@ -440,7 +440,7 @@ def _calls_dlux_context(path):
     """Whether the processor at ``path`` calls ``dlux_context`` itself.
 
     A project may replace DjangoLux's processor with its own that builds on it
-    (CRM's ``crm_context`` returns ``dict(dlux_context(request))`` plus its own
+    (a ``shop_context`` that returns ``dict(dlux_context(request))`` plus its own
     keys). The name in the function's code is what tells it apart from a
     processor that leaves DjangoLux's keys out.
     """
