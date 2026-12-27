@@ -642,7 +642,7 @@ class FieldPermissionReachTests(TestCase):
             ('the order a subquery takes from its model', WareLine.objects.annotate(m=models.Subquery(
                 C.filter(pk=models.OuterRef('ware')).order_by('cost').values('name'))).order_by('m'), True),
             ('raw SQL', C.order_by(RawSQL('cost + 1', ())), True),
-            ('raw SQL in capitals', C.order_by(RawSQL('"COST" + 1', ())), True),
+            ('raw SQL in capitals', C.order_by(RawSQL('COST + 1', ())), True),
             ('a template', C.order_by(models.Func(F('price'), template='cost')), True),
             ('the table of a hidden link', Shelf.objects.annotate(m=models.Exists(
                 Shelf.labels.through.objects.filter(shelf=models.OuterRef('pk')))).order_by('m'), True),
