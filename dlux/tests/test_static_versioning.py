@@ -1,8 +1,8 @@
 """Static URLs change with every release.
 
 A generated stack's proxy serves /static/ as immutable for a year, so a plain
-{% static %} project script kept its old copy in the browser after an upgrade
-(found upgrading Trademarks to DjangoLux 1.16.5). dlux_settings() now swaps
+{% static %} project script kept its old copy in the browser after an upgrade.
+dlux_settings() now swaps
 Django's default static storage for VersionedStaticFilesStorage, whose URLs
 carry ?v=<DjangoLux version>-<project version>.
 """
@@ -43,7 +43,7 @@ class DluxSettingsStorageTests(SimpleTestCase):
         self.assertEqual(scope['STORAGES']['default']['BACKEND'], 'django.core.files.storage.FileSystemStorage')
 
     def test_the_default_static_backend_is_swapped_and_the_rest_kept(self):
-        """Decrees sets STORAGES with its own default storage and Django's static one."""
+        """A project may set STORAGES with its own default storage and Django's static one."""
         storages = {
             'default': {'BACKEND': 'documents.storage.DocumentStorage'},
             'staticfiles': {'BACKEND': DEFAULT_STATIC_BACKEND, 'OPTIONS': {'location': '/app/staticfiles'}},

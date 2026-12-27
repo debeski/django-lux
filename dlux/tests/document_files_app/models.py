@@ -38,7 +38,7 @@ class LegacyFileVersion(ScopedModel):
 
 
 class LegacyFileText(ScopedModel):
-    """Shaped like Archive's `documents.DocumentOCR`, the source `dlux_adopt_ocr_text` copies from."""
+    """Shaped like a project's own OCR table, the source `dlux_adopt_ocr_text` copies from."""
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     object_id = models.PositiveBigIntegerField()
     document = GenericForeignKey('content_type', 'object_id')

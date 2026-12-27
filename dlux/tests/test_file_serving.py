@@ -30,7 +30,7 @@ class ServeFileTests(SimpleTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.storage = FileSystemStorage(location=self.tmp.name)
-        self.file = _StoredFile(self.storage, self.storage.save('scans/decree 7.pdf', ContentFile(PAYLOAD)))
+        self.file = _StoredFile(self.storage, self.storage.save('scans/contract 7.pdf', ContentFile(PAYLOAD)))
         self.factory = RequestFactory()
 
     def tearDown(self):
@@ -51,7 +51,7 @@ class ServeFileTests(SimpleTestCase):
         self.assertEqual(response['Content-Type'], 'application/pdf')
         self.assertTrue(response['ETag'].startswith('"'))
         self.assertIn('Last-Modified', response)
-        self.assertEqual(response['Content-Disposition'], 'inline; filename="decree 7.pdf"')
+        self.assertEqual(response['Content-Disposition'], 'inline; filename="contract 7.pdf"')
 
     def test_matching_etag_revalidates_without_a_body(self):
         etag = self.serve()['ETag']
@@ -108,7 +108,7 @@ class ServeFileTests(SimpleTestCase):
 
     def test_attachment_disposition_survives_a_range(self):
         response = serve_file(self.factory.get('/', HTTP_RANGE='bytes=0-9'), self.file, as_attachment=True)
-        self.assertEqual(response['Content-Disposition'], 'attachment; filename="decree 7.pdf"')
+        self.assertEqual(response['Content-Disposition'], 'attachment; filename="contract 7.pdf"')
 
     def test_missing_file_is_404(self):
         for file_field in (None, _StoredFile(self.storage, ''), _StoredFile(self.storage, 'nope.pdf')):
@@ -153,7 +153,7 @@ class ProxySendsTests(ServeFileTests):
     def test_the_answer_is_empty_and_names_the_file(self):
         response = self.ask(as_attachment=True, filename='قرار.pdf')
         self.assertEqual((response.status_code, response.content), (200, b''))
-        self.assertEqual(response['X-Accel-Redirect'], '/_dlux_send/scans/decree%207.pdf')
+        self.assertEqual(response['X-Accel-Redirect'], '/_dlux_send/scans/contract%207.pdf')
         self.assertEqual(response['Content-Type'], 'application/pdf')
         self.assertIn("filename*=utf-8''", response['Content-Disposition'])
         self.assertEqual(response['Cache-Control'], 'private, no-cache')

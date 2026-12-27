@@ -55,7 +55,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
         cache.clear()
 
     def test_route_classification_is_feature_agnostic(self):
-        self.assertEqual(_classify_route("ajax_search_decrees", "/ajax/search/decrees/", "", None), ROUTE_ACTION_ASYNC)
+        self.assertEqual(_classify_route("ajax_search_contracts", "/ajax/search/contracts/", "", None), ROUTE_ACTION_ASYNC)
         self.assertEqual(_classify_route("edit_user", "", "/users/edit/<int:pk>/", None), ROUTE_ACTION_EDIT)
         self.assertEqual(_classify_route("user_update", "", "/users/<int:pk>/update/", None), ROUTE_ACTION_EDIT)
         self.assertEqual(_classify_route("add_chapter", "/chapters/add/", "", None), ROUTE_ACTION_FORM)
@@ -73,7 +73,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
         ):
             with self.subTest(profile=profile):
                 self.assertFalse(_is_candidate(
-                    "ajax_search_decrees", "/ajax/search/decrees/", callback=None, profile=profile,
+                    "ajax_search_contracts", "/ajax/search/contracts/", callback=None, profile=profile,
                 ))
                 self.assertFalse(_is_candidate(
                     "set_active_model", "/models/set-active/", callback=None, profile=profile,
@@ -143,15 +143,15 @@ class SidebarDiscoveryTests(SimpleTestCase):
         # API counterparts of page views (e.g. a `<app>_api` / `api` namespace
         # and/or an `/api/` path) reuse the page's inferred label, so they would
         # otherwise surface as duplicate, non-navigable sidebar/landing entries.
-        self.assertFalse(_is_candidate("documents_api:decree_list", "/api/decrees/", callback=None))
-        self.assertFalse(_is_candidate("api:decree_list", "/v1/decrees/", callback=None))
-        self.assertFalse(_is_candidate("documents:decree_list", "/api/decrees/", callback=None))
-        self.assertFalse(_is_candidate("documents:decrees_api", "/v1/decrees/", callback=None))
-        self.assertFalse(_is_candidate("documents:api:decree_list", "/v1/decrees/", callback=None))
-        self.assertFalse(_is_candidate("documents:decree_list", "/v1/decrees-api/", callback=None))
+        self.assertFalse(_is_candidate("documents_api:contract_list", "/api/contracts/", callback=None))
+        self.assertFalse(_is_candidate("api:contract_list", "/v1/contracts/", callback=None))
+        self.assertFalse(_is_candidate("documents:contract_list", "/api/contracts/", callback=None))
+        self.assertFalse(_is_candidate("documents:contracts_api", "/v1/contracts/", callback=None))
+        self.assertFalse(_is_candidate("documents:api:contract_list", "/v1/contracts/", callback=None))
+        self.assertFalse(_is_candidate("documents:contract_list", "/v1/contracts-api/", callback=None))
         # The user-facing page view is still discovered, and a non-API path with
         # "api" only as a substring is not falsely excluded.
-        self.assertTrue(_is_candidate("documents:decree_list", "/documents/decrees/", callback=None))
+        self.assertTrue(_is_candidate("documents:contract_list", "/documents/contracts/", callback=None))
         self.assertTrue(_is_candidate("rapid_report", "/finance/rapid-report/", callback=None))
 
     def test_discovery_excludes_api_callback_names_without_substring_false_positives(self):
@@ -818,8 +818,8 @@ class SidebarDiscoveryTests(SimpleTestCase):
                         "items": [
                             {
                                 "kind": "item",
-                                "id": "archive-decree-list",
-                                "url": "/archive/decrees/",
+                                "id": "archive-contract-list",
+                                "url": "/archive/contracts/",
                                 "permissions": ["__dlux_authenticated__"],
                             },
                         ],
@@ -832,7 +832,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
         navigation = build_sidebar_navigation(
             lang_code="en",
             user=_StubUser(),
-            request_path="/archive/decrees/",
+            request_path="/archive/contracts/",
         )
 
         self.assertFalse(navigation["entries"][0]["active"])

@@ -124,7 +124,7 @@ class PageShellTests(SimpleTestCase):
 
     def test_project_scripts_can_use_bootstrap_and_form_assets_as_they_load(self):
         """Consumer `{% block scripts %}` files that call bootstrap.Modal on load
-        (Trademarks' payment OTP modal) rely on this order, and an inline update
+        rely on this order, and an inline update
         never changes their templates."""
         base = _template('dlux/base.html')
         scripts_block = base.index('{% block scripts %}')

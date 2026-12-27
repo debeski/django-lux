@@ -23,7 +23,7 @@ def log_activity(action, target=None, *, model=None, details=None, number=None, 
 
         from dlux import log_activity
         log_activity("APPROVE", obj)          # instance form
-        log_activity("EXPORT", pk, model="documents.decree")  # pk + model form
+        log_activity("EXPORT", pk, model="documents.contract")  # pk + model form
 
     ``target`` is a model instance (model_key/name/pk resolved automatically) or a primary
     key (pass ``model`` as a class or "app_label.model" string). The actor, scope, IP and

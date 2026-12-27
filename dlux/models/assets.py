@@ -271,8 +271,8 @@ class ScanLinkRelease(models.Model):
 
     Single source of truth for the `scanlink/update.json` manifest: the highest
     version among active rows per architecture is advertised as the download.
-    Ported from project-archive, which had it as an app model — ScanLink works
-    with any correctly configured dlux project, so the logic belongs here.
+    ScanLink works with any correctly configured dlux project, so the logic
+    belongs here.
 
     The bytes live on a `ManagedAsset` of kind `installer`, which keeps installers
     in the same library operators already manage while keeping them off MEDIA_URL

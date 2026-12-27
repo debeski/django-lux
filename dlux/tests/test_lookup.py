@@ -48,8 +48,8 @@ class MatchingTests(TestCase):
         self.assertIs(lookup.resolve(rows, 'مؤسسة الامل')[0], rows[0])
 
     def test_folding_does_not_merge_genuinely_different_names(self):
-        rows = self.rows('شركة كيان للاتصالات', 'شركة ليبيا للاتصالات')
-        record, near = lookup.resolve(rows, 'شركة ليبيا للاتصالات')
+        rows = self.rows('شركة كيان للاتصالات', 'شركة النجمة للاتصالات')
+        record, near = lookup.resolve(rows, 'شركة النجمة للاتصالات')
         self.assertIs(record, rows[1])
         self.assertIsNone(near)
 

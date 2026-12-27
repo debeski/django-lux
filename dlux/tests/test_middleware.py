@@ -372,8 +372,8 @@ class DluxMiddlewareTests(TestCase):
 class LogoutRedirectTests(TestCase):
     """Where logging out lands when `dlux.urls` is not mounted at the root.
 
-    Both sales-crm editions mount it under `/staff/`, and a hardcoded
-    `/accounts/login/` sent them to a URL that 404s.
+    Under a prefix such as `/staff/`, a hardcoded `/accounts/login/` leads to a
+    URL that 404s.
     """
 
     def setUp(self):

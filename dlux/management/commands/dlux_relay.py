@@ -6,7 +6,7 @@ operation you use is on offer, 1 when no agent is answering, 2 when something
 declared is unapproved or invalid.
 
     python manage.py dlux_relay              # summary
-    python manage.py dlux_relay finance.cbl_page other.op   # require these operations
+    python manage.py dlux_relay finance.rates_page other.op   # require these operations
 """
 from django.core.management.base import BaseCommand
 

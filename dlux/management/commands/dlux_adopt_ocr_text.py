@@ -1,7 +1,7 @@
 """Move a project's own OCR rows into DjangoLux's `FileText` table.
 
-For projects that ran OCR before DjangoLux had it (Archive's
-`documents.DocumentOCR`: a generic document link plus field name and file
+For projects that ran OCR before DjangoLux had it (a model
+such as `documents.DocumentOCR`: a generic document link plus field name and file
 SHA-256). Run once when switching to DjangoLux OCR, after
 `dlux_adopt_file_history` so the copies can link to adopted file versions.
 

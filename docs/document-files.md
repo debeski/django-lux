@@ -19,10 +19,10 @@ is missing, system check `dlux.W103` names the registered fields.
 from dlux.files.registry import register_document_file
 
 register_document_file(
-    Decree, 'pdf_file',
+    Contract, 'pdf_file',
     accept=('pdf', 'image'),            # default; kinds from the file-type registry (§2)
-    file_name=decree_file_name,         # optional: (document, field_name) -> storage name
-    pdf_metadata=decree_pdf_metadata,   # optional: document -> {'/Title': ..., ...}
+    file_name=contract_file_name,         # optional: (document, field_name) -> storage name
+    pdf_metadata=contract_pdf_metadata,   # optional: document -> {'/Title': ..., ...}
     can_access=reviewer_access,         # optional: (request, document, action) -> True / False / None
     queryset=archive_queryset,          # optional: (request, model) -> QuerySet to look documents up in
     ocr=True,                           # optional: False keeps this field out of OCR text (docs/ocr.md)
@@ -47,7 +47,7 @@ applied, soft-deleted rows hidden). Backend checks match what the UI offers
 
 A `public` callable `(document) -> bool` returning `True` lets anyone, signed in
 or not and whatever their scope, fetch that document's file from the proxy, such
-as a published decree on a public site. It is not consulted for a soft-deleted
+as a published contract on a public site. It is not consulted for a soft-deleted
 document, and it doesn't open the viewer, editor or history views. See
 [Stored files](deployment-configuration.md#stored-files-media).
 

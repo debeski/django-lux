@@ -74,8 +74,8 @@ only the fields the operation defines.
 
    ```json
    {"schema_version": 1, "operations": [{
-     "name": "finance.cbl_page",
-     "url": "https://cbl.gov.ly/currency-exchange-rates/",
+     "name": "finance.rates_page",
+     "url": "https://rates.example.org/currency-exchange-rates/",
      "headers": {"User-Agent": "Mozilla/5.0 (my-app)"},
      "response": {"type": "text", "max_bytes": 524288},
      "rate": {"per_minute": 6}
@@ -94,7 +94,7 @@ only the fields the operation defines.
    ```python
    from dlux import relay
 
-   html = relay.fetch("finance.cbl_page", timeout=20)                # text operation
+   html = relay.fetch("finance.rates_page", timeout=20)                # text operation
    data = relay.fetch("weather.current", {"lat": 32.9, "lon": 13.2}, secret=api_key)
    ```
 
@@ -111,10 +111,10 @@ only the fields the operation defines.
 Secrets (API keys, tokens) are never placed on the volume in the clear: `secret=`
 is sealed to a public key only the agent holds, bound to that request and operation.
 
-**Tests.** `dlux.relay_testing.FakeAgent(store, {"finance.cbl_page": handler})`
+**Tests.** `dlux.relay_testing.FakeAgent(store, {"finance.rates_page": handler})`
 answers relay requests from plain callables so a project's tests never touch the
 network or a Composer; it opens sealed secrets exactly as the agent does.
-`python manage.py dlux_relay finance.cbl_page` checks a deployment, exiting non-zero
+`python manage.py dlux_relay finance.rates_page` checks a deployment, exiting non-zero
 when the agent is not answering or an operation is missing, unapproved or invalid.
 
 ## What the agent enforces
