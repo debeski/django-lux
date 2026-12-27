@@ -49,6 +49,7 @@ TEST_LABELS = [
     'dlux.tests.test_mail_mark_follows',
     'dlux.tests.test_mail_setup',
     'dlux.tests.test_phone_styles',
+    'dlux.tests.test_private_names',
     'dlux.tests.test_profile_photos',
     'dlux.tests.test_profile_saves',
     'dlux.tests.test_pictures',
