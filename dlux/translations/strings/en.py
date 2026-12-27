@@ -1096,6 +1096,11 @@ STRINGS = {
     'navbar_node_url_help': 'Leave blank for a non-clickable grouping label.',
     'move_up': 'Up',
     'move_down': 'Down',
+    'sortable_moved': '{name}: position {position} of {total}',
+    'sortable_moved_list': '{name}: {list}, position {position} of {total}',
+    'sortable_cancelled': 'Not moved',
+    'sortable_hint': 'Drag it, or move it with the arrow keys, Home and End.',
+    'sortable_hint_lists': 'Drag it, or move it with the arrow keys, Home and End. Page Up and Page Down take it to another list.',
     'navbar_manual_node': 'Grouping',
     'navbar_untitled_node': 'Untitled group',
     'navbar_empty_tree': 'No hierarchy nodes yet.',
@@ -2164,6 +2169,7 @@ STRINGS = {
     'theme_prism': 'Prism',
     'theme_aether': 'Aether',
     'sidebar_reorder': 'Reorder',
+    'sidebar_outside_folders': 'Outside the folders',
     'sidebar_unread_notifications': 'unread notifications',
 
     # User form Labels

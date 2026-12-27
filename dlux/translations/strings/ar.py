@@ -1093,6 +1093,11 @@ STRINGS = {
     'navbar_node_url_help': 'اتركه فارغاً لتظهر عقدة التجميع كتسمية غير قابلة للنقر.',
     'move_up': 'أعلى',
     'move_down': 'أسفل',
+    'sortable_moved': '{name}: الموضع {position} من {total}',
+    'sortable_moved_list': '{name}: {list}، الموضع {position} من {total}',
+    'sortable_cancelled': 'لم يُنقل',
+    'sortable_hint': 'اسحبه، أو انقله بمفاتيح الأسهم و Home و End.',
+    'sortable_hint_lists': 'اسحبه، أو انقله بمفاتيح الأسهم و Home و End. ينقله المفتاحان Page Up و Page Down إلى قائمة أخرى.',
     'navbar_manual_node': 'تجميع',
     'navbar_untitled_node': 'مجموعة بلا اسم',
     'navbar_empty_tree': 'لا توجد عقد في الهيكل بعد.',
@@ -2161,6 +2166,7 @@ STRINGS = {
     'theme_prism': 'بريزم',
     'theme_aether': 'أثير',
     'sidebar_reorder': 'إعادة الترتيب',
+    'sidebar_outside_folders': 'خارج المجلدات',
     'sidebar_unread_notifications': 'إشعارات غير مقروءة',
 
     # User form Labels

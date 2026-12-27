@@ -59,46 +59,104 @@
     display: none;
 }
 
-/* Shake Animation for reorder mode */
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
-    20%, 40%, 60%, 80% { transform: translateX(2px); }
+/* The mode: a grip stands where the icon was, so nothing on the page moves (sidebar/js/reorder.js). */
+.sidebar.reorder-mode :is(.sidebar-tree-node, .sidebar-folder-button) > i {
+    visibility: hidden;
 }
 
-.sidebar.reorder-mode .sidebar-root-item[draggable="true"],
-.sidebar.reorder-mode .sidebar-group-item[draggable="true"],
-.sidebar.reorder-mode .sidebar-group-node .accordion-button[draggable="true"] {
-    animation: shake 1.5s ease-in-out infinite;
-    cursor: grab;
+.sidebar.reorder-mode[data-sidebar-show-icons="false"]:not(.collapsed) :is(.sidebar-tree-node, .sidebar-folder-button, .sidebar-grip) > i {
+    display: flex;
 }
 
-.sidebar.reorder-mode .sidebar-root-item[draggable="true"]:hover,
-.sidebar.reorder-mode .sidebar-group-item[draggable="true"]:hover,
-.sidebar.reorder-mode .sidebar-group-node .accordion-button[draggable="true"]:hover {
-    animation-play-state: paused;
-    background-color: rgba(35, 99, 195, 0.08) !important;
+.sidebar.reorder-mode .accordion-header {
+    position: relative;
 }
 
-/* Dragging State */
-.sidebar .sidebar-tree-node.dragging,
-.sidebar .sidebar-group-node .accordion-button.dragging {
-    opacity: 0.4;
-    cursor: grabbing;
-    animation: none !important;
+.sidebar-grip {
+    position: absolute;
+    inset-block: 0;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--sidebar-icon-width);
+    padding: 0;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: var(--sidebar-active-color);
 }
 
-.sidebar .sidebar-drop-target {
-    background-color: rgba(35, 99, 195, 0.06) !important;
-    border-radius: 12px;
+.sidebar .sidebar-grip > i {
+    color: inherit;
+    font-size: var(--sidebar-icon-font-size);
 }
 
-.sidebar .sidebar-drop-before {
-    box-shadow: inset 0 3px 0 var(--primal, #2363c3) !important;
+.accordion-header > .sidebar-grip {
+    margin-inline-start: var(--sidebar-item-px);
 }
 
-.sidebar .sidebar-drop-after {
-    box-shadow: inset 0 -3px 0 var(--primal, #2363c3) !important;
+.sidebar-grip:hover {
+    background: var(--sidebar-hover-bg);
+}
+
+.sidebar-grip:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+
+.sidebar.collapsed .sidebar-grip {
+    display: none;
+}
+
+/* Room to drop into a folder that has become empty, and below the last folder. */
+.sidebar.reorder-mode .sidebar-group-items {
+    min-height: 2.5rem;
+}
+
+.sidebar.reorder-mode .sidebar-tree-root {
+    padding-block-end: 2.5rem;
+}
+
+.sidebar.reorder-mode .sidebar-group-items:not(:has(> .sidebar-tree-node)) {
+    outline: 1px dashed var(--sidebar-active-color);
+    outline-offset: -5px;
+}
+
+/* Over the entries, whose own background would hide an outline of the list. */
+.sidebar .dlux-sortable-target {
+    position: relative;
+    outline: none;
+}
+
+.sidebar .dlux-sortable-target::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 2px dashed var(--primal);
+    pointer-events: none;
+}
+
+/* A long press selects no text and opens no menu. */
+.sidebar.reorder-mode .sidebar-tree-root {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* A finger takes an entry by most of its row; the rest of the row scrolls the list. */
+@media (pointer: coarse) {
+    .sidebar-tree-node > .sidebar-grip {
+        width: 75%;
+        padding-inline-start: 0;
+        justify-content: flex-start;
+    }
+
+    .sidebar-tree-node > .sidebar-grip > i {
+        justify-content: center;
+        width: var(--sidebar-icon-width);
+    }
 }
 
 .sidebar.reorder-mode .group-url-btn {

@@ -57,6 +57,19 @@ def merge_sidebar_entries(base_entries, override_entries):
             normalized_item['kind'] = 'item'
             item_pool[entry_id] = normalized_item
 
+    # The items this order places somewhere: their own folder does not take them back.
+    placed_items = set()
+    placed_groups = set()
+    for override_entry in override_entries:
+        if not isinstance(override_entry, dict):
+            continue
+        entry_id = _sidebar_entry_id(override_entry)
+        if override_entry.get('kind') != 'group':
+            placed_items.add(entry_id)
+        elif entry_id in group_pool and entry_id not in placed_groups:
+            placed_groups.add(entry_id)
+            placed_items.update(_sidebar_entry_id(child) for child in override_entry.get('items', []))
+
     consumed_items = set()
     consumed_groups = set()
 
@@ -79,6 +92,8 @@ def merge_sidebar_entries(base_entries, override_entries):
                 merged_group_items.append(merged_child)
 
         for child_id in group_item_pool.get(group_id, []):
+            if child_id in placed_items:
+                continue
             merged_child = merge_item(child_id)
             if merged_child:
                 merged_group_items.append(merged_child)
