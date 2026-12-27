@@ -253,7 +253,9 @@ def _action_summary(spec, index):
 
 def _declared_actions(view):
     actions = []
-    for index, spec in enumerate(getattr(view, 'ribbon_actions', None) or []):
+    declared = getattr(view, 'ribbon_actions', None)
+    # A property has no value before there is an instance: `_view_built_actions` asks one.
+    for index, spec in enumerate(declared if isinstance(declared, (list, tuple)) else []):
         summary = _action_summary(spec, index)
         if summary is not None:
             actions.append(summary)
@@ -272,7 +274,8 @@ def _view_built_actions(view, request):
     """
     if view is None or request is None:
         return None
-    if view.get_ribbon_actions is RibbonMixin.get_ribbon_actions:
+    if view.get_ribbon_actions is RibbonMixin.get_ribbon_actions and not isinstance(
+            getattr(view, 'ribbon_actions', None), property):
         return None
     from django.db import transaction
     from django.http import QueryDict

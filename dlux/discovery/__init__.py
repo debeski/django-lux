@@ -75,7 +75,7 @@ from .merge import (  # noqa: F401
 )
 from .render import (  # noqa: F401
     _apply_sidebar_active_state,
-    _is_active_path,
+    is_active_path,
     _iter_render_sidebar_items,
     _normalized_active_path,
     _resolve_group_url,

@@ -82,6 +82,22 @@ test('a large theme the page does not list still gets the shared sheet', async (
   await page.unroute('**/sys/users/');
 });
 
+test('zebra stripes go when they are switched off', async () => {
+  await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
+  const rows = (zebra) => page.evaluate((value) => {
+    document.body.dataset.dluxZebra = value;
+    const body = document.querySelector('.table > tbody');
+    while (body.rows.length < 3) body.append(body.rows[0].cloneNode(true));
+    return [...body.rows].slice(0, 3).map((row) => getComputedStyle(row.cells[0]).backgroundColor);
+  }, zebra);
+  for (const theme of ['dark', 'gothic', 'retro', 'neon', 'prism', 'aether']) {
+    await wear(theme);
+    const on = await rows('on');
+    assert.notEqual(on[0], on[1], theme);
+    assert.deepEqual(await rows('off'), [on[0], on[0], on[0]], theme);
+  }
+});
+
 test('the shared sheet leaves a light theme alone', async () => {
   await choose('light');
   await page.reload({ waitUntil: 'networkidle' });

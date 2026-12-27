@@ -6,6 +6,20 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+For 1.21.1: display fixes, no migration.
+
+- **Texts In The Page's Language**: the download button of a record's window, the date fields of generated filters, the scope filter and column, and the messages for adding, changing and deleting sections and subsections were always Arabic, on English sites too. They follow the language of the page, as does the refusal to turn scopes off while users have one. A test keeps Arabic text out of the code.
+- **PDF Viewer Arrows**: Previous and Next pointed the wrong way on a page that reads from left to right. The user report's arrows pointed the wrong way on Arabic pages.
+- **Zebra Stripes Off**: switching the stripes off did nothing in Mono, Dark, Gothic, Retro, Neon, Prism and Aether.
+- **Sidebar Entry For The Front Page**: an entry whose address is `/` was marked as the open page on every page.
+- **Ribbon Settings And `ribbon_actions` As A Property**: one view that declares its buttons as a property kept the Ribbon step of System Settings from opening. Its buttons are listed now, and a view whose property fails is listed without any.
+- **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
+- **Operations Window**: "Show all" is drawn as a link, without a button's frame.
+- **Options Layout**: the description of Cards no longer calls it the default; Tabs is.
+- **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
+
 ## v1.21.0b3
 
 For servers on 1.21.0b1, 1.21.0b2 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. What changed is what happens when two requests about one account arrive at the same moment.

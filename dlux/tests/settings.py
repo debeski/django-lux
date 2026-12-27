@@ -9,17 +9,18 @@ SECRET_KEY = 'dlux-test-key'
 DEBUG = True
 ALLOWED_HOSTS = ['testserver', 'localhost', '127.0.0.1']
 
+# The order `dlux_settings()` makes: DjangoLux's templates win over crispy's.
 INSTALLED_APPS = [
+    'dlux',
+    'crispy_forms',
+    'crispy_bootstrap5',
+    'django_filters',
+    'django_tables2',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'crispy_forms',
-    'crispy_bootstrap5',
-    'django_filters',
-    'django_tables2',
-    'dlux',
     'dlux.tests.document_files_app.apps.DocumentFilesAppConfig',
 ]
 

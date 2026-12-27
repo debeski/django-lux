@@ -1035,6 +1035,13 @@
         background-color: var(--table-row) !important;
     }
 
+    /* Zebra stripes switched off: every row looks like the first. */
+    :where(body[data-dlux-zebra="off"]) .table>tbody>tr:nth-child(even)>td,
+    :where(body[data-dlux-zebra="off"]) .table>tbody>tr:nth-child(even)>th {
+        --bs-table-bg-type: var(--dlux-stripe-odd) !important;
+        background-color: var(--dlux-table-tbody-odd-td-bg, var(--on-primal)) !important;
+    }
+
     .pagination .page-link {
         border-color: var(--dlux-card-line, var(--dlux-line)) !important;
         background-color: var(--table-row) !important;

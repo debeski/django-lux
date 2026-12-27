@@ -46,13 +46,10 @@ class UserActivityLogFilter(django_filters.FilterSet):
         field_name="created_at__year",
         lookup_expr="exact",
         choices=[],
-        empty_label="السنة",
     )
     scope = django_filters.ModelChoiceFilter(
         queryset=apps.get_model('dlux', 'Scope').objects.all(),
         field_name='created_by__profile__scope',
-        label="النطاق",
-        empty_label="الكل",
         required=False
     )
     class Meta:
@@ -65,12 +62,12 @@ class UserActivityLogFilter(django_filters.FilterSet):
         s = get_strings()
 
         # Update labels from translations
-        year_label = s.get('filter_year', 'السنة')
+        year_label = s.get('filter_year')
         self.filters['year'].label = year_label
         self.filters['year'].extra['empty_label'] = year_label
         if 'scope' in self.filters:
-            scope_label = s.get('filter_scope', 'النطاق')
-            self.filters['scope'].extra['empty_label'] = s.get('filter_all', 'الكل')
+            scope_label = s.get('filter_scope')
+            self.filters['scope'].extra['empty_label'] = s.get('filter_all')
             self.filters['scope'].label = scope_label
         
         # Every category's years, so the choice survives a change of tab.

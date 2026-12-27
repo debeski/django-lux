@@ -14,11 +14,11 @@ def custom_permission_str(self):
 
     # Translation map for keywords
     replacements = {
-        "Can add": strings.get("can_add", "إضافة"),
-        "Can change": strings.get("can_change", "تعديل"),
-        "Can delete": strings.get("can_delete", "حذف"),
-        "Can view": strings.get("can_view", "عرض"),
-        "permission": strings.get("permission_word", "الصلاحيات"),
+        "Can add": strings.get("can_add"),
+        "Can change": strings.get("can_change"),
+        "Can delete": strings.get("can_delete"),
+        "Can view": strings.get("can_view"),
+        "permission": strings.get("permission_word"),
     }
 
     for en, target in replacements.items():

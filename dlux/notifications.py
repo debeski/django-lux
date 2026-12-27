@@ -914,7 +914,7 @@ _CRUD_MESSAGES = {
 }
 
 
-def _crud_message(instance, action, details=None):
+def crud_message(instance, action, details=None):
     from .translations import get_strings
 
     model_label = str(getattr(instance._meta, 'verbose_name', instance.__class__.__name__))
@@ -965,7 +965,7 @@ def notify_model_event(instance, action, *, details=None, activity_log=None, req
     explicit_flash = getattr(instance, '_dlux_notify_flash', None)
     flash_override = bool(explicit_flash) if explicit_flash is not None else _model_flash_override(policy, action)
     return _notify(
-        _crud_message(instance, action, details=details),
+        crud_message(instance, action, details=details),
         level='success' if action in {'create', 'delete'} else 'info',
         obj=instance,
         action=action,

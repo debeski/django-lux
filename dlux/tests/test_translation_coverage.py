@@ -30,7 +30,14 @@ _OPTIONAL_OVERRIDE_KEYS = {
     # footer.html: absent -> generated "© <year> <system name>" line.
     'footer_text',
 }
-_PYTHON_REF = re.compile(r"\b(?:s|strings|dlux_strings)\.get\(\s*'([a-z0-9_]+)'")
+_PYTHON_REF = re.compile(r"""(?:\b(?:s|strings|dlux_strings|ui_strings)|_strings\(\))\.get\(\s*(?:'([a-z0-9_]+)'|"([a-z0-9_]+)")""")
+_ARABIC = re.compile('[\u0621-\u064a]')
+# Letters the code works with, the language's own name, and the month and day names of the date picker.
+_ARABIC_ON_PURPOSE = {
+    'lookup.py', 'utils/arabic.py', 'utils/common.py', 'system/constants.py', 'static/dlux/base/js/base_runtime.js',
+    # Looks for a Save button that a project's own markup brings.
+    'utils/crud.py',
+}
 _TUTORIAL_REF = re.compile(r"['\"](tut_[a-z0-9_]+)['\"]")
 
 
@@ -69,7 +76,7 @@ def _referenced_keys():
                 or '/translations/' in str(path)):
             continue
         for match in _PYTHON_REF.finditer(path.read_text(encoding='utf-8')):
-            refs[match.group(1)].add(str(path.relative_to(_ROOT)))
+            refs[match.group(1) or match.group(2)].add(str(path.relative_to(_ROOT)))
     return refs
 
 
@@ -101,6 +108,27 @@ class TranslationCoverageTests(SimpleTestCase):
             'Referenced translation keys that do not resolve — they render the '
             'hardcoded English default in every language:\n' + '\n'.join(broken),
         )
+
+    def test_no_arabic_text_outside_the_language_files(self):
+        """A text written into the code shows on every site, whatever its language."""
+        found = []
+        for path in sorted(_ROOT.rglob('*')):
+            name = path.relative_to(_ROOT).as_posix()
+            if (not path.is_file() or path.suffix not in ('.py', '.html', '.js') or name in _ARABIC_ON_PURPOSE or '/vendor/' in name
+                    or name.startswith(('tests/', 'migrations/', 'translations/strings/', 'scaffold/'))):
+                continue
+            body = path.read_text(encoding='utf-8')
+            if path.suffix == '.py':
+                tree = ast.parse(body)
+                docs = {id(node.body[0].value) for node in ast.walk(tree)
+                        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                        and node.body and isinstance(node.body[0], ast.Expr)}
+                texts = [(node.lineno, node.value) for node in ast.walk(tree)
+                         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs]
+            else:
+                texts = enumerate(_DJANGO_COMMENT.sub('', body).splitlines(), 1)
+            found += [f'{name}:{line}' for line, text in texts if _ARABIC.search(text)]
+        self.assertEqual(found, [], 'Move these texts to translations/strings/, in every language.')
 
     def test_languages_define_the_same_keys(self):
         catalogue = _catalogue()

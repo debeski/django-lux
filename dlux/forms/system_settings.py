@@ -2633,7 +2633,7 @@ class SystemSettingsForm(
                 option_meta={
                     'cards': {
                         'icon': 'bi-grid-1x2',
-                        'description': s.get('options_style_cards_desc', 'Rearrangeable cards in a grid (the default).'),
+                        'description': s.get('options_style_cards_desc', 'Rearrangeable cards in a grid.'),
                     },
                     'tabs': {
                         'icon': 'bi-segmented-nav',

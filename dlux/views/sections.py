@@ -22,7 +22,7 @@ from django_tables2 import RequestConfig
 
 from ..utils.authorization import hidden_fields as fields_hidden_from
 from ..forms.builders import build_settings_toggle_field
-from ..notifications import notify
+from ..notifications import crud_message, notify
 from ..utils import (
     is_scope_enabled,
     discover_section_models,
@@ -62,6 +62,10 @@ def _section_permission_denied(*, json_response=False):
     if json_response:
         return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
     raise PermissionDenied
+
+
+def _section_error(key, status):
+    return JsonResponse({'success': False, 'error': get_strings().get(key)}, status=status)
 
 
 def _notify_section_error(request, key, action):
@@ -348,7 +352,7 @@ def core_models_view(request):
     
     if not model_param or not models_map:
         return render(request, 'dlux/sections/manage_sections.html', {
-            'error': 'لا توجد موديلات متاحة.',
+            'error': get_strings().get('sections_none'),
         })
     
     # Store in session only when user explicitly changes tab via GET param
@@ -368,7 +372,7 @@ def core_models_view(request):
     
     if not FormClass or not TableClass:
         return render(request, 'dlux/sections/manage_sections.html', {
-            'error': 'هناك خطأ في تحميل المودل.',
+            'error': ui_strings.get('err_section_not_loaded'),
             'active_model': model_param,
             'models': [{'name': sm['model_name'], 'verbose_name_plural': sm['verbose_name_plural'], 'count': _section_rows(sm['model'], request.user).count()} for sm in section_models],
         })
@@ -758,7 +762,7 @@ def add_subsection(request):
     )
     if not subsection_definition:
         if is_ajax:
-            return JsonResponse({'success': False, 'error': 'Subsection not found'}, status=404)
+            return _section_error('err_subsection_not_found', 404)
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
     model = subsection_definition['model']
@@ -798,11 +802,11 @@ def add_subsection(request):
             if is_ajax:
                 return JsonResponse({'success': True, 'id': instance.pk, 'name': str(instance)})
                 
-            notify.success(f"تم إضافة {model._meta.verbose_name}: {instance}", request=request, obj=instance, action='subsection_create', category='sections', persist=False)
+            notify.success(crud_message(instance, 'create'), request=request, obj=instance, action='subsection_create', category='sections', persist=False)
         else:
             if is_ajax:
                 return JsonResponse({'success': False, 'error': form.errors.as_text()})
-            notify.error(f"خطأ في إضافة {model._meta.verbose_name}.", request=request, action='subsection_create_invalid', category='sections')
+            notify.error(f"{get_strings().get('err_subsection_add_failed')} {model._meta.verbose_name}.", request=request, action='subsection_create_invalid', category='sections')
     
     redirect_url = reverse('manage_sections')
     if parent_model_name:
@@ -856,11 +860,11 @@ def edit_subsection(request, pk):
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'id': saved.pk, 'name': str(saved)})
                 
-            notify.success(f"تم تعديل {model._meta.verbose_name}: {saved}", request=request, obj=saved, action='subsection_update', category='sections', persist=False)
+            notify.success(crud_message(saved, 'update'), request=request, obj=saved, action='subsection_update', category='sections', persist=False)
         else:
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': False, 'error': form.errors.as_text()})
-            notify.error(f"خطأ في تعديل {model._meta.verbose_name}.", request=request, action='subsection_update_invalid', category='sections')
+            notify.error(f"{get_strings().get('err_subsection_edit_failed')} {model._meta.verbose_name}.", request=request, action='subsection_update_invalid', category='sections')
     
     redirect_url = reverse('manage_sections')
     if parent_model_name:
@@ -894,7 +898,7 @@ def delete_subsection(request, pk):
         instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
         if is_ajax:
-            return JsonResponse({'success': False, 'error': 'Subsection not found'}, status=404)
+            return _section_error('err_subsection_not_found', 404)
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
     
@@ -920,7 +924,7 @@ def delete_subsection(request, pk):
                 metadata={'message_key': 'err_cannot_delete_related'},
             )
         else:
-            name = str(instance)
+            message = crud_message(instance, 'delete')
             instance._dlux_notify_source = 'generic_crud'
             instance._dlux_notify_surface = 'subsection_modal'
             instance._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
@@ -928,7 +932,7 @@ def delete_subsection(request, pk):
             instance.delete()
             if is_ajax:
                 return JsonResponse({'success': True})
-            notify.success(f"تم حذف {model._meta.verbose_name}: {name}", request=request, action='subsection_delete', category='sections', persist=False)
+            notify.success(message, request=request, action='subsection_delete', category='sections', persist=False)
     
     redirect_url = reverse('manage_sections')
     if parent_model_name:
@@ -947,27 +951,27 @@ def delete_section(request):
         return _section_permission_denied(json_response=True)
 
     if request.method != 'POST':
-        return JsonResponse({'success': False, 'error': 'طريقة غير مسموحة'}, status=405)
+        return _section_error('err_invalid_method', 405)
     
     try:
         data = json.loads(request.body)
         model_name = data.get('model')
         pk = data.get('pk')
     except (json.JSONDecodeError, ValueError):
-        return JsonResponse({'success': False, 'error': 'بيانات غير صالحة'}, status=400)
+        return _section_error('err_section_request', 400)
     
     if not model_name or not pk:
-        return JsonResponse({'success': False, 'error': 'معلومات ناقصة'}, status=400)
+        return _section_error('err_section_request', 400)
     
     section_definition = _resolve_allowed_section_definition(model_name)
     if not section_definition:
-        return JsonResponse({'success': False, 'error': 'القسم غير موجود'}, status=404)
+        return _section_error('err_section_not_found', 404)
     model = section_definition['model']
     
     try:
         instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
-        return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
+        return _section_error('err_section_item_not_found', 404)
     
     # Use generic helper to find WHAT is related
     related_objects = collect_related_objects(instance, user=request.user)
@@ -975,11 +979,11 @@ def delete_section(request):
     if related_objects:
         return JsonResponse({
             'success': False, 
-            'error': 'لا يمكن حذف هذا العنصر لارتباطه بسجلات أخرى.',
+            'error': get_strings().get('err_cannot_delete_related'),
             'related': related_objects # Structured dict of blocking items
         }, status=200)
     
-    name = str(instance)
+    message = crud_message(instance, 'delete')
     try:
         instance._dlux_notify_source = 'context_menu'
         instance._dlux_notify_surface = 'section_delete'
@@ -988,18 +992,12 @@ def delete_section(request):
     except ProtectedError:
         logger.exception("Protected delete blocked for section %s pk=%s", model_name, pk)
         # Fallback if collect_related_objects missed something
-        return JsonResponse({
-            'success': False, 
-            'error': 'لا يمكن حذف هذا العنصر لارتباطه بسجلات محمية أخرى (لم يتم اكتشافها تلقائياً).',
-        }, status=200)
+        return _section_error('err_cannot_delete_related', 200)
     except Exception:
         logger.exception("Unexpected section delete failure for %s pk=%s", model_name, pk)
-        return JsonResponse({
-            'success': False, 
-            'error': 'حدث خطأ أثناء الحذف.'
-        }, status=200)
+        return _section_error('err_section_delete_failed', 200)
     
-    return JsonResponse({'success': True, 'message': f"تم حذف: {name}"})
+    return JsonResponse({'success': True, 'message': message})
 
 
 # Section Management — AJAX: Smart View returns section details and related objects
@@ -1017,17 +1015,17 @@ def get_section_details(request):
         pk = request.GET.get('pk')
         
         if not model_name or not pk:
-            return JsonResponse({'success': False, 'error': 'معلومات ناقصة'}, status=400)
+            return _section_error('err_section_request', 400)
         
         section_definition = _resolve_allowed_section_definition(model_name)
         if not section_definition:
-            return JsonResponse({'success': False, 'error': 'القسم غير موجود'}, status=404)
+            return _section_error('err_section_not_found', 404)
         model = section_definition['model']
         
         try:
             instance = _section_rows(model, request.user).get(pk=pk)
         except model.DoesNotExist:
-            return JsonResponse({'success': False, 'error': 'العنصر غير موجود'}, status=404)
+            return _section_error('err_section_item_not_found', 404)
         
         fields_data = {}
         exclude_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by', 'scope', 'polymorphic_ctype', 'password']
@@ -1635,7 +1633,7 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         if related:
             return JsonResponse({
                 'success': False, 
-                'error': get_strings().get('delete_error_related', 'لا يمكن الحذف لارتباطه بسجلات أخرى.'),
+                'error': get_strings().get('delete_error_related'),
                 'related': related,
             })
             

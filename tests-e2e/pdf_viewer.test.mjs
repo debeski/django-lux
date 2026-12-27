@@ -134,6 +134,17 @@ const geometry = () => page.evaluate(() => {
   };
 });
 
+test('the arrows point to where the pages are, in both directions of writing', async () => {
+  await open();
+  const pointsLeft = (part) => page.evaluate((name) => {
+    const icon = document.querySelector(`[data-pdf-${name}] i`);
+    return icon.classList.contains('bi-chevron-left') !== (getComputedStyle(icon).transform === 'matrix(-1, 0, 0, 1, 0, 0)');
+  }, part);
+  assert.deepEqual([await pointsLeft('prev'), await pointsLeft('next')], [true, false]);
+  await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+  assert.deepEqual([await pointsLeft('prev'), await pointsLeft('next')], [false, true]);
+});
+
 describe('zoom', () => {
   test('the page opens fitted to the column, drawn at the screen density', async () => {
     await open();

@@ -2,7 +2,7 @@
 
 import copy
 from django.core.cache import cache
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, get_script_prefix, reverse
 
 from ..links import menu_link
 from ..resilient_cache import safe_get, safe_set
@@ -36,9 +36,12 @@ def _user_sees_entry(user, entry):
         user, entry.get('permissions'), entry.get('permissions_explicit', False), entry.get('permissions_all', False))
 
 
-def _is_active_path(request_path, url):
+def is_active_path(request_path, url):
+    """Is ``request_path`` the page at ``url`` or one below it? Every page is below the root, so that is only itself."""
     if not request_path or not url or url == '#':
         return False
+    if url.rstrip('/') == get_script_prefix().rstrip('/'):
+        return request_path == url
     return request_path == url or request_path.startswith(url.rstrip('/') + '/')
 
 
@@ -68,7 +71,7 @@ def _apply_sidebar_active_state(entries, request_path, open_accordions):
         item['active'] = (
             _normalized_active_path(item_url) == current_path
             if exact_match
-            else _is_active_path(request_path, item_url)
+            else is_active_path(request_path, item_url)
         )
 
     open_ids = set(open_accordions or [])

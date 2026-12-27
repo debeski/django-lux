@@ -517,10 +517,11 @@ def _patch_filterset_init():
         if 'scope' not in self.filters:
             try:
                 from dlux.models import Scope
+                from dlux.translations import get_strings
                 self.filters['scope'] = django_filters.ModelChoiceFilter(
                     queryset=Scope.objects.all(),
                     field_name='scope',
-                    label='النطاق',
+                    label=get_strings().get('filter_scope'),
                 )
             except Exception:
                 return
@@ -689,7 +690,8 @@ def _patch_table_init():
                     extra = list(kwargs.get('extra_columns', []))
                     # Don't add if already in extra_columns
                     if not any(name == 'scope' for name, _ in extra):
-                        extra.append(('scope', tables.Column(verbose_name='النطاق')))
+                        from dlux.translations import current_strings
+                        extra.append(('scope', tables.Column(verbose_name=current_strings().get('tbl_scope'))))
                         kwargs['extra_columns'] = extra
 
         # Audit + soft-delete columns. Excluded by default; ADDED here (as

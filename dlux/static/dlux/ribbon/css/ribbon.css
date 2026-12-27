@@ -183,8 +183,15 @@
     display: flex;
     flex: 0 0 auto;
     align-items: center;
+    /* The other columns are taller than their fields: the row leaves space below them. */
+    align-self: flex-start;
     gap: .5rem;
     justify-self: auto;
+}
+
+/* As tall as Search and Advanced beside them. */
+.dlux-ribbon-actions-inline .btn {
+    min-height: 2.95rem;
 }
 
 .dlux-ribbon-layout-compact .dlux-ribbon-filter .dlux-filter {

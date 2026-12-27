@@ -44,6 +44,7 @@ import hashlib
 import json
 from django.urls import reverse, NoReverseMatch
 from .discovery import (
+    is_active_path,
     SYSTEM_ROUTE_META,
     annotate_sidebar_notification_counts,
     build_sidebar_navigation,
@@ -382,7 +383,7 @@ def _process_extra_items(config, request, user_prefs=None, dlux_strings=None):
             # Resolve URL
             try:
                 url = reverse(url_name)
-                active = request.path == url or request.path.startswith(url.rstrip('/') + '/')
+                active = is_active_path(request.path, url)
             except NoReverseMatch:
                 url = '#'
                 active = False

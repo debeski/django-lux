@@ -496,6 +496,20 @@ class RibbonActionIdentityTests(TestCase):
         self.assertEqual(request.GET['step'], '8')
         self.assertEqual(request.META['QUERY_STRING'], 'step=8')
 
+    def test_the_catalog_reads_buttons_a_view_declares_as_a_property(self):
+        from django.test import RequestFactory
+        from dlux.ribbon.catalog import _host_actions
+
+        class Works(RibbonMixin):
+            ribbon_actions = property(lambda view: [{'label': 'ZIP', 'url': '/zip/'}])
+
+        class Fails(RibbonMixin):
+            ribbon_actions = property(lambda view: view.no_such_thing)
+
+        request = RequestFactory().get('/')
+        self.assertEqual([action['label'] for action in _host_actions(Works, request)], ['ZIP'])
+        self.assertEqual(_host_actions(Fails, request), [])
+
     def test_the_key_is_the_endpoint_whichever_attribute_carries_it(self):
         """dlux's own manager buttons open a modal from `data-url` through their own
         handler rather than the dynamic-modal contract. Keying on the attribute

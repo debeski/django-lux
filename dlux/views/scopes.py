@@ -240,7 +240,7 @@ def toggle_scopes(request):
             if User.objects.filter(profile__scope__isnull=False).exists():
                 return JsonResponse({
                     'success': False, 
-                    'error': 'لا يمكن تعطيل النطاقات لوجود مستخدمين معينين لنطاقات حالية. يرجى إزالة النطاقات من كافة المستخدمين أولاً.'
+                    'error': get_strings().get('err_scopes_have_users'),
                 }, status=200)
         
         settings.is_enabled = target_enabled
