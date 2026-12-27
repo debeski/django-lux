@@ -458,9 +458,8 @@ API value after cryptographic attestation verification.
   release. A version already on PyPI can never be re-uploaded; then bump instead.
 - **Keep changelog entries short.** One bullet per change: a bold title, then one
   to three sentences on what changed for a user or operator, naming the setting,
-  route, command or model involved. Aim for under 60 words. Test counts, testbed
-  evidence and implementation walk-throughs go in the PR description and
-  `.xclude/validation/`, not the changelog. The manual under `docs/` describes the
+  route, command or model involved. Aim for under 60 words. Test counts, test
+  evidence and implementation walk-throughs go in the PR description, not the changelog. The manual under `docs/` describes the
   result in the present tense and never repeats the changelog.
 
 ---

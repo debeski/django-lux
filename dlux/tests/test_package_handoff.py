@@ -1149,8 +1149,8 @@ class HandoffCollectsStaticTests(TestCase):
         self.assertTrue(finished.report.get("static_collected"))
 
     def test_debug_log_records_stay_out_of_the_progress_log(self):
-        """A project that calls `logging.basicConfig(level=DEBUG)` (Decrees does
-        when DEBUG is on) makes collectstatic print every debug record on stderr,
+        """A project that calls `logging.basicConfig(level=DEBUG)`
+        while DEBUG is on makes collectstatic print every debug record on stderr,
         and the update dialog showed them as progress."""
         run = self._applying_run()
         self._ack(run.token, 0)

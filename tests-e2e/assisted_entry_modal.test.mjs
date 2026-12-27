@@ -3,7 +3,7 @@
 // sticky/js/main.js watches for added nodes containing a form, but scanned only
 // *inside* the added node (`querySelectorAll('form')`). Dlux's own modal template
 // wraps its form in a div, so it worked there; a project template whose root
-// element is the <form> itself (Archive's document modal) never got the
+// element is the <form> itself never got the
 // assist bar. The observer also stopped at the first form-bearing node of a
 // batch, skipping any later one.
 //

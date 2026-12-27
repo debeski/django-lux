@@ -386,7 +386,7 @@ class ActivityLogCategoryTests(TestCase):
         self.assertEqual(resolve_log_category('LOGIN', model_name='auth'), 'audit')
         self.assertEqual(resolve_log_category('LOGIN_FAILED'), 'audit')
         self.assertEqual(resolve_log_category('UPDATE', model_key='dlux.profile'), 'system')
-        self.assertEqual(resolve_log_category('UPDATE', model_key='documents.decree'), 'user')
+        self.assertEqual(resolve_log_category('UPDATE', model_key='documents.contract'), 'user')
         self.assertEqual(resolve_log_category('CREATE', explicit='audit'), 'audit')
 
     def test_category_default_is_user(self):
@@ -535,7 +535,7 @@ class LogModelCatalogTests(TestCase):
                     'dlux.systembackup', 'dlux.reportbackup'):
             self.assertFalse(is_model_loggable(key), key)
         # Meaningful models + the synthetic identity key -> loggable
-        for key in ('dlux.systemsettings', 'documents.decree', LOG_IDENTITY_MODEL_KEY):
+        for key in ('dlux.systemsettings', 'documents.contract', LOG_IDENTITY_MODEL_KEY):
             self.assertTrue(is_model_loggable(key), key)
 
     def test_a_project_keeps_its_bookkeeping_out(self):

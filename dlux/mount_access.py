@@ -39,7 +39,7 @@ APP_GID = 0
 
 # Where the generated stack mounts data into app containers. Mounts below
 # these roots are found from /proc/self/mountinfo, so a project's own mounts
-# (Archive's ./scanlink_releases) are checked too.
+# (a ./scanlink_releases folder, say) are checked too.
 MOUNT_ROOTS = ("/app", "/opt/dlux-runtime")
 DEFAULT_PATHS = ("/app/media", "/app/logs", "/app/staticfiles", "/opt/dlux-runtime")
 

@@ -181,8 +181,6 @@ newer modal surface.
 - Supply permission-checked download URLs, not public file paths.
 - Enforce `history_enabled` in project history/download handlers.
 
-Archive's `documents/pdf.py` is a worked example of a project adapter.
-
 A project that adopts the toolkit with its own history model (such as a
 `DocumentFileVersion`) keeps its existing history rows, content-type/object
 references, version numbers, and `archived_file` paths. Adoption requires no

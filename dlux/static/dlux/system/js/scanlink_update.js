@@ -4,7 +4,7 @@
  * (localhost:5443/5000) and this server's release manifest, so the version
  * comparison happens here rather than server-side.
  *
- * Ported from project-archive. Config arrives through data-* attributes on the
+ * Config arrives through data-* attributes on the
  * card, never inline JS, so it works under the nonce-based CSP.
  */
 (function () {

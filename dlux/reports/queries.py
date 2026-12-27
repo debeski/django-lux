@@ -89,7 +89,7 @@ def log_report_key(log):
 def report_model_key(model_key, model_name):
     """The row's model as one report identity.
 
-    Rows logged under a legacy name (``decree``, a translated verbose name) or an
+    Rows logged under a legacy name (``contract``, a translated verbose name) or an
     older key name the same installed model as current ``app_label.model`` rows,
     so they are grouped under its ``label_lower``. Anything else keeps its raw
     identity.

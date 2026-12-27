@@ -3,7 +3,7 @@
 // `advanced_filter_helper` decides the panel's state server-side, from whether
 // an advanced field currently holds a value. That covers "a filter is active",
 // but not "the user opened the panel" — so opening it and paginating, or just
-// reloading, collapsed it again. The behaviour existed in project-dhub as
+// reloading, collapsed it again. The behaviour existed in a project as
 // hand-written per-template localStorage and was never carried into dlux when
 // the helper moved here in v1.0.3.
 //

@@ -550,8 +550,8 @@ class DluxMiddleware:
         """The login page's real path, wherever `dlux.urls` is mounted.
 
         A hardcoded '/accounts/login/' is only correct for a project that mounts
-        dlux at the root. Both sales-crm editions mount it under `/staff/`, so
-        logging out sent them to a URL that 404s. `reverse()` reads the
+        dlux at the root. Under a prefix such as `/staff/`,
+        logging out led to a URL that 404s. `reverse()` reads the
         URLconf, so the prefix comes along.
         """
         from django.urls import NoReverseMatch, reverse

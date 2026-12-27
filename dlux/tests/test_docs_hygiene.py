@@ -25,6 +25,12 @@ LINK = re.compile(r'!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')
 HTML_ANCHOR = re.compile(r'<a\s+(?:name|id)="([^"]+)"')
 PRERELEASE = re.compile(r'\bv?\d+\.\d+\.\d+(?:a|b|rc)\d+\b')
 NARRATION = re.compile(r'\bunreleased\b', re.I)
+# The manual is public: no working files, no folders of a developer's computer, no names of
+# private repositories. `.xclude/` is named only where it is Composer's folder on a server.
+INTERNAL = re.compile(r'tracker\.md|/Users/|~/Desktop|\.claude\b|`project-[a-z]+(?:-[a-z]+)*`|`?\.xclude\b')
+XCLUDE_DOCS = {
+    'composer-agent.md', 'deployment-configuration.md', 'developer-guide.md', 'inline-updater.md', 'reference.md',
+}
 # The root README is PyPI's long description, where relative links resolve against
 # pypi.org and break, so it links into the repository by absolute URL. Those links
 # are checked against this checkout like relative ones.
@@ -123,6 +129,15 @@ class DocsHygieneTests(SimpleTestCase):
             if path != index and path.resolve() not in linked
         )
         self.assertEqual(missing, [])
+
+    def test_nothing_internal_is_published(self):
+        hits = []
+        for path in manual_files():
+            found = INTERNAL.findall(path.read_text(encoding='utf-8'))
+            if path.parent == DOCS and path.name in XCLUDE_DOCS:
+                found = [hit for hit in found if '.xclude' not in hit]
+            hits += [f'{path.relative_to(REPO_ROOT)}: {hit}' for hit in found]
+        self.assertEqual(hits, [])
 
     def test_manual_has_no_prerelease_narration(self):
         hits = []

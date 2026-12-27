@@ -2,8 +2,7 @@
 
 A generated stack's proxy serves ``/static/`` with ``Cache-Control: public,
 max-age=31536000, immutable``. A plain ``{% static %}`` URL never changes, so a
-browser kept a project's old script for a year after an upgrade (found upgrading
-Trademarks to DjangoLux 1.16.5). ``dlux_settings()`` swaps Django's default
+browser kept a project's old script for a year after an upgrade. ``dlux_settings()`` swaps Django's default
 static storage for ``VersionedStaticFilesStorage``, whose URLs carry
 ``?v=<DjangoLux version>-<project version>``: a DjangoLux update or a project
 release gives every static URL a new address.

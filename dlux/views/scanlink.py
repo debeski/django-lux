@@ -1,6 +1,6 @@
 """ScanLink installer distribution.
 
-Ported from project-archive, where it lived as app code. ScanLink works with any
+ScanLink works with any
 correctly configured dlux project, so the manifest, the download gate and the
 publish flow belong in the package rather than in one project.
 
