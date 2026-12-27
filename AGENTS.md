@@ -115,6 +115,10 @@ Project state, tasks and known bugs: see `tracker.md`.
 - Read `docs/RELEASING.md` before touching versions or the changelog. The only version source is `version` in `dlux/release-manifest.json`.
 - Every stable release is a beta first (`vX.Y.Zb1`). Never tag or push without my OK.
 - Work that isn't released yet goes under `## Unreleased` in `CHANGELOG.md`.
+- **`WHATS_NEW.md` is the changelog for normal people** (owner, 2026-12-27). Every stable version gets one row
+  there: what it is (new, improvements, bug fixes, security fixes) and one short sentence without code names. A new
+  feature or big change also gets a line in its release line's list. Long fix entries become "bug fixes" there; the
+  detail stays in `CHANGELOG.md`. `test_whats_new` fails when a stable version has no row.
 - Set the manifest's migration and inline-install fields as RELEASING.md describes.
 - For updater or migration changes, run `python -m dlux.updater.release_check --base-tag <last stable tag>`.
 - Before tagging, also run `python -m dlux.updater.release_check` with no arguments, then `python -m build` and `twine check`: that is what the release's build step runs, and only the bare form validates the manifest's image and migration baselines.

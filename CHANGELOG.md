@@ -19,6 +19,7 @@ For servers on 1.21.0b1, 1.21.0b2 and 1.20. No migration. Runs with Composer 1.1
 - **App Codes Used While A New One Is Made**: asking for another QR code no longer deletes one that is allowed at that moment, and approving an app again no longer deletes a code that is being used, so a second use of it still ends the sign-in. "Not mine" also stops a scan that is under way.
 - **Smaller Sign-In Timing Faults**: an app's sign-in that is being finished while the password is stored with a newer hash goes on; a tab that opens a page while a phone's sign-in is approved in another one stays signed in; a device that signs in while its account is deleted is told to erase its copy; a new device with two codes at once takes the place of one device only.
 - **Neutral Examples**: docs, comments, tests and this changelog use neutral examples and wording. `test_docs_hygiene` refuses working files and local paths in the docs.
+- **What's New Page**: `WHATS_NEW.md` tells in plain words what each release line and each stable version brought, linked from the README and the manual. `test_whats_new` fails when a stable version has no row. The sections of 1.10.2, 1.10.3 and 1.14.1, which were released from their own branches, are in this changelog too.
 
 ## v1.21.0b2
 
@@ -1108,6 +1109,10 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **OCR Service In The Project Image**: Optional `django-lux[ocr]` installs the pinned engine dependencies; scaffold builds bake models with `python -m dlux.ocr.fetch_models --if-installed`. The internal-only `ocr` service runs `python -m dlux.ocr.serve` from `WEB_IMAGE`, with offline model loading, resource limits and Composer lifecycle controls. No separate image or registry credentials. Adding/changing engine dependencies requires a project image rebuild.
 - **ASCII Windows Launcher**: The scaffold's `start.ps1` (wrapper version 4, mirroring Composer 1.9) replaces an em dash that Windows PowerShell 5.1 misread as a string terminator; `start.sh` moves to version 4 with no other change.
 
+## v1.14.1
+
+- **Stable Personal Table Preferences**: Promotes 1.14.1b1's per-user column ordering and visibility and the server-owned sticky-form marker. Administrator and developer visibility limits remain enforced. No runtime code, dependency or migration changes from the beta; the paired Composer remains 1.8.0. Released from its own branch; the same work is in 1.15.
+
 ## v1.14.0
 
 - **Stable 1.14**: Promote the 1.14.0b4 implementation: table column inspector and ordering, safe pagination, selectable incremental backup chains, usable Backup Details, Section Manager keyword search and auxiliary service controls. Operations remains available with inline updates disabled. Requires Composer `>=1.8.0b1`; paired stable Composer is 1.8.0. No runtime, dependency or migration changes from b4. Updates-card manifests/history and OCR are outside this release.
@@ -1394,6 +1399,17 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **Custom-Form Assisted Header**: Add the translated Assisted entry legend to clipboard-only forms without model metadata; retain capability gating for sticky reuse.
 - **Clipboard User Isolation**: Purge other users' tab-local snippets on account changes and all snippets on anonymous pages; clear/reload clipboard state when browser history restores a page for a different user, and refuse initialization without a user ID. Sticky-form expansion and live-preview integration remain outside this release.
 - **Stack Schema Stamps**: `dlux startproject` stamps the generated stack files with the stack contract's `schema_version`: `DLUX_STACK_SCHEMA` in `compose.yml`'s `x-environment` (so it reaches web/celery), `LABEL org.dlux.stack-schema` in the `Dockerfile`, and a `dlux stack schema N` header in `compose.dev.yml`, `entrypoint.sh`, `gunicorn.py`, `.secrets/.env` and `.proxy/*`. `dlux.contracts.stack` gains `stack_schema()`, `read_stamp()`, `STACK_SCHEMA_ENV` and `STACK_SCHEMA_LABEL` for Composer to share. New doctor check `stack.schema`: unstamped is `skipped` (informational), mismatch is a `warning`, never an error. `start.sh`/`start.ps1` keep Composer's own `composer-wrapper` marker. Existing projects are unaffected until stamped. No migration.
+
+## v1.10.3
+
+- **Stable PDF Toolkit**: Same implementation and dependency metadata as 1.10.3b1: the optional `dlux.pdf` viewer, editor and history, bounded assembly, and the Settings and Options controls. Requires an image rebuild; no schema migration or data backfill. Released from its own branch; the same work is in 1.11.
+- **Stable Image Floor**: `requires.baked_image` is `>=1.10.3` for this image-rebuild-only release.
+
+## v1.10.2
+
+- **Inline Updates Back Up Again**: An inline apply or rollback takes the pre-update backup before the Composer hand-off, and a failed backup stops the update. Lost in 1.10.0 with the in-container executor. Applies to updates started on 1.10.2 or later.
+- **`dlux_backup` Management Command**: The foreground backup Composer runs before an operator's `dlux update` or `dlux rollback`.
+- **Image Row Check Icon**: Leads its row like the DjangoLux one. No migration.
 
 ## v1.10.2b1
 
