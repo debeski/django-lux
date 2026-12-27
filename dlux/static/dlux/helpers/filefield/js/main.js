@@ -383,7 +383,8 @@
         });
 
         drop.addEventListener("keydown", function (event) {
-            if (event.target.closest("[data-asset-picker-library]")) return;
+            // A button or a link inside the card has a job of its own.
+            if (event.target !== drop) return;
             if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 runPrimaryAction();

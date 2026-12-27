@@ -17,6 +17,7 @@ For 1.21.1: settings that do what they say, and display fixes. No migration.
 - **Ribbon Settings And `ribbon_actions` As A Property**: one view that declares its buttons as a property kept the Ribbon step of System Settings from opening. Its buttons are listed now, and a view whose property fails is listed without any.
 - **Changes To A Project's Own Buttons**: renaming, removing or giving another icon to a button that comes from the code did nothing on list pages. The Ribbon step stored the change where a save drops it, and those pages did not read it.
 - **Force Password Change Leaves Out Accounts Without A Password**: somebody who signed up with Google or Apple was asked for a current password that does not exist, and every other page stayed closed. Such accounts are skipped, and one that was marked already gets in again.
+- **File Fields By Keyboard**: Enter or Space on Clear, Open, Library, Upload or Scan opened the file window instead of doing what the button says.
 - **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
 - **Operations Window**: "Show all" is drawn as a link, without a button's frame.
 - **Options Layout**: the description of Cards no longer calls it the default; Tabs is.
