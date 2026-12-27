@@ -213,8 +213,7 @@ worker stays free). It saves its position per file key after every document in
 60 seconds, up to `--max-waits`, default 10, per file), it stops with "rerun to
 resume". `--enqueue` queues on the task worker at backfill priority instead.
 
-`dlux_adopt_ocr_text` copies a project's own OCR rows (shaped like Archive's
-`documents.DocumentOCR`) into `FileText`. It is a dry run by default, idempotent
+`dlux_adopt_ocr_text` copies a project's own OCR rows into `FileText`. It is a dry run by default, idempotent
 by document/field/SHA-256; conflicts stop the run before anything is written,
 and the source table is untouched. Run it after `dlux_adopt_file_history` so
 copies re-link to adopted file versions.

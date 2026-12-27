@@ -1,6 +1,6 @@
 # Deprecation Countdown
 
-This page records live compatibility contracts and their concrete removal targets. Historical detail from the pre-v1.8 documentation reorganization is retained in `.xclude/docs/deprecation-countdown.md`.
+This page records live compatibility contracts and their concrete removal targets.
 
 ## Active through v1.x
 
@@ -57,7 +57,7 @@ The `dlux/main/css/{main,buttons,index_cards}.css` compatibility stylesheets and
 Pages load the strings table as a script and set `window.DLUX_STRINGS`
 ([Translations](translation-guide.md#strings-in-the-browser)); they no longer embed
 it as `<script id="dlux-strings-data" type="application/json">`. For project scripts
-that still parse that block (Trademarks' dashboard chart), `base_head.js` adds an
+that still parse that block, `base_head.js` adds an
 empty element with that id whose `textContent` serialises `window.DLUX_STRINGS`
 when read. Read `window.DLUX_STRINGS` or `window.dluxString()` instead; the element
 is removed in v2.0.
@@ -68,7 +68,7 @@ The `dlux.forms`, `dlux.models`, `dlux.reports`, `dlux.discovery`, `dlux.backup`
 
 ### Project-owned PDF adapters and file-history models
 
-As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring between the file card, Scan, viewer, page editor and history (`register_document_file()`, see [Document files](document-files.md)). `PdfEditorView` with a project adapter, and project history models such as Archive's and Decrees' `DocumentFileVersion`, keep working unchanged through v1.x. Move to `register_document_file()` and run `dlux_adopt_file_history <app.Model>`; the adapter path is scheduled for removal in v2.0.
+As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring between the file card, Scan, viewer, page editor and history (`register_document_file()`, see [Document files](document-files.md)). `PdfEditorView` with a project adapter, and a project's own history models, keep working unchanged through v1.x. Move to `register_document_file()` and run `dlux_adopt_file_history <app.Model>`; the adapter path is scheduled for removal in v2.0.
 
 ### `pdfjsLib` before PDF.js loads
 
@@ -77,8 +77,7 @@ As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring 
 `dlux/pdf/js/pdfjs.js` sets `window.pdfjsLib` to a stand-in whose
 `getDocument(source).promise` (and `destroy()`) loads PDF.js first and a
 `GlobalWorkerOptions.workerSrc` set on it carries over, so project code that
-calls `window.pdfjsLib.getDocument()` keeps working (Archive's
-`documents/composition/js/paper.js`). Nothing else on the stand-in works. Switch
+calls `window.pdfjsLib.getDocument()` keeps working. Nothing else on the stand-in works. Switch
 to `const pdfjsLib = await window.DluxPdfJs.load()`; the stand-in is removed in
 v2.0.
 
@@ -86,8 +85,7 @@ v2.0.
 
 PDF.js 6 removed `PDFDocumentProxy.prototype.destroy()`; a document is released
 by destroying its loading task. So that project code calling `pdf.destroy()` on
-a resolved document keeps working (Archive's
-`documents/composition/js/paper.js`), `DluxPdfJs.load().getDocument()` restores a
+a resolved document keeps working, `DluxPdfJs.load().getDocument()` restores a
 `destroy()` on the returned document that destroys the loading task. Call
 `loadingTask.destroy()` instead; the document-level shim is removed in v2.0.
 
@@ -160,7 +158,7 @@ Existing generated stacks migrate with `./start.sh check --fix`. See
 
 ### `archive_file` names on the file widget
 
-The file-upload widget kept the names it had in `project-archive`'s document forms. They were
+The file-upload widget kept its first names, from before it was part of DjangoLux. They were
 replaced in v1.8.3 and the shims are gone:
 
 | Removed | Use |
@@ -171,19 +169,16 @@ replaced in v1.8.3 and the shims are gone:
 | `class="archive-file-input"` selecting the file-card template | `dlux-file-input` |
 | `.archive-file-*` classes, `data-archive-file-*` attributes | `.dlux-file-*`, `data-dlux-file-*` |
 
-`apply_archive_file_widgets` / `build_archive_file_fields_row` in archive and dhub are those
-projects' own helpers built on `DluxFileInput`, not these shims. A project whose own widget
-still carries `archive-file-input` (project-dhub) must move to `dlux-file-input`.
+A project's own helpers built on `DluxFileInput` are not these shims and keep their names. A
+project whose own widget still carries `archive-file-input` must move to `dlux-file-input`.
 
 ### `advanced_filter_helper`
 
 `dlux.utils.advanced_filter_helper` is removed. It is superseded by the ribbon (`dlux.ribbon`),
 which derives a list page's filter band from the FilterSet instead of a per-view
 `advanced_config` dict, and whose layout is an administrator setting rather than fixed markup. See
-[Ribbon](ribbon.md). `setup_filter_helper()` remains for a plain filter bar. `project-archive`,
-`project-decrees`, `project-trademarks` and both `project-sales-crm` editions had moved to the
-ribbon; `project-dhub` still calls the helper (6 sites in `documents/filters.py`) and must adopt the
-ribbon before it upgrades past v1.9.x.
+[Ribbon](ribbon.md). `setup_filter_helper()` remains for a plain filter bar. A
+project that still calls the helper must adopt the ribbon before it upgrades past v1.9.x.
 
 ## Removed in v1.16.3
 
@@ -200,7 +195,7 @@ removed:
 | `dlux.updater.manifest` constants `ALLOWED_DOWNLOAD_HOSTS`, `MAX_INDEX_BYTES`, `MAX_WHEEL_BYTES`, `PYPI_PROJECT_REPOSITORY`, `PYPI_PROJECT_REPOSITORY_NAME`, `PYPI_RELEASE_WORKFLOW` | Composer's own release-source constants |
 | `RuntimeStore.install_wheel`, `wheel_path`, `activate_stage` | Composer's staging into `releases/<version>/` |
 
-No consumer project imported them. The `DluxUpdateState` columns `active_wheel_url`
+The `DluxUpdateState` columns `active_wheel_url`
 and `active_wheel_sha256` stay, and nothing reads them. See
 [Recovery and rollback](inline-updater.md#recovery-and-rollback).
 
@@ -208,7 +203,7 @@ and `active_wheel_sha256` stay, and nothing reads them. See
 
 ### Archive form class names
 
-The document-form and form-card classes kept the names they had in `project-archive` as
+The document-form and form-card classes kept their first names as
 aliases. A project that still uses an old name loses its styles; rename it:
 
 | Removed | Use |

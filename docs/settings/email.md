@@ -51,7 +51,7 @@ The Email step is grouped as:
   service status with **Apply email settings**, and the test email.
 
 The sender accepts one email address, optionally with a display name, for example
-`Debeski <info@debeski.ly>`.
+`Office <office@example.com>`.
 
 The first selector decides the hop. **Internal SMTP relay** is the route for
 generated stacks: web and the task worker have no internet access and hand mail to
