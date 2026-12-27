@@ -623,7 +623,7 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 
 ## v1.17.2b1
 
-- **System Settings Save Works With An Invalid Hidden-Step Value**: the nineteen-step first-run wizard and single-step Options forms submit without browser-wide native validation, so an invalid control in a hidden step cannot block Save. The default sender uses text input with server validation for one email mailbox, accepting the standard display-name form (`Debeski <info@debeski.ly>`) while rejecting multiple addresses and header newlines.
+- **System Settings Save Works With An Invalid Hidden-Step Value**: the nineteen-step first-run wizard and single-step Options forms submit without browser-wide native validation, so an invalid control in a hidden step cannot block Save. The default sender uses text input with server validation for one email mailbox, accepting the standard display-name form (`Office <info@example.com>`) while rejecting multiple addresses and header newlines.
 
 
 ## v1.17.1

@@ -647,12 +647,12 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
         self.assertTrue(stored['encrypted_password'])
 
     def test_apply_accepts_a_sender_with_a_display_name(self):
-        response = self._post(email_config_default_from_email='Debeski <info@debeski.ly>')
+        response = self._post(email_config_default_from_email='Office <info@example.com>')
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(
             SystemSettings.load().email_config['default_from_email'],
-            'Debeski <info@debeski.ly>',
+            'Office <info@example.com>',
         )
 
     def test_apply_rejects_multiple_sender_addresses_and_header_newlines(self):

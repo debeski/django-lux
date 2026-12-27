@@ -583,7 +583,7 @@ class GeneralViewsTests(TestCase):
         settings_obj = SystemSettings.load()
         settings_obj.email_config = {
             **(settings_obj.email_config or {}),
-            'default_from_email': 'Debeski <info@debeski.ly>',
+            'default_from_email': 'Office <info@example.com>',
         }
         settings_obj.save(update_fields=['email_config'])
 

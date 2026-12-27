@@ -72,7 +72,7 @@ def main():
             'port': 465,
             'use_ssl': True,
             'username': 'sender@example.com',
-            'default_from_email': 'Debeski <info@debeski.ly>',
+            'default_from_email': 'Office <info@example.com>',
         })
         s.email_config = email
     if '--disable-language-override' in sys.argv:
