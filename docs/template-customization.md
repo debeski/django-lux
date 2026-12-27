@@ -436,11 +436,11 @@ if request.method == 'GET' and sticky_forms_enabled(request):
     ...
 
 # ...or let dlux build the initial dict
-initial = sticky_form_initial(request, Decree, {
+initial = sticky_form_initial(request, Contract, {
     'category': 'category',
     'number': lambda last: increment_number(last.number),
 })
-form = DecreeForm(initial=initial, request=request)
+form = ContractForm(initial=initial, request=request)
 ```
 
 `sticky_form_initial(request, model, fields, *, order_by='-pk', transform=None)`

@@ -3,8 +3,8 @@
 //
 // executeAction() checked `action.type === 'url' || action.url` first. A form action
 // carries its POST target in `url`, so it was opened as a GET link: every POST-only
-// view behind one answered 405 (eservices' Unpublish, Delete, Approve; the sales
-// CRM's Issue invoice). submitForm() also read the token from a cookie named
+// view behind one answered 405 (Unpublish, Delete, Approve,
+// Issue invoice). submitForm() also read the token from a cookie named
 // `csrftoken`, which a project renames (CSRF_COOKIE_NAME = '<project>_csrftoken').
 //
 // Letting the type win then dropped every type the script did not list: a "link"

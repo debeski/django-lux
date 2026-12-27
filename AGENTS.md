@@ -4,9 +4,11 @@ This is the framework itself (`dlux`), not a consumer project. The ecosystem
 conventions for projects that *consume* dlux apply here too:
 
 @~/.claude/dlux.md
+@../AGENTS.private.md
 
-That import is a local file outside the repo, so a fresh clone or a cloud session
-cannot read it. The rules below are therefore self-contained — keep them that way.
+Both imports are local files outside the repo, so a fresh clone or a cloud session
+cannot read them. The second one holds what must not be public: the names of the projects,
+logins, customers, and what waits for the owner. The rules below are therefore self-contained — keep them that way.
 
 Project state, tasks and known bugs: see `tracker.md`.
 
@@ -52,18 +54,24 @@ Project state, tasks and known bugs: see `tracker.md`.
   image labels, the resident block) lands in both in the same paired release. Before
   tagging a paired beta, run Composer's `scripts/scaffold_alignment.py` against this
   checkout; it must report `aligned` (see `docs/RELEASING.md`).
+- **This repository is public**, this file and `tracker.md` included (owner, 2026-12-27).
+  Internal working rules belong here. Private and personal things belong in
+  `../AGENTS.private.md`, beside the checkouts and outside Git: names of private or
+  government projects, customers, colleagues and servers, logins, paths of a computer, who
+  runs what. None of them goes into a file, commit message, pull request or release text;
+  write "a project". `dlux/tests/test_private_names.py` checks every tracked file where the
+  list of names is present.
 - **Consumers ship stable only.** Consumer projects (`../project-*`) are committed,
   tagged and published only against published stables of DjangoLux, Composer and
   ScanLink: never a `bN` pin, a `:beta`/`vX.Y.ZbN` image or a beta
-  `.composer-channel`, even though Decrees doubles as the testbed app. Betas are
-  accepted on `~/Desktop/depy/testbed-*` stacks through compose-level means (source
+  `.composer-channel`, even though one of them doubles as the testbed app. Betas are
+  accepted on testbed stacks through compose-level means (source
   mounts, `build-app.sh --wheel` overlays, beta-channel inline updates) that are
   never committed to a consumer. A consumer bumps its DjangoLux pin only after the
   stable is published.
 - **Downstream first.** Before moving or renaming a template, static file or public
-  symbol, grep the consumer projects (`../project-archive`, `../project-decrees`,
-  `../project-dhub`, `../project-dlux-crm`, `../project-dlux-panel`,
-  `../project-min-survey`, `../project-trademarks`), shim whatever they import, and
+  symbol, grep the consumer projects (every `../project-*` folder beside this
+  repository), shim whatever they import, and
   record it in `docs/deprecation-countdown.md` + `dlux/tests/test_downstream_compat.py`.
 - **Import cycles.** `scripts/import_cycles.py` is the detector;
   `dlux/tests/test_import_graph.py` guards it. The function-scope imports are
@@ -107,6 +115,10 @@ Project state, tasks and known bugs: see `tracker.md`.
 - Read `docs/RELEASING.md` before touching versions or the changelog. The only version source is `version` in `dlux/release-manifest.json`.
 - Every stable release is a beta first (`vX.Y.Zb1`). Never tag or push without my OK.
 - Work that isn't released yet goes under `## Unreleased` in `CHANGELOG.md`.
+- **`WHATS_NEW.md` is the changelog for normal people** (owner, 2026-12-27). Every stable version gets one row
+  there: what it is (new, improvements, bug fixes, security fixes) and one short sentence without code names. A new
+  feature or big change also gets a line in its release line's list. Long fix entries become "bug fixes" there; the
+  detail stays in `CHANGELOG.md`. `test_whats_new` fails when a stable version has no row.
 - Set the manifest's migration and inline-install fields as RELEASING.md describes.
 - For updater or migration changes, run `python -m dlux.updater.release_check --base-tag <last stable tag>`.
 - Before tagging, also run `python -m dlux.updater.release_check` with no arguments, then `python -m build` and `twine check`: that is what the release's build step runs, and only the bare form validates the manifest's image and migration baselines.

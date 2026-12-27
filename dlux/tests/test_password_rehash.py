@@ -3,8 +3,7 @@
 Django re-hashes a correct password whose hasher has since raised its work
 factor (Django 6.1.3 moved PBKDF2 from 1.2M to 1.5M iterations) and saves it.
 The session auth hash changes with it, so the session that confirmed its own
-password was signed out on its next request (found upgrading Trademarks to
-DjangoLux 1.16.5). Low and high iteration hashers stand in for the two Django
+password was signed out on its next request. Low and high iteration hashers stand in for the two Django
 releases, so the re-hash happens here without slow hashing.
 """
 from dlux.tests.harness import setup_test_environment

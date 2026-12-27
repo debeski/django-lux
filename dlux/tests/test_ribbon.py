@@ -2443,7 +2443,7 @@ class ConfiguredSourceExpressivenessTests(TestCase):
                     {'type': 'all', 'label': 'All'},
                     {
                         'type': 'static', 'key': 'hidden', 'label': 'Hidden',
-                        'permission': 'documents.view_hidden_decree',
+                        'permission': 'documents.view_hidden_contract',
                     },
                 ],
             },
@@ -2459,7 +2459,7 @@ class ConfiguredSourceExpressivenessTests(TestCase):
         self.assertIn('', keys, 'ungated sources must be unaffected')
 
     def test_a_gated_source_appears_with_the_permission(self):
-        keys = self._keys(self._request(self._user(perms=['documents.view_hidden_decree'])))
+        keys = self._keys(self._request(self._user(perms=['documents.view_hidden_contract'])))
         self.assertIn('hidden', keys)
 
     def test_a_superuser_sees_a_gated_source(self):
@@ -2473,11 +2473,11 @@ class ConfiguredSourceExpressivenessTests(TestCase):
     def test_a_source_lookup_survives_normalization(self):
         from dlux.system.normalizers import normalize_ribbon_config
 
-        stored = normalize_ribbon_config({'documents.Decree': {'extra_strips': [{
+        stored = normalize_ribbon_config({'documents.Contract': {'extra_strips': [{
             'param': 'category_tab',
             'sources': [{'type': 'all', 'label': 'All', 'lookup': {'is_hidden': False}}],
         }]}})
-        source = stored['documents.Decree']['extra_strips'][0]['sources'][0]
+        source = stored['documents.Contract']['extra_strips'][0]['sources'][0]
         self.assertEqual(source['lookup'], {'is_hidden': False})
 
     def test_a_lookup_only_keeps_field_paths_and_scalars(self):
@@ -2494,9 +2494,9 @@ class ConfiguredSourceExpressivenessTests(TestCase):
     def test_a_config_without_either_is_unchanged(self):
         from dlux.system.normalizers import normalize_ribbon_config
 
-        stored = normalize_ribbon_config({'documents.Decree': {'extra_strips': [{
+        stored = normalize_ribbon_config({'documents.Contract': {'extra_strips': [{
             'param': 'x', 'sources': [{'type': 'field', 'field': 'category'}],
         }]}})
-        source = stored['documents.Decree']['extra_strips'][0]['sources'][0]
+        source = stored['documents.Contract']['extra_strips'][0]['sources'][0]
         self.assertNotIn('lookup', source)
         self.assertNotIn('permission', source)

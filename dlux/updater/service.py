@@ -781,8 +781,8 @@ _DEBUG_RECORD_RE = re.compile(r"^DEBUG[:\s]")
 def _without_debug_records(text):
     """Command output minus its debug log records.
 
-    A project that turns debug logging on — Decrees calls
-    ``logging.basicConfig(level=logging.DEBUG)`` whenever DEBUG is set — makes
+    A project that turns debug logging on, with
+    ``logging.basicConfig(level=logging.DEBUG)`` whenever DEBUG is set, makes
     every manage.py child print those records on stderr, and the update dialog
     showed them as progress.
     """

@@ -107,18 +107,18 @@ class TreeTests(SimpleTestCase):
 
     def test_root_owned_style_tree_needs_group_write_on_directories_only(self):
         media = self._mount("media")
-        (media / "decree").mkdir()
-        (media / "decree" / "a.pdf").write_text("x")
-        os.chmod(media / "decree" / "a.pdf", 0o644)
-        os.chmod(media / "decree", 0o755)
+        (media / "contract").mkdir()
+        (media / "contract" / "a.pdf").write_text("x")
+        os.chmod(media / "contract" / "a.pdf", 0o644)
+        os.chmod(media / "contract", 0o755)
         os.chmod(media, 0o755)
 
         found = {item["path"]: item["needs"] for item in self._problems()}
 
-        self.assertEqual(found, {str(media): "rwx", str(media / "decree"): "rwx"})
+        self.assertEqual(found, {str(media): "rwx", str(media / "contract"): "rwx"})
 
         os.chmod(media, 0o775)
-        os.chmod(media / "decree", 0o775)
+        os.chmod(media / "contract", 0o775)
         self.assertEqual(self._problems(), [])
 
     def test_files_under_a_logs_mount_must_be_writable(self):

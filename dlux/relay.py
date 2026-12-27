@@ -17,7 +17,7 @@ A secret (an API key) is sealed to a public key that only the agent holds, so it
 never on the volume in the clear.
 
     from dlux import relay
-    data = relay.fetch('finance.cbl_page', secret=None, timeout=20)   # in a task
+    data = relay.fetch('finance.rates_page', secret=None, timeout=20)   # in a task
 """
 
 from __future__ import annotations

@@ -14,7 +14,7 @@ class SessionCookieProblemTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
-    def _request(self, secure=False, host="decrees.example.test", **headers):
+    def _request(self, secure=False, host="contracts.example.test", **headers):
         return self.factory.get("/accounts/login/", secure=secure, HTTP_HOST=host, **headers)
 
     @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN=None)
@@ -42,7 +42,7 @@ class SessionCookieProblemTests(SimpleTestCase):
     def test_https_ended_at_a_proxy_is_not_reported_as_http(self):
         # Caddy ends TLS and forwards plain HTTP; the browser is on HTTPS and
         # keeps the cookie even though Django was never told about the proxy.
-        request = self._request(host="decrees.example.gov.ly", HTTP_X_FORWARDED_PROTO="https")
+        request = self._request(host="contracts.example.org", HTTP_X_FORWARDED_PROTO="https")
         self.assertFalse(request.is_secure())
         self.assertEqual(session_cookie_problem(request), "")
 
@@ -61,15 +61,15 @@ class SessionCookieProblemTests(SimpleTestCase):
         message = session_cookie_problem(self._request(HTTP_X_FORWARDED_PROTO="https"))
         self.assertIn("HTTP", message)
 
-    @override_settings(SESSION_COOKIE_SECURE=False, SESSION_COOKIE_DOMAIN="example.gov.ly")
+    @override_settings(SESSION_COOKIE_SECURE=False, SESSION_COOKIE_DOMAIN="example.org")
     def test_a_cookie_scoped_to_another_domain_is_reported(self):
         message = session_cookie_problem(self._request(host="localhost:8088"))
-        self.assertIn("example.gov.ly", message)
+        self.assertIn("example.org", message)
         self.assertIn("localhost", message)
 
-    @override_settings(SESSION_COOKIE_SECURE=False, SESSION_COOKIE_DOMAIN="example.gov.ly")
+    @override_settings(SESSION_COOKIE_SECURE=False, SESSION_COOKIE_DOMAIN="example.org")
     def test_the_domain_itself_and_its_subdomains_are_fine(self):
-        for host in ("example.gov.ly", "app.example.gov.ly"):
+        for host in ("example.org", "app.example.org"):
             with self.subTest(host=host):
                 self.assertEqual(session_cookie_problem(self._request(host=host)), "")
 
@@ -77,17 +77,17 @@ class SessionCookieProblemTests(SimpleTestCase):
     def test_a_plain_deployment_reports_nothing(self):
         self.assertEqual(session_cookie_problem(self._request()), "")
 
-    @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN="example.gov.ly", ALLOWED_HOSTS=["*"])
+    @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN="example.org", ALLOWED_HOSTS=["*"])
     def test_the_transport_is_named_before_the_domain(self):
         # Both are wrong on http://192.168.1.20; fixing the transport first is the
         # advice that also works for a deployment behind a proxy.
         message = session_cookie_problem(self._request(host="192.168.1.20"))
         self.assertIn("Secure", message)
 
-    @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN="example.gov.ly")
+    @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN="example.org")
     def test_loopback_still_reports_a_foreign_cookie_domain(self):
         message = session_cookie_problem(self._request(host="localhost"))
-        self.assertIn("example.gov.ly", message)
+        self.assertIn("example.org", message)
 
     @override_settings(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_DOMAIN=None)
     def test_the_sites_own_wording_is_used_when_it_has_one(self):
