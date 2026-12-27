@@ -44,6 +44,7 @@ default_*.sqlite3
 tests-e2e/node_modules
 tests-e2e/state/
 tests-e2e/shots/
+tests-e2e/doc_pictures/state/
 tests-e2e/noise.json
 # Measured per-image render noise and the theme-reach dump are machine-local
 # derived data. reach.json in particular is ~29k lines and would dominate every

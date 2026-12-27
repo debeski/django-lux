@@ -1,0 +1,38 @@
+{% extends "dlux/base.html" %}
+{% load dlux_weather %}
+
+{% block content %}
+<div class="container-fluid py-2">
+    <h1 class="h3 mb-4">{{ DLUX_STRINGS.home_title }}</h1>
+    <div class="row g-3 mb-4">
+        {% for card in cards %}
+        <div class="col-6 col-xl-3">
+            <a class="card h-100 text-decoration-none" href="{% url card.url %}">
+                <span class="card-body d-flex align-items-center gap-3">
+                    <i class="bi {{ card.icon }} fs-2 text-primary"></i>
+                    <span><span class="d-block fs-3 fw-bold lh-1">{{ card.value }}</span><span class="text-muted">{{ card.label }}</span></span>
+                </span>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">{{ DLUX_STRINGS.home_rows }}</h2>
+                    <ul class="list-group list-group-flush">
+                        {% for title, note, when in rows %}
+                        <li class="list-group-item d-flex justify-content-between gap-3 px-0">
+                            <span><strong>{{ title }}</strong><span class="d-block small text-muted">{{ note }}</span></span>
+                            <span class="text-nowrap text-muted">{{ when }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">{% weather_widget variant="card" %}</div>
+    </div>
+</div>
+{% endblock %}
