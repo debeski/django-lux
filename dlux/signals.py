@@ -546,7 +546,8 @@ def remember_a_deleted_device(sender, instance, **kwargs):
     """Also for an account or an app that is deleted: the app on the device still erases its copy."""
     from .auth.linked_devices import remember_signed_out
 
-    remember_signed_out(instance)
+    # It may have signed in again since the list was read: the token it has now is the one that ends.
+    remember_signed_out(sender.objects.select_for_update().filter(pk=instance.pk).first() or instance)
 
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)

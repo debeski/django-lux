@@ -64,7 +64,7 @@ Generated stacks read sessions from the Redis cache, and `dlux.cache_sessions` w
 a copy of each one to the database (`django_session`) whenever it is saved. A Redis
 that was emptied, restarted without its data or short of memory signs nobody out: a
 session it no longer has is read from its copy and put back. A signed-in browser's
-session is saved about once a minute, which is one small write.
+session is saved about once a minute, which is one small write and one small read.
 
 - Signing out, ending a device and ending the other sessions empty the copy too. The
   empty row stays until the session would have expired, so a Redis that comes back

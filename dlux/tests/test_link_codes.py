@@ -236,6 +236,19 @@ class AnswerTests(LinkCodeCase):
         self.assertEqual(self.state(address), {'state': 'over'})
         self.assertContains(self.client.get(address), get_strings()['link_device_over'], status_code=410)
 
+    def test_not_mine_while_a_scan_or_an_answer_is_under_way(self):
+        """Both read the clock before the code ended, and write after it."""
+        for scanned in (False, True):
+            with self.subTest(scanned=scanned):
+                secret, _ = self.show()
+                if scanned:
+                    self.scanned(secret)
+                grant = ClientGrant.objects.get(used_at=None)
+                with patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(seconds=1)):
+                    link_codes.refuse(grant)
+                self.assertIs(link_codes.allow(grant), False)
+                self.assertRefused(self.scan(secret), 400, 'invalid_grant')
+
     def test_not_mine_after_the_answer_changes_nothing(self):
         secret, address = self.show()
         got = self.scanned(secret)

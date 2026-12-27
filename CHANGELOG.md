@@ -10,6 +10,12 @@ This file owns the release history for `django-lux`.
 
 - **Two Devices Signing In At The Same Moment**: when two devices of one person signed in to a linked app at the same moment, one of them could lose its new sign-in, however few devices the person had. With 20 devices linked, the one used longest ago still goes; if it signs in again at that very moment, it keeps the new sign-in.
 - **Linked Devices That Must Sign In Again**: an app's request that was under way at the moment its device had to sign in again could keep the old sign-in going. The same request could undo a shorter number of days without use. Neither happens any more.
+- **Backup Codes Work Once**: a two-factor backup code sent from two browsers at the same moment signed in both, two codes used at once could leave one of them good, and an old code sent while new ones were made could bring the old list back. A code is spent only if the stored list is still the one it was checked against; otherwise the new list decides.
+- **One Session For Each Person, Two Sign-Ins At Once**: with `prevent_multiple_active_sessions` on, two sign-ins of one person within some milliseconds left both signed in, or signed out both browsers. They take turns now, and exactly one stays. The rule also applies when somebody signs in where another account was signed in before.
+- **A New Password And A Google Or Apple Account**: an account that was being connected at the moment the password changed stayed connected. It is refused now, and the person starts again.
+- **Sessions Kept In The Cache**: a page that was saving its session at the moment the session was ended put it back into the cache, so its forms still worked. It stays ended.
+- **App Codes Used While A New One Is Made**: asking for another QR code no longer deletes one that is allowed at that moment, and approving an app again no longer deletes a code that is being used, so a second use of it still ends the sign-in. "Not mine" also stops a scan that is under way.
+- **Smaller Sign-In Timing Faults**: a sign-in made while the password is stored with a newer hash goes on; the other tab of a browser stays signed in when a phone's sign-in is approved; a device that signs in while its account is deleted is told to erase its copy; a new device with two codes at once takes the place of one device only.
 
 ## v1.21.0b2
 
