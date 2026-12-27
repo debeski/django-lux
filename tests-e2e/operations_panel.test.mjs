@@ -202,6 +202,13 @@ describe('deployment check in the panel', () => {
     assert.equal(await summary(), 'طُبِّقت الإصلاحات. بقي: 1 مشكلة، 0 تحذير');
   });
 
+  test('problems come first, then warnings, each in the order of the check', async () => {
+    const findings = ['ok', 'warn', 'ok', 'fail', 'warn', 'fail'].map((level, index) => ({ name: `f${index}`, level, message: 'text' }));
+    await load({ check: { ...REPAIR_CHECK, operation: 'check-fix-apply', findings, repairs: [], summary: { total: 6, ok: 2, warn: 2, fail: 2 } } });
+    assert.deepEqual(await page.locator('.dlux-ops-finding-name').allTextContents(), ['f3', 'f5', 'f1', 'f4', 'f0', 'f2']);
+    assert.equal(await page.locator('.dlux-ops-finding--fail').first().isVisible(), true);
+  });
+
   test('the preview lists every entry, the services an apply recreates or removes included', async () => {
     const check = { ...REPAIR_CHECK, repairs: [
       ...REPAIR_CHECK.repairs,

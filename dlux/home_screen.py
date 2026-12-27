@@ -46,9 +46,10 @@ def _is_vector(address):
 def _drawing(config):
     """``(key, address)`` of what the icons are made of. ``key`` names pictures that can be redrawn,
     ``address`` a project's vector picture, which is linked as it is. The icon comes before the logo."""
-    own = static(_OWN_LOGO)
+    # A static address may end in the release (`?v=`), and a setting holds it without.
+    own = static(_OWN_LOGO).split('?')[0]
     addresses = [str(config.get(name) or '') for name in ('favicon_url', 'logo_url')]
-    chosen = [address for address in addresses if address and not (address == own and _logo_is_ours())]
+    chosen = [address for address in addresses if address and not (address.split('?')[0] == own and _logo_is_ours())]
     if not chosen:
         return 'own', ''
     pictures = [address for address in chosen if not _is_vector(address)]

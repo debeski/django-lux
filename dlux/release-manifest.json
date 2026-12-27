@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.21.0b1",
+  "version": "1.21.0b2",
   "display": {
     "summary": "Pages open faster: DjangoLux's own pages switch in place instead of loading the whole site again, and so do tabs, filters, sorting and page numbers. On a phone the whole page scrolls, and the site can be put on the home screen with its own name and icon. The user menu stays open while you go from page to page.",
     "highlights": [
@@ -8,12 +8,12 @@
       "Tabs, filters, sorting and page numbers show the new rows in place, and the page keeps its position. Back and Forward work as usual.",
       "On a computer the user menu stays open from page to page. A click elsewhere or Escape closes it.",
       "Phones: the whole page scrolls, so the browser's own bars move out of the way, and nothing hides behind the notch.",
-      "Phones: add the site to the home screen. It has its own name and icon and opens in a window of its own.",
+      "Phones: add the site to the home screen, with its own name and icon. A site without a logo of its own now gets a proper icon too.",
       "Activity log: the \"Created By\" column can be hidden, moved and renamed like the others.",
       "Updates: the steps of an image update are shown in the page's language.",
-      "Operations: a slow answer is no longer shown as a failed repair, and repairs say how many findings are left."
+      "Operations: open problems come first in the list, and a slow answer is no longer shown as a failed repair."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.0b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.0b2"
   },
   "requires": {
     "updater_schema": ">=1",

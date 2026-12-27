@@ -10,9 +10,15 @@
 
     const TERMINAL = new Set(['completed', 'failed']);
     const ICONS = { ok: 'bi-check-circle', warn: 'bi-exclamation-triangle', fail: 'bi-x-circle' };
+    const WEIGHT = { fail: 0, warn: 1, ok: 2 };
     const PANEL_OPERATIONS = new Set([
         'check', 'check-fix-apply', 'services', 'service-start', 'service-stop', 'service-restart', 'service-recreate', 'logs-tail',
     ]);
+
+    function levelOf(finding) {
+        const level = String(finding.level || '').toLowerCase();
+        return level in WEIGHT ? level : 'ok';
+    }
 
     function csrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -155,8 +161,9 @@
             if (summaryEl) { summaryEl.textContent = summaryText(run); }
             if (findingsEl) {
                 findingsEl.replaceChildren();
-                ((run && run.findings) || []).forEach((finding) => {
-                    const level = String(finding.level || 'ok').toLowerCase();
+                // The short list shows only its start, so what needs a look comes first.
+                [...((run && run.findings) || [])].sort((a, b) => WEIGHT[levelOf(a)] - WEIGHT[levelOf(b)]).forEach((finding) => {
+                    const level = levelOf(finding);
                     const item = element('li', `dlux-ops-finding dlux-ops-finding--${level}`);
                     item.appendChild(element('i', `bi ${ICONS[level] || ICONS.ok}`));
                     const body = element('div');
