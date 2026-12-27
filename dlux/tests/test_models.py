@@ -401,6 +401,17 @@ class UserActivityLogTests(TestCase):
         # Should return None due to debouncing
         self.assertIsNone(log2)
 
+    def test_the_same_event_from_another_sender_is_logged(self):
+        def sign_in(ip_address, user_agent):
+            return UserActivityLog.safe_log(
+                user=self.user, action='LOGIN', model_name='auth', ip_address=ip_address, user_agent=user_agent)
+
+        self.assertIsNotNone(sign_in('192.0.2.1', 'Browser A'))
+        self.assertIsNone(sign_in('192.0.2.1', 'Browser A'), 'one request logged twice')
+        self.assertIsNotNone(sign_in('192.0.2.2', 'Browser A'))
+        self.assertIsNotNone(sign_in('192.0.2.1', 'Browser B'))
+        self.assertEqual(UserActivityLog.objects.filter(action='LOGIN', created_by=self.user).count(), 3)
+
     def test_backward_compat_properties(self):
         """Test backward compatibility properties."""
         log = UserActivityLog.objects.create(

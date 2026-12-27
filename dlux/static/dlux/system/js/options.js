@@ -15,6 +15,14 @@
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     }
 
+    // Says so only once the server has kept the choice.
+    function sayWhenSaved(preferences, message) {
+        if (typeof window.updatePreferences !== 'function') return;
+        Promise.resolve(window.updatePreferences(preferences)).then((saved) => {
+            if (saved && window.showToast) window.showToast(message);
+        });
+    }
+
     function updateActiveOption(options, attribute, activeValue) {
         options.forEach((option) => {
             option.classList.toggle('is-active', option.getAttribute(attribute) === activeValue);
@@ -46,12 +54,7 @@
                 if (window.USER_PREFS) {
                     window.USER_PREFS[key] = enabled;
                 }
-                if (typeof window.updatePreferences === 'function') {
-                    window.updatePreferences({ [key]: enabled });
-                }
-                if (typeof window.showToast === 'function') {
-                    window.showToast(enabled ? toggle.dataset.enabledMessage : toggle.dataset.disabledMessage);
-                }
+                sayWhenSaved({ [key]: enabled }, enabled ? toggle.dataset.enabledMessage : toggle.dataset.disabledMessage);
             });
         });
     }
@@ -83,12 +86,7 @@
                 return;
             }
             const value = (radio.value || '').trim();
-            if (window.updatePreferences) {
-                window.updatePreferences({ user_home_url: value });
-            }
-            if (window.showToast) {
-                window.showToast(group.dataset.savedMessage || 'Saved');
-            }
+            sayWhenSaved({ user_home_url: value }, group.dataset.savedMessage || 'Saved');
         });
     }
 

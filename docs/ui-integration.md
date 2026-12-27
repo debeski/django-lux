@@ -1585,8 +1585,9 @@ stamps `data-autohide="true"` on each message, so flash notices fade out after t
 Notifications step's flash timeout (`notification_config.flash.timeout_ms`,
 default 3200 ms, carried as `data-dlux-flash-timeout` on the container; `0` keeps
 them). `data-autoclose="false"` pins an alert that would otherwise auto-hide. The
-runtime binds the alerts present when the page loads; alerts a script adds later
-are not auto-hidden.
+runtime binds the alerts present when the page loads or arriving with a page
+switched in place, and any later one inside a flash container. Another alert that a
+script adds is not auto-hidden.
 
 ```html
 <!-- fades out after the flash timeout (3200 ms outside a flash container) -->
@@ -1596,6 +1597,19 @@ are not auto-hidden.
 <div class="alert alert-info">
     This setup notice remains visible until the user resolves it.
 </div>
+```
+
+A script shows such a notice with `window.showToast(text, kind)`; `kind` is
+`success` (the default), `info`, `warning` or `error`. The text is set as plain text,
+already in the page's language. The notice takes its look, place, time and the
+largest number at once from the Notifications step, through the
+`<template data-dlux-flash-template>` that `messages.html` puts on the page, and
+stands above an open window. With notifications or flash notices switched off it
+shows nothing and returns `null`, so a failure must also be told where it happened.
+A project that defines `window.showToast` itself keeps its own.
+
+```js
+if (window.showToast) window.showToast(button.dataset.savedMessage);
 ```
 
 Reserve `data-autohide="true"` for transient success/error notices. Alerts that

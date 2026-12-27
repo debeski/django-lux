@@ -365,9 +365,17 @@
                 error.hidden = !message;
             }
             setRootStatus(message);
-            if (notify && message && window.showToast) {
+            // An open window shows it already.
+            if (notify && message && window.showToast && !modalElement?.classList.contains('show')) {
                 window.showToast(message, 'error');
             }
+        }
+
+        // A refused choice on the card itself: its line, and a notice.
+        function sayRefused(exc) {
+            const message = exc.message || 'Request failed';
+            setRootStatus(message, 8000);
+            if (window.showToast) window.showToast(message, 'error');
         }
 
         function showProgress(run) {
@@ -652,7 +660,7 @@
                 if (!unskip && dismissButtons && dismissButtons[0]) { dismissButtons[0].click(); }
                 await refreshState();
             } catch (exc) {
-                if (window.showToast) { window.showToast(exc.message || 'Request failed', 'error'); }
+                sayRefused(exc);
             }
         }
 
@@ -673,7 +681,7 @@
             } catch (exc) {
                 // Put the switch back where it was: the request did not land.
                 if (channelToggle && state) { channelToggle.checked = state.update_channel === 'beta'; }
-                if (window.showToast) { window.showToast(exc.message || 'Request failed', 'error'); }
+                sayRefused(exc);
             } finally {
                 if (channelToggle) { channelToggle.disabled = root.dataset.canManage !== 'true'; }
             }
@@ -694,7 +702,7 @@
                 render(data && data.state);
             } catch (exc) {
                 if (intervalRange && state) { setRangeTo(state.check_interval_minutes); }
-                if (window.showToast) { window.showToast(exc.message || 'Request failed', 'error'); }
+                sayRefused(exc);
             } finally {
                 if (intervalRange) { intervalRange.disabled = root.dataset.canManage !== 'true'; }
             }

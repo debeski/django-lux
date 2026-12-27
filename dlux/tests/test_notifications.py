@@ -582,6 +582,24 @@ class NotificationSettingsFormTests(TestCase):
         self.assertEqual(normalize_notification_config({'flash': {'style': 'accent'}})['flash']['style'], 'accent')
         self.assertEqual(normalize_notification_config({'flash': {'style': 'neon'}})['flash']['style'], 'panel')
 
+    def test_the_page_carries_the_shape_of_a_notice_unless_notices_are_off(self):
+        from django.template.loader import render_to_string
+
+        def page(config, notices=()):
+            return render_to_string('dlux/notifications/messages.html', {
+                'dlux_notification_config': normalize_notification_config(config), 'dlux_flash_notifications': notices})
+
+        blank = page({'flash': {'position': 'bottom_end', 'timeout_ms': 0}})
+        self.assertInHTML('<span class="dlux-alert__message"></span>', blank)
+        self.assertIn('<template data-dlux-flash-template>', blank)
+        self.assertIn('data-dlux-flash-position="bottom_end"', blank)
+        self.assertIn('data-dlux-flash-timeout="0"', blank, '0 keeps a notice until it is closed')
+        self.assertNotIn('data-dlux-flash-template', page({'enabled': False}))
+        self.assertNotIn('data-dlux-flash-template', page({'flash': {'enabled': False}}))
+        shown = page({}, [{'tags': 'success', 'message': 'Kept.', 'id': 7}])
+        self.assertEqual(shown.count('class="dlux-flash-container"'), 2)
+        self.assertInHTML('<span class="dlux-alert__message">Kept.</span>', shown)
+
     def test_the_stripe_belongs_to_the_accent_style_only(self):
         from pathlib import Path
         import dlux

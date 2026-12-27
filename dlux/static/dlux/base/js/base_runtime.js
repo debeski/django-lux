@@ -8,6 +8,45 @@
         document.documentElement.classList.add('dlux-reveal-done');
     }, 2000);
 
+    const NOTICE_LOOKS = {
+        success: ['alert-success', 'bi-check-circle-fill'],
+        info: ['alert-info', 'bi-info-circle-fill'],
+        warning: ['alert-warning', 'bi-exclamation-triangle-fill'],
+        error: ['alert-danger', 'bi-x-octagon-fill'],
+    };
+
+    /**
+     * Show a short notice without a page load, drawn and timed like the server's own
+     * (notifications/messages.html). `kind`: success (default), info, warning or error.
+     * Returns the notice, or null when notices are switched off. A project's own
+     * window.showToast stays.
+     */
+    window.showToast = window.showToast || function (text, kind) {
+        const template = document.querySelector('template[data-dlux-flash-template]');
+        const words = String(text || '').trim();
+        if (!template || !words) return null;
+        const fresh = document.importNode(template.content, true).firstElementChild;
+        const notice = fresh.querySelector('.alert');
+        const [look, icon] = NOTICE_LOOKS[kind === 'danger' ? 'error' : kind] || NOTICE_LOOKS.success;
+        notice.classList.add(look);
+        notice.setAttribute('role', look === 'alert-danger' ? 'alert' : 'status');
+        notice.querySelector('.dlux-alert__icon').className = `bi ${icon} dlux-alert__icon`;
+        notice.querySelector('.dlux-alert__message').textContent = words;
+        // Beside the notices that show already; else at the end of the page, above an open window.
+        let box = Array.from(document.querySelectorAll('[data-dlux-flash-timeout]'))
+            .find((element) => element.querySelector('.alert') || element.parentElement === document.body);
+        if (!box) {
+            box = fresh;
+            box.replaceChildren();
+            document.body.append(box);
+        }
+        const most = Math.max(1, parseInt(box.dataset.dluxFlashMaxVisible || '', 10) || 3);
+        const shown = Array.from(box.querySelectorAll('.alert:not(.dlux-alert--closing)'));
+        shown.slice(0, Math.max(0, shown.length - most + 1)).forEach((old) => old.remove());
+        box.append(notice);
+        return notice;
+    };
+
     function ensureArabicDatepickerLocale() {
         if (!window.Datepicker || !window.Datepicker.locales) {
             return;

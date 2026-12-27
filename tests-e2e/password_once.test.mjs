@@ -345,7 +345,7 @@ for (const width of [1280, 390]) {
         await page.waitForTimeout(400);
         assert.equal(await page.isVisible(FIELD), asks);
         assert.ok(await page.locator(`${WINDOW} .modal-content`).evaluate((node) => node.scrollWidth - node.clientWidth) <= 1);
-        assert.ok(!/[A-Za-z]{4,}/.test(await page.innerText(WINDOW)));
+        assert.doesNotMatch((await page.innerText(WINDOW)).replace('Google', ''), /[A-Za-z]{4,}/);
         await page.screenshot({ path: `${SHOTS}password-once-${name}-ar-${width}.png` });
         await page.click(`${WINDOW} [data-dlux-confirm-cancel]`);
         await closed();
