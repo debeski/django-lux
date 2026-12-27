@@ -5,38 +5,40 @@ Step 3 of [System Settings](../system-configuration.md).
 
 ![The Email Service step of System Settings](../images/settings-email.webp)
 
-Features that need mail stay locked until this is on **and** a test email has arrived.
+Features that need mail stay locked until this is on **and** a test email was sent without an error. The site cannot see whether it arrived, so look into the inbox.
 
 ## Email Delivery
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Enable email delivery** `email_config_enabled` | off | The main switch. Off, nothing is sent and the settings below are greyed out with their values kept. |
-| **Delivery path** `email_config_transport` | Direct SMTP | *Internal SMTP relay*: web and the task worker hand mail to the relay service, which connects to your provider. This is the way in a generated stack, where they have no internet access. *Direct SMTP*: DjangoLux connects to the provider itself. The relay is locked, with the reason, while it is not running. |
-| **Provider settings** `email_config_secret_storage` | Environment | *Entered here*: type the provider's server below; the password is stored encrypted. *Environment*: the settings come from `.secrets/.env`, and the step shows them read-only. |
-| **Provider preset** `email_config_provider_preset` | Custom | *Gmail*, *Outlook / Office 365*, *Amazon SES* and *Mailgun* fill in host, port and encryption. *Custom* leaves them to you. Shown with *Entered here*. |
+| **Enable email delivery** `email_config_enabled` | off | Opens the settings below. Off, they are greyed out with their values kept, and the settings elsewhere that need mail are locked. It is not a stop button: a site whose connection is complete can still send. |
+| **Delivery path** `email_config_transport` | Direct SMTP | *Internal SMTP relay*: web and the task worker hand mail to the relay service, which connects to your provider. This is the way in a generated stack, where they have no internet access. *Direct SMTP*: DjangoLux connects to the provider itself. While the relay is not running it is locked, with the reason, unless it is already the saved path. |
+| **Provider settings** `email_config_secret_storage` | Environment (.secrets/.env) | *Entered here*: type the provider's server below; the password is stored encrypted. *Environment (.secrets/.env)*: the settings come from there, and the step shows them read-only. |
+| **Provider preset** `email_config_provider_preset` | Custom / manual | *Gmail*, *Outlook / Office 365*, *Amazon SES* and *Mailgun* fill in host, port and encryption. Amazon SES fills in the `us-east-1` server; change the host if your account is in another region. *Custom / manual* leaves them to you. Shown with *Entered here*. |
 
 ## Provider Server
+
+Shown with *Entered here*. With *Environment* only the timeout stays, beside the read-only values.
 
 | Setting | Default | What it does |
 |---|---|---|
 | **Provider SMTP host** `email_config_host` | empty | The provider's mail server, such as `smtp.example.com`. |
 | **Provider SMTP port** `email_config_port` | 587 | 1 to 65535. 587 goes with STARTTLS, 465 with SSL. |
 | **Provider STARTTLS** `email_config_use_tls` | on | Starts plain and switches to an encrypted connection. |
-| **Provider SSL** `email_config_use_ssl` | off | Encrypted from the first byte. Use one of the two, not both. |
+| **Provider SSL** `email_config_use_ssl` | off | Encrypted from the first byte. Use one of the two: with both on, SSL is used and STARTTLS is switched off. |
 | **Verify the provider's certificate** `email_config_tls_verify` | on | The relay signs in only to a server whose certificate a trusted authority issued for this host. For a private authority, set `SMTP_RELAY_CA_FILE` in the relay's environment instead of turning this off. Shown for the relay with *Entered here*. |
 | **Provider SMTP username** `email_config_username` | empty | The login at the provider. |
-| **Provider SMTP password** `email_config_password` | empty | Stored encrypted and never shown again. Leave it empty to keep the stored one. |
-| **SMTP timeout** `email_config_timeout` | empty | Seconds to wait for the provider, up to 300. Empty waits 60 seconds through the relay and 30 seconds direct. |
+| **Provider SMTP password** `email_config_password` | empty | Stored encrypted and never shown again. Leave it empty to keep the stored one. After changing the delivery path, type it again: the stored one is dropped. |
+| **SMTP timeout (seconds)** `email_config_timeout` | empty | Seconds to wait for the provider, 5 to 300. Empty waits 60 seconds through the relay and 30 seconds direct; 1 to 4 count as 5. |
 
 ## Sender & Alerts
 
 | Setting | Default | What it does |
 |---|---|---|
 | **Default from email** `email_config_default_from_email` | empty | The sender people see: one address, with a name if you like, such as `Office <office@example.com>`. Empty uses `DEFAULT_FROM_EMAIL`. |
-| **Failure alert recipients** `email_config_failure_recipients` | empty | Addresses, separated by commas or lines, that are warned in the site when a message could not be sent. Needs [notifications](notifications.md) on. |
+| **Failure alert recipients** `email_config_failure_recipients` | empty | Addresses of people with an account here, separated by commas or lines, at most 10. They are warned in the site when a message could not be sent; an address without an active account gets nothing. Needs [notifications](notifications.md) on. |
 | **Apply email settings** | | Saves this step without leaving it, so the test uses what you typed. |
-| **Send test email** | | Sends one message to the address you type, with the applied settings. The address is not stored. A test that arrives unlocks the features that need mail. |
+| **Send test email** | | Sends one message to the address you type, with the applied settings. The address is not stored. A test sent without an error unlocks the features that need mail. |
 
 ## How the settings work together
 

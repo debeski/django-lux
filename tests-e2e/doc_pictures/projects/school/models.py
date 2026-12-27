@@ -18,7 +18,7 @@ class Course(ScopedModel):
 
 
 class Student(ScopedModel):
-    STATUSES = [('pending', 'Pending'), ('enrolled', 'Enrolled'), ('passed', 'Finished')]
+    STATUSES = [('pending', 'Pending'), ('enrolled', 'Enrolled'), ('finished', 'Finished')]
 
     number = models.CharField(max_length=20)
     name = models.CharField(max_length=120)

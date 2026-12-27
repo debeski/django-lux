@@ -21,6 +21,7 @@ export const SITES = {
 export const SIZES = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 },
   wide: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 },
+  widest: { viewport: { width: 1640, height: 960 }, deviceScaleFactor: 1.25 },
   tall: { viewport: { width: 1280, height: 1080 }, deviceScaleFactor: 1.5 },
   narrow: { viewport: { width: 760, height: 1300 }, deviceScaleFactor: 1.5 },
   phone: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -118,10 +119,10 @@ export const PICTURES = [
   { name: 'document-history', site: 'studio', path: '/contracts/', do: openWindow(`${FILE}history/`, 'File history'), part: DIALOG },
   // Accounts
   { name: 'sign-in', site: 'setup', path: '/accounts/login/', signedIn: false },
-  { name: 'sign-in-providers', site: 'school', path: '/accounts/login/', signedIn: false, do: inEnglish },
+  { name: 'sign-in-providers', site: 'school', path: '/accounts/login/', signedIn: false, size: 'tall', do: inEnglish },
   { name: 'sign-up', site: 'school', path: '/accounts/register/', signedIn: false, size: 'tall', do: inEnglish },
   { name: 'registrations', site: 'school', path: '/sys/registrations/', preferences: { language: 'en' } },
-  { name: 'profile', site: 'library', path: '/accounts/profile/', size: 'wide' },
+  { name: 'profile', site: 'library', path: '/accounts/profile/', size: 'tall' },
   { name: 'links', site: 'library', path: '/sys/options/', do: openWindow('/sys/links/', 'Links'), part: DIALOG },
   // The showcase of docs/system-settings: one page, then other projects, changed only in System Settings
   { name: 'look-library-default', site: 'library', path: '/loans/' },
@@ -133,7 +134,7 @@ export const PICTURES = [
   { name: 'look-sign-in-fullpage', site: 'library-restyled', path: '/accounts/login/', signedIn: false },
   { name: 'look-sign-in-floating', site: 'school-look', path: '/accounts/login/', signedIn: false },
   // Running a site
-  { name: 'setup-wizard', site: 'setup', path: '/sys/setup/', retake: 'before 1.22.0', do: async (page) => {
+  { name: 'setup-wizard', site: 'setup', path: '/sys/setup/', size: 'widest', retake: 'before 1.22.0', do: async (page) => {
     await page.locator('.dlux-setup-language-form [data-setup-language-start]').first().click();
     await page.locator('.dlux-system-setup-form').waitFor();
     await quiet(page);
@@ -146,7 +147,7 @@ export const PICTURES = [
   { name: 'options', site: 'library', path: '/sys/options/', size: 'wide', retake: 'before 1.22.0' },
   { name: 'updates-card', site: 'library', path: '/sys/options/', do: click('[data-dlux-expand][aria-controls~="dlux-admin-more-updates"]'), part: '.dlux-admin-tile--update', size: 'narrow', retake: 'before 1.22.0' },
   { name: 'operations-window', retake: 'after 1.21.1', site: 'library', path: '/sys/options/', do: openWindow('/sys/operations/', 'Operations'), part: DIALOG },
-  { name: 'users', site: 'library', path: '/sys/users/', size: 'wide' },
+  { name: 'users', site: 'library', path: '/sys/users/', size: 'widest' },
   { name: 'user-permissions', site: 'library', path: '/sys/users/', do: openWindow('/sys/modals/users/4/permissions/', 'Noor Haddad'), part: DIALOG },
   { name: 'activity-log', site: 'library', path: '/sys/logs/', size: 'wide' },
   { name: 'reports', site: 'library', path: '/sys/reports/?window=all', size: 'wide' },

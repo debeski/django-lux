@@ -3,7 +3,7 @@
 The settings your own project adds, in the same windows and with the same guard.
 Part of [System Settings](../system-configuration.md).
 
-![The Project Settings step of System Settings](../images/settings-project-settings.webp)
+![A project's own settings tile, Loan Rules, opened from Options](../images/settings-project-settings.webp)
 
 A project registers a **settings tile** with `register_app_settings()`. It appears on the Options page beside DjangoLux's steps, and as a last step of the first-run wizard, where each tile is one section. A site without such tiles has no such step.
 

@@ -1,6 +1,6 @@
 DLUX_STRINGS = {
     'en': {
-        'app_library': 'Library', 'home': 'Overview', 'home_title': 'Good morning, Library', 'home_rows': 'Due back next',
+        'app_library': 'Library', 'home': 'Overview', 'home_title': 'Good morning', 'home_rows': 'Due back next',
         'home_open': 'Books on loan', 'home_overdue': 'Overdue loans',
         'model_book': 'Book', 'models_book': 'Books', 'books': 'Books', 'about_book': 'Every title on the shelves', 'add_book': 'Add book',
         'model_member': 'Member', 'models_member': 'Members', 'members': 'Members', 'about_member': 'People who borrow', 'add_member': 'Add member',

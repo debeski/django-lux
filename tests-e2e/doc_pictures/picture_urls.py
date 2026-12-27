@@ -1,4 +1,6 @@
 """Addresses of the invented project named by ``DOC_PROJECT``, and stand-ins for what is outside the site."""
+import socketserver
+import threading
 from types import SimpleNamespace
 
 from django.conf import settings
@@ -21,6 +23,19 @@ weather.current_weather = lambda config, location, language: {
 
 # The development server lets ten connections wait and drops the rest; the pages here load side by side.
 WSGIServer.request_queue_size = 256
+
+
+class MailRelay(socketserver.BaseRequestHandler):
+    """The first line of DjangoLux's mail relay, which tells the settings page that it runs. It takes no mail."""
+
+    def handle(self):
+        self.request.sendall(b'220 smtp-relay DjangoLux SMTP relay cert-check\r\n')
+
+
+relay = socketserver.ThreadingTCPServer(('127.0.0.1', 0), MailRelay)
+relay.daemon_threads = True
+threading.Thread(target=relay.serve_forever, daemon=True).start()
+settings.DLUX_SMTP_RELAY_PORT = relay.server_address[1]
 
 # The numbers of a small server, not of the computer that takes the pictures.
 options.psutil = SimpleNamespace(

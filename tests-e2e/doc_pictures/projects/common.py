@@ -19,7 +19,7 @@ from dlux.translations import current_strings
 _text = lazy(lambda key: current_strings().get(key, key), str)
 
 COLOURS = {
-    'success': 'available returned paid delivered confirmed active passed incoming',
+    'success': 'available returned paid delivered confirmed active passed finished',
     'primary': 'on_loan open packed arrived running enrolled',
     'warning': 'reserved low waiting review draft pending',
     'danger': 'overdue out cancelled missed expired',

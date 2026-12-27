@@ -142,15 +142,15 @@ def configure(site, project, configured):
     s.homepage_config = {**(s.homepage_config or {}), 'default_url': '/overview/'}
     s.home_url = '/overview/'
     s.logo = logo(project)
-    s.auth_config = {**(s.auth_config or {}), 'forgot_password_enabled': True}
+    s.auth_config = {**(s.auth_config or {}), 'forgot_password_enabled': True, 'email_2fa': True}
     email = normalize_email_config({
-        'enabled': True, 'transport': 'direct', 'secret_storage': 'encrypted_db', 'provider_preset': 'custom', 'host': 'mail.example.com',
+        'enabled': True, 'transport': 'relay', 'secret_storage': 'encrypted_db', 'provider_preset': 'custom', 'host': 'mail.example.com',
         'port': 587, 'use_tls': True, 'username': 'office@example.com', 'encrypted_password': encrypt_email_secret('pictures-only'),
         'default_from_email': f'{site["names"]["en"]} <office@example.com>', 'failure_notification_recipients': 'help@example.com'})
     email.update(verified=True, verified_at='2026-11-02T09:00:00+00:00', verified_fingerprint=email_config_fingerprint(email))
     s.email_config = email
     s.backup_config = {**(s.backup_config or {}), 'scheduled_enabled': True, 'incremental_enabled': True, 'max_backups_to_keep': 30}
-    s.search_config = {'enabled': True, 'display_mode': 'always', 'include_data': True}
+    s.search_config = {'enabled': True, 'display_mode': 'icon' if project == 'library' else 'always', 'include_data': True}
     extra = dict(s.extra_config or {})
     extra['scanlink'] = {'enabled': project == 'studio'}
     extra['entry_clipboard'] = {'enabled': project == 'shop'}
@@ -211,7 +211,7 @@ def updates_and_operations(author):
     state.save()
     for operation, result in (
         ('check', {'findings': [
-            {'level': 'warn', 'name': 'backup-age', 'message': 'The last full backup is 4 days old.'},
+            {'level': 'warn', 'name': 'backup-age', 'message': 'The last full backup is 3 days old.'},
             {'level': 'ok', 'name': 'proxy', 'message': 'The proxy asks before it serves a stored file.'},
             {'level': 'ok', 'name': 'secrets', 'message': 'Secret files are readable by their owner only.'},
         ]}),
@@ -285,23 +285,28 @@ def activity(project, people, rng):
 def backups(author, rng):
     from django.utils import timezone
 
+    from dlux.backup.chain import migration_digest, new_index, write_index_sidecar
     from dlux.models import SystemBackup
 
     now = timezone.now()
-    chain, root = uuid.UUID(int=rng.getrandbits(128)).hex, None
+    chain = root = None
     for n in range(8):
         full = n in (0, 4)
+        token = uuid.UUID(int=rng.getrandbits(128)).hex
         if full:
-            chain, root = uuid.UUID(int=rng.getrandbits(128)).hex, None
+            chain, root = token, None
         made = now - datetime.timedelta(days=7 - n, hours=8)
         row = SystemBackup.objects.create(
-            token=uuid.UUID(int=rng.getrandbits(128)).hex, requested_by_username='' if n else author.username,
+            token=token, index_root='0' * 64, migration_digest=migration_digest(), requested_by_username='' if n else author.username,
             trigger='scheduled' if n else 'manual', status='completed', kind='full' if full else 'incremental', parent=root,
             chain_id=chain, sequence=n % 4, encryption='server', media_included=True, system_data_included=True,
             file_path=f'dlux_backups/library-{made:%Y%m%d}.dlb', file_size=rng.randint(180, 240) * 1024 ** 2 if full else rng.randint(4, 19) * 1024 ** 2,
             model_count=31, row_count=18240 + n * 163, file_count=412 + n * 9, progress_percent=100)
-        SystemBackup.objects.filter(pk=row.pk).update(created_at=made, started_at=made, completed_at=made + datetime.timedelta(minutes=2))
+        SystemBackup.objects.filter(pk=row.pk).update(
+            created_at=made, started_at=made, completed_at=made + datetime.timedelta(minutes=2))
         root = row
+    # The newest one can be continued, so an incremental backup is offered.
+    write_index_sidecar(root.index_path, new_index())
 
 
 def apps_and_devices(people):

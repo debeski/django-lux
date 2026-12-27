@@ -55,6 +55,9 @@ async function serve(site, port) {
 async function open(browser, base, { size = 'desktop', signedIn = true } = {}, state) {
   const context = await browser.newContext({
     baseURL: base, ...SIZES[size], locale: 'en-US', timezoneId: 'UTC', bypassCSP: true, reducedMotion: 'reduce',
+    // An office computer behind a proxy, not the test browser on this one.
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
+    extraHTTPHeaders: { 'X-Forwarded-For': '203.0.113.10' },
     storageState: signedIn ? state : undefined,
   });
   await context.clock.setFixedTime(NOW);
@@ -106,8 +109,10 @@ async function take(browser, base, state, picture, tries = 3) {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
     if (lost.length) throw new Error(`the page lost ${lost.length} file(s), first ${lost[0]}`);
-    const target = picture.part ? page.locator(picture.part).first() : page;
-    await target.screenshot({ path: path.join(STATE, 'png', `${picture.name}.png`), animations: 'disabled', caret: 'hide' });
+    // A window without its rounded edge, where the page behind shows through.
+    const box = picture.part && await page.locator(picture.part).first().boundingBox();
+    const clip = box && { x: box.x + 3, y: box.y + 3, width: box.width - 6, height: box.height - 6 };
+    await page.screenshot({ ...(clip && { clip }), path: path.join(STATE, 'png', `${picture.name}.png`), animations: 'disabled', caret: 'hide' });
     taken.push(picture.name);
     console.log(`taken  ${picture.name}`);
   } catch (error) {

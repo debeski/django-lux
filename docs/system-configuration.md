@@ -93,7 +93,7 @@ Save validates settings on the server across all steps. A field hidden on the cu
 step cannot prevent the form from being submitted; validation errors return with the
 step that owns the field available for correction.
 
-![The first-run wizard, open on Branding, with all nineteen steps above it](images/setup-wizard.webp)
+![The first-run wizard, open on Branding, with its nineteen steps and the project's own step above it](images/setup-wizard.webp)
 
 The wizard has nineteen steps, in the order of `SETUP_STEPS`
 (`dlux/system/constants.py`): Branding, Languages, Email Service, Access & Security,

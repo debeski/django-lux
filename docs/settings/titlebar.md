@@ -12,15 +12,15 @@ Step 6 of [System Settings](../system-configuration.md).
 | **Show Titlebar Home Button** `titlebar_show_home_button` | on | The house button that opens the home page. |
 | **Show Titlebar Language Switcher** `titlebar_show_language_switcher` | off | One button that goes through the languages. Needs two languages, and people allowed to change theirs. |
 | **Titlebar accent edge** `titlebar_accent_edge` | off | A line in the theme's colour under the bar. |
-| **Titlebar Buttons Shape** `titlebar_home_shape` | Circle | *Circle*, *Square* (sharp corners) or *Squircle* (softly rounded square). |
-| **Title Alignment** `titlebar_title_align` | Start | *Start*, *Center* or *End*. Start is the left in English and the right in Arabic. |
-| **Title Size** `titlebar_title_size` | Medium | *Small*, *Medium* or *Large*. |
+| **Titlebar Buttons Shape** `titlebar_home_shape` | Circle | The shape of every button in the bar: *Circle*, *Square* (slightly rounded) or *Squircle* (rounder). It can be changed only while the Home button is shown. |
+| **Title Alignment** `titlebar_title_align` | Start | *Start*, *Center* or *End*. Start is the left in English and the right in Arabic. Locked while the title is hidden. |
+| **Title Size** `titlebar_title_size` | Medium | *Small*, *Medium* or *Large*. Locked while the title is hidden. |
 | **Titlebar Height** `titlebar_height` | Balanced | *Dense*, *Balanced* or *Roomy*. |
 | **Titlebar Surface** `titlebar_surface` | Default | *Default*, *Muted* (less contrast) or *Glass* (the page shines through, blurred). |
-| **Logo Treatment** `titlebar_logo_treatment` | None | Helps a logo that is hard to see on some themes. *Plate* puts it on a plate, *Halo* gives it a soft glow, *Contrast* adds contrast and a shadow. |
-| **Logo Plate Shape** `titlebar_logo_treatment_shape` | Soft | *Soft*, *Pill* or *Square*, for the Plate treatment. |
+| **Logo Treatment** `titlebar_logo_treatment` | None | Helps a logo that is hard to see on some themes. *Plate* puts it on a plate, *Halo* gives it a soft glow, *Contrast* adds contrast and a shadow. Greyed out while the logo is hidden. |
+| **Logo Plate Shape** `titlebar_logo_treatment_shape` | Soft | *Soft*, *Pill* or *Square*. Shown when *Plate* is chosen. |
 | **Titlebar and user hub style** `titlebar_user_hub_style` | Dropdown | *Dropdown* keeps the personal shortcuts in the menu under the person's name. *Titlebar Actions* turns them into buttons on the bar. |
-| **Titlebar action layout** `titlebar_actions_layout` | Scattered | For Titlebar Actions. *Scattered* keeps every button on the bar. *Grouped* collects them behind one arrow. |
+| **Titlebar action layout** `titlebar_actions_layout` | Scattered | For Titlebar Actions, greyed out otherwise. *Scattered* keeps the buttons on the bar where there is room. *Grouped* collects them, except Home, behind one arrow. Narrow screens always group. |
 | **Titlebar action order** `titlebar_actions_order` | search, theme, language, notifications, weather, home, then the personal shortcuts | Drag the buttons into the order you want, or use the arrows. Buttons the current style does not offer are not listed; the round arrow brings the original order back. |
 
 ## How the actions sit

@@ -171,7 +171,8 @@ def clinic(rng):
     states = ['confirmed', 'waiting', 'confirmed', 'arrived', 'confirmed', 'missed', 'waiting']
     for n in range(48):
         Appointment.objects.create(number=f'A-{9301 + n}', patient=patients[(n * 7) % len(patients)], doctor=doctors[n % 4],
-                                   date=day(n // 8 - 4), time=f'{9 + (n % 8):02}:{(n * 15) % 60:02}', status=states[(n * 3) % len(states)])
+                                   date=day(n // 8 - 4), time=f'{9 + (n % 8):02}:{(n * 15) % 60:02}',
+                                   status=states[(n * 3) % len(states)] if n // 8 < 5 else ['confirmed', 'waiting', 'confirmed'][n % 3])
 
 
 def studio(rng):
@@ -205,7 +206,7 @@ def school(rng):
                    ('الإيطالية للسفر', 12, 33, 'open'), ('التحضير لامتحان الإنجليزية', 20, -10, 'running'), ('التركية للمبتدئين', 14, -120, 'passed')])]
     for n in range(32):
         Student.objects.create(number=f'S-{7001 + n}', name=PEOPLE_AR[(n * 3) % len(PEOPLE_AR)], course=courses[(n * 2) % len(courses)],
-                               joined=day(-rng.randint(1, 120)), status=['enrolled', 'pending', 'enrolled', 'passed'][n % 4])
+                               joined=day(-rng.randint(1, 120)), status=['enrolled', 'pending', 'enrolled', 'finished'][n % 4])
 
 
 def fill(project):

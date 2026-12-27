@@ -13,6 +13,6 @@ DLUX_STRINGS = {
         'model_student': 'طالب', 'models_student': 'الطلاب', 'students': 'الطلاب', 'about_student': 'من يتعلم وماذا يتعلم', 'add_student': 'تسجيل طالب',
         'label_number': 'الرقم', 'label_name': 'الاسم', 'label_teacher': 'المعلم', 'label_seats': 'المقاعد', 'label_starts': 'البداية',
         'label_status': 'الحالة', 'label_course': 'الدورة', 'label_joined': 'تاريخ التسجيل',
-        'choice_open': 'مفتوحة', 'choice_running': 'جارية', 'choice_passed': 'منتهية', 'choice_pending': 'قيد الانتظار', 'choice_enrolled': 'مسجّل',
+        'choice_open': 'مفتوحة', 'choice_running': 'جارية', 'choice_passed': 'منتهية', 'choice_pending': 'قيد الانتظار', 'choice_enrolled': 'مسجّل', 'choice_finished': 'أنهى الدورة',
     },
 }
