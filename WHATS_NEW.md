@@ -58,7 +58,7 @@ Better use on phones, and moving between pages without the whole page loading ag
 
 | Version | What it is | In short |
 |---|---|---|
-| 1.21.0<br>27 December 2026 | New, improvements, bug fixes, **security fixes** | Pages and lists change without loading again, phones show more and can keep the site on the home screen, and long Excel exports are quick again. Sign-in codes and hidden fields are better protected. **To do:** Projects with their own bar fixed to the top of a page need a small change for phones. |
+| 1.21.0<br>28 December 2026 | New, improvements, bug fixes, **security fixes** | Pages and lists change without loading again, phones show more and can keep the site on the home screen, and long Excel exports are quick again. Sign-in codes and hidden fields are better protected. **To do:** Projects with their own bar fixed to the top of a page need a small change for phones. |
 
 </details>
 
