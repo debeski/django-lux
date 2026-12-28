@@ -36,6 +36,13 @@ For 1.21.1: settings that do what they say, and display fixes. No migration.
 - **Small Alignments**: the server time in System Info stands under its label, a table's title in the column builder has no button frame, and a file field in an automatic form shows its label once.
 - **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
 
+## v1.21.0
+
+- **Stable 1.21.0**: Promote the published and accepted 1.21.0b4, which carries 1.21.0b1 to 1.21.0b3: DjangoLux's own pages, and their tabs, filters, sorting and paging, switch without a page load, and `@inplace_page` does the same for a project's pages; on a phone the whole page scrolls, the site can be put on the home screen, notifications fit, and the sidebar is arranged with a finger; the large themes share one stylesheet; public pages can go without Bootstrap; the Operations window lists problems first; long Excel exports are quick again.
+- **Security Fixes**: a two-factor backup code works once, also when it is sent from two browsers at the same moment, and requests about one account at the same moment no longer undo each other; rows no longer come in the order of a field that their reader may not see (`dlux_field_permissions`).
+- **Before The Update**: a project with a bar that sticks to the top of a page, or a script that reads `#mainContent.scrollTop`, reads "The Page Scrolls On A Phone" under 1.21.0b1. One that still sets `DLUX_SECRET_KEY`, `DLUX_TOTP_SECRET_KEY` or `DLUX_EMAIL_SECRET_KEY` reads "Old Key Names Removed" there. The command `dlux_migrate_from_microsys` and the empty extra `django-lux[updater]` are gone.
+- **Runs With Composer 1.11.0b1 Or Later**; the names of Composer's containers and the count of open findings after a repair need Composer 1.14. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.20 and rolls back to it.
+
 ## v1.21.0b4
 
 For servers on 1.21.0b1 to 1.21.0b3 and 1.20. No migration. Runs with Composer 1.11.0b1 or later. Coming from 1.20, read the first paragraph of 1.21.0b1 too. Faults found on a real phone.
@@ -678,7 +685,6 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 
 - **System Settings Save Works With An Invalid Hidden-Step Value**: the nineteen-step first-run wizard and single-step Options forms submit without browser-wide native validation, so an invalid control in a hidden step cannot block Save. The default sender uses text input with server validation for one email mailbox, accepting the standard display-name form (`Office <info@example.com>`) while rejecting multiple addresses and header newlines.
 
-
 ## v1.17.1
 
 - **Stable 1.17.1 (fixes only)**: Promote the published and accepted 1.17.1b3, which includes 1.17.1b1 and b2: public pages load their fonts again (E30); no card image update across a stack-layout change (stack gate, `STACK_SCHEMA_FLOORS`); a stale Composer-floor error is worded in the reader's language and clears once Composer meets the floor (E31); commands in Arabic messages keep their order (N1); dark themes mute every secondary label, and muted labels and met password rules meet WCAG AA on every theme (L1, L2); a pre-1.16.3 legacy degraded flag clears once the active release verifies (F9); a cache-outage 503 is no longer logged as a 500. Pairs with Composer 1.12.1; needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
@@ -1247,7 +1253,6 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **PDF Viewer Fullscreen Toggles**: the fullscreen button only entered fullscreen. It now exits too, swaps to `bi-fullscreen-exit` with the new `pdf_exit_fullscreen_label` (EN/AR) and `aria-pressed`, and tracks `fullscreenchange` so leaving with Esc resets it; `.dlux-pdf-viewer:fullscreen` lets the page area fill the screen.
 - **PDF Viewer In RTL And Without pdf.js**: the canvas is `direction: ltr` (pdf.js positions text itself). When pdf.js is unavailable, print and fullscreen are still wired (the early return skipped them) and page/zoom buttons are disabled. Covered by `tests-e2e/pdf_viewer.test.mjs` with a two-page fixture PDF.
 - **Pairs With Composer 1.7.0b5**: its deployment check no longer reports a published maintenance page as missing when run from the panel, and **Recreate** loads the deployment's secrets (1.7.0b2–b4 recreated a service on compose defaults, which left `web` unable to start). `service-recreate` now needs Composer 1.7.0b5 (`min_composer`), so the panel disables Recreate, with the reason, against 1.7.0b2–b4.
-
 
 ## v1.13.0b4
 
