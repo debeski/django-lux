@@ -17,7 +17,7 @@
 
     /**
      * Show a short notice without a page load, drawn and timed like the server's own
-     * (notifications/messages.html). `kind`: success (default), info, warning or error.
+     * (notifications/messages.html). `kind`: info (default), success, warning or error.
      * Returns the notice, or null when notices are switched off. A project's own
      * window.showToast stays.
      */
@@ -27,7 +27,7 @@
         if (!template || !words) return null;
         const fresh = document.importNode(template.content, true).firstElementChild;
         const notice = fresh.querySelector('.alert');
-        const [look, icon] = NOTICE_LOOKS[kind === 'danger' ? 'error' : kind] || NOTICE_LOOKS.success;
+        const [look, icon] = NOTICE_LOOKS[kind === 'danger' ? 'error' : kind] || NOTICE_LOOKS.info;
         notice.classList.add(look);
         notice.setAttribute('role', look === 'alert-danger' ? 'alert' : 'status');
         notice.querySelector('.dlux-alert__icon').className = `bi ${icon} dlux-alert__icon`;

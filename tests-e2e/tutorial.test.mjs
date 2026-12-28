@@ -107,3 +107,40 @@ test('starting the tour from the user hub closes the hub', async () => {
     assert.equal(await page.locator('#dlux-user-dropdown-trigger').evaluate((el) => el.classList.contains('active')), false);
   } finally { await ctx.close(); }
 });
+
+// The library places its note by the window alone: on a low target it stood under the tour's
+// bar, and an old rule kept every note that belongs below its target on top of it.
+test('each note stands above the bar and beside what it explains', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const wrong = [];
+  try {
+    for (const [width, height] of [[1280, 844], [390, 844]]) for (const path of ['/sys/options/', '/sys/users/']) {
+      await page.setViewportSize({ width, height });
+      await page.goto(BASE + path, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.querySelector('[data-dlux-start-tour]').click());
+      await page.waitForSelector('.driver-popover-title');
+      const total = Number((await page.textContent('#tut-progress')).trim().split(' ').at(-1));
+      for (let step = 1; step <= total; step += 1) {
+        await page.waitForFunction((n) => document.querySelector('#tut-progress')?.textContent.trim().startsWith(`${n} `), step);
+        await page.waitForTimeout(500);
+        const found = await page.evaluate(() => {
+          const note = document.querySelector('.driver-popover').getBoundingClientRect();
+          const bar = document.querySelector('#tutorial-controls').getBoundingClientRect();
+          const shown = document.querySelector('.driver-active-element').getBoundingClientRect();
+          const roomBeside = shown.height + 2 * note.height + bar.height < innerHeight;
+          return {
+            covered: note.bottom > bar.top + 1 || note.top < -1 || note.left < -1 || note.right > innerWidth + 1,
+            onTop: roomBeside && shown.width > 0 && Math.min(note.right, shown.right) - Math.max(note.left, shown.left) > 2
+              && Math.min(note.bottom, shown.bottom) - Math.max(note.top, shown.top) > 2,
+          };
+        });
+        if (found.covered || found.onTop) wrong.push({ width, path, title: await page.textContent('.driver-popover-title'), ...found });
+        if (step < total) await page.click('#tut-next');
+      }
+    }
+    await page.click('#tut-skip');
+    await page.waitForFunction(() => !document.querySelector('.driver-popover'));
+    assert.equal(await page.locator('#tutorial-controls').isVisible(), false);
+  } finally { await ctx.close(); }
+  assert.deepEqual(wrong, []);
+});

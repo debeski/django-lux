@@ -145,6 +145,21 @@ test('the arrows point to where the pages are, in both directions of writing', a
   assert.deepEqual([await pointsLeft('prev'), await pointsLeft('next')], [false, true]);
 });
 
+test('every button of the toolbar stays inside a phone', async () => {
+  await open();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const outside = await page.evaluate(() => {
+    document.querySelector('.column').style.cssText = 'width:auto;margin:20px';
+    // With Edit, Extracted text and History, as for somebody who may edit.
+    const group = document.querySelector('.dlux-pdf-toolbar-group:last-child');
+    for (let i = 0; i < 3; i += 1) group.prepend(group.querySelector('a').cloneNode(true));
+    const edge = document.querySelector('.dlux-pdf-viewer').getBoundingClientRect().right;
+    return [...document.querySelectorAll('.dlux-pdf-toolbar .btn')].filter((button) => button.getBoundingClientRect().right > edge).length
+      + Number(document.documentElement.scrollWidth > innerWidth);
+  });
+  assert.equal(outside, 0);
+});
+
 describe('zoom', () => {
   test('the page opens fitted to the column, drawn at the screen density', async () => {
     await open();

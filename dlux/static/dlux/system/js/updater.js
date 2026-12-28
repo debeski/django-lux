@@ -1027,7 +1027,7 @@
                 && (run?.status === 'completed' || (run?.status === 'rolled_back' && !undone(run)))) {
                 if (lastTerminalNotice !== run.token && window.showToast) {
                     lastTerminalNotice = run.token;
-                    window.showToast(root.dataset.labelCompleted || 'Completed');
+                    window.showToast(root.dataset.labelCompleted || 'Completed', 'success');
                 }
             }
         }

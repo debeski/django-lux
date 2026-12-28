@@ -58,6 +58,7 @@
         });
 
         paint(currentTheme());
+        window.addEventListener('dlux:theme-changed', (event) => paint(event.detail.theme));
     }
 
     function scan(root) {

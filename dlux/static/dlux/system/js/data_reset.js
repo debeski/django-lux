@@ -251,7 +251,7 @@
             outcome.then(function (data) {
                 if (data.status !== 'success') { throw new Error(data.message); }
                 showResult('success', data.message || '');
-                if (window.showToast && data.message) { window.showToast(data.message); }
+                if (window.showToast && data.message) { window.showToast(data.message, 'success'); }
                 window.setTimeout(function () { window.location.reload(); }, 1500);
             }).catch(function (err) {
                 showResult('danger', (err && err.message) || s('data_reset_failed', 'Data reset failed.'));

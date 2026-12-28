@@ -57,6 +57,9 @@ inline end and fell to the start when its row wrapped (`button_sides.mjs` does t
 either (`unseen_focus.mjs` lists the focus stops nobody can see). `phone_lists.test.mjs` checks
 empty tables, sort links and the Options tabs on a phone.
 
+`high_contrast.test.mjs` switches High Contrast on in all 12 themes and measures every text
+and icon of three pages, then that the open entry, the open tab and a switch stand out.
+
 `phone_fields.test.mjs` names every field under 16 px on a touch screen, which an iPhone zooms
 into (`small_fields.mjs` does the measuring).
 

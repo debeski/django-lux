@@ -2,7 +2,7 @@
 <div id="dlux-user-dropdown-card" class="dlux-user-dropdown-card no-print">
     <div class="dlux-dropdown-header">
         <div class="dlux-user-text">
-            <span class="dlux-display-name">{{ user.get_full_name|default:user.username }}</span>
+            <span class="dlux-display-name" dir="auto">{{ user.get_full_name|default:user.username }}</span>
             <span class="dlux-user-role">
                 {{ current_user_management_tier.title }}
             </span>

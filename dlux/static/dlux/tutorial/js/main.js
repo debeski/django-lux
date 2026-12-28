@@ -271,6 +271,31 @@
         }
         controls.style.display = 'flex';
 
+        // The library measures by the window alone and does not know the bar at its lower edge.
+        const keepAboveControls = (popover) => {
+            const note = popover?.wrapper;
+            if (!note) return;
+            note.style.transform = '';
+            const box = note.getBoundingClientRect();
+            let lift = box.bottom + 10 - (window.innerHeight - controls.offsetHeight);
+            if (lift <= 0) return;
+            // Lifted onto what it explains, it goes above that instead, where there is room.
+            const shown = document.querySelector('.driver-active-element')?.getBoundingClientRect();
+            if (shown && box.left < shown.right && box.right > shown.left && box.top - lift < shown.bottom
+                && shown.top - 20 - box.height >= 10) {
+                lift = box.bottom - (shown.top - 20);
+            }
+            note.style.transform = `translateY(${-Math.min(lift, Math.max(0, box.top - 10))}px)`;
+        };
+        const placeAgain = () => window.requestAnimationFrame(() => keepAboveControls(driverObj.getState('popover')));
+        window.addEventListener('resize', placeAgain);
+        const finish = () => {
+            window.removeEventListener('resize', placeAgain);
+            controls.style.display = 'none';
+            releaseRail();
+            driverObj.destroy();
+        };
+
         const driverObj = driverFactory({
             showProgress: false,
             showButtons: [],
@@ -279,33 +304,20 @@
                 currentIndex = driverObj.getActiveIndex() || 0;
                 updateControls();
             },
-            onDestroyStarted: () => {
-                controls.style.display = 'none';
-                releaseRail();
-                driverObj.destroy();
-            },
-            onCloseClick: () => {
-                controls.style.display = 'none';
-                releaseRail();
-                driverObj.destroy();
-            }
+            onPopoverRendered: keepAboveControls,
+            onDestroyStarted: finish,
+            onCloseClick: finish,
         });
 
         document.getElementById('tut-next').onclick = () => {
             if (currentIndex === steps.length - 1) {
-                controls.style.display = 'none';
-                releaseRail();
-                driverObj.destroy();
+                finish();
             } else {
                 driverObj.moveNext();
             }
         };
         document.getElementById('tut-prev').onclick = () => driverObj.movePrevious();
-        document.getElementById('tut-skip').onclick = () => {
-            controls.style.display = 'none';
-            releaseRail();
-            driverObj.destroy();
-        };
+        document.getElementById('tut-skip').onclick = finish;
 
         function updateControls() {
             const total = steps.length;

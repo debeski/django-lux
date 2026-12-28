@@ -1600,7 +1600,7 @@ script adds is not auto-hidden.
 ```
 
 A script shows such a notice with `window.showToast(text, kind)`; `kind` is
-`success` (the default), `info`, `warning` or `error`. The text is set as plain text,
+`info` (the default), `success`, `warning` or `error`. The text is set as plain text,
 already in the page's language. The notice takes its look, place, time and the
 largest number at once from the Notifications step, through the
 `<template data-dlux-flash-template>` that `messages.html` puts on the page, and
@@ -1609,7 +1609,7 @@ shows nothing and returns `null`, so a failure must also be told where it happen
 A project that defines `window.showToast` itself keeps its own.
 
 ```js
-if (window.showToast) window.showToast(button.dataset.savedMessage);
+if (window.showToast) window.showToast(button.dataset.savedMessage, 'success');
 ```
 
 Reserve `data-autohide="true"` for transient success/error notices. Alerts that

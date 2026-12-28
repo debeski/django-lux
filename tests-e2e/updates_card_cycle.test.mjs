@@ -309,7 +309,7 @@ describe('an update while the site restarts under the page', () => {
     assert.deepEqual(percents, [...percents].sort((a, b) => a - b));
     assert.equal(percents.at(-1), 100);
     const end = await look();
-    assert.deepEqual([end.dismiss, end.error, end.detail, end.toasts], ['Finish', '', '', [['Update completed', '']]]);
+    assert.deepEqual([end.dismiss, end.error, end.detail, end.toasts], ['Finish', '', '', [['Update completed', 'success']]]);
     assert.match(end.bar, /bg-success/);
     assert.deepEqual(errors, []);
     await closePage();

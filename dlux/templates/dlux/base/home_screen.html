@@ -1,4 +1,4 @@
 {% if manifest %}<link rel="manifest" href="{{ manifest }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="manifest"{% endif %}>
 {% endif %}{% if touch_icon %}<link rel="apple-touch-icon" href="{{ touch_icon }}"{% if DLUX_INPLACE %} data-dlux-inplace-label="touch-icon"{% endif %}>
-{% endif %}{% if colour %}<meta name="theme-color" content="{{ colour }}" data-dlux-bar-colour>
+{% endif %}{% if colour %}<meta name="theme-color" content="{{ colour }}"{% if linked %} data-dlux-bar-colour{% endif %}>
 {% endif %}

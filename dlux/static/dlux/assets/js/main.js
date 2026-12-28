@@ -102,7 +102,7 @@
             return post(true);
         }).then(function (result) {
             if (!result) return;
-            if (window.showToast && result.message) window.showToast(result.message);
+            if (window.showToast && result.message) window.showToast(result.message, 'success');
             // Same refresh the upload path uses, so the grid and counts agree.
             const nav = document.querySelector('[data-dlux-modal-nav] a[aria-current="page"], [data-dlux-modal-nav] a.active');
             if (nav) { nav.click(); } else { window.location.reload(); }

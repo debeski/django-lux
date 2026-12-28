@@ -19,7 +19,7 @@
     function sayWhenSaved(preferences, message) {
         if (typeof window.updatePreferences !== 'function') return;
         Promise.resolve(window.updatePreferences(preferences)).then((saved) => {
-            if (saved && window.showToast) window.showToast(message);
+            if (saved && window.showToast) window.showToast(message, 'success');
         });
     }
 
@@ -377,7 +377,7 @@
                                 throw new Error(data.message || 'Unable to apply command.');
                             }
                             if (window.showToast && data.message) {
-                                window.showToast(data.message);
+                                window.showToast(data.message, 'success');
                             }
                             return true;
                         });

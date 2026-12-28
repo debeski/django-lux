@@ -152,11 +152,13 @@ def dlux_phone_page_scroll():
 
 
 @register.inclusion_tag('dlux/base/home_screen.html', takes_context=True)
-def dlux_home_screen(context, own='', colour=''):
+def dlux_home_screen(context, own='', colour='', linked=True):
     """The links that let a phone put the site on its home screen (``dlux.home_screen``).
 
     ``own`` is what the project adds to the page's head: a manifest, an icon or a colour of
     its own there takes the place of ours. ``colour`` is the page's theme colour.
+    ``linked=False`` gives the colour alone, for pages that strangers see: a proxy may keep
+    ``/sys/``, where the manifest and the icons are, to the staff.
     """
     from ..home_screen import links
     from ..utils import get_system_config
@@ -164,11 +166,14 @@ def dlux_home_screen(context, own='', colour=''):
     config = context.get('APP_CONFIG') or get_system_config()
     language = context.get('CURRENT_LANG') or config.get('default_language') or 'en'
     found = links(config, language) or {}
+    if not linked:
+        found = {'colour': found.get('colour')}
     own = str(own)
     return {
         'manifest': '' if 'rel="manifest"' in own else found.get('manifest'),
         'touch_icon': '' if 'apple-touch-icon' in own else found.get('touch_icon'),
         'colour': '' if 'name="theme-color"' in own else colour or found.get('colour'),
+        'linked': linked,
         'DLUX_INPLACE': context.get('DLUX_INPLACE'),
     }
 

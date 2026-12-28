@@ -191,7 +191,7 @@
 
     &:where(.theme-dark, .theme-retro, .theme-neon, .theme-aether, .theme-prism) {
         :is(.bi-three-dots, .bi-three-dots-vertical),
-        .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+        .bi:not(.btn-primary .bi):not(.btn-check:checked + .btn .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
             color: var(--dlux-ink-icon, var(--dlux-ink-accent)) !important;
         }
     }
@@ -244,7 +244,7 @@
 
     &:where(.theme-retro, .theme-neon, .theme-aether, .theme-prism) {
         :is(.bi-three-dots, .bi-three-dots-vertical),
-        .bi:not(.btn-primary .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
+        .bi:not(.btn-primary .bi):not(.btn-check:checked + .btn .bi):not(.dlux-form-action .bi):not(.dlux-form-card-icon .bi):not(.btn-light .bi):not(.btn-secondary .bi):not(.btn-success .bi):not(.btn-info .bi):not(.btn-warning .bi):not(.btn-danger .bi):not(:where(.dlux-ribbon-segment .bi, .dlux-login-round .bi, .dlux-image-upload-label .bi)) {
             text-shadow: var(--dlux-icon-glow, none) !important;
         }
     }

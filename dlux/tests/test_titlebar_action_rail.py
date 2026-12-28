@@ -292,8 +292,12 @@ class TitlebarActionRailBehaviourTests(TestCase):
 
         self.assertIn('window.__dluxTitlebarRail', self.js)
         self.assertIn('const actionRail = window.__dluxTitlebarRail;', tutorial)
-        # Every exit path puts it back.
-        self.assertEqual(tutorial.count('releaseRail();'), 5)
+        # Every exit path puts it back: a tour without steps, and the four ways to end one.
+        self.assertEqual(tutorial.count('releaseRail();'), 2)
+        self.assertIn('releaseRail();', tutorial.split('const finish = () => {')[1].split('};')[0])
+        for ending in ('onDestroyStarted: finish,', 'onCloseClick: finish,', "getElementById('tut-skip').onclick = finish;",
+                       'if (currentIndex === steps.length - 1) {\n                finish();'):
+            self.assertIn(ending, tutorial)
 
 
 class TitlebarActionRailStyleTests(TestCase):

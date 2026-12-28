@@ -45,7 +45,7 @@ has no navigation, no menu button and no script.
     <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/footer.css' %}">
     <link rel="stylesheet" href="{% dlux_static 'dlux/public/css/public_base.css' %}">
     {% dlux_capture dlux_public_css %}{% block extra_css %}{% endblock %}{% enddlux_capture %}{{ dlux_public_css }}
-    {% block home_screen %}{% dlux_home_screen own=dlux_public_css colour=dlux_public.theme.color %}{% endblock %}
+    {% block home_screen %}{% dlux_home_screen own=dlux_public_css colour=dlux_public.theme.color linked=False %}{% endblock %}
 </head>
 <body class="dlux-public">
     <a class="visually-hidden-focusable dlux-public-skip" href="#mainContent">{{ DLUX_STRINGS.public_skip_to_content|default:"Skip to content" }}</a>

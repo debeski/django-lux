@@ -300,6 +300,13 @@
     box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.3) !important;
 }
 
+/* Outweighs the outline above, which would draw the chosen one like the others. */
+:root.theme-dark .btn-check:checked + .btn-outline-primary {
+    border-color: var(--primal) !important;
+    background: var(--primal) !important;
+    color: var(--on-primal, #fff) !important;
+}
+
 /* --- Forms and fields --- */
 :root.theme-dark .dlux-form :is(.form-control, .form-select),
 :root.theme-dark :is(.dlux-form, .dlux-document-form) textarea,

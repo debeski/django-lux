@@ -20,6 +20,7 @@ const shells={
 };
 const controls='<span class="badge bg-primary" data-probe>1</span><span class="badge text-bg-primary" data-probe>2</span>'
  +'<input type="checkbox" class="btn-check" id="c1" checked><label class="btn btn-outline-primary" for="c1" data-probe>On</label>'
+ +'<input type="checkbox" class="btn-check" id="c2" checked><label class="btn btn-outline-primary" for="c2" data-fill><i class="bi bi-table" data-probe>i</i></label>'
  +'<ul class="nav nav-pills"><li class="nav-item"><a class="nav-link active" data-probe href="#">All</a></li></ul>'
  +'<ul class="nav nav-pills dlux-translation-tabs"><li class="nav-item"><a class="nav-link active" data-probe href="#">AR</a></li></ul>'
  +'<div class="dlux-setup-step-nav__item is-active"><span class="dlux-setup-step-nav__bullet" data-probe>1</span></div>'
@@ -70,4 +71,20 @@ test('Text on accent-filled controls, form footer actions and form cards meets W
   }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
  assert.deepEqual(failures,[],JSON.stringify(failures,null,1));
+});
+
+test('the chosen one of two buttons does not look like the other in any theme',async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
+ const base='http://127.0.0.1:'+server.address().port,same=[];
+ try{
+  const page=await browser.newPage();
+  for(const theme of themes){
+   await page.setContent(`<html class="theme-${theme}"><head>${[...shells.staff.css,...sheetsOf(theme)].map(p=>`<link rel="stylesheet" href="${base}/${p}">`).join('')}</head><body><input type="radio" class="btn-check" name="r" id="r1" checked><label class="btn btn-outline-primary" for="r1">Table</label><input type="radio" class="btn-check" name="r" id="r2"><label class="btn btn-outline-primary" for="r2">Cards</label></body></html>`);
+   await page.waitForLoadState('networkidle');
+   await page.addStyleTag({content:'*{transition:none!important}'});
+   const [a,b]=await page.locator('label').evaluateAll(all=>all.map(n=>{const s=getComputedStyle(n);return s.backgroundColor+s.backgroundImage;}));
+   if(a===b)same.push(theme);
+  }
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+ assert.deepEqual(same,[]);
 });

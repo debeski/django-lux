@@ -53,7 +53,7 @@ test('its look, its number, its text as text, and its place above a window', asy
       return [notice.className.match(/alert-(\w+)/)[1], notice.getAttribute('role'), notice.querySelector('b') === null,
         notice.querySelector('.dlux-alert__message').textContent];
     }));
-    assert.deepEqual(looks.map(([look, role]) => [look, role]), [['success', 'status'], ['info', 'status'], ['warning', 'status'], ['danger', 'alert'], ['success', 'status']]);
+    assert.deepEqual(looks.map(([look, role]) => [look, role]), [['success', 'status'], ['info', 'status'], ['warning', 'status'], ['danger', 'alert'], ['info', 'status']]);
     assert.ok(looks.every(([, , plain, text]) => plain && text === '<b>Text</b>'));
     assert.equal(await page.locator(NOTICE).count(), 3, 'the oldest make room');
     assert.equal(await page.evaluate(() => window.showToast('  ')), null);

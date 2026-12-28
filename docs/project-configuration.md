@@ -126,6 +126,12 @@ in every theme, and samples of what pages show only with data:
 status colours, badges, outline buttons, session rows, home page tiles, page numbers.
 It measures every kind of button under the pointer and after a click too.
 
+High Contrast (Options, Accessibility) prints black on white, and white on black in a theme
+that sets `color-scheme: dark` on `:root.theme-<slug>`. A dark custom theme sets it, or its
+dark surfaces get black text there. Buttons and badges keep the theme's colours, and the
+open or chosen entry (`.active`) is turned round. The `high_contrast` browser test measures
+texts and icons in every shipped theme.
+
 A page links only the active theme's stylesheet, and `components.css` before it for the
 seven themes that use it. The server resolves the reader's theme (their preference, the
 scope or system default, or the forced public-page theme), and `base.html` emits that one
