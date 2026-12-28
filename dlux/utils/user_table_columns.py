@@ -6,6 +6,7 @@ from django.core import signing
 from django.urls import reverse
 from django.utils.html import strip_tags
 
+from .hidden_column_order import fold_column
 from .table_columns import _discovering, configurable_table_columns
 
 PREFERENCE_KEY = 'table_columns'
@@ -74,6 +75,6 @@ def apply_user_table_columns(table, config):
     names = [c['name'] for c in columns]
     overlay = personal_overlay(preferences, key, names)
     for name in overlay['hidden']:
-        table.columns.hide(name)
+        fold_column(table, name)
     ordered = iter(overlay['order'])
     table.sequence = [next(ordered) if name in names else name for name in table.sequence]

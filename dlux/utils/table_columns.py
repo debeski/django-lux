@@ -2,7 +2,8 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-import logging
+
+from .hidden_column_order import fold_column, sort_by_setting
 
 
 _discovering = ContextVar('dlux_table_column_discovery', default=False)
@@ -58,7 +59,7 @@ def apply_table_column_overlay(table, config):
     if names and len(hidden) == len(names):
         hidden.discard(names[0])
     for name in hidden:
-        table.columns.hide(name)
+        fold_column(table, name)
     ordered = [name for name in overlay.get('order', ()) if name in names]
     if ordered:
         # An order saved before such a column could be moved leaves it where it is.
@@ -71,10 +72,4 @@ def apply_table_column_overlay(table, config):
     sorting = [alias for alias in overlay.get('sorting', ())
                if alias.removeprefix('-') in visible and table.columns[alias.removeprefix('-')].orderable]
     if sorting:
-        from django.core.exceptions import FieldError
-        previous = table.order_by
-        try:
-            table.order_by = tuple(sorting)
-        except (FieldError, TypeError, ValueError):
-            table.order_by = previous
-            logging.getLogger('dlux').warning('Table %s ignored unsupported default sorting %r.', key, sorting, exc_info=True)
+        sort_by_setting(table, sorting)

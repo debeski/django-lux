@@ -196,6 +196,7 @@ TEST_LABELS = [
     'dlux.tests.test_table_translation',
     'dlux.tests.test_tables',
     'dlux.tests.test_task_runner',
+    'dlux.tests.test_hidden_column_order',
     'dlux.tests.test_table_columns',
     'dlux.tests.test_user_table_columns',
     'dlux.tests.test_template_comment_finder',

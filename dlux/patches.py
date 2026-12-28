@@ -980,7 +980,12 @@ def _patch_requestconfig_configure():
     except ImportError:
         return
 
-    _original_configure = tables.RequestConfig.configure
+    from .utils.hidden_column_order import sort_by_address, visibility_changed
+
+    _django_tables2_configure = tables.RequestConfig.configure
+
+    def _original_configure(self, table):
+        return sort_by_address(self, table, _django_tables2_configure)
 
     def _patched_configure(self, table):
         table_cls = type(table)
@@ -1031,6 +1036,15 @@ def _patch_requestconfig_configure():
             table.request = original_request
 
     tables.RequestConfig.configure = _patched_configure
+
+    def _telling(change):
+        def changed(self, name):
+            change(self, name)
+            visibility_changed(self._table, name)
+        return changed
+
+    columns = tables.columns.BoundColumns
+    columns.hide, columns.show = _telling(columns.hide), _telling(columns.show)
 
 
 # ──────────────────────────────────────────────────────────

@@ -162,6 +162,15 @@ protected and excluded names are ignored. An unsupported computed sort logs a
 warning and keeps the table's code ordering. A request's explicit sort takes
 precedence through the normal django-tables2 request configuration.
 
+A column that the code hides, with `visible=False` or `table.columns.hide()`, sorts
+nothing: `?sort=` and the default sorting skip it, also when it is hidden after the
+table was built, for example in `before_render()`. `table.columns.show()` brings it back.
+Use one of these two calls, because a change of `visible` on the finished table is not
+noticed. A shown column may still name a hidden one in `order_by=`, and the code may
+sort by any column. Columns that the administrator or the person put away can still be
+sorted by; to keep the values of a field from some readers, use
+[`dlux_field_permissions`](developer-guide.md#fields-that-need-a-permission).
+
 ## Using the builder
 
 Open **Options → Tables**. Each discovered model uses the ribbon builder's card
