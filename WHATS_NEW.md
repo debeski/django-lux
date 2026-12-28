@@ -19,7 +19,7 @@ to see every single version. These words say what a version is:
 
 | Line | Released | What it is about |
 |---|---|---|
-| [1.21](#121-in-testing-not-released-yet) | In testing, not released yet | Better use on phones, and moving between pages without the whole page loading again. |
+| [1.21](#121-december-2026) | December 2026 | Better use on phones, and moving between pages without the whole page loading again. |
 | [1.20](#120-december-2026) | December 2026 | Linking phone and desktop apps, faster and lighter pages, and tighter control over who sees what. |
 | [1.19](#119-december-2026) | December 2026 | Safer stored secrets and sign-ins, connected Google and Apple accounts, and downloads that no longer hold up the site. |
 | [1.18](#118-december-2026) | December 2026 | Sign-in with Google, Apple or an emailed code, tidier System Settings and readable themes. |
@@ -42,7 +42,7 @@ to see every single version. These words say what a version is:
 | [1.1](#11-june-2026) | June 2026 | Adds notifications, stronger sign-in protection, a clearer activity log and a first-time setup for new users. |
 | [1.0](#10-june-2026) | June 2026 | The first release under the DjangoLux name, carrying over everything from django-microsys. |
 
-## 1.21: in testing, not released yet
+## 1.21: December 2026
 
 Better use on phones, and moving between pages without the whole page loading again.
 
@@ -52,6 +52,15 @@ Better use on phones, and moving between pages without the whole page loading ag
 - **Better phone screens:** On phones the whole page scrolls, so browser bars move out of the way, and screen notches no longer cover anything.
 - **Clearer operations and updates:** Problems are listed first, repairs say what is still open, and update steps appear in your language.
 - **Lighter public pages:** A project can make its public pages load less while the header, menu and footer look the same.
+- **Sidebar order by finger:** On a phone you can put the sidebar in your own order by dragging, and it works with the keyboard too.
+
+<details><summary>The one version of 1.21 (1 with security fixes)</summary>
+
+| Version | What it is | In short |
+|---|---|---|
+| 1.21.0<br>28 December 2026 | New, improvements, bug fixes, **security fixes** | Pages and lists change without loading again, phones show more and can keep the site on the home screen, and long Excel exports are quick again. Sign-in codes and hidden fields are better protected. **To do:** Projects with their own bar fixed to the top of a page need a small change for phones. |
+
+</details>
 
 ## 1.20: December 2026
 
