@@ -1329,6 +1329,13 @@ time. Legacy rows without metadata also rerender when the stored text exactly ma
 a known Dlux/app/project translation value; interpolated and free-form messages remain
 stored text.
 
+The small line under a notification names what it is about: the record's kind, or
+the category when there is no record, and the action. `category` and `action` are
+codes that rules match, so give your own a name with the strings
+`notification_category_<category>` and `action_<action>`. A code without a name is
+left out; a category or action written as plain words is shown as it is. The list
+endpoint returns the line as `origin`.
+
 Data model:
 
 - `DluxNotification(ScopedModel)`: durable event content, level, category,

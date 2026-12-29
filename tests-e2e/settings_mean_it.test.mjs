@@ -79,7 +79,7 @@ test('a full notice lists the old and the new value of every field', async () =>
   try {
     const item = (id, changes) => ({
       id, title: '', message: 'Updated Contract: 14 (title, state)', level: 'info', category: 'crud', action: 'update', source_model: 'Contract',
-      metadata: {}, read: true, changes,
+      metadata: {}, read: true, changes, origin: id === 1 ? 'Contract · Update' : '',
     });
     const changes = [
       { label: 'Title', old: 'North <b>school</b>', new: 'مدرسة الشمال' }, { label: 'State', old: '—', new: 'Signed' },
@@ -98,7 +98,11 @@ test('a full notice lists the old and the new value of every field', async () =>
       await page.locator('[data-dlux-notifications-toggle]:visible').first().click();
       const box = page.locator('[data-dlux-notifications-detail-changes]');
       const open = (id) => page.locator(`[data-dlux-notification-item][data-id="${id}"]`).click();
+      const line = (id) => page.locator(`[data-dlux-notification-item][data-id="${id}"] .dlux-notifications__item-meta`);
+      assert.equal(await line(1).innerText(), 'Contract · Update');
+      assert.equal(await line(2).count(), 0, 'a code is not printed when it has no name');
       await open(1);
+      assert.equal(await page.locator('[data-dlux-notifications-detail-origin]').innerText(), 'Contract · Update');
       assert.deepEqual(await box.locator('dt').allInnerTexts(), changes.map((c) => c.label));
       assert.deepEqual(await box.locator('del').allTextContents(), changes.map((c) => c.old));
       assert.deepEqual(await box.locator('ins').allTextContents(), changes.map((c) => c.new));

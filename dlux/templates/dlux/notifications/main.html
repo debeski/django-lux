@@ -64,7 +64,7 @@
                 data-level="{{ item.level }}"
                 data-source="{{ item.source }}"
                 data-action="{{ item.action }}"
-                data-origin="{{ item.source_model|default:item.source_label }}"
+                data-origin="{{ item.origin }}"
                 data-target-url="{{ item.target_url }}"
                 data-locked="{{ item.metadata.locked|yesno:'true,false' }}"
                 data-progress="{{ item.metadata.progress|default:0 }}"
@@ -75,9 +75,7 @@
                 <span class="dlux-notifications__dot dlux-notifications__dot--{{ item.level }}"></span>
                 <span class="dlux-notifications__item-body">
                     <span class="dlux-notifications__item-title">{{ item.title|default:item.message }}</span>
-                    <span class="dlux-notifications__item-meta">
-                        {{ item.source_model|default:item.category }}{% if item.action %} · {{ item.action }}{% endif %}
-                    </span>
+                    {% if item.origin %}<span class="dlux-notifications__item-meta">{{ item.origin }}</span>{% endif %}
                     {% if item.metadata.backup_progress %}
                         <progress class="dlux-notifications__progress" max="100" value="{{ item.metadata.progress|default:0 }}"></progress>
                         <small class="dlux-notifications__progress-label">{{ item.metadata.progress|default:0 }}%</small>

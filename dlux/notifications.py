@@ -30,6 +30,8 @@ from .system.normalizers import normalize_notification_config
 FLASH_SESSION_KEY = '_dlux_notification_flash_queue'
 # How much of one old or new value a "Full" notice lists.
 CHANGE_TEXT_LIMIT = 200
+#: A name for programs, such as `backup_progress` or `EXPORT`, not a word to print.
+CODE = re.compile(r'[a-z0-9_.:-]*|[A-Z0-9_.:-]*')
 
 VALID_LEVELS = {'info', 'success', 'warning', 'error'}
 BOOTSTRAP_LEVELS = {
@@ -1085,6 +1087,31 @@ def _change_text(field, value, strings):
     return text if len(text) <= CHANGE_TEXT_LIMIT else text[:CHANGE_TEXT_LIMIT - 1] + '…'
 
 
+def _origin_text(notification, request=None):
+    """The line under a notification: what it is about, in the reader's language.
+
+    ``category`` and ``action`` are codes that rules match. The strings
+    ``notification_category_<category>`` and ``action_<action>`` name them;
+    a code without a name is left out, plain words are shown as they are.
+    """
+    from .translations import get_current_language_code, get_strings
+    from .utils.activity_log import translate_activity_log_model_name
+
+    strings = get_strings(get_current_language_code(request))
+    try:
+        subject = str(apps.get_model(notification.source_model_key)._meta.verbose_name)
+    except (LookupError, ValueError):
+        subject = notification.source_model
+    subject = translate_activity_log_model_name(subject, strings=strings)
+
+    def named(prefix, value):
+        value = str(value or '')
+        return strings.get(f'{prefix}_{value.lower()}') or ('' if CODE.fullmatch(value) else value)
+
+    parts = (subject or named('notification_category', notification.category), named('action', notification.action))
+    return ' · '.join(str(part) for part in parts if part)
+
+
 def serialize_notification_state(state, request=None):
     notification = state.notification
     metadata = notification.metadata or {}
@@ -1112,6 +1139,7 @@ def serialize_notification_state(state, request=None):
         'source_model_key': notification.source_model_key,
         'source_object_id': notification.source_object_id,
         'source_label': notification.source_label,
+        'origin': _origin_text(notification, request),
         'target_url': notification.target_url,
         'badge_enabled': notification.badge_enabled,
         'metadata': metadata,
