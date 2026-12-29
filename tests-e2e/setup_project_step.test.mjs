@@ -87,11 +87,13 @@ describe('setup wizard project settings step', { concurrency: 1 }, () => {
       // Past the browser's own max check, so the server is the one refusing.
       await page.evaluate((name) => document.querySelector(`input[name="${name}"]`).removeAttribute('max'), LIMIT);
       await page.fill(`input[name="${LIMIT}"]`, '99');
+      // The page is idle before the click, so the answer itself is waited for, then its scripts.
       await Promise.all([
-        page.waitForLoadState('networkidle'),
+        page.waitForEvent('load'),
         page.evaluate(() => document.querySelector('.dlux-btn-submit').click()),
       ]);
-      await page.waitForSelector('.dlux-system-setup-form', { timeout: 10000 });
+      await page.waitForLoadState('networkidle');
+      await page.waitForFunction((name) => document.querySelector(`.wizard-step:not(.d-none) input[name="${name}"]`), LIMIT, { timeout: 10000 }).catch(() => {});
       assert.match(page.url(), /\/sys\/setup\/$/, 'the wizard stays open');
       assert.equal(await visibleStep(page), last, 'reopened on the step with the error');
       assert.equal(await page.isVisible('.wizard-step:not(.d-none) .invalid-feedback'), true);
