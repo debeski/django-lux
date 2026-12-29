@@ -58,7 +58,7 @@ Better use on phones, and moving between pages without the whole page loading ag
 
 | Version | What it is | In short |
 |---|---|---|
-| 1.21.1<br>29 December 2026 | Improvements, bug fixes, **security fixes** | Turning email off now really stops all mail, old log entries are cleared after the days you set, High Contrast works in the dark themes, and notifications use plain words. Sorting a list no longer tells about a hidden column. **To do:** Check the number of days in the Logging settings before you update: older entries are deleted for good. 0 keeps everything. |
+| 1.21.1<br>29 December 2026 | Improvements, bug fixes, **security fixes** | Turning email off really stops all mail, old log entries go after the days you set, High Contrast works in dark themes, and notifications use plain words. Sorting no longer tells about hidden columns. **To do:** Before you update, check the days in the Logging settings: older entries are deleted for good. 0 keeps everything. |
 | 1.21.0<br>28 December 2026 | New, improvements, bug fixes, **security fixes** | Pages and lists change without loading again, phones show more and can keep the site on the home screen, and long Excel exports are quick again. Sign-in codes and hidden fields are better protected. **To do:** Projects with their own bar fixed to the top of a page need a small change for phones. |
 
 </details>
