@@ -1000,13 +1000,11 @@ html[data-dlux-preview] *::after {
     }
 }
 
-/* An iPhone zooms into a field whose text is smaller than this. */
-@supports (-webkit-touch-callout: none) {
-    @media screen and (max-width: 767.98px) {
-        input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
-        select,
-        textarea {
-            font-size: max(16px, 1rem) !important;
-        }
+/* The text of a field does not follow the scale: see .glass-input above. */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="submit"], [type="button"]),
+    select,
+    textarea {
+        font-size: max(1rem, 16px) !important;
     }
 }

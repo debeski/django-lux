@@ -79,8 +79,10 @@ test('a table keeps the corners chosen in Table edges on narrow screens', async 
   }));
   const wide = await corners();
   assert.equal(new Set(wide).size, 3);
-  for (const width of [991, 390]) {
+  // A phone draws them in its own scale (base/css/main.css).
+  const inScale = (values, scale) => values.map((value) => value.split(' ').map((side) => `${Math.round(parseFloat(side) * scale * 100) / 100}px`).join(' '));
+  for (const [width, scale] of [[991, 1], [390, 0.9]]) {
     await page.setViewportSize({ width, height: 800 });
-    assert.deepEqual(await corners(), wide, `${width}px`);
+    assert.deepEqual(await corners(), inScale(wide, scale), `${width}px`);
   }
 });
