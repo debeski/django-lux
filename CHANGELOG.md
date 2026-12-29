@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Delete From A List Page**: a row's `data.delete_url` counted only inside a window; on a page the delete went to `/<app>/<id>/delete/`, or nowhere. DjangoLux now asks and posts to it there too, tells the reason of a refusal and shows the page again, so a project needs no delete window of its own.
+- **A Record That Refuses Its Delete**: a `ValidationError` from a model's `delete()` was an error page at `/sys/modals/delete/`. Its message is shown now, and a protected record gets the known one.
+
 ## v1.21.1
 
 - **Stable 1.21.1**: Promote the published and accepted 1.21.1b1: fixes, and settings that do what they say. Email switched off sends nothing, and administrators are told when a feature had something to send; the days set in the Logging step are applied by themselves; "Full" notifications list every changed field; renamed and removed buttons of a project reach its list pages; High Contrast can be read in the dark themes; messages from scripts appear; the line under a notification is words, not codes.

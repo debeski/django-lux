@@ -189,6 +189,29 @@ stays reachable, because `manage_sections` is offered in the sidebar and ribbon
 builders as a configurable system item that an admin may have placed there
 deliberately. Who may open it is a permission question, not a chrome one.
 
+### Deleting from a row
+
+A row's Delete dispatches `dlux:record:delete`. DjangoLux asks once, in the page's language and with
+`data.name`, and then posts to `data.delete_url`, on a page as in a window. No window or script of your
+own is needed:
+
+```python
+def get_dlux_row_actions(self, record, base_actions):
+    return [{"label": "delete", "icon": "bi bi-trash", "type": "event", "event": "dlux:record:delete",
+             "data": {"id": record.pk, "name": str(record), "delete_url": reverse("letter_delete", args=[record.pk])}}]
+```
+
+The address may answer with JSON or, like any form view, with a redirect:
+
+- `{"success": true}` or a redirect: the page is shown again, in place where it can be, with the notice the
+  view left.
+- `{"success": false, "error": "...", "related": {"Files": ["a.pdf"]}}`: the reason is told, and nothing changes.
+
+`/sys/modals/delete/<app>/<model>/<pk>/` is DjangoLux's own such address: it needs the delete permission of
+the model, refuses a record that others refer to, and passes on the message of a `ValidationError` that the
+model's `delete()` raises. A project with other rules names its own view. Without a `delete_url` the
+delete goes to `/<app>/<id>/delete/`, the address of a scaffolded app.
+
 ### Unsaved-changes guard
 
 A modal form that sets `form.dlux_unsaved_guard = True` renders with
