@@ -886,6 +886,23 @@ class GeneralViewsTests(TestCase):
         self.assertFalse(Scope.objects.filter(pk=scope.pk).exists())
         self.assertEqual(safe_log.call_count, 1)
 
+    def test_a_record_that_refuses_its_delete_says_why(self):
+        from django.core.exceptions import ValidationError
+        from django.db.models import ProtectedError
+
+        scope = Scope.objects.create(name='Kept')
+        address = reverse('modal_delete', args=['dlux', 'Scope', scope.pk])
+        for refusal, message in (
+            (ValidationError('An issued letter stays.'), 'An issued letter stays.'),
+            (ValidationError(['One.', 'Two.']), 'One. Two.'),
+            (ProtectedError('in use', {scope}), get_strings()['delete_error_related']),
+        ):
+            with self.subTest(refusal=message), patch.object(Scope, 'delete', side_effect=refusal):
+                response = self.client.post(address, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'success': False, 'error': message})
+        self.assertTrue(Scope.objects.filter(pk=scope.pk).exists())
+
     def test_disabled_sidebar_hides_titlebar_toggle(self):
         settings_obj = SystemSettings.load()
         settings_obj.sidebar_config = {

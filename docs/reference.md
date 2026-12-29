@@ -1000,7 +1000,7 @@ Column layouts are described in [Table Columns](table-columns.md).
 | --- | --- |
 | `dlux:record:view` | View a record from a context-enabled element |
 | `dlux:record:edit` | Open or route into an edit flow |
-| `dlux:record:delete` | Trigger a delete flow |
+| `dlux:record:delete` | Asks once, naming `data.name`, then deletes at `data.delete_url`; without one at `/<app>/<id>/delete/`. See [Deleting from a row](ui-integration.md#deleting-from-a-row) |
 
 Common action keys (types and behaviour: [Row actions](ui-integration.md#row-actions)):
 

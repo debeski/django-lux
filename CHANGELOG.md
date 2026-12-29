@@ -15,6 +15,8 @@ This file owns the release history for `django-lux`.
 - **The Notice Of A Save**: when a save showed the whole page again without a load, its notice was lost. It appears now.
 - **Text Recognition Panel**: `[data-dlux-ocr]` follows its running job on a page reached in place too.
 - **Scripts Behind A Comment**: `dlux.W501` and `dlux.W504` skipped the rest of a script file after its first line that began with `//`, so a script that stays silent on a page reached in place went unnoticed. `manage.py check` may name such scripts now.
+- **Delete From A List Page**: a row's `data.delete_url` counted only inside a window; on a page the delete went to `/<app>/<id>/delete/`, or nowhere. DjangoLux now asks and posts to it there too, tells the reason of a refusal and shows the page again, so a project needs no delete window of its own.
+- **A Record That Refuses Its Delete**: a `ValidationError` from a model's `delete()` was an error page at `/sys/modals/delete/`. Its message is shown now, and a protected record gets the known one.
 
 ## v1.21.1
 

@@ -9,7 +9,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import ProtectedError
+from django.db import transaction
+from django.db.models import ProtectedError, RestrictedError
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render, redirect, get_object_or_404
@@ -1641,6 +1642,13 @@ class DynamicModalDeleteView(LoginRequiredMixin, View):
         instance._dlux_notify_source = 'generic_crud'
         instance._dlux_notify_surface = 'dynamic_modal_delete'
         instance._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
-        instance.delete()
-        
+        try:
+            with transaction.atomic():
+                instance.delete()
+        except ValidationError as refusal:
+            # The model says no, and why.
+            return JsonResponse({'success': False, 'error': ' '.join(refusal.messages)})
+        except (ProtectedError, RestrictedError):
+            return JsonResponse({'success': False, 'error': get_strings().get('delete_error_related')})
+
         return JsonResponse({'success': True, 'message': f"Deleted {name}"})
