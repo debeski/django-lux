@@ -967,8 +967,9 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
         backdrop-filter: none;
     }
 
+    /* Not `hidden`: a script or the focus could still scroll that, and take the text along. */
     .dlux-table-scroll:has(.dlux-table-empty-row) {
-        overflow: hidden;
+        overflow: clip;
     }
 
     .dlux-table-empty-state {

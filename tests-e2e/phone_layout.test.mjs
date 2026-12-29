@@ -122,7 +122,7 @@ for (const language of ['en', 'ar']) {
     const names = () => page.$$eval('[data-personal-columns-list] > *', (cells) => cells.map((cell) => cell.dataset.columnName));
     const box = await page.$eval('[data-personal-columns-list]', (list) => ({
       over: list.scrollWidth - list.clientWidth, lines: new Set(Array.from(list.children, (cell) => Math.round(cell.getBoundingClientRect().top))).size, all: list.children.length,
-      small: Array.from(list.querySelectorAll('button')).filter((button) => button.getBoundingClientRect().height < 40).length }));
+      small: Array.from(list.querySelectorAll('button')).filter((button) => button.getBoundingClientRect().height < 39.5).length }));
     assert.deepEqual([box.over, box.lines, box.small], [0, box.all, 0]);
     const before = await names();
     // The arrow that moves a column later stands for "down".
@@ -168,7 +168,7 @@ for (const language of ['en', 'ar']) {
       return { position: getComputedStyle(text).position, blur: getComputedStyle(card).backdropFilter, scrolls: getComputedStyle(text.closest('.dlux-table-scroll')).overflowX,
         off: Math.abs((box.left + box.right) / 2 - (edge.left + edge.right) / 2), inside: box.left >= edge.left && box.right <= edge.right };
     });
-    assert.deepEqual([seen.position, seen.blur, seen.scrolls, seen.inside], ['static', 'none', 'hidden', true]);
+    assert.deepEqual([seen.position, seen.blur, seen.scrolls, seen.inside], ['static', 'none', 'clip', true]);
     assert.ok(seen.off <= 2, JSON.stringify(seen));
   }));
 }

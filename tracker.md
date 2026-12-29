@@ -48,6 +48,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-29 1.21.2b2: the Python suite 5,546 OK on SQLite (10 skipped); the browser suite 867 of 870, the other three after a fix; a real phone.
 - 2026-12-29 1.21.2b1: the Python suite 5,546 OK on SQLite (10 skipped); the browser suite 855 of 862, the other seven after a fix or a new expectation; Safari on a simulated iPhone; a real project on the test site.
 - 2026-12-29 1.21.1: the same code as 1.21.1b1; `release_check` bare and against v1.21.0, docs tests, package build.
 - 2026-12-29 1.21.1b1: the Python suite 5,534 OK on SQLite (10 skipped) and on PostgreSQL 17 (3 skipped), the whole browser suite 830/830, `release_check` bare and against v1.21.0.
