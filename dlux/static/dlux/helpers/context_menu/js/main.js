@@ -10,7 +10,11 @@
     window.DluxContextMenu = window.DluxContextMenu || {};
 
     // Internal State
-    const LONG_PRESS_DURATION = 500; // ms
+    const LONG_PRESS_DURATION = 400; // ms
+    // A finger never rests on one point: only a move past this many pixels is a scroll.
+    const PRESS_SLACK = 12;
+    let pressAt = null;
+    let openedByPress = false;
     let pressTimer = null;
     let currentTarget = null;
     let menuElement = null;
@@ -35,9 +39,9 @@
         
         // Mobile Long Press Delegation
         document.addEventListener('touchstart', handleGlobalTouchStart, { passive: false });
-        document.addEventListener('touchend', handleGlobalTouchEnd);
+        document.addEventListener('touchend', handleGlobalTouchEnd, { passive: false });
         document.addEventListener('touchcancel', handleGlobalTouchEnd);
-        document.addEventListener('touchmove', handleGlobalTouchEnd);
+        document.addEventListener('touchmove', handleGlobalTouchMove, { passive: true });
 
         // Close menu on interaction
         document.addEventListener('click', hideMenu);
@@ -116,18 +120,31 @@
         const target = e.target.closest('[data-dlux-context]');
         if (!target) return;
 
+        handleGlobalTouchEnd();
+        openedByPress = false;
+        if (e.touches.length > 1) return;
         currentTarget = target;
+        pressAt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         // Visual feedback
         target.classList.add('context-pressing');
 
         pressTimer = setTimeout(() => {
             if (navigator.vibrate) navigator.vibrate(50);
-            const touch = e.touches[0];
-            openMenu(target, touch.clientX, touch.clientY);
+            pressTimer = null;
+            openedByPress = true;
+            openMenu(target, pressAt.x, pressAt.y);
         }, LONG_PRESS_DURATION);
     }
 
+    function handleGlobalTouchMove(e) {
+        const touch = e.touches[0];
+        if (pressTimer && Math.hypot(touch.clientX - pressAt.x, touch.clientY - pressAt.y) > PRESS_SLACK) handleGlobalTouchEnd();
+    }
+
     function handleGlobalTouchEnd(e) {
+        // The click that may follow would close the menu again.
+        if (e && e.type === 'touchend' && openedByPress && e.cancelable) e.preventDefault();
+        if (e) openedByPress = false;
         if (pressTimer) {
             clearTimeout(pressTimer);
             pressTimer = null;

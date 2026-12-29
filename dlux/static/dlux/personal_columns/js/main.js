@@ -1,28 +1,18 @@
 (function () {
     'use strict';
-    function init(form) {
-        if (form.dataset.personalColumnsReady) return;
-        form.dataset.personalColumnsReady = 'true';
+    function start(form) {
         const list = form.querySelector('[data-personal-columns-list]');
         const field = form.querySelector('[data-personal-columns-value]');
         const defaults = JSON.parse(form.dataset.defaultOrder);
         const columns = new Map();
         const visibility = {show:form.dataset.show, hide:form.dataset.hide, keepOne:form.dataset.keepOne};
-        let dragging = null;
         const reset = document.querySelector('[data-personal-columns-reset]');
         const rows = () => Array.from(list.children);
         const shownCount = () => [...columns.values()].filter(column => column.visible).length;
-        function move(cell, offset) {
-            const sibling = offset < 0 ? cell.previousElementSibling : cell.nextElementSibling;
-            if (!sibling) return;
-            list.insertBefore(offset < 0 ? cell : sibling, offset < 0 ? sibling : cell);
-            commit();
-            cell.querySelector('[data-column-handle]').focus({preventScroll:true});
-        }
         for (const placeholder of rows()) {
             const name = placeholder.dataset.columnName;
             const column = {label:placeholder.dataset.columnLabel, visible:placeholder.dataset.columnVisible === 'true'};
-            const {cell, handle, arrows, eye} = window.DluxColumnStrip.header({
+            const {cell, arrows, eye} = window.DluxColumnStrip.header({
                 name, label:column.label, enabled:column.visible, previous:form.dataset.previous, next:form.dataset.next,
                 visibility,
             });
@@ -31,34 +21,11 @@
             column.eye = eye;
             columns.set(name, column);
             cell.dataset.columnName = name;
-            cell.draggable = true;
-            handle.dataset.columnHandle = '';
             eye.addEventListener('click', () => {
                 if (column.visible && shownCount() === 1) return;
                 column.visible = !column.visible;
                 commit();
             });
-            handle.addEventListener('keydown', event => {
-                if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-                event.preventDefault();
-                move(cell, (event.key === 'ArrowRight' ? 1 : -1) * (getComputedStyle(list).direction === 'rtl' ? -1 : 1));
-            });
-            arrows.forEach((arrow, index) => arrow.addEventListener('click', () => move(cell, index ? 1 : -1)));
-            cell.addEventListener('dragstart', event => {
-                dragging = cell;
-                cell.classList.add('is-dragging');
-                event.dataTransfer.setData('text/plain', name);
-            });
-            cell.addEventListener('dragover', event => { if (dragging && dragging !== cell) event.preventDefault(); });
-            cell.addEventListener('drop', event => {
-                if (!dragging || dragging === cell) return;
-                event.preventDefault();
-                const rect = cell.getBoundingClientRect();
-                const after = (event.clientX > rect.left + rect.width / 2) !== (getComputedStyle(list).direction === 'rtl');
-                list.insertBefore(dragging, after ? cell.nextSibling : cell);
-                commit();
-            });
-            cell.addEventListener('dragend', () => { cell.classList.remove('is-dragging'); dragging = null; });
             placeholder.replaceWith(cell);
         }
         function paint() {
@@ -83,6 +50,7 @@
             commit();
         });
         paint();
+        return window.DluxColumnStrip.sort(list, {onChange:commit});
     }
     function place(button) {
         if (button.dataset.placed) return;
@@ -106,7 +74,6 @@
         table.querySelector(':scope > [data-dlux-table-tools]')?.remove();
     }
     function boot(scope) {
-        (scope || document).querySelectorAll('[data-personal-columns]').forEach(init);
         (scope || document).querySelectorAll('[data-personal-columns-launch]').forEach(place);
     }
     document.addEventListener('dlux:modal-content-loaded', event => boot(event.target));
@@ -114,4 +81,5 @@
     window.DluxDom?.onAdded('[data-personal-columns-launch]', place);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot(document));
     else boot(document);
+    window.DluxDom.component('[data-personal-columns]', start);
 }());

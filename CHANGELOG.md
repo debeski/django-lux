@@ -6,6 +6,11 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **Arrange Columns On A Phone**: the window showed the columns side by side in a strip up to four times as wide as the screen. They stand one under the other now, with arrows up and down, and a finger that rests on a name can drag it (`DluxSortable`). A column without a heading has a name there.
+- **Long Press On A Row**: the smallest movement of the finger called it off. Up to 12 pixels are allowed now, it opens after 0.4 instead of 0.5 seconds, the row shows that it waits, and lifting the finger no longer closes the menu. A long press on a row selects no text on a touch screen.
+
 ## v1.21.2b1
 
 For servers on 1.21.1 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes and changes to what is there. Page switching starts by itself on sites where a script on every page kept it off until now: if something on a page stops answering, choose Off in System Settings > Components.

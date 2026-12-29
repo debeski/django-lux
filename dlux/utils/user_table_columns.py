@@ -42,6 +42,12 @@ def personal_overlay(preferences, key, names):
     return {'order': order, 'hidden': sorted(hidden)}
 
 
+def _unnamed_column_label(name):
+    """What to call a column that has no text over it, so it can be told apart and read out."""
+    from ..translations import get_strings
+    return str(get_strings().get(f'table_columns_{name}') or name.replace('_', ' ').title())
+
+
 def apply_user_table_columns(table, config):
     request = getattr(table, 'request', None)
     if request is None:
@@ -56,7 +62,7 @@ def apply_user_table_columns(table, config):
         return
     config = config if isinstance(config, dict) else {}
     columns = available_columns(model._meta.label_lower, [
-        {'name': c.name, 'label': strip_tags(str(c.header))}
+        {'name': c.name, 'label': strip_tags(str(c.header)).strip() or _unnamed_column_label(c.name)}
         for c in configurable_table_columns(table)
     ], config)
     if not columns:
