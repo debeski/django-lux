@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.2b1
+
+For servers on 1.21.1 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes and changes to what is there. Page switching starts by itself on sites where a script on every page kept it off until now: if something on a page stops answering, choose Off in System Settings > Components.
 
 - **Pages Switch By Themselves**: in-place navigation was off for a whole site as soon as the project had a script on every page, and nothing said so: the sidebar and the titlebar flashed on some clicks. DjangoLux's own pages now switch on every site, and a project's page does when its scripts surely keep working. DjangoLux judges the drawn page (`dlux/inplace_scripts.py`) and remembers it. No setting and no mark is needed; `inplace_page` still vouches for a page.
 - **Switch Pages Without A Reload**: Automatic, On or Off in System Settings > Components (`inplace_navigation`). On takes every page whose scripts the browser accepts. `DLUX_INPLACE_NAVIGATION = False` still turns it off under Automatic; `True` changes nothing any more. No migration.

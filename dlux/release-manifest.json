@@ -1,19 +1,17 @@
 {
   "schema_version": 2,
-  "version": "1.21.1",
+  "version": "1.21.2b1",
   "display": {
-    "summary": "Fixes, and settings that do what they say: with email switched off the site sends no mail, old log entries are deleted after the days you set, and High Contrast can be read in the dark themes.",
+    "summary": "Pages change without flashing the menu and the bars, on every site. On a phone everything is smaller and the tools fit on one line.",
     "highlights": [
-      "Email off means off. The Email step names what stops, and administrators are told when something wanted to send mail.",
-      "Check the days in the Logging step before you update: if a number is set, older entries are now deleted every day, starting with the first. 0 keeps everything.",
-      "High Contrast: white text on black in the dark themes, and the open tab stands out in every theme.",
-      "Notifications say what they are about in words, and \"Full\" ones list every change with its old and new value.",
-      "Ribbon settings: a new name or icon for one of the project's own buttons now shows on list pages.",
-      "Messages that never appeared now do, such as \"saved\" or an export that failed.",
-      "Phones: the PDF toolbar fits the screen. The notes of the tour no longer cover what they explain.",
-      "A security fix for sorting lists."
+      "Moving between pages keeps the sidebar and the titlebar still, on every site. System Settings > Components can switch it: Automatic, On or Off.",
+      "Phones: smaller text and spacing on every page, and a lower bar that shows the name of the page.",
+      "Phones: search, filters and the main button of a list stand on one line. The other buttons are behind three dots, with their names.",
+      "Phones: two lines under a table, the pages with the total, then Rows and Density side by side.",
+      "The question about unsaved changes has short answers on a phone: Back, Discard, Save.",
+      "Deleting from a list asks once and names the record. If it cannot be deleted, the reason is shown."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.2b1"
   },
   "requires": {
     "updater_schema": ">=1",
