@@ -959,6 +959,23 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     }
 }
 
+/* An empty table has nothing to scroll to. Its text pinned inside a scrolling box, under the blur and
+   the cut corners of the card, is a layer that phones forget to draw again: here it just stands there. */
+@media (max-width: 991.98px) {
+    .dlux-table-shell:has(.dlux-table-empty-row) {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .dlux-table-scroll:has(.dlux-table-empty-row) {
+        overflow: hidden;
+    }
+
+    .dlux-table-empty-state {
+        position: static;
+    }
+}
+
 /* The narrowest phones: both lines still fit, the groups keep their names for a screen reader. */
 @media screen and (max-width: 374.98px) {
     .dlux-table-footer .dlux-table-page-size__label,

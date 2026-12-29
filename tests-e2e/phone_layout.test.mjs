@@ -157,3 +157,18 @@ test('a long press opens the menu of a row though the finger is not still, and i
   await lift();
   assert.equal(await menu.count(), 0);
 }));
+
+for (const language of ['en', 'ar']) {
+  test(`the text of an empty table stands in the middle without a layer of its own (${language})`, () => on(390, language, '/sys/logs/?keyword=no-such-entry', async (page) => {
+    const seen = await page.evaluate(() => {
+      const text = document.querySelector('.dlux-table-empty-state');
+      const box = text.getBoundingClientRect();
+      const card = text.closest('.dlux-table-shell');
+      const edge = card.getBoundingClientRect();
+      return { position: getComputedStyle(text).position, blur: getComputedStyle(card).backdropFilter, scrolls: getComputedStyle(text.closest('.dlux-table-scroll')).overflowX,
+        off: Math.abs((box.left + box.right) / 2 - (edge.left + edge.right) / 2), inside: box.left >= edge.left && box.right <= edge.right };
+    });
+    assert.deepEqual([seen.position, seen.blur, seen.scrolls, seen.inside], ['static', 'none', 'hidden', true]);
+    assert.ok(seen.off <= 2, JSON.stringify(seen));
+  }));
+}
