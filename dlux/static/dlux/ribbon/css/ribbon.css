@@ -230,8 +230,8 @@
     padding-block-start: .625rem;
 }
 
-/* The compact row carries the actions too. What does not fit goes to the next
-   line, the actions at its inline end. */
+/* The compact row carries the actions too. What does not fit beside a tablet's
+   sidebar goes to the next line, the actions at its inline end. */
 @media (max-width: 991.98px) {
     .dlux-ribbon-layout-compact .dlux-ribbon-filter .dlux-filter > .row:first-of-type {
         flex-wrap: wrap;
@@ -239,57 +239,6 @@
 
     .dlux-ribbon-layout-compact .dlux-ribbon-actions-inline {
         margin-inline-start: auto;
-    }
-}
-
-@media (max-width: 575.98px) {
-    .dlux-ribbon-skin-accent {
-        padding: .875rem;
-    }
-
-    .dlux-ribbon-skin-panel {
-        padding: 1rem;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: stretch;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group:first-child {
-        grid-column: 1;
-        grid-row: 1;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-2"] {
-        grid-column: 2;
-        grid-row: 1;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group:nth-child(2) {
-        grid-column: 1;
-        grid-row: 2;
-        width: 100%;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"] {
-        grid-column: 2;
-        grid-row: 2;
-    }
-
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"]:nth-child(3),
-    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-ribbon-actions-inline {
-        grid-column: 1 / -1;
-    }
-}
-
-/* Below this the title and the actions stop sharing a line. 399.98px was too
-   late: every common phone is 390-430px wide, so the actions kept a column of
-   whatever was left after a 14rem title floor and were crushed inside it. */
-@media (max-width: 575.98px) {
-    .dlux-ribbon-header-row {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -502,6 +451,208 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
     color: inherit;
     font-size: .75rem;
+}
+
+/* --- Phones ------------------------------------------------------------------
+   One limit for every phone rule of the ribbon. Text and spaces get smaller; what
+   a finger can press does not: buttons and tabs keep their height, and it is their
+   own box, so their `::before` and `::after` stay free for a project's marks.
+   Fields keep the text size of `form_fields.css`, or an iPhone zooms in.
+   Paper is about as wide as this, so printing keeps the full heading. */
+@media screen and (max-width: 767.98px) {
+    .dlux-ribbon-header {
+        margin-block-end: .75rem;
+    }
+
+    .dlux-ribbon-skin-accent,
+    .dlux-ribbon-skin-panel {
+        padding: .625rem .75rem;
+    }
+
+    .dlux-ribbon-skin-flat {
+        padding: 0 0 .5rem;
+    }
+
+    /* The actions stand beside the title when both fit, else on the next line. */
+    .dlux-ribbon-header-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .dlux-ribbon-heading {
+        flex: 1 1 auto;
+    }
+
+    .dlux-ribbon-heading:has(p) {
+        min-width: min(100%, 8rem);
+    }
+
+    .dlux-ribbon-icon {
+        display: none;
+    }
+
+    .dlux-ribbon-copy {
+        flex: 1 1 auto;
+    }
+
+    .dlux-ribbon-heading h1,
+    .dlux-ribbon-skin-panel .dlux-ribbon-heading h1,
+    .dlux-ribbon-skin-flat .dlux-ribbon-heading h1 {
+        font-size: 1.125rem;
+    }
+
+    /* One line. It takes the width the title and the actions leave it and never
+       pushes the actions to the next line itself. A subtitle whose language runs the
+       other way from the page is cut at its own end and stays under the title. */
+    .dlux-ribbon-heading p {
+        width: 0;
+        min-width: 100%;
+        margin-block-start: 0;
+        overflow: hidden;
+        font-size: .8125rem;
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
+        text-overflow: ellipsis;
+        unicode-bidi: plaintext;
+        white-space: nowrap;
+    }
+
+    .dlux-ribbon-actions {
+        gap: .5rem .375rem;
+        margin-inline-start: auto;
+    }
+
+    .dlux-ribbon-actions-below {
+        margin-inline-start: 0;
+    }
+
+    .dlux-ribbon-header > .dlux-ribbon-actions:not(:first-child) {
+        margin-block-start: .5rem;
+    }
+
+    /* A script may still put a button there. */
+    .dlux-ribbon-actions-empty:not(:has(*)) {
+        display: none;
+    }
+
+    .dlux-ribbon-actions > .btn,
+    .dlux-ribbon-actions > :where(:not(.dropdown-menu, .btn-group-vertical)) > .btn {
+        min-width: 2.75rem;
+        padding: .575rem .65rem;
+        font-size: .8125rem;
+    }
+
+    .dlux-ribbon-header-row + .dlux-ribbon-tabs,
+    .dlux-ribbon-header-row + .dlux-ribbon-strips {
+        margin-block-start: .5rem;
+        padding-block-start: .5rem;
+    }
+
+    .dlux-ribbon-strips {
+        gap: .4rem;
+    }
+
+    .dlux-ribbon-chain {
+        gap: .25rem .4rem;
+    }
+
+    .dlux-ribbon-tabs {
+        gap: .125rem .25rem;
+    }
+
+    .dlux-ribbon-tabs .nav-link {
+        justify-content: center;
+        min-width: 2.75rem;
+        min-height: 2.05rem;
+        padding: .25rem .65rem;
+        font-size: .8125rem;
+    }
+
+    .dlux-ribbon-tabs--child .nav-link {
+        min-height: 1.7rem;
+        padding: .2rem .55rem;
+        font-size: .78rem;
+    }
+
+    .dlux-ribbon-tab-count {
+        font-size: .6875rem;
+    }
+
+    .dlux-ribbon-rail {
+        margin-inline-start: .25rem;
+        padding-inline-start: .65rem;
+    }
+
+    .dlux-ribbon-rail-label {
+        margin-block-end: .125rem;
+    }
+
+    .dlux-ribbon-axis {
+        gap: .25rem .5rem;
+    }
+
+    .dlux-ribbon-filter {
+        margin-block-start: .5rem;
+        padding-block-start: .25rem;
+    }
+
+    .dlux-ribbon-tabs + .dlux-ribbon-filter,
+    .dlux-ribbon-strips + .dlux-ribbon-filter {
+        margin-block-start: .25rem;
+    }
+
+    /* The rows of the form end where the heading and the tabs end. */
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type {
+        flex-wrap: wrap;
+        row-gap: .25rem;
+        width: calc(100% + 1rem);
+        max-width: none;
+        margin-inline: -.5rem;
+    }
+
+    /* On one line where they fit, else they flow to the next. The search field takes
+       what is left of its line, the other filters what a line without it leaves. */
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group {
+        flex: 99 1 auto;
+    }
+
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group.flex-fill {
+        flex: 9999 1 clamp(8rem, 50%, 10rem) !important;
+    }
+
+    .dlux-ribbon-filter .dlux-filter > .row:first-of-type > [class*="col-md-3"] {
+        flex-grow: 1;
+    }
+
+    .dlux-ribbon-filter .dlux-filter > .collapse,
+    .dlux-ribbon-filter .dlux-filter > .m-0:not(.row) {
+        padding-block-start: .5rem;
+        padding-inline: 0;
+    }
+
+    .dlux-ribbon-filter .dlux-filter > .collapse > .row,
+    .dlux-ribbon-filter .dlux-filter > .m-0:not(.row) > .row {
+        row-gap: .25rem;
+    }
+
+    .dlux-ribbon-filter .dlux-filter [id^="div_id_"] {
+        margin-block-end: 0 !important;
+    }
+
+    .dlux-ribbon-filter .dlux-filter .form-control,
+    .dlux-ribbon-filter .dlux-filter .form-select {
+        min-height: var(--dlux-form-input-h, 2.75rem);
+    }
+
+    .dlux-ribbon-filter .dlux-filter .btn.dlux-filter-chip {
+        min-height: 2.75rem;
+    }
+
+    .dlux-ribbon-filter .dlux-filter .btn.dlux-ribbon-toggle {
+        padding-inline: .875rem;
+        font-size: .875rem;
+    }
 }
 
 .dlux-ribbon-builder {
@@ -760,4 +911,277 @@
     background: var(--bs-secondary-bg);
     color: var(--bs-secondary-color);
     font-size: .7rem;
+}
+
+/* --- Phones: the tools on one line ---------------------------------------------
+   Search with its icon inside, Filters, the three dots and the main button, whatever the
+   layout. The blocks they stand in on a wide screen step aside (display: contents), so
+   the line is one flex row of the ribbon. The other filters open below it. */
+.dlux-ribbon-filters,
+.dlux-ribbon-more {
+    display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+    .dlux-ribbon-header {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem;
+    }
+
+    .dlux-ribbon-skin-accent,
+    .dlux-ribbon-skin-panel {
+        padding: .45rem .5rem;
+    }
+
+    .dlux-ribbon-header > .dlux-ribbon-header-row,
+    .dlux-ribbon-header .dlux-ribbon-filter,
+    .dlux-ribbon-header .dlux-ribbon-filter > .dlux-filter,
+    .dlux-ribbon-header .dlux-ribbon-filter > .dlux-filter > .row:first-of-type,
+    .dlux-ribbon-header .dlux-ribbon-actions,
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-filter-controls {
+        display: contents;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-heading {
+        order: 0;
+        flex: 1 0 100%;
+        min-width: 0;
+        padding-inline: .25rem;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-heading--in-the-bar,
+    .dlux-ribbon-header .dlux-ribbon-heading:not(:has(h1, p)) {
+        display: none;
+    }
+
+    .dlux-ribbon-header > .dlux-ribbon-strips {
+        order: 1;
+        flex: 0 0 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0;
+    }
+
+    /* One line of tabs that a finger moves. */
+    .dlux-ribbon-header .dlux-ribbon-tabs {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        margin-block: -7px;
+        padding-block: 7px;
+        overflow: auto hidden;
+        scrollbar-width: none;
+    }
+
+    /* Each strip has a line of its own here. */
+    .dlux-ribbon-header .dlux-ribbon-chain-mark {
+        display: none;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-tabs .nav-link {
+        min-width: 44px;
+        white-space: nowrap;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-search {
+        order: 2;
+        flex: 1 1 6rem !important;
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-ribbon-search .form-control {
+        min-height: 2.75rem;
+        padding-inline: .9rem 2.9rem;
+    }
+
+    /* Room to read what is searched for; on the narrowest phones the main button goes below. */
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-search {
+        flex-basis: 10rem !important;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .dlux-ribbon-search .form-control {
+        padding-inline-end: 5.4rem;
+    }
+
+    /* The buttons of the search stand in its field. */
+    .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > [class*="col-md-2"] {
+        order: 2;
+        z-index: 1;
+        display: flex;
+        flex: 0 0 auto !important;
+        width: auto;
+        margin: 0;
+        margin-inline-start: -3.1rem;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .row:first-of-type > [class*="col-md-2"] {
+        margin-inline-start: -5.6rem;
+    }
+
+    .dlux-ribbon-header:not(:has(.dlux-ribbon-search)) .dlux-ribbon-filter .row:first-of-type > [class*="col-md-2"] {
+        margin-inline-start: 0;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-search ~ [class*="col-md-2"] .btn.dlux-filter-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.6rem;
+        min-width: 0;
+        min-height: 2.75rem;
+        padding: 0 !important;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--dlux-ink-muted);
+    }
+
+    /* The other filters: behind Filters. */
+    .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search) {
+        order: 7;
+        flex: 1 1 8rem;
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > [class*="col-md-3"] {
+        display: none;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
+        order: 8;
+        flex: 1 0 100%;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header:not(.is-filtering) .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search),
+    .dlux-ribbon-header:not(.is-filtering) .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
+        display: none;
+    }
+
+    .dlux-ribbon-header.is-filtering .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
+        display: block;
+        height: auto !important;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > .dlux-ribbon-filters,
+    .dlux-ribbon-header:has(.dlux-ribbon-actions > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more)) .dlux-ribbon-more {
+        position: relative;
+        order: 3;
+        display: inline-flex;
+        flex: 0 0 2.75rem;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        min-width: 0;
+        height: 2.75rem;
+        margin: 0;
+        padding: 0;
+        border-radius: 50rem;
+        font-size: 1rem;
+    }
+
+    .dlux-ribbon-header:has(.dlux-ribbon-actions > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more)) .dlux-ribbon-actions > .dlux-ribbon-more {
+        order: 4;
+    }
+
+    .dlux-ribbon-filters[aria-expanded="true"],
+    .dlux-ribbon-more[aria-expanded="true"] {
+        background: var(--dlux-hover-bg);
+    }
+
+    .dlux-ribbon-filters__count {
+        position: absolute;
+        inset-block-start: -.25rem;
+        inset-inline-end: -.1rem;
+        min-width: 1.15rem;
+        border-radius: 50rem;
+        background: var(--primal);
+        color: var(--on-primal);
+        font-size: .72rem;
+        line-height: 1.15rem;
+        text-align: center;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-actions > * {
+        order: 6;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-actions > .dlux-ribbon-main {
+        order: 5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+        max-width: 11rem;
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dlux-ribbon-header:not(:has(.dlux-ribbon-search)) .dlux-ribbon-main {
+        flex: 1 1 auto;
+        max-width: none;
+    }
+
+    /* The columns button alone, which a script adds, has no three dots beside it. */
+    .dlux-ribbon-header .dlux-ribbon-actions:has(> .dlux-ribbon-more) > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more) {
+        display: none;
+    }
+
+    /* Drawn smaller than a finger needs: the place that answers stays 44px. Not on the main
+       button, whose ::before and ::after are free for a project's marks. */
+    .dlux-ribbon-filters::after,
+    .dlux-ribbon-more::after {
+        position: absolute;
+        inset: calc((100% - 44px) / 2 - 1px) -2px;
+        content: "";
+    }
+
+    .dlux-ribbon-menu {
+        position: absolute;
+        inset-block-start: calc(100% + .25rem);
+        inset-inline-end: .5rem;
+        z-index: 1040;
+        min-width: 13rem;
+        max-width: calc(100% - 1rem);
+        padding: .35rem;
+        border: 1px solid var(--dlux-line);
+        border-radius: 1rem;
+        background: var(--dlux-panel-bg);
+        box-shadow: var(--dlux-float-shadow);
+    }
+
+    .dlux-ribbon-menu button {
+        display: flex;
+        align-items: center;
+        gap: .7rem;
+        width: 100%;
+        min-height: 2.9rem;
+        padding: .3rem .7rem;
+        border: 0;
+        border-radius: .7rem;
+        background: none;
+        color: var(--title);
+        text-align: start;
+    }
+
+    .dlux-ribbon-menu button:is(:hover, :focus-visible) {
+        background: var(--dlux-hover-bg);
+    }
+}
+
+@media not (screen and (max-width: 767.98px)) {
+    .dlux-ribbon-menu {
+        display: none;
+    }
 }

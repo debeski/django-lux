@@ -6,6 +6,8 @@
 {# A project include or override on such a page that needs those leaves the block empty.                 #}
 {% dlux_capture dlux_light_page %}{% if not request.user.is_authenticated %}{% block light_page %}{% endblock %}{% endif %}{% enddlux_capture %}
 <html lang="{{ CURRENT_LANG|default:'en' }}" dir="{{ CURRENT_DIR|default:'ltr' }}" data-dlux="DjangoLux {{ DLUX_VERSION }} · github.com/debeski/django-lux"{% dlux_phone_page_scroll as DLUX_PAGE_SCROLL %}{% if DLUX_PAGE_SCROLL %} data-dlux-page-scroll{% endif %}>
+{# Judges the finished page: whether it may be reached and left without a page load. #}
+{% dlux_inplace_page %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -14,7 +16,7 @@
     {% if dlux_is_public_index and APP_CONFIG.homepage_config.public.title %}
     <title>{{ APP_CONFIG.homepage_config.public.title }}</title>
     {% else %}
-    <title>{{ APP_CONFIG.identity.display_name|default:"DjangoLux" }} &nbsp;|&nbsp; {% block title %}{% endblock %}</title>
+    {% dlux_capture dlux_page_title %}{% block title %}{% endblock %}{% enddlux_capture %}<title>{{ APP_CONFIG.identity.display_name|default:"DjangoLux" }} &nbsp;|&nbsp; {{ dlux_page_title }}</title>
     {% endif %}
     
     {{ user_preferences|json_script:"user-prefs-data" }}
@@ -26,7 +28,6 @@
     {{ font_families|json_script:"dlux-font-families" }}
     {% if DLUX_SCANLINK_ENABLED %}{{ scanlink_sites|json_script:"dlux-scanlink-sites" }}{% endif %}
     {% dlux_asset_bundles as DLUX_ASSET_BUNDLES %}{{ DLUX_ASSET_BUNDLES|json_script:"dlux-asset-bundles" }}
-    {% dlux_inplace as DLUX_INPLACE %}{% if DLUX_INPLACE %}{{ DLUX_INPLACE|json_script:"dlux-inplace-page" }}{% endif %}
     {% if DLUX_PAGE_STYLES_URL %}<link rel="stylesheet" href="{{ DLUX_PAGE_STYLES_URL }}" id="dlux-page-styles">{% endif %}
     {% if DLUX_STRINGS_URL %}<script src="{{ DLUX_STRINGS_URL }}" nonce="{{ request.csp_nonce }}"></script>{% endif %}
     <script src="{% dlux_static 'dlux/base/js/base_head.js' %}" nonce="{{ request.csp_nonce }}" data-clipboard-user="{% if request.user.is_authenticated %}{{ request.user.pk }}{% endif %}" data-main-font="{{ active_font_family }}" data-fallback-font="{{ default_font_family }}"></script>
@@ -37,7 +38,7 @@
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap.rtl.min.css' %}" id="bootstrap-css">
     {% endif %}
     <script src="{% dlux_static 'dlux/base/js/lazy.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-    {% if DLUX_INPLACE %}<script src="{% dlux_static 'dlux/base/js/inplace.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+    {% dlux_inplace_mark %}
     <link rel="stylesheet" href="{% static 'bootstrap/bootstrap-icons.css' %}">
     {# One file for the run in production, the same content in the same order. #}
     {% dlux_join_styles %}
@@ -213,7 +214,7 @@
     {# as the server sent it.                                                      #}
     {% if not dlux_light_page %}<script src="{% dlux_static 'dlux/tables/js/refresh.js' %}" nonce="{{ request.csp_nonce }}" data-dlux-table-refresh></script>{% endif %}
 
-    {% include_if_exists 'dlux/includes/custom_scripts.html' %}
+    {% dlux_capture dlux_project_scripts %}{% include_if_exists 'dlux/includes/custom_scripts.html' %}{% enddlux_capture %}{{ dlux_project_scripts }}
 
     {# Bootstrap and the form-field JS block, before the scripts block, so a  #}
     {# project script there can use them as it loads. Every other framework   #}
@@ -250,4 +251,5 @@
             data-modal-title="{{ DLUX_STRINGS.initial_user_setup_title|default:'Welcome — quick setup' }}"></button>
     {% endif %}
 </body>
+{% enddlux_inplace_page %}
 </html>

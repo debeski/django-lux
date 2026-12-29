@@ -748,6 +748,8 @@ Common keys in `get_system_config()`:
   desktop-app-style list). Exposed at `APP_CONFIG.appearance.options_style` and
   emitted as `data-options-style` on `#dluxOptionsGrid`; `options.css`/`options.js`
   render the three modes from the same card DOM .
+- `inplace_navigation` — Whether DjangoLux's pages switch without a page load (`layout_config`):
+  `auto` (default), `on` or `off`. See [In-place navigation](developer-guide.md#in-place-navigation).
 - `row_actions_style` — How table row actions are triggered (`layout_config`):
   `context` (default) keeps the right-click / long-press
   context menu; `column` adds a dedicated last three-dot column (`dlux_row_actions`)
@@ -998,7 +1000,7 @@ Column layouts are described in [Table Columns](table-columns.md).
 | --- | --- |
 | `dlux:record:view` | View a record from a context-enabled element |
 | `dlux:record:edit` | Open or route into an edit flow |
-| `dlux:record:delete` | Trigger a delete flow |
+| `dlux:record:delete` | Asks once, naming `data.name`, then deletes at `data.delete_url`; without one at `/<app>/<id>/delete/`. See [Deleting from a row](ui-integration.md#deleting-from-a-row) |
 
 Common action keys (types and behaviour: [Row actions](ui-integration.md#row-actions)):
 

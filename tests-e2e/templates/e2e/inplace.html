@@ -15,5 +15,6 @@
 {% endblock %}
 {% block scripts %}
 {% if slug == 'b' %}<script src="{% static 'e2e/js/inplace_b.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+{% if slug == 'plain' %}<script src="{% static 'e2e/js/late.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
 {% if slug == 'broken' %}<script src="/static/e2e/js/no_such_file.js" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
 {% endblock %}

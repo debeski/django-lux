@@ -31,6 +31,7 @@
     const LABEL = 'data-dlux-inplace-label';
     const PAGE_DATA = 'dlux-inplace-page';
     const PLACES = 'dlux-inplace-places';
+    const LOADS = 'dlux-inplace-loads';
     const TOKEN = 'input[name="csrfmiddlewaretoken"]';
     const USER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 
@@ -47,7 +48,7 @@
     let entryCount = 0;
     let entry = (window.history.state && window.history.state.dluxInplace) || newEntry();
     // Where each history entry was left. Kept for the tab, as a reload ends this page.
-    const scrolled = new Map(storedPlaces());
+    const scrolled = new Map(stored(PLACES));
     let placesKept = false;
     let placeNow = 0;
 
@@ -61,9 +62,9 @@
         if (script.src) window.DluxAssets.script(script.src);
     });
 
-    function storedPlaces() {
+    function stored(name) {
         try {
-            return JSON.parse(window.sessionStorage.getItem(PLACES)) || [];
+            return JSON.parse(window.sessionStorage.getItem(name)) || [];
         } catch (_error) {
             return [];
         }
@@ -76,6 +77,25 @@
         } catch (_error) {
             // Without storage a reload starts at the top.
         }
+    }
+
+    /** A link that leads to a file, or to a page with other bars, needs a load each time. After
+     *  two such answers it is followed as usual, so the server does not draw each one twice. */
+    function countLoad(url, needed) {
+        const loads = new Map(stored(LOADS));
+        const kind = kindOf(url);
+        if (!needed && !loads.has(kind)) return;
+        if (needed) loads.set(kind, (loads.get(kind) || 0) + 1);
+        else loads.delete(kind);
+        try {
+            window.sessionStorage.setItem(LOADS, JSON.stringify(Array.from(loads).slice(-100)));
+        } catch (_error) {
+            // Without storage it is asked for again.
+        }
+    }
+
+    function kindOf(url) {
+        return `${url.pathname}?${Array.from(new Set(url.searchParams.keys())).sort().join('&')}`;
     }
 
     function newEntry() {
@@ -199,12 +219,20 @@
     }
 
     /** The menu saves its open folders and its width as they are changed, and shows
-     *  them already. The number of rows only matters to the server. Any other difference
-     *  in the settings needs a load. */
+     *  them already. The number of rows only matters to the server. What a project's own
+     *  controls saved is in USER_PREFS at once. Any other difference in the settings needs a load. */
     function settingsIn(data) {
         if (data.id !== 'user-prefs-data') return data.textContent;
-        const { open_accordions: _open, sidebar_collapsed: _collapsed, table_page_size: _rows, ...rest } = window.dluxParseJson(data.textContent, {});
-        return JSON.stringify(rest);
+        const { open_accordions: _open, sidebar_collapsed: _collapsed, table_page_size: _rows, app, ...rest } = window.dluxParseJson(data.textContent, {});
+        const own = data.ownerDocument === document && window.USER_PREFS ? window.USER_PREFS.app : app;
+        return JSON.stringify([rest, inOrder(own || {})]);
+    }
+
+    /** The database gives the keys back in an order of its own. */
+    function inOrder(value) {
+        if (Array.isArray(value)) return value.map(inOrder);
+        if (!value || typeof value !== 'object') return value;
+        return Object.keys(value).sort().map((key) => [key, inOrder(value[key])]);
     }
 
     function inPart(element) {
@@ -441,7 +469,10 @@
             cache: fresh ? 'no-store' : 'default',
             signal,
         });
-        if (!usable(response)) throw new Error('The answer is not a page.');
+        if (!usable(response)) {
+            if (response.ok) countLoad(url, true);
+            throw new Error('The answer is not a page.');
+        }
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     }
 
@@ -494,7 +525,9 @@
             next = await fetchPage(url, controller.signal, whole);
             if (visit !== controller) return;
             const nextFrame = frameOf(next);
-            if (!readable(next) || (whole && nextFrame !== frame)) throw new Error('The page needs a full load.');
+            const fits = readable(next);
+            countLoad(url, !fits);
+            if (!fits || (whole && nextFrame !== frame)) throw new Error('The page needs a full load.');
             styles = prepareStyles(next);
             await Promise.all([styles.loaded, loadScripts(next)]);
             if (visit !== controller) {
@@ -602,7 +635,8 @@
         } catch (_error) {
             return false;
         }
-        return addresses.paths.includes(url.pathname) || addresses.patterns.some((pattern) => pattern.test(path));
+        return (addresses.paths.includes(url.pathname) || addresses.patterns.some((pattern) => pattern.test(path)))
+            && (new Map(stored(LOADS)).get(kindOf(url)) || 0) < 2;
     }
 
     /** Send a filter form (method="get") in place. False when it has to be sent as usual. */

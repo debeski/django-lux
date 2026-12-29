@@ -782,10 +782,44 @@
         }
     });
 
+    /** Posts to the row's own delete address. It answers with JSON (`success`, or `error` and
+     *  `related`), or with a redirect as any form view does. */
+    async function deleteAt(data) {
+        const url = new URL(data.delete_url, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        let error = window.dluxString('request_failed', 'The server could not be reached. Try again.');
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrfToken() || '', Accept: 'application/json' },
+                credentials: 'same-origin',
+                redirect: 'manual', // The page that follows shows the notice of the delete.
+            });
+            const answer = await response.json().catch(() => null);
+            if (response.type === 'opaqueredirect' || (response.ok && (!answer || answer.success !== false) && !answer?.error)) {
+                const model = data.app && data.model ? `${data.app}.${data.model}`.toLowerCase() : '';
+                const redrawn = model && window.DluxTables ? await window.DluxTables.refresh(model) : false;
+                if (redrawn) return;
+                if (window.DluxInplace) window.DluxInplace.refresh();
+                else window.location.reload();
+                return;
+            }
+            error = (answer?.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.'))
+                + (window.dluxRelatedText ? window.dluxRelatedText(answer?.related) : '');
+        } catch (_error) {
+            // The message above says it.
+        }
+        alert(error);
+    }
+
     window.addEventListener('dlux:record:delete', function(e) {
         if (e.defaultPrevented || isSectionManagerActive()) return;
 
         const data = e.detail.data;
+        if (data && data.delete_url) {
+            if (confirm(window.dluxDeleteQuestion(data.name))) deleteAt(data);
+            return;
+        }
         if (!data || !data.app || !data.model) return;
         if (!confirm(window.dluxDeleteQuestion(data.name))) return;
 

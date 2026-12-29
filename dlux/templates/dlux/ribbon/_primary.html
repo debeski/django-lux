@@ -10,6 +10,7 @@
             {% endif %}
         </div>
     </div>
+    {% if ribbon.has_more_filters %}<button type="button" class="btn btn-outline-secondary dlux-ribbon-filters" data-dlux-ribbon-filters aria-expanded="false" aria-label="{{ words.ribbon_filters|default:'Filters' }}"><i class="bi bi-sliders" aria-hidden="true"></i>{% if ribbon.filter_count %}<span class="dlux-ribbon-filters__count">{{ ribbon.filter_count }}</span>{% endif %}</button>{% endif %}
     {% if ribbon.has_advanced and ribbon.advanced_trigger == 'button' %}
         <div class="col-sm-12 col-md-3 col-lg-auto">
             <button class="btn btn-outline-secondary dlux-filter-chip dlux-ribbon-toggle w-100" type="button" data-bs-toggle="collapse" data-bs-target="#{{ ribbon.panel_id }}" aria-expanded="{% if ribbon.advanced_open %}true{% else %}false{% endif %}" aria-controls="{{ ribbon.panel_id }}"><i class="bi bi-binoculars-fill me-2"></i>{{ ribbon.strings.filter_advanced_search_action|default:"Advanced" }}</button>

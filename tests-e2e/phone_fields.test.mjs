@@ -17,7 +17,7 @@ const DIALOGS = [
   ['/sys/options/', '.dlux-admin-command-toggle', '[data-dynamic-modal="/sys/assets/"]'],
   ['/sys/options/', '[data-dynamic-modal^="/sys/options/app-settings/"]'],
   ['/sys/users/', '[data-dynamic-modal="/sys/modals/users/"]'],
-  ['/sys/users/', '[data-dynamic-modal*="/tables/columns/"]'],
+  ['/sys/users/', '[data-dlux-ribbon-more]', '.dlux-ribbon-menu button:last-child'], // the columns of the table
   ['/accounts/profile/', '[data-dynamic-modal$="/report/"]'],
   ['/accounts/profile/', '[data-dynamic-modal^="/accounts/profile/edit/"]'],
 ];

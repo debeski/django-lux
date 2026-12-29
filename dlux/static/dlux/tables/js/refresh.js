@@ -5,11 +5,11 @@
  * the notices the save left. It resolves to true when that was enough, and each
  * new table then announces itself with a bubbling `dlux:table-refreshed`.
  *
- * It resolves to false when only a page load shows the save correctly: no such
+ * It resolves to false when only the whole page shows the save correctly: no such
  * table, a control inside one that a script may have been bound to, a chart, or
  * anything else the server sends differently after the save (a total, a filter's
  * choices, an attribute, another table, data for a script). The caller then
- * reloads, and notices already taken from the server are kept for that load.
+ * shows the page again, and notices already taken from the server are kept for that.
  *
  * base.html loads this file straight after the page's content and not deferred: it
  * notes that content as the server sent it, before other scripts change it.
@@ -219,4 +219,5 @@
     remember(document);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showKeptNotices);
     else showKeptNotices();
+    document.addEventListener('dlux:page-content-loaded', showKeptNotices);
 }());

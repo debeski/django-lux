@@ -59,8 +59,10 @@ from ..system.constants import (
     LAYOUT_FOOTER_TEXT_MAX_LENGTH,
     MODAL_SIZE_CHOICES,
     MODAL_SIZE_VALUES,
+    INPLACE_NAVIGATION_CHOICES,
     OPTIONS_STYLE_CHOICES,
     OPTIONS_STYLE_VALUES,
+    DEFAULT_INPLACE_NAVIGATION,
     DEFAULT_OPTIONS_STYLE,
     THEME_PICKER_LOCATION_CHOICES,
     THEME_PICKER_LOCATION_VALUES,
@@ -347,6 +349,11 @@ class SystemSettingsForm(
     options_style = forms.ChoiceField(
         required=False,
         choices=OPTIONS_STYLE_CHOICES,
+        widget=forms.HiddenInput(),
+    )
+    inplace_navigation = forms.ChoiceField(
+        required=False,
+        choices=INPLACE_NAVIGATION_CHOICES,
         widget=forms.HiddenInput(),
     )
     row_actions_style = forms.ChoiceField(
@@ -1440,6 +1447,16 @@ class SystemSettingsForm(
             ('cards', s.get('options_style_cards', 'Cards')),
             ('tabs', s.get('options_style_tabs', 'Tabs')),
             ('compact', s.get('options_style_compact', 'Compact')),
+        )
+        self.fields['inplace_navigation'].label = s.get('form_sys_inplace_navigation', 'Switch pages without a reload')
+        self.fields['inplace_navigation'].help_text = s.get(
+            'help_sys_inplace_navigation',
+            'Moving between pages keeps the menu and the bars where they are and changes only the page.',
+        )
+        self.fields['inplace_navigation'].choices = (
+            (DEFAULT_INPLACE_NAVIGATION, s.get('inplace_navigation_auto', 'Automatic')),
+            ('on', s.get('inplace_navigation_on', 'On')),
+            ('off', s.get('inplace_navigation_off', 'Off')),
         )
         self.fields['row_actions_style'].label = s.get('form_sys_row_actions_style', 'Table row actions')
         self.fields['row_actions_style'].help_text = s.get(
@@ -2644,6 +2661,26 @@ class SystemSettingsForm(
                     'compact': {
                         'icon': 'bi-list-ul',
                         'description': s.get('options_style_compact_desc', 'A dense single-page list, desktop-app style.'),
+                    },
+                },
+            ),
+        )
+        _bind_choice_selector_widget(
+            self.fields['inplace_navigation'],
+            DluxChoiceSelectorWidget(
+                variant='toggle',
+                option_meta={
+                    DEFAULT_INPLACE_NAVIGATION: {
+                        'icon': 'bi-magic',
+                        'description': s.get('inplace_navigation_auto_desc', 'The built-in pages, and the pages of this project that surely work this way.'),
+                    },
+                    'on': {
+                        'icon': 'bi-lightning-charge',
+                        'description': s.get('inplace_navigation_on_desc', 'Every page. If something on a page stops answering, go back to Automatic.'),
+                    },
+                    'off': {
+                        'icon': 'bi-arrow-clockwise',
+                        'description': s.get('inplace_navigation_off_desc', 'Every click loads the whole page.'),
                     },
                 },
             ),
@@ -4693,6 +4730,7 @@ class SystemSettingsForm(
             # options_style is a JSON-only layout key (no legacy column); pass it
             # flat so apply_system_settings_import routes it into layout_config.
             'options_style': layout_config.get('options_style', DEFAULT_OPTIONS_STYLE),
+            'inplace_navigation': layout_config.get('inplace_navigation', DEFAULT_INPLACE_NAVIGATION),
             'row_actions_style': layout_config.get('row_actions_style', DEFAULT_ROW_ACTIONS_STYLE),
             'table_edges': layout_config.get('table_edges', DEFAULT_TABLE_EDGES),
             'card_edges': layout_config.get('card_edges', DEFAULT_CARD_EDGES),

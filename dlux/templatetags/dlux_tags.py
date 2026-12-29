@@ -7,7 +7,7 @@ from django.templatetags.static import static as _django_static
 from django.http import QueryDict
 from django.utils.timesince import timesince
 from django.core.serializers.json import DjangoJSONEncoder
-from django.utils.html import avoid_wrapping, format_html
+from django.utils.html import avoid_wrapping, format_html, json_script, strip_tags
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..links import page_address
@@ -137,12 +137,38 @@ def dlux_page_tools(parser, token):
     return PageToolsNode(nodelist)
 
 
-@register.simple_tag(takes_context=True)
-def dlux_inplace(context):
-    """What the page tells ``inplace.js`` (``dlux.inplace``), or ``None``."""
-    from ..inplace import page_state
+class InplacePageNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
 
-    return page_state(context)
+    def render(self, context):
+        from ..inplace import PLACE, is_candidate, judge
+
+        candidate = context['DLUX_INPLACE'] = is_candidate(context)
+        page = self.nodelist.render(context)
+        if not candidate:
+            return page
+        state = judge(page, context)
+        mark = '' if state is None else format_html(
+            '{}<script src="{}" nonce="{}" defer></script>', json_script(state, 'dlux-inplace-page'),
+            dlux_static('dlux/base/js/inplace.js'), getattr(context['request'], 'csp_nonce', ''))
+        return mark_safe(page.replace(PLACE, mark, 1))
+
+
+@register.tag
+def dlux_inplace_page(parser, token):
+    """``{% dlux_inplace_page %}...{% enddlux_inplace_page %}`` around a whole page prints it and,
+    where ``{% dlux_inplace_mark %}`` stands, what the page tells ``inplace.js`` (``dlux.inplace``)."""
+    nodelist = parser.parse(('enddlux_inplace_page',))
+    parser.delete_first_token()
+    return InplacePageNode(nodelist)
+
+
+@register.simple_tag(takes_context=True)
+def dlux_inplace_mark(context):
+    from ..inplace import PLACE
+
+    return mark_safe(PLACE) if context.get('DLUX_INPLACE') else ''
 
 
 @register.simple_tag
@@ -304,8 +330,41 @@ def dlux_ribbon(context, ribbon=None):
         return ""
     return mark_safe(render_to_string(
         'dlux/ribbon/ribbon.html',
-        {'ribbon': ribbon, 'request': context.get('request')},
+        {'ribbon': ribbon, 'request': context.get('request'), 'words': current_strings(),
+         'in_the_bar': bool(ribbon.title) and str(ribbon.title).strip() == strip_tags(str(context.get('dlux_page_title') or '')).strip()},
     ))
+
+
+@register.filter
+def dlux_page_items(page):
+    """The page numbers under a table: ``number`` (``None`` for a gap), and whether a ``wide``
+    screen and a ``phone`` show it. A phone gets five at most, so they fit beside the total."""
+    last, here = page.paginator.num_pages, page.number
+    wide = {1, last, *range(max(1, here - 2), min(last, here + 2) + 1)}
+    if last <= 5:
+        phone = set(range(1, last + 1))
+    elif here <= 3:
+        phone = {1, 2, 3, last}
+    elif here >= last - 2:
+        phone = {1, last - 2, last - 1, last}
+    else:
+        phone = {1, here, last}
+    items = []
+    for number in sorted(wide | phone):
+        before = {name: max((n for n in shown if n < number), default=None) for name, shown in (('wide', wide), ('phone', phone))}
+        gap = {name: number in shown and before[name] is not None and number - before[name] > 1
+               for name, shown in (('wide', wide), ('phone', phone))}
+        if any(gap.values()):
+            items.append({'number': None, **gap})
+        items.append({'number': number, 'wide': number in wide, 'phone': number in phone})
+    return items
+
+
+@register.filter
+def dlux_short_word(label):
+    """``Add New User`` as ``Add``, for a phone; empty when DjangoLux has no short word for it."""
+    first, _space, rest = str(label or '').strip().partition(' ')
+    return first if rest and first.casefold() in current_strings().get('short_button_words', '').casefold().split() else ''
 
 
 @register.filter

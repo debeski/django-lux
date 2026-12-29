@@ -146,10 +146,10 @@ describe('the page scrolls on a phone', { concurrency: 1 }, () => {
   }));
 
   test('a row menu closes when the page scrolls, and opens again', () => on(PHONE, async (page) => {
-    await page.setViewportSize({ width: 390, height: 360 });
+    await page.setViewportSize({ width: 390, height: 240 });
     await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
     const row = page.locator('[data-dlux-context]').first();
-    await row.dispatchEvent('contextmenu', { clientX: 100, clientY: 300, bubbles: true });
+    await row.dispatchEvent('contextmenu', { clientX: 100, clientY: 200, bubbles: true });
     const menu = page.locator('#dluxContextMenu');
     await menu.waitFor({ state: 'visible' });
     await goTo(page, 30);

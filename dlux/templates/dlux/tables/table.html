@@ -93,7 +93,7 @@
             {# A fixed-size table (one option) has nothing to choose. #}
             {% if table.dlux_per_page_options|length > 1 %}
             <div class="dlux-table-page-size" role="group" aria-label="{{ DLUX_STRINGS.table_rows_per_page|default:'Rows per page' }}">
-                <span class="dlux-table-page-size__label">{{ DLUX_STRINGS.table_rows_per_page|default:"Rows" }}</span>
+                <span class="dlux-table-page-size__label"><span class="dlux-long-word">{{ DLUX_STRINGS.table_rows_per_page|default:"Rows" }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.table_rows_short|default:"Rows" }}</span></span>
                 <div class="dlux-table-page-size__options">
                     {% for per_page_value in table.dlux_per_page_options %}
                     <a
@@ -113,7 +113,7 @@
                 role="group"
                 aria-label="{{ DLUX_STRINGS.table_density|default:'Table density' }}"
             >
-                <span class="dlux-table-density-inline__label">{{ DLUX_STRINGS.table_density|default:"Table density" }}</span>
+                <span class="dlux-table-density-inline__label"><span class="dlux-long-word">{{ DLUX_STRINGS.table_density|default:"Table density" }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.table_density_short|default:"Density" }}</span></span>
                 <div class="dlux-table-density-inline__options">
                     <button
                         type="button"
@@ -149,12 +149,12 @@
             </div>
             {% endif %}
             <div class="dlux-table-summary">
-                <span>{{ DLUX_STRINGS.table_total_records|default:"Total records" }}</span>
+                <span><span class="dlux-long-word">{{ DLUX_STRINGS.table_total_records|default:"Total records" }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.table_total_short|default:"Total" }}</span></span>
                 <strong>{{ table.paginator.count }}</strong>
-                <span>{{ DLUX_STRINGS.table_page_label|default:"Page" }}</span>
-                <strong>{{ table.page.number }}</strong>
-                <span>{{ DLUX_STRINGS.table_of_label|default:"of" }}</span>
-                <strong>{{ table.paginator.num_pages }}</strong>
+                <span class="dlux-table-summary__pages">{{ DLUX_STRINGS.table_page_label|default:"Page" }}</span>
+                <strong class="dlux-table-summary__pages">{{ table.page.number }}</strong>
+                <span class="dlux-table-summary__pages">{{ DLUX_STRINGS.table_of_label|default:"of" }}</span>
+                <strong class="dlux-table-summary__pages">{{ table.paginator.num_pages }}</strong>
             </div>
             {% if table.dlux_user_columns_url %}{% include "dlux/tables/_columns_launch.html" %}{% endif %}
         </div>
@@ -167,49 +167,36 @@
                     <li class="page-item dlux-page-prev">
                         <a class="page-link" href="{% dlux_querystring table.prefixed_page_field table.page.previous_page_number %}">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                            <span>{{ DLUX_STRINGS.btn_prev|default:"Previous" }}</span>
+                            <span class="dlux-page-word">{{ DLUX_STRINGS.btn_prev|default:"Previous" }}</span>
                         </a>
                     </li>
                     {% else %}
                     <li class="page-item dlux-page-prev disabled">
                         <span class="page-link">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                            <span>{{ DLUX_STRINGS.btn_prev|default:"Previous" }}</span>
+                            <span class="dlux-page-word">{{ DLUX_STRINGS.btn_prev|default:"Previous" }}</span>
                         </span>
                     </li>
                     {% endif %}
 
-                    {% for page_number in table.paginator.page_range %}
-                        {% if page_number == table.page.number %}
-                        <li class="page-item active">
-                            <span class="page-link">{{ page_number }}</span>
-                        </li>
-                        {% elif page_number >= table.page.number|add:'-2' and page_number <= table.page.number|add:'2' %}
-                        <li class="page-item">
-                            <a class="page-link" href="{% dlux_querystring table.prefixed_page_field page_number %}">{{ page_number }}</a>
-                        </li>
-                        {% elif page_number == 1 or page_number == table.paginator.num_pages %}
-                        <li class="page-item">
-                            <a class="page-link" href="{% dlux_querystring table.prefixed_page_field page_number %}">{{ page_number }}</a>
-                        </li>
-                        {% elif page_number == table.page.number|add:'-3' or page_number == table.page.number|add:'3' %}
-                        <li class="page-item disabled">
-                            <span class="page-link">…</span>
-                        </li>
-                        {% endif %}
+                    {# A phone has room for five of them (tables/css/main.css). #}
+                    {% for item in table.page|dlux_page_items %}
+                    <li class="page-item{% if item.number == table.page.number %} active{% elif not item.number %} disabled{% endif %}{% if not item.phone %} dlux-page-wide{% elif not item.wide %} dlux-page-phone{% endif %}">
+                        {% if not item.number %}<span class="page-link">…</span>{% elif item.number == table.page.number %}<span class="page-link" aria-current="page">{{ item.number }}</span>{% else %}<a class="page-link" href="{% dlux_querystring table.prefixed_page_field item.number %}">{{ item.number }}</a>{% endif %}
+                    </li>
                     {% endfor %}
 
                     {% if table.page.has_next %}
                     <li class="page-item dlux-page-next">
                         <a class="page-link" href="{% dlux_querystring table.prefixed_page_field table.page.next_page_number %}">
-                            <span>{{ DLUX_STRINGS.btn_next|default:"Next" }}</span>
+                            <span class="dlux-page-word">{{ DLUX_STRINGS.btn_next|default:"Next" }}</span>
                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </li>
                     {% else %}
                     <li class="page-item dlux-page-next disabled">
                         <span class="page-link">
-                            <span>{{ DLUX_STRINGS.btn_next|default:"Next" }}</span>
+                            <span class="dlux-page-word">{{ DLUX_STRINGS.btn_next|default:"Next" }}</span>
                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </span>
                     </li>

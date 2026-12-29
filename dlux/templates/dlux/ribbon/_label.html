@@ -1,0 +1,1 @@
+{% load dlux_tags %}{% with short=action.label|dlux_short_word %}{% if short and action is ribbon.main_action %}<span class="dlux-long-word">{{ action.label }}</span><span class="dlux-short-word">{{ short }}</span>{% else %}{{ action.label }}{% endif %}{% endwith %}

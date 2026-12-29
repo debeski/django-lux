@@ -6,6 +6,26 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.21.2b1
+
+For servers on 1.21.1 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes and changes to what is there. Page switching starts by itself on sites where a script on every page kept it off until now: if something on a page stops answering, choose Off in System Settings > Components.
+
+- **Pages Switch By Themselves**: in-place navigation was off for a whole site as soon as the project had a script on every page, and nothing said so: the sidebar and the titlebar flashed on some clicks. DjangoLux's own pages now switch on every site, and a project's page does when its scripts surely keep working. DjangoLux judges the drawn page (`dlux/inplace_scripts.py`) and remembers it. No setting and no mark is needed; `inplace_page` still vouches for a page.
+- **Switch Pages Without A Reload**: Automatic, On or Off in System Settings > Components (`inplace_navigation`). On takes every page whose scripts the browser accepts. `DLUX_INPLACE_NAVIGATION = False` still turns it off under Automatic; `True` changes nothing any more. No migration.
+- **System Check**: `settings.inplace_navigation` names scripts for every page that keep the project's own pages loading.
+- **Options With A Project's Cards**: a card of a project no longer makes Options load, unless its script needs it. Saving a control of a card (`data-dlux-app-pref`) no longer makes the next click load the page.
+- **The Notice Of A Save**: when a save showed the whole page again without a load, its notice was lost. It appears now.
+- **Text Recognition Panel**: `[data-dlux-ocr]` follows its running job on a page reached in place too.
+- **Scripts Behind A Comment**: `dlux.W501` and `dlux.W504` skipped the rest of a script file after its first line that began with `//`, so a script that stays silent on a page reached in place went unnoticed. `manage.py check` may name such scripts now.
+- **Delete From A List Page**: a row's `data.delete_url` counted only inside a window; on a page the delete went to `/<app>/<id>/delete/`, or nowhere. DjangoLux now asks and posts to it there too, tells the reason of a refusal and shows the page again, so a project needs no delete window of its own.
+- **A Record That Refuses Its Delete**: a `ValidationError` from a model's `delete()` was an error page at `/sys/modals/delete/`. Its message is shown now, and a protected record gets the known one.
+- **Everything Smaller On Phones**: below 768px text, spacing and controls follow one scale (90% of the page's `rem`), a project's own parts too, and the titlebar is 50px high. Fields keep the 16px at which an iPhone does not zoom in.
+- **The Page's Name In The Titlebar**: on a phone it stands where the site's name and logo are on a wide screen, on two small lines when it is long. A ribbon or Options title that says the same is not repeated below.
+- **A Ribbon On One Line**: on a phone every layout has the search with its buttons inside, a Filters button with the number of filters in use, three dots that name the other buttons, and the main button. A main button that starts with a word DjangoLux knows shows that word alone ("Add New User" is "Add"; `short_button_words` in each language). Tabs slide on one line. The first record of the Users page starts at 176px instead of 326px.
+- **Two Lines Under A Table**: on a phone the pages stand beside the total, five numbers at most, and Rows and Density share the second line.
+- **Short Answers To The Unsaved Question**: Back, Discard and Save on one line on a phone.
+- **For Projects**: nothing to do. `.dlux-long-word` and `.dlux-short-word` give a button of your own a shorter text on phones. A copy of `dlux/tables/table.html` or of a `dlux/ribbon/` template keeps the old markup and needs the new one for the phone layout.
+
 ## v1.21.1
 
 - **Stable 1.21.1**: Promote the published and accepted 1.21.1b1: fixes, and settings that do what they say. Email switched off sends nothing, and administrators are told when a feature had something to send; the days set in the Logging step are applied by themselves; "Full" notifications list every changed field; renamed and removed buttons of a project reach its list pages; High Contrast can be read in the dark themes; messages from scripts appear; the line under a notification is words, not codes.

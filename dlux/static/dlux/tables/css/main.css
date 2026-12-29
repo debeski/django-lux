@@ -865,3 +865,113 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
         text-align: center;
     }
 }
+
+/* --- Phones: the footer is two lines ------------------------------------------
+   The pages with the total, and the two choices side by side. */
+.dlux-page-phone {
+    display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+    .dlux-table-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .35rem .5rem;
+        padding: .5rem .6rem;
+    }
+
+    .dlux-table-footer-meta {
+        display: contents;
+    }
+
+    .dlux-table-footer .dlux-table-pagination {
+        order: 1;
+        width: auto;
+    }
+
+    .dlux-table-footer .dlux-table-summary {
+        order: 1;
+        width: auto;
+        margin-inline-start: auto;
+        font-size: .85rem;
+    }
+
+    /* The pages follow the total in the markup, and come first here. */
+    .dlux-table-footer:has(.dlux-table-pagination) .dlux-table-summary {
+        order: 2;
+    }
+
+    .dlux-table-footer::after {
+        order: 3;
+        flex: 0 0 100%;
+        content: "";
+    }
+
+    .dlux-table-footer .dlux-table-page-size,
+    .dlux-table-footer .dlux-table-density-inline {
+        order: 4;
+        flex-wrap: nowrap;
+        gap: .4rem;
+        width: auto;
+    }
+
+    .dlux-table-footer .dlux-table-page-size__label,
+    .dlux-table-footer .dlux-table-density-inline__label {
+        font-size: .82rem;
+    }
+
+    .dlux-table-footer .dlux-table-page-size__options,
+    .dlux-table-footer .dlux-table-density-inline__options {
+        flex-wrap: nowrap;
+        gap: .2rem;
+    }
+
+    .dlux-table-footer .dlux-table-page-size__option,
+    .dlux-table-footer .dlux-table-density-inline__option {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 .4rem;
+        font-size: .82rem;
+    }
+
+    .dlux-table-footer .dlux-table-summary__pages,
+    .dlux-table-footer .dlux-page-wide,
+    .dlux-table-footer .dlux-page-word {
+        display: none;
+    }
+
+    .dlux-table-footer .dlux-page-phone {
+        display: list-item;
+    }
+
+    .dlux-table-footer .pagination {
+        flex-wrap: nowrap;
+        gap: .2rem;
+    }
+
+    .dlux-table-footer .page-link {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 .4rem;
+        font-size: .88rem;
+    }
+}
+
+/* The narrowest phones: both lines still fit, the groups keep their names for a screen reader. */
+@media screen and (max-width: 374.98px) {
+    .dlux-table-footer .dlux-table-page-size__label,
+    .dlux-table-footer .dlux-table-density-inline__label,
+    .dlux-table-footer .dlux-table-summary .dlux-short-word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .dlux-table-footer .page-link {
+        min-width: 32px;
+    }
+}

@@ -3626,8 +3626,9 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         # sign-up method selector two radios, and Google and Apple sign-in eight
         # persisted fields. The sidebar audience selector adds two radios.
         # The browser check (captcha) adds one switch, the flash style selector three radios.
-        # The public modal size selector adds three radios.
-        self.assertLess(len(re.findall(r'\sname=', html)), 348)
+        # The public modal size selector adds three radios, and so does the one for
+        # switching pages without a reload.
+        self.assertLess(len(re.findall(r'\sname=', html)), 351)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'

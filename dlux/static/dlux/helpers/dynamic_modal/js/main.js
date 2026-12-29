@@ -743,6 +743,8 @@
         return lines.length ? '\n\n' + lines.join('\n') : '';
     }
 
+    window.dluxRelatedText = buildRelatedText;
+
     function deleteRecord(pk, explicitDeleteUrl) {
         const deleteUrl = explicitDeleteUrl || (currentBaseUrl.endsWith('/') ?
             currentBaseUrl + 'delete/' + pk + '/' : 

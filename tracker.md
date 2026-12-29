@@ -38,6 +38,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - Every `manage.py` command runs Django's system checks, which take several seconds on a small server: the merged settings are rebuilt for each model name outside a request.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
+- [ ] **1.21.2**: beta 1 joins page switching (Automatic / On / Off, judged from the drawn page), the phone layout and deletes from a list page. Two-line rows on phones stay in 1.23.0.
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
   - [ ] Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.
@@ -47,6 +48,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-29 1.21.2b1: the Python suite 5,546 OK on SQLite (10 skipped); the browser suite 855 of 862, the other seven after a fix or a new expectation; Safari on a simulated iPhone; a real project on the test site.
 - 2026-12-29 1.21.1: the same code as 1.21.1b1; `release_check` bare and against v1.21.0, docs tests, package build.
 - 2026-12-29 1.21.1b1: the Python suite 5,534 OK on SQLite (10 skipped) and on PostgreSQL 17 (3 skipped), the whole browser suite 830/830, `release_check` bare and against v1.21.0.
 - 2026-12-27 1.21.0b4: the Python suite 5,476 OK, its changed parts on PostgreSQL 17 and Django 5.2, 6.0 and 6.1, the browser suite 809 of 810 (the last one on a rerun); a real phone.

@@ -39,7 +39,9 @@ from ...system.constants import (
     MODAL_SIZE_CHOICES,
     MODAL_SIZE_VALUES,
     OPTIONS_STYLE_CHOICES,
+    INPLACE_NAVIGATION_VALUES,
     OPTIONS_STYLE_VALUES,
+    DEFAULT_INPLACE_NAVIGATION,
     DEFAULT_OPTIONS_STYLE,
     THEME_PICKER_LOCATION_CHOICES,
     THEME_PICKER_LOCATION_VALUES,
@@ -240,6 +242,10 @@ class AppearanceCleanMixin:
 
     def clean_options_style(self):
         return self._clean_preserved_choice('options_style', SETUP_STEP_LAYOUT, OPTIONS_STYLE_VALUES, DEFAULT_OPTIONS_STYLE)
+
+    def clean_inplace_navigation(self):
+        return self._clean_preserved_choice(
+            'inplace_navigation', SETUP_STEP_LAYOUT, INPLACE_NAVIGATION_VALUES, DEFAULT_INPLACE_NAVIGATION)
 
     def clean_row_actions_style(self):
         return self._clean_preserved_choice('row_actions_style', SETUP_STEP_TABLES, ROW_ACTIONS_STYLE_VALUES, DEFAULT_ROW_ACTIONS_STYLE)

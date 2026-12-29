@@ -517,6 +517,27 @@ def _check_settings_helper(ctx):
     )
 
 
+@check('settings.inplace_navigation', 'settings', 'Pages switch without a page load')
+def _check_inplace_navigation(ctx):
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable, and System Settings decides.')
+    from .inplace import mode
+    from .inplace_checks import doubtful_scripts
+
+    chosen = mode()
+    if chosen != 'auto':
+        return ok(f"Switched {chosen} {'for every page' if chosen == 'on' else 'by System Settings or DLUX_INPLACE_NAVIGATION'}.")
+    doubtful = doubtful_scripts()
+    if not doubtful:
+        return ok("Automatic: DjangoLux's pages, and the project's pages whose scripts surely keep working.")
+    return warn(
+        "The project's own pages load whole on every click, because it adds scripts to every page that may "
+        f"need a page load: {', '.join(doubtful)}.",
+        'Start them as "In-place navigation" in the developer guide says. Or choose On for "Switch pages without a reload" '
+        'in System Settings > Components and try the pages; Off ends this warning.',
+    )
+
+
 @check('urls.mounted', 'urls', 'dlux URLs are mounted')
 def _check_urls(ctx):
     if not ctx.db_available:

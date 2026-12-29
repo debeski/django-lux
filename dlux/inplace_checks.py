@@ -6,22 +6,20 @@ page to set itself up stays silent on a page that is reached in place.
 import re
 from pathlib import Path
 
-from django.contrib.staticfiles import finders
 from django.core.checks import Tags, Warning, register
 from django.template import TemplateDoesNotExist, TemplateSyntaxError
 from django.template.loader import get_template
 
-from .inplace import COMMENTS, TEMPLATE_ROOTS, is_enabled, marked_pages, marked_template
+from .inplace import marked_template, mode, ready_pages
+from .inplace_scripts import DATA_TYPE, SCRIPT, asks_only_at_load, keeps_working, stays_silent
 
-SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
 PARTS = re.compile(r'{%\s*(?:extends|include|include_once|include_if_exists)\s+[\'"]([^\'"]+)[\'"]')
-STATIC = re.compile(r'{%\s*(?:dlux_)?static\s+[\'"]([^\'"]+)[\'"]')
-DATA_TYPE = re.compile(r'\btype\s*=\s*[\'"](?!(?:text|application)/javascript|module)[^\'"]+[\'"]', re.I)
-WAITS = re.compile(r"""DOMContentLoaded|DluxDom\s*\.\s*ready\s*\(|\bwindow\.onload\b
-    |(?:\bwindow\s*\.\s*|(?<![\w$.]))addEventListener\(\s*['"]load['"]
-    |(?:\$|\bjQuery)\(\s*document\s*\)\s*\.\s*(?:ready\b|on\(\s*['"]ready['"])
-    |(?<![\w$.])(?:\$|jQuery)\(\s*(?:async\s+)?(?:function\b|\(\s*\)\s*=>)""", re.X)
-READY = re.compile(r'DluxDom\s*\.\s*(?:component|onAdded)\s*\(|dlux:page-content-loaded|\bMutationObserver\b')
+# By whatever tag a project names its files.
+STATIC = re.compile(r'{%\s*\w+\s+[\'"]([^\'"]+\.m?js)[\'"]')
+TEMPLATE_ROOT = Path(__file__).resolve().parent / 'templates'
+COMMENTS = re.compile(r'{#.*?#}|{%\s*comment\b.*?%}.*?{%\s*endcomment\s*%}|<!--.*?-->', re.S)
+# What a project adds to every page.
+PROJECT_INCLUDES = ('dlux/includes/custom_head.html', 'dlux/includes/custom_scripts.html')
 
 
 def _project_scripts(name, seen):
@@ -33,7 +31,7 @@ def _project_scripts(name, seen):
         template = get_template(name).template
     except (TemplateDoesNotExist, TemplateSyntaxError):
         return
-    if any(Path(template.origin.name).resolve().is_relative_to(root) for root in TEMPLATE_ROOTS):
+    if Path(template.origin.name).resolve().is_relative_to(TEMPLATE_ROOT):
         return
     source = COMMENTS.sub('', template.source)
     for attributes, body in SCRIPT.findall(source):
@@ -45,29 +43,36 @@ def _project_scripts(name, seen):
 
 def _problem(file):
     """What keeps the script file from working on a page reached or left in place, as ``(id, words, hint)``."""
-    path = finders.find(file)
-    if not path:
-        return None
-    source = Path(path).read_text(encoding='utf-8', errors='replace')
-    source = re.sub(r'/\*.*?\*/|(?m:^\s*//.*$)', '', source, flags=re.S)
-    if WAITS.search(source) and not READY.search(source):
+    if stays_silent(file):
         return ('dlux.W501', 'sets itself up when the page loads, so it stays silent when the page is reached in place',
                 'Start it with DluxDom.component(selector, start).')
-    if 'beforeunload' in source and 'dlux:page-leave' not in source:
+    if asks_only_at_load(file):
         return ('dlux.W504', 'asks before the page is left with beforeunload, which does not come when the page is left in place',
                 "Cancel the event 'dlux:page-leave' while something is unsaved; the page is then left with a load, which asks.")
     return None
 
 
+def doubtful_scripts():
+    """What the project adds to every page and that may need a page load: script files, and templates with an inline one."""
+    found = []
+    for include in PROJECT_INCLUDES:
+        for name, attributes, body in _project_scripts(include, set()):
+            file = STATIC.search(attributes)
+            if file and not keeps_working(file[1]):
+                found.append(file[1])
+            elif not file:
+                found.append(f'the script in {name}')
+    return list(dict.fromkeys(found))
+
+
 @register(Tags.urls)
 def check_marked_pages(app_configs=None, **kwargs):
     messages = []
-    templates = sorted({marked_template(view) for _address, view in marked_pages()})
-    if templates and not is_enabled():
+    templates = sorted({marked_template(view) for _address, view in ready_pages()})
+    if templates and mode() == 'off':
         messages.append(Warning(
             "Pages are marked with inplace_page, and in-place navigation is off.",
-            hint="A project with scripts in custom_head.html or custom_scripts.html sets "
-                 "DLUX_INPLACE_NAVIGATION = True once they are ready.",
+            hint="Choose Automatic or On in System Settings > Components, or remove DLUX_INPLACE_NAVIGATION = False.",
             id="dlux.W503"))
     reported = set()
     for page in templates:

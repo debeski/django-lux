@@ -625,3 +625,52 @@
         border-radius: 14px;
     }
 }
+
+/* The page's name, on phones only: in place of the site's, on two small lines when long. */
+.titlebar__page {
+    display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+    .titlebar,
+    .titlebar[data-titlebar-height] {
+        gap: .25rem;
+        height: var(--header-height);
+    }
+
+    .titlebar__center {
+        flex: 1 1 auto;
+        justify-content: flex-start;
+    }
+
+    .titlebar__brand--has-page .titlebar__logo,
+    .titlebar__brand--has-page .titlebar__title {
+        display: none;
+    }
+
+    .titlebar__brand--has-page .titlebar__page {
+        display: block;
+        margin: 0;
+        overflow: hidden;
+        color: var(--title);
+        font-size: 1.1rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .titlebar__page > span {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .titlebar__page > .is-long {
+        font-size: .92rem;
+    }
+
+    .titlebar__side--end {
+        gap: .25rem;
+        padding-inline-end: 0 !important;
+    }
+}

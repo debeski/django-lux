@@ -949,3 +949,62 @@ html[data-dlux-preview] *::after {
     animation: none !important;
     transition: none !important;
 }
+
+/* --- Phones: one scale -------------------------------------------------------
+   Text, spacing and controls are written in rem, so the page follows one number,
+   the project's own parts with it. The bar has its own height. A button that names a
+   short word (.dlux-short-word) shows that one here. */
+.dlux-short-word {
+    display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+    :root {
+        --header-height: 50px;
+        font-size: 90%;
+    }
+
+    .dlux-short-word {
+        display: inline;
+    }
+
+    .dlux-long-word {
+        display: none;
+    }
+
+    #mainContent {
+        padding-block-start: .75rem !important;
+        padding-inline: .75rem !important;
+    }
+
+    /* A heading that only says what the bar says; it stays for a screen reader. */
+    .dlux-in-the-bar {
+        position: absolute !important;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* The three answers of a question on one line. */
+    .dlux-confirm-modal .modal-footer {
+        flex-wrap: nowrap;
+    }
+
+    .dlux-confirm-modal .modal-footer > .btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding-inline: .5rem;
+    }
+}
+
+/* The text of a field does not follow the scale: see .glass-input above. */
+@media screen and (max-width: 767.98px) and (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="submit"], [type="button"]),
+    select,
+    textarea {
+        font-size: max(1rem, 16px) !important;
+    }
+}

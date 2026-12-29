@@ -105,12 +105,19 @@ if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
     from dlux.inplace import inplace_page as marked_page
 
     def shop_page(request, item=None):
+        if 'export' in request.GET:
+            from django.http import HttpResponse
+
+            return HttpResponse('a,b', headers={'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="shop.csv"'})
         return render(request, 'e2e/shop.html', {'item': item, 'items': range(1, 60)})
 
-    settings.DLUX_INPLACE_NAVIGATION = True
+    from dlux.options import register_card
+
+    register_card(id='e2e.shop', title='Shop', template_name='e2e/shop_card.html')
     sample_routes += [
         path('shop/', marked_page(login_required(shop_page), template='e2e/shop.html')),
-        path('shop/plain/', login_required(lambda request: shop_page(request, 0))),
+        path('shop/plain/', login_required(lambda request: shop_page(request, 'plain'))),
+        path('shop/found/<int:item>/', login_required(shop_page)),
         path('shop/<slug:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
         path('shop/منتج/<int:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
     ]
@@ -118,21 +125,17 @@ if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
 if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
     from django.apps import apps
 
-    settings.DLUX_INPLACE_NAVIGATION = True
     # A section for the sections page.
     apps.get_model('document_files_app', 'VisitedPlace').is_section = True
 
 if os.environ.get('DLUX_E2E_INPLACE'):
     # Sample pages for the in-place mechanism.
-    from pathlib import Path
-
     from django.contrib.auth.decorators import login_required
     from django.http import HttpResponseServerError
     from django.shortcuts import redirect, render
 
     from dlux import inplace
 
-    settings.DLUX_INPLACE_NAVIGATION = True
     INPLACE_SLUGS = ('a', 'b', 'slow', 'inline', 'menu', 'broken', 'moved', 'error', 'plain')
 
     def inplace_page(slug):
@@ -149,7 +152,6 @@ if os.environ.get('DLUX_E2E_INPLACE'):
             return render(request, 'e2e/inplace.html', {'slug': slug, 'slugs': INPLACE_SLUGS, 'lines': range(200)})
         return view
 
-    inplace.TEMPLATE_ROOTS.append(Path(__file__).resolve().parent / 'templates')
     for slug in INPLACE_SLUGS:
         sample_routes.append(path(f'inplace/{slug}/', inplace_page(slug), name=f'e2e_inplace_{slug}'))
         if slug != 'plain':
@@ -287,10 +289,12 @@ def project_scripts(request):
 
 
 def ribbon_strips(request):
-    """A list page's ribbon: tabs, tabs under them and, with ?many, a long row of categories."""
+    """A list page's ribbon: tabs, tabs under them, with ?many a long row of categories and
+    with ?own a subtitle and the markup a project may pass as an action."""
     import django_filters
     from django.contrib.auth import get_user_model
     from django.shortcuts import render
+    from django.utils.safestring import mark_safe
     from dlux.ribbon import build_ribbon
     from dlux.ribbon.spec import RibbonAction
     from dlux.ribbon.tabs import RibbonTab, RibbonTabs
@@ -315,10 +319,21 @@ def ribbon_strips(request):
     words = ['All', 'Hidden', 'Withdrawal decision', 'Cancellation', 'Amendment', 'قرار تنظيم', 'Staff affairs', 'لجان',
              'Appointments and transfers', 'Budget', 'Regulation of working hours', 'Donaudampfschifffahrtsgesellschaftskapitaen']
     count = int(request.GET.get('many', 0))
+    actions = [RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')]
+    if request.GET.get('own'):
+        actions = [RibbonAction(label='Add', url='#add')] + [RibbonAction(html=mark_safe(html)) for html in (
+            '<a href="#glyph" class="btn btn-outline-primary bi bi-star" aria-label="Star"></a>',
+            '<div class="btn-group"><a href="#day" class="btn btn-secondary">Day</a><a href="#week" class="btn btn-secondary">Week</a></div>',
+            '<div class="dropdown"><button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">More</button>'
+            '<ul class="dropdown-menu"><li><a class="dropdown-item" href="#archive">Archive</a></li></ul></div>',
+        )]
+    if 'actions' in request.GET:
+        actions = [RibbonAction(html=request.GET['actions'])] if request.GET['actions'] else []
     ribbon = build_ribbon(
         People(request.GET, queryset=get_user_model().objects.all()), request=request, title='District records',
         title_icon='bi bi-file-earmark', clear_url='?', primary=['keyword', 'year'],
-        actions=[RibbonAction(label='Add', url='#add'), RibbonAction(label='Download all of them', url='#download')],
+        subtitle='The records of every district, with their decisions, their amendments and their files' if request.GET.get('own') else '',
+        actions=actions,
         tabs=[strip('source', ['Director', "District (formerly the Joint Board for the Northern Towns)"]),
               strip('zone', ['First zone', 'Second zone', 'A third zone with a longer name'], relation='child')]
         + ([strip('category', words[:count], relation='axis', label='Category')] if count else []),

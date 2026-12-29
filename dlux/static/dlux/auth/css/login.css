@@ -1316,7 +1316,7 @@ input.is-invalid:focus {
 }
 
 .dlux-public-auth-page--register .dlux-public-auth-fields .login-input {
-    font-size: 1rem !important;
+    font-size: max(1rem, 16px) !important;
     height: 2.55rem;
     line-height: 2.55rem;
     margin-bottom: 0;

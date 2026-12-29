@@ -262,6 +262,7 @@ def build_ribbon(
     set_field_attrs(form, request, inline_labels=True)
 
     ribbon.has_active_filters = _has_active_filters(request, form)
+    ribbon.filter_count = _filter_count(request, form, ribbon)
     if not clear_url:
         ribbon.clear_url = _clear_url(request, preserve_keys)
     if not hidden:
@@ -286,6 +287,14 @@ def _carried_keys(request, preserve_keys):
         # so the old page number is meaningless.
         if key in keys and key != 'page' and value
     ]
+
+
+def _filter_count(request, form, ribbon):
+    """How many fields filter, without the search; the two ends of a range are one."""
+    if request is None:
+        return 0
+    return sum(any(request.GET.get(name) for name in slot.names if name in form.fields)
+               for slot in [*ribbon.primary, *ribbon.advanced] if not slot.is_search)
 
 
 def _has_active_filters(request, form):

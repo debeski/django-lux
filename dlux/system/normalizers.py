@@ -37,6 +37,7 @@ from .constants import (
     FORM_DENSITY_VALUES,
     DEFAULT_FORM_DENSITY,
     DEFAULT_MODAL_SIZE,
+    DEFAULT_INPLACE_NAVIGATION,
     DEFAULT_OPTIONS_STYLE,
     DEFAULT_RIBBON_ADVANCED_TRIGGER,
     DEFAULT_RIBBON_NESTING,
@@ -46,6 +47,7 @@ from .constants import (
     LAYOUT_FOOTER_TEXT_MAX_LENGTH,
     LOGIN_STYLE_VALUES,
     MODAL_SIZE_VALUES,
+    INPLACE_NAVIGATION_VALUES,
     OPTIONS_STYLE_VALUES,
     RIBBON_ADVANCED_TRIGGER_VALUES,
     RIBBON_LAYOUT_VALUES,
@@ -619,6 +621,9 @@ def normalize_layout_config(value):
     options_style = cfg.get('options_style') or DEFAULT_OPTIONS_STYLE
     if options_style not in OPTIONS_STYLE_VALUES:
         options_style = DEFAULT_OPTIONS_STYLE
+    inplace_navigation = cfg.get('inplace_navigation')
+    if inplace_navigation not in INPLACE_NAVIGATION_VALUES:
+        inplace_navigation = DEFAULT_INPLACE_NAVIGATION
     row_actions_style = cfg.get('row_actions_style') or DEFAULT_ROW_ACTIONS_STYLE
     if row_actions_style not in ROW_ACTIONS_STYLE_VALUES:
         row_actions_style = DEFAULT_ROW_ACTIONS_STYLE
@@ -648,6 +653,7 @@ def normalize_layout_config(value):
         'show_audit_fields': _to_bool(cfg.get('show_audit_fields', False), False),
         'show_soft_deleted': _to_bool(cfg.get('show_soft_deleted', False), False),
         'options_style': options_style,
+        'inplace_navigation': inplace_navigation,
         'row_actions_style': row_actions_style,
         'ribbon_layout': ribbon_layout,
         'ribbon_style': ribbon_style,
