@@ -554,6 +554,19 @@ Below 992px the page itself scrolls, so a phone's browser can put its own bars a
 `DLUX_PHONE_PAGE_SCROLL = False` keeps `#mainContent` as the scroll pane on every screen.
 `tests-e2e/phone_scroll.test.mjs` opens every page for it.
 
+#### Sizes on a phone
+
+Below 768px `:root` has a font size of 90%, so everything written in `rem` follows, a project's own
+styles too. The titlebar is `--header-height` (50px) high and shows the text of the page's `title` block
+in place of the site's name and logo.
+
+- Write sizes in `rem`. A place that a finger presses is at least 44px in one direction and has room
+  around it; write that one in `px`.
+- A button of your own with a long text can carry a short one for phones:
+  `<span class="dlux-long-word">Add new contract</span><span class="dlux-short-word">Add</span>`.
+- A page heading that repeats the `title` block takes the class `dlux-in-the-bar`: a phone does not draw
+  it, a screen reader still reads it.
+
 ### In-place navigation
 
 DjangoLux switches between its own pages without a page load: Options, Reports, users, the
@@ -1124,6 +1137,8 @@ The table contract:
   URL values fall back through that precedence. Prefixes and a custom
   `Meta.per_page_field` are supported; a fixed `Meta.dlux_per_page` wins over the URL.
 - built-in per-page controls and the density switcher live in the DjangoLux-owned footer
+- below 768px the footer is two lines: the pages, five numbers at most, beside the total, then
+  Rows and Density
 - tables with forced `dlux_density` intentionally hide the footer density switcher
 - `Meta.dlux_show_footer = False` (or the `dlux_show_footer=False` constructor kwarg)
   removes the footer entirely and renders every row, because the footer owns the

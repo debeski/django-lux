@@ -1,5 +1,5 @@
 <div class="dlux-ribbon-header-row">
-    <div class="dlux-ribbon-heading">
+    <div class="dlux-ribbon-heading{% if in_the_bar %} dlux-ribbon-heading--in-the-bar{% endif %}">
         {% if ribbon.shows_title and ribbon.title_icon %}<span class="dlux-ribbon-icon"><i class="{{ ribbon.title_icon }}"></i></span>{% endif %}
         <div class="dlux-ribbon-copy">
             {% if ribbon.shows_title and ribbon.title %}<h1>{{ ribbon.title }}</h1>{% endif %}

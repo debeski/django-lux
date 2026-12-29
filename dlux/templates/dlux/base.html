@@ -14,7 +14,7 @@
     {% if dlux_is_public_index and APP_CONFIG.homepage_config.public.title %}
     <title>{{ APP_CONFIG.homepage_config.public.title }}</title>
     {% else %}
-    <title>{{ APP_CONFIG.identity.display_name|default:"DjangoLux" }} &nbsp;|&nbsp; {% block title %}{% endblock %}</title>
+    {% dlux_capture dlux_page_title %}{% block title %}{% endblock %}{% enddlux_capture %}<title>{{ APP_CONFIG.identity.display_name|default:"DjangoLux" }} &nbsp;|&nbsp; {{ dlux_page_title }}</title>
     {% endif %}
     
     {{ user_preferences|json_script:"user-prefs-data" }}

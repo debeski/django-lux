@@ -105,6 +105,8 @@ class Ribbon:
     advanced_active: bool = False
     # Whether a real filter is set, which is what the Clear control reflects.
     has_active_filters: bool = False
+    # How many fields beside the search are filtering: the number on a phone's Filters button.
+    filter_count: int = 0
     strings: dict = field(default_factory=dict)
 
     @property
@@ -125,6 +127,17 @@ class Ribbon:
     @property
     def nesting_class(self):
         return f'dlux-ribbon-nesting-{self.nesting}'
+
+    @property
+    def has_more_filters(self):
+        """Whether there is anything beside the search, which a phone puts behind Filters."""
+        return self.has_advanced or any(not slot.is_search for slot in self.primary)
+
+    @property
+    def main_action(self):
+        """The button a phone keeps in the row; the others are behind its three dots."""
+        buttons = [action for action in self.actions if not action.is_html]
+        return next((action for action in buttons if 'btn-primary' in action.css_class.split()), buttons[0] if buttons else None)
 
     @property
     def has_advanced(self):

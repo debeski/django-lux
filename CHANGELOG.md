@@ -8,7 +8,12 @@ This file owns the release history for `django-lux`.
 
 ## Unreleased
 
-- **Smaller Ribbon On Phones**: below 768px every ribbon has a smaller title, smaller texts on tabs and buttons, less space, no icon tile and a subtitle on one line, and the buttons stand beside the title when both fit. On a 390px phone the default layout takes 70 to 180px less, 8 to 21% of the screen, and between 576 and 767px, as on a phone held sideways, the filters keep to one line where they fit. Buttons and tabs keep their height, none is narrower than 44px, and fields keep the text size at which an iPhone does not zoom in. The phone rules of `ribbon.css`, at 767px and 575px until now, share one limit; wider screens and printing do not change. No setting, and nothing for a project to do.
+- **Everything Smaller On Phones**: below 768px text, spacing and controls follow one scale (90% of the page's `rem`), a project's own parts too, and the titlebar is 50px high. Fields keep the 16px at which an iPhone does not zoom in.
+- **The Page's Name In The Titlebar**: on a phone it stands where the site's name and logo are on a wide screen, on two small lines when it is long. A ribbon or Options title that says the same is not repeated below.
+- **A Ribbon On One Line**: on a phone every layout has the search with its buttons inside, a Filters button with the number of filters in use, three dots that name the other buttons, and the main button. A main button that starts with a word DjangoLux knows shows that word alone ("Add New User" is "Add"; `short_button_words` in each language). Tabs slide on one line. The first record of the Users page starts at 176px instead of 326px.
+- **Two Lines Under A Table**: on a phone the pages stand beside the total, five numbers at most, and Rows and Density share the second line.
+- **Short Answers To The Unsaved Question**: Back, Discard and Save on one line on a phone.
+- **For Projects**: nothing to do. `.dlux-long-word` and `.dlux-short-word` give a button of your own a shorter text on phones. A copy of `dlux/tables/table.html` or of a `dlux/ribbon/` template keeps the old markup and needs the new one for the phone layout.
 
 ## v1.21.1
 

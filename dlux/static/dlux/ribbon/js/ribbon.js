@@ -86,3 +86,90 @@ document.addEventListener('change', function (event) {
         init();
     }
 })();
+
+// On a phone: the other filters behind Filters, the other buttons behind the three dots. The menu
+// names what the buttons of the page are and clicks them, so a button works as it does anywhere.
+(function () {
+    const MORE = '[data-dlux-ribbon-more]';
+    let menu = null;
+
+    function closeMenu(refocus) {
+        if (!menu) return;
+        const opener = menu.opener;
+        menu.element.remove();
+        menu = null;
+        opener.setAttribute('aria-expanded', 'false');
+        if (refocus) opener.focus();
+    }
+
+    function nameOf(button) {
+        const long = button.querySelector('.dlux-long-word');
+        return (long || button).textContent.trim() || button.getAttribute('aria-label') || button.title || '';
+    }
+
+    function openMenu(opener) {
+        const element = document.createElement('div');
+        element.className = 'dlux-ribbon-menu';
+        element.setAttribute('role', 'menu');
+        opener.closest('.dlux-ribbon-actions').querySelectorAll(`:scope > .btn:not(.dlux-ribbon-main, ${MORE})`).forEach((button) => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.disabled = !!button.disabled;
+            const icon = button.querySelector('i');
+            if (icon) {
+                const copy = document.createElement('i');
+                copy.className = icon.className.replace(/\bm[es]-\d\b/g, '');
+                copy.setAttribute('aria-hidden', 'true');
+                item.append(copy);
+            }
+            item.append(nameOf(button));
+            item.addEventListener('click', () => {
+                closeMenu(false);
+                button.click();
+            });
+            element.append(item);
+        });
+        opener.closest('.dlux-ribbon-header').append(element);
+        opener.setAttribute('aria-expanded', 'true');
+        menu = { element, opener };
+        element.querySelector('button')?.focus({ preventScroll: true });
+    }
+
+    document.addEventListener('click', (event) => {
+        const filters = event.target.closest('[data-dlux-ribbon-filters]');
+        if (filters) {
+            const open = filters.closest('.dlux-ribbon-header').classList.toggle('is-filtering');
+            filters.setAttribute('aria-expanded', String(open));
+        }
+        const opener = event.target.closest(MORE);
+        const same = menu && opener === menu.opener;
+        if (menu && !menu.element.contains(event.target)) closeMenu(false);
+        if (opener && !same) openMenu(opener);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (!menu) return;
+        if (event.key === 'Escape') closeMenu(true);
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const items = Array.from(menu.element.querySelectorAll('button:not(:disabled)'));
+        const next = items.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
+        event.preventDefault();
+        items.at(next % items.length)?.focus();
+    });
+    /** Tabs slide on a phone: the chosen one starts in sight. */
+    function showActiveTabs() {
+        document.querySelectorAll('.dlux-ribbon-tabs').forEach((strip) => {
+            const active = strip.querySelector('.active');
+            if (!active || strip.scrollWidth <= strip.clientWidth) return;
+            const box = active.getBoundingClientRect();
+            const room = strip.getBoundingClientRect();
+            strip.scrollLeft += box.left + box.width / 2 - room.left - room.width / 2;
+        });
+    }
+
+    document.addEventListener('dlux:page-content-loaded', () => {
+        menu = null;
+        showActiveTabs();
+    });
+    showActiveTabs();
+})();

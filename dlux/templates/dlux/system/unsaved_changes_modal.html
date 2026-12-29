@@ -21,9 +21,9 @@
                 <div class="text-danger small mt-2 d-none" data-dlux-unsaved-error aria-live="polite"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-link text-decoration-none" data-dlux-unsaved-stay>{{ DLUX_STRINGS.unsaved_stay|default:'Go back' }}</button>
-                <button type="button" class="btn btn-outline-danger" data-dlux-unsaved-discard>{{ DLUX_STRINGS.unsaved_discard|default:'Discard changes' }}</button>
-                <button type="button" class="btn btn-primary" data-dlux-unsaved-save>{{ DLUX_STRINGS.unsaved_save|default:'Save changes' }}</button>
+                <button type="button" class="btn btn-link text-decoration-none" data-dlux-unsaved-stay><span class="dlux-long-word">{{ DLUX_STRINGS.unsaved_stay|default:'Go back' }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.unsaved_stay_short|default:'Back' }}</span></button>
+                <button type="button" class="btn btn-outline-danger" data-dlux-unsaved-discard><span class="dlux-long-word">{{ DLUX_STRINGS.unsaved_discard|default:'Discard changes' }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.unsaved_discard_short|default:'Discard' }}</span></button>
+                <button type="button" class="btn btn-primary" data-dlux-unsaved-save><span class="dlux-long-word">{{ DLUX_STRINGS.unsaved_save|default:'Save changes' }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.unsaved_save_short|default:'Save' }}</span></button>
             </div>
         </div>
     </div>

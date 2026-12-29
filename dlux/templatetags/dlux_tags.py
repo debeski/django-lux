@@ -7,7 +7,7 @@ from django.templatetags.static import static as _django_static
 from django.http import QueryDict
 from django.utils.timesince import timesince
 from django.core.serializers.json import DjangoJSONEncoder
-from django.utils.html import avoid_wrapping, format_html
+from django.utils.html import avoid_wrapping, format_html, strip_tags
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..links import page_address
@@ -304,8 +304,41 @@ def dlux_ribbon(context, ribbon=None):
         return ""
     return mark_safe(render_to_string(
         'dlux/ribbon/ribbon.html',
-        {'ribbon': ribbon, 'request': context.get('request')},
+        {'ribbon': ribbon, 'request': context.get('request'), 'words': current_strings(),
+         'in_the_bar': bool(ribbon.title) and str(ribbon.title).strip() == strip_tags(str(context.get('dlux_page_title') or '')).strip()},
     ))
+
+
+@register.filter
+def dlux_page_items(page):
+    """The page numbers under a table: ``number`` (``None`` for a gap), and whether a ``wide``
+    screen and a ``phone`` show it. A phone gets five at most, so they fit beside the total."""
+    last, here = page.paginator.num_pages, page.number
+    wide = {1, last, *range(max(1, here - 2), min(last, here + 2) + 1)}
+    if last <= 5:
+        phone = set(range(1, last + 1))
+    elif here <= 3:
+        phone = {1, 2, 3, last}
+    elif here >= last - 2:
+        phone = {1, last - 2, last - 1, last}
+    else:
+        phone = {1, here, last}
+    items = []
+    for number in sorted(wide | phone):
+        before = {name: max((n for n in shown if n < number), default=None) for name, shown in (('wide', wide), ('phone', phone))}
+        gap = {name: number in shown and before[name] is not None and number - before[name] > 1
+               for name, shown in (('wide', wide), ('phone', phone))}
+        if any(gap.values()):
+            items.append({'number': None, **gap})
+        items.append({'number': number, 'wide': number in wide, 'phone': number in phone})
+    return items
+
+
+@register.filter
+def dlux_short_word(label):
+    """``Add New User`` as ``Add``, for a phone; empty when DjangoLux has no short word for it."""
+    first, _space, rest = str(label or '').strip().partition(' ')
+    return first if rest and first.casefold() in current_strings().get('short_button_words', '').casefold().split() else ''
 
 
 @register.filter
