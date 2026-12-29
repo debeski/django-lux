@@ -6,6 +6,12 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.21.2
+
+- **Stable 1.21.2**: Promote the published and accepted 1.21.2b3: pages switch in place on every site, with a choice in System Settings > Components; a phone layout with one scale, the page's name in the bar, a ribbon on one line and two lines under a table; deletes from a list page at the row's own address, with the reason of a refusal; columns arranged in a list, a forgiving long press and a steady text in empty tables on phones; filters that stay open after a choice on a phone.
+- **Before The Update**: page switching starts by itself on sites where a script on every page kept it off until now. If something on a page stops answering, choose Off in System Settings > Components. A project's own copy of `dlux/tables/table.html` or of a `dlux/ribbon/` template keeps the old markup and needs the new one for the phone layout.
+- **Runs With Composer 1.11.0b1 Or Later**. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.20 and 1.21 and rolls back to them.
+
 ## v1.21.2b3
 
 Three phone faults of the new ribbon, found in the first two betas. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later.
