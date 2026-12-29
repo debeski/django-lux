@@ -143,9 +143,13 @@ document.addEventListener('change', function (event) {
             filters.setAttribute('aria-expanded', String(open));
         }
         const opener = event.target.closest(MORE);
-        const same = menu && opener === menu.opener;
-        if (menu && !menu.element.contains(event.target)) closeMenu(false);
-        if (opener && !same) openMenu(opener);
+        if (!opener) return;
+        if (menu && opener === menu.opener) closeMenu(false);
+        else openMenu(opener);
+    });
+    // Not on click: Safari on a phone sends none for a press on plain content.
+    document.addEventListener('pointerdown', (event) => {
+        if (menu && !menu.element.contains(event.target) && !menu.opener.contains(event.target)) closeMenu(false);
     });
     document.addEventListener('keydown', (event) => {
         if (!menu) return;

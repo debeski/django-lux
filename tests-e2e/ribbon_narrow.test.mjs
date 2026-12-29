@@ -250,6 +250,14 @@ test('the three dots name the other buttons and press them', async () => {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.dlux-ribbon-menu').count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.matches('[data-dlux-ribbon-more]')), true);
+    // A press on plain content closes it, and so does the button itself.
+    for (const away of ['.dlux-data-table tbody td:nth-child(2)', '[data-dlux-ribbon-more]']) {
+      await page.click('[data-dlux-ribbon-more]');
+      assert.equal(await page.locator('.dlux-ribbon-menu').count(), 1);
+      if (away.startsWith('.')) await page.locator(away).first().dispatchEvent('pointerdown');
+      else await page.click(away);
+      assert.equal(await page.locator('.dlux-ribbon-menu').count(), 0, away);
+    }
     await page.click('[data-dlux-ribbon-more]');
     await items.filter({ hasText: 'Manage Groups' }).click();
     await page.waitForSelector('.modal.show');
