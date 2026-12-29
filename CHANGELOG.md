@@ -6,6 +6,13 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.21.1
+
+- **Stable 1.21.1**: Promote the published and accepted 1.21.1b1: fixes, and settings that do what they say. Email switched off sends nothing, and administrators are told when a feature had something to send; the days set in the Logging step are applied by themselves; "Full" notifications list every changed field; renamed and removed buttons of a project reach its list pages; High Contrast can be read in the dark themes; messages from scripts appear; the line under a notification is words, not codes.
+- **Security Fix**: `?sort=` with the name of a column that the code hides (`visible=False` or `table.columns.hide()`) no longer puts the rows in the order of its values.
+- **Before The Update**: look at the days in the Logging step. Where a number is set, older entries are deleted for good on the first run; 0, the default, keeps everything. The email switch can read on where it read off, because it shows what the server does; nothing starts or stops by itself.
+- **Runs With Composer 1.11.0b1 Or Later**. What a project sends through the internal relay stops with the email switch once the relay runs an image with this version. No migration since 1.20.0. Needs Django 5.2, Python 3.12 or later and a project image with DjangoLux 1.17 or later. Installs from the Updates card over 1.20 and 1.21.0 and rolls back to them.
+
 ## v1.21.1b1
 
 For servers on 1.21.0 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes only. Read "Log Retention Works By Itself" and "Email Off Means Off" before the update. What a project sends through the internal relay stops with the switch once the relay runs an image with this version. Coming from 1.20, read the first paragraph of 1.21.0b1 too.

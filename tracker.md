@@ -5,6 +5,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 
 ## Part 1: Project Related
 ### Current Verified Snapshot:
+- 2026-12-29 **1.21.1 stable** = the accepted **1.21.1b1** (#285) renumbered, no migration, runs with Composer 1.11.0b1 or later: email off sends nothing, log retention runs by itself, "Full" notices list every change, a project's changed buttons reach list pages, High Contrast in dark themes, notifications in words; a security fix (sorting by a column that the code hides).
 - 2026-12-28 **1.21.0 stable** = the accepted **1.21.0b4** (#283) renumbered, no migration since 1.20.0, pairs with Composer 1.14.0: pages, tabs, filters and tables switch without a load, the page scrolls on phones, add to home screen, the sidebar arranged by finger, public pages without Bootstrap, large themes on shared rules, a project's own pages in place, old key names removed; security fixes (requests about one account at the same moment, rows in the order of a hidden field).
 - 2026-12-26 **1.20.3 stable** (#273, #274), pairs with Composer 1.13.3, no migration: fields that need a permission of their own, row filters on the sections page and in the entries export, who hands out a preset, the ribbon preview for superusers; security fixes. A release skips the tests that its pull request passed on identical code (`scripts/ci_passed.py`).
 - 2026-12-26 **1.20.0 stable** (#265), one additive migration (`0038_client_apps`), runs with Composer 1.11.0b1 or later: linked apps and devices, saves in a window without a page load, public modal, clean pictures, password once in ten minutes, backups counted by kind, an update that names its steps; security fixes (GHSA-fpfc-hm7v-c96r). 1.20.1 and 1.20.2 followed the same day with fixes.
@@ -38,7 +39,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
-  - [ ] 1.21.1b1 is prepared, then its stable: email switched off sends nothing, log retention runs by itself, "Full" notices list every change, changed ribbon buttons reach list pages, High Contrast in dark themes, a security fix for sorting, small fixes to texts and display. Projects adapt their sticky bars before they take 1.21.
+  - [ ] Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.
   - [ ] 1.23.0: ribbon smart overflow, table/card truncation, card/grid list view, on phones tables as list rows.
   - [ ] 1.24.0: audio, media tools, HTML transactional mail. 1.25.0: admin panel.
