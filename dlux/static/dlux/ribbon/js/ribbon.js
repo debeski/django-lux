@@ -136,12 +136,45 @@ document.addEventListener('change', function (event) {
         element.querySelector('button')?.focus({ preventScroll: true });
     }
 
-    document.addEventListener('click', (event) => {
-        const filters = event.target.closest('[data-dlux-ribbon-filters]');
-        if (filters) {
-            const open = filters.closest('.dlux-ribbon-header').classList.toggle('is-filtering');
-            filters.setAttribute('aria-expanded', String(open));
+    const FILTERS = '[data-dlux-ribbon-filters]';
+    const OPENED = 'dluxRibbonFiltersOpen';
+
+    function toggleFilters(button) {
+        const open = button.closest('.dlux-ribbon-header').classList.toggle('is-filtering');
+        button.setAttribute('aria-expanded', String(open));
+    }
+
+    /** A choice in the filters draws the page again. What is open there opens again, before the focus returns to it. */
+    function noteFilters() {
+        const open = Array.from(document.querySelectorAll(FILTERS), (button) => button.getAttribute('aria-expanded') === 'true');
+        try {
+            if (open.includes(true)) window.sessionStorage.setItem(OPENED, JSON.stringify([window.location.pathname, open]));
+            else window.sessionStorage.removeItem(OPENED);
+        } catch (_error) {
+            // Without storage they are closed again.
         }
+    }
+
+    function reopenFilters() {
+        let kept = null;
+        try {
+            kept = JSON.parse(window.sessionStorage.getItem(OPENED));
+            window.sessionStorage.removeItem(OPENED);
+        } catch (_error) {
+            return;
+        }
+        if (!kept || kept[0] !== window.location.pathname) return;
+        document.querySelectorAll(FILTERS).forEach((button, index) => {
+            if (kept[1][index] && button.getAttribute('aria-expanded') !== 'true') toggleFilters(button);
+        });
+    }
+
+    document.addEventListener('dlux:page-leave', noteFilters);
+    window.addEventListener('pagehide', noteFilters);
+
+    document.addEventListener('click', (event) => {
+        const filters = event.target.closest(FILTERS);
+        if (filters) toggleFilters(filters);
         const opener = event.target.closest(MORE);
         if (!opener) return;
         if (menu && opener === menu.opener) closeMenu(false);
@@ -173,7 +206,9 @@ document.addEventListener('change', function (event) {
 
     document.addEventListener('dlux:page-content-loaded', () => {
         menu = null;
+        reopenFilters();
         showActiveTabs();
     });
+    reopenFilters();
     showActiveTabs();
 })();

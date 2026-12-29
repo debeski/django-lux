@@ -159,7 +159,7 @@ const wide = (page) => page.evaluate(() => {
   let taken = 0;
   for (const sheet of document.styleSheets) {
     if (!sheet.href?.includes('ribbon/css/ribbon.css')) continue;
-    [...sheet.cssRules].forEach((rule, index) => { if (rule.media?.mediaText.startsWith('screen')) { sheet.deleteRule(index); taken += 1; } });
+    for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) if (sheet.cssRules[index].media?.mediaText.startsWith('screen')) { sheet.deleteRule(index); taken += 1; }
   }
   if (taken !== 2) throw new Error(`phone blocks: ${taken}`);
 });

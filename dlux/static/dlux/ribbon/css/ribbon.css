@@ -918,7 +918,8 @@
    layout. The blocks they stand in on a wide screen step aside (display: contents), so
    the line is one flex row of the ribbon. The other filters open below it. */
 .dlux-ribbon-filters,
-.dlux-ribbon-more {
+.dlux-ribbon-more,
+.dlux-ribbon-menu {
     display: none;
 }
 
@@ -1043,7 +1044,8 @@
         color: var(--dlux-ink-muted);
     }
 
-    /* The other filters: behind Filters. */
+    /* The other filters: behind Filters. They stay in sight without that button, as in a
+       project's older copy of a ribbon template. */
     .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search) {
         order: 7;
         flex: 1 1 8rem;
@@ -1053,6 +1055,13 @@
     }
 
     .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > [class*="col-md-3"] {
+        order: 7;
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header:has(.dlux-ribbon-filters) .dlux-ribbon-filter .row:first-of-type > [class*="col-md-3"] {
         display: none;
     }
 
@@ -1062,8 +1071,8 @@
         padding: 0;
     }
 
-    .dlux-ribbon-header:not(.is-filtering) .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search),
-    .dlux-ribbon-header:not(.is-filtering) .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
+    .dlux-ribbon-header:has(.dlux-ribbon-filters):not(.is-filtering) .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search),
+    .dlux-ribbon-header:has(.dlux-ribbon-filters):not(.is-filtering) .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
         display: none;
     }
 
@@ -1148,6 +1157,7 @@
     }
 
     .dlux-ribbon-menu {
+        display: block;
         position: absolute;
         inset-block-start: calc(100% + .25rem);
         inset-inline-end: .5rem;
@@ -1177,11 +1187,5 @@
 
     .dlux-ribbon-menu button:is(:hover, :focus-visible) {
         background: var(--dlux-hover-bg);
-    }
-}
-
-@media not (screen and (max-width: 767.98px)) {
-    .dlux-ribbon-menu {
-        display: none;
     }
 }

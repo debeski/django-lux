@@ -172,3 +172,43 @@ for (const language of ['en', 'ar']) {
     assert.ok(seen.off <= 2, JSON.stringify(seen));
   }));
 }
+
+test('the filters stay open after a choice in them, with the focus where it was', () => on(390, 'en', '/sys/logs/', async (page) => {
+  const others = page.locator('.dlux-ribbon .form-group:not(.dlux-ribbon-search)').first();
+  const search = () => page.$eval('.dlux-ribbon-search input', (field) => Math.round(field.getBoundingClientRect().width));
+  const room = await search();
+  await page.click('[data-dlux-ribbon-filters]');
+  assert.equal(await search(), room);
+  for (const inPlace of [true, false]) {
+    const year = page.locator('.dlux-ribbon select[name="year"]');
+    if (!inPlace) await page.evaluate(() => { delete window.DluxInplace; });
+    await year.evaluate((select) => {
+      window.e2eOld = true;
+      select.focus();
+      select.value = select.value ? '' : Array.from(select.options).find((option) => option.value).value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForURL(inPlace ? /year=\d/ : /year=(&|$)/);
+    await page.waitForLoadState('networkidle');
+    await page.waitForFunction(() => document.querySelector('.dlux-ribbon-header')?.classList.contains('is-filtering'));
+    assert.equal(await page.evaluate(() => window.e2eOld === true), inPlace);
+    assert.equal(await others.isVisible(), true);
+    assert.equal(await page.getAttribute('[data-dlux-ribbon-filters]', 'aria-expanded'), 'true');
+    if (inPlace) assert.equal(await page.evaluate(() => document.activeElement.name), 'year');
+  }
+  // Another page starts closed, and so does this one after a visit elsewhere.
+  await page.goto(`${BASE}/sys/users/`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/sys/logs/`, { waitUntil: 'networkidle' });
+  assert.equal(await others.isVisible(), false);
+}));
+
+test('a menu left open goes when the phone is turned, and an older ribbon template keeps its filters', () => on(390, 'en', '/sys/users/', async (page) => {
+  await page.click('[data-dlux-ribbon-more]');
+  assert.equal(await page.locator('.dlux-ribbon-menu').isVisible(), true);
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert.equal(await page.locator('.dlux-ribbon-menu').isVisible(), false);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto(`${BASE}/sys/logs/`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.querySelector('.dlux-ribbon-filters').remove());
+  assert.equal(await page.locator('.dlux-ribbon .form-group:not(.dlux-ribbon-search)').first().isVisible(), true);
+}));

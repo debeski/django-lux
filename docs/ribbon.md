@@ -685,7 +685,7 @@ all phone rules in `ribbon.css`.
 | In the line | What it is |
 |---|---|
 | Search | The search field, with its buttons inside. |
-| **Filters** | Opens the other filters and the advanced ones below the line. Its number is how many of them filter now. Only drawn when there are any. |
+| **Filters** | Opens the other filters and the advanced ones below the line. Its number is how many of them filter now. Only drawn when there are any. They stay open when a choice in them draws the page again. |
 | **⋯** | A menu that names the other buttons, icon and text, and presses them. A button that a script adds is in it too. |
 | The main button | The first one with `btn-primary`, else the first. A text whose first word DjangoLux knows shows that word: "Add New User" is "Add". The words are `short_button_words` in the texts of each language, so a project's language brings its own. |
 
