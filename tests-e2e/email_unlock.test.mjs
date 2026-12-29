@@ -63,7 +63,7 @@ test('mail switches stay open after Apply, a passed test and Save', async () => 
   const modal = page.locator('#universalDynamicModal');
   try {
     await openStep(page, 'email');
-    await modal.locator('[name="email_config_enabled"]').click();
+    await modal.locator('[name="email_config_enabled"]').setChecked(true);
     await choose(page, 'email_config_transport', 'direct');
     await choose(page, 'email_config_secret_storage', 'encrypted_db');
     const starttls = modal.locator('[name="email_config_use_tls"]');

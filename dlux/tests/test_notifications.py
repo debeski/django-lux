@@ -582,6 +582,24 @@ class NotificationSettingsFormTests(TestCase):
         self.assertEqual(normalize_notification_config({'flash': {'style': 'accent'}})['flash']['style'], 'accent')
         self.assertEqual(normalize_notification_config({'flash': {'style': 'neon'}})['flash']['style'], 'panel')
 
+    def test_the_page_carries_the_shape_of_a_notice_unless_notices_are_off(self):
+        from django.template.loader import render_to_string
+
+        def page(config, notices=()):
+            return render_to_string('dlux/notifications/messages.html', {
+                'dlux_notification_config': normalize_notification_config(config), 'dlux_flash_notifications': notices})
+
+        blank = page({'flash': {'position': 'bottom_end', 'timeout_ms': 0}})
+        self.assertInHTML('<span class="dlux-alert__message"></span>', blank)
+        self.assertIn('<template data-dlux-flash-template>', blank)
+        self.assertIn('data-dlux-flash-position="bottom_end"', blank)
+        self.assertIn('data-dlux-flash-timeout="0"', blank, '0 keeps a notice until it is closed')
+        self.assertNotIn('data-dlux-flash-template', page({'enabled': False}))
+        self.assertNotIn('data-dlux-flash-template', page({'flash': {'enabled': False}}))
+        shown = page({}, [{'tags': 'success', 'message': 'Kept.', 'id': 7}])
+        self.assertEqual(shown.count('class="dlux-flash-container"'), 2)
+        self.assertInHTML('<span class="dlux-alert__message">Kept.</span>', shown)
+
     def test_the_stripe_belongs_to_the_accent_style_only(self):
         from pathlib import Path
         import dlux
@@ -684,3 +702,72 @@ class NotificationSettingsFormTests(TestCase):
         form = SystemSettingsForm(instance=settings_obj)
 
         self.assertFalse(form.initial['notifications_enabled'])
+
+
+class NotificationOriginTests(TestCase):
+    """The line under a notification: words for the reader, not the codes of the program."""
+
+    def origin(self, language='en', **values):
+        from django.utils import translation
+
+        from dlux.notifications import _origin_text
+
+        with translation.override(language), patch(
+                'dlux.translations.get_current_language_code', return_value=language):
+            return _origin_text(DluxNotification(**values))
+
+    def test_a_code_without_a_name_is_not_shown(self):
+        backup = {'category': 'backup', 'action': 'backup_progress'}
+        self.assertEqual(self.origin(**backup), 'Backup')
+        self.assertEqual(self.origin('ar', **backup), 'النسخ الاحتياطي')
+        self.assertEqual(self.origin(category='system', action='dlux_update_applied'), 'System')
+        self.assertEqual(self.origin(category='my_area', action='MY_CODE'), '')
+
+    def test_the_kind_of_record_and_the_action_are_in_the_readers_language(self):
+        change = {'source_model_key': 'auth.group', 'source_model': 'مجموعة', 'category': 'crud', 'action': 'update'}
+        self.assertEqual(self.origin(**change).split(' · ')[1], 'Update')
+        self.assertNotIn('مجموعة', self.origin(**change))
+        self.assertEqual(self.origin('ar', **change).split(' · ')[1], 'تحديث')
+
+    def test_a_model_that_is_gone_keeps_the_name_it_had(self):
+        self.assertEqual(self.origin(source_model_key='gone.model', source_model='Old Paper'), 'Old Paper')
+        self.assertEqual(self.origin(source_model_key='nonsense', source_model='Old Paper'), 'Old Paper')
+
+    def test_words_of_a_project_are_shown_as_they_are(self):
+        self.assertEqual(self.origin(category='Payroll', action='Batch sent'), 'Payroll · Batch sent')
+
+    def test_every_category_of_dlux_has_a_name(self):
+        import ast
+        import re
+        from pathlib import Path
+
+        import dlux
+        from dlux.translations import get_strings
+
+        found = {'general'}
+        for path in Path(dlux.__file__).parent.rglob('*.py'):
+            if {'tests', 'migrations', 'scaffold'} & set(path.parts):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if not isinstance(node, ast.Call) or not re.search('notify|notice', ast.unparse(node.func)):
+                    continue
+                for word in node.keywords:
+                    if word.arg == 'category':
+                        found |= {v.value for v in ast.walk(word.value) if isinstance(v, ast.Constant)}
+        self.assertLessEqual({'backup', 'security', 'system', 'crud'}, found, 'the scan missed calls')
+        english, arabic = get_strings('en'), get_strings('ar')
+        for name in sorted(found):
+            with self.subTest(category=name):
+                self.assertTrue(english.get(f'notification_category_{name}'))
+                self.assertRegex(arabic.get(f'notification_category_{name}') or '', '[\u0600-\u06ff]')
+
+    def test_the_list_prints_the_line(self):
+        user = User.objects.create_user('origin-reader', password='testpass123')
+        settings_obj = SystemSettings.load()
+        settings_obj.is_configured = True
+        settings_obj.save()
+        note = DluxNotification.objects.create(title='Backup done', category='backup', action='backup_progress')
+        DluxNotificationState.objects.create(user=user, notification=note)
+        request = RequestFactory().get('/')
+        request.user, request.session = user, SessionStore()
+        self.assertIn(get_notification_context(request)['items'][0]['origin'], {'Backup', 'النسخ الاحتياطي'})

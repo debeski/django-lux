@@ -303,11 +303,11 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 - The create-user modal can set `profile.preferences["force_password_change"]`.
   `DluxMiddleware` then sends that user to `/accounts/profile/?force_password_change=1`
   until a password change succeeds, which clears the marker; the new password must
-  differ from the old one. Initial User Setup waits until then.
+  differ from the old one. An account without a password is let through. Initial User Setup waits until then.
 - `/sys/admin/force-password-change-all/` is a POST-only superuser endpoint behind
   the Options Admin panel. It requires the
   [current password](security-dsrp-1.md#when-the-current-password-is-asked-for) and sets the same marker
-  on every non-superuser, keeping their other preferences. It writes 500 profiles per
+  on every non-superuser with a password, keeping their other preferences. It writes 500 profiles per
   `bulk_update`, so its query count does not grow per user.
 - `/sys/logs/` and `/sys/logs/<int:pk>/details/` require `dlux.view_activitylog` or
   superuser status. Activity snippets on user-detail pages need the same permission.
@@ -614,10 +614,14 @@ Common keys in `get_system_config()`:
   relay), `dlux.utils.email_flow_ready()` whether a page may tell someone to wait for
   an email (see [Ready to send](settings/email.md#ready-to-send)), and `dlux.utils.describe_mail_failure(exc)` names the failed hop
   and step of a send. `dlux.utils.queue_dlux_mail(subject, message, recipients,
-  from_email=, alert_on_failure=)` sends DjangoLux mail off the request path: queued
+  from_email=, alert_on_failure=, feature=)` sends DjangoLux mail off the request path: queued
   for `dlux_worker`, or sent in-process after commit when no worker runs (see
   [How mail leaves](settings/email.md#how-mail-leaves));
-  `dlux.utils.send_dlux_mail` sends synchronously.
+  `dlux.utils.send_dlux_mail` sends synchronously. While an administrator has email
+  [switched off](settings/email.md#switching-email-off) (`email_config`'s
+  `switched_off`, `dlux.utils.email_switched_off()`) they send nothing, answer `False`
+  and `0`, and tell the administrators which `feature` had mail to send (`signin_code`,
+  `password_reset`, `registration`, `account_notice`, `notifications`, else `other`).
   The `relay` option is offered only while the internal relay answers on
   `smtp-relay:1025` (`dlux.utils.internal_smtp_relay_available`; its greeting via
   `dlux.utils.internal_smtp_relay_greeting`, read by
@@ -845,9 +849,11 @@ Add the ones your project introduces to its `translations.py`; a name without a 
 written, and a model in the Logging step by its verbose name. DjangoLux translates every action
 and model name it writes itself.
 
-Retention is enforced by the `dlux_prune_activity_log` management command (deletes
-`user`/`system` rows past their `retention_days`; skips `audit` unless its
-`retention_days > 0`; supports `--dry-run`). The `/sys/logs/` view shows user/system/audit
+The worker enforces retention once a day (`dlux-prune-activity-log`): it deletes
+`user`/`system` rows past their `retention_days` for good, skips `audit` unless its own
+`retention_days > 0`, and writes a `LOG_PRUNED` audit entry with the number of rows. The
+`dlux_prune_activity_log` management command does the same at once; its `--dry-run` only
+counts. The `/sys/logs/` view shows user/system/audit
 tabs (`?category=`); the audit tab is restricted to superusers/global staff.
 
 ### Profile Page and Onboarding (`profile_config`)

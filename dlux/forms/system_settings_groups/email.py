@@ -5,9 +5,11 @@ Mixed into SystemSettingsForm; see dlux/forms/system_settings.py.
 
 from email.utils import getaddresses
 
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.utils.crypto import constant_time_compare
+from django.utils.html import format_html, format_html_join
 
 from ...system.constants import (
     EMAIL_CONFIG_RESULT_FIELDS,
@@ -107,6 +109,7 @@ from ...utils import (
     apply_system_settings_import,
     get_email_service_status,
     email_features_unlocked,
+    email_switch_on,
     get_system_config,
     has_section_models,
     normalize_system_settings_import_payload,
@@ -167,6 +170,7 @@ def pack_email_config(values, existing):
         'default_from_email': values.get('email_config_default_from_email') or '',
         'failure_notification_recipients': values.get('email_config_failure_recipients') or '',
         'enabled': bool(values.get('email_config_enabled', False)),
+        'switched_off': existing.get('switched_off', False),
         'timeout': values.get('email_config_timeout') or 0,
         **{key: existing.get(key, '') for key in EMAIL_CONFIG_RESULT_FIELDS},
     }
@@ -211,6 +215,26 @@ def pack_email_config(values, existing):
     config = normalize_email_config(payload)
     config['password_configured'] = bool(config.get('encrypted_password'))
     return config
+
+
+def settle_email_switch(config, existing, *, shown):
+    """Store whether an administrator turned email off, as opposed to never having touched the switch.
+
+    ``shown`` says that the switch was on the submitted form. It shows on for a server
+    that sends without it, so off means "stop" only where it stood on before.
+    """
+    off = config.get('switched_off') or (shown and email_switch_on(existing))
+    return normalize_email_config({**config, 'switched_off': bool(off) and not config.get('enabled')})
+
+
+def people_with_emailed_codes_only():
+    """``(people whose second step is an emailed code and nothing else, those of them without backup codes)``."""
+    Profile = apps.get_model('dlux', 'Profile')
+    rows = Profile.all_objects.filter(
+        user__is_active=True, is_email_2fa_enabled=True, is_totp_2fa_enabled=False,
+    ).values_list('backup_codes', flat=True)
+    codes = list(rows)
+    return len(codes), sum(1 for stored in codes if not stored)
 
 
 class EmailCleanMixin:
@@ -292,6 +316,38 @@ class EmailCleanMixin:
             return self.cleaned_data[form_name]
         stored = getattr(self.instance, 'email_config', None)
         return stored.get(key, default) if isinstance(stored, dict) else default
+
+    def _refuse_own_lockout_by_email(self):
+        """Nobody may switch off the mail that brings their own sign-in code when nothing else lets them in."""
+        user = self._user or getattr(self.request, 'user', None)
+        profile = getattr(user, 'profile', None)
+        if (profile is not None and profile.is_email_2fa_enabled and not profile.is_totp_2fa_enabled
+                and not profile.backup_codes):
+            from ...translations import get_strings
+
+            self.add_error('email_config_enabled', get_strings().get('email_off_own_lockout'))
+
+    def email_off_notice_html(self, s):
+        """What stops while email is off, under the switch: the features that are on, and who is left without a code."""
+        from ..builders import _boolean_field_checked
+
+        on = [
+            str(self.fields[name].label)
+            for name in ('email_2fa', 'forgot_password_enabled', 'public_registration_enabled', 'notification_email_enabled')
+            if name in self.fields and _boolean_field_checked(self, name)
+        ]
+        lines = [s.get('email_off_notice')]
+        if on:
+            lines.append(s.get('email_off_features').format(features=s.get('list_separator', ', ').join(on)))
+        if self.mode != 'setup' and self.single_step_index in (None, SETUP_STEP_EMAIL):
+            only_email, locked_out = people_with_emailed_codes_only()
+            if only_email:
+                lines.append(s.get('email_off_people').format(count=only_email, locked=locked_out))
+        return format_html(
+            "<div class='dlux-settings-block alert alert-warning small{}' role='status' data-email-off-notice>{}</div>",
+            ' d-none' if _boolean_field_checked(self, 'email_config_enabled') else '',
+            format_html_join('', "<div>{}</div>", ((line,) for line in lines if line)),
+        )
 
     def clean_email_2fa(self):
         return self._auth_toggle_clean('email_2fa', False)

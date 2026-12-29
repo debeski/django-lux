@@ -123,7 +123,7 @@
         function jobFailed(button, label, message) {
             button.disabled = false;
             button.innerHTML = label;
-            if (window.showToast) window.showToast(message || button.dataset.dluxJobFailedLabel || '');
+            if (window.showToast) window.showToast(message || button.dataset.dluxJobFailedLabel || '', 'error');
         }
 
         function pollJob(button, label, statusUrl) {

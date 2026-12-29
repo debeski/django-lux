@@ -6,8 +6,6 @@
     direction: ltr !important;
     z-index: 2147483647 !important;
     position: fixed !important;
-    right: auto !important;
-    bottom: auto !important;
     background-color: #fff !important;
     color: #333 !important;
     border: 1px solid #ddd !important;

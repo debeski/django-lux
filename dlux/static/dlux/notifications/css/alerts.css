@@ -33,9 +33,7 @@
 }
 
 .dlux-flash-container[data-dlux-flash-position="top_end"],
-.dlux-page-alert-container[data-dlux-flash-position="top_end"],
-.dlux-flash-container[data-dlux-flash-position="titlebar_end"],
-.dlux-page-alert-container[data-dlux-flash-position="titlebar_end"] {
+.dlux-page-alert-container[data-dlux-flash-position="top_end"] {
     left: auto !important;
     right: auto !important;
     inset-inline-end: calc(1rem + var(--dlux-safe-end, 0px)) !important;

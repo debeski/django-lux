@@ -9,20 +9,22 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
+from ..auth.forced_change import NO_PASSWORD
+
 
 BATCH_SIZE = 500
 
 
 def force_password_change_for_all_non_superusers():
-    """Set the existing first-login password-change marker on every non-superuser.
+    """Set the existing first-login password-change marker on every non-superuser with a password.
 
     Works in batches of ``BATCH_SIZE`` profiles (two queries each), so the
     request stays short however many accounts exist. Returns
-    ``(newly_marked, non_superusers)``.
+    ``(newly_marked, non_superusers_with_a_password)``.
     """
     User = get_user_model()
     Profile = apps.get_model('dlux', 'Profile')
-    users = User.objects.filter(is_superuser=False)
+    users = User.objects.filter(is_superuser=False).exclude(**NO_PASSWORD)
     updated_count = 0
 
     with transaction.atomic():

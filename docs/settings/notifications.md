@@ -16,7 +16,7 @@ Short notices that appear and go.
 | Setting | Default | What it does |
 |---|---|---|
 | **Show flash notices** `notification_flash_enabled` | on | Shows them. Off locks the flash settings below. |
-| **Flash position** `notification_flash_position` | Top center | *Top center*, *Top start*, *Top end*, *Titlebar end* (the same place as Top end), *Bottom start* or *Bottom end*. The top positions sit just under the titlebar. Start is the left in English and the right in Arabic. |
+| **Flash position** `notification_flash_position` | Top center | *Top center*, *Top start*, *Top end*, *Bottom start* or *Bottom end*. The top positions sit just under the titlebar. Start is the left in English and the right in Arabic. |
 | **Flash size** `notification_flash_size` | Balanced | *Compact*, *Balanced* or *Prominent*: the width and padding. |
 | **Flash style** `notification_flash_style` | Panel | *Accent* has a coloured edge, *Panel* is raised, *Flat* has only a thin border. |
 | **Flash text size** `notification_flash_text_size` | Medium | *Small*, *Medium* or *Large*. |
@@ -46,7 +46,7 @@ Written by DjangoLux when somebody creates, changes or deletes a record that bel
 |---|---|---|
 | **Enable automatic ScopedModel CRUD notifications** `notification_auto_crud_enabled` | on | Tells the people who watch that kind of record, and those the record itself names, such as its owner, if they may see it. The person who made the change gets only a flash notice, for new and deleted records. Off locks the three below. |
 | **Automatic create notifications** `notification_auto_create` | on | For new records. |
-| **Automatic update mode** `notification_auto_update` | Summary | For changes: *Off*, *Summary* or *Full*. Summary and Full send one line with the record and the names of up to three changed fields; Full also reports a change whose fields are not known. |
+| **Automatic update mode** `notification_auto_update` | Summary | For changes: *Off*, *Summary* or *Full*. *Summary* sends one line with the record and the names of up to three changed fields. *Full* also lists every changed field with its old and new value when the notification is opened, without the fields its reader may not see, and reports a change whose fields are not known. |
 | **Automatic delete notifications** `notification_auto_delete` | on | For deleted records. |
 
 [Notifications](../ui-integration.md#notifications) describes the rules and how a project sends its own.

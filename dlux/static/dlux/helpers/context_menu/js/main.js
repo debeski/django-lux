@@ -387,14 +387,14 @@
 
         const actions = [
             {
-                label: dluxStrings.edit_label || 'تعديل',
+                label: dluxStrings.edit_label || 'Edit',
                 icon: 'bi bi-pencil',
                 type: 'event',
                 event: 'dlux:subsection:edit'
             },
             { type: 'divider' },
             {
-                label: dluxStrings.delete_label || 'حذف',
+                label: dluxStrings.delete_label || 'Delete',
                 icon: 'bi bi-trash',
                 textClass: 'text-danger',
                 type: 'event',

@@ -179,7 +179,7 @@ class HomeScreenTests(TestCase):
         cache.clear()
         self.assertEqual(self.client.get(address).status_code, 200)
 
-    def test_a_signed_in_page_and_the_public_shell_have_them_too(self):
+    def test_a_signed_in_page_has_them_and_the_public_shell_on_request(self):
         user = get_user_model().objects.create_superuser('boss', password='x')
         self.client.force_login(user)
         self.assertIn('rel="manifest"', self.head(reverse('user_profile')))
@@ -188,5 +188,16 @@ class HomeScreenTests(TestCase):
 
         request = RequestFactory().get('/')
         request.user, request.session = user, {}
-        html = engines['django'].from_string("{% extends 'dlux/public_base.html' %}").render({}, request)
+        def public(block=''):
+            return engines['django'].from_string("{% extends 'dlux/public_base.html' %}{% load dlux_tags %}" + block).render({}, request)
+
+        # Strangers may not reach /sys/ through the project's proxy.
+        html = public()
+        self.assertNotIn('/sys/', html.split('</head>')[0])
+        self.assertNotIn('rel="manifest"', html)
+        self.assertNotIn('apple-touch-icon', html)
+        self.assertNotIn('data-dlux', html.split('</head>')[0])
+        self.assertEqual(html.count('name="theme-color"'), 1)
+        html = public('{% block home_screen %}{% dlux_home_screen colour=dlux_public.theme.color %}{% endblock %}')
         self.assertEqual(html.count('rel="manifest"'), 1)
+        self.assertEqual(html.count('name="theme-color"'), 1)

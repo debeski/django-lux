@@ -284,7 +284,7 @@ def _build_generic_detail_context(instance, request=None):
                     value = format_html(
                         '<a href="{}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> {}</a>',
                         value.url,
-                        s.get("btn_download", "تحميل"),
+                        s.get('label_download'),
                     )
                 else:
                     value = "-"
@@ -483,8 +483,12 @@ def _build_generic_filter_class(model, *, keyword_only=False):
             for name in ('year', 'date_gte', 'date_lte'):
                 self.filters.pop(name, None)
 
+        for name, key in (('date_gte', 'filter_date_from'), ('date_lte', 'filter_date_to')):
+            if name in self.filters:
+                self.filters[name].extra['widget'].attrs['placeholder'] = s.get(key)
+
         if date_field and 'year' in self.filters:
-            year_label = s.get('filter_year', 'السنة')
+            year_label = s.get('filter_year')
             self.filters['year'].label = year_label
             self.filters['year'].extra['empty_label'] = year_label
             years = self.Meta.model.objects.dates(date_field, 'year').distinct()
@@ -537,19 +541,18 @@ def _build_generic_filter_class(model, *, keyword_only=False):
             field_name=date_field,
             lookup_expr="gte",
             label='',
-            widget=dj_forms.DateInput(attrs={'class': 'form-control dlux-datepicker', 'placeholder': 'من تاريخ', 'autocomplete': 'off'}),
+            widget=dj_forms.DateInput(attrs={'class': 'form-control dlux-datepicker', 'autocomplete': 'off'}),
         )
         attrs["date_lte"] = django_filters.DateFilter(
             field_name=date_field,
             lookup_expr="lte",
             label='',
-            widget=dj_forms.DateInput(attrs={'class': 'form-control dlux-datepicker', 'placeholder': 'إلى تاريخ', 'autocomplete': 'off'}),
+            widget=dj_forms.DateInput(attrs={'class': 'form-control dlux-datepicker', 'autocomplete': 'off'}),
         )
         attrs["year"] = django_filters.ChoiceFilter(
             field_name=f"{date_field}__year",
             lookup_expr="exact",
             choices=[],
-            empty_label="السنة",
         )
 
     # Apply same default exclusions to filters to avoid clutter

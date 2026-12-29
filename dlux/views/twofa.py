@@ -51,7 +51,7 @@ from ..auth.trust import (
     trusted_device_model,
     trusted_device_token_hash,
 )
-from ..utils import email_flow_ready, get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
+from ..utils import email_flow_ready, email_switched_off, get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, note_held_mail, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
 
 User = get_user_model()
 logger = logging.getLogger('dlux')
@@ -475,6 +475,8 @@ def prepare_login_2fa_challenge(request, user, *, next_url='', default_redirect=
         session[PRE_2FA_METHOD_SESSION_KEY] = 'email'
         session[PRE_2FA_EMAIL_SENT_SESSION_KEY] = bool(auto_sent or _email_otp_exists(user, 'login'))
         session[PRE_2FA_EMAIL_AUTO_SENT_SESSION_KEY] = bool(auto_sent)
+        if not auto_sent and profile.backup_codes and email_switched_off():
+            session[PRE_2FA_METHOD_SESSION_KEY] = 'backup_code'
     session.modified = True
     return auto_sent
 
@@ -528,6 +530,11 @@ def send_otp(request, user, intent='login', recipient_email=None):
     if not recipient_email:
         return False
 
+    if email_switched_off():
+        # Before a code is stored: the page must not say that one is on its way.
+        note_held_mail('signin_code')
+        return False
+
     _record_twofa_ip_event('send', request, intent)
 
     code = _generate_email_otp_code()
@@ -550,7 +557,7 @@ def send_otp(request, user, intent='login', recipient_email=None):
     subject = s.get(subject_key)
     body = s.get(body_key).format(code=code, minutes=lifetime // 60)
 
-    if not queue_dlux_mail(subject, body, [recipient_email]):
+    if not queue_dlux_mail(subject, body, [recipient_email], feature='signin_code'):
         logger.warning("Failed to send OTP challenge email for user pk=%s intent=%s", user.pk, intent)
         return False
     logger.info("Queued OTP challenge email for user pk=%s intent=%s", user.pk, intent)
@@ -644,7 +651,7 @@ def get_2fa_config():
 
 def _login_user_methods(user):
     return {
-        'email': user.profile.is_email_2fa_enabled,
+        'email': user.profile.is_email_2fa_enabled and not email_switched_off(),
         'phone': user.profile.is_phone_2fa_enabled,
         'totp': user.profile.is_totp_2fa_enabled,
         'backup': bool(user.profile.backup_codes),
@@ -840,6 +847,8 @@ def verify_otp_view(request, intent='login'):
         if is_ajax:
             return JsonResponse({'status': 'error', 'message': error_msg})
         error_message = error_msg
+    elif intent == 'login' and _primary_login_methods(user.profile) == ['email'] and email_switched_off():
+        error_message = s.get('2fa_email_switched_off_backup' if user_methods['backup'] else '2fa_email_switched_off')
 
     return render(request, 'dlux/auth/verify.html', {
         'intent': intent,

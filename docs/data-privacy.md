@@ -57,7 +57,8 @@ itself configurable in step 4, **Access & Security**, of
 
 - **Activity logs** have configurable retention/pruning per category
   (System Settings → logging); **audit** rows are kept by default (retention `0` =
-  keep forever) and are never auto-pruned unless you set a retention window.
+  keep forever) and are never auto-pruned unless you set a retention window. The worker
+  deletes what is older than its window once a day.
   An update entry keeps the old and new value of each changed field, masked for
   secret-looking names. A setting stored as one JSON value (System Settings'
   `extra_config`, `email_config` and the rest) is logged whole, with the secrets

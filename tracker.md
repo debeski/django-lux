@@ -38,7 +38,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
-  - [ ] 1.21.1: email switched off sends nothing, log retention runs by itself, "Full" notices list every change, changed ribbon buttons reach list pages, small fixes to texts and display. Projects adapt their sticky bars before they take 1.21.
+  - [ ] 1.21.1b1 is prepared, then its stable: email switched off sends nothing, log retention runs by itself, "Full" notices list every change, changed ribbon buttons reach list pages, High Contrast in dark themes, a security fix for sorting, small fixes to texts and display. Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.
   - [ ] 1.23.0: ribbon smart overflow, table/card truncation, card/grid list view, on phones tables as list rows.
   - [ ] 1.24.0: audio, media tools, HTML transactional mail. 1.25.0: admin panel.
@@ -46,12 +46,12 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-29 1.21.1b1: the Python suite 5,534 OK on SQLite (10 skipped) and on PostgreSQL 17 (3 skipped), the whole browser suite 830/830, `release_check` bare and against v1.21.0.
 - 2026-12-27 1.21.0b4: the Python suite 5,476 OK, its changed parts on PostgreSQL 17 and Django 5.2, 6.0 and 6.1, the browser suite 809 of 810 (the last one on a rerun); a real phone.
 - 2026-12-27 1.21.0b2: the Python suite and the browser tests of the Operations window; on b1 the whole browser suite 803/803.
-- 2026-12-26 1.20.3: the whole Python suite 5,390 OK (9 skipped), the whole browser suite 737/737 on its first beta, `release_check` bare + v1.20.2 + `--classify`.
 ### One-line info about last time edited Docs:
+- 2026-12-29: `ui-integration.md` (names for notification categories and actions, High Contrast), `template-customization.md` (home screen links on public pages).
 - 2026-12-27: neutral examples in `deprecation-countdown.md`, `ocr.md`, `document-files.md`, `reference.md` and others.
-- 2026-12-26: `social-signin.md` and `adding-system-settings.md` (fields that follow a switch), `security-dsrp-1.md` (captcha name), `ui-integration.md` "Text in a form layout".
 
 ## Part 2: Global
 ### Global Standard Helpers, Shortcuts, Info, etc.:

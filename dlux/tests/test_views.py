@@ -236,7 +236,7 @@ class GeneralViewsTests(TestCase):
         settings_obj = SystemSettings.load()
 
         # Off in the Email step.
-        settings_obj.email_config = normalize_email_config({'enabled': False})
+        settings_obj.email_config = normalize_email_config({'switched_off': True})
         settings_obj.save(update_fields=['email_config'])
         state = self.client.get(reverse('options_view')).context['email_service']['state']
         self.assertEqual(state, 'degraded')
@@ -3227,7 +3227,7 @@ class TwoFactorSecurityViewTests(TestCase):
     def test_email_otp_is_stored_hashed_in_cache(self):
         captured = {}
 
-        def fake_send_dlux_mail(subject, body, recipients, fail_silently=False):
+        def fake_send_dlux_mail(subject, body, recipients, fail_silently=False, **kwargs):
             captured['body'] = body
             return 1
 
@@ -3253,7 +3253,7 @@ class TwoFactorSecurityViewTests(TestCase):
         }
         captured = {}
 
-        def fake_mail(subject, body, recipients, fail_silently=False):
+        def fake_mail(subject, body, recipients, fail_silently=False, **kwargs):
             captured['body'] = body
             return 1
 
@@ -3295,7 +3295,7 @@ class TwoFactorSecurityViewTests(TestCase):
         self.user.profile.save(update_fields=['is_email_2fa_enabled', 'email_verified_at'])
         captured = {}
 
-        def fake_send_dlux_mail(subject, body, recipients, fail_silently=False):
+        def fake_send_dlux_mail(subject, body, recipients, fail_silently=False, **kwargs):
             captured['recipients'] = recipients
             return 1
 

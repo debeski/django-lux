@@ -79,7 +79,7 @@
             cell.dataset.translationCell = 'true';
             cell.dataset.source = 'missing';
             cell.innerHTML = `
-                <textarea class="form-control form-control-sm glass-input" rows="2" data-translation-input data-lang="${escapeHtml(code)}" data-key="${escapeHtml(key)}" data-base-value="" data-override-value="" placeholder=""></textarea>
+                <textarea class="form-control form-control-sm glass-input" rows="2" data-translation-input dir="auto" data-lang="${escapeHtml(code)}" data-key="${escapeHtml(key)}" data-base-value="" data-override-value="" placeholder=""></textarea>
                 <span class="badge dlux-translation-source">missing</span>
             `;
             row.appendChild(cell);

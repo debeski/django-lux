@@ -1,4 +1,4 @@
-{% if user.is_authenticated %}
+{% load dlux_tags %}{% if user.is_authenticated %}
 <div
     class="dlux-notifications no-print{% if not dlux_notifications_enabled %} d-none{% endif %}"
     data-dlux-notifications
@@ -64,19 +64,18 @@
                 data-level="{{ item.level }}"
                 data-source="{{ item.source }}"
                 data-action="{{ item.action }}"
-                data-origin="{{ item.source_model|default:item.source_label }}"
+                data-origin="{{ item.origin }}"
                 data-target-url="{{ item.target_url }}"
                 data-locked="{{ item.metadata.locked|yesno:'true,false' }}"
                 data-progress="{{ item.metadata.progress|default:0 }}"
                 data-progress-message="{{ item.metadata.progress_message|default:'' }}"
                 data-backup-progress="{{ item.metadata.backup_progress|yesno:'true,false' }}"
+                data-changes="{{ item.changes|json_text }}"
             >
                 <span class="dlux-notifications__dot dlux-notifications__dot--{{ item.level }}"></span>
                 <span class="dlux-notifications__item-body">
                     <span class="dlux-notifications__item-title">{{ item.title|default:item.message }}</span>
-                    <span class="dlux-notifications__item-meta">
-                        {{ item.source_model|default:item.category }}{% if item.action %} · {{ item.action }}{% endif %}
-                    </span>
+                    {% if item.origin %}<span class="dlux-notifications__item-meta">{{ item.origin }}</span>{% endif %}
                     {% if item.metadata.backup_progress %}
                         <progress class="dlux-notifications__progress" max="100" value="{{ item.metadata.progress|default:0 }}"></progress>
                         <small class="dlux-notifications__progress-label">{{ item.metadata.progress|default:0 }}%</small>
@@ -101,6 +100,7 @@
             </div>
             <h6 class="dlux-notifications__detail-title" data-dlux-notifications-detail-title></h6>
             <p class="dlux-notifications__detail-message" data-dlux-notifications-detail-message></p>
+            <dl class="dlux-notifications__changes" data-dlux-notifications-detail-changes hidden></dl>
             <div class="dlux-notifications__detail-progress" data-dlux-notifications-detail-progress hidden>
                 <progress class="dlux-notifications__progress" max="100" value="0" data-dlux-notifications-detail-progress-bar></progress>
                 <small class="dlux-notifications__progress-label" data-dlux-notifications-detail-progress-label></small>

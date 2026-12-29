@@ -6,6 +6,7 @@
 
 .dlux-pdf-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.65rem;
@@ -25,6 +26,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+[dir="rtl"] .dlux-pdf-toolbar [class*="bi-chevron-"] {
+    transform: scaleX(-1);
 }
 
 .dlux-pdf-page-status {

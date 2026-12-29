@@ -934,7 +934,7 @@ def _check_stack_schema(ctx):
 
 
 EMAIL_STEP = 'System Settings > Email'
-EMAIL_OFF = f'Skipped: email delivery is off ({EMAIL_STEP}), so features that send mail stay locked.'
+EMAIL_OFF = f'Skipped: email delivery is off ({EMAIL_STEP}), so nothing is sent and features that send mail stay locked.'
 _EMAIL_NOT_CONFIGURED = {
     'relay_missing_upstream_host_port_or_from_email': 'the provider host or port, or the sender address, is missing',
     'relay_missing_password': 'a provider username is set but no password',
@@ -954,7 +954,7 @@ def _email_step(ctx):
         return skip(f'Skipped: the database is unavailable, so {EMAIL_STEP} cannot be read.')
     from django.apps import apps
 
-    from .utils import get_dlux_email_config, get_email_service_status
+    from .utils import email_switch_on, get_dlux_email_config, get_email_service_status
     from .utils.config import normalize_email_config
 
     try:
@@ -962,6 +962,7 @@ def _email_step(ctx):
         stored = normalize_email_config(getattr(SystemSettings.load(), 'email_config', {}) or {})
     except Exception as exc:
         return skip(f'Skipped: {EMAIL_STEP} cannot be read: {type(exc).__name__}.')
+    stored['enabled'] = email_switch_on(stored)
     return stored, get_dlux_email_config(), get_email_service_status(stored)
 
 

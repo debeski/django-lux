@@ -487,9 +487,9 @@ class DluxMiddleware:
             if prefix and prefix != '/' and request.path.startswith(prefix):
                 return None
 
-        profile = getattr(user, 'profile', None)
-        preferences = getattr(profile, 'preferences', {}) if profile is not None else {}
-        if not (isinstance(preferences, dict) and preferences.get('force_password_change')):
+        from .auth.forced_change import must_change_password
+
+        if not must_change_password(user):
             return None
 
         try:

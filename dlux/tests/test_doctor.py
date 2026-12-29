@@ -387,7 +387,7 @@ class DoctorEmailTests(_IsolatedSettingsTestCase):
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
                        EMAIL_HOST='unreachable.invalid', EMAIL_PORT=25)
     def test_email_off_skips_both_checks(self):
-        self._store(enabled=False, transport='direct', secret_storage='env')
+        self._store(switched_off=True, transport='direct', secret_storage='env')
         with patch('socket.create_connection', side_effect=AssertionError('probed with email off')):
             configured, reachable = self._run()
         for finding in (configured, reachable):

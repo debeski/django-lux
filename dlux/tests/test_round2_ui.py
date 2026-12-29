@@ -162,14 +162,14 @@ class ArabicStringsTests(TestCase):
     """R2-110: strings that stayed English on Arabic deployments."""
 
     def test_crud_notifications_are_translated(self):
-        from dlux.notifications import _crud_message
+        from dlux.notifications import crud_message
 
         record = type('Record', (), {'_meta': SimpleNamespace(verbose_name='قرار'), '__str__': lambda self: '99001'})()
         with _ArabicRequest():
-            self.assertEqual(_crud_message(record, 'create'), 'تمت إضافة قرار: 99001')
-            self.assertEqual(_crud_message(record, 'delete'), 'تم حذف قرار: 99001')
-            self.assertEqual(_crud_message(record, 'update', {'title': {}}), 'تم تعديل قرار: 99001 (title)')
-        self.assertEqual(_crud_message(record, 'create'), 'Created قرار: 99001')
+            self.assertEqual(crud_message(record, 'create'), 'تمت إضافة قرار: 99001')
+            self.assertEqual(crud_message(record, 'delete'), 'تم حذف قرار: 99001')
+            self.assertEqual(crud_message(record, 'update', {'title': {}}), 'تم تعديل قرار: 99001 (title)')
+        self.assertEqual(crud_message(record, 'create'), 'Created قرار: 99001')
 
     def test_device_labels_are_translated(self):
         from dlux.views.profile import _device_label

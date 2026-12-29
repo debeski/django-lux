@@ -1,19 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.21.0",
+  "version": "1.21.1b1",
   "display": {
-    "summary": "Pages open faster: DjangoLux's own pages switch in place instead of loading the whole site again, and so do tabs, filters, sorting and page numbers. On a phone the whole page scrolls, and the site can be put on the home screen with its own name and icon. The user menu stays open while you go from page to page.",
+    "summary": "Fixes, and settings that do what they say: with email switched off the site sends no mail, old log entries are deleted after the days you set, and High Contrast can be read in the dark themes.",
     "highlights": [
-      "Options, Reports, Users, the activity log, the profile, backups and sections open without loading the whole page again.",
-      "Tabs, filters, sorting and page numbers show the new rows in place, and the page keeps its position. Back and Forward work as usual.",
-      "On a computer the user menu stays open from page to page. A click elsewhere or Escape closes it.",
-      "Phones: the whole page scrolls, nothing hides behind the notch, notifications are wide enough to read, and sidebar entries can be moved with a finger.",
-      "Phones: add the site to the home screen, with its own name and icon. A site without a logo of its own now gets a proper icon too.",
-      "Activity log: the \"Created By\" column can be hidden, moved and renamed like the others.",
-      "Operations: open problems come first in the list, and a slow answer is no longer shown as a failed repair.",
-      "Signing in: a backup code works only once, and when two devices sign in at the same moment, the right ones stay signed in."
+      "Email off means off. The Email step names what stops, and administrators are told when something wanted to send mail.",
+      "Check the days in the Logging step before you update: if a number is set, older entries are now deleted every day, starting with the first. 0 keeps everything.",
+      "High Contrast: white text on black in the dark themes, and the open tab stands out in every theme.",
+      "Notifications say what they are about in words, and \"Full\" ones list every change with its old and new value.",
+      "Ribbon settings: a new name or icon for one of the project's own buttons now shows on list pages.",
+      "Messages that never appeared now do, such as \"saved\" or an export that failed.",
+      "Phones: the PDF toolbar fits the screen. The notes of the tour no longer cover what they explain.",
+      "A security fix for sorting lists."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.0"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.1b1"
   },
   "requires": {
     "updater_schema": ">=1",

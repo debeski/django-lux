@@ -172,10 +172,10 @@ class ForcePasswordChangeQueryCountTests(TestCase):
             return len(queries)
 
         for index in range(5):
-            User.objects.create_user(username=f"few-{index}")
+            User.objects.create_user(username=f"few-{index}", password="x")
         few = run()
         for index in range(60):
-            User.objects.create_user(username=f"many-{index}")
+            User.objects.create_user(username=f"many-{index}", password="x")
         many = run()
         self.assertEqual(few, many)
         self.assertEqual(

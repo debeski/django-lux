@@ -43,7 +43,8 @@
             text(widget, '[data-weather-feels]', data.feels_like + data.unit);
             text(widget, '[data-weather-description]', data.description);
             widget.querySelectorAll('[data-weather-icon]').forEach((node) => { node.className = 'bi bi-' + data.icon; });
-            const label = `${data.location}: ${data.description}, ${data.temperature}${data.unit}`;
+            // The marks keep "16°C" in one piece in a right-to-left sentence.
+            const label = `${data.location}: ${data.description}, \u2066${data.temperature}${data.unit}\u2069`;
             const button = widget.querySelector('[data-weather-toggle]');
             if (button) {
                 button.setAttribute('aria-label', label);

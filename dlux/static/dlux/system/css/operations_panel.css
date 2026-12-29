@@ -49,6 +49,12 @@
     mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 
+/* A link in the text, not a button of its own. */
+.dlux-ops-panel .btn.btn-link[data-dlux-ops-panel-findings-toggle] {
+    border: 0 !important;
+    box-shadow: none;
+}
+
 .dlux-ops-icon {
     padding: 0.15rem 0.4rem;
     border: 0;

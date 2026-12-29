@@ -37,7 +37,7 @@ const SWITCHES = [
     ['search_config.enabled', 'search_config.display_mode', 'titlebar_config.global_search_mode']],
   ['extras', 'weather_enabled', null, ['extra_config.weather.enabled']],
   ['extras', 'ocr_enabled', null, ['extra_config.ocr.enabled']],
-  ['email', 'email_config_enabled', null, ['email_config.enabled']],
+  ['email', 'email_config_enabled', null, ['email_config.enabled', 'email_config.switched_off']],
   ['backups', 'backup_scheduled_enabled', null, ['backup_config.scheduled_enabled']],
 ];
 

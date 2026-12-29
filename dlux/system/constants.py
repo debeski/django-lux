@@ -703,7 +703,6 @@ NOTIFICATION_FLASH_POSITIONS = {
     'top_center',
     'top_start',
     'top_end',
-    'titlebar_end',
     'bottom_start',
     'bottom_end',
 }

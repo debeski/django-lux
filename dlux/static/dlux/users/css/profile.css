@@ -35,6 +35,15 @@
 }
 
 /* Scoped Action Button for View Profile */
+.dlux-profile-round-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
 .glass-profile .action-btn {
     transition: all 0.3s ease;
     border-radius: 12px;

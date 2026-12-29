@@ -1329,6 +1329,13 @@ time. Legacy rows without metadata also rerender when the stored text exactly ma
 a known Dlux/app/project translation value; interpolated and free-form messages remain
 stored text.
 
+The small line under a notification names what it is about: the record's kind, or
+the category when there is no record, and the action. `category` and `action` are
+codes that rules match, so give your own a name with the strings
+`notification_category_<category>` and `action_<action>`. A code without a name is
+left out; a category or action written as plain words is shown as it is. The list
+endpoint returns the line as `origin`.
+
 Data model:
 
 - `DluxNotification(ScopedModel)`: durable event content, level, category,
@@ -1420,8 +1427,10 @@ System Settings store `notification_config` with:
 - `retention.default_expiry_days`
 - `automatic.scoped_model_crud`: master switch for automatic `ScopedModel` CRUD notification sources
 - `automatic.create/delete`: per-action gates under the automatic CRUD source
-- `automatic.update`: `off`, `summary`, or `full`; summary emits quiet changed-field
-  summaries and full keeps richer update metadata
+- `automatic.update`: `off`, `summary`, or `full`; `summary` sends one line that names the
+  record; `full` also lists every changed field with its old and new value when the
+  notice is opened, without the fields hidden from its reader (`changes` in the
+  serialized notice)
 - `automatic.actor_flash_actions/watchable`: actor flash defaults and model-watch support
 - `automatic.include_actor`: defaults to `false`; rules or model policy must
   deliberately opt successful automatic CRUD into durable self-notification
@@ -1583,8 +1592,9 @@ stamps `data-autohide="true"` on each message, so flash notices fade out after t
 Notifications step's flash timeout (`notification_config.flash.timeout_ms`,
 default 3200 ms, carried as `data-dlux-flash-timeout` on the container; `0` keeps
 them). `data-autoclose="false"` pins an alert that would otherwise auto-hide. The
-runtime binds the alerts present when the page loads; alerts a script adds later
-are not auto-hidden.
+runtime binds the alerts present when the page loads or arriving with a page
+switched in place, and any later one inside a flash container. Another alert that a
+script adds is not auto-hidden.
 
 ```html
 <!-- fades out after the flash timeout (3200 ms outside a flash container) -->
@@ -1594,6 +1604,19 @@ are not auto-hidden.
 <div class="alert alert-info">
     This setup notice remains visible until the user resolves it.
 </div>
+```
+
+A script shows such a notice with `window.showToast(text, kind)`; `kind` is
+`info` (the default), `success`, `warning` or `error`. The text is set as plain text,
+already in the page's language. The notice takes its look, place, time and the
+largest number at once from the Notifications step, through the
+`<template data-dlux-flash-template>` that `messages.html` puts on the page, and
+stands above an open window. With notifications or flash notices switched off it
+shows nothing and returns `null`, so a failure must also be told where it happened.
+A project that defines `window.showToast` itself keeps its own.
+
+```js
+if (window.showToast) window.showToast(button.dataset.savedMessage, 'success');
 ```
 
 Reserve `data-autohide="true"` for transient success/error notices. Alerts that

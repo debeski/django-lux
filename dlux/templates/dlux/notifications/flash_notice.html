@@ -1,0 +1,13 @@
+<div class="alert alert-{{ message.tags }} {% if dlux_flash_mode == 'page' %}dlux-page-alert{% else %}dlux-global-alert dlux-flash{% endif %}" role="{% if 'danger' in message.tags or 'error' in message.tags %}alert{% else %}status{% endif %}" data-autohide="true" data-dlux-notification-id="{{ message.id|default:'' }}">
+    {% if 'success' in message.tags %}
+        <i class="bi bi-check-circle-fill dlux-alert__icon" aria-hidden="true"></i>
+    {% elif 'warning' in message.tags %}
+        <i class="bi bi-exclamation-triangle-fill dlux-alert__icon" aria-hidden="true"></i>
+    {% elif 'danger' in message.tags or 'error' in message.tags %}
+        <i class="bi bi-x-octagon-fill dlux-alert__icon" aria-hidden="true"></i>
+    {% else %}
+        <i class="bi bi-info-circle-fill dlux-alert__icon" aria-hidden="true"></i>
+    {% endif %}
+    <span class="dlux-alert__message">{{ message.message }}</span>
+    <button type="button" class="btn-close dlux-alert__close" data-bs-dismiss="alert" aria-label="{{ DLUX_STRINGS.btn_close|default:'Close' }}"></button>
+</div>

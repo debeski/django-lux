@@ -288,6 +288,7 @@ def normalize_email_config(value, *, redact_secret=False):
     if 0 < normalized['timeout'] < 5:
         normalized['timeout'] = 5
     normalized['enabled'] = _coerce_import_bool(config.get('enabled', False))
+    normalized['switched_off'] = not normalized['enabled'] and _coerce_import_bool(config.get('switched_off', False))
 
     # The retired 'relay' preset wrote the internal relay's own port into the
     # provider port. Reset port and encryption to the provider default (587,
@@ -1236,6 +1237,8 @@ def normalize_notification_config(value=None):
 
     flash = config.get('flash') if isinstance(config.get('flash'), dict) else {}
     position = str(flash.get('position') or defaults['flash']['position']).strip()
+    # The same corner under a second name, offered until 1.21.1.
+    position = 'top_end' if position == 'titlebar_end' else position
     size = str(flash.get('size') or defaults['flash']['size']).strip()
     text_size = str(flash.get('text_size') or defaults['flash']['text_size']).strip()
     style = str(flash.get('style') or defaults['flash']['style']).strip()

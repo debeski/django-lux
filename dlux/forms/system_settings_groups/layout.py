@@ -327,6 +327,8 @@ class LayoutMixin:
                             build_settings_toggle_field(self, 'email_config_enabled', css_class='col-lg-12'),
                             css_class='g-3 mb-3',
                         ),
+                        FinishedHTML("<input type='hidden' name='email_config_enabled_shown' value='1'>"),
+                        _Prerendered(lambda: self.email_off_notice_html(s)),
                         FinishedHTML(
                             f"<div class='dlux-dependent-settings dlux-email-config-section"
                             f"{'' if self.initial.get('email_config_enabled', False) else ' is-disabled'}' "

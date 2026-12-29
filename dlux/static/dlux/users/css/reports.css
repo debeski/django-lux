@@ -177,6 +177,11 @@
     color: var(--dlux-user-report-muted);
 }
 
+[dir="rtl"] .dlux-user-report-pagination [class*="bi-chevron-"] {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
 .dlux-user-report-pagination .btn:disabled {
     opacity: 0.55;
 }

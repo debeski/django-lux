@@ -451,8 +451,8 @@ The first v1 policy is intentionally narrow:
 - Bulk password-change enforcement is an admin-panel command, not a setting. The
   `/sys/admin/force-password-change-all/` POST endpoint is superuser-only,
   requires the acting user's [current password](#when-the-current-password-is-asked-for),
-  skips all superusers, and reuses
-  the existing `Profile.preferences["force_password_change"]` marker enforced by
+  skips all superusers and every account without a password (Google and Apple sign-in
+  has none to change), and reuses the existing `Profile.preferences["force_password_change"]` marker enforced by
   `DluxMiddleware`.
 - Default public-registration scope/group assignment is owned by the Scopes and
   Groups managers, not by System Settings. Scope default changes are superuser

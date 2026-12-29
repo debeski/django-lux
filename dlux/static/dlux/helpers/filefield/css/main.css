@@ -69,6 +69,11 @@
     max-width: calc(100% - 7.5rem);
 }
 
+/* A form that writes the label above the card does not need it again on the card. */
+label:not(.visually-hidden) + div .dlux-file-tag {
+    visibility: hidden;
+}
+
 .dlux-file-tools {
     display: flex;
     flex-wrap: wrap;

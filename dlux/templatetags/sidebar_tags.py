@@ -7,6 +7,8 @@ navigation items.
 from django import template
 from django.urls import reverse, NoReverseMatch
 
+from ..discovery import is_active_path
+
 register = template.Library()
 
 
@@ -32,7 +34,7 @@ def auto_sidebar(context):
         try:
             item['url'] = reverse(item['url_name'])
             # Check if current path matches or starts with this URL
-            item['active'] = request.path == item['url'] or request.path.startswith(item['url'].rstrip('/') + '/')
+            item['active'] = is_active_path(request.path, item['url'])
         except NoReverseMatch:
             item['url'] = '#'
             item['active'] = False
@@ -58,7 +60,7 @@ def sidebar_item_class(context, url_name):
     request = context.get('request')
     try:
         url = reverse(url_name)
-        if request.path == url or request.path.startswith(url.rstrip('/') + '/'):
+        if is_active_path(request.path, url):
             return 'active'
     except NoReverseMatch:
         pass

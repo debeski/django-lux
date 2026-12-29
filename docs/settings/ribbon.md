@@ -15,7 +15,7 @@ Step 9 of [System Settings](../system-configuration.md).
 
 ## The tab and button builder
 
-One card for each page with a ribbon, stored in `ribbon_config`. **Show system items** adds DjangoLux's own pages. Pages that list the same records share their tab changes; the buttons you add, and the order of buttons, belong to one page.
+One card for each page with a ribbon, stored in `ribbon_config`. **Show system items** adds DjangoLux's own pages. Pages that list the same records share their tab changes and the changes to buttons from the code; the buttons you add, and the order of buttons, belong to one page.
 
 - **Pre-defined strips** come from the project. Drag tabs into order. Select one to rename it or change its icon, and switch **Shown** off to hide it. **Remove strip** takes the whole row off the page; **Restore** brings the original back. On a card marked *fixed in code*, tabs can be renamed, given another icon and reordered, but not hidden or removed, and no strip can be added.
 - **Extra strips** are yours. **Add strip**, then:

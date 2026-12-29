@@ -154,6 +154,8 @@ from ..utils import (
     get_email_service_status,
     email_flow_ready,
     email_features_unlocked,
+    email_switch_on,
+    email_switched_off,
     get_system_config,
     has_section_models,
     normalize_system_settings_import_payload,
@@ -189,7 +191,7 @@ from ._shared import FONT_CHOICES, THEME_CHOICES, _LEGACY_HOME_URL, _json_dump, 
 from .builders import EMAIL_DEPENDENT_SETTING_FIELDS, NEEDS_MAIL_IN_SETUP, _bind_choice_selector_widget, _build_file_widget, _get_ui_direction, build_file_field, build_email_test_control, build_email_toggle_field, build_settings_toggle_field, build_titlebar_actions_order_builder
 
 
-from .system_settings_groups.email import EMAIL_CONNECTION_FIELDS, pack_email_config
+from .system_settings_groups.email import EMAIL_CONNECTION_FIELDS, pack_email_config, settle_email_switch
 from .signin import FIELDS as SIGNIN_FIELDS
 from .system_settings_groups import (
     PreservedValueMixin,
@@ -735,7 +737,6 @@ class SystemSettingsForm(
             ('top_center', 'Top center'),
             ('top_start', 'Top start'),
             ('top_end', 'Top end'),
-            ('titlebar_end', 'Titlebar end'),
             ('bottom_start', 'Bottom start'),
             ('bottom_end', 'Bottom end'),
         ),
@@ -1932,6 +1933,8 @@ class SystemSettingsForm(
             )
             if notification_email_reason:
                 unavailable_help = f"{unavailable_help} ({notification_email_reason})"
+            if notification_email_status.get('reason') == 'switched_off':
+                unavailable_help = s.get('email_requires_verification_tooltip', unavailable_help)
             self.fields['notification_email_enabled'].help_text = unavailable_help
             self.fields['notification_email_default'].help_text = unavailable_help
             self.fields['notification_email_enabled'].disabled = True
@@ -1960,7 +1963,6 @@ class SystemSettingsForm(
             ('top_center', s.get('notification_position_top_center', 'Top center')),
             ('top_start', s.get('notification_position_top_start', 'Top start')),
             ('top_end', s.get('notification_position_top_end', 'Top end')),
-            ('titlebar_end', s.get('notification_position_titlebar_end', 'Titlebar end')),
             ('bottom_start', s.get('notification_position_bottom_start', 'Bottom start')),
             ('bottom_end', s.get('notification_position_bottom_end', 'Bottom end')),
         )
@@ -2385,7 +2387,7 @@ class SystemSettingsForm(
         self.email_features_unlocked = email_features_unlocked()
         if not self.email_features_unlocked:
             stored_email = normalize_email_config(getattr(self.instance, 'email_config', None))
-            if stored_email['enabled']:
+            if email_switch_on(stored_email):
                 lock_reason = s.get(
                     'email_requires_test_tooltip',
                     'Email is on, but no test email has succeeded with the current settings. '
@@ -2633,7 +2635,7 @@ class SystemSettingsForm(
                 option_meta={
                     'cards': {
                         'icon': 'bi-grid-1x2',
-                        'description': s.get('options_style_cards_desc', 'Rearrangeable cards in a grid (the default).'),
+                        'description': s.get('options_style_cards_desc', 'Rearrangeable cards in a grid.'),
                     },
                     'tabs': {
                         'icon': 'bi-segmented-nav',
@@ -2949,10 +2951,6 @@ class SystemSettingsForm(
                     'top_end': {
                         'icon': 'bi-box-arrow-in-up-right',
                         'description': s.get('notification_position_top_end_desc', 'Top corner on the far side.'),
-                    },
-                    'titlebar_end': {
-                        'icon': 'bi-window',
-                        'description': s.get('notification_position_titlebar_end_desc', 'Tucked under the titlebar.'),
                     },
                     'bottom_start': {
                         'icon': 'bi-box-arrow-in-down-left',
@@ -3469,7 +3467,7 @@ class SystemSettingsForm(
         self.initial['email_config_failure_recipients'] = '\n'.join(
             initial_email_config.get('failure_notification_recipients', []) or []
         )
-        self.initial['email_config_enabled'] = bool(initial_email_config.get('enabled', False))
+        self.initial['email_config_enabled'] = email_switch_on(normalize_email_config(initial_email_config))
         self.initial['email_config_timeout'] = initial_email_config.get('timeout', 0) or None
         if initial_email_config.get('password_configured'):
             # A write-only field renders blank whether or not a secret is stored;
@@ -3613,7 +3611,8 @@ class SystemSettingsForm(
         self.initial['notification_bridge_enabled'] = bool(bridge_config.get('django_messages_enabled', False))
         self.initial['notification_email_enabled'] = bool(email_notification_config.get('enabled', False))
         self.initial['notification_email_default'] = bool(email_notification_config.get('default', False))
-        if not getattr(self, 'notification_email_available', False) and not self._file_sets('notification_config'):
+        if (not getattr(self, 'notification_email_available', False) and not self._file_sets('notification_config')
+                and not email_switched_off()):
             self.initial['notification_email_enabled'] = False
             self.initial['notification_email_default'] = False
         self.initial['notification_auto_crud_enabled'] = bool(automatic_config.get('scoped_model_crud', True))
@@ -4419,7 +4418,6 @@ class SystemSettingsForm(
                 'max_chain_length': cleaned.get('backup_max_chain_length'),
             })
         existing_email_config = normalize_email_config(getattr(self.instance, 'email_config', {}))
-        email_features_enabled = bool(cleaned.get('public_registration_enabled') or cleaned.get('email_2fa'))
         email_fields_posted = any(name in self.data for name in EMAIL_CONNECTION_FIELDS)
         imported_email_config = cleaned.get('email_config') if isinstance(cleaned.get('email_config'), dict) else {}
         imported_email_config = normalize_email_config(imported_email_config) if imported_email_config else {}
@@ -4428,7 +4426,7 @@ class SystemSettingsForm(
         preserved_email_config = None
         if not email_fields_posted and imported_email_config and imported_email_config != default_email_config():
             preserved_email_config = dict(imported_email_config)
-        elif not email_features_enabled and not email_fields_posted and existing_email_config:
+        elif not email_fields_posted and existing_email_config:
             preserved_email_config = dict(existing_email_config)
 
         if preserved_email_config is not None:
@@ -4442,6 +4440,15 @@ class SystemSettingsForm(
             cleaned['email_config'] = normalize_email_config(preserved_email_config)
         else:
             cleaned['email_config'] = pack_email_config(cleaned, existing_email_config)
+        other_step = (
+            self.mode != 'setup' and self.single_step_mode and self.single_step_index != SETUP_STEP_EMAIL
+        )
+        cleaned['email_config'] = settle_email_switch(
+            cleaned['email_config'], existing_email_config,
+            shown='email_config_enabled_shown' in self.data and not other_step,
+        )
+        if email_switched_off(cleaned['email_config']) and not email_switched_off(existing_email_config):
+            self._refuse_own_lockout_by_email()
         email_config = normalize_email_config(cleaned.get('email_config') or existing_email_config)
         client_ip_config = self._schema_group_from_cleaned('client_ip_config')
         cleaned['client_ip_config'] = client_ip_config
@@ -4577,7 +4584,8 @@ class SystemSettingsForm(
             email_ready = True
         else:
             email_ready = get_email_service_status(email_config=email_config).get('available')
-        if not email_ready and not keeps_mail_notifications:
+        # Switched off is not broken: the switches wait for it to come back on.
+        if not email_ready and not keeps_mail_notifications and not email_switched_off(email_config):
             cleaned['notification_email_enabled'] = False
             cleaned['notification_email_default'] = False
             notification_config = cleaned.get('notification_config')
@@ -4591,7 +4599,9 @@ class SystemSettingsForm(
                 }
                 cleaned['notification_config'] = normalize_notification_config(notification_config)
         needs_mail = [name for name in NEEDS_MAIL_IN_SETUP if cleaned.get(name)]
-        if needs_mail and not email_ready:
+        # Off was chosen with the list of what stops beside it, and those switches are locked meanwhile.
+        waits = self.mode != 'setup' and email_switched_off(email_config)
+        if needs_mail and not email_ready and not waits:
             if self.mode == 'setup':
                 # On the switches: the wizard has no place for the error of a hidden field.
                 message = get_strings().get(

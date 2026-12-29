@@ -85,6 +85,18 @@ for (const query of ['many=12&nesting=rail', 'many=12&nesting=tiered', 'many=12&
   });
 }
 
+test('the actions of a compact ribbon stand level with Search', async () => {
+  for (const language of ['en', 'ar']) {
+    const { ctx, page } = await open('layout=compact', 1400, language);
+    try {
+      const boxes = await page.evaluate(() => [...document.querySelectorAll('.dlux-filter-submit, .dlux-ribbon-toggle, .dlux-ribbon-actions .btn')]
+        .map((node) => node.getBoundingClientRect()).map((box) => [Math.round(box.top), Math.round(box.bottom)]));
+      assert.equal(boxes.length, 4);
+      boxes.forEach((box) => assert.deepEqual(box, boxes[0], language));
+    } finally { await ctx.close(); }
+  }
+});
+
 test('categories that fit stay on one line, without a second border', async () => {
   const { ctx, page } = await open('many=4', 1280);
   try {

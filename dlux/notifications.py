@@ -17,7 +17,7 @@ from django.apps import apps
 from django.contrib.messages import get_messages
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.db.models import Count, Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -28,6 +28,11 @@ from .system.normalizers import normalize_notification_config
 
 
 FLASH_SESSION_KEY = '_dlux_notification_flash_queue'
+# How much of one old or new value a "Full" notice lists.
+CHANGE_TEXT_LIMIT = 200
+#: A name for programs, such as `backup_progress` or `EXPORT`, not a word to print.
+CODE = re.compile(r'[a-z0-9_.:-]*|[A-Z0-9_.:-]*')
+
 VALID_LEVELS = {'info', 'success', 'warning', 'error'}
 BOOTSTRAP_LEVELS = {
     'info': 'info',
@@ -670,9 +675,14 @@ def _send_notification_email(notification, states):
         return
     pending = [state for state in states if getattr(state.user, 'email', '')]
     try:
-        from .utils import dispatch_mail_task, get_email_service_status
+        from .utils import dispatch_mail_task, email_switched_off, get_email_service_status, note_held_mail
 
-        if not get_email_service_status().get('available') or not pending:
+        if not pending:
+            return
+        if email_switched_off():
+            note_held_mail('notifications')
+            return
+        if not get_email_service_status().get('available'):
             return
         for state in pending:
             state.email_status = 'queued'
@@ -697,7 +707,7 @@ def deliver_notification_emails(state_ids):
     after commit. Failures are recorded per state; the configured failure
     recipients get one alert for the batch, not one per address.
     """
-    from .utils import send_dlux_mail
+    from .utils import email_switched_off, send_dlux_mail
     from .utils.mail import _alert_email_delivery_failure
 
     DluxNotificationState = apps.get_model('dlux', 'DluxNotificationState')
@@ -712,13 +722,18 @@ def deliver_notification_emails(state_ids):
         notification = state.notification
         subject = notification.title or notification.message[:80]
         try:
-            send_dlux_mail(subject, notification.message, [email], alert_on_failure=False)
+            sent = send_dlux_mail(
+                subject, notification.message, [email], alert_on_failure=False, feature='notifications')
         except Exception as exc:
             failed.append(email)
             first_error = first_error or exc
             state.email_status = 'failed'
             state.email_error = str(exc)[:2000]
             state.save(update_fields=['email_status', 'email_error', 'updated_at'])
+            continue
+        if not sent and email_switched_off():
+            state.email_status = 'held'
+            state.save(update_fields=['email_status', 'updated_at'])
             continue
         state.emailed_at = timezone.now()
         state.email_status = 'sent'
@@ -914,7 +929,7 @@ _CRUD_MESSAGES = {
 }
 
 
-def _crud_message(instance, action, details=None):
+def crud_message(instance, action, details=None):
     from .translations import get_strings
 
     model_label = str(getattr(instance._meta, 'verbose_name', instance.__class__.__name__))
@@ -962,10 +977,12 @@ def notify_model_event(instance, action, *, details=None, activity_log=None, req
         'route': getattr(instance, '_dlux_notify_route', ''),
         'surface': getattr(instance, '_dlux_notify_surface', ''),
     }
+    if action == 'update' and update_mode == 'full':
+        metadata['full'] = True
     explicit_flash = getattr(instance, '_dlux_notify_flash', None)
     flash_override = bool(explicit_flash) if explicit_flash is not None else _model_flash_override(policy, action)
     return _notify(
-        _crud_message(instance, action, details=details),
+        crud_message(instance, action, details=details),
         level='success' if action in {'create', 'delete'} else 'info',
         obj=instance,
         action=action,
@@ -1029,6 +1046,72 @@ def states_for_request(request):
     return states.filter(allowed)
 
 
+def _listed_changes(notification, metadata, request):
+    """Every change a "Full" notice tells of, ``[{label, old, new}]``, from the details its reader may see."""
+    details = metadata.get('details')
+    if not metadata.get('full') or not isinstance(details, dict) or not details:
+        return []
+    from .translations import get_current_language_code, get_strings
+    from .utils.crud import resolve_detail_field_label
+
+    try:
+        model = apps.get_model(notification.source_model_key)
+    except (LookupError, ValueError):
+        return []
+    strings = get_strings(get_current_language_code(request))
+    changes = []
+    for name, change in details.items():
+        if not isinstance(change, dict):
+            continue
+        try:
+            field = model._meta.get_field(name)
+        except FieldDoesNotExist:
+            continue
+        old, new = (_change_text(field, change.get(side), strings) for side in ('old', 'new'))
+        changes.append({
+            'label': str(resolve_detail_field_label(model, field, request=request, strings=strings)),
+            'old': old, 'new': new,
+        })
+    return changes
+
+
+def _change_text(field, value, strings):
+    if value in (None, '', 'None'):
+        return '—'
+    text = str(value)
+    if text in ('True', 'False') and field.get_internal_type() in ('BooleanField', 'NullBooleanField'):
+        return str(strings.get('value_yes' if text == 'True' else 'value_no') or text)
+    for choice, label in field.flatchoices or ():
+        if str(choice) == text:
+            return str(label)
+    return text if len(text) <= CHANGE_TEXT_LIMIT else text[:CHANGE_TEXT_LIMIT - 1] + '…'
+
+
+def _origin_text(notification, request=None):
+    """The line under a notification: what it is about, in the reader's language.
+
+    ``category`` and ``action`` are codes that rules match. The strings
+    ``notification_category_<category>`` and ``action_<action>`` name them;
+    a code without a name is left out, plain words are shown as they are.
+    """
+    from .translations import get_current_language_code, get_strings
+    from .utils.activity_log import translate_activity_log_model_name
+
+    strings = get_strings(get_current_language_code(request))
+    try:
+        subject = str(apps.get_model(notification.source_model_key)._meta.verbose_name)
+    except (LookupError, ValueError):
+        subject = notification.source_model
+    subject = translate_activity_log_model_name(subject, strings=strings)
+
+    def named(prefix, value):
+        value = str(value or '')
+        return strings.get(f'{prefix}_{value.lower()}') or ('' if CODE.fullmatch(value) else value)
+
+    parts = (subject or named('notification_category', notification.category), named('action', notification.action))
+    return ' · '.join(str(part) for part in parts if part)
+
+
 def serialize_notification_state(state, request=None):
     notification = state.notification
     metadata = notification.metadata or {}
@@ -1056,9 +1139,11 @@ def serialize_notification_state(state, request=None):
         'source_model_key': notification.source_model_key,
         'source_object_id': notification.source_object_id,
         'source_label': notification.source_label,
+        'origin': _origin_text(notification, request),
         'target_url': notification.target_url,
         'badge_enabled': notification.badge_enabled,
         'metadata': metadata,
+        'changes': _listed_changes(notification, metadata, request),
         'created_at': notification.created_at.isoformat() if notification.created_at else '',
         'read': bool(state.read_at),
         'dismissed': bool(state.dismissed_at),

@@ -26,8 +26,11 @@ from django.db.models.fields.files import FieldFile
 from django.db.models.fields.related import ManyToManyField
 from django.forms import modelform_factory
 from django.http import JsonResponse
+from django.core.cache import cache
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.module_loading import import_string
 from ..sealing import EMAIL, seal, unseal
 from ..system.constants import (
@@ -472,7 +475,7 @@ def effective_email_settings(email_config=None):
 def email_features_unlocked():
     """True when mail-dependent SETTINGS may be edited.
 
-    Requires both operator intent (email_config.enabled) and proof the config
+    Requires both the switch (``email_switch_on``) and proof the config
     actually works (a successful test send, still matching the connection it was
     run against). Deliberately stricter than get_email_service_status(), which
     reports whether mail *can* be sent and stays the runtime gate: a deployment
@@ -490,7 +493,7 @@ def email_features_unlocked():
         config = normalize_email_config(getattr(SystemSettings.load(), 'email_config', {}) or {})
     except Exception:
         return False
-    return bool(config.get('enabled')) and email_test_holds(config)
+    return email_switch_on(config) and email_test_holds(config)
 
 
 def _provider_behind_relay(stored, effective):
@@ -572,6 +575,72 @@ def email_flow_ready(status=None):
     return bool(status.get('available') and not status.get('login_missing'))
 
 
+def _stored_email_config():
+    try:
+        SystemSettings = apps.get_model('dlux', 'SystemSettings')
+        return normalize_email_config(getattr(SystemSettings.load(), 'email_config', {}) or {})
+    except Exception:
+        return default_email_config()
+
+
+def email_switched_off(config=None):
+    """True when an administrator turned email off: nothing is sent then."""
+    config = _stored_email_config() if config is None else config
+    return bool(config.get('switched_off') and not config.get('enabled'))
+
+
+def email_switch_on(config=None):
+    """What "Enable email delivery" shows.
+
+    On when an administrator turned it on, and on a server that is set up to send
+    without anybody having touched the switch.
+    """
+    config = _stored_email_config() if config is None else config
+    if config.get('enabled'):
+        return True
+    return not email_switched_off(config) and email_flow_ready(get_email_service_status(config))
+
+
+# The features whose mail is held back while email is off; each has a text ``email_held_<name>``.
+HELD_MAIL_FEATURES = ('signin_code', 'password_reset', 'registration', 'account_notice', 'notifications', 'other')
+
+
+def note_held_mail(feature='other'):
+    """Tell the administrators, once a day for each feature, that it had mail to send while email is off.
+
+    Superusers and the people named for delivery failures. Never raises, and never
+    names the message or who it was for.
+    """
+    feature = feature if feature in HELD_MAIL_FEATURES else 'other'
+    day = timezone.now().date().isoformat()
+    try:
+        if not cache.add(f'dlux:email-held:{feature}:{day}', 1, timeout=86400):
+            return
+    except Exception:
+        logger.debug('No cache to count held mail in.', exc_info=True)
+    try:
+        from django.contrib.auth import get_user_model
+
+        from .. import log_activity
+        from ..notifications import notify
+
+        named = _stored_email_config().get('failure_notification_recipients') or []
+        # A savepoint: a failed notice must not break the caller's transaction.
+        with transaction.atomic():
+            people = list(get_user_model()._default_manager.filter(is_active=True).filter(
+                Q(is_superuser=True) | Q(email__in=named)))
+            if people:
+                notify.warning(
+                    recipients=people, to=[], any_scope=True, include_actor=True, persist=True, flash=False,
+                    email=False, source='email_held', action='email_held', category='system',
+                    title_key='email_held_title', message_key=f'email_held_{feature}',
+                    target_url=reverse('options_view'), event_key=f'email_held:{feature}:{day}',
+                )
+            log_activity('EMAIL_HELD', details={'feature': feature}, category='audit')
+    except Exception:
+        logger.warning('Could not tell the administrators about held mail (%s).', feature, exc_info=True)
+
+
 # Email Runtime - Function reports configured email capability without network I/O.
 def get_email_service_status(email_config=None):
     """
@@ -614,6 +683,9 @@ def get_email_service_status(email_config=None):
         'transport': transport,
         'secret_storage': secret_storage,
     }
+
+    if email_switched_off(stored):
+        return {**base, 'available': False, 'configured': False, 'reason': 'switched_off'}
 
     if backend in local_backends and debug:
         return {**base, 'available': True, 'configured': True, 'reason': 'local_debug_backend'}
@@ -841,13 +913,21 @@ def _alert_email_delivery_failure(subject, recipient_list, error):
 
 
 # Email Runtime - Function sends Dlux transactional mail through direct or relay transport.
-def send_dlux_mail(subject, message, recipient_list, *, from_email=None, fail_silently=False, alert_on_failure=True):
+def send_dlux_mail(
+    subject, message, recipient_list, *, from_email=None, fail_silently=False, alert_on_failure=True, feature='other',
+):
     """Send Dlux-owned transactional email through the selected delivery path.
+
+    Returns 0, and tells the administrators which ``feature`` had mail to send,
+    while email is switched off.
 
     ``alert_on_failure`` routes send failures to the configured in-app failure
     recipients. Callers on the alert path itself (or the test sender) pass
     ``False`` to avoid recursion / noise.
     """
+    if email_switched_off():
+        note_held_mail(feature)
+        return 0
     email_config = get_dlux_email_config(include_secret=True)
     effective_from = from_email or email_config.get('from_email') or getattr(settings, 'DEFAULT_FROM_EMAIL', None)
 
@@ -930,17 +1010,21 @@ def dispatch_mail_task(task_name, args, inline, *, kwargs=None, sensitive=False)
 
 
 # Email Runtime - Function queues Dlux transactional mail so no request waits on SMTP.
-def queue_dlux_mail(subject, message, recipient_list, *, from_email=None, alert_on_failure=True):
+def queue_dlux_mail(subject, message, recipient_list, *, from_email=None, alert_on_failure=True, feature='other'):
     """Send Dlux mail through ``dlux_worker`` (``dlux.tasks.send_mail``), or here after commit.
 
     The arguments are sealed at rest in the queue (OTP codes and reset links are
     secrets) and cleared when the run ends. A failed send alerts the configured
     failure recipients (``alert_on_failure``) and fails the run; it never raises
-    into the caller. Returns False when the message cannot go (no recipient) or an
-    inline send already failed, else True.
+    into the caller. Returns False when the message cannot go (no recipient, or
+    email is switched off, see ``note_held_mail``) or an inline send already failed,
+    else True.
     """
     recipients = [str(address).strip() for address in (recipient_list or []) if str(address or '').strip()]
     if not recipients:
+        return False
+    if email_switched_off():
+        note_held_mail(feature)
         return False
     return dispatch_mail_task(
         'dlux.tasks.send_mail',

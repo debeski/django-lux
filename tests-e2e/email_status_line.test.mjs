@@ -62,7 +62,7 @@ test('a test email refreshes the status line, passed or refused', async () => {
   try {
     await openEmailStep(page);
     const modal = page.locator(MODAL);
-    await modal.locator('[name="email_config_enabled"]').click();
+    await modal.locator('[name="email_config_enabled"]').setChecked(true);
     await choose(page, 'email_config_transport', 'relay');
     await choose(page, 'email_config_secret_storage', 'env');
     await modal.locator('[name="email_config_default_from_email"]').fill('sender@example.com');

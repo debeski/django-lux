@@ -133,6 +133,9 @@ class ActivityLog(ScopedModel):
         elif object_id is None:
             # Rows whose key the log cannot hold differ by their text.
             duplicate = duplicate.filter(number=number)
+        if user is not None:
+            # One request logged twice has one sender; another address or browser is another event.
+            duplicate = duplicate.filter(ip_address=ip_address, user_agent=user_agent)
 
         if duplicate.exists():
             return None

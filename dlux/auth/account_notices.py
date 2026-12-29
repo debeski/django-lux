@@ -24,7 +24,7 @@ def tell_account(user, key, *, addresses=(), strings=None, **values):
     """Send ``account_notice_<key>_title`` and ``_message`` to ``user``, and to ``addresses`` (default: the account's)."""
     from ..notifications import notify
     from ..translations import get_strings
-    from ..utils import email_flow_ready, get_email_service_status, queue_dlux_mail
+    from ..utils import email_flow_ready, email_switched_off, get_email_service_status, note_held_mail, queue_dlux_mail
     from .password_reset import reset_email_system_name
 
     try:
@@ -44,6 +44,8 @@ def tell_account(user, key, *, addresses=(), strings=None, **values):
                 system=reset_email_system_name(), username=user.get_username(), message=message)
             # One message each: the old and the new address must not see one another.
             for address in recipients:
-                queue_dlux_mail(title, body, [address])
+                queue_dlux_mail(title, body, [address], feature='account_notice')
+        elif recipients and email_switched_off():
+            note_held_mail('account_notice')
     except Exception:
         logger.warning('Could not tell the account about a change (%s)', key, exc_info=True)

@@ -70,17 +70,6 @@
         });
     }
 
-    function itemMeta(item) {
-        const parts = [];
-        if (item.source_model || item.category) {
-            parts.push(item.source_model || item.category);
-        }
-        if (item.action) {
-            parts.push(item.action);
-        }
-        return parts.join(' · ');
-    }
-
     function createItem(root, item) {
         const metadata = item.metadata || {};
         const button = document.createElement('button');
@@ -95,12 +84,13 @@
         button.dataset.level = item.level || 'info';
         button.dataset.source = item.source || '';
         button.dataset.action = item.action || '';
-        button.dataset.origin = item.source_model || item.source_label || item.category || '';
+        button.dataset.origin = item.origin || '';
         button.dataset.targetUrl = item.target_url || '';
         button.dataset.locked = metadata.locked ? 'true' : 'false';
         button.dataset.progress = String(metadata.progress || 0);
         button.dataset.progressMessage = metadata.progress_message || '';
         button.dataset.backupProgress = metadata.backup_progress ? 'true' : 'false';
+        button.dataset.changes = JSON.stringify(item.changes || []);
 
         const dot = document.createElement('span');
         dot.className = 'dlux-notifications__dot dlux-notifications__dot--' + (item.level || 'info');
@@ -111,11 +101,13 @@
         const title = document.createElement('span');
         title.className = 'dlux-notifications__item-title';
         title.textContent = item.title || item.message || '';
-        const meta = document.createElement('span');
-        meta.className = 'dlux-notifications__item-meta';
-        meta.textContent = itemMeta(item);
         body.appendChild(title);
-        body.appendChild(meta);
+        if (item.origin) {
+            const meta = document.createElement('span');
+            meta.className = 'dlux-notifications__item-meta';
+            meta.textContent = item.origin;
+            body.appendChild(meta);
+        }
         if (metadata.backup_progress) {
             const progress = document.createElement('progress');
             progress.className = 'dlux-notifications__progress';
@@ -227,6 +219,36 @@
         }
     }
 
+    // A "Full" notice: every changed field with its old and new value.
+    function fillChanges(box, item) {
+        if (!box) {
+            return;
+        }
+        let changes = [];
+        try {
+            changes = JSON.parse(item.dataset.changes || '[]') || [];
+        } catch (error) {
+            changes = [];
+        }
+        box.textContent = '';
+        box.hidden = !changes.length;
+        changes.forEach(function (change) {
+            const label = document.createElement('dt');
+            label.textContent = change.label;
+            const values = document.createElement('dd');
+            const before = document.createElement('del');
+            before.textContent = change.old;
+            const after = document.createElement('ins');
+            after.textContent = change.new;
+            [before, after].forEach(function (value) {
+                value.dir = 'auto';
+                values.appendChild(value);
+            });
+            box.appendChild(label);
+            box.appendChild(values);
+        });
+    }
+
     function showDetail(root, item) {
         const detail = root.querySelector('[data-dlux-notifications-detail]');
         const list = root.querySelector('[data-dlux-notifications-list]');
@@ -250,8 +272,9 @@
         if (message) {
             message.textContent = item.dataset.message || '';
         }
+        fillChanges(detail.querySelector('[data-dlux-notifications-detail-changes]'), item);
         if (origin) {
-            origin.textContent = [item.dataset.origin, item.dataset.action].filter(Boolean).join(' · ');
+            origin.textContent = item.dataset.origin || '';
         }
         if (link) {
             if (item.dataset.targetUrl) {

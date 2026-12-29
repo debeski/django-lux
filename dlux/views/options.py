@@ -586,7 +586,7 @@ def _get_email_service():
       online   — enabled, configured and verified
     """
     from ..system.normalizers import normalize_email_config
-    from ..utils import email_features_unlocked
+    from ..utils import email_features_unlocked, email_switch_on
 
     status = get_email_service_status()
     SystemSettings = apps.get_model('dlux', 'SystemSettings')
@@ -598,7 +598,7 @@ def _get_email_service():
     transport = config.get('transport') or status.get('transport') or 'direct'
     detail = 'smtp-relay' if transport == 'relay' else (status.get('backend', '') or '')
 
-    if not config.get('enabled'):
+    if not email_switch_on(config):
         state, note_key = 'degraded', 'service_email_disabled'
     elif not status.get('available'):
         state, note_key = 'offline', 'service_email_unavailable'

@@ -11,7 +11,7 @@ Features that need mail stay locked until this is on **and** a test email was se
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Enable email delivery** `email_config_enabled` | off | Opens the settings below. Off, they are greyed out with their values kept, and the settings elsewhere that need mail are locked. It is not a stop button: a site whose connection is complete can still send. |
+| **Enable email delivery** `email_config_enabled` | off, or on where the server's environment is set up to send | Opens the settings below. Off, the site sends no mail at all: the settings are greyed out with their values kept, and the settings elsewhere that need mail are locked. See [Switching email off](#switching-email-off). |
 | **Delivery path** `email_config_transport` | Direct SMTP | *Internal SMTP relay*: web and the task worker hand mail to the relay service, which connects to your provider. This is the way in a generated stack, where they have no internet access. *Direct SMTP*: DjangoLux connects to the provider itself. While the relay is not running it is locked, with the reason, unless it is already the saved path. |
 | **Provider settings** `email_config_secret_storage` | Environment (.secrets/.env) | *Entered here*: type the provider's server below; the password is stored encrypted. *Environment (.secrets/.env)*: the settings come from there, and the step shows them read-only. |
 | **Provider preset** `email_config_provider_preset` | Custom / manual | *Gmail*, *Outlook / Office 365*, *Amazon SES* and *Mailgun* fill in host, port and encryption. Amazon SES fills in the `us-east-1` server; change the host if your account is in another region. *Custom / manual* leaves them to you. Shown with *Entered here*. |
@@ -138,6 +138,28 @@ not noticed. A changed password there is not noticed either: send a test after
 changing it. Re-locking the stored secrets with
 [`dlux_key`](../deployment-configuration.md#the-deployment-key) does not count as a change.
 
+### Switching email off
+
+**Enable email delivery** is on when an administrator turned it on, and also on a
+server whose environment names a mail server, so it always says whether the site
+sends. Switched off, DjangoLux sends nothing: no sign-in codes, password resets,
+sign-up mails, security notices, notification emails or test emails. The connection
+stays saved, and so do the switches of the features that need mail; they work again
+when email is back on.
+
+Under the switch, the step names the features that stop and counts the people who get
+their sign-in code only by email. Those without backup codes cannot sign in while
+email is off. An administrator in that position cannot switch it off.
+
+When a feature has mail to send while email is off, the superusers and the
+failure-alert recipients get a notification in the site, at most one a day for each
+feature, and the audit log an `EMAIL_HELD` entry. Neither names the message or its
+recipient. The held message is not sent later.
+
+A project's own `django.core.mail` calls are stopped too when they go through the
+internal relay. Calls that reach a provider directly are not; ask
+`dlux.utils.email_switched_off()` before them.
+
 ### Ready to send
 
 Sign-up, emailed sign-in codes, password reset and setting up email 2FA tell someone
@@ -187,8 +209,8 @@ counts.
 
 Each notification email goes to one recipient, so no recipient sees another's
 address. Its notification state records `queued`, then `sent` (with
-`emailed_at`) or `failed` (with the error); the failure recipients get one alert
-per notification, not one per address.
+`emailed_at`), `failed` (with the error) or `held` (email was switched off in the
+meantime); the failure recipients get one alert per notification, not one per address.
 
 Queueing also makes the password-reset and registration forms answer in the same
 time whether or not an account exists for the address, while a worker runs.

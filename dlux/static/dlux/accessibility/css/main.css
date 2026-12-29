@@ -1,29 +1,50 @@
 /* Accessibility Modes */
 
-/* High Contrast Mode */
-/* High Contrast Mode */
+/* High Contrast Mode: ink on ground, black on white, and the other way round in a theme
+   that sets `color-scheme: dark`, whose surfaces stay dark. */
 :root.accessibility-high-contrast {
+    --dlux-contrast-ink: #000;
+    --dlux-contrast-ground: #fff;
     /* Increase contrast filter significantly and remove color saturation to emulate rigorous high contrast */
     filter: contrast(175%) !important;
 }
 
+@supports (color: light-dark(#000, #fff)) {
+    :root.accessibility-high-contrast {
+        --dlux-contrast-ink: light-dark(#000, #fff);
+        --dlux-contrast-ground: light-dark(#fff, #000);
+    }
+}
+
 :root.accessibility-high-contrast body {
-    background-color: #fff !important; /* Ensure white background */
+    background-color: var(--dlux-contrast-ground) !important;
 }
 
-/* Force dark text for readability */
-:root.accessibility-high-contrast *:not(.btn):not(.badge):not(.text-white):not(.bg-dark) {
-    color: #000 !important;
+/* What brings a fill of its own keeps its text colour, and so does what is inside it.
+   `:not(#_)` matches everything and outweighs the long selectors of the themes. */
+:root.accessibility-high-contrast *:not(#_):not(.btn, .badge, .text-white, .bg-dark, :is(.btn, .badge, .bg-dark, .dlux-form-action, .dlux-form-card-icon) *) {
+    color: var(--dlux-contrast-ink) !important;
 }
 
-/* Add strong borders to all buttons to make them distinct */
-:root.accessibility-high-contrast .btn, 
-:root.accessibility-high-contrast button,
-:root.accessibility-high-contrast .tutorial-btn, 
-:root.accessibility-high-contrast input[type="submit"],
-:root.accessibility-high-contrast input[type="button"],
-:root.accessibility-high-contrast input[type="reset"] {
-    border: 3px solid #000 !important;
+:root.accessibility-high-contrast .badge .bi:not(#_) {
+    color: inherit !important;
+}
+
+/* The open or chosen one is turned round, whatever accent the theme fills it with. */
+:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-setup-step-nav__item.is-active):not(#_),
+:root.accessibility-high-contrast .page-item.active > .page-link:not(#_) {
+    background: var(--dlux-contrast-ink) !important;
+    color: var(--dlux-contrast-ground) !important;
+}
+
+:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-setup-step-nav__item.is-active) *:not(#_) {
+    background-color: transparent !important;
+    color: inherit !important;
+}
+
+/* Strong borders make every button and field distinct */
+:root.accessibility-high-contrast :is(.btn, button, .tutorial-btn, input[type="submit"], input[type="button"], input[type="reset"]):not(#_) {
+    border: 3px solid var(--dlux-contrast-ink) !important;
     box-shadow: none !important; /* Remove subtle shadows */
 }
 
@@ -31,21 +52,21 @@
 :root.accessibility-high-contrast a {
     text-decoration: underline !important;
     font-weight: bold !important;
-    color: #000 !important;
 }
 
-/* Fix specific inputs borders */
-:root.accessibility-high-contrast input, 
-:root.accessibility-high-contrast select, 
-:root.accessibility-high-contrast textarea {
-    border: 2px solid #000 !important;
-    background-color: #fff !important;
-    color: #000 !important;
+:root.accessibility-high-contrast :is(input, select, textarea):not(#_, [type="submit"], [type="button"], [type="reset"]) {
+    border: 2px solid var(--dlux-contrast-ink) !important;
+    background-color: var(--dlux-contrast-ground) !important;
+}
+
+/* Its tick is white. */
+:root.accessibility-high-contrast :is([type="checkbox"], [type="radio"]):checked:not(#_, #_ *) {
+    background-color: #000 !important;
 }
 
 /* Ensure borders on other elements */
 :root.accessibility-high-contrast * {
-    border-color: #000 !important;
+    border-color: var(--dlux-contrast-ink) !important;
 }
 
 /* Grayscale Mode */

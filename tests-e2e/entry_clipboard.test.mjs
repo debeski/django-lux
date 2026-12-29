@@ -13,7 +13,7 @@ const html = `<html><head><meta name="viewport" content="width=device-width"><li
 <label>Department<select name="department"><option value="a">A</option><option value="b">B</option></select></label>
 <input name="password" type="password" >
 <input name="secret" ><input name="id" type="hidden" >
-<input name="excluded" data-dlux-entry-clipboard="false"><fieldset data-dlux-entry-clipboard="false"><input name="nested"></fieldset><textarea name="notes"></textarea></form>
+<input name="excluded" data-dlux-entry-clipboard="false"><fieldset data-dlux-entry-clipboard="false"><input name="nested"></fieldset><textarea name="notes" placeholder="Remarks"></textarea></form>
 <form class="dlux-ribbon" data-dlux-ribbon-autosubmit="true"><input name="ribbon_search" type="search"></form>
 <form data-dlux-ribbon-autosubmit="true"><input name="ribbon_attribute_only"></form>
 <div class="dlux-ribbon"><form><textarea name="ribbon_nested"></textarea></form></div>
@@ -34,7 +34,7 @@ test('entry clipboard: default snippets, explicit opt-out, safe fields, isolatio
     }));
     try {
         await page.goto('http://clipboard.test/entries/');
-        assert.equal(await page.locator('.dlux-entry-clipboard-popover select option').count(), 2);
+        assert.deepEqual(await page.locator('.dlux-entry-clipboard-popover select option').allTextContents(), ['Name', 'Remarks']);
         assert.equal(await page.locator('.dlux-entry-clipboard-trigger').count(), 1);
         assert.equal(await page.locator('.dlux-ribbon .dlux-entry-clipboard-trigger, [data-dlux-ribbon-autosubmit] .dlux-entry-clipboard-trigger').count(), 0);
         assert.equal(await page.locator('.dlux-entry-clipboard-trigger').textContent(), '');

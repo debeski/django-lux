@@ -136,7 +136,7 @@ class DependentSectionMarkupTests(TestCase):
         self.assertNotIn('dlux-notifications-dependent-settings d-none', html)
 
     def test_email_section_renders_disabled_not_hidden(self):
-        html = self._render(SystemSettings(is_configured=True, email_config={'enabled': False}))
+        html = self._render(SystemSettings(is_configured=True, email_config={'switched_off': True}))
 
         self.assertIn('data-email-config-section', html)
         self.assertIn('dlux-email-config-section is-disabled', html)

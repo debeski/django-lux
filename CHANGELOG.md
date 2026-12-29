@@ -6,6 +6,45 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## v1.21.1b1
+
+For servers on 1.21.0 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes only. Read "Log Retention Works By Itself" and "Email Off Means Off" before the update. What a project sends through the internal relay stops with the switch once the relay runs an image with this version. Coming from 1.20, read the first paragraph of 1.21.0b1 too.
+
+- **Texts In The Page's Language**: the download button of a record's window, the date fields of generated filters, the scope filter and column, and the messages for adding, changing and deleting sections and subsections were always Arabic, on English sites too. They follow the language of the page, as does the refusal to turn scopes off while users have one. A test keeps Arabic text out of the code.
+- **PDF Viewer Arrows**: Previous and Next pointed the wrong way on a page that reads from left to right. The user report's arrows pointed the wrong way on Arabic pages.
+- **Zebra Stripes Off**: switching the stripes off did nothing in Mono, Dark, Gothic, Retro, Neon, Prism and Aether.
+- **Sidebar Entry For The Front Page**: an entry whose address is `/` was marked as the open page on every page.
+- **Ribbon Settings And `ribbon_actions` As A Property**: one view that declares its buttons as a property kept the Ribbon step of System Settings from opening. Its buttons are listed now, and a view whose property fails is listed without any.
+- **Changes To A Project's Own Buttons**: renaming, removing or giving another icon to a button that comes from the code did nothing on list pages. The Ribbon step stored the change where a save drops it, and those pages did not read it.
+- **Force Password Change Leaves Out Accounts Without A Password**: somebody who signed up with Google or Apple was asked for a current password that does not exist, and every other page stayed closed. Such accounts are skipped, and one that was marked already gets in again.
+- **File Fields By Keyboard**: Enter or Space on Clear, Open, Library, Upload or Scan opened the file window instead of doing what the button says.
+- **Compact Ribbon**: the page's buttons stand level with Search and Advanced.
+- **Operations Window**: "Show all" is drawn as a link, without a button's frame.
+- **Options Layout**: the description of Cards no longer calls it the default; Tabs is.
+- **Email Off Means Off**: "Enable email delivery" turned off only hid the settings, and mail went on as long as the connection was complete. It stops everything DjangoLux sends now, and what a project sends through the internal relay (once the relay runs an image with this version). The switch also shows on where the server's environment sends without it, so after the update it can read on where it read off; nothing starts or stops by itself. Turning it off keeps the connection, also with emailed codes on, and the switches of the features that need mail (`email_config.switched_off`, `dlux.utils.email_switched_off()`).
+- **What Stops With Email Off**: the Email step names the features that need mail and counts the people whose sign-in code comes only by email. The code page says that no code comes and asks for a backup code. An administrator whose only way in is an emailed code cannot switch email off.
+- **Mail Held Back**: when a feature has mail to send while email is off, superusers and the failure recipients get a notification, one a day for each feature, and the audit log an `EMAIL_HELD` entry.
+- **Log Retention Works By Itself**: the days set in the Logging step were applied only by the command `dlux_prune_activity_log`. The worker does it once a day (`dlux-prune-activity-log`), and logs how many entries it deleted. Check the days before you update: where a number is set, older entries are deleted for good on the first run. 0, the default, keeps everything.
+- **"Full" Update Notifications**: they showed the same line as "Summary". Opening one lists every changed field with its old and new value, without the fields its reader may not see.
+- **Pop-Up Messages From Scripts**: "Landing page saved", the answers of the assisted-entry switches, an export that failed, a refused choice on the Updates card and others were sent to `window.showToast`, which nothing defined, so nobody saw them. `base/js/base_runtime.js` defines it now, in the look, place and time set in the Notifications step; a call without a kind is drawn as information, and a project's own `window.showToast` stays. "Saved" comes only after the server kept the choice, and the Updates card names a refused choice on the card too.
+- **Flash Timeout 0**: a message stayed 3.2 seconds instead of until it is closed.
+- **Two Sign-Ins Within Two Seconds**: the activity log leaves out an entry that repeats the one before. It took two events of one person from different addresses or browsers for such a repeat; they are both logged.
+- **Security, Sorting By A Column That The Code Hides**: `?sort=` with the name of a column that has `visible=False` or was hidden with `table.columns.hide()` put the rows in the order of its values, though the column was not shown. The address and the administrator's default sorting skip such a column now, also when it is hidden while the table is drawn. Columns that the administrator or the person put away still sort, and so does a shown column whose `order_by=` names a hidden one.
+- **Codes In The Notification List**: the line under a notification read `backup · backup_progress`. It names the kind of record or the area, and the action where it has a name, in the reader's language. A project names its own codes with the strings `notification_category_<category>` and `action_<action>`.
+- **Position Of Pop-Up Messages**: "Titlebar end" is gone; it was the same corner as "Top end". A site that chose it keeps the place.
+- **Arabic In Small Places**: a long site name in the titlebar keeps the dots under its letters, the weather shows "16°C" in the right order, and the translation table's Arabic texts read from right to left.
+- **Entry Clipboard**: the list of fields shows the label a form writes inside the field, not the field's internal name.
+- **Profile Page**: "Just now" instead of "0 minutes", round marks, and a text about two-factor sign-in that fits every method.
+- **Small Alignments**: the server time in System Info stands under its label, a table's title in the column builder has no button frame, and a file field in an automatic form shows its label once.
+- **High Contrast**: in Dark, Gothic, Retro, Neon, Prism and Aether it printed black text on dark cards, and in Mono, Light and Blue the open tab was black on dark blue. Dark themes get white text on black now, the open tab, page, sidebar entry and Options tab are turned round, ticks and switches show whether they are on, and every field and button has its border. A custom theme says that it is dark with `color-scheme: dark`.
+- **The Chosen Button Of A Pair**: in Dark it looked like the others, and in Dark, Retro, Neon, Prism and Aether its icon had nearly the colour of its fill.
+- **Tour Notes**: a note about something at the top of the page lay on top of it, and one about something at the bottom was partly under the tour's bar.
+- **Theme Button In The Titlebar**: it kept the name and the dot of the old theme after another was chosen in Options.
+- **A Name In The Other Script**: a long Latin name in the Arabic user menu lost its beginning.
+- **PDF Viewer On A Phone**: the toolbar goes on in a second line instead of making the page wider than the screen.
+- **Public Pages Without Home Screen Links**: pages on `dlux/public_base.html` linked a manifest and a touch icon under `/sys/`, which a proxy may keep to the staff, so visitors' browsers got an error for them. They have the bar colour alone; a site whose visitors may reach `/sys/api/home-screen/` puts `{% dlux_home_screen %}` in the `home_screen` block. DjangoLux's other pages, the sign-in page too, keep the links.
+- **Package Tests**: `dlux.tests.settings` lists the apps in the order `dlux_settings()` makes, so tests draw DjangoLux's own form templates.
+
 ## v1.21.0
 
 - **Stable 1.21.0**: Promote the published and accepted 1.21.0b4, which carries 1.21.0b1 to 1.21.0b3: DjangoLux's own pages, and their tabs, filters, sorting and paging, switch without a page load, and `@inplace_page` does the same for a project's pages; on a phone the whole page scrolls, the site can be put on the home screen, notifications fit, and the sidebar is arranged with a finger; the large themes share one stylesheet; public pages can go without Bootstrap; the Operations window lists problems first; long Excel exports are quick again.
@@ -655,7 +694,6 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 
 - **System Settings Save Works With An Invalid Hidden-Step Value**: the nineteen-step first-run wizard and single-step Options forms submit without browser-wide native validation, so an invalid control in a hidden step cannot block Save. The default sender uses text input with server validation for one email mailbox, accepting the standard display-name form (`Office <info@example.com>`) while rejecting multiple addresses and header newlines.
 
-
 ## v1.17.1
 
 - **Stable 1.17.1 (fixes only)**: Promote the published and accepted 1.17.1b3, which includes 1.17.1b1 and b2: public pages load their fonts again (E30); no card image update across a stack-layout change (stack gate, `STACK_SCHEMA_FLOORS`); a stale Composer-floor error is worded in the reader's language and clears once Composer meets the floor (E31); commands in Arabic messages keep their order (N1); dark themes mute every secondary label, and muted labels and met password rules meet WCAG AA on every theme (L1, L2); a pre-1.16.3 legacy degraded flag clears once the active release verifies (F9); a cache-outage 503 is no longer logged as a 500. Pairs with Composer 1.12.1; needs Django 5.2 and Composer 1.11.0b1 or later; updates inline from any 1.16 release.
@@ -1224,7 +1262,6 @@ For servers on 1.20.0b1 and 1.19. No migration since 1.20.0b1. The steps of an u
 - **PDF Viewer Fullscreen Toggles**: the fullscreen button only entered fullscreen. It now exits too, swaps to `bi-fullscreen-exit` with the new `pdf_exit_fullscreen_label` (EN/AR) and `aria-pressed`, and tracks `fullscreenchange` so leaving with Esc resets it; `.dlux-pdf-viewer:fullscreen` lets the page area fill the screen.
 - **PDF Viewer In RTL And Without pdf.js**: the canvas is `direction: ltr` (pdf.js positions text itself). When pdf.js is unavailable, print and fullscreen are still wired (the early return skipped them) and page/zoom buttons are disabled. Covered by `tests-e2e/pdf_viewer.test.mjs` with a two-page fixture PDF.
 - **Pairs With Composer 1.7.0b5**: its deployment check no longer reports a published maintenance page as missing when run from the panel, and **Recreate** loads the deployment's secrets (1.7.0b2–b4 recreated a service on compose defaults, which left `web` unable to start). `service-recreate` now needs Composer 1.7.0b5 (`min_composer`), so the panel disables Recreate, with the reason, against 1.7.0b2–b4.
-
 
 ## v1.13.0b4
 

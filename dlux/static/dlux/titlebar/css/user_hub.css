@@ -71,6 +71,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* The name may be written the other way than the page. */
+    text-align: left;
+}
+
+[dir="rtl"] .dlux-display-name {
+    text-align: right;
 }
 
 .dlux-user-role {

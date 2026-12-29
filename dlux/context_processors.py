@@ -44,6 +44,7 @@ import hashlib
 import json
 from django.urls import reverse, NoReverseMatch
 from .discovery import (
+    is_active_path,
     SYSTEM_ROUTE_META,
     annotate_sidebar_notification_counts,
     build_sidebar_navigation,
@@ -382,7 +383,7 @@ def _process_extra_items(config, request, user_prefs=None, dlux_strings=None):
             # Resolve URL
             try:
                 url = reverse(url_name)
-                active = request.path == url or request.path.startswith(url.rstrip('/') + '/')
+                active = is_active_path(request.path, url)
             except NoReverseMatch:
                 url = '#'
                 active = False
@@ -628,11 +629,8 @@ def dlux_context(request):
     # system (and run the system-setup wizard), so they are excluded from this user-facing nudge.
     profile_config = final_config.get('profile_config') or {}
     profile_obj = getattr(request.user, 'profile', None) if request.user.is_authenticated else None
-    profile_preferences = getattr(profile_obj, 'preferences', {}) if profile_obj is not None else {}
-    force_password_change_required = bool(
-        isinstance(profile_preferences, dict)
-        and profile_preferences.get('force_password_change')
-    )
+    from .auth.forced_change import must_change_password
+    force_password_change_required = must_change_password(request.user)
     # ScanLink ships nothing to the page unless the deployment opted in; the
     # helper only exists on operator desktops that installed the tray app.
     from .utils import scanlink_enabled
