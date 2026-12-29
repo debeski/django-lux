@@ -114,3 +114,16 @@
     color: var(--bs-body-color, inherit);
     outline: none;
 }
+
+/* A long press on a row opens its menu, so it selects no text there; the row shows that it waits. */
+@media (pointer: coarse) {
+    [data-dlux-context] {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    [data-dlux-context].context-pressing > * {
+        background-color: var(--dlux-hover-bg) !important;
+    }
+}

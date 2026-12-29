@@ -61,3 +61,37 @@
 .dlux-table-columns__header--eye.is-removed .dlux-table-columns__handle { text-decoration: none; }
 .dlux-table-columns__eye { min-inline-size: 2rem; min-block-size: 2rem; }
 .dlux-table-columns__header.is-active { outline: 2px solid var(--bs-primary); }
+
+/* A plain button turns to the main colour under the pointer and the focus, and keeps its dark ink. */
+.dlux-table-columns__header .btn:is(:hover, :focus-visible, :active) { background: var(--dlux-hover-bg); }
+
+/* On a phone the columns stand one under the other, the first on top. */
+@media screen and (max-width: 767.98px) {
+    .dlux-table-columns__headers {
+        flex-direction: column;
+        overflow-x: visible;
+    }
+
+    .dlux-table-columns__header {
+        min-block-size: 44px;
+        padding-inline: .25rem;
+    }
+
+    .dlux-table-columns__handle {
+        flex: 1 1 auto;
+        max-inline-size: none;
+        min-block-size: 40px;
+        text-align: start;
+    }
+
+    .dlux-table-columns__header .dlux-table-columns__arrow,
+    .dlux-table-columns__header:dir(rtl) .dlux-table-columns__arrow {
+        transform: rotate(90deg);
+    }
+
+    .dlux-table-columns [data-column-move],
+    .dlux-table-columns__eye {
+        min-inline-size: 44px;
+        min-block-size: 40px;
+    }
+}

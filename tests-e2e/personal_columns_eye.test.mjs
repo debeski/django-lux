@@ -1,8 +1,10 @@
 // The personal column organizer shows and hides a column with an eye on its
-// header, with no inspector: one control, one state, readable at a glance.
+// header, with no inspector: one control, one state, readable at a glance. And its
+// launcher goes to the page's ribbon, or stays where the table put it.
 //
 // Driven against the shipped column strip and organizer scripts, on the
-// markup dlux/tables/personal_columns.html renders.
+// markup dlux/tables/personal_columns.html renders. Putting columns in order on a real
+// page is in personal_columns_order.test.mjs.
 //
 // Run:  node --test --test-concurrency=1 'tests-e2e/*.test.mjs'
 
@@ -31,6 +33,9 @@ const page_html = (dir) => `<!doctype html><html dir="${dir}"><head><meta charse
   </div>
   <button type="button" data-personal-columns-reset>Restore</button>
 </form>
+<main id="page"></main>
+<script type="application/json" id="dlux-asset-bundles">{"sortable": {"css": [], "js": ["/dlux/helpers/sortable/js/main.js"]}}</script>
+<script src="/dlux/base/js/lazy.js"></script>
 <script src="/dlux/helpers/column_strip/js/main.js"></script>
 <script src="/dlux/personal_columns/js/main.js"></script>
 </body></html>`;
@@ -127,10 +132,55 @@ describe('personal column eyes', () => {
     assert.ok(headers.every((h) => !h.hidden && h.icon === 'bi bi-eye'));
   });
 
+  test('the organizer ends with its dialog, and a new one starts by itself', async () => {
+    await page.goto(`${BASE}/ltr.html`);
+    await page.waitForSelector('.dlux-sortable-whole');
+    const seen = await page.evaluate(async () => {
+      const form = document.querySelector('[data-personal-columns]');
+      const list = form.querySelector('[data-personal-columns-list]');
+      const next = form.cloneNode(true);
+      next.querySelector('[data-personal-columns-list]').innerHTML = '<div data-column-name="date" data-column-label="Date" data-column-visible="true"></div>';
+      form.remove();
+      await new Promise((done) => setTimeout(done));
+      const ended = DluxSortable.get(list) === null;
+      document.body.append(next);
+      await new Promise((done) => setTimeout(done, 100));
+      return { ended, started: Boolean(DluxSortable.get(next.querySelector('[data-personal-columns-list]'))), headers: next.querySelectorAll('[data-column-header]').length };
+    });
+    assert.deepEqual(seen, { ended: true, started: true, headers: 1 });
+  });
+
   test('the eye works the same in RTL', async () => {
     await page.goto(`${BASE}/rtl.html`);
     await page.click(eye('number'));
     const { value } = await state();
     assert.deepEqual(value.hidden, ['number', 'title']);
+  });
+});
+
+describe('the launcher of the organizer', () => {
+  const shell = (key) => `<div class="dlux-table-shell"><table><thead><tr><th><span class="dlux-table-head-content">A</span></th></tr></thead></table>
+    <div data-dlux-table-tools><button type="button" data-personal-columns-launch="${key}">Columns</button></div></div>`;
+  const add = (html) => page.evaluate(async (markup) => {
+    document.getElementById('page').insertAdjacentHTML('beforeend', markup);
+    await new Promise((done) => setTimeout(done));
+  }, html);
+  const places = () => page.$$eval('[data-personal-columns-launch]', (all) => all.map((button) => button.parentElement.className || button.parentElement.getAttributeNames()[0]));
+
+  test('without a ribbon it stays where the table put it', async () => {
+    await page.goto(`${BASE}/ltr.html`);
+    await add(shell('users'));
+    assert.deepEqual(await places(), ['data-dlux-table-tools']);
+  });
+
+  test('a table that arrives later has it moved into the ribbon above it, once', async () => {
+    await page.goto(`${BASE}/ltr.html`);
+    await add('<div class="dlux-ribbon-header"></div>');
+    await add(shell('users'));
+    assert.deepEqual(await places(), ['dlux-ribbon-actions']);
+    assert.equal(await page.locator('[data-dlux-table-tools]').count(), 0);
+    await page.evaluate(() => document.querySelector('.dlux-table-shell').remove());
+    await add(shell('users'));
+    assert.deepEqual(await places(), ['dlux-ribbon-actions'], 'the table drawn again replaces its own');
   });
 });

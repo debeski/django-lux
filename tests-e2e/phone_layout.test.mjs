@@ -102,3 +102,73 @@ for (const [language, words] of [['en', ['Back', 'Discard', 'Save']], ['ar', ['Ø
     assert.equal(new Set(answers.map((answer) => answer.top)).size, 1);
   }));
 }
+
+/** A finger that goes through `points`, resting `rest` ms on the first one. */
+async function finger(page, points, rest = 0) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+  await send('touchStart', points[0]);
+  if (rest) await page.waitForTimeout(rest);
+  for (const at of points.slice(1)) { await send('touchMove', at); await page.waitForTimeout(16); }
+  return () => send('touchEnd');
+}
+
+for (const language of ['en', 'ar']) {
+  test(`columns are arranged in a list that fits a phone (${language})`, () => on(390, language, '/sys/users/', async (page) => {
+    await page.click('[data-dlux-ribbon-more]');
+    await page.locator('.dlux-ribbon-menu button').last().click();
+    await page.waitForSelector('.modal.show [data-personal-columns] [data-column-header]');
+    await page.waitForTimeout(500);
+    const names = () => page.$$eval('[data-personal-columns-list] > *', (cells) => cells.map((cell) => cell.dataset.columnName));
+    const box = await page.$eval('[data-personal-columns-list]', (list) => ({
+      over: list.scrollWidth - list.clientWidth, lines: new Set(Array.from(list.children, (cell) => Math.round(cell.getBoundingClientRect().top))).size, all: list.children.length,
+      small: Array.from(list.querySelectorAll('button')).filter((button) => button.getBoundingClientRect().height < 39.5).length }));
+    assert.deepEqual([box.over, box.lines, box.small], [0, box.all, 0]);
+    const before = await names();
+    // The arrow that moves a column later stands for "down".
+    await page.locator('[data-personal-columns-list] > *').nth(1).locator('[data-column-move="1"]').click();
+    const moved = await names();
+    assert.deepEqual(moved.slice(1, 3), [before[2], before[1]]);
+    // And a finger takes the third one to the top.
+    const grips = await page.$$eval('[data-column-handle]', (handles) => handles.map((handle) => { const at = handle.getBoundingClientRect(); return [at.left + at.width / 2, at.top + at.height / 2]; }));
+    const steps = Array.from({ length: 12 }, (_, step) => [grips[2][0], grips[2][1] + (grips[0][1] - 12 - grips[2][1]) * ((step + 1) / 12)]);
+    const lift = await finger(page, [grips[2], ...steps], 700);
+    await page.waitForTimeout(150);
+    await lift();
+    await page.waitForFunction((name) => document.querySelector('[data-personal-columns-list] > *').dataset.columnName === name, moved[2]);
+    assert.deepEqual(JSON.parse(await page.inputValue('[data-personal-columns-value]')).order, await names());
+  }));
+}
+
+test('a long press opens the menu of a row though the finger is not still, and it stays open', () => on(390, 'en', '/sys/users/', async (page) => {
+  const at = await page.$eval('[data-dlux-context]', (row) => { const box = row.getBoundingClientRect(); return [box.left + 60, box.top + box.height / 2]; });
+  const menu = page.locator('#dluxContextMenu.show');
+  // What a resting finger does: a few pixels here and there.
+  let lift = await finger(page, [at, [at[0] + 4, at[1] - 3], [at[0] - 3, at[1] + 5], [at[0] + 6, at[1] + 2]]);
+  await menu.waitFor({ timeout: 2000 });
+  await lift();
+  await page.waitForTimeout(400);
+  assert.equal(await menu.count(), 1);
+  await page.mouse.click(300, 700);
+  await page.locator('#dluxContextMenu:not(.show)').waitFor({ state: 'attached' });
+  // A scroll is no press.
+  lift = await finger(page, [at, ...Array.from({ length: 10 }, (_, step) => [at[0], at[1] - 8 * (step + 1)])]);
+  await page.waitForTimeout(700);
+  await lift();
+  assert.equal(await menu.count(), 0);
+}));
+
+for (const language of ['en', 'ar']) {
+  test(`the text of an empty table stands in the middle without a layer of its own (${language})`, () => on(390, language, '/sys/logs/?keyword=no-such-entry', async (page) => {
+    const seen = await page.evaluate(() => {
+      const text = document.querySelector('.dlux-table-empty-state');
+      const box = text.getBoundingClientRect();
+      const card = text.closest('.dlux-table-shell');
+      const edge = card.getBoundingClientRect();
+      return { position: getComputedStyle(text).position, blur: getComputedStyle(card).backdropFilter, scrolls: getComputedStyle(text.closest('.dlux-table-scroll')).overflowX,
+        off: Math.abs((box.left + box.right) / 2 - (edge.left + edge.right) / 2), inside: box.left >= edge.left && box.right <= edge.right };
+    });
+    assert.deepEqual([seen.position, seen.blur, seen.scrolls, seen.inside], ['static', 'none', 'clip', true]);
+    assert.ok(seen.off <= 2, JSON.stringify(seen));
+  }));
+}

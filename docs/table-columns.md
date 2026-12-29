@@ -271,6 +271,9 @@ themselves, which columns show and in what order.
   struck means it is hidden, and the header is dimmed. Click the eye to switch.
 - Reorder by dragging or with the arrow keys and earlier/later buttons, in the
   reading direction.
+- Below 768px the columns stand one under the other, the first on top: the buttons point up and down, and
+  a finger that rests on a name can drag it. A column without a heading has a name here: the text
+  `table_columns_<name>`, or its field name.
 - At least one configurable data column stays visible: the last shown column's
   eye is disabled with a "keep at least one column" hint.
 - **Restore** removes only that table's personal layout and follows the current
@@ -333,6 +336,8 @@ handles and earlier/later arrows.
 - `header({..., visibility: {show, hide, keepOne}})` adds the per-header eye
   button (`.dlux-table-columns__eye`, `aria-pressed` when hidden). The personal
   dialog uses it instead of an inspector.
+- `DluxColumnStrip.sort(strip, options)` lets the headers of `strip` be put in order with
+  `DluxSortable`, by mouse, finger and keys, and returns the function that ends it.
 - `DluxColumnStrip.setVisibility(eye, shown, labels, columnLabel, locked)`
   updates an eye; `locked` keeps the last shown column on and shows the
   `keepOne` hint.

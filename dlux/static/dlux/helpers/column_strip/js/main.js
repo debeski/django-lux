@@ -13,6 +13,7 @@
         cell.classList.toggle('is-active', Boolean(options.selected));
         const handle = node('button', 'btn btn-sm dlux-table-columns__handle', options.label);
         handle.type = 'button';
+        handle.dataset.columnHandle = '';
         handle.disabled = Boolean(options.disabled);
         if (/^bi-[a-z0-9-]+$/.test(options.icon || '')) {
             const glyph = node('i', 'bi ' + options.icon + ' me-1');
@@ -38,6 +39,7 @@
             button.title = label;
             button.setAttribute('aria-label', label + ': ' + options.label);
             button.dataset.columnMove = String(offset);
+            button.dataset.dluxSortableMove = offset < 0 ? 'previous' : 'next';
             const icon = node('i', 'bi dlux-table-columns__arrow bi-chevron-' + (offset < 0 ? 'left' : 'right'));
             icon.setAttribute('aria-hidden', 'true');
             button.appendChild(icon);
@@ -56,5 +58,27 @@
         eye.disabled = Boolean(locked);
         eye.title = locked && labels.keepOne ? labels.keepOne : action;
     }
-    window.DluxColumnStrip = {header, setVisibility};
+    // Lets the headers of `strip` be put in order with DluxSortable: `options` are its options.
+    // Loads the component, and returns the function that ends it.
+    function sort(strip, options) {
+        let sortable = null;
+        let ended = false;
+        window.DluxAssets.load('sortable').then(() => {
+            if (ended) return;
+            sortable = window.DluxSortable.create(strip, {
+                items: '[data-column-header]',
+                handle: '[data-column-handle]',
+                key: 'data-column-header',
+                axis: 'grid', // Side by side, or one under the other on a phone.
+                hold: true,
+                labels: {item: cell => cell.querySelector('[data-column-handle]').textContent},
+                ...options,
+            });
+        }).catch(() => {});
+        return () => {
+            ended = true;
+            if (sortable) sortable.destroy();
+        };
+    }
+    window.DluxColumnStrip = {header, setVisibility, sort};
 }());
