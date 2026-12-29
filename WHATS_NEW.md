@@ -54,10 +54,11 @@ Better use on phones, and moving between pages without the whole page loading ag
 - **Lighter public pages:** A project can make its public pages load less while the header, menu and footer look the same.
 - **Sidebar order by finger:** On a phone you can put the sidebar in your own order by dragging, and it works with the keyboard too.
 
-<details><summary>All 2 versions of 1.21 (2 with security fixes)</summary>
+<details><summary>All 3 versions of 1.21 (2 with security fixes)</summary>
 
 | Version | What it is | In short |
 |---|---|---|
+| 1.21.2<br>29 December 2026 | Improvements, bug fixes | Moving between pages no longer flashes the menu and the bars, on every site. Phones show smaller text, a list's tools on one line and a shorter table footer. Deleting from a list says why when it is refused. **To do:** If something on a page stops answering, choose Off for page switching in the Components settings. |
 | 1.21.1<br>29 December 2026 | Improvements, bug fixes, **security fixes** | Turning email off really stops all mail, old log entries go after the days you set, High Contrast works in dark themes, and notifications use plain words. Sorting no longer tells about hidden columns. **To do:** Before you update, check the days in the Logging settings: older entries are deleted for good. 0 keeps everything. |
 | 1.21.0<br>28 December 2026 | New, improvements, bug fixes, **security fixes** | Pages and lists change without loading again, phones show more and can keep the site on the home screen, and long Excel exports are quick again. Sign-in codes and hidden fields are better protected. **To do:** Projects with their own bar fixed to the top of a page need a small change for phones. |
 

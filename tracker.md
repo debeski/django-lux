@@ -5,6 +5,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 
 ## Part 1: Project Related
 ### Current Verified Snapshot:
+- 2026-12-29 **1.21.2 stable** = the accepted **1.21.2b3** (#290) renumbered, no migration, runs with Composer 1.11.0b1 or later: page switching Automatic / On / Off judged from the drawn page, the phone layout, deletes from a list page at the row's own address.
 - 2026-12-29 **1.21.1 stable** = the accepted **1.21.1b1** (#285) renumbered, no migration, runs with Composer 1.11.0b1 or later: email off sends nothing, log retention runs by itself, "Full" notices list every change, a project's changed buttons reach list pages, High Contrast in dark themes, notifications in words; a security fix (sorting by a column that the code hides).
 - 2026-12-28 **1.21.0 stable** = the accepted **1.21.0b4** (#283) renumbered, no migration since 1.20.0, pairs with Composer 1.14.0: pages, tabs, filters and tables switch without a load, the page scrolls on phones, add to home screen, the sidebar arranged by finger, public pages without Bootstrap, large themes on shared rules, a project's own pages in place, old key names removed; security fixes (requests about one account at the same moment, rows in the order of a hidden field).
 - 2026-12-26 **1.20.3 stable** (#273, #274), pairs with Composer 1.13.3, no migration: fields that need a permission of their own, row filters on the sections page and in the entries export, who hands out a preset, the ribbon preview for superusers; security fixes. A release skips the tests that its pull request passed on identical code (`scripts/ci_passed.py`).
@@ -38,7 +39,6 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - Every `manage.py` command runs Django's system checks, which take several seconds on a small server: the merged settings are rebuilt for each model name outside a request.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
-- [ ] **1.21.2**: beta 1 joins page switching, the phone layout and deletes from a list page; beta 2 adds what a real phone showed (columns window, long press, empty tables). Beta 3 keeps the filters open on phones. Then the stable. Two-line rows on phones stay in 1.23.0.
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
   - [ ] Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.
@@ -48,6 +48,8 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-29 1.21.2: the same code as 1.21.2b3; `release_check` bare and against v1.21.1, docs tests, package build.
+- 2026-12-29 1.21.2b3: the Python suite 5,546 OK on SQLite (10 skipped); the whole browser suite; the test site updated from beta 2.
 - 2026-12-29 1.21.2b2: the Python suite 5,546 OK on SQLite (10 skipped); the browser suite 867 of 870, the other three after a fix; a real phone.
 - 2026-12-29 1.21.2b1: the Python suite 5,546 OK on SQLite (10 skipped); the browser suite 855 of 862, the other seven after a fix or a new expectation; Safari on a simulated iPhone; a real project on the test site.
 - 2026-12-29 1.21.1: the same code as 1.21.1b1; `release_check` bare and against v1.21.0, docs tests, package build.
