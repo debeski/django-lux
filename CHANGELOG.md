@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.2b2
+
+What a try on a real phone showed in 1.21.2b1. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later.
 
 - **Arrange Columns On A Phone**: the window showed the columns side by side in a strip up to four times as wide as the screen. They stand one under the other now, with arrows up and down, and a finger that rests on a name can drag it (`DluxSortable`). A column without a heading has a name there.
 - **Text Of An Empty Table**: on a phone it could vanish and come back. It no longer sits in a layer of its own that the browser has to draw again.

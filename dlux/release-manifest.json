@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "1.21.2b1",
+  "version": "1.21.2b2",
   "display": {
     "summary": "Pages change without flashing the menu and the bars, on every site. On a phone everything is smaller and the tools fit on one line.",
     "highlights": [
@@ -9,9 +9,10 @@
       "Phones: search, filters and the main button of a list stand on one line. The other buttons are behind three dots, with their names.",
       "Phones: two lines under a table, the pages with the total, then Rows and Density side by side.",
       "The question about unsaved changes has short answers on a phone: Back, Discard, Save.",
+      "Phones: columns are arranged in a list that fits, and a long press on a row opens its menu more easily.",
       "Deleting from a list asks once and names the record. If it cannot be deleted, the reason is shown."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.2b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.2b2"
   },
   "requires": {
     "updater_schema": ">=1",
