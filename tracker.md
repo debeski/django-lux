@@ -38,7 +38,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
-  - [ ] 1.21.1: email switched off sends nothing, log retention runs by itself, "Full" notices list every change, changed ribbon buttons reach list pages, small fixes to texts and display. Projects adapt their sticky bars before they take 1.21.
+  - [ ] 1.21.1b1 is prepared, then its stable: email switched off sends nothing, log retention runs by itself, "Full" notices list every change, changed ribbon buttons reach list pages, High Contrast in dark themes, a security fix for sorting, small fixes to texts and display. Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.
   - [ ] 1.23.0: ribbon smart overflow, table/card truncation, card/grid list view, on phones tables as list rows.
   - [ ] 1.24.0: audio, media tools, HTML transactional mail. 1.25.0: admin panel.

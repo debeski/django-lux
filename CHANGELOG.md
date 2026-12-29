@@ -6,9 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.1b1
 
-For 1.21.1: settings that do what they say, and display fixes. No migration.
+For servers on 1.21.0 and 1.20. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later. Fixes only. Read "Log Retention Works By Itself" and "Email Off Means Off" before the update. What a project sends through the internal relay stops with the switch once the relay runs an image with this version. Coming from 1.20, read the first paragraph of 1.21.0b1 too.
 
 - **Texts In The Page's Language**: the download button of a record's window, the date fields of generated filters, the scope filter and column, and the messages for adding, changing and deleting sections and subsections were always Arabic, on English sites too. They follow the language of the page, as does the refusal to turn scopes off while users have one. A test keeps Arabic text out of the code.
 - **PDF Viewer Arrows**: Previous and Next pointed the wrong way on a page that reads from left to right. The user report's arrows pointed the wrong way on Arabic pages.
