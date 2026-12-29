@@ -997,12 +997,26 @@ class RibbonChromeHookTests(TestCase):
         """399.98px was too late — every common phone is 390-430px wide, so the
         actions kept whatever column was left beside a 14rem title floor."""
         css = self._ribbon_css()
-        self.assertIn('@media (max-width: 575.98px) {', css)
-        block = css[css.rindex('@media (max-width: 575.98px) {'):]
+        block = css[css.index('@media screen and (max-width: 767.98px) {'):]
         block = block[:block.index('\n}')]
-        self.assertIn('.dlux-ribbon-header-row', block)
-        self.assertIn('grid-template-columns: minmax(0, 1fr);', block)
-        self.assertNotIn('@media (max-width: 399.98px)', css)
+        row = block[block.index('.dlux-ribbon-header-row {'):]
+        self.assertIn('flex-wrap: wrap;', row[:row.index('}')])
+
+    def test_only_a_heading_without_actions_is_marked_empty(self):
+        from django.template.loader import render_to_string
+
+        from dlux.ribbon import RibbonAction
+
+        for actions, empty in (([], True), ([RibbonAction(html='Updated at 3 pm')], False)):
+            html = render_to_string('dlux/ribbon/_heading.html', {'ribbon': {'actions': actions}})
+            self.assertEqual('dlux-ribbon-actions-empty' in html, empty)
+
+    def test_the_phone_rules_share_one_limit(self):
+        import re
+
+        limits = set(re.findall(r'@media[^{]*max-width:\s*([\d.]+)px', self._ribbon_css()))
+        # 991.98px is no phone rule: it wraps the compact row beside a tablet's sidebar.
+        self.assertEqual(limits, {'767.98', '991.98'})
 
     def test_skins_defer_to_the_shared_edge_radius_variable(self):
         css = self._ribbon_css()

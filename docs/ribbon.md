@@ -42,11 +42,10 @@ system-data switch and create button as a row immediately under
 `{% dlux_ribbon %}`, leaving the ribbon actions for navigation, filters, and
 compact triggers.
 
-The actions sit at the inline end: right in English, left in Arabic. On a phone
-they move below the title and wrap, and every line stays at that end. Keep rows of
-your own the same: `justify-content: space-between` drops a lone button to the
-start once the row wraps, so add Bootstrap's `ms-auto` to the button, or
-`justify-content-end ms-auto` to a group.
+The actions sit at the inline end: right in English, left in Arabic. On a phone the main
+one stays there and the others are behind [three dots](#on-a-phone). Keep rows of your own the same: `justify-content: space-between` drops a
+lone button to the start once the row wraps, so add Bootstrap's `ms-auto` to the
+button, or `justify-content-end ms-auto` to a group.
 
 ## What is derived, and how
 
@@ -676,6 +675,36 @@ radius.
 Adding a fourth is a block of CSS under a new `dlux-ribbon-skin-*` class plus a
 choice in `RIBBON_STYLE_CHOICES` and a matching `option_meta` entry — no
 template and no Python branch.
+
+## On a phone
+
+Below 768px every layout and style puts its tools on one line. There is nothing to
+switch on, and a page or a project adds nothing for it. That width is the one limit of
+all phone rules in `ribbon.css`.
+
+| In the line | What it is |
+|---|---|
+| Search | The search field, with its buttons inside. |
+| **Filters** | Opens the other filters and the advanced ones below the line. Its number is how many of them filter now. Only drawn when there are any. |
+| **⋯** | A menu that names the other buttons, icon and text, and presses them. A button that a script adds is in it too. |
+| The main button | The first one with `btn-primary`, else the first. A text whose first word DjangoLux knows shows that word: "Add New User" is "Add". The words are `short_button_words` in the texts of each language, so a project's language brings its own. |
+
+- The titlebar says the page's name there. A ribbon title that says the same is not drawn
+  again; another title stays above the line, without its icon tile, and its subtitle takes
+  one line: what does not fit ends in "…". A screen reader reads all of it.
+- Tabs stand on one line that slides under a finger, and the chosen one starts in sight.
+  Categories (axes) go to the next line where they do not fit.
+- What a finger presses stays large: Filters and ⋯ answer on 44px, and no tab is narrower.
+  Fields keep the text size at which an iPhone does not zoom in.
+- On a screen of 320px the main button goes below a search that can be cleared.
+
+What a project passes as `html` stays below the line, except a plain `.btn`, which goes into
+the menu. The ribbon draws nothing in the `::before` and `::after` of a project's buttons and
+tabs, so they are free for marks of your own.
+
+Printing keeps the full heading, since a sheet of paper is about as wide as this
+limit. Between 768px and 991px the row of the `compact` layout wraps, because a
+sidebar can stand beside it there.
 
 ## Files
 

@@ -134,7 +134,7 @@ class PageMarkTests(MarkedPageCase):
         self.assertEqual(
             re.findall(r'data-dlux-inplace-region="([\w-]+)"', html), ['modals', 'form-tools', 'scripts', 'tools'])
         self.assertEqual(re.findall(r'data-dlux-inplace-label="([\w-]+)"', html),
-                         ['icon', 'manifest', 'touch-icon', 'logo', 'name', 'footer'])
+                         ['icon', 'manifest', 'touch-icon', 'logo', 'page', 'name', 'footer'])
 
     @mock.patch.dict(inplace.READY_PAGES, PAGE, clear=True)
     def test_a_project_footer_is_not_swapped(self):
