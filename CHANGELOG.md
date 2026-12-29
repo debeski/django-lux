@@ -6,7 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.21.2b3
+
+Three phone faults of the new ribbon, found in the first two betas. No migration since 1.20.0. Runs with Composer 1.11.0b1 or later.
 
 - **Filters On A Phone Stay Open**: a choice in the opened filters drew the page again and closed them, and the focus was lost. They open again with the page, and the focus stays on the field.
 - **Older Ribbon Templates**: a project's own copy of a ribbon template has no Filters button, and its filters could not be reached on a phone. They stay in sight there.
