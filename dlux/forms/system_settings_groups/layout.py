@@ -784,6 +784,11 @@ class LayoutMixin:
                             Div(Field('options_style'), css_class='col'),
                             css_class='mb-3'
                         ),
+                        FinishedHTML(f"<h6 class='fw-bold my-3'>{s.get('inplace_navigation_title', 'Moving Between Pages')}</h6>"),
+                        Row(
+                            Div(Field('inplace_navigation'), css_class='col'),
+                            css_class='mb-3'
+                        ),
                         css_class=f'{self._step_css_class(SETUP_STEP_LAYOUT)} dlux-settings-panels',
                     ),
                     Div(

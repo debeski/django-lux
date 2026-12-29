@@ -10,6 +10,7 @@ from .constants import (
     DEFAULT_MODAL_SIZE,
     DEFAULT_NAVBAR_MODE,
     DEFAULT_NAVBAR_ROOT_MODE,
+    DEFAULT_INPLACE_NAVIGATION,
     DEFAULT_OPTIONS_STYLE,
     DEFAULT_RIBBON_ADVANCED_TRIGGER,
     DEFAULT_RIBBON_NESTING,
@@ -235,6 +236,7 @@ def default_layout_config():
         'show_audit_fields': False,
         'show_soft_deleted': False,
         'options_style': DEFAULT_OPTIONS_STYLE,
+        'inplace_navigation': DEFAULT_INPLACE_NAVIGATION,
         # The list-page ribbon: its style, whether it carries the page title,
         # how its advanced filters are reached, and where its actions sit.
         'ribbon_layout': DEFAULT_RIBBON_LAYOUT,

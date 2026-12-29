@@ -556,18 +556,33 @@ Below 992px the page itself scrolls, so a phone's browser can put its own bars a
 
 ### In-place navigation
 
-DjangoLux switches between its own pages without a page load: Options, Reports, users, the
-activity log, the profile, backups and sections. A project's page loads as usual until the
-project [marks it](#a-projects-own-pages-in-place).
+A click from one page to another changes only the page: the sidebar, the titlebar and what is open in
+them stay. An administrator chooses in [System Settings > Components](settings/components.md); a project
+has nothing to add.
 
-- `DLUX_INPLACE_NAVIGATION` left unset does this wherever it is safe. A project whose
-  `custom_head.html` or `custom_scripts.html` holds more than links and meta tags has scripts on
-  every page, and a script file runs only once until the next page load. Set `True` once those
-  scripts need nothing on DjangoLux's pages, or prepare the parts again as described below.
-  `False` turns it off.
-- `dlux/inplace.py` lists the pages (`READY_PAGES`). A page takes part only while its
-  template and every template it extends are DjangoLux's own. Options also needs a project
-  without [Options cards](ui-integration.md#options-page-cards) of its own.
+| Choice | Pages that switch in place |
+|---|---|
+| **Automatic** (default) | DjangoLux's own (`READY_PAGES` in `dlux/inplace.py`): Options, Reports, users, the activity log, the profile, backups and sections. And every page of the project that extends `dlux/base.html` and whose scripts surely keep working. |
+| **On** | All of these, whatever their scripts do. |
+| **Off** | None. |
+
+- `DLUX_INPLACE_NAVIGATION = False` in the project's settings turns it off while the choice is
+  *Automatic*. Any other value changes nothing.
+- **How a page is judged** (`dlux/inplace.py`, `dlux/inplace_scripts.py`): `dlux/base.html` is drawn, and
+  then the scripts that are really in it are read. A file surely keeps working when it starts with
+  `DluxDom.component()` or `DluxDom.onAdded()`, listens for `dlux:page-content-loaded`, uses a
+  `MutationObserver`, or neither waits for the load of the page nor looks for elements in `document`.
+  DjangoLux's own files do. A file that cannot be found, or one that asks with `beforeunload` alone, does not.
+- What is found is kept in the cache, so a page loads the first time anyone opens it and switches in
+  place after that. It is judged again each time it is drawn.
+- **With every choice** a page loads that holds an inline script, a `<style>` or a script from another
+  site, because the browser would refuse it after a switch. So do the pages of DjangoLux that are not in
+  `READY_PAGES`, and pages behind `re_path()` or `i18n_patterns()`.
+- The scripts of `custom_head.html` and `custom_scripts.html` are in every page, so one of them that may
+  need a load keeps all of the project's own pages loading under *Automatic*. DjangoLux's pages switch all
+  the same. `settings.inplace_navigation` in the [doctor](doctor.md) names such scripts.
+- A link that gives a file, or a page with other bars, is asked for in place twice in a browser tab and
+  then followed as usual.
 - `dlux/base/js/inplace.js` follows links to those pages, in the page itself and inside
   `[data-dlux-inplace-links]` around it. It fetches the page as it is and replaces `#mainContent` and the
   `[data-dlux-inplace-region]` parts. Title, address, history, focus and scroll follow.
@@ -618,7 +633,9 @@ it opens, and keeps its windows inside `content` or in the `page_modals` block.
 
 #### A project's own pages in place
 
-A page switches in place once its view is marked:
+Most need nothing. To bring a page along that *Automatic* leaves out, make its scripts ready, as below. Where
+they are and DjangoLux cannot tell, for example because a file looks for an element only inside a click
+listener, mark the view:
 
 ```python
 from dlux.inplace import inplace_page
@@ -632,11 +649,7 @@ def item(request, pk): ...
 ```
 
 A class-based view with a `template_name` takes the mark bare; any other view names the template
-it renders. The page takes part when it extends `dlux/base.html`, renders that template, and its
-address is a `path()`, with or without arguments. An address made with `re_path()` or
-`i18n_patterns()` loads.
-
-The mark is the project's word that the page's scripts are ready:
+it renders. The mark is the project's word that the page's scripts are ready:
 
 1. **A script file runs once** until the next page load, and the page can come and go many times.
    Start what belongs to an element with `DluxDom.component(selector, (element, scope) => { … })`.
@@ -653,10 +666,9 @@ The mark is the project's word that the page's scripts are ready:
 
 `manage.py check` reads the marked pages' templates and script files. `dlux.W501` names a script
 that waits for the load of the page, `dlux.W502` a template with an inline script, and `dlux.W504`
-a `beforeunload` without `dlux:page-leave`. `dlux.W503` says that pages are marked while
-`DLUX_INPLACE_NAVIGATION` is off, as it is by itself on a site with scripts in `custom_head.html` or
-`custom_scripts.html`. It cannot see a script that reads the page as the file runs, without
-waiting, nor one that the view names in `extra_scripts`: open the page from another marked page,
+a `beforeunload` without `dlux:page-leave`. `dlux.W503` says that pages are marked while in-place
+navigation is off. It cannot see a script that reads the page as the file runs, without
+waiting, nor one that the view names in `extra_scripts`: open the page from another page,
 leave it, come back, and use it.
 
 ## The list page

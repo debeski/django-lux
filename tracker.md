@@ -38,6 +38,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 - Every `manage.py` command runs Django's system checks, which take several seconds on a small server: the merged settings are rebuilt for each model name outside a request.
 - `dlux.tests.test_deleted_rows` fails when `dlux.tests.test_models` ran before it in the same process; `test_all.py` passes because of its order.
 ### Incomplete Tasks:
+- [ ] **1.21.2**, page switching (`1.21/inplace_told`): Automatic / On / Off, judged from the scripts of the drawn page (`dlux/inplace.py`, `dlux/inplace_scripts.py`). Then the phone layout: bars, ribbon, table footer, short button words.
 - Features ship only in x.y.0; patches are fixes and changes to existing features; every release gets the tidy-up; DjangoLux stays project-agnostic.
   - [ ] Projects adapt their sticky bars before they take 1.21.
   - [ ] 1.22.0: System Settings split (scripts and forms per step, form build speed), `DluxSortable`, `DluxTreeBuilder`, mobile bottom bar, sidebar lower toggle.

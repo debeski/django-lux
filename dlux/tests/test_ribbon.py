@@ -1288,7 +1288,7 @@ class LayoutStepOrderTests(TestCase):
         html = self._html()
         self.assertEqual(
             [name for _i, name in self._headings(self._layout_step(html))],
-            ['Forms', 'Modals', 'Options Page'],
+            ['Forms', 'Modals', 'Options Page', 'Moving Between Pages'],
         )
         self.assertEqual(
             [name for _i, name in self._headings(self._ribbon_step(html))],

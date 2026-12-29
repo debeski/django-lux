@@ -748,6 +748,8 @@ Common keys in `get_system_config()`:
   desktop-app-style list). Exposed at `APP_CONFIG.appearance.options_style` and
   emitted as `data-options-style` on `#dluxOptionsGrid`; `options.css`/`options.js`
   render the three modes from the same card DOM .
+- `inplace_navigation` — Whether DjangoLux's pages switch without a page load (`layout_config`):
+  `auto` (default), `on` or `off`. See [In-place navigation](developer-guide.md#in-place-navigation).
 - `row_actions_style` — How table row actions are triggered (`layout_config`):
   `context` (default) keeps the right-click / long-press
   context menu; `column` adds a dedicated last three-dot column (`dlux_row_actions`)

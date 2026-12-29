@@ -255,6 +255,14 @@ OPTIONS_STYLE_CHOICES = (
 )
 DEFAULT_OPTIONS_STYLE = 'tabs'
 OPTIONS_STYLE_VALUES = {value for value, _label in OPTIONS_STYLE_CHOICES}
+# Which pages switch without a page load (layout_config.inplace_navigation; `dlux.inplace`).
+DEFAULT_INPLACE_NAVIGATION = 'auto'
+INPLACE_NAVIGATION_CHOICES = (
+    (DEFAULT_INPLACE_NAVIGATION, 'Automatic'),
+    ('on', 'On'),
+    ('off', 'Off'),
+)
+INPLACE_NAVIGATION_VALUES = {value for value, _label in INPLACE_NAVIGATION_CHOICES}
 # How the ribbon looks, independently of how it is arranged: the standard
 # bordered header, the soft rounded surface the reports page uses, or a
 # borderless rule for pages that want the list to lead.
@@ -283,6 +291,7 @@ RIBBON_TAB_SOURCE_TYPES = ('all', 'field', 'flag', 'static')
 # export and runtime-override paths pick it up.
 JSON_ONLY_LAYOUT_KEYS = (
     'options_style',
+    'inplace_navigation',
     'row_actions_style',
     'table_edges',
     'card_edges',
@@ -770,6 +779,7 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'show_audit_fields',
     'show_soft_deleted',
     'options_style',
+    'inplace_navigation',
     'row_actions_style',
     'ribbon_layout',
     'ribbon_style',

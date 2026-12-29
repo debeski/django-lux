@@ -1,31 +1,34 @@
-"""Which pages may be switched in place, without a full page load.
+"""Which pages are switched in place, without a full page load.
 
-``DLUX_INPLACE_NAVIGATION`` left unset switches in place wherever that is safe. A site
-whose own scripts run on every page has to say that they are ready (``True``), and
-``False`` turns it off.
+The administrator chooses in System Settings > Components:
 
-``dlux/base/js/inplace.js`` swaps the page only between two pages listed in
-``READY_PAGES`` or marked by a project with ``inplace_page``. Their scripts start and stop with their markup
-(``DluxDom.component()``); a page whose scripts run once at load cannot be left
-in place, because nothing would undo their timers and listeners. So a page also
-loses the mark when a project replaced its template or puts its own cards on Options.
+=========  ==================================================================================
+Automatic  DjangoLux's own pages (``READY_PAGES``), and every page of the project whose scripts
+           surely keep working (``dlux.inplace_scripts``) or that ``inplace_page`` marks.
+On         Every page that can be switched.
+Off        None.
+=========  ==================================================================================
 
-A page is ready when the shared scripts that prepare its markup at load do the same
-for ``dlux:page-content-loaded``.
+``dlux/base.html`` is drawn first and judged after that, by the scripts that are really in it.
+What was found is kept in the cache, so a link to that page is asked for in place from then on;
+until then it is an ordinary load. A page holds the mark (``PAGE_DATA`` in
+``dlux/base/js/inplace.js``) only when it may be left in place.
+
+No page can be switched that holds an inline script, a ``<style>`` or a script from another
+site: the browser would not run it. A page of DjangoLux that is not in ``READY_PAGES`` loads.
 """
 import re
 from functools import lru_cache
-from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.template import TemplateDoesNotExist
-from django.template.loader import get_template
-from django.template.loader_tags import ExtendsNode
+from django.core.cache import cache
 from django.urls import NoReverseMatch, get_resolver, get_script_prefix, get_urlconf, reverse
 from django.urls.resolvers import LocalePrefixPattern, RoutePattern
 from django.utils.translation import get_language
 
-from .options import has_cards
+from . import __version__
+from .inplace_scripts import STYLE, file_of, keeps_working, scripts_in
 
 # URL name -> the template its view renders. Pages without URL arguments only.
 READY_PAGES = {
@@ -38,46 +41,18 @@ READY_PAGES = {
     'manage_sections': 'dlux/sections/manage_sections.html',
 }
 
-TEMPLATE_ROOTS = [Path(__file__).resolve().parent / 'templates']
-# What a project adds to every page.
-PROJECT_INCLUDES = ('dlux/includes/custom_head.html', 'dlux/includes/custom_scripts.html')
-COMMENTS = re.compile(r'{#.*?#}|{%\s*comment\b.*?%}.*?{%\s*endcomment\s*%}|<!--.*?-->', re.S)
-# Links and meta tags, and the template tags that cannot bring in a script of their own.
-HARMLESS = re.compile(
-    r"""{%\s*(?:load|static|dlux_static|url|if|elif|else|endif|with|endwith)\b.*?%}|</?(?:link|meta)\b[^>]*>|\s+""", re.S)
+PLACE = '<!--dlux-inplace-page-->'
+PAGES_KEY = f'dlux:inplace:pages:{__version__}:'
 
 
-def _adds_only_links(name):
-    """Whether a project's include for every page is missing, or holds nothing but links and meta tags."""
-    try:
-        source = get_template(name).template.source
-    except TemplateDoesNotExist:
-        return True
-    return not HARMLESS.sub('', COMMENTS.sub('', source))
+def mode():
+    """``'auto'``, ``'on'`` or ``'off'``. ``DLUX_INPLACE_NAVIGATION = False`` is the project's Off."""
+    from .utils import get_system_config
 
-
-def is_enabled():
-    chosen = getattr(settings, 'DLUX_INPLACE_NAVIGATION', None)
-    return bool(chosen) if chosen is not None else all(map(_adds_only_links, PROJECT_INCLUDES))
-
-
-def _is_ours(name):
-    """Whether ``name`` and every template it extends come from DjangoLux."""
-    while name:
-        try:
-            template = get_template(name).template
-        except TemplateDoesNotExist:
-            return False
-        origin = Path(template.origin.name).resolve()
-        if not any(origin.is_relative_to(root) for root in TEMPLATE_ROOTS):
-            return False
-        parent = next((node for node in template.nodelist if isinstance(node, ExtendsNode)), None)
-        if parent is None:
-            return True
-        name = parent.parent_name.var
-        if not isinstance(name, str):
-            return False
-    return False
+    chosen = get_system_config().get('inplace_navigation')
+    if chosen in ('on', 'off'):
+        return chosen
+    return 'off' if getattr(settings, 'DLUX_INPLACE_NAVIGATION', None) is False else 'auto'
 
 
 def inplace_page(view=None, template=None):
@@ -103,8 +78,8 @@ def marked_template(view):
     return mark or vars(getattr(view, 'view_class', object)).get('dlux_inplace_template')
 
 
-def _addresses(patterns, before=''):
-    """``(address, view)`` of every ``path()``, in the order in which they are tried."""
+def _addresses(patterns, before='', route_before=''):
+    """``(address, view, route)`` of every ``path()``, in the order in which they are tried."""
     for entry in patterns:
         route = entry.pattern
         if not isinstance(route, RoutePattern):
@@ -114,10 +89,12 @@ def _addresses(patterns, before=''):
             here = before
         else:
             here = before + route.regex.pattern.removeprefix('^').removesuffix(r'\Z').removesuffix('$')
+        # As ResolverMatch.route joins it.
+        whole = route_before + str(route).removeprefix('^') if route_before else str(route)
         if hasattr(entry, 'url_patterns'):
-            yield from _addresses(entry.url_patterns, here)
+            yield from _addresses(entry.url_patterns, here, whole)
         else:
-            yield re.sub(r'\(\?P<\w+>', '(?:', here), entry.callback
+            yield re.sub(r'\(\?P<\w+>', '(?:', here), entry.callback, whole
 
 
 def _examples(address):
@@ -128,59 +105,102 @@ def _examples(address):
             yield plain
 
 
-def _marked(patterns):
-    """The marked pages, each without the addresses that an unmarked page before it takes."""
+def _ready(patterns, known):
+    """The project's ready pages, each without the addresses that another page before it takes."""
     others = []
-    for address, view in _addresses(patterns):
-        if marked_template(view):
+    for address, view, route in _addresses(patterns):
+        if marked_template(view) or route in known:
             taken = [other for other, examples in others if any(re.fullmatch(address, example) for example in examples)]
             yield ''.join(f'(?!{other}$)' for other in taken) + address, view
         else:
             others.append((address, tuple(_examples(address))))
 
 
-@lru_cache(maxsize=None)
-def _marked_in(urlconf, language):
+@lru_cache(maxsize=16)
+def _ready_in(urlconf, language, known):
     # A translated address is another one in each language.
-    return tuple(_marked(get_resolver(urlconf).url_patterns))
+    return tuple(_ready(get_resolver(urlconf).url_patterns, known))
 
 
-def marked_pages():
-    """``(address, view)`` of every marked page; the address as a pattern a browser reads too."""
-    return _marked_in(get_urlconf() or settings.ROOT_URLCONF, get_language())
+def ready_pages(known=frozenset()):
+    """``(address, view)`` of the project's pages that are marked or whose route is in ``known``.
+    The address is a pattern that a browser reads too."""
+    return _ready_in(get_urlconf() or settings.ROOT_URLCONF, get_language(), known)
 
 
-def page_state(context):
-    """What the page tells ``inplace.js``, or ``None`` when it takes no part.
+@lru_cache(maxsize=1)
+def _own_views():
+    """Every view of ``dlux.urls``."""
+    def views(patterns):
+        for entry in patterns:
+            if hasattr(entry, 'url_patterns'):
+                yield from views(entry.url_patterns)
+            else:
+                yield entry.callback
+    return frozenset(views(get_resolver('dlux.urls').url_patterns))
 
-    ``paths`` are the addresses worth asking for in place, ``patterns`` those of a
-    project's marked pages. Any other link is a full load from the start, so no page is
-    rendered twice.
-    """
+
+def is_candidate(context):
+    """Whether the page being drawn may take part, before its scripts are known."""
     request = context.get('request')
-    if request is None or not is_enabled():
-        return None
     match = getattr(request, 'resolver_match', None)
     template = getattr(getattr(context, 'template', None), 'name', None)
-    if match is None or template is None:
+    if match is None or template is None or not request.user.is_authenticated or mode() == 'off':
+        return False
+    return READY_PAGES.get(match.view_name) == template or match.func not in _own_views()
+
+
+def _can_be_switched(html, scripts, request):
+    """Whether the browser may run everything in the page after a switch (``readable`` in ``inplace.js``)."""
+    return 'id="mainContent"' in html and not STYLE.search(html) and all(
+        src and urlsplit(src).netloc in ('', request.get_host()) for src in scripts)
+
+
+def _is_ready(html, context):
+    request = context['request']
+    match = request.resolver_match
+    scripts = scripts_in(html)
+    if not _can_be_switched(html, scripts, request):
+        return False
+    if mode() == 'on' or marked_template(match.func) == context.template.name:
+        return True
+    judged = set(scripts) - {context.get('DLUX_STRINGS_URL')}
+    if match.view_name in READY_PAGES:
+        # What the project adds to every page has no part of ours to set up.
+        judged -= set(scripts_in(f"{context.get('dlux_project_head', '')}{context.get('dlux_project_scripts', '')}"))
+    names = {file_of(src) for src in judged}
+    return all(name and keeps_working(name) for name in names)
+
+
+def judge(html, context):
+    """What the finished page tells ``inplace.js``, or ``None`` when it takes no part.
+
+    ``paths`` are DjangoLux's addresses worth asking for in place, ``patterns`` those of the
+    project. Any other link is a full load from the start, so no page is drawn twice.
+    """
+    request = context['request']
+    match = request.resolver_match
+    own = match.view_name if match.view_name in READY_PAGES else None
+    ready = _is_ready(html, context)
+    key = PAGES_KEY + mode()
+    pages = cache.get(key) or {}
+    page = own or match.route
+    # One of ours is taken for ready until a card or a template of the project says otherwise.
+    if request.method == 'GET' and pages.get(page, bool(own)) != ready:
+        pages = {**pages, page: ready}
+        cache.set(key, pages, None)
+    if not ready:
         return None
-    ours = READY_PAGES.get(match.view_name) == template
-    if not ours and marked_template(match.func) != template:
-        return None
-    if not request.user.is_authenticated:
-        return None
-    paths = {}
-    for url_name, template_name in READY_PAGES.items():
-        if not _is_ours(template_name) or (url_name == 'options_view' and has_cards()):
-            continue
-        try:
-            paths[url_name] = reverse(url_name)
-        except NoReverseMatch:
-            continue
-    if ours and match.view_name not in paths:
-        return None
+    paths = []
+    for url_name in READY_PAGES:
+        if pages.get(url_name, True):
+            try:
+                paths.append(reverse(url_name))
+            except NoReverseMatch:
+                continue
+    known = frozenset(name for name, fine in pages.items() if fine and name not in READY_PAGES)
     prefix = re.escape(get_script_prefix())
     return {
-        'paths': sorted(paths.values()),
-        'patterns': [f'^{prefix}{address}$' for address, _view in marked_pages()],
+        'paths': sorted(paths),
+        'patterns': [f'^{prefix}{address}$' for address, _view in ready_pages(known)],
     }

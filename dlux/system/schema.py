@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .constants import (
+    DEFAULT_INPLACE_NAVIGATION,
     DEFAULT_OPTIONS_STYLE,
     DEFAULT_RIBBON_ADVANCED_TRIGGER,
     DEFAULT_RIBBON_NESTING,
@@ -262,6 +263,7 @@ SYSTEM_SETTING_GROUPS = (
             _field('layout', 'default_form_density', default='balanced', widget='choice', legacy_flat=True),
             _field('layout', 'default_modal_size', default='standard', widget='choice', legacy_flat=True),
             _field('layout', 'options_style', default=DEFAULT_OPTIONS_STYLE, widget='choice', legacy_flat=True),
+            _field('layout', 'inplace_navigation', default=DEFAULT_INPLACE_NAVIGATION, widget='choice', legacy_flat=True),
             _field('layout', 'ribbon_layout', default=DEFAULT_RIBBON_LAYOUT, widget='choice', legacy_flat=True),
             _field('layout', 'ribbon_style', default=DEFAULT_RIBBON_STYLE, widget='choice', legacy_flat=True),
             _field('layout', 'ribbon_title', field_type='bool', default=True, widget='switch', legacy_flat=True),

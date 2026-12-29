@@ -121,13 +121,13 @@ test('a refused save stays in the modal and touches nothing else', async () => {
 });
 
 for (const beside of ['count', 'canvas', 'attribute', 'gone', 'data', 'crumb']) {
-  test(`the page loads again when more than the table shows the record (${beside})`, async () => {
+  test(`the whole page is shown again when more than the table shows the record (${beside})`, async () => {
     const { ctx, page, errors } = await loggedInPage(browser);
     try {
       await open(page, `/modal-saves/?with=${beside}`);
       await form(page, '#add');
       await save(page, `Beside ${beside}`);
-      await page.waitForFunction(() => !window.__sameDocument);
+      await page.locator("#mainContent .dlux-data-table tbody tr", { hasText: `Beside ${beside}` }).waitFor();
       await page.waitForLoadState('networkidle');
       assert.ok((await rows(page)).includes(`Beside ${beside}`));
       // Its notice was already taken by the comparison, and is not lost.
@@ -190,7 +190,7 @@ test('a table of another model beside it stays as it is, unless its own data cha
     assert.equal(added.success, true);
     await form(page, '#add');
     await save(page, 'Beside one more');
-    await page.waitForFunction(() => !window.__sameDocument && document.querySelector('#mainContent')?.textContent.includes('meanwhile'));
+    await page.waitForFunction(() => document.querySelector('#mainContent')?.textContent.includes('meanwhile'));
     assert.ok((await rows(page)).includes('Beside one more'));
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
@@ -270,13 +270,13 @@ test('the switch below the users follows a save that locks it', async () => {
   } finally { await ctx.close(); }
 });
 
-test('save and add more opens its form again after a page load', async () => {
+test('save and add more opens its form again when the whole page is shown again', async () => {
   const { ctx, page, errors } = await loggedInPage(browser);
   try {
     await open(page, '/modal-saves/?with=count');
     await form(page, '#add');
     await save(page, 'More by loading', { more: true });
-    await page.waitForFunction(() => !window.__sameDocument);
+    await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'More by loading' }).waitFor({ state: 'attached' });
     await page.waitForSelector(`${MODAL}.show form [name="name"]`);
     assert.equal(await page.inputValue(`${MODAL} form [name="name"]`), '');
     assert.ok((await rows(page)).includes('More by loading'));
@@ -284,18 +284,19 @@ test('save and add more opens its form again after a page load', async () => {
   } finally { await ctx.close(); }
 });
 
-test('a control a script may listen to in the table means a page load', async () => {
+test('a control a script may listen to in the table means the whole page again', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {
     await open(page, '/modal-saves/');
     await page.evaluate(() => document.querySelector('#mainContent .dlux-data-table tbody td').append(document.createElement('button')));
     await form(page, '#add');
     await save(page, 'Bound');
-    await page.waitForFunction(() => !window.__sameDocument);
+    await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Bound' }).waitFor();
+    assert.equal(await page.locator('#mainContent .dlux-data-table tbody td > button:not([class])').count(), 0);
   } finally { await ctx.close(); }
 });
 
-test('a page that cannot be asked for again is loaded', async () => {
+test('a page that could not be asked for is shown at the second try', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {
     await open(page, '/modal-saves/');
@@ -307,8 +308,7 @@ test('a page that cannot be asked for again is loaded', async () => {
       return route.abort();
     });
     await save(page, 'Offline moment');
-    await page.waitForFunction(() => !window.__sameDocument);
-    await page.waitForLoadState('networkidle');
+    await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Offline moment' }).waitFor();
     assert.equal(refused, true);
     assert.ok((await rows(page)).includes('Offline moment'));
   } finally { await ctx.close(); }

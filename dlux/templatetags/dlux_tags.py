@@ -7,7 +7,7 @@ from django.templatetags.static import static as _django_static
 from django.http import QueryDict
 from django.utils.timesince import timesince
 from django.core.serializers.json import DjangoJSONEncoder
-from django.utils.html import avoid_wrapping, format_html
+from django.utils.html import avoid_wrapping, format_html, json_script
 from django.utils.safestring import mark_safe
 from django.conf import settings
 from ..links import page_address
@@ -137,12 +137,38 @@ def dlux_page_tools(parser, token):
     return PageToolsNode(nodelist)
 
 
-@register.simple_tag(takes_context=True)
-def dlux_inplace(context):
-    """What the page tells ``inplace.js`` (``dlux.inplace``), or ``None``."""
-    from ..inplace import page_state
+class InplacePageNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
 
-    return page_state(context)
+    def render(self, context):
+        from ..inplace import PLACE, is_candidate, judge
+
+        candidate = context['DLUX_INPLACE'] = is_candidate(context)
+        page = self.nodelist.render(context)
+        if not candidate:
+            return page
+        state = judge(page, context)
+        mark = '' if state is None else format_html(
+            '{}<script src="{}" nonce="{}" defer></script>', json_script(state, 'dlux-inplace-page'),
+            dlux_static('dlux/base/js/inplace.js'), getattr(context['request'], 'csp_nonce', ''))
+        return mark_safe(page.replace(PLACE, mark, 1))
+
+
+@register.tag
+def dlux_inplace_page(parser, token):
+    """``{% dlux_inplace_page %}...{% enddlux_inplace_page %}`` around a whole page prints it and,
+    where ``{% dlux_inplace_mark %}`` stands, what the page tells ``inplace.js`` (``dlux.inplace``)."""
+    nodelist = parser.parse(('enddlux_inplace_page',))
+    parser.delete_first_token()
+    return InplacePageNode(nodelist)
+
+
+@register.simple_tag(takes_context=True)
+def dlux_inplace_mark(context):
+    from ..inplace import PLACE
+
+    return mark_safe(PLACE) if context.get('DLUX_INPLACE') else ''
 
 
 @register.simple_tag

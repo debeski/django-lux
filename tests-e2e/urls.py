@@ -105,12 +105,19 @@ if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
     from dlux.inplace import inplace_page as marked_page
 
     def shop_page(request, item=None):
+        if 'export' in request.GET:
+            from django.http import HttpResponse
+
+            return HttpResponse('a,b', headers={'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="shop.csv"'})
         return render(request, 'e2e/shop.html', {'item': item, 'items': range(1, 60)})
 
-    settings.DLUX_INPLACE_NAVIGATION = True
+    from dlux.options import register_card
+
+    register_card(id='e2e.shop', title='Shop', template_name='e2e/shop_card.html')
     sample_routes += [
         path('shop/', marked_page(login_required(shop_page), template='e2e/shop.html')),
-        path('shop/plain/', login_required(lambda request: shop_page(request, 0))),
+        path('shop/plain/', login_required(lambda request: shop_page(request, 'plain'))),
+        path('shop/found/<int:item>/', login_required(shop_page)),
         path('shop/<slug:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
         path('shop/منتج/<int:item>/', marked_page(login_required(shop_page), template='e2e/shop.html')),
     ]
@@ -118,21 +125,17 @@ if os.environ.get('DLUX_E2E_PROJECT_PAGES'):
 if os.environ.get('DLUX_E2E_INPLACE_PAGES'):
     from django.apps import apps
 
-    settings.DLUX_INPLACE_NAVIGATION = True
     # A section for the sections page.
     apps.get_model('document_files_app', 'VisitedPlace').is_section = True
 
 if os.environ.get('DLUX_E2E_INPLACE'):
     # Sample pages for the in-place mechanism.
-    from pathlib import Path
-
     from django.contrib.auth.decorators import login_required
     from django.http import HttpResponseServerError
     from django.shortcuts import redirect, render
 
     from dlux import inplace
 
-    settings.DLUX_INPLACE_NAVIGATION = True
     INPLACE_SLUGS = ('a', 'b', 'slow', 'inline', 'menu', 'broken', 'moved', 'error', 'plain')
 
     def inplace_page(slug):
@@ -149,7 +152,6 @@ if os.environ.get('DLUX_E2E_INPLACE'):
             return render(request, 'e2e/inplace.html', {'slug': slug, 'slugs': INPLACE_SLUGS, 'lines': range(200)})
         return view
 
-    inplace.TEMPLATE_ROOTS.append(Path(__file__).resolve().parent / 'templates')
     for slug in INPLACE_SLUGS:
         sample_routes.append(path(f'inplace/{slug}/', inplace_page(slug), name=f'e2e_inplace_{slug}'))
         if slug != 'plain':

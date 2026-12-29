@@ -769,6 +769,9 @@ built-in card. The card body context is your `context_builder` output plus
 - **Lifecycle hook** — after `options.js` initializes it dispatches
   `document`-level `dlux:options-ready` (`event.detail.cardIds` lists all
   rendered cards); attach your card's JS there instead of patching `options.js`.
+- **No page load**: Options [switches in place](developer-guide.md#in-place-navigation) while the scripts of
+  its cards keep working. One that starts on `dlux:options-ready` belongs in `custom_scripts.html`: that event
+  comes each time Options is shown, and a file inside the card runs only once.
 
 ### Auto-persisting a card control
 

@@ -66,6 +66,7 @@
         root.querySelectorAll('[data-dlux-ocr]').forEach(watch);
     }
     document.addEventListener('dlux:modal-content-loaded', (event) => initialize(event.target));
+    document.addEventListener('dlux:page-content-loaded', () => initialize(document));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => initialize(document));
     else initialize(document);
 })();
