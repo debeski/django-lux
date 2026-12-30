@@ -202,7 +202,10 @@ DLUX_BUILTIN_TASK_SCHEDULE = {
     "dlux-clear-expired-sessions": {"task": "dlux.tasks.clear_expired_sessions", "schedule": 86400.0, "options": {"priority": -9}},
     # Does nothing until a retention is set under Logging: 0 days keeps every entry.
     "dlux-prune-activity-log": {"task": "dlux.tasks.prune_activity_log", "schedule": 86400.0, "options": {"priority": -9}},
+    "dlux-clean-second-labels": {"task": "dlux.tasks.clean_second_labels", "schedule": 86400.0, "options": {"priority": -9}},
     "dlux-ocr-background": {"task": "dlux.tasks.ocr_background", "schedule": 60.0, "options": {"priority": -9}},
+    # Two short questions, unless the index over the texts of files is missing and there are texts enough for it.
+    "dlux-file-text-index": {"task": "dlux.tasks.file_text_index", "schedule": 900.0, "options": {"priority": -9}},
 }
 
 

@@ -596,6 +596,69 @@ class RibbonActionIdentityTests(TestCase):
         ribbon = self.client.get('/sys/users/').context['ribbon']
         self.assertEqual([(action.label, action.icon) for action in ribbon.actions], [('Invite', 'bi-star')])
 
+    def test_a_changed_button_stays_changed_when_its_link_carries_the_address(self):
+        from django.test import RequestFactory
+        from dlux.ribbon.build import _apply_action_overlays
+
+        def drawn(query, *links, overlays):
+            request = RequestFactory().get(f'/list/?{query}')
+            actions = [self._action(label=link, url=link) for link in links]
+            return [action.label for action in _apply_action_overlays(actions, overlays, request=request)]
+
+        removed = {'dest:?excel=1': {'enabled': False}, 'dest:/list/?zip=1': {'labels': {'en': 'Files'}},
+                   'dest:/gaps/': {'enabled': False}}
+        for query in ('page=2', 'keyword=T&kind=x&kind=y', 'sort=-title&per_page=50', 'keyword='):
+            with self.subTest(query=query):
+                self.assertEqual(drawn(query, f'?{query}&excel=1', f'/list/?{query}&zip=1', f'/gaps/?{query}', overlays=removed), ['Files'])
+        # Another button, not the same one with the filters of the page on it.
+        for query, link in (('page=2', '?excel=1&all=1'), ('page=2', '?page=3&excel=1'), ('', '?excel=2'), ('page=2', '/other/?page=2&excel=1')):
+            with self.subTest(link=link):
+                self.assertEqual(drawn(query, link, overlays=removed), [link])
+        # Both are stored: the closer one counts.
+        both = {'dest:?excel=1': {'enabled': False}, 'dest:?excel=1&all=1': {'labels': {'en': 'All rows'}}}
+        self.assertEqual(drawn('page=2', '?page=2&excel=1', '?page=2&excel=1&all=1', overlays=both), ['All rows'])
+
+    def test_a_link_with_a_path_keeps_its_place_with_page_filters(self):
+        from dlux.ribbon.build import _order_actions
+        actions = [self._action(label='Add', url='/add/'),
+                   self._action(label='Other', url='/other/?q=a&zip=1'),
+                   self._action(label='ZIP', url='/list/?q=a&zip=1')]
+        self.assertEqual([action.label for action in _order_actions(actions, ['dest:/list/?zip=1', 'dest:/add/'])],
+                         ['ZIP', 'Add', 'Other'])
+
+    def test_a_view_may_hand_its_buttons_over_as_plain_dicts(self):
+        from django.template import Context, Template
+        from django.test import RequestFactory
+        from dlux.tables import UserTable
+
+        settings = SystemSettings.load()
+        settings.ribbon_config = {'auth.User': {'actions': {'dest:/add/': {'labels': {'en': 'New'}}, 'dest:/gone/': {'enabled': False}}}}
+        settings.save()
+        specs = [{'url': '/add/', 'label': 'Add', 'attrs': {'data-x': '1'}}, {'url': '/gone/', 'label': 'Gone'},
+                 {'label': 'Window', 'attrs': {'data-dynamic-modal': '/window/'}}, {'html': '<b>Own</b>'},
+                 {'url': '/secret/', 'label': 'Secret', 'permission': 'auth.delete_user'}]
+
+        class View(RibbonMixin):
+            model = User
+            def get_ribbon_filterset(self): return None
+            def visible_ribbon_strips(self): return []
+            def get_ribbon_actions(self): return specs
+
+        view = View()
+        view.request = request = RequestFactory().get('/', {'per_page': '50'})
+        request.user, request.session = User.objects.create_user('dicts'), {}
+        request.resolver_match = SimpleNamespace(view_name='users')
+        page = Template('{% load django_tables2 dlux_tags %}{% dlux_ribbon ribbon %}{% render_table table %}')
+        for ribbon, first in ((view.get_ribbon(), 'New'), (build_ribbon(request=request, actions=specs), 'Add')):
+            with self.subTest(first=first):
+                table = UserTable(User.objects.all(), request=request)
+                html = page.render(Context({'ribbon': ribbon, 'table': table, 'request': request}))
+                for part in (f'{first}</a>', 'href="/add/', 'data-x="1"', 'data-dynamic-modal="/window/"', '<b>Own</b>'):
+                    self.assertIn(part, html)
+                self.assertNotIn('Secret', html)
+                self.assertEqual('Gone' in html, first == 'Add')
+        self.assertEqual(specs[0], {'url': '/add/', 'label': 'Add', 'attrs': {'data-x': '1'}})
+
     def test_restoring_a_button_is_the_absence_of_an_overlay(self):
         from dlux.system.normalizers import _normalize_ribbon_action_overlays
 
@@ -710,7 +773,7 @@ class RibbonBuilderDeclaredActionAssetTests(TestCase):
         self.assertEqual(specs[0]['url'], reverse('options_view'))
 
         summaries = _declared_function_actions(system_backup_page, None)
-        self.assertEqual([summary['label'] for summary in summaries], ['Back to Options'])
+        self.assertEqual([summary['label'] for summary in summaries], ['Back to Preferences'])
         self.assertEqual(summaries[0]['key'], f"dest:{reverse('options_view')}")
 
     def test_the_backup_control_is_listed_for_removal_but_never_drawn_from_the_catalog(self):
@@ -1158,7 +1221,7 @@ class RibbonChromeHookTests(TestCase):
         """A card-sized radius on an 8px-tall track swallows the bar, so the
         completeness meter keeps its own proportions and says so explicitly."""
         html = (Path(__file__).resolve().parents[1]
-                / 'templates' / 'dlux' / 'users' / 'profile.html').read_text()
+                / 'templates' / 'dlux' / 'users' / '_account_profile.html').read_text()
         self.assertIn('class="completeness-container" data-dlux-card-edges-ignore', html)
         css = (Path(__file__).resolve().parents[1]
                / 'static' / 'dlux' / 'users' / 'css' / 'profile.css').read_text()
@@ -1302,7 +1365,7 @@ class LayoutStepOrderTests(TestCase):
         html = self._html()
         self.assertEqual(
             [name for _i, name in self._headings(self._layout_step(html))],
-            ['Forms', 'Modals', 'Options Page', 'Moving Between Pages'],
+            ['Forms', 'Modals', 'Preferences Page', 'Moving Between Pages'],
         )
         self.assertEqual(
             [name for _i, name in self._headings(self._ribbon_step(html))],
@@ -1775,7 +1838,8 @@ class RibbonBuilderIconPickerTests(TestCase):
         self.assertIn('allow_empty=True', template)
         # And the builder must not put an icon back on the way in.
         builder = self.BUILDER_JS.read_text()
-        self.assertIn("const value = String(icon || '').trim();", builder)
+        picker = builder[builder.index('DluxInspectorFields.icon({'):]
+        self.assertNotIn('fallback', picker[:picker.index('});')])
         self.assertNotIn("String(icon || '').trim() || 'bi-tag'", builder)
 
     def test_a_removed_strip_can_still_be_restored(self):
@@ -1795,12 +1859,10 @@ class RibbonBuilderIconPickerTests(TestCase):
         ).read_text()
         self.assertIn('.dlux-ribbon-builder__preview-kind.is-off', css)
 
-    def test_a_pick_reaches_the_builder(self):
+    def test_names_and_icons_are_the_shared_fields(self):
         source = self.BUILDER_JS.read_text()
-        self.assertIn("refs.iconValue.addEventListener('input'", source)
-        self.assertIn('iconTarget(String(refs.iconValue.value', source)
-        # The borrowed node goes back to its holder so the next render can re-mount it.
-        self.assertIn('refs.iconPickerHolder.appendChild(refs.iconPicker);', source)
+        self.assertIn('DluxInspectorFields.icon({', source)
+        self.assertIn('DluxInspectorFields.names({', source)
 
 
 class RibbonBuilderDoesNotDirtyTheFormTests(TestCase):
@@ -2232,15 +2294,15 @@ class BuilderExtraStripTests(TestCase):
 
     def test_extra_strip_rows_pass_the_strip_to_the_renderer(self):
         source = self.BUILDER_JS.read_text()
-        self.assertIn('renderStripRow(model.key, strip, extraHost || declaredHost, model.locked)', source)
-        self.assertNotIn('renderStripRow(model.key, extraHost || declaredHost, model.locked)', source)
+        self.assertIn('renderStripRow(model.key, strip, extraHost || declaredHost, model.locked, lists)', source)
+        self.assertNotIn('renderStripRow(model.key, extraHost || declaredHost, model.locked, lists)', source)
 
     def test_admin_made_strips_say_remove_not_restore(self):
         source = self.BUILDER_JS.read_text()
         self.assertIn("strip.origin === 'declared'", source)
         # Both live in the inspector's action row now and act on the strip that owns
         # the selected entry; only a declared strip offers Restore.
-        actions = source[source.index('function stripActions('):source.index('function iconField(')]
+        actions = source[source.index('function stripActions('):source.index('const iconPicker = ')]
         self.assertIn("id: 'restore-strip'", actions)
         self.assertIn("id: 'remove-strip'", actions)
         self.assertIn("if (found.strip.origin === 'declared') {", actions)

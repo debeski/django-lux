@@ -113,6 +113,17 @@ The rows keep their versions and update targets. A row whose path the policy ref
 loses its update button. Checks and rollback stay. A note under the rows says what
 the policy turns off and where those updates come from, and names any mismatch.
 
+An application update that the policy refuses, or that
+[needs newer stack files](#when-the-image-needs-newer-stack-files), turns the icon of
+its row grey and off (`aria-disabled`): a press does nothing, and its tooltip gives the
+reason to a mouse, a finger, the keyboard and a screen reader. The icon is green only
+when a check found nothing newer. Where the policy refuses DjangoLux updates, the
+DjangoLux row still names a newer release at its end. The tooltip of its check icon gives
+the reason to a mouse, the keyboard and a screen reader; a tap checks, so on a phone the
+note under the rows gives it. A check covers both rows, so while the application's icon
+is off a new one starts from the DjangoLux row, or from the review window when that row
+offers an update.
+
 ## Deployment architecture
 
 ### Who does what
@@ -664,7 +675,7 @@ for, which may be newer than the release needs, so it counts only for an image t
 not name its DjangoLux. What the
 stack has is the `DLUX_STACK_SCHEMA` stamp in the app container's environment.
 
-When the image needs more, the card lists it without the update button and says
+When the image needs more, the card lists it with its icon grey and off, and says
 "This image needs stack schema N; this deployment's stack files are schema M. Run
 ./start.sh check --fix on the server first, then update." (`get_ui_state()`:
 `image_update_blocked_code: "stack_schema"`, `image_update_blocked_params`

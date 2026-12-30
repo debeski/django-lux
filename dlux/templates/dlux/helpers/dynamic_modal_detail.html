@@ -6,7 +6,11 @@
         <div class="col-md-6 col-lg-4">
             <div class="mb-3">
                 <div class="info-label text-muted small fw-bold text-uppercase tracking-wider mb-1">{{ field.label }}</div>
-                <div class="info-value text-dark">{{ field.value }}</div>
+                <div class="info-value text-dark">{{ field.value }}{% if field.note %} <span class="small text-muted">({{ field.note }})</span>{% endif %}</div>
+                {% for other in field.others %}
+                <div class="small text-muted">{{ other.label }}: <bdi lang="{{ other.language }}">{{ other.text }}</bdi>{% if other.note %} ({{ other.note }}){% endif %}</div>
+                {% endfor %}
+                {% if field.missing %}<div class="small dlux-warning-text" data-second-label-missing>{{ field.missing }}</div>{% endif %}
             </div>
         </div>
     {% empty %}

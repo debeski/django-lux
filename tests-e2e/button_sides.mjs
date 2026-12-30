@@ -2,7 +2,8 @@
 
 /** Runs in the page. Every box that holds only buttons, with its side on its line. */
 export const measureButtons = () => {
-  const BUTTON = 'button, a.btn, input[type=submit], .btn';
+  // The choices of a setting on Options are no actions: they start under their label.
+  const BUTTON = ':is(button, a.btn, input[type=submit], .btn):not(.dlux-density-option, .dlux-theme-choice, .dlux-pin-toggle, .dlux-pin__grip)';
   const shown = (el) => {
     const box = el.getBoundingClientRect();
     return box.width > 1 && box.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });

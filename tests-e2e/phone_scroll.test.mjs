@@ -12,7 +12,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const TABLET = { ...PHONE, viewport: { width: 820, height: 1180 } };
 const WIDE = { viewport: { width: 1280, height: 800 }, locale: 'en-US' };
 const LOGS = '/sys/logs/';
-const PAGES = [LOGS, '/sys/options/', '/sys/users/', '/sys/reports/', '/sys/backup/', '/sys/sections/', '/accounts/profile/'];
+const PAGES = [LOGS, '/sys/options/', '/sys/users/', '/sys/reports/', '/sys/backup/', '/sys/sections/', '/accounts/overview/', '/accounts/profile/', '/accounts/profile/?section=devices'];
 
 let browser;
 
@@ -132,14 +132,14 @@ describe('the page scrolls on a phone', { concurrency: 1 }, () => {
     assert.equal(await page.evaluate(() => window.e2eKept === true), true, 'the page was loaded');
   }));
 
-  test('the next page of a long table starts under the titlebar', () => on(PHONE, async (page) => {
+  test('the next page of a long table starts under the tools of the ribbon', () => on(PHONE, async (page) => {
     await page.locator('.dlux-page-next a').scrollIntoViewIfNeeded();
     await page.locator('.dlux-page-next a').click();
     await page.waitForURL((url) => url.searchParams.has('page'));
     await settled(page);
     await page.waitForTimeout(200);
     const [bar, table] = await page.evaluate(() => [
-      document.querySelector('.titlebar').getBoundingClientRect().bottom,
+      document.querySelector('.dlux-ribbon-header.is-stuck').getBoundingClientRect().bottom,
       document.querySelector('.dlux-table-shell').getBoundingClientRect().top,
     ]);
     assert.ok(table >= bar - 1 && table < bar + 60, `${table} under ${bar}`);

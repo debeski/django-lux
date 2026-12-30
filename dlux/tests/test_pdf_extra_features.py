@@ -76,7 +76,7 @@ class PdfExtraFeaturesTests(TestCase):
 
     def test_another_step_leaves_pdf_settings_alone(self):
         form = self.save_step({'pdf_editing_enabled': '', 'pdf_max_pages': '9'}, step=SETUP_STEP_BACKUPS)
-        self.assertTrue(all(form.fields[name].disabled for name in PDF_FIELDS))
+        self.assertFalse(set(PDF_FIELDS) & set(form.fields))
         self.assertEqual(self.record.extra_config['app']['dlux.pdf'], {'history_enabled': False, 'max_pages': 40})
 
     def test_limits_are_bounded(self):

@@ -49,7 +49,11 @@ DLUX_SMTP_RELAY_HOST = '127.0.0.1'
 # A runtime folder of the test's own, for what the update worker and the agent leave there.
 if os.environ.get('DLUX_E2E_RUNTIME_ROOT'):
     DLUX_UPDATE_RUNTIME_ROOT = os.environ['DLUX_E2E_RUNTIME_ROOT']
+DLUX_INLINE_UPDATES_ENABLED = bool(os.environ.get('DLUX_E2E_UPDATES'))
 DLUX_SMTP_RELAY_PORT = int(os.environ.get('DLUX_E2E_RELAY_PORT') or 1)
+# With DEBUG on, the suite's in-memory backend counts as working mail whatever is configured.
+if os.environ.get('DLUX_E2E_MAIL_BY_SMTP'):
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
 # The policy a generated project sends (dlux/scaffold/templates/project/package/
 # settings.py.tmpl), so every browser test runs under a nonce-only script-src
@@ -79,3 +83,8 @@ CONTENT_SECURITY_POLICY = {
 }
 if os.environ.get('DLUX_E2E_PHONE_BOX'):
     DLUX_PHONE_PAGE_SCROLL = False
+
+# runserver queues ten connections, and macOS resets the rest while the machine is busy.
+from django.core.servers.basehttp import WSGIServer  # noqa: E402
+
+WSGIServer.request_queue_size = 128

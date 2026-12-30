@@ -16,7 +16,10 @@ import { startServer, loggedInPage, openWizard, chromium, BASE } from './server.
 import { movedButtons } from './button_sides.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = ['/sys/options/', '/sys/users/', '/accounts/profile/', '/sys/logs/', '/sys/reports/', '/sys/backup/', '/sys/registrations/'];
+const PAGES = [
+  '/sys/options/', '/sys/users/', '/accounts/overview/', '/accounts/profile/', '/accounts/profile/?section=security', '/accounts/profile/?section=devices',
+  '/sys/logs/', '/sys/reports/', '/sys/backup/', '/sys/registrations/',
+];
 // page, what to press, in order
 const DIALOGS = [
   ['/sys/options/', '.dlux-admin-command-toggle', '[data-dynamic-modal="/sys/assets/"]'],
@@ -100,7 +103,7 @@ describe('Buttons stay at the inline end on a phone', { concurrency: 1 }, () => 
       await useLanguage(page, language);
       const tile = '.dlux-system-settings-tile[data-dlux-settings-step]';
       const steps = await page.$$eval(tile, (tiles) => tiles.map((el) => el.dataset.dluxSettingsStep));
-      assert.equal(steps.length, 19, steps.join(' '));
+      assert.equal(steps.length, 20, steps.join(' '));
       const found = {};
       for (const step of steps) {
         await open(page, '/sys/options/');

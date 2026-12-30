@@ -267,14 +267,13 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
     def test_turning_the_public_page_off_keeps_its_options(self):
         public = {
             'enabled': True, 'separate_url': True, 'url': '/welcome/', 'theme': 'gold', 'title': 'Welcome',
-            'meta_description': 'About us', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': True,
+            'meta_description': 'About us', 'modal_size': 'wide', 'show_titlebar': True, 'show_sidebar': False,
         }
         instance = SystemSettings(is_configured=True, homepage_config={'default_url': '/', 'public': dict(public)})
 
         saved = self._save(SETUP_STEP_HOMEPAGE, {}, instance, locked=(
             'public_root_split_enabled', 'public_root_url', 'public_root_url_discovered', 'public_root_theme',
             'public_root_title', 'public_root_meta_description', 'public_root_modal_size', 'show_titlebar_on_public',
-            'show_sidebar_on_public',
         ))
 
         self.assertEqual(saved.homepage_config['public'], {**public, 'enabled': False})
@@ -291,8 +290,7 @@ class DependentSettingsPreservedOnDisableTests(TestCase):
         self.assertEqual(saved.sidebar_config['audience'], 'staff')
 
     def test_a_toolbar_without_tools_stays_switched_on(self):
-        config = {'enabled': True, 'show_toolbar': True, 'enable_reorder': False, 'allow_user_density': False,
-                  'show_sections_manager': False}
+        config = {'enabled': True, 'show_toolbar': True, 'enable_reorder': False, 'allow_user_density': False}
         instance = SystemSettings(is_configured=True, sidebar_config=config, theme_config={'allow_user_theme_override': False})
 
         saved = self._save(SETUP_STEP_SIDEBAR, {'sidebar_enabled': 'on', 'sidebar_config': json.dumps(config)}, instance,

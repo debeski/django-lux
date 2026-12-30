@@ -58,7 +58,7 @@ class InspectorShellAssetTests(SimpleTestCase):
         # panel cap itself, and a capped panel scrolls, which clipped the dropdown to a
         # sliver) nor capped to the panel's bounds. Never `scrollHeight`, which an
         # out-of-flow layer inflates without being part of the box.
-        self.assertIn('const naturalHeight = panel.offsetHeight;', source)
+        self.assertIn('const naturalHeight = panel.offsetHeight * zoom;', source)
         self.assertNotIn('panel.scrollHeight', source)
         self.assertNotIn('clampOpenLayers', source)
         self.assertNotIn('MutationObserver', source)

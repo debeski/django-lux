@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from dlux.auth import identity_check, link_codes, linked_devices
+from dlux.links import profile_address
 from dlux.models import ActivityLog, ClientApp, ClientGrant, LinkedDevice
 from dlux.tests.client_app_case import APP_ID, CHALLENGE, VERIFIER, ClientAppCase, User
 from dlux.translations import get_strings
@@ -71,7 +72,7 @@ class WholeWayTests(LinkCodeCase):
     def test_from_the_profile_to_a_token(self):
         self.give('people_read')
         self.may('auth.view_user')
-        self.assertIn(f'href="{self.page}"', self.client.get(reverse('user_profile')).content.decode())
+        self.assertIn(f'href="{self.page}"', self.client.get(profile_address('devices')).content.decode())
         self.assertContains(self.client.get(self.page, secure=True), get_strings()['link_device_show'])
         self.assertFalse(ClientGrant.objects.exists(), 'opening the page makes no code')
         secret, address = self.show()
@@ -435,13 +436,13 @@ class WhoMakesOneTests(LinkCodeCase):
 
     def test_a_site_without_an_app(self):
         ClientApp.objects.update(is_active=False)
-        self.assertNotIn(self.page, self.client.get(reverse('user_profile')).content.decode())
+        self.assertNotIn(self.page, self.client.get(profile_address('devices')).content.decode())
         for method in (self.client.get, self.client.post):
             self.assertEqual(method(self.page, secure=True).status_code, 403)
         ClientApp.objects.all().delete()
         admin = User.objects.create_superuser('root', 'root@example.org', 'testpass123')
         self.client.force_login(admin)
-        self.assertIn(self.page, self.client.get(reverse('user_profile')).content.decode())
+        self.assertIn(self.page, self.client.get(profile_address('devices')).content.decode())
         self.assertEqual(self.client.get(self.page, secure=True).status_code, 200)
 
     @override_settings(ALLOWED_HOSTS=['*'])

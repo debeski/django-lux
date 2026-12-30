@@ -1,0 +1,25 @@
+{# The notes of a DjangoLux, Composer or ScanLink release, opened by window.DluxReleaseNotes. #}
+<div class="modal fade" id="dluxReleaseNotesModal" tabindex="-1" aria-hidden="true"
+     data-label-title="{{ DLUX_STRINGS.dlux_release_notes_title|default:'Release notes' }}"
+     data-label-generic="{{ DLUX_STRINGS.dlux_update_generic_changes|default:'Bug fixes and improvements' }}"
+     data-label-empty="{{ DLUX_STRINGS.dlux_release_notes_none|default:'No notes were published with this release.' }}">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-dlux-notes-title>{{ DLUX_STRINGS.dlux_update_notes|default:'Release notes for the installed version' }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ DLUX_STRINGS.btn_close|default:'Close' }}"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small fw-semibold mb-2" data-dlux-notes-meta hidden></p>
+                <p class="small text-muted" data-dlux-notes-summary></p>
+                <div data-dlux-notes-highlights></div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-outline-secondary" target="_blank" rel="noopener" data-dlux-notes-link hidden>
+                    <i class="bi bi-box-arrow-up-right me-1"></i>{{ DLUX_STRINGS.dlux_update_notes_link|default:'Full release page' }}
+                </a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ DLUX_STRINGS.btn_close|default:'Close' }}</button>
+            </div>
+        </div>
+    </div>
+</div>

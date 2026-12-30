@@ -96,7 +96,7 @@ test('saving the step stores none of the server\'s values', async () => {
     await page.locator('[name="signin_apple_team_id"]').fill('TEAM123456');
     await page.locator('[name="signin_apple_key_id"]').fill('KEY1234567');
     await Promise.all([
-      page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/modals/')),
+      page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/settings/step/')),
       page.click('#universalDynamicModal .dlux-btn-submit'),
     ]);
     await page.waitForLoadState('networkidle');

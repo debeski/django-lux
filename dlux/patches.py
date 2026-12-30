@@ -211,10 +211,35 @@ def _persist_table_page_size_preference(request, page_size):
     user.profile.save(update_fields=['preferences'])
 
 
+def _remember_page_size_once_drawn(request, table, size):
+    """Store ``size`` as the person's choice when the page that shows it is drawn; None: nothing was chosen.
+
+    Not before: only then is the view's own default known, and a file made from the table is no choice of rows.
+    """
+    if hasattr(request, 'dlux_download'):
+        size = None
+    wrapped = hasattr(table, '_dlux_chosen_page_size')
+    if size is None and not wrapped:
+        return
+    table._dlux_chosen_page_size = size
+    if wrapped:
+        return
+    before_render = table.before_render
+
+    def before_render_and_remember(*args, **kwargs):
+        if table._dlux_chosen_page_size is not None:
+            _persist_table_page_size_preference(request, table._dlux_chosen_page_size)
+        return before_render(*args, **kwargs)
+
+    table.before_render = before_render_and_remember
+
+
 def _resolve_table_page_size(request, table, table_meta, explicit_default=None):
     from dlux.system.constants import DEFAULT_TABLE_PAGE_SIZE
 
     options = getattr(table, 'dlux_per_page_options', None) or _resolve_table_page_size_options(table_meta)
+    saved_preference = _get_table_page_size_preference(request)
+    fallback_default = _coerce_positive_int(explicit_default)
     override = _coerce_positive_int(_table_meta_explicit_value(table_meta, 'dlux_per_page'))
     if override in options:
         return override
@@ -223,21 +248,36 @@ def _resolve_table_page_size(request, table, table_meta, explicit_default=None):
     requested_value = None
     if request is not None:
         requested_value = _coerce_positive_int(request.GET.get(per_page_field))
-    if requested_value in options:
-        _persist_table_page_size_preference(request, requested_value)
-        return requested_value
+    if requested_value not in options:
+        requested_value = None
+    if fallback_default == requested_value:
+        # A view that reads the address itself hands the wanted size back as its default.
+        fallback_default = None
+    from dlux.utils.page_tables import asked_page_size
 
-    saved_preference = _get_table_page_size_preference(request)
-    if saved_preference in options:
-        return saved_preference
+    shown = asked_page_size(request, table)
+    if shown in options:
+        return shown  # A file of the page holds what the page showed.
+    unasked = next(size for size in (saved_preference, fallback_default, DEFAULT_TABLE_PAGE_SIZE, options[0]) if size in options)
+    # A link that only carries the size in force is not somebody's choice of it.
+    _remember_page_size_once_drawn(request, table, requested_value if requested_value != unasked else None)
+    return requested_value or unasked
 
-    fallback_default = _coerce_positive_int(explicit_default)
-    if fallback_default in options:
-        return fallback_default
 
-    if DEFAULT_TABLE_PAGE_SIZE in options:
-        return DEFAULT_TABLE_PAGE_SIZE
-    return options[0]
+def _note_page_size(request, table, size=None):
+    """Leave the page size of a table on the request, for the ribbon's links back to the list; None: it has no pages."""
+    if request is not None:
+        sizes = request.__dict__.setdefault('dlux_page_sizes', {})
+        sizes.pop(id(table), None)
+        if size:
+            sizes[id(table)] = (table.prefixed_per_page_field, size)
+
+
+def _note_query_fields(request, table):
+    """Name the query keys of a table on the request, so that the ribbon's filters keep them."""
+    if request is not None:
+        request.__dict__.setdefault('dlux_table_fields', {}).update(
+            dict.fromkeys((table.prefixed_order_by_field, table.prefixed_per_page_field)))
 
 
 def _resolve_table_column_resize_key(table, table_cls):
@@ -498,11 +538,14 @@ def _patch_filterset_init():
         import django_filters
     except ImportError:
         return
+    from dlux.middleware import get_current_request
+    from dlux.utils.page_tables import note_filterset
 
     _original_init = django_filters.FilterSet.__init__
 
     def _patched_init(self, *args, **kwargs):
         _original_init(self, *args, **kwargs)
+        note_filterset(getattr(self, 'request', None) or get_current_request(), self)
 
         # Determine model
         meta = getattr(type(self), 'Meta', None) or getattr(type(self), '_meta', None)
@@ -578,6 +621,46 @@ def _patch_filterset_init():
                     break
 
     django_filters.FilterSet.__init__ = _patched_init
+
+
+def _patch_filterset_search():
+    """A search with several words, in every FilterSet: see ``dlux.utils.word_search``."""
+    try:
+        from django_filters.filterset import BaseFilterSet
+    except ImportError:
+        return
+    from .middleware import get_current_request
+    from .utils.word_search import filter_by_words
+
+    original = BaseFilterSet.filter_queryset
+    if getattr(original, '_dlux_words', False):
+        return
+
+    def filter_queryset(self, queryset):
+        return filter_by_words(self, queryset, original, getattr(self, 'request', None) or get_current_request())
+
+    filter_queryset._dlux_words = True
+    BaseFilterSet.filter_queryset = filter_queryset
+
+
+def _patch_view_pages():
+    """A list view with ``paginate_by`` cuts pages of its own beside those of its table."""
+    from django.http import Http404
+    from django.views.generic.list import MultipleObjectMixin
+
+    from .utils.word_search import page_of_near
+
+    original = MultipleObjectMixin.paginate_queryset
+    if getattr(original, '_dlux_words', False):
+        return
+
+    def paginate_queryset(self, queryset, page_size):
+        if not hasattr(self, 'get_table'):
+            return original(self, queryset, page_size)
+        return page_of_near(queryset, lambda rows: original(self, rows, page_size), Http404)
+
+    paginate_queryset._dlux_words = True
+    MultipleObjectMixin.paginate_queryset = paginate_queryset
 
 
 # ──────────────────────────────────────────────────────────
@@ -798,6 +881,24 @@ def _patch_table_init():
         except Exception:
             pass
 
+        # The order of the rows is given at the end, by `dlux.utils.table_order`: django-tables2
+        # drops a name that is no column.
+        orders_rows, given_order = _should_use_dlux_table(table_cls), None
+        if orders_rows:
+            given_order = args[1] if len(args) > 1 else kwargs.pop('order_by', None)
+            if len(args) > 1:
+                args = (args[0], (), *args[2:])
+            else:
+                kwargs['order_by'] = ()
+
+        from dlux.tables import DluxTable
+        if isinstance(self, DluxTable):
+            from dlux.middleware import get_current_user
+            from dlux.utils.second_label_lists import show_in_page_language
+
+            show_in_page_language(self, {**self.base_columns, **dict(kwargs.get('extra_columns') or ())},
+                                  getattr(request, 'user', None) or get_current_user())
+
         _original_init(self, *args, **kwargs)
 
         # Framework-owned rendering path: adopt the Dlux template unless
@@ -920,7 +1021,15 @@ def _patch_table_init():
                     break
 
         from .utils.table_columns import apply_table_column_overlay
-        apply_table_column_overlay(self, config.get('tables_config'))
+        sorting = apply_table_column_overlay(self, config.get('tables_config'))
+        if orders_rows:
+            from .utils.table_order import apply_default_order
+            if _table_meta_value(table_cls, 'dlux_default_order', True) is False:
+                sorting = ()
+            # Before the personal columns: a column that somebody hides for himself still counts.
+            from dlux.middleware import get_current_user
+            apply_default_order(self, sorting, given_order, user=getattr(request, 'user', None) or get_current_user(),
+                                extra_columns=kwargs.get('extra_columns') or ())
         from .utils.user_table_columns import apply_user_table_columns
         apply_user_table_columns(self, config.get('tables_config'))
 
@@ -954,6 +1063,27 @@ def _patch_table_init():
     tables.Table.__init__ = _patched_init
 
 
+def _patch_table_order():
+    """A header click, however it reaches the rows, goes through ``dlux.utils.table_order``."""
+    try:
+        from django_tables2.data import TableListData, TableQuerysetData
+    except ImportError:
+        return
+    for data_class in (TableQuerysetData, TableListData):
+        original = data_class.order_by
+        if getattr(original, '_dlux_table_order', False):
+            continue
+
+        def order_by(self, aliases, original=original):
+            from dlux.utils.table_order import order_by_click
+
+            if not order_by_click(self, aliases):
+                original(self, aliases)
+
+        order_by._dlux_table_order = True
+        data_class.order_by = order_by
+
+
 def _patch_table_date_cells():
     """Mark date cells, so a narrow table never breaks a line inside a date."""
     try:
@@ -980,7 +1110,8 @@ def _patch_requestconfig_configure():
     except ImportError:
         return
 
-    from .utils.hidden_column_order import sort_by_address, visibility_changed
+    from .utils.page_tables import note_table
+    from .utils.table_order import keep_view_order, sort_by_address, visibility_changed
 
     _django_tables2_configure = tables.RequestConfig.configure
 
@@ -992,13 +1123,18 @@ def _patch_requestconfig_configure():
         request = getattr(self, 'request', None)
         if getattr(table, 'request', None) is None:
             table.request = request
+        _note_query_fields(request, table)
+        note_table(request, table)
 
         table.dlux_per_page_options = getattr(table, 'dlux_per_page_options', None) or _resolve_table_page_size_options(table_cls)
         table.dlux_per_page_field = getattr(table, 'dlux_per_page_field', None) or _resolve_table_per_page_field(table)
 
         original_paginate = getattr(self, 'paginate', None)
+        if original_paginate is False and getattr(table, 'dlux_show_footer', True) is not False:
+            keep_view_order(table)
         if original_paginate is False or getattr(table, 'dlux_show_footer', True) is False:
             table._dlux_request_configured = True
+            _note_page_size(request, table)
             self.paginate = False
             try:
                 return _original_configure(self, table)
@@ -1019,6 +1155,7 @@ def _patch_requestconfig_configure():
             explicit_default=paginate.get('per_page'),
         )
         paginate['per_page'] = table.dlux_per_page
+        _note_page_size(request, table, table.dlux_per_page)
 
         self.paginate = paginate
         table._dlux_request_configured = True
@@ -1209,12 +1346,24 @@ def _patch_blank_choice_label():
 # Entry point
 # ──────────────────────────────────────────────────────────
 
+_scoped_patches_applied = False
+
+
 def apply_scoped_patches():
-    """Apply all scope auto-injection patches. Called from AppConfig.ready()."""
+    """Apply all scope auto-injection patches once. AppConfig.ready() calls it, again when the installed apps are swapped."""
+    global _scoped_patches_applied
+    if _scoped_patches_applied:
+        return
+    _scoped_patches_applied = True
     _patch_modelform_init()
     _patch_modelform_save_lookup()
+    from .forms.second_labels import patch_forms
+    patch_forms()
     _patch_filterset_init()
+    _patch_filterset_search()
+    _patch_view_pages()
     _patch_table_init()
+    _patch_table_order()
     _patch_table_date_cells()
     _patch_requestconfig_configure()
     logger.debug("dlux: Scope auto-injection patches applied.")

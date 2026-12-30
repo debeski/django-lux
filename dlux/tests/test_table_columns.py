@@ -13,7 +13,10 @@ from dlux.utils.import_export import apply_system_settings_import, export_system
 from dlux.utils.config import get_system_config, clear_system_config_cache
 from unittest.mock import patch
 
+from crispy_forms.utils import render_crispy_form
+
 import django_tables2 as tables
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, override_settings
@@ -22,6 +25,8 @@ from django.views import View
 from django.template import Context, Template
 from django.test.utils import CaptureQueriesContext
 from django.db import connection
+from django.forms import ModelForm
+from django_filters import FilterSet
 
 from dlux.tables import DluxTable
 from dlux.discovery.tables import table_column_catalog
@@ -117,7 +122,7 @@ class TableColumnOverlayTests(_TableColumnTestSupport, TestCase):
 
     def test_unsupported_computed_default_sort_keeps_developer_order(self):
         self.configure({'sorting': ['computed']})
-        with self.assertLogs('dlux', level='WARNING'):
+        with patch('dlux.utils.table_order._reported', set()), self.assertLogs('dlux', level='WARNING'):
             table = ColumnFixtureTable(get_user_model().objects.all(), order_by='username')
         self.assertEqual(tuple(table.order_by), ('username',))
 
@@ -128,6 +133,13 @@ class TableColumnOverlayTests(_TableColumnTestSupport, TestCase):
         _patch_table_init()
         _patch_table_init()
         self.assertIs(tables.Table.__init__, original)
+
+    def test_swapping_the_installed_apps_patches_nothing_twice(self):
+        patched = [(tables.Table, '__init__'), (tables.RequestConfig, 'configure'), (ModelForm, '__init__'), (FilterSet, '__init__')]
+        before = [getattr(owner, name) for owner, name in patched]
+        with override_settings(INSTALLED_APPS=list(settings.INSTALLED_APPS)):
+            pass
+        self.assertEqual([getattr(owner, name) for owner, name in patched], before)
 
     def test_handwritten_table_hides_and_reorders_without_mutating_class(self):
         self.configure({'hidden': ['email'], 'order': ['computed', 'username']})
@@ -307,7 +319,7 @@ class TableColumnDiscoveryTests(_TableColumnTestSupport, TestCase):
     def catalog(self, patterns):
         with patch('dlux.discovery.tables.get_resolver') as resolver, patch(
             'dlux.utils.sections.discover_section_models', return_value=[]
-        ):
+        ), patch('dlux.discovery.tables.declared_tables', return_value={}):
             resolver.return_value.url_patterns = patterns
             return table_column_catalog()
 
@@ -375,7 +387,8 @@ class TableColumnDiscoveryTests(_TableColumnTestSupport, TestCase):
             resolver.return_value.url_patterns = [path('manage/', DynamicModalManagerView.as_view(
                 model=get_user_model()), name='manager')]
             result = table_column_catalog()
-        self.assertEqual(result[0]['routes'], ['manager', 'manage_sections'])
+        users = next(entry for entry in result if entry['key'] == get_user_model()._meta.label_lower)
+        self.assertEqual(users['routes'], ['manager', 'manage_sections'])
 
     def test_framework_columns_never_appear_as_configurable(self):
         table = ColumnFixtureTable([])
@@ -404,30 +417,29 @@ class TableColumnDiscoveryTests(_TableColumnTestSupport, TestCase):
         self.assertEqual(next(item['label'] for item in result[0]['columns'] if item['name'] == 'email'), 'البريد الإلكتروني')
 
     def test_settings_form_catalog_is_lazy_and_reuses_discovery_result(self):
-        from dlux.forms.system_settings import SystemSettingsForm
-        from dlux.system.constants import SETUP_STEP_APPEARANCE
-        request = RequestFactory().get('/', {'step': SETUP_STEP_APPEARANCE})
+        from dlux.forms.settings_steps import settings_step_form
+        request = RequestFactory().get('/')
         with patch('dlux.discovery.tables.table_column_catalog', return_value=[{'key': 'auth.user'}]) as discover:
-            form = SystemSettingsForm(instance=SystemSettings.load(), request=request, mode='edit')
+            form = settings_step_form('tables')(instance=SystemSettings.load(), request=request)
             discover.assert_not_called()
-            self.assertEqual(form.table_columns_catalog, [{'key': 'auth.user'}])
-            self.assertEqual(form.table_columns_catalog, [{'key': 'auth.user'}])
-            discover.assert_called_once_with(request=form.request)
+            for _ in range(2):
+                self.assertIn('data-table-column-builder', render_crispy_form(form))
+            discover.assert_called_once_with(request=request, stored=form.initial['tables_config'])
 
     def test_builder_catalog_is_escaped_and_rendered_only_on_its_step(self):
-        from dlux.forms.system_settings import SystemSettingsForm
+        from dlux.forms.settings_steps import settings_form
         from dlux.system.constants import SETUP_STEP_TABLES, SETUP_STEP_APPEARANCE
         catalog = [{'key': 'auth.user', 'label': '<unsafe>\'"', 'columns': [{'name': 'email', 'label': '<b>Email</b>'}]}]
         with patch('dlux.discovery.tables.table_column_catalog', return_value=catalog):
-            request = RequestFactory().get('/', {'step': SETUP_STEP_TABLES})
-            form = SystemSettingsForm(instance=SystemSettings.load(), request=request, mode='edit')
-            self.assertIn('data-table-column-builder', form.table_columns_builder_html)
-            self.assertIn('&lt;unsafe&gt;', form.table_columns_builder_html)
-            self.assertNotIn('<unsafe>', form.table_columns_builder_html)
-            self.assertNotIn('<script', form.table_columns_builder_html)
-            request = RequestFactory().get('/', {'step': SETUP_STEP_APPEARANCE})
-            form = SystemSettingsForm(instance=SystemSettings.load(), request=request, mode='edit')
-            self.assertEqual(form.table_columns_builder_html, '')
+            def drawn(step):
+                return render_crispy_form(settings_form(step, instance=SystemSettings.load(), request=RequestFactory().get('/')))
+
+            html = drawn(SETUP_STEP_TABLES)
+            self.assertIn('data-table-column-builder', html)
+            self.assertIn('&lt;unsafe&gt;', html)
+            self.assertNotIn('<unsafe>', html)
+            self.assertNotIn('<script', html)
+            self.assertNotIn('data-table-column-builder', drawn(SETUP_STEP_APPEARANCE))
 
 
 class TableColumnsNormalizationTests(SimpleTestCase):
@@ -437,12 +449,12 @@ class TableColumnsNormalizationTests(SimpleTestCase):
             'invalid-name': {'icon': 'bi-lock'},
             'username': {'icon': 'bi-foo" onclick="bad'},
             'first_name': {'labels': {}, 'icon': ''},
-        }, 'sorting': ['email', '-email', None, '-username', 'first_name']}
+        }, 'sorting': ['email', '-email', None, '-username', 'press__name', 'date', 'pk', 'first_name']}
         result = normalize_tables_config({'columns': {'auth.user': overlay}})['columns']['auth.user']
         self.assertEqual(result, {'headers': {
             'email': {'labels': {'en': 'Email', 'ar': 'البريد'}, 'icon': 'bi-envelope'},
             'first_name': {'labels': {}, 'icon': ''},
-        }, 'sorting': ['email', '-username']})
+        }, 'sorting': ['email', '-username', 'press__name', 'date', 'pk']})
         self.assertEqual(normalize_tables_config({'columns': {'auth.user': {'headers': [], 'sorting': 'email'}}})['columns'], {})
 
     def test_malformed_containers_are_empty(self):

@@ -15,8 +15,10 @@ from django.urls import reverse
 
 from dlux.auth import identity_check, social
 from dlux.forms.users import CustomUserPermissionsForm
+from dlux.links import profile_address
 from dlux.models import ActivityLog, RemovedSocialIdentity, SocialIdentity
 from dlux.tests.test_social_signin import configure
+from dlux.translations import get_strings
 
 User = get_user_model()
 PASSWORD = 'Correct-horse-1'
@@ -102,8 +104,8 @@ class ConnectTests(Base):
         self.assertEqual(answer, {'success': True, 'redirect_url': reverse('open_account_provider', args=['google'])})
         page = client.get(answer['redirect_url'])
         self.assertContains(page, 'https://accounts.google.com/')
-        self.assertRedirects(client.get(answer['redirect_url']), reverse('user_profile'), fetch_redirect_response=False)
-        self.assertRedirects(self.come_back(client, email='ada@gmail.test'), reverse('user_profile'), fetch_redirect_response=False)
+        self.assertRedirects(client.get(answer['redirect_url']), profile_address('security'), fetch_redirect_response=False)
+        self.assertRedirects(self.come_back(client, email='ada@gmail.test'), profile_address('security'), fetch_redirect_response=False)
         link = SocialIdentity.objects.get(user=user)
         self.assertEqual((link.provider, link.subject, link.email), ('google', 'google-1', 'ada@gmail.test'))
         self.assertEqual(self.actions(), ['ACCOUNT_CONNECT'])
@@ -141,7 +143,7 @@ class ConnectTests(Base):
         self.connect(client, current_password=PASSWORD)
         response = self.come_back(client)
         self.assertEqual(response.status_code, 403)
-        self.assertContains(response, reverse('user_profile'), status_code=403)
+        self.assertContains(response, f'href="{profile_address("security")}"', status_code=403)
         self.assertEqual(SocialIdentity.objects.get().user, other)
 
     def test_a_flow_ends_with_the_user_who_started_it(self):
@@ -172,7 +174,7 @@ class ConnectTests(Base):
         configure(google=False, apple=False)
         self.assertEqual(client.get(reverse('connect_account', args=['apple'])).status_code, 404)
         # What is connected still shows and can be disconnected.
-        page = client.get(reverse('user_profile'))
+        page = client.get(profile_address('security'))
         self.assertContains(page, reverse('disconnect_account', args=[SocialIdentity.objects.get().pk]))
         self.assertNotContains(page, reverse('connect_account', args=['apple']))
 
@@ -263,13 +265,14 @@ class ConfirmTests(Base):
     def test_trusting_a_device_waits_for_the_confirmation(self):
         url = reverse('trust_current_device')
         refused = self.client_.post(url, **AJAX)
-        self.assertEqual((refused.status_code, refused.json()['confirm_url']), (400, reverse('confirm_identity')))
-        self.assertContains(self.client_.get(reverse('user_profile')), 'data-dlux-identity="needed"')
+        confirm = f"{reverse('confirm_identity')}?next=%2Faccounts%2Fprofile%2F%3Fsection%3Ddevices"
+        self.assertEqual((refused.status_code, refused.json()['confirm_url']), (400, confirm))
+        self.assertContains(self.client_.get(profile_address('devices')), 'data-dlux-identity="needed"')
         self.client_.post(reverse('confirm_identity'), {'send': '1'})
         self.assertEqual(self.mail[-1][0], ['ada@example.com'])
         self.assertEqual(self.client_.post(reverse('confirm_identity'), {'code': '000000'}).status_code, 400)
         self.assertEqual(self.client_.post(url, **AJAX).status_code, 400)
-        self.assertRedirects(self.client_.post(reverse('confirm_identity'), {'code': '123456'}), reverse('user_profile'))
+        self.assertRedirects(self.client_.post(confirm, {'code': '123456'}), profile_address('devices'))
         self.assertEqual(self.client_.post(url, **AJAX).json()['status'], 'success')
 
     def test_the_confirmation_ends_and_is_the_users_own(self):
@@ -288,17 +291,36 @@ class ConfirmTests(Base):
         self.assertEqual(self.come_back(self.client_, subject='somebody').status_code, 403)
         self.assertNotIn(identity_check.SESSION_KEY, self.client_.session)
         self.client_.post(start)
-        self.assertRedirects(self.come_back(self.client_), reverse('user_profile'), fetch_redirect_response=False)
+        self.assertRedirects(self.come_back(self.client_), profile_address('security'), fetch_redirect_response=False)
         self.assertIn(identity_check.SESSION_KEY, self.client_.session)
         self.assertEqual(self.client_.post(reverse('confirm_with_provider', args=['apple'])).status_code, 404)
 
     def test_the_provider_leads_back_to_the_page_that_asked(self):
         start, page = reverse('confirm_with_provider', args=['google']), '/accounts/apps/authorize/?client_id=x&state=1'
         self.assertContains(self.client_.get(reverse('confirm_identity'), {'next': page}), 'name="next" value="/accounts/apps/authorize/?client_id=x&amp;state=1"')
-        for address, goes_to in ((page, page), ('https://evil.example/', reverse('user_profile'))):
+        for address, goes_to in ((page, page), ('https://evil.example/', profile_address('security'))):
             with self.subTest(address):
                 self.client_.post(start, {'next': address})
                 self.assertRedirects(self.come_back(self.client_), goes_to, fetch_redirect_response=False)
+
+    def test_a_failed_confirmation_leads_back_to_the_page_that_asked(self):
+        start, strings = reverse('confirm_with_provider', args=['google']), get_strings()
+        devices, security = profile_address('devices'), profile_address('security')
+        for address, goes_to, label in (
+            (devices, devices, 'btn_back'), ('', security, 'back_to_profile'),
+            ('https://evil.example/', security, 'back_to_profile'),
+        ):
+            link = f'id="submit" href="{goes_to}">{strings[label]}</a>'
+            with self.subTest(address, refused='another account'):
+                self.client_.post(start, {'next': address})
+                self.assertContains(self.come_back(self.client_, subject='somebody'), link, status_code=403)
+            with self.subTest(address, refused='cancelled'):
+                self.client_.post(start, {'next': address})
+                answer = self.client_.get(reverse('social_callback', args=['google']), {
+                    'state': self.client_.session[social.FLOW_SESSION_KEY]['state'], 'error': 'access_denied'})
+                self.assertContains(answer, link, status_code=400)
+            with self.subTest(address, refused='too many'), patch('dlux.views.connections.social.start_allowed', return_value=False):
+                self.assertContains(self.client_.post(start, {'next': address}), link, status_code=429)
 
     def test_it_never_opens_administration(self):
         admin = self.user('root', password=None, is_staff=True, is_superuser=True)
@@ -318,7 +340,7 @@ class ConfirmTests(Base):
         session[identity_check.SESSION_KEY] = {'user': eve.pk, 'at': time.time()}
         session.save()
         self.assertEqual(client.post(reverse('trust_current_device'), **AJAX).status_code, 400)
-        self.assertRedirects(client.get(reverse('confirm_identity')), reverse('user_profile'), fetch_redirect_response=False)
+        self.assertRedirects(client.get(reverse('confirm_identity')), profile_address('security'), fetch_redirect_response=False)
 
 
 class StaffAndAdminTests(Base):

@@ -24,6 +24,18 @@
         return String(value || '').trim().toLowerCase().replace(/_/g, '-').replace(/[^a-z0-9-]/g, '');
     }
 
+    /** The language the page is shown in. */
+    function shownLanguage() {
+        return String((root.USER_PREFS && root.USER_PREFS._lang) || document.documentElement.getAttribute('lang') || 'en').toLowerCase();
+    }
+
+    /** The name typed for the language the page is shown in, or nothing. */
+    function languageChoice(labels) {
+        const language = shownLanguage();
+        const typed = labels && typeof labels === 'object' ? labels[language] || labels[language.split('-')[0]] : '';
+        return String(typed || '').trim();
+    }
+
     function normalizeNavbarBuilderNode(rawNode) {
         if (!rawNode || typeof rawNode !== 'object') {
             return null;
@@ -87,9 +99,10 @@
         return Boolean(config && config.hierarchy && Array.isArray(config.hierarchy.nodes) && config.hierarchy.nodes.length);
     }
 
+    // The names of an entry by language: the one it is shown with, in `langCode`, and the typed ones.
     function sidebarLabelPayload(entry, langCode) {
         const label = String(entry && entry.label ? entry.label : '').trim();
-        return label ? { [langCode]: label } : {};
+        return { ...(label ? { [langCode]: label } : {}), ...normalizeBuilderLabels(entry && entry.labels) };
     }
 
     function sidebarNodeId(prefix, entry, index) {
@@ -98,13 +111,15 @@
         ).trim();
     }
 
-    function sidebarEntryToNavbarNode(entry, index, langCode) {
+    // A page of the catalog has a name in every language, and a stored label would replace
+    // them all, so it gets only what was typed for it.
+    function sidebarEntryToNavbarNode(entry, index, langCode, catalogLookup) {
         if (!entry || typeof entry !== 'object') {
             return null;
         }
         if ((entry.kind || 'item') === 'group') {
             const children = (Array.isArray(entry.items) ? entry.items : [])
-                .map((child, childIndex) => sidebarEntryToNavbarNode(child, childIndex, langCode))
+                .map((child, childIndex) => sidebarEntryToNavbarNode(child, childIndex, langCode, catalogLookup))
                 .filter(Boolean);
             if (!children.length) {
                 return null;
@@ -145,7 +160,9 @@
         if (url) {
             node.url = url;
         }
-        const labels = sidebarLabelPayload(entry, langCode);
+        const labels = findCatalogEntry(entry, catalogLookup)
+            ? normalizeBuilderLabels(entry.labels)
+            : sidebarLabelPayload(entry, langCode);
         if (Object.keys(labels).length) {
             node.labels = labels;
         }
@@ -260,68 +277,6 @@
             });
 
         return Object.values(grouped).sort((left, right) => left.label.localeCompare(right.label));
-    }
-
-    function findEntryLocation(entries, id, kind) {
-        for (let index = 0; index < entries.length; index += 1) {
-            const entry = entries[index];
-            if (entry.kind === kind && entry.id === id) {
-                return { parent: entries, index, entry, container: 'root' };
-            }
-            if (entry.kind === 'group') {
-                if (kind === 'group' && entry.id === id) {
-                    return { parent: entries, index, entry, container: 'root' };
-                }
-                const childIndex = (entry.items || []).findIndex(item => item.id === id && item.kind === kind);
-                if (childIndex !== -1) {
-                    return { parent: entry.items, index: childIndex, entry: entry.items[childIndex], container: 'group', group: entry };
-                }
-            }
-        }
-        return null;
-    }
-
-    function insertEntryIntoConfig(configEntries, entry, target) {
-        if (target.type === 'root-container') {
-            configEntries.push(entry);
-            return;
-        }
-
-        if (target.type === 'group-container') {
-            const groupLocation = findEntryLocation(configEntries, target.groupId, 'group');
-            if (groupLocation && groupLocation.entry.kind === 'group') {
-                groupLocation.entry.items.push(entry);
-            } else {
-                configEntries.push(entry);
-            }
-            return;
-        }
-
-        if (target.type === 'root-node') {
-            const targetLocation = findEntryLocation(configEntries, target.targetId, target.targetKind);
-            if (!targetLocation) {
-                configEntries.push(entry);
-            } else {
-                const insertIndex = target.before ? targetLocation.index : targetLocation.index + 1;
-                configEntries.splice(insertIndex, 0, entry);
-            }
-            return;
-        }
-
-        if (target.type === 'group-node') {
-            const groupLocation = findEntryLocation(configEntries, target.parentGroupId, 'group');
-            if (!groupLocation || groupLocation.entry.kind !== 'group') {
-                configEntries.push(entry);
-                return;
-            }
-            const targetLocation = findEntryLocation(groupLocation.entry.items, target.targetId, target.targetKind);
-            if (!targetLocation) {
-                groupLocation.entry.items.push(entry);
-            } else {
-                const insertIndex = target.before ? targetLocation.index : targetLocation.index + 1;
-                groupLocation.entry.items.splice(insertIndex, 0, entry);
-            }
-        }
     }
 
     function topLevelItems(entries) {
@@ -472,7 +427,6 @@
             entries: entries.map(entry => normalizeEntry(entry, catalogLookup, fallbackCatalogLookup)).filter(Boolean),
             enable_reorder: config.enable_reorder !== false,
             show_toolbar: config.show_toolbar !== false,
-            show_sections_manager: config.show_sections_manager !== false,
             show_icons: config.show_icons !== false,
             density: config.density || 'balanced',
             allow_user_density: config.allow_user_density !== false,
@@ -518,6 +472,8 @@
 
     root.DluxSetupModel = {
         normalizeLanguageCode,
+        shownLanguage,
+        languageChoice,
         normalizeNavbarBuilderNode,
         readNavbarBuilderConfig,
         navbarHierarchyHasNodes,
@@ -532,8 +488,6 @@
         collectSelectedItemIds,
         availableItems,
         groupedAvailableItems,
-        findEntryLocation,
-        insertEntryIntoConfig,
         topLevelItems,
         availableItemDisplayLabel,
         cloneGroupEntry,

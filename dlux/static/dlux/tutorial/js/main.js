@@ -41,7 +41,9 @@
         if (typeof target !== 'string') {
             return isRendered(target) ? target : null;
         }
-        return Array.from(document.querySelectorAll(target)).find(isRendered) || null;
+        // The toggle is in the titlebar or at the sidebar's edge, for a project's own step too.
+        const selector = target === '#sidebarToggle' ? '#sidebarToggle, [data-dlux-sidebar-toggle]' : target;
+        return Array.from(document.querySelectorAll(selector)).find(isRendered) || null;
     }
 
     function resolveSteps(steps) {
@@ -60,12 +62,15 @@
         return [
             step('#sidebarToggle', 'tut_sidebar_toggle_title', 'Sidebar control', 'tut_sidebar_toggle_desc', 'Open, close, or collapse the navigation from here.'),
             step('#sidebar', 'tut_sidebar_title', 'Sidebar Navigation', 'tut_sidebar_desc', 'Navigate between system sections.', sidebarPopoverSide, 'start'),
+            step('.dlux-bottom-bar__places', 'tut_bottom_bar_title', 'Bottom bar', 'tut_bottom_bar_desc', 'The pages used most are one tap away here; More holds the rest.', 'top'),
             step('.titlebar', 'tut_titlebar_title', 'Titlebar', 'tut_titlebar_desc', 'The titlebar keeps global tools available on every page.'),
             step('[data-global-search]', 'tut_global_search_title', 'Global search', 'tut_global_search_desc', 'Search pages, actions, settings, and permitted records from anywhere.'),
             step('[data-dlux-notifications-toggle]', 'tut_notifications_title', 'Notifications', 'tut_notifications_desc', 'Review unread work, progress, and system notices.'),
             step('[data-dlux-theme-cycle], #sidebarThemeIndicator', 'tut_theme_switch_title', 'Theme switcher', 'tut_theme_switch_desc', 'Switch between the themes allowed for your account.'),
             step('[data-dlux-lang-cycle]', 'tut_language_switch_title', 'Language switcher', 'tut_language_switch_desc', 'Change the display language; the page and this tutorial follow it.'),
-            step('#dlux-user-dropdown-trigger, [data-titlebar-actions]', 'tut_usermenu_title', 'User menu', 'tut_usermenu_desc', 'Open your profile and the tools allowed for your account.'),
+            step('#dlux-user-dropdown-trigger[role="button"]', 'tut_usermenu_title', 'User menu', 'tut_usermenu_desc', 'Your name in this menu opens your account and the gear your Overview. Help and signing out are here too.'),
+            step('.titlebar[data-titlebar-user-hub-style="titlebar_actions"][data-titlebar-actions-grouped="false"] [data-titlebar-actions], #dlux-titlebar-rail[data-titlebar-user-hub-style="titlebar_actions"]', 'tut_user_actions_title', 'Titlebar buttons', 'tut_user_actions_desc', 'Your account, your Overview, help, signing out and the pages you may open are buttons here.'),
+            step('.dlux-account-tabs', 'tut_account_tabs_title', 'Your pages', 'tut_account_tabs_desc', 'Your Overview, your account and your preferences stand side by side here, with the management pages that are open to you.'),
         ];
     }
 
@@ -90,14 +95,15 @@
 
         if (path.includes('/sys/options/')) {
             return [
-                step('.dlux-options-grid', 'tut_options_overview_title', 'Options workspace', 'tut_options_overview_desc', 'Personal preferences and permitted system controls are collected here.'),
-                step('.dlux-options-tabs', 'tut_options_tabs_title', 'Options sections', 'tut_options_tabs_desc', 'Each tab opens one group of settings; choose a tab to see and change them.'),
+                step('.dlux-options-grid', 'tut_options_overview_title', 'Preferences', 'tut_options_overview_desc', 'Personal preferences and permitted system controls are collected here.'),
+                step('.dlux-options-tabs', 'tut_options_tabs_title', 'Sections of Preferences', 'tut_options_tabs_desc', 'Each tab opens one group of settings; choose a tab to see and change them.'),
                 step('.dlux-admin-panel-heading', 'tut_options_admin_title', 'Admin panel', 'tut_options_admin_desc', 'System health, updates, backups, configuration, and protected commands live together here.'),
                 step('[data-admin-command-launcher]', 'tut_options_admin_commands_title', 'Admin commands', 'tut_options_admin_commands_desc', 'Open the command rail for operations, assets, links to other programs, password enforcement, and data reset.'),
                 step('.dlux-admin-tile--status', 'tut_options_info_title', 'System information', 'tut_options_info_desc', 'Review storage, runtime versions, and service health.'),
                 step('[data-dlux-updater]', 'tut_options_updates_title', 'Application updates', 'tut_options_updates_desc', 'Check, review, apply, and roll back verified DjangoLux releases.'),
                 step('.dlux-admin-tile--backup', 'tut_options_backups_title', 'Backup and restore', 'tut_options_backups_desc', 'See backup policy and open the full recovery workspace.'),
                 step('.dlux-admin-panel-settings', 'tut_options_system_settings_title', 'System settings', 'tut_options_system_settings_desc', 'Open focused editors for branding, security, layout, integrations, and configuration import or export.'),
+                step('.dlux-option-row .dlux-pin-toggle, .dlux-options-panel > .dlux-pin-toggle', 'pins_pin', 'Pin to Overview', 'tut_options_pin_desc', 'Press the pin beside a setting or an action you use often, and it stands on your Overview too.'),
                 step('[data-options-card-handle]', 'tut_options_card_order_title', 'Reorder options', 'tut_options_card_order_desc', 'Drag option cards into the order that works best for you.'),
                 step('[data-options-card="accessibility"]', 'tut_options_access_title', 'Accessibility', 'tut_options_access_desc', 'Adjust contrast, colour, text size, and animation.'),
                 step('[data-options-card="landing-page"]', 'tut_options_landing_title', 'Landing page', 'tut_options_landing_desc', 'Choose where your account opens after sign-in.'),
@@ -160,7 +166,7 @@
 
         if (path.includes('/sys/logs/')) {
             return [
-                step('.nav-tabs[role="tablist"]', 'tut_logs_tabs_title', 'Log categories', 'tut_logs_tabs_desc', 'Move between user, system, security, and other configured activity categories.'),
+                step('.dlux-ribbon-tabs', 'tut_logs_tabs_title', 'Log categories', 'tut_logs_tabs_desc', 'Move between user, system, security, and other configured activity categories.'),
                 ...genericListSteps(),
                 step('.dlux-table-body tr, .table tbody tr', 'tut_logs_row_title', 'Activity details', 'tut_logs_row_desc', 'Open a row to see what changed and the available audit context.'),
             ];
@@ -177,11 +183,21 @@
 
         if (path.includes('/accounts/profile/')) {
             return [
+                step('.dlux-account-sections', 'options_tab_account', 'Account', 'tut_account_sections_desc', 'Move between your own data, the safety of your account and your devices.'),
                 step('.info-value', 'tut_profile_details_title', 'Personal information', 'tut_profile_details_desc', 'Review your account identity, contact details, role, and sign-in history.', 'right'),
-                step('.action-btn[data-dynamic-modal]', 'tut_profile_actions_title', 'Profile actions', 'tut_profile_actions_desc', 'Open your user report, edit profile data, or change your password.', 'left'),
+                step('.action-btn[data-dynamic-modal]', 'tut_profile_actions_title', 'Profile actions', 'tut_profile_actions_desc', 'Open your user report, edit your data and your signature, or change your password.', 'left'),
                 step('.security-method-row', 'tut_profile_2fa_title', 'Security settings', 'tut_profile_2fa_desc', 'Manage available two-factor methods and backup codes.'),
                 step('.profile-session-list', 'tut_profile_sessions_title', 'Signed-in devices', 'tut_profile_sessions_desc', 'Review active sessions, trust this device, or sign out another session.'),
-                step('.stats-card', 'tut_profile_stats_title', 'Profile statistics', 'tut_profile_stats_desc', 'See quick totals for your activity.'),
+            ];
+        }
+
+        if (path.includes('/accounts/overview/')) {
+            return [
+                step('[data-overview-part="attention"]', 'overview_attention', 'Needs attention', 'tut_overview_attention_desc', 'What you should look at stands here, each with a link to where it is done.'),
+                step('[data-overview-part="pins"]', 'pins_title', 'Pinned', 'tut_overview_pins_desc', 'Settings and actions you pinned. Drag them into your order, or press the pin to take one away.'),
+                step('[data-overview-part="sign-ins"]', 'overview_sign_ins', 'Sign-ins', 'tut_overview_sign_ins_desc', 'When and where you signed in, now and last.'),
+                step('[data-overview-part="site"]', 'overview_site_health', 'Site health', 'tut_overview_site_desc', 'Whether the services of this site answer.'),
+                step('[data-overview-part="totals"]', 'tut_profile_stats_title', 'Your totals', 'tut_profile_stats_desc', 'See quick totals for your activity.'),
                 step('.activity-timeline', 'tut_profile_activity_title', 'Recent activity', 'tut_profile_activity_desc', 'Review your recent work and system interactions.'),
             ];
         }
@@ -220,7 +236,7 @@
         const actionRail = window.__dluxTitlebarRail;
         const reopenRail = !!(actionRail && actionRail.isGrouped() && !actionRail.isOpen());
         if (reopenRail) {
-            actionRail.open();
+            actionRail.open({ tour: true });
         }
         const releaseRail = () => {
             if (reopenRail && actionRail) {
@@ -277,7 +293,7 @@
             if (!note) return;
             note.style.transform = '';
             const box = note.getBoundingClientRect();
-            let lift = box.bottom + 10 - (window.innerHeight - controls.offsetHeight);
+            let lift = box.bottom + 10 - (window.innerHeight - controls.offsetHeight * window.DluxDom.zoom());
             if (lift <= 0) return;
             // Lifted onto what it explains, it goes above that instead, where there is room.
             const shown = document.querySelector('.driver-active-element')?.getBoundingClientRect();
@@ -300,7 +316,10 @@
             showProgress: false,
             showButtons: [],
             steps: steps,
-            onHighlightStarted: () => {
+            onHighlightStarted: (element) => {
+                // Title and tabs of a ribbon that stays have gone with the page.
+                const ribbon = element?.closest('[data-dlux-ribbon-part]')?.closest('.dlux-ribbon-header');
+                if (ribbon) window.DluxRibbonSticky?.toStart(ribbon);
                 currentIndex = driverObj.getActiveIndex() || 0;
                 updateControls();
             },

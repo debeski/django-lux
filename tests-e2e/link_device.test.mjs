@@ -61,7 +61,7 @@ async function showCode(page) {
 test('from the profile: the page goes on by itself, a wrong number is refused, the right one links', async () => {
   const { ctx, page, errors } = await open();
   try {
-    await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/accounts/profile/?section=devices`, { waitUntil: 'networkidle' });
     await page.click('a[href="/accounts/profile/link-device/"]');
     await page.waitForSelector('button[value="show"]');
     await page.click('button[value="show"]');

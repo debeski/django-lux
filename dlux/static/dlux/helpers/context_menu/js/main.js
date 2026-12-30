@@ -171,17 +171,14 @@
         menuElement.classList.add('show');
         
         // Position logic
-        menuElement.style.left = `${x}px`;
-        menuElement.style.top = `${y}px`;
-
-        // Boundary check
-        const rect = menuElement.getBoundingClientRect();
-        if (rect.right > window.innerWidth) {
-            menuElement.style.left = `${window.innerWidth - rect.width - 10}px`;
-        }
-        if (rect.bottom > window.innerHeight) {
-            menuElement.style.top = `${window.innerHeight - rect.height - 10}px`;
-        }
+        // Not its box: the menu is still growing.
+        const zoom = window.DluxDom?.zoom() || 1;
+        const width = menuElement.offsetWidth * zoom;
+        const height = menuElement.offsetHeight * zoom;
+        const left = x + width > window.innerWidth ? window.innerWidth - width - 10 : x;
+        const top = y + height > window.innerHeight ? window.innerHeight - height - 10 : y;
+        menuElement.style.left = `${Math.max(0, left) / zoom}px`;
+        menuElement.style.top = `${Math.max(0, top) / zoom}px`;
     }
 
     function hideMenu(e) {

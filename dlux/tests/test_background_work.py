@@ -273,10 +273,10 @@ class ReportsXlsxJobTests(BackgroundJobTestCase):
         done = self.client.get(data["status_url"]).json()
         self.assertEqual(done["status"], "completed")
         self.assertEqual(done["progress_percent"], 100)
-        self.assertTrue(done["file_name"].startswith("dlux-entries-all-"))
+        self.assertRegex(done["file_name"], r"^dlux-[\w-]+-entries-all-\d{4}-\d\d-\d\d-\d{4}\.xlsx$")
         response = self.client.get(done["download_url"])
         self.assertEqual(response.status_code, 200)
-        self.assertIn("dlux-entries-all-", response["Content-Disposition"])
+        self.assertIn(done["file_name"], response["Content-Disposition"])
         workbook = _load_workbook(b"".join(response.streaming_content))
         values = {cell.value for sheet in workbook.worksheets for row in sheet.iter_rows() for cell in row}
         self.assertIn("ROW-7", values)

@@ -134,41 +134,19 @@ def _form_errors(form):
     }
 
 
-def _step_request(request, step):
-    """`request` as the settings form sees it when one Options step is posted.
-
-    The form reads the step from ``request.GET['step']`` and, in single-step
-    mode, keeps every other step's stored values — exactly what the modal's own
-    save does. A preview frame is a different request, so it is replayed here.
-    """
-    if step is None:
-        return request
-    stepped = copy.copy(request)
-    stepped.GET = QueryDict(urlencode({'step': step}))
-    return stepped
-
-
 def build_system_draft(request, data, *, mode='', step=None):
     """Bind the settings form to `data` and return what it would save, unsaved."""
     from django.utils.module_loading import import_string
 
-    SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
-    request = _step_request(request, step if mode != 'setup' else None)
     kwargs = {'data': data, 'instance': _fresh_settings(), 'request': request, 'user': request.user}
     if mode == 'setup':
-        kwargs['mode'] = 'setup'
-    form = SystemSettingsForm(**kwargs)
+        form = import_string('dlux.forms.SystemSettingsForm')(mode='setup', **kwargs)
+    else:
+        form = import_string('dlux.forms.settings_steps.settings_form')(step, **kwargs)
     form.is_preview = True
     if not form.is_valid():
         raise DraftInvalid(_form_errors(form))
     draft = form.save(commit=False)
-    for field_name in ('logo', 'favicon', 'login_logo', 'login_background'):
-        current = getattr(draft, f'{field_name}_asset', None)
-        try:
-            resolved = form._resolve_asset_selection(field_name, current, commit=False)
-        except TypeError:
-            resolved = current
-        setattr(draft, f'{field_name}_asset', resolved)
     draft.is_configured = True
     return draft
 

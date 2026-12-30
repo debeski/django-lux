@@ -8,9 +8,12 @@ from io import BytesIO
 from django.db import models
 from django.utils import timezone
 from ..access import apply_modal_queryset_filters
+from ..middleware import worked_out_once
+from ..system.constants import SENSITIVE_FIELD_PARTS
 from ..utils.authorization import hidden_fields, visible_value
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
+from ..utils.file_names import name_in_report
 from ..utils.spreadsheets import append_text_safe_row
 
 from .config import _reports_config, get_report_entries_row_limit
@@ -46,19 +49,7 @@ _XLSX_MAX_CELL_LENGTH = 32767
 _XLSX_MAX_COLUMN_WIDTH = 60
 
 
-_EXPORT_SENSITIVE_FIELD_PARTS = (
-    "password",
-    "passphrase",
-    "secret",
-    "token",
-    "api_key",
-    "apikey",
-    "private_key",
-    "session_key",
-    "recovery_code",
-    "backup_code",
-    "salt",
-)
+_EXPORT_SENSITIVE_FIELD_PARTS = SENSITIVE_FIELD_PARTS
 
 
 def _unique_sheet_title(title, used):
@@ -121,7 +112,8 @@ def _xlsx_cell_value(value):
     return _xlsx_text(value)
 
 
-def _export_field_value(record, field):
+def _export_field_value(record, field, actor=None, stored_files=False):
+    """``stored_files``: a file as it is stored, folder included, in place of the name it has for ``actor``."""
     if getattr(field, "choices", None):
         display = getattr(record, f"get_{field.name}_display", None)
         if callable(display):
@@ -131,7 +123,9 @@ def _export_field_value(record, field):
         return str(related) if related is not None else ""
     value = getattr(record, field.attname, None)
     if isinstance(field, (models.FileField, models.ImageField)):
-        return getattr(value, "name", "") or ""
+        if stored_files or not value:
+            return getattr(value, "name", "") or ""
+        return name_in_report(record, field, actor, _configured_export_exclusions)
     return value
 
 
@@ -157,13 +151,16 @@ def _entry_export_queryset(model, actor, criteria, overview):
     return qs.select_related(*related) if related else qs
 
 
-def build_model_entries_xlsx(actor, overview, progress_callback=None):
+@worked_out_once()
+def build_model_entries_xlsx(actor, overview, progress_callback=None, *, stored_files=False):
     """Workbook of the *actual entries* of every model the builder selected.
 
     One sheet per model with that model's own columns and rows, filtered by the
     selected period and the caller's scope — not the report's aggregate figures,
     which are the printable report's job. ``progress_callback(percent, message)``
     is called as each model's sheet is started (the task worker's progress).
+    ``stored_files`` writes files under their stored names, by which the archive ZIP and
+    its manifest list them, in place of those of the naming rule.
     """
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -204,7 +201,7 @@ def build_model_entries_xlsx(actor, overview, progress_callback=None):
             if exported >= row_limit:
                 break
             row = [
-                _xlsx_cell_value(visible_value(actor, record, field.name, _export_field_value(record, field)))
+                _xlsx_cell_value(visible_value(actor, record, field.name, _export_field_value(record, field, actor, stored_files)))
                 for field in fields
             ]
             append_text_safe_row(ws, row)

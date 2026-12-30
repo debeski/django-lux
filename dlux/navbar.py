@@ -38,12 +38,16 @@ def strip_navbar_mode_preference(user_preferences, navbar_config):
     return prefs
 
 
-def _translated_label(labels, lang_code):
+def _typed_label(labels, lang_code):
+    """The name typed for this language."""
     if not isinstance(labels, dict):
         return ''
     lang_code = str(lang_code or '').strip().lower()
-    base_lang = lang_code.split('-')[0]
-    return str(labels.get(lang_code) or labels.get(base_lang) or next(iter(labels.values()), '')).strip()
+    return str(labels.get(lang_code) or labels.get(lang_code.split('-')[0]) or '').strip()
+
+
+def _any_label(labels):
+    return str(next(iter(labels.values()), '')).strip() if isinstance(labels, dict) else ''
 
 
 def _humanize(value):
@@ -108,9 +112,12 @@ def _node_to_crumb(node, lang_code, catalog_lookup):
     catalog_entry = None
     if kind == 'route':
         catalog_entry = catalog_lookup.get(url_name) or catalog_lookup.get(_route_leaf(url_name))
-    label = _translated_label(node.get('labels'), lang_code)
-    if not label and catalog_entry:
-        label = str(catalog_entry.get('label') or '').strip()
+    own_label = str((catalog_entry or {}).get('label') or '').strip()
+    # A page's own translated name comes before a name typed for another language; one that
+    # is no translation, such as a name made from its route, comes after it.
+    label = _typed_label(node.get('labels'), lang_code)
+    if not label and (catalog_entry or {}).get('label_translated'):
+        label = own_label
     if not label and kind == 'route':
         # Non-sidebar system pages (user profile, reports overview) are not in the
         # catalog, so resolve their translated title from SYSTEM_ROUTE_META's
@@ -122,6 +129,8 @@ def _node_to_crumb(node, lang_code, catalog_lookup):
             from .utils import get_system_config
             strings = get_strings(lang_code, overrides=get_system_config().get('translations'))
             label = str(strings.get(label_key) or '').strip()
+    if not label:
+        label = _any_label(node.get('labels')) or own_label
     if not label:
         label = _humanize(url_name if kind == 'route' else node.get('id'))
     configured_url = menu_link(node.get('url'))

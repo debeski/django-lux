@@ -130,7 +130,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.dluxLoadThemeStylesheet = loadThemeStylesheet;
 
+    let shownTheme = initialTheme;
+
     function applyTheme(resolvedTheme) {
+        shownTheme = resolvedTheme;
         // Remove all current theme classes
         themes.forEach(t => root.classList.remove(`theme-${t}`));
         previewThemes.forEach(t => root.classList.remove(`theme-${t}`));
@@ -218,16 +221,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updateActiveThemeUI(activeTheme) {
         document.querySelectorAll('.theme-preview').forEach(el => {
-            el.classList.remove('active');
-            if (el.getAttribute('data-theme') === activeTheme) {
-                el.classList.add('active');
-            }
+            const on = el.getAttribute('data-theme') === activeTheme;
+            el.classList.toggle('active', on);
+            el.closest('.dlux-theme-choice')?.setAttribute('aria-pressed', String(on));
         });
     }
 
     // Initialize UI on load, and on a page switched in place
     updateActiveThemeUI(initialTheme);
-    document.addEventListener('dlux:page-content-loaded', () => updateActiveThemeUI(initialTheme));
+    document.addEventListener('dlux:page-content-loaded', () => updateActiveThemeUI(shownTheme));
 });
 
 if (typeof window.updatePreferences !== 'function') {

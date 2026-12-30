@@ -1,0 +1,23 @@
+{% if shape != 'bare' %}<p class="text-muted small mb-3">A sentence that says what this card is for and what changes when it is used.</p>{% endif %}
+{% if shape == 'link' %}
+<a class="btn btn-sm btn-outline-primary rounded-pill" href="{% url 'options_view' %}">Set it up</a>
+{% elif shape == 'group' %}
+<fieldset class="btn-group">
+    <legend class="visually-hidden">View</legend>
+    {% for value in 'ab' %}
+    <input class="btn-check" type="radio" name="e2e_view" id="e2e-view-{{ value }}" value="{{ value }}" autocomplete="off" data-dlux-app-pref="shop.view"{% if value == 'a' %} checked{% endif %}>
+    <label class="btn btn-outline-primary" for="e2e-view-{{ value }}">View {{ value }}</label>
+    {% endfor %}
+</fieldset>
+{% elif shape == 'field' %}
+<div id="div_id_e2e_layout" class="mb-3" data-e2e-layout>{{ selector }}</div>
+<script nonce="{{ request.csp_nonce }}">window.shopFieldRuns = (window.shopFieldRuns || 0) + 1;</script>
+{% elif shape == 'list' %}
+<ul class="list-unstyled d-flex flex-wrap gap-2"><li class="badge rounded-pill text-bg-primary">One</li><li class="badge rounded-pill text-bg-secondary">Two</li></ul>
+<button type="button" class="btn btn-outline-primary rounded-pill">Manage</button>
+{% elif shape == 'two' %}
+<a class="btn btn-outline-secondary" href="{% url 'options_view' %}">New</a>
+<a class="btn btn-outline-secondary" href="{% url 'options_view' %}">Profiles</a>
+{% elif shape == 'bare' %}
+<div class="row g-2"><div class="col-md-6"><input class="form-control" aria-label="Name"></div><div class="col-md-6"><button type="button" class="btn btn-primary">Save</button></div></div>
+{% endif %}

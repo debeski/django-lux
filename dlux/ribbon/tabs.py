@@ -76,6 +76,21 @@ class RibbonTabs:
     when: tuple = ()
     #: Shown beside an axis strip, which needs saying what it is asking.
     label: str = ''
+    #: The tab that is open when the address names none; None for a strip built by
+    #: hand, whose first tab counts as that.
+    default: Optional[str] = None
+
+    @property
+    def is_narrowing(self):
+        """Did the reader choose another tab than the one the list opens with, and does it leave records out?
+
+        "All" does not, and nobody can tell of a tab without a lookup, whose view filters by hand.
+        """
+        default = self.default
+        if default is None:
+            default = self.items[0].key if self.items else ''
+        tab = self.active_tab
+        return tab is not None and bool(tab.key and tab.lookup) and self.active != default
 
     @property
     def is_child(self):
@@ -449,6 +464,7 @@ def build_ribbon_tabs(config, *, model=None, request=None, strings=None, counts=
             raise ValueError(
                 f'ribbon tabs: default {fallback!r} is not one of the tabs on param {param!r}'
             )
+    tabs.default = fallback
     tabs.active = requested if any(t.key == requested for t in tabs.items) else fallback
     for tab in tabs.items:
         tab.active = tab.key == tabs.active

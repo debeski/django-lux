@@ -1,0 +1,69 @@
+{# The parts of the Overview (dlux/views/overview.py). In a settings preview the pins are left out. #}
+{% load dlux_tags %}
+<div class="dlux-overview" data-dlux-overview data-dlux-reveal-group>
+    <section class="dlux-settings-section dlux-overview__attention" aria-labelledby="dlux-overview-attention" data-overview-part="attention">
+        <h6 class="fw-bold" id="dlux-overview-attention">{{ DLUX_STRINGS.overview_attention }}</h6>
+        {% if attention %}
+        <ul class="dlux-overview-matters">
+            {% for matter in attention %}
+            <li><a href="{{ matter.url }}"><i class="bi {{ matter.icon }} dlux-warning-text" aria-hidden="true"></i><span>{{ matter.text }}</span><i class="bi bi-chevron-right dlux-overview-matters__go" aria-hidden="true"></i></a></li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="dlux-overview__line"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> {{ DLUX_STRINGS.overview_all_good }}</p>
+        {% endif %}
+    </section>
+
+    <div class="dlux-overview__columns">
+        {% if not overview_preview %}{% include 'dlux/users/_overview_pins.html' %}{% endif %}
+
+        <div class="dlux-overview__side">
+            <section class="dlux-settings-section" aria-labelledby="dlux-overview-sign-ins" data-overview-part="sign-ins">
+                <h6 class="fw-bold" id="dlux-overview-sign-ins">{{ DLUX_STRINGS.overview_sign_ins }}</h6>
+                <dl class="dlux-overview-facts">
+                    <div>
+                        <dt>{{ DLUX_STRINGS.overview_this_sign_in }}</dt>
+                        <dd>{% include 'dlux/users/_overview_sign_in.html' with sign_in=this_sign_in %}</dd>
+                    </div>
+                    <div>
+                        <dt>{{ DLUX_STRINGS.overview_other_sign_in }}</dt>
+                        <dd>{% if other_sign_in %}{% include 'dlux/users/_overview_sign_in.html' with sign_in=other_sign_in %}{% else %}{{ DLUX_STRINGS.overview_no_other_sign_in }}{% endif %}</dd>
+                    </div>
+                </dl>
+            </section>
+            {% if site_health %}
+            <section class="dlux-settings-section" aria-labelledby="dlux-overview-site" data-overview-part="site">
+                <h6 class="fw-bold" id="dlux-overview-site">{{ DLUX_STRINGS.overview_site_health }}</h6>
+                <dl class="dlux-overview-facts">
+                    {% for name, status in site_health %}
+                    <div>
+                        <dt>{{ name }}</dt>
+                        <dd><span class="badge {{ status.badge_class }}">{{ status.label }}</span>{% if status.state != 'online' and status.note %}<span class="dlux-overview__note">{{ status.note }}</span>{% endif %}</dd>
+                    </div>
+                    {% endfor %}
+                </dl>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="dlux-overview__stats" data-overview-part="totals">
+        {% include 'dlux/users/_overview_total.html' with icon='bi-lightning-charge' value=stats.total_actions label=DLUX_STRINGS.stats_total_actions %}
+        {% include 'dlux/users/_overview_total.html' with icon='bi-file-earmark-plus' value=stats.docs_created label=DLUX_STRINGS.stats_docs_created %}
+        {% include 'dlux/users/_overview_total.html' with icon='bi-pencil-square' value=stats.total_edits label=DLUX_STRINGS.stats_edits %}
+        {% include 'dlux/users/_overview_total.html' with icon='bi-download' value=stats.total_downloads label=DLUX_STRINGS.stats_downloads %}
+    </div>
+
+    {% if overview_show_activity %}
+    <div class="row g-4" data-overview-part="activity">
+        <section class="col-lg-6" aria-labelledby="dlux-overview-recent">
+            <h5 class="fw-bold mb-3 text-secondary" id="dlux-overview-recent"><i class="bi bi-clock-history me-2" aria-hidden="true"></i> {{ DLUX_STRINGS.stats_recent_activity }}</h5>
+            {% include 'dlux/users/_activity_feed.html' with entries=recent_activity %}
+        </section>
+        <section class="col-lg-6" aria-labelledby="dlux-overview-system">
+            <h5 class="fw-bold mb-3 text-secondary" id="dlux-overview-system"><i class="bi bi-cpu me-2" aria-hidden="true"></i> {{ DLUX_STRINGS.stats_system_interactions }}</h5>
+            {% include 'dlux/users/_activity_feed.html' with entries=system_interactions system=True %}
+        </section>
+    </div>
+    {% endif %}
+</div>

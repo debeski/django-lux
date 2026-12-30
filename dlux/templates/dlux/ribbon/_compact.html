@@ -5,4 +5,5 @@
     {% elif ribbon.actions %}
         <div class="dlux-ribbon-actions">{% include "dlux/ribbon/_actions.html" %}</div>
     {% endif %}
+    {% if not ribbon.actions %}{{ tools_alone }}{% endif %}
 </div>

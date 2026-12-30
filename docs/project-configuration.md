@@ -25,7 +25,7 @@ DLUX_CONFIG = {
 
 Use `homepage_config` and `search_config` for new work. The legacy homepage/public
 page and titlebar search aliases are compatibility mirrors scheduled for removal in
-v2.0; see [Deprecation Countdown](deprecation-countdown.md).
+1.26.0; see [Deprecation Countdown](deprecation-countdown.md).
 
 Project-owned application settings belong below `extra_config['app'][namespace]`,
 edited through a registered app settings tile rather than by extending the core
@@ -129,7 +129,7 @@ It measures every kind of button under the pointer and after a click too.
 High Contrast (Options, Accessibility) prints black on white, and white on black in a theme
 that sets `color-scheme: dark` on `:root.theme-<slug>`. A dark custom theme sets it, or its
 dark surfaces get black text there. Buttons and badges keep the theme's colours, and the
-open or chosen entry (`.active`) is turned round. The `high_contrast` browser test measures
+open or chosen entry (`.active`) and the tooltips are turned round. The `high_contrast` browser test measures
 texts and icons in every shipped theme.
 
 A page links only the active theme's stylesheet, and `components.css` before it for the

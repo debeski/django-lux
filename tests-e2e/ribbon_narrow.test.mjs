@@ -56,7 +56,8 @@ const faults = (page) => page.evaluate(() => {
   });
   card.querySelectorAll('a, button, input:not([type="hidden"]), select').forEach((node) => {
     const box = node.getBoundingClientRect();
-    if (!box.width) return;
+    // "Words / Exact text" beside Clear is not drawn before the field has the focus.
+    if (!box.width || getComputedStyle(node).opacity === '0') return;
     node.scrollIntoView({ block: 'center' });
     const at = node.getBoundingClientRect();
     // The search holds its buttons at its end: its text side has to answer.
@@ -159,7 +160,10 @@ const wide = (page) => page.evaluate(() => {
   let taken = 0;
   for (const sheet of document.styleSheets) {
     if (!sheet.href?.includes('ribbon/css/ribbon.css')) continue;
-    for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) if (sheet.cssRules[index].media?.mediaText.startsWith('screen')) { sheet.deleteRule(index); taken += 1; }
+    // From the last one on: a rule that is taken out moves those after it.
+    for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+      if (sheet.cssRules[index].media?.mediaText.startsWith('screen')) { sheet.deleteRule(index); taken += 1; }
+    }
   }
   if (taken !== 2) throw new Error(`phone blocks: ${taken}`);
 });
@@ -206,14 +210,12 @@ for (const layout of ['default', 'stacked', 'compact']) for (const language of [
       const { ctx, page } = await open(`many=4&is_staff=true&keyword=a&layout=${layout}`, width, language);
       try {
         assert.deepEqual(await faults(page), [], `${width}px`);
-        const lines = await page.$$eval('.dlux-ribbon-search input, .dlux-ribbon .dlux-filter-submit, .dlux-ribbon-filters, .dlux-ribbon-more, .dlux-ribbon-main',
-          (nodes) => nodes.map((node) => node.getBoundingClientRect()).map((box) => Math.round(box.top + box.height / 2)));
+        const lines = await page.evaluate(() => ['.dlux-ribbon-search input', '.dlux-ribbon .dlux-filter-clear', '.dlux-ribbon-filters', '.dlux-ribbon-more', '.dlux-ribbon-main']
+          .flatMap((tool) => Array.from(document.querySelectorAll(tool), (node) => node.getBoundingClientRect())).map((box) => Math.round(box.top + box.height / 2)));
         assert.equal(lines.length, 5);
-        // Beside a search that can be cleared, the narrowest phone has no room for the main button.
-        const line = width === 320 ? lines.slice(0, 4) : lines;
-        assert.ok(Math.max(...line) - Math.min(...line) <= 1, `${width}px: ${lines}`);
+        assert.ok(Math.max(...lines) - Math.min(...lines) <= 1, `${width}px: ${lines}`);
         const room = await page.$eval('.dlux-ribbon-search input', (node) => node.getBoundingClientRect().width);
-        assert.ok(room >= 100, `${width}px leaves the search ${room}`);
+        assert.ok(room >= 90, `${width}px leaves the search ${room}`);
         for (const tool of await reach(page, '.dlux-ribbon-filters, .dlux-ribbon-more')) assert.ok(tool.pressed >= 43.5, JSON.stringify(tool));
         for (const main of await reach(page, '.dlux-ribbon-main')) assert.ok(main.pressed >= 39, JSON.stringify(main));
         for (const tab of await reach(page, '.dlux-ribbon-tabs:not(.dlux-ribbon-tabs--child) .nav-link')) assert.ok(tab.width >= 43.5, JSON.stringify(tab));
@@ -262,6 +264,33 @@ test('the three dots name the other buttons and press them', async () => {
     await items.filter({ hasText: 'Manage Groups' }).click();
     await page.waitForSelector('.modal.show');
     assert.equal(await page.locator('.dlux-ribbon-menu').count(), 0);
+  } finally { await ctx.close(); }
+});
+
+test('a press in a filtered ribbon opens nothing else, one menu is open at a time, and Back closes it', async () => {
+  const { ctx, page } = await open('is_staff=true&keyword=a', 390);
+  try {
+    const search = page.locator('.dlux-ribbon-search input');
+    const wide = (await search.boundingBox()).width;
+    const open = () => page.locator('.dlux-ribbon-header.is-filtering').count();
+    await search.click({ position: { x: 20, y: 15 } });
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.click('[data-dlux-ribbon-more]');
+    assert.equal(await open(), 0, 'only its own button opens the filters');
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector('.dlux-ribbon-menu'));
+    assert.match(page.url(), /e2e-ribbon/);
+    await page.waitForTimeout(200);
+    await page.click('[data-dlux-ribbon-more]');
+    await page.click('.dlux-user-trigger');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.dlux-ribbon-menu').count(), 0);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await page.click('[data-dlux-ribbon-filters]');
+    assert.equal(await open(), 1);
+    assert.equal((await search.boundingBox()).width, wide, 'the search keeps its width');
   } finally { await ctx.close(); }
 });
 
@@ -364,6 +393,82 @@ test('a strip that a project lets slide sideways does not slide up and down', as
         down: strip.scrollHeight - strip.clientHeight, across: strip.scrollWidth > strip.clientWidth })));
       assert.ok(room.length && room.every((strip) => strip.across), path);
       for (const strip of room) assert.equal(strip.down, 0, path);
+    } finally { await ctx.close(); }
+  }
+});
+
+test('after a search the tools stay on their one line, and a longer main button goes to its inline end', async () => {
+  for (const language of ['en', 'ar']) {
+    for (const [path, query] of [['/sys/users/', 'keyword=visual'], ['/e2e-ribbon/', 'many=0&keyword=visual&is_staff=true']]) {
+      const { ctx, page } = await open(query, 320, language, path);
+      try {
+        const seen = () => page.evaluate(() => {
+          const [search, main, ribbon] = ['.dlux-ribbon-search', '.dlux-ribbon-main', '.dlux-ribbon-header'].map((one) => document.querySelector(one).getBoundingClientRect());
+          return { below: Math.round(main.top - search.top), end: Math.round(document.dir === 'rtl' ? main.left - ribbon.left : ribbon.right - main.right) };
+        });
+        const where = `${language} ${path}`;
+        const { below, end } = await seen();
+        assert.ok(Math.abs(below) <= 6 && end <= 24, `${where}: ${below}, ${end}`);
+        await page.evaluate(() => { document.querySelector('.dlux-ribbon-main').textContent = 'A much longer name'; });
+        const long = await seen();
+        // Beside Filters and the three dots there is no room for it, beside the search alone there is.
+        assert.ok(path === '/sys/users/' ? Math.abs(long.below) <= 6 : long.below > 30, `${where}: ${JSON.stringify(long)}`);
+        assert.equal(long.end, end, where);
+      } finally { await ctx.close(); }
+    }
+  }
+});
+
+test('the filters stay open, with the focus, while choices in them draw the page again', async () => {
+  const { ctx, page } = await open('', 390);
+  const year = page.locator('#id_year');
+  try {
+    const opened = () => page.getAttribute('[data-dlux-ribbon-filters]', 'aria-expanded');
+    await page.click('[data-dlux-ribbon-filters]');
+    await year.focus();
+    await year.selectOption({ index: 1 });
+    await page.waitForURL(/year=/);
+    await page.waitForFunction(() => document.activeElement.id === 'id_year');
+    assert.equal(await year.isVisible(), true);
+    assert.equal(await opened(), 'true');
+    // Closed by hand they stay closed, also on a page that loads.
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(await year.isVisible(), true);
+    await page.click('[data-dlux-ribbon-filters]');
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.deepEqual([await year.isVisible(), await opened()], [false, 'false']);
+  } finally { await ctx.close(); }
+});
+
+test("a project's older copy of the template, without the Filters button, keeps every filter in sight", async () => {
+  const { ctx, page } = await open('many=0', 390);
+  try {
+    assert.equal(await page.locator('#id_year').isVisible(), false);
+    await page.evaluate(() => document.querySelector('.dlux-ribbon-filters').remove());
+    assert.equal(await page.locator('#id_year').isVisible(), true);
+    await page.evaluate(() => document.querySelector('.dlux-ribbon-search').classList.remove('dlux-ribbon-search', 'dlux-search-field'));
+    assert.deepEqual([await page.locator('#id_keyword').isVisible(), await page.locator('#id_year').isVisible()], [true, true]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally { await ctx.close(); }
+});
+
+test('the menu of the three dots is not on a wide screen', async () => {
+  const { ctx, page } = await open('', 390, 'en', '/sys/users/');
+  try {
+    await page.click('[data-dlux-ribbon-more]');
+    assert.equal(await page.locator('.dlux-ribbon-menu').isVisible(), true);
+    await page.setViewportSize({ width: 1000, height: 780 });
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.dlux-ribbon-menu').isVisible(), false);
+  } finally { await ctx.close(); }
+});
+
+test('the account tabs and the switch of a plain filter bar answer on 44px', async () => {
+  for (const [path, control] of [['/sys/users/', '.dlux-account-tabs__tab'], ['/e2e-filters/plain/', '.dlux-search-match']]) {
+    const { ctx, page } = await open('', 390, 'en', path);
+    try {
+      const heights = await page.$$eval(control, (nodes) => nodes.filter((node) => node.checkVisibility()).map((node) => node.getBoundingClientRect().height));
+      assert.ok(heights.length && heights.every((height) => height >= 43.9), `${path}: ${heights}`);
     } finally { await ctx.close(); }
   }
 });

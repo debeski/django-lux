@@ -10,6 +10,9 @@
  *   Discard       → closes and drops the edits
  *   Go back       → cancels the close and returns to the form
  *
+ * Leaving the page asks too: with this prompt where the pages are switched in place
+ * (`dlux:page-leave`), with the browser's own question where the page is left with a load.
+ *
  * Escape inside the prompt is Go back. Going back puts keyboard focus on the
  * control that had it when the close was asked for.
  *
@@ -27,9 +30,12 @@
 
     const GUARD_SELECTOR = 'form[data-dlux-unsaved-guard]';
     const SKIP_PREFERENCE = 'skip_unsaved_settings_prompt';
+    const SUBMIT = '.dlux-btn-submit, button[type="submit"]';
+
+    let released = false;
 
     function shouldSkipPrompt() {
-        return Boolean(window.USER_PREFS && window.USER_PREFS[SKIP_PREFERENCE]);
+        return released || Boolean(window.USER_PREFS && window.USER_PREFS[SKIP_PREFERENCE]);
     }
 
     // Same shape as the setup wizard's own state serializer: one entry per named
@@ -94,7 +100,7 @@
     }
 
     function isDirty(form) {
-        if (!form || form.dataset.dluxUnsavedBaseline === undefined) {
+        if (released || !form || form.dataset.dluxUnsavedBaseline === undefined) {
             return false;
         }
         return serializeForm(form) !== form.dataset.dluxUnsavedBaseline;
@@ -128,9 +134,11 @@
     }
 
     /*
-     * config: { form, onSave, onDiscard, onStay }
-     * Returns nothing; the chosen outcome drives the callbacks. `onSave`, when
-     * given, replaces submitting `form` (for editors that save without a form).
+     * config: { form, onSave, onDiscard, onStay, onClosed }
+     * The chosen outcome drives the callbacks. `onSave`, when given, replaces
+     * submitting `form` (for editors that save without a form); it runs while the
+     * prompt closes, `onClosed` after that. Returns false, and calls none of them,
+     * while another prompt is open.
      */
     // One prompt at a time. A click on a dynamic modal's × asks Bootstrap to hide
     // it twice (its own dismiss handler and dynamic_modal's), and each request
@@ -180,7 +188,7 @@
 
     function showUnsavedPrompt(config) {
         if (promptOpen) {
-            return;
+            return false;
         }
         const modalEl = document.querySelector('[data-dlux-unsaved-modal]');
         if (!modalEl || !window.bootstrap) {
@@ -188,7 +196,7 @@
             if (config && typeof config.onDiscard === 'function') {
                 config.onDiscard();
             }
-            return;
+            return true;
         }
 
         const form = config.form;
@@ -244,7 +252,7 @@
                 config.onSave();
                 return;
             }
-            const submitter = form ? form.querySelector('.dlux-btn-submit, button[type="submit"]') : null;
+            const submitter = form ? form.querySelector(SUBMIT) : null;
             // requestSubmit runs the form's own validation and submit handlers,
             // which a direct programmatic submit would bypass. The named
             // submitter matters because the wizard branches on it server-side.
@@ -296,6 +304,9 @@
                 config.onDiscard();
             } else if (outcome === 'stay' && typeof config.onStay === 'function') {
                 config.onStay();
+            }
+            if (typeof config.onClosed === 'function') {
+                config.onClosed();
             }
         }
 
@@ -351,6 +362,7 @@
         modalEl.addEventListener('hidden.bs.modal', onHidden);
 
         instance.show();
+        return true;
     }
 
     // Bootstrap fires hide.bs.modal for the backdrop, the X button and Escape
@@ -410,6 +422,14 @@
         if (baseline !== undefined) form.dataset.dluxUnsavedBaseline = baseline;
     }
 
+    /** The submit was refused and `drawn` takes the place of `form`: it holds what was typed, so
+     *  it is measured against what `form` was. */
+    function submitRefused(form, drawn) {
+        submitCalledOff(form);
+        const baseline = form.dataset.dluxUnsavedBaseline;
+        if (drawn && baseline !== undefined) drawn.dataset.dluxUnsavedBaseline = baseline;
+    }
+
     function scanGuards(root) {
         guardedForms(root || document).forEach((form) => {
             if (form.dataset.dluxUnsavedBound === 'true') {
@@ -442,12 +462,49 @@
         });
     }
 
+    /** The changed form of an open window, unless the person wants no question. */
+    function dirtyInWindow() {
+        if (shouldSkipPrompt()) return null;
+        return Array.from(document.querySelectorAll('.modal.show')).map(dirtyFormIn).find(Boolean) || null;
+    }
+
+    window.addEventListener('beforeunload', (event) => {
+        if (!dirtyInWindow()) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+
+    // Back, where the pages are switched in place.
+    document.addEventListener('dlux:page-leave', (event) => {
+        const form = !event.defaultPrevented && dirtyInWindow();
+        if (!form) return;
+        const { leave, stay } = event.detail.hold();
+        let left = false;
+        const asked = showUnsavedPrompt({
+            form,
+            onSave() {
+                stay(); // First: after the save the page is shown again, by its address.
+                form.requestSubmit(form.querySelector(SUBMIT));
+            },
+            onDiscard() {
+                left = true;
+                baselineForm(form);
+                leave();
+            },
+            onClosed() { if (!left) stay(); },
+        });
+        if (!asked) stay();
+    });
+
     window.dluxUnsavedGuard = {
         prompt: showUnsavedPrompt,
         skipPrompt: shouldSkipPrompt,
+        /** The page is left whatever was typed: nothing asks any more. */
+        release: () => { released = true; },
         scan: scanGuards,
         baseline: baselineForm,
         submitCalledOff: submitCalledOff,
+        submitRefused: submitRefused,
         isDirty: isDirty,
         serialize: serializeForm,
     };

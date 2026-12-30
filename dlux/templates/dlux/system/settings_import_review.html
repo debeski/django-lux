@@ -77,6 +77,22 @@
                                             {% if not change.summary.added and not change.summary.removed and not change.summary.changed %}{{ change.summary.count_current|default:"?" }} &rarr; {{ change.summary.count_incoming|default:"?" }} {{ DLUX_STRINGS.settings_import_items|default:"items" }}{% endif %}
                                             <em class="ms-1">{{ DLUX_STRINGS.settings_import_atomic_note|default:"applied as a whole" }}</em>
                                         </span>
+                                        {% elif change.sortings %}
+                                        {% for sorting in change.sortings %}
+                                        <span class="dlux-settings-import__delta d-block mt-1" data-settings-import-sorting>
+                                            <span class="fw-semibold">{{ sorting.label }}</span>
+                                            <span class="dlux-settings-import__from">{{ sorting.current }}</span>
+                                            <i class="bi bi-arrow-right mx-1 text-muted"></i>
+                                            <span class="dlux-settings-import__to">{{ sorting.incoming }}</span>
+                                        </span>
+                                        {% endfor %}
+                                        {% if change.shown %}
+                                        <span class="dlux-settings-import__delta d-block mt-1">
+                                            <span class="dlux-settings-import__from">{{ change.shown.current }}</span>
+                                            <i class="bi bi-arrow-right mx-1 text-muted"></i>
+                                            <span class="dlux-settings-import__to">{{ change.shown.incoming }}</span>
+                                        </span>
+                                        {% endif %}
                                         {% else %}
                                         <span class="dlux-settings-import__delta">
                                             <span class="dlux-settings-import__from">{{ change.current|default_if_none:"—" }}</span>

@@ -4,6 +4,8 @@ The rules are in ``docs/social-signin.md`` (Connected accounts). The provider's
 side of it is the sign-in flow (``views.social``), started with another purpose.
 """
 
+from urllib.parse import urlencode
+
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -20,6 +22,7 @@ from ..auth import identity_check, social
 from ..auth.account_notices import tell_account
 from ..forms.connections import ConnectedAccountForm
 from ..guards import require_current_password
+from ..links import profile_address
 from ..notifications import notify
 from ..translations import get_strings
 from ..utils import log_audit_event
@@ -61,7 +64,7 @@ def _posted(request):
 
 def _confirm_first(request):
     if identity_check.confirmation_state(request) == identity_check.NEEDED:
-        return _modal(request, {'confirm_needed': True})
+        return _modal(request, {'confirm_url': f"{reverse('confirm_identity')}?{urlencode({'next': profile_address('security')})}"})
     return None
 
 
@@ -95,7 +98,7 @@ def open_account_provider_view(request, provider):
     url = request.session.pop('dlux_social_open', '')
     flow = request.session.get(social.FLOW_SESSION_KEY)
     if not url or not isinstance(flow, dict) or flow.get('provider') != provider or not social.flow_is_for(request, flow):
-        return redirect('user_profile')
+        return redirect(profile_address('security'))
     context = _public_auth_context(request)
     context.update(status='redirect', provider=provider, provider_url=url)
     return _no_store(render(request, 'registration/social.html', context))
@@ -184,11 +187,11 @@ def _send_code(request, strings):
 def confirm_identity_view(request):
     """For an account without a password: an emailed code, or a fresh Google or Apple sign-in.
 
-    ``?next=`` is the page to go on to; the profile without one.
+    ``?next=`` is the page to go on to; without one it is the profile's section Security.
     """
     next_page = _next_page(request.GET.get('next'))
     if identity_check.confirmation_state(request) != identity_check.NEEDED:
-        return redirect(next_page or 'user_profile')
+        return redirect(next_page or profile_address('security'))
     context = _public_auth_context(request)
     strings, status = context['DLUX_STRINGS'], 200
     if request.method == 'POST':
@@ -199,7 +202,7 @@ def confirm_identity_view(request):
             identity_check.mark_confirmed(request)
             notify.success(strings.get('identity_confirmed'), request=request, action='identity_confirmed',
                            category='security', persist=False)
-            return redirect(next_page or 'user_profile')
+            return redirect(next_page or profile_address('security'))
         else:
             context['code_error'], status = strings.get('email_code_invalid'), 400
     context.update(
@@ -217,9 +220,10 @@ def confirm_with_provider_view(request, provider):
     _provider_or_404(provider)
     if provider not in _confirm_providers(request.user):
         raise Http404
+    next_page = _next_page(request.POST.get('next'))
     if not social.start_allowed(request):
-        return _error(request, provider, 'throttled', status=429)
-    url = social.begin(request, provider, next_url=_next_page(request.POST.get('next')), purpose=social.CONFIRM)
+        return _error(request, provider, 'throttled', status=429, back_to=next_page)
+    url = social.begin(request, provider, next_url=next_page, purpose=social.CONFIRM)
     context = _public_auth_context(request)
     context.update(status='redirect', provider=provider, provider_url=url)
     return _no_store(render(request, 'registration/social.html', context))

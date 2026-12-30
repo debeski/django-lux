@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.urls import get_resolver
 
 from ..resilient_cache import safe_get, safe_set
+from ..system.constants import DISCOVERY_PROFILE_SIDEBAR
 
 
 SIDEBAR_CACHE_TIMEOUT = 300
@@ -15,7 +16,12 @@ SIDEBAR_CACHE_TIMEOUT = 300
 SIDEBAR_CACHE_VERSION_KEY = 'dlux:sidebar:version'
 
 
-SIDEBAR_CACHE_SCHEMA_VERSION = 6
+# The route catalog has its own: a settings save redraws the sidebar, but changes
+# no route, and what the catalog reads from the settings is in its key.
+ROUTE_CATALOG_VERSION_KEY = 'dlux:routes:version'
+
+
+SIDEBAR_CACHE_SCHEMA_VERSION = 8
 
 
 def _stable_hash(value):
@@ -26,19 +32,37 @@ def _stable_hash(value):
     return hashlib.md5(payload.encode()).hexdigest()[:12]
 
 
-def _sidebar_cache_version():
-    version = safe_get(SIDEBAR_CACHE_VERSION_KEY, cache=cache)
+def _cache_version(key):
+    version = safe_get(key, cache=cache)
     if version is None:
         version = 1
-        safe_set(SIDEBAR_CACHE_VERSION_KEY, version, None, cache=cache)
+        safe_set(key, version, None, cache=cache)
     return version
 
 
-def bump_sidebar_cache_version():
+def _bump_cache_version(key):
     try:
-        cache.incr(SIDEBAR_CACHE_VERSION_KEY)
+        cache.incr(key)
     except ValueError:
-        cache.set(SIDEBAR_CACHE_VERSION_KEY, 2, timeout=None)
+        cache.set(key, 2, timeout=None)
+
+
+def _sidebar_cache_version():
+    return _cache_version(SIDEBAR_CACHE_VERSION_KEY)
+
+
+def bump_drawn_sidebar():
+    _bump_cache_version(SIDEBAR_CACHE_VERSION_KEY)
+
+
+def bump_sidebar_cache_version():
+    """For a project whose pages or `sidebar_exclude` changed: the page list and the sidebar drawn from it."""
+    bump_route_catalog_version()
+    bump_drawn_sidebar()
+
+
+def bump_route_catalog_version():
+    _bump_cache_version(ROUTE_CATALOG_VERSION_KEY)
 
 
 def _urlconf_cache_identity():
@@ -55,13 +79,15 @@ def _route_catalog_cache_key(lang_code, config):
     # so per-feature projections no longer each need their own cached copy.
     return 'dlux:routes:catalog:{schema}:{version}:{payload}'.format(
         schema=SIDEBAR_CACHE_SCHEMA_VERSION,
-        version=_sidebar_cache_version(),
+        version=_cache_version(ROUTE_CATALOG_VERSION_KEY),
         payload=_stable_hash({
             'lang': lang_code,
             'urlconf': _urlconf_cache_identity(),
             'config': {
                 'default_language': config.get('default_language'),
                 'translations': config.get('translations'),
+                # A project's switches may decide which of its pages are listed.
+                'app': (config.get('extra_config') or {}).get('app'),
             },
         }),
     )
@@ -89,14 +115,14 @@ def _user_sidebar_permission_hash(user):
     })
 
 
-def _sidebar_render_cache_key(lang_code, sidebar, override_sidebar, user):
+def _sidebar_render_cache_key(lang_code, entries, user, profile=DISCOVERY_PROFILE_SIDEBAR):
     return 'dlux:sidebar:render:{schema}:{version}:{payload}'.format(
         schema=SIDEBAR_CACHE_SCHEMA_VERSION,
         version=_sidebar_cache_version(),
         payload=_stable_hash({
             'lang': lang_code,
-            'sidebar': sidebar,
-            'override': override_sidebar,
+            'entries': entries,
+            'profile': profile,
             'user': _user_sidebar_permission_hash(user),
             'urlconf': _urlconf_cache_identity(),
         }),

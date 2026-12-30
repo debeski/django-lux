@@ -1,0 +1,33 @@
+{% load crispy_forms_field dlux_tags %}
+{% dlux_filter_field field form_show_errors as filter %}
+<div id="div_{{ field.auto_id }}" class="mb-3{% if wrapper_class %} {{ wrapper_class }}{% endif %}">
+{% if filter.kind == "field" %}
+    <div class="dlux-filter-field{% if form_show_errors and field.errors %} is-invalid{% endif %}">
+        {% with control=filter.control %}{% if form_show_errors and field.errors %}{% crispy_field control 'class' 'is-invalid' %}{% else %}{% crispy_field control %}{% endif %}{% endwith %}
+        <label class="dlux-filter-name" for="{{ filter.id }}" aria-hidden="true"><span>{{ filter.name }}</span></label>
+    </div>
+{% elif filter.kind == "boxes" %}
+    <div class="dlux-filter-boxes{% if form_show_errors and field.errors %} is-invalid{% endif %}">
+        {% for box in filter.boxes %}<div class="dlux-filter-field">
+            {{ box.control }}
+            <label class="dlux-filter-name" for="{{ box.id }}" aria-hidden="true"><span>{{ box.name }}</span></label>
+        </div>{% endfor %}
+    </div>
+{% elif filter.kind == "check" %}
+    {# Around its box, not by id: an id may stand twice, in a list and in a window over it. #}
+    <label class="form-control dlux-filter-check{% if form_show_errors and field.errors %} is-invalid{% endif %}">{{ filter.control }}<span class="form-check-label">{{ filter.name }}</span></label>
+{% elif filter.kind == "list" %}
+    <div class="form-control dlux-filter-frame{% if form_show_errors and field.errors %} is-invalid{% endif %}">
+        <label class="dlux-filter-frame__name" for="{{ filter.id }}" aria-hidden="true"><span>{{ filter.name }}</span></label>
+        {{ filter.control }}
+    </div>
+{% elif filter.kind == "group" %}
+    <fieldset class="form-control dlux-filter-frame{% if form_show_errors and field.errors %} is-invalid{% endif %}">
+        <legend class="dlux-filter-frame__name"><span>{{ filter.name }}</span></legend>
+        {% if filter.stock %}{% include "bootstrap5/layout/radio_checkbox_select.html" with field=filter.control only %}{% else %}{{ filter.control }}{% endif %}
+    </fieldset>
+{% else %}
+    {% with control=filter.control %}{% if form_show_errors and field.errors %}{% crispy_field control 'class' 'is-invalid' %}{% else %}{% crispy_field control %}{% endif %}{% endwith %}
+{% endif %}
+{% if form_show_errors %}{% include "bootstrap5/layout/help_text_and_errors.html" %}{% endif %}
+</div>

@@ -239,7 +239,7 @@ print(card('drawing', drawing, picture_edge=900))
     assert.ok(sent.size < 1024 * 1024);
     const shown = await card(page, 'photo');
     assert.deepEqual([shown.picture, shown.ratio, shown.icon, shown.name, shown.refused], ['CANVAS', 0.67, false, 'IMG_2041.jpg', '']);
-    assert.ok(shown.height > 60 && shown.height <= 80, `${shown.height}px high`);
+    assert.ok(shown.height > 40 && shown.height <= 48, `${shown.height}px high`);
     await page.click('[data-dlux-file-widget]:has(input[name=photo]) [data-dlux-file-clear]');
     assert.deepEqual([(await card(page, 'photo')).picture, (await card(page, 'photo')).icon], ['', true]);
     await close(page);
@@ -683,7 +683,7 @@ describe('the asset manager', { concurrency: 1 }, () => {
       await page.locator('#universalDynamicModal .dlux-btn-submit').click();
       await page.waitForFunction(() => document.querySelector('#universalDynamicModal [name="logo_asset"]').value);
       assert.deepEqual([posts, await state(), await picker.getAttribute('data-initial-name')], [['/sys/assets/upload/'], ['', false], 'heavy']);
-      const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/modals/'));
+      const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/settings/step/'));
       await page.locator('#universalDynamicModal .dlux-btn-submit').click();
       await answer;
       assert.deepEqual(errors, []);
@@ -696,7 +696,7 @@ describe('the asset manager', { concurrency: 1 }, () => {
       await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
       const modal = page.locator('#universalDynamicModal');
       // The answer to the save takes longer than the shrinking.
-      await page.route('**/sys/modals/**', async (route) => {
+      await page.route('**/sys/settings/step/**', async (route) => {
         if (route.request().method() === 'POST') await page.waitForTimeout(1500);
         await route.continue();
       });
@@ -710,7 +710,7 @@ describe('the asset manager', { concurrency: 1 }, () => {
         await page.waitForTimeout(400);
         await upload.setInputFiles(photo(picture({ size: [4200, 1300 + wait] }), `saved${wait}.jpg`));
         await page.waitForTimeout(wait);
-        const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/modals/'));
+        const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/sys/settings/step/'));
         await modal.locator('.dlux-btn-submit').click();
         await answer;
         await page.waitForTimeout(500);

@@ -89,7 +89,7 @@
             <div class="dlux-file-icon" data-dlux-file-icon>
                 <i class="{% if widget.is_initial and not widget.attrs.checked %}{{ widget.icon_class }}{% else %}bi bi-file-earmark-arrow-up-fill{% endif %}"></i>
             </div>
-            <div class="dlux-file-name" data-dlux-file-name>
+            <div class="dlux-file-name" dir="auto" data-dlux-file-name>
                 {% if widget.is_initial and not widget.attrs.checked %}
                     {{ widget.display_name }}
                 {% else %}

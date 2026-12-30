@@ -11,6 +11,7 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+import json
 import pathlib
 import re
 from types import SimpleNamespace
@@ -20,9 +21,12 @@ from django.contrib.auth.models import AnonymousUser
 from django.template import Context, Template
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template, render_to_string
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from django.utils.module_loading import import_string
 
 from dlux.context_processors import dlux_context
+from dlux.tests.test_options_registry import _TEMPLATES as OPTIONS_CARD_TEMPLATES
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[1]
 
@@ -155,7 +159,7 @@ class StaticCompatTests(SimpleTestCase):
 
 class EmbeddedStringsBlockTests(SimpleTestCase):
     """Some project scripts parse ``#dlux-strings-data``; base_head.js keeps an
-    element by that id that serialises ``window.DLUX_STRINGS`` until v2.0."""
+    element by that id that serialises ``window.DLUX_STRINGS`` until 1.26.0."""
 
     def test_base_head_keeps_the_legacy_strings_element(self):
         source = (PACKAGE / 'static' / 'dlux' / 'base' / 'js' / 'base_head.js').read_text(encoding='utf-8')
@@ -262,6 +266,34 @@ class CeleryEraNamesRemovedTests(SimpleTestCase):
         self.assertIs(scope["CELERY_BEAT_SCHEDULE"], project_beat)
 
 
+class OldSettingNamesTests(SimpleTestCase):
+    """Accepted until 1.26.0 (deprecation countdown); how they are read is in test_old_names."""
+
+    def test_the_names_of_the_background_switches_are_read(self):
+        from dlux.reports.config import report_backups_run_in_background
+        from dlux.utils import normalize_backup_config
+
+        self.assertFalse(normalize_backup_config({'use_celery': False})['run_in_background'])
+        with override_settings(DLUX_CONFIG={'reports': {'backup_use_celery': False}}):
+            self.assertFalse(report_backups_run_in_background())
+
+
+class OneRemovalReleaseTests(SimpleTestCase):
+    """Everything with a removal date goes in one release, so a project plans for it once."""
+
+    def test_the_countdown_and_the_shims_name_it(self):
+        from dlux.system.old_names import REMOVED_IN
+
+        countdown = (PACKAGE.parent / 'docs' / 'deprecation-countdown.md').read_text(encoding='utf-8')
+        active = countdown.split('\n## Active\n')[1].split('\n## Removed in ')[0]
+        named = re.findall(r'(?:remov\w*\s+in|removal\s+in|target|until)\s+(v?\d[\d.]*\d|the next)', active)
+        self.assertEqual(set(named), {REMOVED_IN})
+        shims = [PACKAGE / 'static' / old for old in STATIC_SHIMS] + [PACKAGE / 'templates' / old for old in TEMPLATE_SHIMS]
+        for shim in shims:
+            with self.subTest(shim.name):
+                self.assertIn(f'removed in {REMOVED_IN}', shim.read_text(encoding='utf-8'))
+
+
 class OnDemandAssetCompatTests(SimpleTestCase):
     """Shims for assets that stopped loading on every page (docs/deprecation-countdown.md:
     `pdfjsLib` before PDF.js loads, `destroy()` on a PDF.js document, `dlux/tutorial/main.html`)."""
@@ -315,6 +347,238 @@ class SingletonCacheKeyTests(TestCase):
         SystemSettings.objects.filter(pk=1).update(home_url="/migrated/")
         cache.delete("SystemSettings")
         self.assertEqual(SystemSettings.load().home_url, "/migrated/")
+
+
+class SwitchedPagesTests(TestCase):
+    """Projects set ``sidebar_exclude`` to an object whose truth follows a setting of theirs."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        from django.urls import resolve
+        from dlux.models import SystemSettings
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        SystemSettings.load().save()
+        hidden = self.hidden = []
+
+        class Switch:
+            def __bool__(self):
+                return bool(hidden)
+
+        view = resolve('/sys/users/').func
+        patched = patch.object(getattr(view, 'view_class', view), 'sidebar_exclude', Switch(), create=True)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def listed(self):
+        from dlux.discovery import discover_sidebar_catalog
+        return any(item['url_name'] == 'manage_users' for item in discover_sidebar_catalog(include_system_items=True))
+
+    def test_a_saved_project_setting_reaches_the_list_of_pages_at_once(self):
+        from dlux.options import write_app_system_config
+
+        for hidden in (False, True, False):
+            self.hidden[:] = [1] if hidden else []
+            write_app_system_config('shop', {'cars': not hidden})
+            self.assertEqual(self.listed(), not hidden)
+
+    def test_the_public_function_clears_the_list_of_pages(self):
+        from dlux.discovery import bump_sidebar_cache_version
+
+        for hidden in (False, True, False):
+            self.hidden[:] = [1] if hidden else []
+            bump_sidebar_cache_version()
+            self.assertEqual(self.listed(), not hidden)
+
+
+class UserPagesCompatTests(TestCase):
+    """What projects use of Options, the profile and the pages beside them.
+
+    Some draw their own bottom bar and link these names, one posts its own password
+    form to the profile address, and several put cards on Options."""
+
+    ROUTES = {
+        'user_profile': '/accounts/profile/',
+        'options_view': '/sys/options/',
+        'manage_users': '/sys/users/',
+        'user_activity_log': '/sys/logs/',
+        'reports_overview': '/sys/reports/',
+    }
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+        from dlux.models import SystemSettings
+
+        cache.clear()
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.save()
+        self.row = row
+        self.user = get_user_model().objects.create_user('sara', 'sara@example.com', 'old-Pass-9137')
+        self.client.force_login(self.user)
+
+    def _set_options_style(self, style):
+        from django.core.cache import cache
+
+        self.row.layout_config = {**(self.row.layout_config or {}), 'options_style': style}
+        self.row.options_style_rev = 1
+        self.row.save()
+        cache.clear()
+        self.client.force_login(self.user)
+
+    def test_the_pages_keep_their_names_and_addresses(self):
+        for name, path in self.ROUTES.items():
+            with self.subTest(name):
+                self.assertEqual(reverse(name), path)
+
+    def test_the_profile_answers_at_its_own_address(self):
+        page = self.client.get('/accounts/profile/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'id="mainContent"')
+
+    def test_the_only_current_page_with_an_icon_is_the_projects_own(self):
+        # A project counts this text on the profile page to find its own bar's open entry.
+        page = self.client.get('/accounts/profile/').content.decode()
+        self.assertEqual(page.count('aria-current="page"><i class="bi'), 0)
+
+    def test_the_profile_address_takes_the_password_form(self):
+        answer = self.client.post('/accounts/profile/', {
+            'old_password': 'old-Pass-9137',
+            'new_password1': 'new-Pass-5528',
+            'new_password2': 'new-Pass-5528',
+        })
+        self.assertEqual(answer.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('new-Pass-5528'))
+
+    def test_a_forced_password_change_leaves_the_profile_open(self):
+        profile = self.user.profile
+        profile.preferences = {**(profile.preferences or {}), 'force_password_change': True}
+        profile.save(update_fields=['preferences'])
+        self.assertRedirects(
+            self.client.get('/sys/options/'), '/accounts/profile/?force_password_change=1', fetch_redirect_response=False)
+        self.assertEqual(self.client.get('/accounts/profile/?force_password_change=1').status_code, 200)
+
+    @override_settings(TEMPLATES=OPTIONS_CARD_TEMPLATES)
+    def test_a_projects_card_is_in_the_first_answer_in_every_style(self):
+        from dlux import options
+
+        options.clear_registry()
+        self.addCleanup(options.clear_registry)
+        options.register_card(
+            id='shop.layout', title='Layout', template_name='options_test_card.html',
+            context_builder=lambda request: {'greeting': 'CARD-BODY'})
+        for style in ('cards', 'tabs', 'compact'):
+            self._set_options_style(style)
+            with self.subTest(style):
+                page = self.client.get('/sys/options/')
+                self.assertContains(page, 'data-options-card="shop.layout"', count=1)
+                self.assertContains(page, 'CARD-BODY', count=1)
+
+    def test_scripts_hear_when_options_is_ready(self):
+        script = (PACKAGE / 'static/dlux/system/js/options.js').read_text(encoding='utf-8')
+        self.assertIn("'dlux:options-ready'", script)
+        self.assertIn('dlux-option-', script)
+
+    def test_the_page_keeps_the_hooks_projects_style_and_point_at(self):
+        page = self.client.get('/sys/options/').content.decode()
+        for hook in ('id="sidebarToggle"', 'id="sidebar"', 'id="mainContent"', 'data-titlebar-height'):
+            with self.subTest(hook):
+                self.assertEqual(page.count(hook), 1)
+        self.assertRegex(page, r'class="titlebar[ "]')
+
+    def test_the_sidebar_is_drawn_from_the_keys_a_project_filters(self):
+        # A project wraps dlux_context and takes switched-off modules out of these.
+        request = RequestFactory().get('/')
+        request.user = self.user
+        request.session = {}
+        context = dlux_context(request)
+        for key in ('sidebar_entries', 'sidebar_tree_state', 'sidebar_auto_items', 'sidebar_extra_groups'):
+            with self.subTest(key):
+                self.assertIn(key, context)
+        for key in ('entries', 'auto_items', 'extra_groups'):
+            with self.subTest(f'sidebar.{key}'):
+                self.assertIn(key, context['sidebar'])
+
+
+class SettingsWindowCompatTests(TestCase):
+    """Projects put a subclass of the modal view on DjangoLux's own address, and load
+    the settings helpers on every page."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+        from dlux.models import SystemSettings
+
+        cache.clear()
+        self.row = SystemSettings.load()
+        self.row.is_configured = True
+        self.row.save()
+        self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'pw-12345-x')
+
+    def test_the_settings_windows_keep_their_addresses(self):
+        self.assertEqual(
+            reverse('modal_manager', args=['dlux', 'SystemSettings', 1]), '/sys/modals/manager/dlux/SystemSettings/1/')
+        self.assertEqual(
+            reverse('dlux_app_settings_modal', args=['shop.settings']), '/sys/options/app-settings/shop.settings/')
+        self.assertEqual(
+            reverse('dlux_app_settings_group_modal', args=['shop']), '/sys/options/app-settings-group/shop/')
+
+    def test_a_projects_subclass_draws_and_saves_one_step(self):
+        from dlux.models import SystemSettings
+        from dlux.system.constants import SETUP_STEP_TABLES
+        from dlux.views import DynamicModalManagerView
+
+        seen = []
+
+        class ProjectView(DynamicModalManagerView):
+            def get(self, request, *args, **kwargs):
+                seen.append('get')
+                return super().get(request, *args, **kwargs)
+
+            def post(self, request, *args, **kwargs):
+                seen.append('post')
+                return super().post(request, *args, **kwargs)
+
+        view = ProjectView.as_view()
+        address = f'/sys/modals/manager/dlux/SystemSettings/1/?step={SETUP_STEP_TABLES}'
+        answers = []
+        for request in (RequestFactory().get(address), RequestFactory().post(address, {'zebra_striping': 'on'})):
+            request.user = self.root
+            request.session = {}
+            request.resolver_match = None
+            answers.append(view(request, app_label='dlux', model_name='SystemSettings', pk='1'))
+        window, saved = (json.loads(answer.content) for answer in answers)
+        self.assertEqual(seen, ['get', 'post'])
+        self.assertRegex(window['html'], r'''data-dlux-settings-toggle-field=['"]zebra_striping['"]''')
+        self.assertTrue(saved.get('success'), saved)
+        self.assertTrue(SystemSettings.objects.get(pk=1).layout_config['zebra_striping'])
+
+    def test_the_settings_helpers_load_alone(self):
+        script = (PACKAGE / 'static/dlux/setup/js/dom.js').read_text(encoding='utf-8')
+        self.assertIn('DluxSetupDom = ', script)
+        for name in ('dependentReason', 'setDependentFieldEnabled'):
+            with self.subTest(name):
+                self.assertRegex(script, rf'(?m)^\s+{name},$')
+
+    def test_the_names_projects_import_stay(self):
+        # Not promised anywhere, but projects' pages and tests import them.
+        for path in (
+            'dlux.forms.SystemSettingsForm',
+            'dlux.forms._bind_choice_selector_widget',
+            'dlux.views.twofa._verify_totp_code',
+            'dlux.discovery.routes._discover_routes_uncached',
+            'dlux.discovery.routes._profile_allows',
+            'dlux.options._REGISTRY',
+            'dlux.options._SETTINGS_REGISTRY',
+            'dlux.options.app_settings_form_prefix',
+            'dlux.options.get_visible_cards',
+            'dlux.options.get_visible_app_settings_tiles',
+        ):
+            with self.subTest(path):
+                import_string(path)
 
 
 class ArchiveFormClassNamesTests(SimpleTestCase):

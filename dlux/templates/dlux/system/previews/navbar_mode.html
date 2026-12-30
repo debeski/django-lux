@@ -4,6 +4,7 @@
             type="button"
             class="dlux-density-option{% if selected_mode == 'hierarchy' %} is-active{% endif %}"
             data-navbar-mode="hierarchy"
+            aria-pressed="{% if selected_mode == 'hierarchy' %}true{% else %}false{% endif %}"
         >
             <span class="dlux-density-option__icon" aria-hidden="true">
                 <i class="bi bi-diagram-3"></i>
@@ -17,6 +18,7 @@
             type="button"
             class="dlux-density-option{% if selected_mode == 'history' %} is-active{% endif %}"
             data-navbar-mode="history"
+            aria-pressed="{% if selected_mode == 'history' %}true{% else %}false{% endif %}"
         >
             <span class="dlux-density-option__icon" aria-hidden="true">
                 <i class="bi bi-clock-history"></i>

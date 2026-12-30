@@ -37,12 +37,43 @@ def render_status(self, value):
     return current_strings().get(f"invoice_status_{value}", value)
 ```
 
+`DLUX_LABELS` in the same file holds words for [suggestions](second-labels.md#word-lists): the texts that people type
+into records, not those of the pages.
+
 ## Administrator overrides
 
-The translation editor in the **Languages** setup step shows discovered keys by
-source. It persists only edited values in `language_config.translations_override`;
+The translation editor in the **Languages** setup step shows the discovered keys in
+parts and opens on the first one. A project's own texts come first: a part for each app
+with a `translations.py`, one for the texts of `DLUX_CONFIG`, one for texts only the
+settings have. DjangoLux's own texts follow, a part for each component (Sign-in, Sidebar,
+Email, Backups and so on), and **All parts** is last.
+
+The editor persists only edited values in `language_config.translations_override`;
 code-owned values remain the fallback. This makes imports portable and lets a
 project upgrade its source catalog without copying stale rows into the database.
+
+The rows reach the browser as data (`translation_table_data()`, in a `json_script`
+block) and `dlux/setup/js/translations.js` draws 50 at a time, with **Previous rows**
+and **Next rows** above and below the table. Pressed with the keyboard, either pair
+leaves the focus on the one above, so Tab goes on into the new rows. The search looks
+through the keys and the current texts of every part, and so do **Missing** and
+**Overrides**: the list goes to **All parts**, each row names the part it belongs to, and
+choosing a part narrows the hits for as long as it has any. With the search and the filter empty again, the part
+from before is back. Where the table has little room, as on a phone, the texts of a row
+stand below its key. An edited text is kept while the table
+is searched, filtered or paged, and a row being edited stays in view until the search,
+filter, part or page changes. Removing a language drops its texts from the save; adding
+it again before saving brings them back. Each text box has the direction of its
+language. A regional code such as `pt-br` uses the texts of its base language, `pt`. In
+the first setup, the browser's Back button brings typed texts back with the rest of the
+form.
+
+`dlux/translations/parts.py` decides which part a DjangoLux text belongs to, by the words
+its key begins with: `sidebar_reorder` and `form_sys_sidebar_audience` are both Sidebar. A
+key none of the names fits goes to **General**. A new component needs its name in that
+list, and a new part also a `translation_part_<id>` text in every language;
+`test_translation_parts` fails when General grows beyond its limit, a part is empty or too
+large, or a name is not used.
 
 ![A clinic's overview page in Arabic, mirrored from right to left](images/clinic-home-arabic.webp)
 

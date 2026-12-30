@@ -130,7 +130,7 @@ test('without the OCR engine the options are disabled and the service address st
     // An engine at another address unlocks the switch once it is saved.
     await address.fill('http://ocr-elsewhere:8080');
     const saved = page.waitForResponse((response) => response.request().method() === 'POST'
-      && new URL(response.url()).pathname.includes('/sys/modals/manager/'));
+      && new URL(response.url()).pathname.includes('/sys/settings/step/'));
     await page.locator('#universalDynamicModal .dlux-btn-submit').click();
     assert.equal((await saved).status(), 200);
   } finally { await ctx.close(); }
@@ -162,7 +162,7 @@ test('a refused save keeps the greyed options, and a wrong address is corrected 
   const save = async (page, address) => {
     await page.locator('[name="ocr_service_url"]').fill(address);
     const answer = page.waitForResponse((response) => response.request().method() === 'POST'
-      && new URL(response.url()).pathname.includes('/sys/modals/manager/'));
+      && new URL(response.url()).pathname.includes('/sys/settings/step/'));
     await page.locator('#universalDynamicModal .dlux-btn-submit').click();
     // An accepted save reloads the page; the next openExtras() reads what was stored.
     assert.equal((await answer).status(), 200);

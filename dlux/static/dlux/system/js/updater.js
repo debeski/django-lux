@@ -37,6 +37,9 @@
         finishing: 97,
     };
 
+    const IMAGE_ICONS = ['bi-arrow-clockwise', 'bi-arrow-down-circle-fill', 'bi-box-seam', 'bi-check-circle-fill',
+        'bi-exclamation-triangle-fill', 'bi-hdd'];
+
     /** An update that failed and that Composer undid: the earlier version runs again. */
     function undone(run) {
         return run.action === 'apply' && run.status === 'rolled_back';
@@ -76,6 +79,7 @@
         const imageCheckButton = root.querySelector('[data-dlux-image-check]');
         const rollbackButton = root.querySelector('[data-dlux-update-rollback]');
         const appVersionEl = root.querySelector('[data-dlux-app-version]');
+        const wheelTargetEl = root.querySelector('[data-dlux-wheel-target]');
         const imageTargetEl = root.querySelector('[data-dlux-image-target]');
         const imageNameEl = root.querySelector('[data-dlux-image-name]');
         const imageDigestEl = root.querySelector('[data-dlux-image-digest]');
@@ -268,13 +272,53 @@
             return base;
         }
 
-        /** `base — Last check: <time>`, or `base` when nothing has checked yet. */
-        function withCheckTime(element, base, iso) {
+        /** `base — Last check: <time>`, or `base` when nothing has checked yet. With a
+            `reason` it is a DjangoLux tooltip, for the keyboard too. A finger opens it only where
+            the control is off: elsewhere a tap acts, and the note under the rows has the reason. */
+        function withCheckTime(element, base, iso, reason = '') {
             if (!element) return;
-            const label = root.dataset.labelLastCheck || 'Last check';
-            const title = iso ? `${base} — ${label}: ${fmtTime(iso)}` : base;
-            element.title = title;
-            if (element.hasAttribute('aria-label')) element.setAttribute('aria-label', title);
+            const checked = iso ? `${root.dataset.labelLastCheck || 'Last check'}: \u2068${fmtTime(iso)}\u2069` : '';
+            const text = reason ? [`${base}.`, reason, checked].filter(Boolean).join(' ')
+                : [base, checked].filter(Boolean).join(' — ');
+            if (reason) {
+                element.dataset.dluxTooltip = text;
+                element.removeAttribute('title');
+            } else {
+                delete element.dataset.dluxTooltip;
+                element.title = text;
+            }
+            if (element.hasAttribute('aria-label')) element.setAttribute('aria-label', text);
+        }
+
+        /** The state of the image row, on its check button or on the icon of a reader who may
+            not check. Switched off it still takes the focus, so that its reason can be read. */
+        function showImageStatus(element, { tone, icon, text, reason }, iso) {
+            if (!element) return;
+            const glyph = element === imageOkEl ? element : element.querySelector('[data-dlux-check-glyph]');
+            if (glyph) IMAGE_ICONS.forEach((name) => glyph.classList.toggle(name, name === icon));
+            element.classList.toggle('is-ok', tone === 'ok');
+            element.classList.toggle('dlux-upd-ic--warn', tone === 'warn');
+            element.classList.toggle('is-off', tone === 'off');
+            // While it spins the attribute is the loading button's.
+            if (!element.classList.contains('dlux-btn--loading')) {
+                if (tone === 'off') element.setAttribute('aria-disabled', 'true');
+                else element.removeAttribute('aria-disabled');
+            }
+            if (element === imageOkEl) {
+                if (tone === 'off') element.tabIndex = 0;
+                else element.removeAttribute('tabindex');
+            }
+            withCheckTime(element, text || element.dataset.titleBase, iso, reason);
+        }
+
+        /** `→ v2.5.0` at the end of a row, or nothing without a `version`. */
+        function showTarget(element, version, title = '') {
+            if (!element) return;
+            const target = String(version || '').trim();
+            element.hidden = !target;
+            if (!target) return;
+            element.textContent = '→ ' + (target.startsWith('sha256:') ? shortDigest(target) : `v${target.replace(/^v/, '')}`);
+            if (title) element.title = title;
         }
 
         function fmtTime(iso) {
@@ -824,8 +868,8 @@
                 .split('{deployed}').join(String(params.deployed || ''));
         }
 
-        function renderPolicy(policy) {
-            if (!policyNote) return;
+        // What the policy refuses: everything, or only what concerns one row ('inline' or 'image').
+        function policyText(policy, row = '') {
             const data = root.dataset;
             const lines = [];
             if (policy.configured_valid === false) lines.push(data.labelPolicyInvalid);
@@ -833,20 +877,25 @@
             else if (policy.policy === 'none') lines.push(data.labelPolicyNone);
             else if (policy.policy && policy.policy !== 'all') {
                 lines.push(data.labelPolicyPartial);
-                if (!policy.allows_inline) {
+                if (!policy.allows_inline && row !== 'image') {
                     lines.push(policy.allows_image ? data.labelPolicyWithImage : data.labelPolicyNoInline);
                 }
-                if (!policy.allows_image) lines.push(data.labelPolicyNoImage);
-                if (!policy.allows_composer) lines.push(data.labelPolicyNoComposer);
+                if (!policy.allows_image && row !== 'inline') lines.push(data.labelPolicyNoImage);
+                if (!policy.allows_composer && !row) lines.push(data.labelPolicyNoComposer);
             }
             if (policy.mismatch) {
                 lines.push(String(data.labelPolicyMismatch || '')
                     .replace('{web}', policy.configured || '')
                     .replace('{resident}', policy.resident || ''));
             }
-            if (policy.resident_unenforced) lines.push(data.labelPolicyUnenforced);
-            lines.push(stackBlockText(state));
-            policyNote.textContent = lines.filter(Boolean).join(' ');
+            return lines.filter(Boolean).join(' ');
+        }
+
+        function renderPolicy(policy) {
+            if (!policyNote) return;
+            policyNote.textContent = [
+                policyText(policy), policy.resident_unenforced && root.dataset.labelPolicyUnenforced, stackBlockText(state),
+            ].filter(Boolean).join(' ');
             policyNote.hidden = !policyNote.textContent;
         }
 
@@ -910,6 +959,11 @@
             // No check since the channel changed: the stored offer answers the old
             // channel, so ask for a check instead of reviewing it.
             const reviewable = updateAvailable && !inlineRefused && checkedOnce;
+            // Nothing else on the page names a release that the policy keeps from the review window.
+            const wheelRefused = updateAvailable && inlineRefused && checkedOnce;
+            const wheelNews = wheelRefused
+                ? String(root.dataset.labelWheelAvailable || '').replace('{version}', `v${state.latest_version}`) : '';
+            showTarget(wheelTargetEl, wheelRefused ? state.latest_version : '', wheelNews);
             if (checkButton) {
                 checkButton.hidden = reviewable;
                 checkButton.classList.toggle('is-ok', fwOk);
@@ -924,7 +978,8 @@
                     checkGlyph.className = degraded ? 'bi bi-exclamation-triangle-fill'
                         : (fwOk ? 'bi bi-check-circle-fill' : 'bi bi-arrow-clockwise');
                 }
-                withCheckTime(checkButton, checkButton.dataset.titleBase, state.last_checked_at);
+                withCheckTime(checkButton, checkButton.dataset.titleBase, state.last_checked_at,
+                    inlineRefused ? [wheelNews, policyText(policy, 'inline')].filter(Boolean).join(' ') : '');
             }
             if (reviewButton) {
                 reviewButton.hidden = !reviewable;
@@ -955,40 +1010,27 @@
             const imageReasonLabel = imageReason === 'login-required' ? root.dataset.labelImageLoginRequired
                 : (imageReason === 'login-refused' ? root.dataset.labelImageLoginRefused
                     : (imageReason ? root.dataset.labelImageUnreadable : ''));
-            const imageTitle = (element) => (localBuild ? root.dataset.labelImageLocal : imageReasonLabel)
-                || element.dataset.titleBase;
-            if (imageCheckButton) {
-                imageCheckButton.classList.toggle('is-ok', imageChecked && !localBuild && !imageReason);
-                imageCheckButton.classList.toggle('dlux-upd-ic--warn', Boolean(imageReason));
-                const glyph = imageCheckButton.querySelector('[data-dlux-check-glyph]');
-                if (glyph) {
-                    glyph.className = localBuild ? 'bi bi-hdd'
-                        : (imageReason ? 'bi bi-exclamation-triangle-fill'
-                            : (imageChecked ? 'bi bi-check-circle-fill' : 'bi bi-arrow-clockwise'));
-                }
-                withCheckTime(imageCheckButton, imageTitle(imageCheckButton), img.checked_at);
-            }
-            if (imageOkEl) {
-                imageOkEl.classList.toggle('bi-check-circle-fill', !localBuild && !imageReason);
-                imageOkEl.classList.toggle('bi-exclamation-triangle-fill', Boolean(imageReason));
-                imageOkEl.classList.toggle('bi-hdd', localBuild);
-                imageOkEl.classList.toggle('dlux-upd-ic--ok', !localBuild && !imageReason);
-                imageOkEl.classList.toggle('dlux-upd-ic--warn', Boolean(imageReason));
-                withCheckTime(imageOkEl, imageTitle(imageOkEl), img.checked_at);
-            }
+            // An update that cannot be started from here is grey and says why, never "up to date".
+            const imageOffered = imageAvailable && !imageRefused && !state.image_update_blocked_code;
+            const imageOff = imageAvailable && !imageOffered;
+            const imageStatus = {
+                off: { icon: 'bi-arrow-down-circle-fill', text: root.dataset.labelImageAvailable,
+                    reason: [imageRefused && policyText(policy, 'image'), stackBlockText(state)].filter(Boolean).join(' ')
+                        || root.dataset.labelPolicyNoImage },
+                local: { icon: 'bi-hdd', text: root.dataset.labelImageLocal },
+                warn: { icon: 'bi-exclamation-triangle-fill', text: imageReasonLabel },
+                ok: { icon: 'bi-check-circle-fill' },
+                unknown: { icon: 'bi-arrow-clockwise' },
+            };
+            const imageTone = imageOff ? 'off' : (localBuild ? 'local' : (imageReason ? 'warn' : (imageChecked ? 'ok' : 'unknown')));
+            const imageLook = { tone: imageTone, ...imageStatus[imageTone] };
+            showImageStatus(imageCheckButton, imageLook, img.checked_at);
+            showImageStatus(imageOkEl, imageTone === 'unknown'
+                ? { tone: imageTone, icon: 'bi-box-seam', text: root.dataset.labelImageUnchecked } : imageLook, img.checked_at);
             withCheckTime(imageButton, imageButton?.dataset.titleBase, img.checked_at);
             // When an update is available, show what it would update to: the target
             // version composer published, or the short remote digest as a fallback.
-            if (imageTargetEl) {
-                const tv = String(state.image_update_target || '').trim();
-                if (imageAvailable && tv) {
-                    imageTargetEl.textContent = '→ ' + (tv.indexOf('sha256:') === 0 ? shortDigest(tv) : (tv.charAt(0) === 'v' ? tv : 'v' + tv));
-                    imageTargetEl.hidden = false;
-                } else {
-                    imageTargetEl.hidden = true;
-                }
-            }
-            const imageOffered = imageAvailable && !imageRefused && !state.image_update_blocked_code;
+            showTarget(imageTargetEl, imageAvailable ? state.image_update_target : '');
             if (imageOkEl) imageOkEl.hidden = imageOffered || imgActive;
             if (imageCheckButton) imageCheckButton.hidden = imageOffered || imgActive;
             if (imageButton) imageButton.hidden = !imageOffered;
@@ -998,7 +1040,9 @@
             if (modalRecheckButton) modalRecheckButton.disabled = running || checkBusy;
             if (reviewButton) reviewButton.disabled = running;
             if (imageButton) imageButton.disabled = running;
-            if (imageCheckButton) imageCheckButton.disabled = running || checkBusy;
+            if (imageCheckButton) {
+                imageCheckButton.disabled = imageOff ? imageCheckButton.classList.contains('dlux-btn--loading') : running || checkBusy;
+            }
             if (rollbackButton) rollbackButton.disabled = running;
             // While an image update is in flight, surface its phase on the root
             // status line (the inline run panel doesn't apply to image updates).
@@ -1243,7 +1287,9 @@
         }
 
         checkButton?.addEventListener('click', () => runCheck(checkButton));
-        imageCheckButton?.addEventListener('click', () => runCheck(imageCheckButton));
+        imageCheckButton?.addEventListener('click', () => {
+            if (imageCheckButton.getAttribute('aria-disabled') !== 'true') runCheck(imageCheckButton);
+        });
 
         // The notes may be in another language than the page, so each text
         // keeps its own direction: otherwise its full stop lands at its start.

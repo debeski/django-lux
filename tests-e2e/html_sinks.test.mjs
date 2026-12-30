@@ -54,7 +54,7 @@ describe('setup builder', { concurrency: 1 }, () => {
     const { ctx, page, errors } = await loggedInPage(browser);
     try {
       await openWizard(page);
-      await stepContaining(page, '[data-builder-selected-tree]');
+      await stepContaining(page, '[data-sidebar-builder] [data-tree-list]');
       const texts = await page.evaluate((payload) => {
         const hidden = document.querySelector('.dlux-system-setup-form [name="sidebar_config"]');
         hidden.value = JSON.stringify({
@@ -65,8 +65,8 @@ describe('setup builder', { concurrency: 1 }, () => {
           }],
         });
         hidden.dispatchEvent(new Event('change', { bubbles: true }));
-        const tree = document.querySelector('[data-builder-selected-tree]');
-        return [...tree.querySelectorAll('.dlux-builder-item-main span, .badge')].map((el) => el.textContent.trim());
+        const tree = document.querySelector('[data-sidebar-builder] [data-tree-list]');
+        return [...tree.querySelectorAll('.dlux-tree__label, .dlux-tree__note')].map((el) => el.textContent.trim());
       }, PAYLOAD);
       assert.ok(texts.filter((text) => text === PAYLOAD).length >= 3, texts.join('\n'));
       assert.deepEqual(await injected(page), { elements: 0, fired: false });

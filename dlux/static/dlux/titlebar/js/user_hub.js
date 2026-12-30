@@ -7,11 +7,20 @@ document.addEventListener('DOMContentLoaded', function() {
         // The titlebar action rail hangs off the same corner and listens for this,
         // so the two never stand open over each other.
         function setOpen(open) {
+            if (open === card.classList.contains('show')) return;
             card.classList.toggle('show', open);
             trigger.classList.toggle('active', open);
             trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
             document.dispatchEvent(new CustomEvent('dlux:user-hub-toggled', { detail: { open: open } }));
+            overlay?.changed();
         }
+
+        const overlay = window.DluxPhoneOverlays?.register({
+            element: card,
+            trigger: trigger,
+            isOpen: () => card.classList.contains('show'),
+            close: () => setOpen(false),
+        });
 
         trigger.addEventListener('click', function(e) {
             e.stopPropagation();
@@ -50,11 +59,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        // Its links may switch the page in place (base/js/inplace.js), and it stays open
-        // for the next one. On a phone it lies over the page that was asked for.
-        document.addEventListener('dlux:page-content-loaded', function() {
-            if (window.matchMedia('(max-width: 575.98px)').matches) setOpen(false);
-        });
+        // Its links may switch the page in place (base/js/inplace.js), and it stays open for
+        // the next one. On a phone it would lie over that page (base/js/phone_overlays.js).
 
         // Close on Escape key
         document.addEventListener('keydown', function(e) {

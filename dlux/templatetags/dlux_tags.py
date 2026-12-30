@@ -10,7 +10,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.html import avoid_wrapping, format_html, json_script, strip_tags
 from django.utils.safestring import mark_safe
 from django.conf import settings
-from ..links import page_address
+from ..links import page_address, profile_address as address_of_profile
 from ..static_storage import static_revision, with_revision
 from ..translations import current_strings, get_strings
 from ..navbar import build_navbar_hierarchy_crumbs, build_navbar_route_label_map
@@ -171,6 +171,20 @@ def dlux_inplace_mark(context):
     return mark_safe(PLACE) if context.get('DLUX_INPLACE') else ''
 
 
+@register.simple_tag(takes_context=True)
+def dlux_account_tabs(context):
+    """The tabs above the pages of a person's Options (``dlux.account_tabs``)."""
+    from ..account_tabs import account_tabs
+
+    return account_tabs(context.get('request'), context.get('DLUX_STRINGS'))
+
+
+@register.simple_tag
+def profile_address(section=''):
+    """The address of the profile, or of one of its sections."""
+    return address_of_profile(section)
+
+
 @register.simple_tag
 def dlux_phone_page_scroll():
     """Whether the page itself scrolls on a phone, or ``#mainContent`` as on a wide screen."""
@@ -212,12 +226,12 @@ def dlux_public_shell(context):
     visitor's preferences, so every visitor gets the same page.
     """
     from ..fonts import resolve_font_slug
-    from ..system.normalizers import normalize_allowed_fonts, normalize_homepage_config
+    from ..system.normalizers import normalize_allowed_fonts
     from ..themes import get_theme_options
-    from ..utils import get_system_config
+    from ..utils import get_system_config, homepage_settings
 
     config = context.get('APP_CONFIG') or get_system_config()
-    public = normalize_homepage_config(config.get('homepage_config') or config)['public']
+    public = homepage_settings(config)['public']
     theme_slug = public['theme'] or config.get('default_theme') or ''
     themes = get_theme_options(allowed_themes=[theme_slug]) if theme_slug else []
     language = context.get('CURRENT_LANG') or config.get('default_language') or 'en'
@@ -317,6 +331,33 @@ def include_once(context, template_name):
 
 
 @register.simple_tag(takes_context=True)
+def dlux_option_unit(context, unit, **extra):
+    """Draw one unit of the Options page (``dlux.option_units``); its context is built here."""
+    drawn = unit.draws_with(context['request'], context.get('DLUX_STRINGS') or get_strings())
+    with context.push(**drawn, **extra):
+        return get_template(unit.template).template.render(context)
+
+
+@register.simple_tag(takes_context=True)
+def dlux_drawn_units(context, entries, **extra):
+    """Those of ``entries`` whose ``unit`` could be drawn, each with its markup as ``drawn``. A project's card can fail."""
+    drawn = ({**entry, 'drawn': dlux_option_unit(context, entry['unit'], **extra)} for entry in entries or ())
+    return [entry for entry in drawn if entry['drawn'].strip()]
+
+
+@register.simple_tag(takes_context=True)
+def dlux_option_pin(context, ids, title):
+    """The icon that pins units to the person's Overview: ``ids`` separated by spaces (``dlux.option_pins``)."""
+    from ..option_pins import pin_state
+
+    request, ids = context.get('request'), str(ids).split()
+    if not ids or not getattr(getattr(request, 'user', None), 'is_authenticated', False):
+        return ''
+    with context.push(pin_ids=' '.join(ids), pin_title=title, pin_state=pin_state(request, ids)):
+        return get_template('dlux/system/option_pin.html').template.render(context)
+
+
+@register.simple_tag(takes_context=True)
 def dlux_ribbon(context, ribbon=None):
     """Render a list page's ribbon — its title, filters and actions.
 
@@ -328,10 +369,17 @@ def dlux_ribbon(context, ribbon=None):
     ribbon = ribbon if ribbon is not None else context.get('ribbon')
     if ribbon is None:
         return ""
+    from ..ribbon.build import with_page_sizes, with_search_line, with_table_sorting
+
+    request = context.get('request')
+    tab = next((tab['label'] for tab in context.get('DLUX_ACCOUNT_TABS') or () if tab['current']), None)
+    tools = getattr(request, 'dlux_ribbon_tools', None)
     return mark_safe(render_to_string(
         'dlux/ribbon/ribbon.html',
-        {'ribbon': ribbon, 'request': context.get('request'), 'words': current_strings(),
-         'in_the_bar': bool(ribbon.title) and str(ribbon.title).strip() == strip_tags(str(context.get('dlux_page_title') or '')).strip()},
+        {'ribbon': with_search_line(with_table_sorting(with_page_sizes(ribbon, request), request), request), 'request': request,
+         'words': current_strings(), 'title_in_tab': tab is not None and tab == ribbon.title,
+         'in_the_bar': bool(ribbon.title) and str(ribbon.title).strip() == strip_tags(str(context.get('dlux_page_title') or '')).strip(),
+         **(tools.places() if tools else {})},
     ))
 
 
@@ -391,6 +439,14 @@ def dlux_ribbon_field(form, name):
     return form[name]
 
 
+@register.simple_tag
+def dlux_filter_field(field, show_errors=False):
+    """How the filter `field` is drawn with its name inside: see `dlux/utils/filter_fields.py`."""
+    from ..utils.filter_fields import filter_field
+
+    return filter_field(field, bool(show_errors))
+
+
 @register.inclusion_tag('dlux/navbar/main.html', takes_context=True)
 def dlux_navbar(context):
     request = context.get('request')
@@ -405,7 +461,7 @@ def dlux_navbar(context):
         context.get('CURRENT_LANG', 'en'),
         context.get('DLUX_STRINGS') or {},
         runtime_crumbs=context.get('dlux_navbar_crumbs'),
-        home_url=(app_config.get('homepage_config') or {}).get('default_url') or app_config.get('home_url') or '',
+        home_url=(app_config.get('homepage_config') or {}).get('default_url') or '',
     )
     page_crumb = hierarchy_crumbs[-1] if hierarchy_crumbs else {}
     return {
@@ -421,10 +477,34 @@ def dlux_navbar(context):
 
 
 @register.simple_tag(takes_context=True)
+def dlux_bottom_bar(context):
+    """
+    The bar at the bottom of a phone's screen for who is signed in, or None (docs/bottom-bar.md).
+    Usage, before the titlebar and the sidebar: {% dlux_bottom_bar as bar %}
+    """
+    from ..bottom_bar import bottom_bar_for
+
+    return bottom_bar_for(context)
+
+
+@register.simple_tag(takes_context=True)
+def dlux_menu_badge(context, entry, menu):
+    """
+    The number or dot a project registered for a menu entry or page name (dlux/menu_badges.py), or nothing.
+    Usage: {% dlux_menu_badge entry 'sidebar' as badge %}
+    """
+    from ..menu_badges import menu_badge_for
+
+    return menu_badge_for(
+        entry, context.get('request'), context.get('DLUX_STRINGS') or {}, menu,
+        count_unread=bool(context.get('sidebar_notification_badges_enabled')))
+
+
+@register.simple_tag(takes_context=True)
 def dlux_querystring(context, key, value):
     """
     Return the current request querystring with one dynamic key updated.
-    Usage: {% dlux_querystring table.prefixed_order_by_field column.order_by_alias.next %}
+    Usage: {% dlux_querystring table.prefixed_page_field 3 %}
     """
     request = context.get('request')
     if request is not None:
@@ -444,6 +524,158 @@ def dlux_querystring(context, key, value):
 
     encoded = querydict.urlencode()
     return f'?{encoded}' if encoded else ''
+
+
+@register.simple_tag(takes_context=True)
+def dlux_table_downloads(context, table):
+    """The Download button of a list, with what the reader may take from it; nothing on most lists."""
+    from ..utils.page_tables import table_key, table_name
+    from ..utils.table_downloads import offered_mark, page_offers
+
+    request = context.get('request') or getattr(table, 'request', None)
+    if getattr(request, 'dlux_download', None):
+        return offered_mark(request, table)
+    offers = page_offers(request, table) if request is not None else []
+    if not offers:
+        return ''
+    return get_template('dlux/tables/_downloads.html').render({
+        'offers': offers, 'key': table_key(request, table), 'name': table_name(request, table),
+        'DLUX_STRINGS': context.get('DLUX_STRINGS') or get_strings(),
+    }, request)
+
+
+@register.simple_tag(takes_context=True)
+def dlux_table_tools(context, table, bar=False):
+    """What a table brings for the ribbon above it: Download, and Arrange columns. ``bar`` puts them into a row of their own."""
+    from ..utils.page_tables import table_key
+
+    request = context.get('request') or getattr(table, 'request', None)
+    tools = {}
+    downloads = dlux_table_downloads(context, table)
+    if downloads:
+        tools[f'download {table_key(request, table)}'] = downloads
+    if getattr(table, 'dlux_user_columns_url', ''):
+        with context.push(table=table):
+            tools[f'columns {table.dlux_user_columns_key}'] = get_template('dlux/tables/_columns_launch.html').template.render(context)
+    if not tools:
+        return ''
+    html = mark_safe(''.join(tools.values()))
+    if bar:
+        html = format_html('<div class="dlux-table-tools" data-dlux-table-tools>{}</div>', html)
+    noted = getattr(request, 'dlux_ribbon_tools', None)
+    return noted.marked(tools, html) if noted and noted.has_ribbon else html
+
+
+@register.simple_tag(takes_context=True)
+def dlux_sort_header(context, table, column):
+    """
+    What the header of a sortable column shows and says, and its link: page 1 in the order that a press leads to.
+    Usage: {% dlux_sort_header table column as sort %}
+    """
+    from ..utils.table_order import header_sorting
+
+    request = context.get('request')
+    query = request.GET.copy() if request is not None else QueryDict('', mutable=True)
+    asked = any(query.getlist(table.prefixed_order_by_field))
+    alias, first, goes = header_sorting(table, column, asked)
+    text, fallback = (
+        ('table_order_default', 'Back to the default sorting') if not goes
+        else ('table_order_down', 'Sort descending') if goes.startswith('-')
+        else ('table_order_up', 'Sort ascending'))
+    query.pop(table.prefixed_page_field, None)
+    query.pop(table.prefixed_order_by_field, None)
+    if goes:
+        query[table.prefixed_order_by_field] = goes
+    return {
+        # An empty address would be the one that is open, with its sorting.
+        'url': f'?{query.urlencode()}',
+        'direction': ('desc' if alias.startswith('-') else 'asc') if alias else '',
+        'first': first,
+        'hint': (context.get('DLUX_STRINGS') or {}).get(text) or fallback,
+    }
+
+
+class _SearchGroup:
+    """What a search has to say of one row; '' and nothing drawn for a record with every word."""
+
+    def __init__(self, opens, missing, strings, column=''):
+        self.missing, self.column = missing, column
+        self.heading = (strings.get('search_missing_one') or 'Missing one word') if opens else ''
+        before, _word, after = (strings.get('search_without') or 'without: {word}').partition('{word}')
+        self.note = format_html('<span class="dlux-search-without">{}<bdi>{}</bdi>{}</span>', before, missing, after) if missing else ''
+
+    def __html__(self):
+        heading = format_html('<div class="dlux-search-group" role="heading" aria-level="2">{}</div>', self.heading) if self.heading else ''
+        return format_html('{}{}', heading, self.note)
+
+    __str__ = __html__
+
+
+@register.simple_tag(takes_context=True)
+def dlux_search_marks(context, table):
+    """What a search looked for in the rows of `table`, for tables/js/search_marks.js, or ''."""
+    from ..utils.word_search import mark_patterns
+
+    note = _search_of(context, table)
+    patterns = mark_patterns(note) if note else None
+    return json.dumps(patterns, ensure_ascii=False) if patterns else ''
+
+
+def _search_of(context, table):
+    """How the rows of `table` were searched, or None."""
+    from ..utils.page_tables import carries_conditions, went_through
+
+    request = context.get('request') or getattr(table, 'request', None)
+    if getattr(table._meta, 'model', None) is None:
+        return None
+    for filterset in getattr(request, 'dlux_filtersets', ()):
+        note = getattr(filterset, 'dlux_search', None)
+        if (note and note.text and went_through(request, table, filterset)
+                and carries_conditions(table, filterset) is not False):
+            return note
+    return None
+
+
+@register.simple_tag(takes_context=True)
+def dlux_search_words_url(context, table):
+    """The address that searches for each word by itself, where `table` was searched for the exact text of several; else ''."""
+    from ..utils.word_search import PARAMETER, WORDS, searched_exactly
+
+    note, request = _search_of(context, table), context.get('request')
+    if not note or request is None or not searched_exactly(note):
+        return ''
+    query = request.GET.copy()
+    query.pop(table.prefixed_page_field, None)
+    query[PARAMETER] = WORDS
+    return f'?{query.urlencode()}'
+
+
+@register.simple_tag(takes_context=True)
+def dlux_search_group(context, table, row):
+    """
+    After the records with every word of a search come those that miss one: the heading before the first of them
+    on the page, and which word a row misses. Draws both, or gives `heading`, `missing` and `note`.
+    `column` names the column with room for the note.
+    Usage: {% dlux_search_group table row %} or {% dlux_search_group table row as near %}
+    """
+    from ..utils.word_search import near_row
+
+    opens, missing = near_row(table, row)
+    return _SearchGroup(opens, missing, context.get('DLUX_STRINGS') or {}, _note_column(table) if missing else '')
+
+
+def _note_column(table):
+    """The first column with a heading in words. One without holds a box, a picture or a button."""
+    from django_tables2 import CheckBoxColumn
+
+    from ..utils.table_downloads import column_heading
+
+    if not hasattr(table, '_dlux_note_column'):
+        shown = list(table.columns.itervisible())
+        wide = [column for column in shown if column.name != 'dlux_row_actions' and not isinstance(column.column, CheckBoxColumn)
+                and any(map(str.isalpha, column_heading(column, {})))]
+        table._dlux_note_column = (wide or shown)[0].name
+    return table._dlux_note_column
 
 
 @register.simple_tag(takes_context=True)
@@ -561,3 +793,4 @@ _wrapper_tag('dlux_table_shell', 'dlux/tables/shell.html')
 _wrapper_tag('dlux_card', 'dlux/base/card.html')
 _wrapper_tag('dlux_alert', 'dlux/notifications/alert.html')
 _wrapper_tag('dlux_option_card', 'dlux/system/option_card.html')
+_wrapper_tag('dlux_option_row', 'dlux/system/option_row.html')

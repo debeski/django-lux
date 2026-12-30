@@ -34,9 +34,11 @@ _PYTHON_REF = re.compile(r"""(?:\b(?:s|strings|dlux_strings|ui_strings)|_strings
 _ARABIC = re.compile('[\u0621-\u064a]')
 # Letters the code works with, the language's own name, and the month and day names of the date picker.
 _ARABIC_ON_PURPOSE = {
-    'lookup.py', 'utils/arabic.py', 'utils/common.py', 'system/constants.py', 'static/dlux/base/js/base_runtime.js',
+    'translations/labels.py', 'second_labels.py', 'lookup.py', 'utils/arabic.py', 'utils/common.py', 'system/constants.py', 'static/dlux/base/js/base_runtime.js',
     # Looks for a Save button that a project's own markup brings.
     'utils/crud.py',
+    # Knows a number by the word for it in the label of its field.
+    'utils/order_words.py',
 }
 _TUTORIAL_REF = re.compile(r"['\"](tut_[a-z0-9_]+)['\"]")
 

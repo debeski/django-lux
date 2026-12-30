@@ -17,7 +17,7 @@ from django.utils.translation import override
 import dlux
 from dlux.forms import SystemSettingsForm
 from dlux.forms.auth import ResetPasswordForm
-from dlux.forms.builders import build_settings_toggle_field
+from dlux.forms.builders import SaveRefusal, build_settings_toggle_field
 from dlux.models import Scope, SystemSettings
 from dlux.system.constants import SETUP_STEP_COUNT
 from dlux.utils import setup_filter_helper
@@ -62,8 +62,45 @@ class LayoutPieceTests(SimpleTestCase):
         with override('en'):
             html = render_crispy_form(SwitchForm({}))
         self.assertEqual(html.count(MIXED), 3)
-        self.assertIn("<div class='invalid-feedback d-block'>This field is required.</div>", html)
-        self.assertNotIn('field errors', render_crispy_form(SwitchForm()))
+        self.assertIn("<div class='invalid-feedback text-danger d-block'>This field is required.</div>", html)
+        self.assertIn("aria-invalid='true' aria-describedby='id_ready_errors'", html)
+        self.assertIn("<div id='id_ready_errors'>", html)
+        untouched = render_crispy_form(SwitchForm())
+        for left in ('field errors', 'field-errors', 'aria-invalid', 'id_ready_errors'):
+            self.assertNotIn(left, untouched)
+
+    def test_a_locked_switch_is_not_dimmed_while_it_carries_a_refusal(self):
+        class LockedForm(SwitchForm):
+            ready = forms.BooleanField(disabled=True)
+            ready.dlux_lock_reason = 'Mail first'
+
+        self.assertIn('--locked dlux-dependent-settings is-disabled', render_crispy_form(LockedForm()))
+        refused = render_crispy_form(LockedForm({}))
+        self.assertNotIn('is-disabled', refused)
+        for kept in ('--locked', "aria-disabled='true'", ' disabled', "data-dlux-tooltip='Mail first'"):
+            self.assertIn(kept, refused)
+
+    def test_the_reason_beside_save_names_settings_once_and_leaves_the_rest_to_the_page(self):
+        class ManyForm(forms.Form):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                for number in range(6):
+                    self.fields[f'f{number}'] = forms.CharField(label=f'<b>{MIXED}{number}</b>', required=False)
+                self.helper = FormHelper()
+                self.helper.layout = Layout(SaveRefusal({'settings_not_saved_more': 'and {count}'}))
+
+            def clean(self):
+                for number in range(6):
+                    self.add_error(f'f{number}', 'same' if number < 2 else f'<i>{number}</i>')
+
+        self.assertNotIn('save-refusal', render_crispy_form(ManyForm()))
+        html = render_crispy_form(ManyForm({}))
+        self.assertEqual(html.count("role='alert'"), 1)
+        self.assertIn(f"{escape(f'<b>{MIXED}0</b>')} · {escape(f'<b>{MIXED}1</b>')}: same", html)
+        self.assertIn(escape('<i>3</i>'), html)
+        self.assertNotIn(escape('<i>4</i>'), html)
+        self.assertIn('<div>and 2</div>', html)
+        self.assertNotIn('<i>', html)
 
     def test_only_templates_written_in_the_code_are_compiled(self):
         """Crispy compiles what these take, so they may hold nothing but a literal."""

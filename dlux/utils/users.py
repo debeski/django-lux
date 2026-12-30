@@ -317,7 +317,7 @@ def restrict_user_rows(actor, model, queryset):
     """
     from django.contrib.auth import get_user_model
 
-    meta = model._meta
+    meta = model._meta.concrete_model._meta  # A proxy holds the same people.
     user_meta = get_user_model()._meta
     is_user = meta.app_label == user_meta.app_label and meta.model_name == user_meta.model_name
     is_profile = meta.app_label == 'dlux' and meta.model_name == 'profile'

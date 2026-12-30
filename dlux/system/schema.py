@@ -17,6 +17,7 @@ from .constants import (
 from .defaults import (
     default_auth_config,
     default_backup_config,
+    default_bottom_bar_config,
     default_client_ip_config,
     default_email_config,
     default_extra_config,
@@ -40,6 +41,7 @@ from .defaults import (
 from .normalizers import (
     normalize_auth_config,
     normalize_backup_config,
+    normalize_bottom_bar_config,
     normalize_client_ip_config,
     normalize_email_config,
     normalize_extra_config,
@@ -269,6 +271,7 @@ SYSTEM_SETTING_GROUPS = (
             _field('layout', 'ribbon_title', field_type='bool', default=True, widget='switch', legacy_flat=True),
             _field('layout', 'ribbon_advanced_trigger', default=DEFAULT_RIBBON_ADVANCED_TRIGGER, widget='choice', legacy_flat=True),
             _field('layout', 'ribbon_nesting', default=DEFAULT_RIBBON_NESTING, widget='choice', legacy_flat=True),
+            _field('layout', 'ribbon_sticky', field_type='bool', default=True, widget='switch', legacy_flat=True),
             _field('layout', 'footer_enabled', field_type='bool', default=True, widget='switch', legacy_flat=True),
             _field('layout', 'footer_text', default='', widget='text', legacy_flat=True),
             _field('layout', 'footer_link_text', default='', widget='text', legacy_flat=True),
@@ -354,6 +357,14 @@ SYSTEM_SETTING_GROUPS = (
         default_factory=default_sidebar_config,
         normalizer=normalize_sidebar_behavior,
         label_key='settings_sidebar',
+    ),
+    SettingGroup(
+        key='bottom_bar',
+        storage_field='bottom_bar_config',
+        aliases=('bottom_bar',),
+        default_factory=default_bottom_bar_config,
+        normalizer=normalize_bottom_bar_config,
+        label_key='form_sys_bottom_bar_config',
     ),
     SettingGroup(
         key='navbar',

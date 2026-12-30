@@ -9,7 +9,7 @@ from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 from ..translations import get_current_language_code
 from ..utils import normalize_titlebar_actions_order
-from ..utils.markup import ERRORS_SLOT, FinishedHTML
+from ..utils.markup import ERRORS_SLOT, INVALID_SLOT, FinishedHTML
 from ..widgets import DluxFileInput
 
 
@@ -143,8 +143,51 @@ EMAIL_DEPENDENT_SETTING_FIELDS = (
     'notification_email_enabled',
     'notification_email_default',
 )
-# Switched on without working mail, these stop the first setup from ending.
-NEEDS_MAIL_IN_SETUP = ('public_registration_enabled', 'email_2fa')
+
+
+_DIMMED = ' dlux-dependent-settings is-disabled'
+
+
+class _SettingsToggle(FinishedHTML):
+    """A locked switch is dimmed, except when it carries the reason of a refused save: that has to be readable."""
+
+    def render(self, form, context, *args, **kwargs):
+        html = super().render(form, context, *args, **kwargs)
+        return mark_safe(html.replace(_DIMMED, '', 1)) if form.errors.get(self.errors_of) else html
+
+
+class SaveRefusal(FinishedHTML):
+    """Why a save was refused, beside the Save button: the settings themselves may be scrolled out of sight."""
+
+    MOST = 3
+
+    def __init__(self, strings):
+        super().__init__('')
+        self.strings = strings
+
+    def render(self, form, context, *args, **kwargs):
+        labels = {}
+        for name, errors in form.errors.items():
+            field = form.fields.get(name)
+            for error in errors:
+                labels.setdefault(str(error), []).append(str(field.label or '') if field else '')
+        if not labels:
+            return ''
+        reasons = [
+            f"{' · '.join(filter(None, names))}: {error}" if any(names) else error
+            for error, names in list(labels.items())[:self.MOST]
+        ]
+        if len(labels) > self.MOST:
+            reasons.append(self.strings.get(
+                'settings_not_saved_more', 'More reasons: {count}, each shown at its setting.',
+            ).replace('{count}', str(len(labels) - self.MOST)))
+        title = self.strings.get('settings_not_saved', 'Not saved')
+        return mark_safe(
+            f"<div class='small text-danger w-100' role='alert' data-dlux-save-refusal>"
+            f"<div class='fw-bold'>{conditional_escape(title)}</div>"
+            + ''.join(f"<div>{conditional_escape(reason)}</div>" for reason in reasons)
+            + "</div>"
+        )
 
 
 def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *, fill_height=True):
@@ -166,7 +209,7 @@ def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *,
         f" data-dlux-tooltip='{conditional_escape(lock_reason)}' aria-disabled='true'"
         if lock_reason else ""
     )
-    lock_class = ' dlux-settings-toggle-field--locked dlux-dependent-settings is-disabled' if lock_reason else ''
+    lock_class = f' dlux-settings-toggle-field--locked{_DIMMED}' if lock_reason else ''
     height_class = ' h-100' if fill_height else ''
     wrapper_html = mark_safe(
         f"<div class='dlux-settings-toggle-field{lock_class} d-flex justify-content-between align-items-start gap-3 p-3 border rounded bg-light mb-2{height_class}' "
@@ -178,11 +221,11 @@ def build_settings_toggle_field(form, field_name, css_class=None, attrs=None, *,
         f"</div>"
         f"<div class='dlux-settings-toggle-field__control form-switch'>"
         f"<input class='form-check-input dlux-settings-toggle-field__input' type='checkbox' id='{conditional_escape(bound_field.auto_id)}' "
-        f"name='{conditional_escape(bound_field.html_name)}' aria-label='{label}'{checked_attr}{disabled_attr}{preview_attr}>"
+        f"name='{conditional_escape(bound_field.html_name)}' aria-label='{label}'{checked_attr}{disabled_attr}{preview_attr}{INVALID_SLOT}>"
         f"</div>"
         f"</div>"
     )
-    toggle = FinishedHTML(wrapper_html, errors_of=field_name)
+    toggle = _SettingsToggle(wrapper_html, errors_of=field_name)
     if css_class:
         return Div(toggle, css_class=css_class, **(attrs or {}))
     return toggle
@@ -393,11 +436,12 @@ _TITLEBAR_ACTION_META = {
     'notifications': ('bi-bell-fill', 'notifications', 'Notifications'),
     'weather': ('bi-cloud-sun', 'weather_title', 'Weather'),
     'home': ('bi-house-fill', 'btn_home', 'Home'),
-    'profile': ('bi-person-bounding-box', 'profile', 'Profile'),
+    'profile': ('bi-person-bounding-box', 'options_tab_account', 'Account'),
     'help': ('bi-question-circle-fill', 'help', 'Help'),
     'users': ('bi-people-fill', 'manage_users', 'Users'),
     'activity': ('bi-clock-history', 'activity_log', 'Activity'),
     'reports': ('bi-bar-chart-fill', 'reports_title', 'Reports'),
+    'sections': ('bi-diagram-3', 'manage_sections', 'Section Management'),
     'settings': ('bi-gear-fill', 'options_title', 'Settings'),
     'auth': ('bi-box-arrow-right', 'logout', 'Login / Logout'),
 }
@@ -424,16 +468,16 @@ def build_titlebar_actions_order_builder(order, strings, *, visible=True):
         items_html.append(
             "<div class='dlux-titlebar-action-order-item' "
             f"data-titlebar-action-order-item data-action-key='{key}'>"
-            "<span class='dlux-titlebar-action-order-handle' data-titlebar-action-order-handle "
-            f"draggable='true' role='button' tabindex='-1' aria-label='{drag_label}'>"
-            "<i class='bi bi-grip-vertical' aria-hidden='true'></i></span>"
+            "<button type='button' class='dlux-titlebar-action-order-handle' data-titlebar-action-order-handle "
+            f"aria-label='{drag_label}: {label}'>"
+            "<i class='bi bi-grip-vertical' aria-hidden='true'></i></button>"
             f"<span class='dlux-titlebar-action-order-icon'><i class='bi {conditional_escape(icon)}' aria-hidden='true'></i></span>"
             f"<span class='dlux-titlebar-action-order-label'>{label}</span>"
             "<span class='dlux-titlebar-action-order-controls'>"
-            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='-1' aria-label='{up_label}'>"
+            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='-1' data-dlux-sortable-move='previous' aria-label='{up_label}'>"
             "<i class='bi bi-arrow-up-short' aria-hidden='true'></i>"
             "</button>"
-            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='1' aria-label='{down_label}'>"
+            f"<button type='button' class='btn btn-sm btn-outline-secondary' data-titlebar-action-move='1' data-dlux-sortable-move='next' aria-label='{down_label}'>"
             "<i class='bi bi-arrow-down-short' aria-hidden='true'></i>"
             "</button>"
             "</span>"

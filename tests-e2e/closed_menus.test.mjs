@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
 import { unseenFocus } from './unseen_focus.mjs';
 
-const PAGES = ['/sys/users/', '/sys/options/', '/sys/reports/', '/accounts/profile/'];
+const PAGES = ['/sys/users/', '/sys/options/', '/sys/reports/', '/accounts/overview/', '/accounts/profile/', '/accounts/profile/?section=security'];
 const SIZES = [{ width: 1280, height: 900 }, { width: 390, height: 844 }];
 const RAIL = '[data-dlux-titlebar-rail]';
 

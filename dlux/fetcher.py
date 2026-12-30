@@ -3,17 +3,21 @@
 from django.http import HttpResponse, HttpResponseRedirect
 from django.db.models.query import QuerySet
 from django.db.models import FileField
-from django.utils.http import url_has_allowed_host_and_scheme
-from io import BytesIO
-import openpyxl
-import zipfile
-from .utils.authorization import hidden_fields as fields_hidden_from, in_visible_order, visible_value
+from django.db.models.fields.files import FieldFile
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
+from .utils.authorization import hidden_fields as fields_hidden_from, hides_path, in_visible_order, visible_value
 from .files.serving import serve_file
 from .notifications import notify
 from .system.media_folders import is_original_picture
 from .translations import get_strings
 from .utils import log_user_action
+from .utils.record_values import as_cell, read_linked, value_at
 from .utils.spreadsheets import append_text_safe_row
+from .utils.list_workbook import rows_sheet, write_list
+from .utils.file_names import FileNames, record_guess as _get_record_metadata, shown_name
+from .utils.second_label_lists import ListTexts
+from .utils.table_rows import shown_rows
+from .utils.zip_stream import ZipResponse, left_out_note
 
 def _safe_referer(request, fallback='/'):
     referer = request.META.get('HTTP_REFERER')
@@ -31,26 +35,39 @@ def _safe_referer(request, fallback='/'):
             return referer
     return fallback
 
+
+def _rows_of(data, scope):
+    from django_tables2 import Table
+
+    return shown_rows(data, scope) if isinstance(data, Table) else data
+
+
 # Universal Downloader
 #####################################################################
-def fetch_file(request, data, file_type=None):
+def fetch_file(request, data, file_type=None, scope='page'):
     """
     Universal downloader for single objects, lists, or querysets.
     
     Args:
     - request: Django request object.
-    - data: A single Model instance, a List of instances, or a QuerySet.
+    - data: A single Model instance, a List of instances, a QuerySet, or the table of a list,
+            built for this request: its page as it is on screen.
     - file_type: Optional specific field name to download (e.g., 'pdf_file'). 
                  If None or 'all', downloads all found non-empty FileFields, but for
                  a picture's original (`dlux.models.original_picture_upload_to`),
                  which has to be asked for by name.
+    - scope: For a table: 'page', or 'all' for every record that the filters left.
     
     Returns:
-    - FileResponse (single file) or Zip Response (multiple files).
+    - FileResponse (single file) or Zip Response (multiple files), sent while it is made. A file that
+      is missing on the disk is left out, and named in a text in the ZIP.
+
+    The names follow the rule an administrator chose for the model (`dlux.utils.file_names`).
     """
     
     # 1. Normalize input to a list of instances
     records = []
+    data = _rows_of(data, scope)
     if isinstance(data, QuerySet):
         records = list(in_visible_order(request.user, data))
     elif isinstance(data, list):
@@ -72,37 +89,22 @@ def fetch_file(request, data, file_type=None):
 
     # 2. Collect Files
     files_to_download = []
-    
+    names, logged_names = FileNames(request.user), FileNames()
+
     for record in records:
-        # Smart Introspection for Metadata
-        meta_info = _get_record_metadata(record, request.user)
-        number = meta_info['identifier']
-        date_str = meta_info['date_str']
-        model_name = meta_info['model_name']
-            
-        # Introspect for FileFields
-        model_file_fields = [
-            f.name for f in record._meta.get_fields() 
-            if isinstance(f, FileField) and f.name not in fields_hidden_from(request.user, type(record))
-        ]
-        
-        for field_name in model_file_fields:
-            # Filter by requested file_type
-            if file_type and file_type != 'all' and field_name != file_type:
+        model_name = _get_record_metadata(record, request.user)['model_name']
+        hidden = fields_hidden_from(request.user, type(record))
+        for field in record._meta.get_fields():
+            if not isinstance(field, FileField) or field.name in hidden:
                 continue
-                
-            file_obj = getattr(record, field_name, None)
-            if file_obj and file_obj.name and (field_name == file_type or not is_original_picture(file_obj.name)):
-                # Construct clean partial filename
-                ext = file_obj.name.split('.')[-1]
-                
-                # Format: ModelName_Identifier_Date_Field.ext
-                filename = f"{model_name}_{number}_{date_str}_{field_name}.{ext}"
-                filename = _sanitize_filename(filename)
-                
+            if file_type and file_type != 'all' and field.name != file_type:
+                continue
+            file_obj = getattr(record, field.name, None)
+            if file_obj and file_obj.name and (field.name == file_type or not is_original_picture(file_obj.name)):
                 files_to_download.append({
-                    'filename': filename,
-                    'logged_as': _sanitize_filename(f"{_file_stem(record)}_{field_name}.{ext}"),
+                    'filename': names.give(record, field.name),
+                    # Whoever may read the log sees no hidden field in it.
+                    'logged_as': logged_names.give(record, field.name),
                     'file': file_obj
                 })
 
@@ -138,95 +140,8 @@ def fetch_file(request, data, file_type=None):
         first, last = (_get_record_metadata(record)['identifier'] for record in (records[0], records[-1]))
         _log_download_action(
             request, _sanitize_filename(f"{model_name}_{first}-{last}.zip"), model_name=model_name, count=len(files_to_download))
-        return _serve_zip(files_to_download, zip_name)
-
-
-def _file_stem(record):
-    """The start of a file name for the log: whoever may read the log sees no hidden field in it."""
-    meta_info = _get_record_metadata(record)
-    return f"{meta_info['model_name']}_{meta_info['identifier']}_{meta_info['date_str']}"
-
-
-def _get_record_metadata(record, user=None):
-    """
-    Introspects a model instance to find the best Identifier and Date, among the fields ``user``
-    may see. Without a user, no field that needs a permission of its own.
-    Returns dict: {'identifier': str, 'date_str': str, 'model_name': str}
-    """
-    meta = record._meta
-    hidden = fields_hidden_from(user, type(record))
-    fields = [field for field in meta.get_fields() if field.name not in hidden]
-    
-    # 1. Identifier Strategy
-    # Priority: 'number' > 'code' > 'serial' > 'reference' > pk
-    identifier = None
-    candidates = ['number', 'code', 'serial', 'reference', 'ref']
-    
-    # Check candidates by name
-    for name in candidates:
-        if name not in hidden and hasattr(record, name):
-            val = getattr(record, name, None)
-            if val:
-                identifier = str(val)
-                break
-    
-    if not identifier:
-        identifier = str(record.pk)
-
-    # 2. Date Strategy
-    # Priority: 
-    #   1. Field named exactly 'date' (if Date/DateTime type)
-    #   2. Any DateField (preferring those without auto_now)
-    #   3. Any DateTimeField
-    
-    from django.db.models import DateField, DateTimeField
-    
-    best_date = None
-    
-    # Check for explicit 'date' field
-    try:
-        date_field = meta.get_field('date')
-        if 'date' not in hidden and isinstance(date_field, (DateField, DateTimeField)):
-            best_date = getattr(record, 'date', None)
-    except Exception:
-        pass
-        
-    if not best_date:
-        # Look for DateField (Business Date)
-        for f in fields:
-            if isinstance(f, DateField) and not isinstance(f, DateTimeField):
-                val = getattr(record, f.name, None)
-                if val:
-                    best_date = val
-                    break
-    
-    if not best_date:
-        # Look for DateTimeField (System Timestamp)
-        for f in fields:
-            if isinstance(f, DateTimeField):
-                 # Prefer created_at / date_joined types
-                 if 'created' in f.name or 'joined' in f.name or 'applied' in f.name:
-                     val = getattr(record, f.name, None)
-                     if val:
-                         best_date = val
-                         break
-        
-        # If still nothing, take any DateTimeField
-        if not best_date:
-            for f in fields:
-                if isinstance(f, DateTimeField):
-                    val = getattr(record, f.name, None)
-                    if val:
-                        best_date = val
-                        break
-
-    date_str = best_date.strftime('%Y-%m-%d') if best_date else 'unknown_date'
-    
-    return {
-        'identifier': identifier,
-        'date_str': date_str,
-        'model_name': meta.model_name
-    }
+        return ZipResponse(
+            [(item['filename'], item['file']) for item in files_to_download], zip_name, note=left_out_note(s, names))
 
 
 def _sanitize_filename(filename):
@@ -234,48 +149,30 @@ def _sanitize_filename(filename):
     return filename.replace('/', '_').replace('\\', '_').replace(':', '-').replace(' ', '_')
 
 
-def _serve_zip(files_list, zip_filename):
-    """Helper: Create and serve a zip file from list of file objects."""
-    zip_buffer = BytesIO()
-    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
-        seen_names = set()
-        for item in files_list:
-            fname = item['filename']
-            # Ensure uniqueness in zip
-            if fname in seen_names:
-                base, ext = fname.rsplit('.', 1)
-                fname = f"{base}_{len(seen_names)}.{ext}"
-            
-            seen_names.add(fname)
-            
-            try:
-                with item['file'].open('rb') as f:
-                    zf.writestr(fname, f.read())
-            except Exception:
-                # If a file fails to open types (e.g. missing on disk), skip it and continue
-                continue
-                
-    zip_buffer.seek(0)
-    response = HttpResponse(zip_buffer.getvalue(), content_type="application/zip")
-    response['Content-Disposition'] = f'attachment; filename="{zip_filename}"'
-    return response
-
-
 # Excel Exporter
 #####################################################################
-def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, sheet_title="Excel"):
+def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, sheet_title="Excel", scope='all', columns=None,
+                headers=None):
     """
     Export a queryset to Excel with Smart Hiding.
     
     Args:
-    - queryset: Data to export.
+    - queryset: Data to export, or the table of a list, built for this request: its records
+                in the order on screen.
     - exclude_fields: List of field names to completely omit, on top of the ones the
                       model hides from this user (`dlux_field_permissions`).
     - hidden_fields: List of field names to include but hide the column.
                      (FileFields and Auto-Timestamps are automatically hidden).
     - sheet_title: Title of the worksheet.
+    - scope: For a table: 'all' records that the filters left, or 'page'.
+    - columns: The fields to write, in this order, in place of all of them: names of fields,
+               also of a linked record (`category__name`), and of attributes. Dates and numbers
+               stay such, and a choice is written as its label. A field hidden from this user
+               is left out.
+    - headers: {name: heading} for the headings that should not be the field's own label.
     """
     s = get_strings()
+    queryset = _rows_of(queryset, scope)
     model = queryset.model if isinstance(queryset, QuerySet) else None
     # Before the rows are read: their order tells about a field that is left out below.
     queryset = in_visible_order(request.user, queryset)
@@ -306,6 +203,9 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
 
     from openpyxl.utils import get_column_letter
     from django.db.models import FileField, DateTimeField
+
+    if columns is not None:
+        return _chosen_columns(request, model, data_list, columns, headers or {}, sheet_title, s)
 
     # Prepare Field Lists
     exclude_fields = set(exclude_fields or []) | fields_hidden_from(request.user, model)
@@ -339,14 +239,22 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
         })
 
     # Create Workbook
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = sheet_title or "Export"
+    wb, ws = rows_sheet(sheet_title or "Export")
+
+    # Apply Hidden Columns, before the first row is written
+    # openpyxl columns are 1-indexed (A=1, B=2...)
+    for idx, field_info in enumerate(final_fields, start=1):
+        if field_info['hidden']:
+            col_letter = get_column_letter(idx)
+            ws.column_dimensions[col_letter].hidden = True
 
     # Write Header Row
     append_text_safe_row(ws, [f['verbose'] for f in final_fields])
 
     # Write Data Rows
+    read_linked(model, data_list, [field_info['name'] for field_info in final_fields])
+    texts = ListTexts(request.user, model, lambda: data_list)
+    say = {field_info['name']: texts.at(field_info['name']) for field_info in final_fields}
     for obj in data_list:
         row = []
         for field_info in final_fields:
@@ -354,6 +262,8 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
             
             # Simple attribute access
             val = visible_value(request.user, obj, name, getattr(obj, name, ""))
+            if say[name] is not None and val is not None:
+                val = say[name](obj, val)
             
             # Files (their stored name), linked records, enums and dates as text
             if val is not None:
@@ -361,13 +271,6 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
             else:
                 row.append("")
         append_text_safe_row(ws, row)
-
-    # Apply Hidden Columns
-    # openpyxl columns are 1-indexed (A=1, B=2...)
-    for idx, field_info in enumerate(final_fields, start=1):
-        if field_info['hidden']:
-            col_letter = get_column_letter(idx)
-            ws.column_dimensions[col_letter].hidden = True
 
     # Filename generation
     obj_count = len(data_list)
@@ -388,11 +291,44 @@ def fetch_excel(request, queryset, exclude_fields=None, hidden_fields=None, shee
     wb.save(response)
     return response
 
-def _log_download_action(request, filename, model_name="Document", count=1):
+
+def _chosen_columns(request, model, records, columns, headers, title, strings):
+    """`fetch_excel()` with the columns that its caller names."""
+    from .utils.order_words import path_label
+    from .utils.record_values import reads_right_to_left
+
+    names = [name for name in columns if not hides_path(request.user, model, name)]
+    headings = [str(headers.get(name) or path_label(model, name, strings)) for name in names]
+    read_linked(model, records, names)
+    texts = ListTexts(request.user, model, lambda: records)
+    say = {name: texts.at(name) for name in names}
+
+    def cell(record, name):
+        value = visible_value(request.user, record, name, value_at(record, name))
+        if say[name] is not None and value is not None:
+            value = say[name](record, value)
+        return as_cell(shown_name(value, request.user) if isinstance(value, FieldFile) else value, strings)
+
+    rows = ([cell(record, name) for name in names] for record in records)
+    filename = f"{model._meta.model_name}_export_{len(records)}.xlsx"
+    return excel_response(request, model, write_list(headings, rows, title, reads_right_to_left()), filename, len(records))
+
+
+def excel_response(request, model, workbook, filename, count):
+    """The workbook as an attachment, noted in the activity log."""
+    _log_download_action(
+        request, filename, model_name=model._meta.verbose_name, count=count, action="EXPORT", model_key=model._meta.label_lower)
+    response = HttpResponse(workbook, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = content_disposition_header(True, filename)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def _log_download_action(request, filename, model_name="Document", count=1, action="DOWNLOAD", model_key=None):
     """Helper to log download actions."""
     try:
         if not request.user.is_authenticated:
             return
-        log_user_action(request, "DOWNLOAD", model_name=model_name, details={'filename': filename, 'count': count})
+        log_user_action(request, action, model_name=model_name, model_key=model_key, details={'filename': filename, 'count': count})
     except Exception as e:
         print(f"Logging failed: {e}")

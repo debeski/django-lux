@@ -1,0 +1,50 @@
+{% extends 'dlux/base.html' %}
+{% load static %}
+{% block title %}Sortable lists{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'e2e/css/sortable.css' %}">{% endblock %}
+{% block content %}
+<h1>Sortable lists</h1>
+<ul id="simple" class="e2e-column" data-dlux-sortable="y">
+  {% for name in samples.apple %}
+  <li data-dlux-sortable-item="{{ name }}" data-dlux-sortable-label="{{ name }}"{% if name == 'Eggs' %} data-dlux-sortable-locked{% endif %}>
+    <button type="button" class="grip" data-dlux-sortable-handle aria-label="Move {{ name }}">::</button> {{ name }}
+    <input aria-label="Note" value="{{ name }}">
+    <button type="button" data-dlux-sortable-move="previous" aria-label="Up: {{ name }}">Up</button>
+    <button type="button" data-dlux-sortable-move="next" aria-label="Down: {{ name }}">Down</button>
+  </li>
+  {% endfor %}
+</ul>
+
+<div id="strip" class="e2e-strip">
+  {% for name in samples.one %}<button type="button" class="pill" data-id="{{ name }}">{{ name }}</button>{% endfor %}
+</div>
+
+<div class="e2e-pair">
+  <ul id="left" class="e2e-column" aria-label="Available">
+    {% for name in samples.red %}<li data-dlux-sortable-item="{{ name }}"><button type="button" class="grip" aria-label="Move {{ name }}">::</button><span>{{ name }}</span></li>{% endfor %}
+  </ul>
+  <div>
+    <button type="button" id="opener" data-dlux-sortable-open aria-expanded="false">More</button>
+    <ul id="right" class="e2e-column" aria-label="Chosen"></ul>
+  </div>
+</div>
+
+<div id="grid" class="e2e-grid">
+  {% for name in samples.a %}<div data-dlux-sortable-item="{{ name }}"><button type="button" class="grip" aria-label="Move {{ name }}">::</button> {{ name }}</div>{% endfor %}
+</div>
+
+<ul id="scroll" class="e2e-column e2e-scroll">
+  {% for name in lines %}<li data-dlux-sortable-item="{{ name }}">Row {{ name }}</li>{% endfor %}
+</ul>
+
+<ul id="drawn" class="e2e-column"></ul>
+<button type="button" id="openDialog" data-bs-toggle="modal" data-bs-target="#e2eDialog">Open</button>
+{% endblock %}
+{% block page_modals %}
+<div class="modal fade" id="e2eDialog" tabindex="-1" aria-label="Dialog"><div class="modal-dialog"><div class="modal-content"><div class="modal-body">
+  <ul id="inDialog" class="e2e-column" data-dlux-sortable="y" data-dlux-sortable-whole>
+    {% for name in samples.mon %}<li data-dlux-sortable-item="{{ name }}">{{ name }}</li>{% endfor %}
+  </ul>
+</div></div></div></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'e2e/js/sortable.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endblock %}

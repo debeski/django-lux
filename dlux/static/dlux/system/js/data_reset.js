@@ -33,11 +33,10 @@
         }).then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); });
     }
 
-    function init() {
-        var chip = document.querySelector('[data-data-reset-open]');
+    // `chip` is the button that opens the dialog; the page holds one dialog for it.
+    function start(chip, scope) {
         var modalEl = document.querySelector('[data-data-reset-modal]');
-        if (!chip || !modalEl || !window.bootstrap || chip.dataset.dataResetBound === 'true') { return; }
-        chip.dataset.dataResetBound = 'true';
+        if (!modalEl || !window.bootstrap) { return; }
 
         var listEl = modalEl.querySelector('[data-data-reset-list]');
         var mediaEl = modalEl.querySelector('[data-data-reset-media]');
@@ -203,7 +202,7 @@
                             if (job.status === 'failed') { reject(new Error(job.error || s('data_reset_failed', 'Data reset failed.'))); return; }
                             showResult('info', (job.progress_message || s('data_reset_running', 'Resetting data...'))
                                 + (job.progress_percent ? ' ' + job.progress_percent + '%' : ''));
-                            window.setTimeout(tick, 1500);
+                            scope.after(1500, tick);
                         })
                         .catch(reject);
                 }
@@ -252,7 +251,7 @@
                 if (data.status !== 'success') { throw new Error(data.message); }
                 showResult('success', data.message || '');
                 if (window.showToast && data.message) { window.showToast(data.message, 'success'); }
-                window.setTimeout(function () { window.location.reload(); }, 1500);
+                scope.after(1500, function () { window.location.reload(); });
             }).catch(function (err) {
                 showResult('danger', (err && err.message) || s('data_reset_failed', 'Data reset failed.'));
                 running = false;
@@ -268,10 +267,5 @@
         if (selectNone) { selectNone.addEventListener('click', function () { checkboxes().forEach(function (cb) { cb.checked = false; }); refreshExecuteState(); }); }
     }
 
-    document.addEventListener('dlux:page-content-loaded', init);
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    window.DluxDom.component('[data-data-reset-open]', start);
 })();

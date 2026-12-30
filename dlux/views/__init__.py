@@ -31,6 +31,7 @@ from .scanlink import (
     scanlink_releases_modal,
     scanlink_update_manifest,
 )
+from .settings_step import settings_step_view  # noqa: F401
 from .settings_import import (
     settings_import_preview_view,
     settings_import_review_view,
@@ -143,6 +144,7 @@ from .reports import (
 )
 
 # Profile
+from .overview import account_overview  # noqa: F401
 from .profile import initial_user_setup, revoke_profile_session, trust_current_device, user_profile
 
 # Public registration

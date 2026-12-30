@@ -1,0 +1,68 @@
+{% comment %}
+The two lists of DluxTreeBuilder (dlux/helpers/tree_builder/js/main.js): `name` makes the ids,
+`tree_title`, `tree_text`, `catalog_title`, `catalog_text`, `search_label`, `empty_text`, `no_match_text`
+and `add_group_label` are texts, `add_all` offers Add All and Remove All, `form_pages` the switch for form pages.
+`one_level` leaves the group button out, and `full_text` says that no more entries fit.
+{% endcomment %}
+<div class="dlux-tree-builder" data-tree-builder>
+    <p class="text-danger small mb-0" role="alert" data-tree-failed hidden>{{ DLUX_STRINGS.tree_failed }}</p>
+    <div class="dlux-tree-builder__side">
+        <div data-tree-inspector></div>
+        <section class="dlux-tree-builder__pane" aria-labelledby="{{ name }}-title">
+            <h6 class="fw-bold mb-1" id="{{ name }}-title">{{ tree_title }}</h6>
+            <p class="text-muted small mb-0">{{ tree_text }}</p>
+            {% if not one_level or add_all %}
+            <div class="dlux-tree-builder__tools">
+                {% if not one_level %}
+                <button type="button" class="btn btn-sm btn-outline-primary" data-tree-add-group>
+                    <i class="bi bi-folder-plus" aria-hidden="true"></i> {{ add_group_label }}
+                </button>
+                {% endif %}
+                {% if add_all %}
+                <button type="button" class="btn btn-sm btn-outline-danger" data-tree-remove-all>
+                    <i class="bi bi-x-square" aria-hidden="true"></i> {{ DLUX_STRINGS.sidebar_remove_all }}
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+            <p class="text-muted small mb-0" data-tree-empty hidden>{{ empty_text }}</p>
+            <ul class="dlux-tree" data-tree-list></ul>
+        </section>
+    </div>
+    <section class="dlux-tree-builder__pane" aria-labelledby="{{ name }}-catalog-title">
+        <h6 class="fw-bold mb-1" id="{{ name }}-catalog-title">{{ catalog_title }}</h6>
+        {% if catalog_text %}<p class="text-muted small mb-0">{{ catalog_text }}</p>{% endif %}
+        <div class="dlux-tree-builder__switches">
+            <div class="form-check form-switch small mb-0">
+                <input class="form-check-input" type="checkbox" id="{{ name }}-system" data-tree-switch="system">
+                <label class="form-check-label fw-semibold" for="{{ name }}-system">{{ DLUX_STRINGS.sidebar_show_system_items }}</label>
+            </div>
+            {% if form_pages %}
+            <div class="form-check form-switch small mb-0">
+                <input class="form-check-input" type="checkbox" id="{{ name }}-form" data-tree-switch="form">
+                <label class="form-check-label fw-semibold" for="{{ name }}-form">{{ DLUX_STRINGS.sidebar_show_form_pages }}</label>
+            </div>
+            {% endif %}
+            <div class="form-check form-switch small mb-0">
+                <input class="form-check-input" type="checkbox" id="{{ name }}-unsure" data-tree-switch="unsure">
+                <label class="form-check-label fw-semibold" for="{{ name }}-unsure" data-dlux-tooltip="{{ DLUX_STRINGS.sidebar_show_unsure_help }}">{{ DLUX_STRINGS.sidebar_show_unsure }}</label>
+            </div>
+        </div>
+        <div class="dlux-tree-builder__search">
+            <label class="visually-hidden" for="{{ name }}-search">{{ search_label }}</label>
+            <input id="{{ name }}-search" type="search" class="form-control form-control-sm glass-input" placeholder="{{ search_label }}" data-tree-search>
+            {% if add_all %}
+            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-tree-add-all>
+                <i class="bi bi-plus-square" aria-hidden="true"></i> {{ DLUX_STRINGS.sidebar_add_all }}
+            </button>
+            {% endif %}
+        </div>
+        <p class="dlux-tree-builder__into small mb-0" data-tree-into hidden>
+            <span data-tree-into-name></span>
+            <button type="button" class="btn btn-sm btn-link" data-tree-into-top>{{ DLUX_STRINGS.tree_into_top }}</button>
+        </p>
+        {% if full_text %}<p class="alert alert-warning small mb-0" data-tree-full hidden>{{ full_text }}</p>{% endif %}
+        <p class="text-muted small mb-0" data-tree-catalog-empty hidden>{{ no_match_text }}</p>
+        <ul class="dlux-tree-catalog" data-tree-catalog aria-labelledby="{{ name }}-catalog-title"></ul>
+    </section>
+</div>

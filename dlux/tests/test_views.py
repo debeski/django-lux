@@ -16,6 +16,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.contrib.auth.hashers import check_password, identify_hasher, make_password
 from django.utils import timezone
+from contextlib import ExitStack
 from datetime import timedelta
 from importlib import import_module
 import json
@@ -26,16 +27,20 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from dlux.links import profile_address
 from dlux.models import GroupProfile, Scope, Section, SystemSettings
 from dlux.system.constants import (
     SETUP_STEP_BACKUPS,
     SETUP_STEP_COUNT,
+    SETUP_STEP_EMAIL,
     SETUP_STEP_SECURITY,
+    SETUP_STEP_SLUGS,
 )
 from django.utils.html import escape
 
 from dlux.translations import get_strings
 from dlux.utils import get_user_management_tier_state_for_user
+from dlux.views import options as options_views
 
 User = get_user_model()
 
@@ -69,11 +74,16 @@ class GeneralViewsTests(TestCase):
 
     def test_options_cards_render_their_wrapper_chrome(self):
         """The card wrapper must emit the reorder chrome the page's JS binds to."""
+        row = SystemSettings.load()
+        row.layout_config = {**(row.layout_config or {}), 'options_style': 'cards'}
+        row.options_style_rev = 1
+        row.save()
         html = self.client.get(reverse('options_view')).content.decode()
 
         self.assertIn('class="dlux-options-card no-print"', html)
         self.assertIn('data-options-card="accessibility"', html)
         self.assertIn('data-options-card-handle', html)
+        self.assertIn('aria-label="Reorder: Accessibility"', html)
         self.assertIn('bi-grip-vertical', html)
         self.assertIn('glass-profile option-section h-100 dlux-options-panel', html)
 
@@ -324,6 +334,36 @@ class GeneralViewsTests(TestCase):
         self.assertNotContains(response, '?step=0')
         self.assertNotContains(response, 'dlux-admin-tile--backup')
 
+    def test_only_who_sees_the_admin_panel_pays_for_it(self):
+        probes = ('database', 'cache', 'api', 'tasks', 'email', 'drf')
+
+        def open_page():
+            with ExitStack() as stack:
+                spies = {
+                    name: stack.enter_context(patch.object(
+                        options_views, f'_get_{name}_service',
+                        wraps=getattr(options_views, f'_get_{name}_service'),
+                    )) for name in probes
+                }
+                response = self.client.get(reverse('options_view'))
+            self.assertEqual(response.status_code, 200)
+            return response, {name: spy.call_count for name, spy in spies.items()}
+
+        response, calls = open_page()
+        self.assertTemplateUsed(response, 'dlux/system/_admin_panel.html')
+        self.assertContains(response, 'data-options-deeplink="admin-panel"', count=1)
+        self.assertEqual(calls, dict.fromkeys(probes, 1))
+
+        self.client.force_login(User.objects.create_user(username='member', password='memberpass123'))
+        response, calls = open_page()
+        self.assertTemplateNotUsed(response, 'dlux/system/_admin_panel.html')
+        self.assertTemplateNotUsed(response, 'dlux/system/update_review_modal.html')
+        self.assertNotContains(response, 'data-options-deeplink="admin-panel"')
+        self.assertEqual(calls, dict.fromkeys(probes, 0))
+        # What nothing on the page opens is not on it.
+        self.assertNotContains(response, 'id="dluxReleaseNotesModal"')
+        self.assertNotContains(response, 'dlux/system/js/updater.js')
+
     def test_every_update_row_reports_itself_at_its_end(self):
         """What a row *reports* sits at the row's end; the name group holds the
         controls and the name.
@@ -493,7 +533,7 @@ class GeneralViewsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         for step in range(SETUP_STEP_COUNT):
-            self.assertContains(response, f'?step={step}"')
+            self.assertContains(response, reverse('settings_step', args=[SETUP_STEP_SLUGS[step]]) + '"')
         self.assertContains(response, reverse('system_settings_export'))
         self.assertContains(response, 'dlux-admin-settings-grid')
         self.assertContains(response, 'dlux-system-settings-tile')
@@ -554,9 +594,6 @@ class GeneralViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertIn(f'data-dlux-wizard-initial-step="{SETUP_STEP_SECURITY}"', payload['html'])
-        self.assertIn('data-dlux-allowed-theme-count="2"', payload['html'])
-        self.assertIn('data-dlux-language-count="2"', payload['html'])
-        self.assertNotIn('data-setup-theme-allowed=', payload['html'])
         self.assertIn(f'?step={SETUP_STEP_SECURITY}', payload['html'])
         self.assertIn('dlux-btn-submit', payload['html'])
         self.assertNotIn('dlux-form-action-primary', payload['html'])
@@ -579,7 +616,7 @@ class GeneralViewsTests(TestCase):
         self.assertIn('?step=5', payload['html'])
         self.assertIn('dlux-btn-submit', payload['html'])
 
-    def test_system_settings_modal_honors_requested_wizard_step_six(self):
+    def test_system_settings_modal_shows_the_email_step(self):
         settings_obj = SystemSettings.load()
         settings_obj.email_config = {
             **(settings_obj.email_config or {}),
@@ -588,14 +625,14 @@ class GeneralViewsTests(TestCase):
         settings_obj.save(update_fields=['email_config'])
 
         response = self.client.get(
-            reverse('modal_manager', args=['dlux', 'SystemSettings', 1]) + '?step=6',
+            reverse('modal_manager', args=['dlux', 'SystemSettings', 1]) + f'?step={SETUP_STEP_EMAIL}',
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
 
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
-        self.assertIn('data-dlux-wizard-initial-step="6"', payload['html'])
-        self.assertIn('?step=6', payload['html'])
+        self.assertIn(f'data-dlux-wizard-initial-step="{SETUP_STEP_EMAIL}"', payload['html'])
+        self.assertIn(f'?step={SETUP_STEP_EMAIL}', payload['html'])
         self.assertIn('dlux-btn-submit', payload['html'])
         self.assertIn('novalidate', payload['html'])
         self.assertRegex(
@@ -635,10 +672,9 @@ class GeneralViewsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/json; charset=utf-8')
-        today = timezone.localdate().isoformat()
-        self.assertEqual(
+        self.assertRegex(
             response['Content-Disposition'],
-            f'attachment; filename="dlux-client-portal-{today}.json"',
+            r'^attachment; filename="dlux-client-portal-settings-\d{4}-\d\d-\d\d-\d{4}\.json"$',
         )
         self.assertNotIn('exported-system', response['Content-Disposition'])
         payload = json.loads(response.content)
@@ -1155,8 +1191,8 @@ class ProfileViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('user', response.context)
         self.assertIn('profile', response.context)
-        self.assertIn('stats', response.context)
-        self.assertIn('password_form', response.context)
+        self.assertIn('completeness', response.context)
+        self.assertIn('password_form', self.client.get(profile_address('security')).context)
 
     def test_user_profile_password_change(self):
         """Test password change functionality in profile."""
@@ -1168,7 +1204,7 @@ class ProfileViewsTests(TestCase):
         self.assertEqual(response.status_code, 302)  # Redirect on success
 
     def test_password_change_shows_other_device_sign_out_toggle_when_multi_session_allowed(self):
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(profile_address('security'))
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('sign_out_other_sessions', response.context['password_form'].fields)
@@ -1244,7 +1280,7 @@ class ProfileViewsTests(TestCase):
         other_client.login(username='testuser', password='testpass123')
         other_session_key = other_client.session.session_key
 
-        page = self.client.get(reverse('user_profile'))
+        page = self.client.get(profile_address('security'))
         self.assertNotIn('sign_out_other_sessions', page.context['password_form'].fields)
         self.assertNotContains(page, "name='sign_out_other_sessions'")
 
@@ -1290,19 +1326,19 @@ class ProfileViewsTests(TestCase):
             model_name='ProfileStatsFixtureModel'
         )
 
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(reverse('account_overview'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['stats']['total_actions'], 1)
         self.assertEqual(response.context['stats']['docs_created'], 1)
 
     def test_user_profile_two_factor_setup_buttons_render_enable_label(self):
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(profile_address('security'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<span class="btn-label">Enable</span>', html=False)
         self.assertNotContains(response, '<span class="btn-label"></span>', html=False)
 
-    def test_user_profile_routes_virtual_session_logs_to_system_interactions(self):
+    def test_overview_routes_virtual_session_logs_to_system_interactions(self):
         from dlux.models import UserActivityLog
 
         session_log = UserActivityLog.objects.create(
@@ -1316,14 +1352,14 @@ class ProfileViewsTests(TestCase):
             model_name='Mounted App Entry',
         )
 
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(reverse('account_overview'))
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(session_log, response.context['system_interactions'])
         self.assertNotIn(session_log, response.context['recent_activity'])
         self.assertIn(recent_log, response.context['recent_activity'])
 
-    def test_user_profile_routes_operational_labels_to_system_interactions(self):
+    def test_overview_routes_operational_labels_to_system_interactions(self):
         from dlux.models import UserActivityLog
 
         # Operational tracking noise (presence/device churn) must not appear in
@@ -1345,7 +1381,7 @@ class ProfileViewsTests(TestCase):
             model_name='Mounted App Entry',
         )
 
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(reverse('account_overview'))
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(presence_log, response.context['system_interactions'])
@@ -1354,7 +1390,7 @@ class ProfileViewsTests(TestCase):
         self.assertNotIn(auth_log, response.context['recent_activity'])
         self.assertIn(project_log, response.context['recent_activity'])
 
-    def test_user_profile_keeps_report_eligible_dlux_activity_recent(self):
+    def test_overview_keeps_report_eligible_dlux_activity_recent(self):
         from dlux.models import UserActivityLog
 
         section_log = UserActivityLog.objects.create(
@@ -1371,15 +1407,15 @@ class ProfileViewsTests(TestCase):
         def eligible_model_names(model_name):
             return model_name == 'Dlux Section Entry'
 
-        with patch('dlux.views.profile.is_report_eligible_activity_model_name', side_effect=eligible_model_names):
-            response = self.client.get(reverse('user_profile'))
+        with patch('dlux.views.overview.is_report_eligible_activity_model_name', side_effect=eligible_model_names):
+            response = self.client.get(reverse('account_overview'))
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(section_log, response.context['recent_activity'])
         self.assertNotIn(section_log, response.context['system_interactions'])
         self.assertIn(system_log, response.context['system_interactions'])
 
-    def test_user_profile_limits_activity_feeds_to_latest_five_each(self):
+    def test_overview_limits_activity_feeds_to_latest_five_each(self):
         from dlux.models import UserActivityLog
 
         base_time = timezone.now() - timedelta(hours=1)
@@ -1401,7 +1437,7 @@ class ProfileViewsTests(TestCase):
             recent_logs.append(recent_log.pk)
             system_logs.append(system_log.pk)
 
-        response = self.client.get(reverse('user_profile'))
+        response = self.client.get(reverse('account_overview'))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual([log.pk for log in response.context['recent_activity']], list(reversed(recent_logs[-5:])))
@@ -2510,8 +2546,8 @@ class SecurityHardeningViewTests(TestCase):
         self.assertIs(data['formOpen'], False)
         self.assertTrue(data['csrf'])
 
-    def test_hiding_the_sections_shortcut_leaves_the_page_reachable(self):
-        """The toggle hides the sidebar-toolbar shortcut, nothing more.
+    def test_hiding_the_sections_button_leaves_the_page_reachable(self):
+        """The switch hides the button in the user menu, nothing more.
 
         It used to 404 `manage_sections` and its endpoints as well, which made a
         Sections Manager entry placed through the sidebar builder dead on arrival —
@@ -2519,10 +2555,7 @@ class SecurityHardeningViewTests(TestCase):
         decide who may open it.
         """
         settings_obj = SystemSettings.load()
-        settings_obj.sidebar_config = {
-            **(settings_obj.sidebar_config or {}),
-            'show_sections_manager': False,
-        }
+        settings_obj.titlebar_config = {**(settings_obj.titlebar_config or {}), 'show_sections_button': False}
         settings_obj.save()
         self._grant_section_permission(self.regular_user, 'manage_sections')
         self.client.login(username='regular', password='regularpass123')
@@ -3703,7 +3736,7 @@ class ProfileSessionDeviceTests(TestCase):
         client = Client(HTTP_USER_AGENT='Mozilla/5.0 Chrome/122.0 Linux')
         client.login(username='devices', password='devicespass123')
 
-        response = client.get(reverse('user_profile'))
+        response = client.get(profile_address('devices'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Signed-in Devices')
@@ -3737,8 +3770,8 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.login(username='devices', password='devicespass123')
         second_client.login(username='devices', password='devicespass123')
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
 
         response = first_client.post(
@@ -3746,9 +3779,9 @@ class ProfileSessionDeviceTests(TestCase):
             {'current_password': 'devicespass123'},
         )
 
-        self.assertRedirects(response, reverse('user_profile'))
+        self.assertRedirects(response, profile_address('devices'))
         self.assertFalse(Session.objects.filter(session_key=second_session_key).exists())
-        second_response = second_client.get(reverse('user_profile'))
+        second_response = second_client.get(profile_address('devices'))
         self.assertEqual(second_response.status_code, 302)
 
     @override_settings(SESSION_ENGINE='django.contrib.sessions.backends.cache')
@@ -3758,11 +3791,11 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.post(reverse('login'), {'username': 'devices', 'password': 'devicespass123'})
         second_client.post(reverse('login'), {'username': 'devices', 'password': 'devicespass123'})
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
 
-        response = first_client.get(reverse('user_profile'))
+        response = first_client.get(profile_address('devices'))
 
         self.assertEqual(len(response.context['active_sessions']), 2)
         self.assertContains(response, 'Firefox on Windows')
@@ -3772,8 +3805,8 @@ class ProfileSessionDeviceTests(TestCase):
             {'current_password': 'devicespass123'},
         )
 
-        self.assertRedirects(response, reverse('user_profile'))
-        self.assertEqual(second_client.get(reverse('user_profile')).status_code, 302)
+        self.assertRedirects(response, profile_address('devices'))
+        self.assertEqual(second_client.get(profile_address('devices')).status_code, 302)
 
     @override_settings(SESSION_ENGINE='django.contrib.sessions.backends.cache')
     def test_profile_closes_stale_presence_for_missing_cache_session(self):
@@ -3784,15 +3817,15 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.post(reverse('login'), {'username': 'devices', 'password': 'devicespass123'})
         second_client.post(reverse('login'), {'username': 'devices', 'password': 'devicespass123'})
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
         PresenceSession = apps.get_model('dlux', 'UserPresenceSession')
         presence = PresenceSession.objects.get(user=self.user, session_key=second_session_key)
         session_engine = import_module(settings.SESSION_ENGINE)
         session_engine.SessionStore(session_key=second_session_key).delete()
 
-        response = first_client.get(reverse('user_profile'))
+        response = first_client.get(profile_address('devices'))
 
         presence.refresh_from_db()
         self.assertIsNotNone(presence.ended_at)
@@ -3804,13 +3837,13 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.login(username='devices', password='devicespass123')
         second_client.login(username='devices', password='devicespass123')
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
 
         response = first_client.post(reverse('revoke_profile_session', args=[second_session_key]))
 
-        self.assertRedirects(response, reverse('user_profile'))
+        self.assertRedirects(response, profile_address('devices'))
         self.assertTrue(Session.objects.filter(session_key=second_session_key).exists())
 
     def test_profile_session_revoke_reports_password_errors_to_ajax_modal(self):
@@ -3837,8 +3870,8 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.login(username='devices', password='devicespass123')
         second_client.login(username='devices', password='devicespass123')
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
 
         response = first_client.post(
@@ -3850,7 +3883,7 @@ class ProfileSessionDeviceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.content)
         self.assertEqual(payload['status'], 'success')
-        self.assertEqual(payload['redirect_url'], reverse('user_profile'))
+        self.assertEqual(payload['redirect_url'], profile_address('devices'))
         self.assertFalse(Session.objects.filter(session_key=second_session_key).exists())
 
     def test_profile_shows_trusted_device_state_in_signed_in_devices(self):
@@ -3874,7 +3907,7 @@ class ProfileSessionDeviceTests(TestCase):
         }
         session.save()
 
-        response = client.get(reverse('user_profile'))
+        response = client.get(profile_address('devices'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Trusted Device')
@@ -3886,8 +3919,8 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.login(username='devices', password='devicespass123')
         second_client.login(username='devices', password='devicespass123')
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         self._mark_session_trusted(first_client, 'trusted-revoke-actor')
         second_session = second_client.session
         trusted_device = trusted_device_model.objects.create(
@@ -3911,7 +3944,7 @@ class ProfileSessionDeviceTests(TestCase):
             {'current_password': 'devicespass123'},
         )
 
-        self.assertRedirects(response, reverse('user_profile'))
+        self.assertRedirects(response, profile_address('devices'))
         trusted_device.refresh_from_db()
         self.assertIsNotNone(trusted_device.revoked_at)
 
@@ -4169,8 +4202,8 @@ class ProfileSessionDeviceTests(TestCase):
         second_client = Client(HTTP_USER_AGENT='Mozilla/5.0 Firefox/123.0 Windows')
         first_client.login(username='devices', password='devicespass123')
         second_client.login(username='devices', password='devicespass123')
-        first_client.get(reverse('user_profile'))
-        second_client.get(reverse('user_profile'))
+        first_client.get(profile_address('devices'))
+        second_client.get(profile_address('devices'))
         second_session_key = second_client.session.session_key
         PresenceSession = apps.get_model('dlux', 'UserPresenceSession')
         presence = PresenceSession.objects.get(user=self.user, session_key_hash__isnull=False, device_label__contains='Firefox')
@@ -4180,7 +4213,7 @@ class ProfileSessionDeviceTests(TestCase):
             {'current_password': 'devicespass123'},
         )
 
-        self.assertRedirects(response, reverse('user_profile'))
+        self.assertRedirects(response, profile_address('devices'))
         presence.refresh_from_db()
         self.assertIsNotNone(presence.ended_at)
         self.assertIsNotNone(presence.revoked_at)

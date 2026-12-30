@@ -53,6 +53,8 @@
                 input.checked = Boolean(value);
             } else if (input.type !== 'radio') {
                 input.value = value;
+                // The pill of a second text goes by what stands in its field.
+                if (input.hasAttribute('data-dlux-second-labels')) input.dispatchEvent(new Event('input', { bubbles: true }));
             }
         });
     }

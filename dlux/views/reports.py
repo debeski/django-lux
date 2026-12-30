@@ -27,6 +27,7 @@ from ..reports import (
 )
 from ..translations import get_strings
 from ..utils import log_user_action, user_can_download_backup, user_can_view_reports
+from ..utils.download_names import download_name
 
 
 def _report_request_filters(data):
@@ -220,7 +221,7 @@ def reports_overview_xlsx_view(request):
             "models": overview["selected_model_count"],
         },
     )
-    filename = f"dlux-entries-{window}-{timezone.localdate().isoformat()}.xlsx"
+    filename = download_name("entries", window, extension="xlsx")
     response = HttpResponse(
         content,
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -280,8 +281,7 @@ def reports_print_view(request):
 
 
 def _backup_filename(window, when=None):
-    stamp = timezone.localdate(when).isoformat()
-    return f"dlux-backup-{window}-{stamp}.zip"
+    return download_name("report-backup", window, extension="zip", when=when)
 
 
 def _report_backup_page_state(user):

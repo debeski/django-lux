@@ -11,11 +11,14 @@ setup_test_environment()
 from contextlib import contextmanager
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
 from django.test import TestCase, TransactionTestCase
 
+from dlux.models import ActivityLog
 from dlux.resilient_cache import CacheUnavailable
+from dlux.templatetags.dlux_translation import format_log_details, render_log_details_panel
 
 
 @contextmanager
@@ -89,6 +92,47 @@ class SaveDuringCacheOutageTests(TestCase):
             row.save(update_fields=['home_url'])
         self.assertNotEqual(SystemSettings.objects.get(pk=1).cache_revision, before)
         self.assertEqual(SystemSettings.load().home_url, '/partial/')
+
+
+class RevisionInTheLogTests(TestCase):
+    """The revision tells the cache something, and a person nothing."""
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.admin = get_user_model().objects.create_superuser('admin')
+        for place in ('dlux.signals', 'dlux.templatetags.dlux_translation'):
+            person = mock.patch(f'{place}.get_current_user', return_value=self.admin)
+            person.start()
+            self.addCleanup(person.stop)
+        _settings().load()
+        ActivityLog.objects.all().delete()
+
+    def test_a_save_that_changes_a_setting_is_logged_without_it(self):
+        row = _settings().load()
+        row.home_url = '/new/'
+        row.save()
+        details = ActivityLog.objects.get().details
+        self.assertIn('home_url', details)
+        self.assertNotIn('cache_revision', details)
+
+    def test_a_save_that_changes_nothing_is_not_logged(self):
+        # A picture that was never chosen is NULL in the table and an empty name in the cached row.
+        for empty in ('', None):
+            _settings().objects.filter(pk=1).update(logo=empty)
+            row = _settings().load()
+            before = row.cache_revision
+            row.logo = ''
+            row.save()
+            self.assertNotEqual(row.cache_revision, before)
+            self.assertFalse(ActivityLog.objects.exists(), repr(empty))
+
+    def test_an_entry_that_holds_it_does_not_show_it(self):
+        revision = {'cache_revision': {'old': 'aa11', 'new': 'bb22'}}
+        for shown in (format_log_details, render_log_details_panel):
+            html = shown({**revision, 'footer_text': {'old': '', 'new': 'New'}}, 'dlux.systemsettings')
+            self.assertIn('footer text', html)
+            self.assertNotIn('cache revision', html)
+            self.assertEqual(shown(revision, 'dlux.systemsettings'), '')
 
 
 class RolledBackSaveTests(TransactionTestCase):

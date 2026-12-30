@@ -3,8 +3,10 @@
 from copy import deepcopy
 
 from django.db import models
+from django.utils.module_loading import import_string
+
 from ..system.constants import DEFAULT_HOME_URL, TABLE_CONFIG_KEYS
-from ..system.table_columns import normalize_tables_config
+from ..system.table_columns import normalize_tables_config, with_kept_tables
 from ..system.defaults import (
     default_auth_config as _default_auth_config,
     default_backup_config as _default_backup_config,
@@ -26,13 +28,10 @@ from ..system.defaults import (
     default_log_config as _default_log_config,
     default_profile_config as _default_profile_config,
 )
-from ..system.registry import get_config_defaults, get_flat_config_fields
-from ..system.normalizers import (
-    homepage_config_legacy_values,
-    normalize_homepage_config,
-    normalize_search_config,
-    search_config_legacy_values,
-)
+from ..system.registry import get_config_aliases, get_config_defaults, get_flat_config_fields
+from ..system.normalizers import homepage_in_old_columns, normalize_homepage_config, normalize_search_config
+from ..system.old_names import MOVED_SWITCHES, RENAMED_SWITCHES, moved_switches, settle_moved_switches, settle_names
+from ..system.settings_keys import with_unknown_keys, write_mirrors
 
 from .base import SingletonModel
 
@@ -159,16 +158,61 @@ def _system_settings_config_property(config_field, key):
     )
 
 
+# What tells the homepage of a stored row (``homepage_in_old_columns``).
+_HOMEPAGE_COLUMNS = ('homepage_config', 'home_url', 'public_root_config', 'profile_config', 'is_configured')
+# The columns a switch moved between (``MOVED_SWITCHES``).
+_MOVED_COLUMNS = tuple(dict.fromkeys(place[0] for places in MOVED_SWITCHES for place in places))
+
+
+def _moved_switches_of_project():
+    """What the project's configuration says about a switch that moved, for a row that says nothing."""
+    from django.conf import settings
+
+    project = getattr(settings, 'DLUX_CONFIG', None)
+    aliases = get_config_aliases()
+    return moved_switches({
+        aliases.get(name, name): group for name, group in (project if isinstance(project, dict) else {}).items()
+    })
+
+
 class SystemSettings(SingletonModel):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._remember_table_configs()
 
     def _remember_table_configs(self):
+        self.tables_before_save = getattr(self, '_table_config_snapshot', {}).get('tables_config')
         self._table_config_snapshot = {
             name: deepcopy(self.__dict__[name])
             for name in ('tables_config', 'layout_config') if name in self.__dict__
         }
+
+    @classmethod
+    def from_db(cls, db, field_names, values, **kwargs):
+        row = super().from_db(db, field_names, values, **kwargs)
+        for column in RENAMED_SWITCHES:
+            if column in row.__dict__:
+                setattr(row, column, settle_names(column, getattr(row, column)))
+        if row.__dict__.keys() >= set(_MOVED_COLUMNS):
+            row._settle_moved_switches(project=True)
+        if row.__dict__.keys() >= set(_HOMEPAGE_COLUMNS) and (homepage := homepage_in_old_columns(row.__dict__)):
+            row.homepage_config = with_unknown_keys('homepage_config', row.homepage_config, homepage)
+        if row.__dict__.get('tables_kept') and 'tables_config' in row.__dict__:
+            row.tables_config = with_kept_tables(row.tables_config, row.tables_kept)
+            row._remember_table_configs()
+        return row
+
+    def _settle_moved_switches(self, before=None, project=False):
+        """Make both names of a moved switch say the same."""
+        columns = {name: getattr(self, name) for name in _MOVED_COLUMNS}
+        if project:
+            # A newer key takes its default when a group is normalized, which would hide what the project says.
+            for (column, name), on in _moved_switches_of_project().items():
+                if columns[column] and (column, name) not in moved_switches(columns):
+                    columns[column] = {**columns[column], name: on}
+                    setattr(self, column, columns[column])
+        for name, value in settle_moved_switches(columns, before).items():
+            setattr(self, name, value)
 
     @classmethod
     def load(cls):
@@ -177,10 +221,12 @@ class SystemSettings(SingletonModel):
         if stale_cache:
             instance.refresh_from_db()
         legacy = instance.layout_config if isinstance(instance.layout_config, dict) else {}
-        canonical = instance.tables_config if isinstance(instance.tables_config, dict) else {}
-        instance.tables_config = normalize_tables_config({
+        canonical = with_kept_tables(
+            instance.tables_config if isinstance(instance.tables_config, dict) else {}, instance.tables_kept)
+        # Over what is stored, which may hold a key this version does not know.
+        instance.tables_config = {**canonical, **normalize_tables_config({
             **{key: legacy[key] for key in TABLE_CONFIG_KEYS if key in legacy}, **canonical,
-        })
+        })}
         instance.layout_config = {**legacy, **{key: instance.tables_config[key] for key in TABLE_CONFIG_KEYS}}
         instance._remember_table_configs()
         if stale_cache:
@@ -226,6 +272,9 @@ class SystemSettings(SingletonModel):
     default_theme = models.CharField(max_length=20, default='light', verbose_name="Default Theme")
     home_url = models.CharField(max_length=255, default=DEFAULT_HOME_URL, verbose_name="Home URL")
     is_configured = models.BooleanField(default=False, verbose_name="Is Configured")
+    # Whether the Options style in `layout_config` was chosen (dlux.system.options_style). Not a key of
+    # that group: an earlier release drops the keys it does not know.
+    options_style_rev = models.PositiveSmallIntegerField(default=0, db_default=0, verbose_name="Options Style Revision")
     auth_config = models.JSONField(default=default_auth_config, blank=True, verbose_name="Authentication Configuration")
     email_config = models.JSONField(default=default_email_config, blank=True, verbose_name="Email Configuration")
     registration_config = models.JSONField(default=default_registration_config, blank=True, verbose_name="Registration Configuration")
@@ -265,8 +314,11 @@ class SystemSettings(SingletonModel):
         verbose_name="Search Configuration",
     )
     sidebar_config = models.JSONField(default=dict, blank=True, verbose_name="Sidebar Configuration")
+    bottom_bar_config = models.JSONField(default=dict, db_default={}, blank=True, verbose_name="Bottom Bar Configuration")
     ribbon_config = models.JSONField(default=dict, db_default={}, blank=True, verbose_name="Ribbon Configuration")
     tables_config = models.JSONField(default=dict, db_default={}, blank=True, verbose_name="Tables Configuration")
+    # A copy of `KEPT_KEYS` of `tables_config`: an earlier release drops the keys it does not know there.
+    tables_kept = models.JSONField(null=True, blank=True, editable=False, verbose_name="Tables Configuration Kept")
     navbar_config = models.JSONField(default=default_navbar_config, blank=True, verbose_name="Nav Bar Configuration")
     log_config = models.JSONField(default=default_log_config, blank=True, verbose_name="Logging Configuration")
     profile_config = models.JSONField(default=default_profile_config, blank=True, verbose_name="Profile Page Configuration")
@@ -288,25 +340,21 @@ class SystemSettings(SingletonModel):
             'allow_user_home_url': profile.get('allow_user_home_url', False),
         })
 
-    def _sync_homepage_compat(self, homepage):
-        self.homepage_config = normalize_homepage_config(homepage)
-        legacy = homepage_config_legacy_values(self.homepage_config)
-        self.home_url = legacy['home_url']
-        self.public_root_config = legacy['public_root_config']
-        profile = dict(self.profile_config or {})
-        profile['allow_user_home_url'] = legacy['allow_user_home_url']
-        self.profile_config = profile
+    def _set_homepage(self, homepage):
+        self.homepage_config = with_unknown_keys(
+            'homepage_config', self.homepage_config, normalize_homepage_config(homepage))
+        write_mirrors(self, 'homepage_config')
 
     def _legacy_search_config(self):
         return normalize_search_config(self.titlebar_config or {})
 
-    def _sync_search_compat(self, search):
-        self.search_config = normalize_search_config(search)
-        titlebar = dict(self.titlebar_config or {})
-        titlebar.update(search_config_legacy_values(self.search_config))
-        self.titlebar_config = titlebar
+    def _set_search(self, search):
+        self.search_config = with_unknown_keys('search_config', self.search_config, normalize_search_config(search))
+        write_mirrors(self, 'search_config')
 
     def _sync_compat_configs(self, update_fields):
+        """Work out which copy of a mirrored setting was changed, for a save that does not say so;
+        the columns in which a moved switch differs from what is stored."""
         requested = set(update_fields or ())
         requested.update(
             _SYSTEM_SETTINGS_FLAT_CONFIG_FIELDS.get(field_name, (field_name, None))[0]
@@ -315,10 +363,19 @@ class SystemSettings(SingletonModel):
         previous = None
         if self.pk and not self._state.adding:
             previous = type(self).objects.filter(pk=self.pk).values(
-                'homepage_config', 'home_url', 'public_root_config', 'profile_config',
-                'search_config', 'titlebar_config',
-                'tables_config', 'layout_config',
+                *_HOMEPAGE_COLUMNS, 'search_config', 'titlebar_config',
+                'tables_config', 'layout_config', *RENAMED_SWITCHES, 'sidebar_config',
             ).first()
+
+        for column in RENAMED_SWITCHES:
+            setattr(self, column, settle_names(column, getattr(self, column), before=(previous or {}).get(column)))
+        self._settle_moved_switches(before=previous)
+        # A save of one of their columns alone would leave the other name behind.
+        stored = {name: (previous or {}).get(name) or {} for name in _MOVED_COLUMNS}
+        moved = {
+            column for places in MOVED_SWITCHES for column, name in places
+            if (getattr(self, column) or {}).get(name) is not stored[column].get(name)
+        }
 
         tables = dict(self.tables_config) if isinstance(self.tables_config, dict) else {}
         layout = dict(self.layout_config) if isinstance(self.layout_config, dict) else {}
@@ -330,8 +387,8 @@ class SystemSettings(SingletonModel):
             legacy_changed = layout.get(key) != old_layout.get(key) or 'layout_config' in requested
             if key in layout and (key not in tables or (legacy_changed and not canonical_changed)):
                 tables[key] = layout[key]
-        self.tables_config = normalize_tables_config(tables)
-        self.layout_config = {**layout, **{key: self.tables_config[key] for key in TABLE_CONFIG_KEYS}}
+        self.tables_config = with_unknown_keys('tables_config', tables, normalize_tables_config(tables))
+        write_mirrors(self, 'tables_config')
 
         canonical_home = normalize_homepage_config(self.homepage_config)
         legacy_home = self._legacy_homepage_config()
@@ -340,7 +397,7 @@ class SystemSettings(SingletonModel):
         elif requested.intersection({'home_url', 'public_root_config', 'profile_config'}):
             selected_home = legacy_home
         elif previous:
-            old_canonical_home = normalize_homepage_config(previous.get('homepage_config'))
+            old_canonical_home = homepage_in_old_columns(previous) or normalize_homepage_config(previous['homepage_config'])
             old_profile = previous.get('profile_config') or {}
             old_legacy_home = normalize_homepage_config({
                 'home_url': previous.get('home_url'),
@@ -352,7 +409,7 @@ class SystemSettings(SingletonModel):
                 selected_home = canonical_home
         else:
             selected_home = canonical_home if canonical_home != default_homepage_config() else legacy_home
-        self._sync_homepage_compat(selected_home)
+        self._set_homepage(selected_home)
 
         canonical_search = normalize_search_config(self.search_config)
         legacy_search = self._legacy_search_config()
@@ -368,11 +425,37 @@ class SystemSettings(SingletonModel):
                 selected_search = canonical_search
         else:
             selected_search = canonical_search if canonical_search != default_search_config() else legacy_search
-        self._sync_search_compat(selected_search)
+        self._set_search(selected_search)
+        return moved
 
-    def save(self, *args, **kwargs):
+    def _keep_main_language(self, update_fields):
+        """The main language of second texts, written down where another default language would turn it unseen. Was it?"""
+        if self._state.adding or (update_fields is not None and 'default_language' not in update_fields):
+            return False
+        # By name: what holds the texts reads this model.
+        keep_main_language = import_string('dlux.second_labels.keep_main_language')
+        before = type(self).objects.filter(pk=self.pk).only('default_language', 'is_configured').first()
+        if (tables := keep_main_language(before, self)) is None:
+            return False
+        self.tables_config = with_unknown_keys('tables_config', self.tables_config, tables)
+        return True
+
+    def save(self, *args, mirror_from=None, **kwargs):
+        """``mirror_from`` names the columns whose older copies follow them (``system.settings_keys.MIRRORS``),
+        and nothing else is synchronized. Without it, the copy that was changed wins."""
         update_fields = kwargs.get('update_fields')
-        self._sync_compat_configs(update_fields)
+        if self._keep_main_language(update_fields):
+            mirror_from = mirror_from if mirror_from is None else (*mirror_from, 'tables_config')
+            if update_fields is not None:
+                update_fields = kwargs['update_fields'] = [*update_fields, 'tables_config']
+        if mirror_from is not None:
+            copies = [column for source in mirror_from for column in write_mirrors(self, source)]
+            if update_fields is not None:
+                kwargs['update_fields'] = list(dict.fromkeys([*update_fields, *copies]))
+            self._remember_table_configs()
+            super().save(*args, **kwargs)
+            return
+        moved = self._sync_compat_configs(update_fields)
         if update_fields is not None:
             update_fields = list(update_fields)
             requested_storage = {
@@ -383,8 +466,10 @@ class SystemSettings(SingletonModel):
                 update_fields.extend(('homepage_config', 'home_url', 'public_root_config', 'profile_config'))
             if requested_storage.intersection({'search_config', 'titlebar_config'}):
                 update_fields.extend(('search_config', 'titlebar_config'))
+            if set(update_fields).union(requested_storage).intersection(_MOVED_COLUMNS):
+                update_fields.extend(sorted(moved))
             if requested_storage.intersection({'tables_config', 'layout_config'}):
-                update_fields.extend(('tables_config', 'layout_config'))
+                update_fields.extend(('tables_config', 'layout_config', 'tables_kept'))
             normalized_update_fields = []
             for field_name in update_fields:
                 config_field = _SYSTEM_SETTINGS_FLAT_CONFIG_FIELDS.get(field_name, (field_name, None))[0]

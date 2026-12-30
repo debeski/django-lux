@@ -1,7 +1,7 @@
 # Login Page
 
 The first thing people see.
-Step 13 of [System Settings](../system-configuration.md).
+Step 14 of [System Settings](../system-configuration.md).
 
 ![The Login Page step of System Settings](../images/settings-login-page.webp)
 

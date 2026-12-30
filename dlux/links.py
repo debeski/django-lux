@@ -45,12 +45,18 @@ def page_address(value):
     return ''
 
 
+def profile_address(section=''):
+    """The profile page, opened at one of its sections (``security``, ``devices``)."""
+    address = reverse('user_profile')
+    return f'{address}?section={section}' if section else address
+
+
 def home_address(value):
-    """``page_address``, or the profile page when the project has no such page."""
+    """``page_address``, or the person's Overview when the project has no such page."""
     address = page_address(value)
     if address:
         return address
     try:
-        return reverse('user_profile')
+        return reverse('account_overview')
     except NoReverseMatch:
         return DEFAULT_HOME_URL

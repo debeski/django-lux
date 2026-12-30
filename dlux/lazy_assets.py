@@ -27,7 +27,7 @@ SETTINGS_SELECTOR = ', '.join((
     '[data-language-catalog-editor]',
     '[data-translation-matrix]',
     '[data-setup-font-picker]',
-    '#dluxLanguageFontsEditor',
+    '[data-language-fonts-editor]',
     '[data-ribbon-builder]',
     '[data-table-column-builder]',
     '[data-weather-settings]',
@@ -46,28 +46,46 @@ ASSET_BUNDLES = {
             'dlux/setup/css/main.css',
             'dlux/helpers/icon_picker/css/main.css',
             'dlux/helpers/inspector/css/main.css',
+            'dlux/helpers/tree_builder/css/main.css',
             'dlux/auth/css/signin_settings.css',
         ),
         'js': (
             'dlux/helpers/icon_picker/js/main.js',
             'dlux/helpers/inspector/js/main.js',
+            'dlux/helpers/inspector/js/fields.js',
+            'dlux/helpers/tree_builder/js/main.js',
             'dlux/setup/js/dom.js',
             'dlux/setup/js/builder_model.js',
+            'dlux/setup/js/state.js',
             'dlux/setup/js/appearance.js',
             'dlux/setup/js/security.js',
             'dlux/setup/js/email.js',
             'dlux/setup/js/builders.js',
-            'dlux/setup/js/state.js',
             'dlux/setup/js/language.js',
+            'dlux/setup/js/translations.js',
             'dlux/setup/js/shell.js',
             'dlux/setup/js/previews.js',
+            'dlux/setup/js/sidebar_editor.js',
+            'dlux/setup/js/navbar_editor.js',
+            'dlux/setup/js/language_catalog.js',
+            'dlux/setup/js/settings_file.js',
+            'dlux/setup/js/navigation_options.js',
+            'dlux/setup/js/bottom_bar.js',
+            'dlux/setup/js/theme_picker_place.js',
+            'dlux/setup/js/titlebar.js',
+            'dlux/setup/js/notifications.js',
             'dlux/setup/js/main.js',
             'dlux/weather/js/settings.js',
             'dlux/auth/js/signin_settings.js',
             'dlux/ocr/js/settings.js',
             'dlux/ribbon/js/ribbon_settings.js',
             'dlux/ribbon/js/ribbon_builder.js',
+            'dlux/table_columns/js/sorting.js',
+            'dlux/table_columns/js/downloads.js',
+            'dlux/table_columns/js/automatic_labels.js',
+            'dlux/table_columns/js/second_labels.js',
             'dlux/table_columns/js/main.js',
+            'dlux/setup/js/step_page.js',
         ),
     },
     # The guided tour, loaded when a tour button is clicked.
@@ -90,6 +108,14 @@ ASSET_BUNDLES = {
         'css': ('dlux/helpers/filefield/css/main.css', 'dlux/helpers/asset_picker/css/main.css'),
         'js': ('dlux/helpers/filefield/js/main.js', 'dlux/helpers/asset_picker/js/main.js'),
     },
+    # The text of a field in the site's other languages (docs/second-labels.md).
+    'second_label': {
+        'selector': '[data-dlux-second-labels]',
+        'markers': ('data-dlux-second-labels',),
+        'on_arrival': True,
+        'css': ('dlux/helpers/second_label/css/main.css',),
+        'js': ('dlux/helpers/second_label/js/main.js',),
+    },
     # Search-and-select fields.
     'lookup': {
         'selector': '[data-dlux-lookup]',
@@ -105,13 +131,25 @@ ASSET_BUNDLES = {
         'css': ('dlux/helpers/context_menu/css/main.css',),
         'js': ('dlux/helpers/context_menu/js/main.js',),
     },
+    # The words of a search, marked in the rows that it found.
+    'search_marks': {
+        'selector': '[data-dlux-search-marks]',
+        'on_arrival': True,
+        'js': ('dlux/tables/js/search_marks.js',),
+    },
     # Lists put in order by hand. Not a tool of the page itself (no `markers`): a list can be
     # read before its handles work.
     'sortable': {
-        'selector': '[data-dlux-sortable]',
+        'selector': '[data-dlux-sortable], [data-tree-builder], [data-ribbon-builder]',
         'on_arrival': True,
         'css': ('dlux/helpers/sortable/css/main.css',),
         'js': ('dlux/helpers/sortable/js/main.js',),
+    },
+    # Those whose new order waits for "Save order".
+    'sortable_save': {
+        'selector': '[data-dlux-sortable-save]',
+        'on_arrival': True,
+        'js': ('dlux/helpers/sortable/js/save_order.js',),
     },
     # PDF.js, imported by DluxPdfJs when the PDF viewer or page editor opens a file.
     'pdf': {

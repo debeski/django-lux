@@ -9,14 +9,14 @@
            autocomplete="off"
            {% if widget.placeholder %}placeholder="{{ widget.placeholder }}"{% endif %}
            data-lookup-text>
-    <input type="hidden" name="{{ widget.name }}" value="{{ widget.value|default_if_none:'' }}"
+    <input type="hidden" autocomplete="off" name="{{ widget.name }}" value="{{ widget.value|default_if_none:'' }}"
            id="{{ widget.attrs.id }}" data-lookup-value>
-    <input type="hidden" name="{{ widget.name }}__typed" value="{{ widget.text_value }}" data-lookup-typed>
-    <input type="hidden" name="{{ widget.name }}__confirm" value="{{ widget.confirm|yesno:'on,' }}" data-lookup-confirm>
+    <input type="hidden" autocomplete="off" name="{{ widget.name }}__typed" value="{{ widget.text_value }}" data-lookup-typed>
+    <input type="hidden" autocomplete="off" name="{{ widget.name }}__confirm" value="{{ widget.confirm|yesno:'on,' }}" data-lookup-confirm>
 
     <datalist id="{{ widget.attrs.id }}_options" data-lookup-options>
         {% for row in widget.rows %}
-        <option value="{{ row.label }}" data-id="{{ row.value }}"></option>
+        <option value="{{ row.label }}" data-id="{{ row.value }}"{% if row.hint %} data-hint="{{ row.hint }}"{% endif %}></option>
         {% endfor %}
     </datalist>
 

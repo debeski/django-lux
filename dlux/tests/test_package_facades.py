@@ -15,7 +15,6 @@ import pkgutil
 
 from django.apps import apps
 from django.db import models as django_models
-from django.forms import Field
 from django.test import SimpleTestCase
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[1]
@@ -240,45 +239,4 @@ class SystemSettingsFormShapeTests(SimpleTestCase):
         self.assertEqual(
             source_order, current_order,
             'Custom form-field order does not match Django\'s resolved form order.',
-        )
-
-    def test_group_cleaners_are_reachable_from_the_main_form(self):
-        from dlux.forms import SystemSettingsForm
-        from dlux.forms import system_settings_groups as groups
-
-        missing = []
-        for name in groups.__all__:
-            mixin = getattr(groups, name)
-            for cleaner, method in vars(mixin).items():
-                if cleaner.startswith('clean_') and callable(method) and not callable(
-                        getattr(SystemSettingsForm, cleaner, None)):
-                    missing.append(f'{name}.{cleaner}')
-
-        self.assertEqual(
-            missing, [],
-            f'Group cleaner(s) missing from SystemSettingsForm: {missing}',
-        )
-
-    def test_every_group_mixin_is_in_the_form_mro(self):
-        from dlux.forms import SystemSettingsForm
-        from dlux.forms import system_settings_groups as groups
-
-        missing = [
-            name for name in groups.__all__
-            if getattr(groups, name) not in SystemSettingsForm.__mro__
-        ]
-        self.assertEqual(missing, [], f'Mixin(s) not mixed into the form: {missing}')
-
-    def test_group_mixins_do_not_declare_form_fields(self):
-        from dlux.forms import system_settings_groups as groups
-
-        fields = [
-            f'{name}.{attribute}'
-            for name in groups.__all__
-            for attribute, value in vars(getattr(groups, name)).items()
-            if isinstance(value, Field)
-        ]
-        self.assertEqual(
-            fields, [],
-            'Form fields belong on SystemSettingsForm; mixin fields change Django field order.',
         )

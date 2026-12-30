@@ -8,11 +8,17 @@ label a pair From/To, so the pairing here is that convention reused, not a
 second one invented.
 """
 
+from ..utils.word_search import (
+    PARAMETER as MATCH_PARAMETER,
+    SEARCH_NAMES,
+    full_count,
+    limit_text,
+    match_of,
+    one_row_per_record,
+    searched_exactly,
+)
 from .spec import KIND_FIELD, KIND_RANGE, KIND_SEARCH, Ribbon, RibbonAction, RibbonField
 
-# A filter under one of these names is the list's free-text search: it leads the
-# primary row and takes the leftover width.
-SEARCH_NAMES = ('keyword', 'q', 'search')
 # Filters that belong beside the search rather than behind the toggle, because
 # every list that has them filters by them constantly.
 PROMOTED_NAMES = ('year',)
@@ -23,7 +29,7 @@ RANGE_SUFFIXES = (('__gte', '__lte'), ('_gte', '_lte'))
 # Changing a page or a sort must not light up the Clear control — that contract
 # was first fixed in the former `advanced_filter_helper` (v1.8.2 changelog) and is
 # preserved across a Clear.
-PRESENTATION_KEYS = ('page', 'per_page', 'sort', 'export_type')
+PRESENTATION_KEYS = ('page', 'per_page', 'sort', 'export_type', MATCH_PARAMETER)
 
 
 def split_range_suffix(name):
@@ -177,8 +183,12 @@ def build_ribbon(
         if getattr(strip, 'param', None):
             preserve_keys = tuple(preserve_keys or ()) + (strip.param,)
 
+    from ..utils.page_tables import note_ribbon
+
+    note_ribbon(request, getattr(getattr(filterset, '_meta', None), 'model', None), strips)
+
     form = getattr(filterset, 'form', None)
-    resolved_actions = list(actions or [])
+    resolved_actions = built_actions(actions, request)
     if custom_actions_key:
         from .tabs import configured_action_overlays_for_key, configured_custom_actions_for_key
 
@@ -219,6 +229,7 @@ def build_ribbon(
         style=layout.get('ribbon_style') or 'accent',
         show_title=bool(layout.get('ribbon_title', True)),
         advanced_trigger=layout.get('ribbon_advanced_trigger') or 'button',
+        filterset=filterset,
     )
     if form is None:
         return ribbon
@@ -265,9 +276,20 @@ def build_ribbon(
     ribbon.filter_count = _filter_count(request, form, ribbon)
     if not clear_url:
         ribbon.clear_url = _clear_url(request, preserve_keys)
+        ribbon.derived_clear_url = True
     if not hidden:
         ribbon.hidden = _carried_keys(request, preserve_keys)
+    _add_match(ribbon, filterset, request)
     return ribbon
+
+
+def _add_match(ribbon, filterset, request):
+    """The switch at the first search field. The form always says the mode, so that a copied link shows everybody the same."""
+    slot = next((slot for slot in ribbon.primary if slot.is_search), None)
+    match = match_of(filterset, request) if slot else ''
+    if match:
+        slot.match = match
+        ribbon.hidden = [*(pair for pair in ribbon.hidden if pair[0] != MATCH_PARAMETER), (MATCH_PARAMETER, match)]
 
 
 def _carried_keys(request, preserve_keys):
@@ -280,13 +302,14 @@ def _carried_keys(request, preserve_keys):
     if request is None:
         return []
     keys = tuple(preserve_keys or ()) + PRESENTATION_KEYS
-    return [
-        (key, value)
-        for key, value in request.GET.items()
-        # `page` is not carried: applying a filter changes what the list holds,
-        # so the old page number is meaningless.
-        if key in keys and key != 'page' and value
-    ]
+    return _kept(request, keys)
+
+
+def _kept(request, keys):
+    """Every value of ``keys`` in the address, as pairs. `page` is not kept: another
+    filter changes what the list holds, so the old page number is meaningless."""
+    return [(key, value) for key, values in request.GET.lists()
+            if key in keys and key != 'page' for value in values if value]
 
 
 def _filter_count(request, form, ribbon):
@@ -318,15 +341,110 @@ def _clear_url(request, preserve_keys=()):
     import urllib.parse
 
     keys = tuple(preserve_keys or ()) + PRESENTATION_KEYS
-    kept = [
-        (key, value)
-        for key, value in request.GET.items()
-        # `page` is deliberately dropped: clearing a filter changes what the
-        # list contains, so page 7 of the old result set is meaningless.
-        if key in keys and key != 'page' and value
-    ]
-    query = urllib.parse.urlencode(kept, doseq=True)
+    query = urllib.parse.urlencode(_kept(request, keys))
     return f'{request.path}?{query}' if query else request.path
+
+
+def with_page_sizes(ribbon, request):
+    """``ribbon`` with the page size in force on its links that lead back to this list.
+
+    A view that hands out "the files of this page" reads the size from the address, where it
+    is missing while the table goes by the size a person has chosen before. Asked when the
+    ribbon is drawn, because the table is configured only after the ribbon was built.
+    """
+    sizes = {}
+    for field, size in getattr(request, 'dlux_page_sizes', {}).values():
+        sizes.setdefault(field, set()).add(size)
+    # Two tables that share a field and differ in size: the address can only be right for one.
+    sizes = {field: str(size) for field, (size, *others) in sizes.items() if not others}
+    actions = getattr(ribbon, 'actions', None)
+    if not sizes or not actions:
+        return ribbon
+    from dataclasses import replace
+
+    urls = [_with_sizes(action.url, sizes, request) if action.is_link and not action.is_html else action.url
+            for action in actions]
+    if urls == [action.url for action in actions]:
+        return ribbon
+    return replace(ribbon, actions=[replace(action, url=url) for action, url in zip(actions, urls)])
+
+
+def with_table_sorting(ribbon, request):
+    """``ribbon`` whose filter form and Clear keep the sorting and size of each table on the page.
+
+    `sort` and `per_page` are kept when the ribbon is built. A table with a prefix or with names
+    of its own is known only once it is configured, and a view may have named its own hidden keys.
+    """
+    fields = getattr(request, 'dlux_table_fields', None)
+    if not fields or getattr(ribbon, 'form', None) is None:
+        return ribbon
+    known = {*ribbon.field_names(), *(key for key, _value in ribbon.hidden)}
+    kept = _kept(request, {key for key in fields if key not in known})
+    if not kept:
+        return ribbon
+    from dataclasses import replace
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+
+    clear_url = ribbon.clear_url
+    if ribbon.derived_clear_url:
+        parts = urlsplit(clear_url)
+        query = parse_qsl(parts.query)
+        named = {key for key, _value in query}
+        clear_url = parts._replace(query=urlencode([*query, *(pair for pair in kept if pair[0] not in named)])).geturl()
+    return replace(ribbon, hidden=[*ribbon.hidden, *kept], clear_url=clear_url)
+
+
+def with_search_line(ribbon, request):
+    """``ribbon`` with a line about a search with several words: how many records hold them all, how many miss one,
+    or that the exact text was searched, and which limit was applied. The counts are those of the one table with the
+    rows of the FilterSet. It is configured only after the ribbon was built."""
+    filterset = getattr(ribbon, 'filterset', None)
+    note = getattr(filterset, 'dlux_search', None)
+    if not note:
+        return ribbon
+    parts, strings = [], ribbon.strings
+    if len(note.words) > 1:
+        from ..utils.page_tables import carries_conditions, record_count, went_through
+
+        shown = [one for one in getattr(request, 'dlux_tables', ()) if went_through(request, one, filterset)]
+        table = shown[0] if len(shown) == 1 and carries_conditions(shown[0], filterset) else None
+        total = record_count(table) if table is not None and one_row_per_record(table.data.data) else 0
+        if total:
+            full = full_count(table)
+            near = total - full if full is not None else 0
+            parts.append((strings['search_count_near' if near else 'search_count'])
+                         .replace('{full}', f'{total - near:,}').replace('{near}', f'{near:,}'))
+    if searched_exactly(note):
+        parts.append(strings['search_exact_line'])
+    if note.limit:
+        parts.append(limit_text(note.limit, strings))
+    if not parts:
+        return ribbon
+    from dataclasses import replace
+
+    return replace(ribbon, search_line=' '.join(parts))
+
+
+def _with_sizes(url, sizes, request):
+    from html import unescape
+    from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
+
+    from django.utils.safestring import SafeData
+
+    text = unescape(url) if isinstance(url, SafeData) else str(url)
+    parts = urlsplit(text)
+    # `request.path` is decoded, a link is mostly not.
+    if (text.startswith('#') or (parts.path not in ('', request.path) and unquote(parts.path) != request.path)
+            or (parts.scheme and not parts.netloc) or parts.netloc not in ('', request.get_host())):
+        return url
+    named = dict(parse_qsl(parts.query, keep_blank_values=True))
+    # The link keeps a size of its own. One that was only copied from the address may have been refused.
+    missing = {field: size for field, size in sizes.items()
+               if named.get(field) != size and named.get(field) in (None, request.GET.get(field))}
+    if not missing:
+        return url
+    kept = [pair for pair in parse_qsl(parts.query, keep_blank_values=True) if pair[0] not in missing]
+    return parts._replace(query=urlencode([*kept, *missing.items()])).geturl()
 
 
 def build_action(spec, request=None):
@@ -359,6 +477,12 @@ def build_action(spec, request=None):
         # Developer-supplied markup from view code, not user input.
         html=mark_safe(raw_html) if raw_html else '',
     )
+
+
+def built_actions(specs, request=None):
+    """``specs``, dicts or ready actions, as actions; those the reader may not use are left out."""
+    built = (build_action(spec, request=request) for spec in specs or ())
+    return [action for action in built if action is not None]
 
 
 def action_destination_key(action):
@@ -394,18 +518,24 @@ def action_destination_key(action):
     return ''
 
 
-def _order_actions(actions, order):
+def _destination_parts(key):
+    """The path of a destination key, and its parameters."""
     from urllib.parse import parse_qsl
 
+    path, _mark, query = key.partition('?')
+    return path, set(parse_qsl(query, keep_blank_values=True))
+
+
+def _order_actions(actions, order):
     ranks = {key: index for index, key in enumerate(order)}
-    query_orders = [(set(parse_qsl(key[6:])), index) for key, index in ranks.items() if key.startswith('dest:?')]
+    query_orders = [(*_destination_parts(key), index) for key, index in ranks.items() if '?' in key]
     def rank(action):
         key = action_destination_key(action)
         if key in ranks:
             return ranks[key]
-        if key.startswith('dest:?'):
-            query = set(parse_qsl(key[6:]))
-            matches = [(len(pairs), index) for pairs, index in query_orders if pairs and pairs <= query]
+        if '?' in key:
+            path, query = _destination_parts(key)
+            matches = [(len(pairs), index) for stored, pairs, index in query_orders if stored == path and pairs and pairs <= query]
             if matches:
                 return max(matches, key=lambda match: match[0])[1]
         return len(ranks)
@@ -413,6 +543,20 @@ def _order_actions(actions, order):
     movable.sort(key=rank)
     ordered = iter(movable)
     return [next(ordered) if action_destination_key(action) else action for action in actions]
+
+
+def _overlay_of(key, overlays, request):
+    """The edit stored for ``key``, also where the link carries the filters or the page of the address with it."""
+    if key in overlays or '?' not in key or request is None:
+        return overlays.get(key)
+    path, pairs = _destination_parts(key)
+    carried = {(name, value) for name, values in request.GET.lists() for value in values}
+    matches = []
+    for stored, overlay in overlays.items():
+        stored_path, own = _destination_parts(stored)
+        if stored_path == path and own <= pairs and pairs - own <= carried:
+            matches.append((len(own), overlay))
+    return max(matches, key=lambda match: match[0])[1] if matches else None
 
 
 def _apply_action_overlays(actions, overlays, request=None):
@@ -427,7 +571,7 @@ def _apply_action_overlays(actions, overlays, request=None):
 
     kept = []
     for action in actions:
-        overlay = overlays.get(action_destination_key(action))
+        overlay = _overlay_of(action_destination_key(action), overlays, request)
         if not isinstance(overlay, dict):
             kept.append(action)
             continue

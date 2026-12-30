@@ -1,18 +1,7 @@
 // Functional tests for the wizard's appearance cluster.
 //
-// Movable: initSetupThemePicker, initSetupFontPicker.
-// Not movable: initSetupTableDensityPicker, initSetupSidebarDensityPicker —
-// their markup is never rendered (see the last test).
-//
-// Written BEFORE those four move to setup/js/appearance.js, so the split has a
-// net to fall into rather than being verified after the fact. Every assertion
-// here describes behaviour that must survive the move unchanged.
-//
-// The cluster spans TWO surfaces despite the "Setup" prefix on every name:
-// base.html loads setup/js/main.js on every page, so its `scan(document)` runs
-// site-wide. The theme and font pickers are wizard markup; the density pickers
-// are only rendered by system/options.html. Splitting this cluster on the
-// assumption that it is wizard-only would silently break the Options page.
+// The theme and font pickers of setup/js/appearance.js. The density pickers are only
+// rendered by system/options.html (see the last test).
 //
 // Run:  node --test 'tests-e2e/*.test.mjs'
 
@@ -154,19 +143,9 @@ describe('wizard appearance cluster', { concurrency: 1 }, () => {
   });
 
   test('the setup-mode density picker markup is never rendered', async () => {
-    // Records a finding rather than asserting behaviour. `initSetupTableDensityPicker`
-    // and `initSetupSidebarDensityPicker` bind to `[data-setup-*-density-picker]`,
-    // which previews/table_density.html and previews/sidebar_density.html emit only
-    // under `picker_mode == 'setup'` — and nothing in dlux passes that. All six
-    // includes pass 'options'. So both inits are unreachable in this package.
-    //
-    // They were left in main.js rather than moved with the rest of the appearance
-    // cluster: code that cannot be exercised cannot be verified across a move. They
-    // were also not deleted — dlux ships its templates, so a downstream project can
-    // include them with picker_mode='setup' and light this path up.
-    //
-    // If that mode is ever wired here, this test fails and the two inits become
-    // testable and movable.
+    // Records a finding rather than asserting behaviour: previews/table_density.html and
+    // previews/sidebar_density.html have a `picker_mode == 'setup'` that nothing in dlux
+    // passes (all six includes pass 'options'), and no script of the settings starts it.
     await server.stop();
     server = await startServer({ configured: true });
     const { ctx, page } = await loggedInPage(browser);
@@ -176,7 +155,7 @@ describe('wizard appearance cluster', { concurrency: 1 }, () => {
       assert.ok(cards.includes('table-density'), 'the table-density card should be on the Options page');
       assert.equal(
         await page.$('[data-setup-table-density-choice]'), null,
-        'setup-mode density markup is now rendered — the two dead inits are live again',
+        'setup-mode density markup is rendered, and nothing starts it',
       );
       assert.equal(await page.$('[data-setup-sidebar-density-choice]'), null);
     } finally {

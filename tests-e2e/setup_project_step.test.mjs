@@ -97,6 +97,7 @@ describe('setup wizard project settings step', { concurrency: 1 }, () => {
       assert.match(page.url(), /\/sys\/setup\/$/, 'the wizard stays open');
       assert.equal(await visibleStep(page), last, 'reopened on the step with the error');
       assert.equal(await page.isVisible('.wizard-step:not(.d-none) .invalid-feedback'), true);
+      await page.waitForFunction((name) => document.activeElement?.name === name, LIMIT, { timeout: 5000 });
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   });

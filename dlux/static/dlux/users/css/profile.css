@@ -11,8 +11,8 @@
     position: relative;
     overflow: hidden;
     border-radius: 50%;
-    width: 200px;
-    height: 200px;
+    width: min(200px, 100%);
+    aspect-ratio: 1;
     margin: 0 auto;
     box-shadow: 0 4px 15px rgba(0,0,0,0.1);
     border: 4px solid rgba(255, 255, 255, 0.8);
@@ -32,6 +32,7 @@
     font-weight: 600;
     color: var(--title);
     margin-bottom: 1.5rem;
+    overflow-wrap: anywhere;
 }
 
 /* Scoped Action Button for View Profile */
@@ -42,6 +43,11 @@
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
+}
+
+.dlux-profile-round-icon + div {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .glass-profile .action-btn {
@@ -122,6 +128,7 @@
     padding: 10px 25px;
     font-weight: 600;
     display: inline-flex;
+    max-width: 100%;
     align-items: center;
     gap: 8px;
     transition: all 0.2s;
@@ -218,6 +225,11 @@ html[dir="rtl"] .timeline-dot {
     color: var(--dlux-accent-text_dark, var(--primal_dark));
 }
 
+/* The old values of a change: Bootstrap's grey is too faint here. */
+.activity-timeline .text-secondary {
+    color: var(--htitle) !important;
+}
+
 /* --- Profile Completeness --- */
 /* Deliberately fixed, and marked `data-dlux-card-edges-ignore` in the template:
    this wraps a progress meter, and a card-sized radius on an 8px-tall track
@@ -239,6 +251,7 @@ html[dir="rtl"] .timeline-dot {
     font-weight: 600;
     color: var(--title);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
 }
 
@@ -255,6 +268,7 @@ html[dir="rtl"] .timeline-dot {
 }
 
 .security-method-row {
+    gap: 0.75rem;
     border: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.12) !important;
     border-radius: 12px;
     margin-bottom: 0.65rem;
@@ -371,9 +385,51 @@ html[dir="rtl"] .timeline-dot {
     text-align: center;
 }
 
+/* The cards of a section carry a margin for the next one. */
+.glass-profile > .glass-card:last-child {
+    margin-bottom: 0 !important;
+}
+
 @media (max-width: 575.98px) {
+    .glass-profile {
+        padding: 1.25rem 1rem;
+    }
+
+    /* The three sections in one row, in every language. */
+    .dlux-account-sections .nav-link {
+        padding-inline: 0.7rem;
+    }
+
+    .dlux-account-sections .nav-link .bi {
+        display: none;
+    }
+
     .profile-session-row {
         grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    :root.accessibility-large-text .glass-card .action-btn {
+        padding-inline: 1rem;
+    }
+
+    :root.accessibility-large-text .security-method-row {
+        flex-wrap: wrap;
+    }
+
+    :root.accessibility-large-text .security-method-row .btn {
+        min-width: min(5.5rem, 100%);
+    }
+
+    :root.accessibility-large-text .glass-profile .badge {
+        white-space: normal;
+    }
+
+    :root.accessibility-large-text .security-method-row > :last-child {
+        margin-inline-start: auto;
+    }
+
+    :root.accessibility-large-text .profile-session-row {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .profile-session-action {

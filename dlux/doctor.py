@@ -517,6 +517,44 @@ def _check_settings_helper(ctx):
     )
 
 
+def _configuration_sources():
+    """``(name, settings)`` of the project's own configuration: ``DLUX_CONFIG`` and config.json."""
+    import json
+
+    from .utils.import_export import resolve_system_settings_config_json_path
+
+    sources = [('DLUX_CONFIG', getattr(settings, 'DLUX_CONFIG', None))]
+    path = resolve_system_settings_config_json_path()
+    if path is not None and path.is_file():
+        try:
+            payload = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            payload = None
+        if isinstance(payload, dict) and isinstance(payload.get('settings'), dict):
+            payload = payload['settings']
+        sources.append(('config.json', payload))
+    return [(name, source) for name, source in sources if isinstance(source, dict)]
+
+
+@check('settings.old_names', 'settings', 'The project configuration uses the current names')
+def _check_old_names(ctx):
+    from .system.old_names import REMOVED_IN, old_names_in
+    from .system.registry import get_config_aliases
+
+    found = [
+        f"{name}: {', '.join(f'{old} is now {new}' for old, new in names)}"
+        for name, source in _configuration_sources() if (names := old_names_in(source, get_config_aliases()))
+    ]
+    if found:
+        return warn(
+            f"Older names of settings are still used. {'. '.join(found)}.",
+            f'They are read until DjangoLux {REMOVED_IN}. Write the current names '
+            '(docs/deprecation-countdown.md). Keep a switch that is off under both names '
+            'while you may go back to a release that knows only the older one.',
+        )
+    return ok('DLUX_CONFIG and config.json need no older name of the homepage, the search or a switch.')
+
+
 @check('settings.inplace_navigation', 'settings', 'Pages switch without a page load')
 def _check_inplace_navigation(ctx):
     if not ctx.db_available:
@@ -624,6 +662,23 @@ def _check_migrations(ctx):
     )
 
 
+@check('db.second_labels', 'database', 'Second labels belong to fields of the project')
+def _check_second_labels(ctx):
+    if not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    from .second_labels import lost_fields
+    lost = lost_fields()
+    if not lost:
+        return ok('No second text belongs to a field that is gone.')
+    listed = ', '.join(f'{name} ({number})' for name, number in sorted(lost.items())[:5])
+    if len(lost) > 5:
+        listed += f' (+{len(lost) - 5} more)'
+    return warn(
+        f'Texts in other languages of fields that the code does not have: {listed}. They are kept and shown nowhere.',
+        'Nothing breaks by it. If a field was renamed, its texts still stand under the earlier name.',
+    )
+
+
 @check('db.system_config', 'database', 'System settings row loads')
 def _check_system_config(ctx):
     if not ctx.db_available:
@@ -648,12 +703,12 @@ def _check_home_page(ctx):
     from .system.settings_diff import unknown_pages
     try:
         row = SystemSettings.load()
-        missing = unknown_pages({'homepage_config': row.homepage_config, 'home_url': row.home_url})
+        missing = unknown_pages({'homepage_config': row.homepage_config})
     except Exception as exc:
         return skip(f'Could not check it: {type(exc).__name__}.')
     if missing:
         return warn(f"The home page setting names a page this project does not have: {', '.join(missing)}. "
-                    'The profile page (or sign-in) opens in its place.',
+                    'The person\'s Overview (or sign-in) opens in its place.',
                     'Choose another home page in System Settings.')
     return ok('The home page setting leads to a page of this project.')
 
@@ -909,6 +964,41 @@ def _check_ocr_service(ctx):
             'Rebuild the project image with django-lux[ocr], then recreate the ocr service.',
         )
     return ok(f"{health.get('engine', 'OCR')} {health.get('engine_version', '')} answers at {options['service_url']}.".replace('  ', ' '))
+
+
+@check('services.file_text_index', 'services', 'Search index over the texts of files')
+def _check_file_text_index(ctx):
+    """Never a problem: without the index a search reads all texts and finds the same."""
+    if ctx is not None and not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    from .ocr import config as ocr_config
+    from .text_index import files
+
+    if files.state() == 'missing' and not ocr_config()['search']:
+        return skip('Not needed: the texts of files are not searched.')
+    return _text_index_state(files)
+
+
+@check('services.second_label_index', 'services', 'Search index over the second labels')
+def _check_second_label_index(ctx):
+    if ctx is not None and not ctx.db_available:
+        return skip('Skipped: the database is unreachable.')
+    from .text_index import labels
+
+    return _text_index_state(labels)
+
+
+def _text_index_state(index):
+    return {
+        'ready': ok('In place: a search reads only the texts that can hold its words.'),
+        'building': ok('Being built. Until it is done a search reads all texts.'),
+        'missing': ok('Not there yet: the worker builds it within 15 minutes. Until then a search reads all texts.'),
+        'small': skip(f'Not needed: there are fewer than {index.FROM_TEXTS} texts.'),
+        'refused': skip('Not possible: PostgreSQL has no pg_trgm, this user may not create it (CREATE on the database), or '
+                        "the database's language setting knows no Arabic letters. The worker's log says which. "
+                        'A search reads all texts.'),
+        'unsupported': skip('Only with PostgreSQL.'),
+    }[index.state()]
 
 
 @check('stack.schema', 'services', 'Stack files match the stack contract schema')

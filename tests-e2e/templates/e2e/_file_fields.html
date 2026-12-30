@@ -1,0 +1,4 @@
+{% load crispy_forms_tags %}
+<form class="dlux-form" method="post" enctype="multipart/form-data" data-e2e-files="{{ page }}">
+  {% for form in forms %}{% crispy form %}{% endfor %}
+</form>

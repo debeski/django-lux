@@ -1,0 +1,6 @@
+{% extends 'dlux/base.html' %}
+{% block title %}Settings steps{% endblock %}
+{% block content %}
+<h1>Settings steps</h1>
+{% for form in forms %}<section class="mb-4">{% include 'dlux/setup/step_form.html' %}</section>{% endfor %}
+{% endblock %}

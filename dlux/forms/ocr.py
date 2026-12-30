@@ -1,12 +1,12 @@
 """OCR's Extra Features controls and save policy (``extra_config['ocr']``)."""
 
 from crispy_forms.layout import Div, Field, Row
+from django import forms
 from django.urls import reverse
 from django.utils.html import escape
 
 from .. import ocr
 from ..ocr import CONFIG_KEY, MODES, available, normalize_ocr_config
-from ..system.constants import SETUP_STEP_EXTRAS
 from ..utils.markup import FinishedHTML
 from ..widgets import DluxChoiceSelectorWidget, DluxMultipleChoiceSelectorWidget
 from .builders import _bind_choice_selector_widget, _boolean_field_checked, build_settings_toggle_field
@@ -35,20 +35,50 @@ MODE_LABELS = {
 }
 
 
+class OcrFields(forms.Form):
+    """The fields of this section, for the step that shows it."""
+
+    ocr_enabled = forms.BooleanField(required=False)
+    ocr_auto_on_save = forms.BooleanField(required=False)
+    ocr_search = forms.BooleanField(required=False)
+    ocr_background_enabled = forms.BooleanField(required=False)
+    ocr_background_interval = forms.IntegerField(required=False, min_value=60, max_value=86400)
+    ocr_background_batch_size = forms.IntegerField(required=False, min_value=1, max_value=100)
+    ocr_background_queue_limit = forms.IntegerField(required=False, min_value=1, max_value=1000)
+    ocr_automatic_models = forms.MultipleChoiceField(required=False)
+    ocr_mode = forms.ChoiceField(required=False)
+    ocr_service_url = forms.RegexField(
+        required=False, max_length=200, regex=r'^https?://[^\s/]+(:\d+)?/?$',
+        widget=forms.TextInput(attrs={'dir': 'ltr', 'spellcheck': 'false'}))
+    ocr_timeout = forms.IntegerField(required=False, min_value=30, max_value=7200)
+    ocr_max_file_mb = forms.IntegerField(required=False, min_value=1, max_value=512)
+    ocr_threads = forms.IntegerField(required=False, min_value=1, max_value=16)
+    # Confirms a change of `ocr_enabled`, which starts or stops the ocr service; never stored.
+    ocr_current_password = forms.CharField(
+        required=False, strip=False,
+        widget=forms.PasswordInput(render_value=False, attrs={'autocomplete': 'current-password'}))
+
+
 def _ocr_models():
     from ..files.specs import registered_document_files
 
     return {spec.model._meta.label_lower: spec.model for spec in registered_document_files() if spec.ocr}
 
 
+def read_ocr(row):
+    config = normalize_ocr_config((row.extra_config or {}).get(CONFIG_KEY))
+    models = _ocr_models()
+    return {
+        **{f'ocr_{key}': config[key] for key in FIELDS},
+        'ocr_automatic_models': list(models) if config['automatic_models'] is None else [
+            key for key in config['automatic_models'] if key in models],
+    }
+
+
 def configure_ocr_fields(form, strings):
     config = normalize_ocr_config((form.instance.extra_config or {}).get(CONFIG_KEY))
-    active_step = not form.single_step_mode or form.single_step_index == SETUP_STEP_EXTRAS
     for key in FIELDS:
-        form.initial['ocr_' + key] = config[key]
-        field = form.fields['ocr_' + key]
-        field.label = strings.get(*LABELS[key])
-        field.disabled = not active_step
+        form.fields['ocr_' + key].label = strings.get(*LABELS[key])
     choices = [(mode, strings.get(*MODE_LABELS[mode])) for mode in MODES]
     form.fields['ocr_mode'].choices = choices
     _bind_choice_selector_widget(
@@ -72,9 +102,6 @@ def configure_ocr_fields(form, strings):
         label = translate_activity_log_model_name(key, strings)
         choices.append((key, str(model._meta.verbose_name_plural) if label == key else label))
     form.fields['ocr_automatic_models'].choices = choices
-    form.initial['ocr_automatic_models'] = list(models) if config['automatic_models'] is None else [
-        key for key in config['automatic_models'] if key in models
-    ]
     _bind_choice_selector_widget(form.fields['ocr_automatic_models'], DluxMultipleChoiceSelectorWidget(choices=choices, variant='card', searchable=True))
     form.fields['ocr_automatic_models'].help_text = strings.get('help_sys_ocr_automatic_models', 'Excluded models receive no automatic or background OCR. Manual Run OCR remains available. With every model selected, models added later are included too.')
     form.fields['ocr_background_enabled'].help_text = strings.get('help_sys_ocr_background_enabled', 'Catch up on older files that have no OCR result. Finished and failed files are skipped; manual reads take priority.')
@@ -83,7 +110,6 @@ def configure_ocr_fields(form, strings):
         'help_sys_ocr_current_password',
         'Needed only when you turn OCR on or off: saving then starts or stops the ocr service through Composer.',
     )
-    form.fields['ocr_current_password'].disabled = not active_step
 
 
 def _stored_enabled(form):
@@ -101,8 +127,6 @@ def clean_ocr(form, cleaned):
     from ..ocr import valid_service_url
 
     form._ocr_service_operation = ''
-    if form.single_step_mode and form.single_step_index != SETUP_STEP_EXTRAS:
-        return
     if cleaned.get('ocr_service_url') and not valid_service_url(cleaned['ocr_service_url']):
         form.add_error('ocr_service_url', get_strings().get('ocr_service_internal_only', 'Use an internal service name or a private LAN address.'))
     if 'ocr_enabled' not in cleaned or form.fields['ocr_enabled'].disabled:
@@ -235,10 +259,9 @@ def ocr_settings_layout(form, strings):
 def apply_ocr(form, instance):
     if 'ocr_enabled' not in form.cleaned_data:
         return
-    if form.single_step_mode and form.single_step_index != SETUP_STEP_EXTRAS:
-        return
     extra = dict(instance.extra_config or {})
-    config = normalize_ocr_config(extra.get(CONFIG_KEY))
+    stored = extra.get(CONFIG_KEY)
+    config = normalize_ocr_config(stored)
     locked = not available(config)
     config['enabled'] = bool(form.cleaned_data.get('ocr_enabled'))
     # With OCR off, or no engine to run it, its other controls are disabled and
@@ -258,7 +281,7 @@ def apply_ocr(form, instance):
         # Every model ticked means all of them, so one registered later is read too.
         if offered and offered <= set(form.cleaned_data.get('ocr_automatic_models') or ()):
             config['automatic_models'] = None
-    extra[CONFIG_KEY] = normalize_ocr_config(config)
+    extra[CONFIG_KEY] = {**(stored if isinstance(stored, dict) else {}), **normalize_ocr_config(config)}
     instance.extra_config = extra
     operation = getattr(form, '_ocr_service_operation', '')
     request = getattr(form, 'request', None)

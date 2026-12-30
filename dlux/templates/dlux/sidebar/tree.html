@@ -1,4 +1,4 @@
-{% if tree_state %}
+{% load dlux_tags %}{% if tree_state %}
     {{ tree_state|json_script:"sidebarTreeData" }}
 {% endif %}
 
@@ -25,13 +25,15 @@
                 {% if entry.notification_model_keys %}
                 <span class="dlux-sidebar-notification-badge{% if not sidebar_notification_badges_enabled or not entry.notification_count %} d-none{% endif %}"
                       data-dlux-sidebar-notification-badge
+                      data-dlux-count="{{ entry.notification_count }}"
                       aria-label="{{ entry.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}"
                       title="{{ entry.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}">{{ entry.notification_display_count }}</span>
-                {% endif %}
+                {% endif %}{% dlux_menu_badge entry 'sidebar' %}
             </button>
             {% if entry.url and entry.url != '#' %}
-            <a href="{{ entry.url }}" class="group-url-btn" title="{{ entry.label }}">
-                <i class="bi bi-kanban group-url-icon"></i>
+            <a href="{{ entry.url }}" class="group-url-btn" title="{{ entry.label }}"{% if entry.url_name %} data-url-name="{{ entry.url_name }}"{% endif %}>
+                <i class="bi bi-kanban group-url-icon" aria-hidden="true"></i>
+                <span class="visually-hidden">{{ entry.label }}</span>{% dlux_menu_badge entry.url_name 'sidebar' %}
             </a>
             {% endif %}
         </h2>
@@ -49,9 +51,10 @@
                     {% if item.notification_model_keys %}
                     <span class="dlux-sidebar-notification-badge{% if not sidebar_notification_badges_enabled or not item.notification_count %} d-none{% endif %}"
                           data-dlux-sidebar-notification-badge
+                          data-dlux-count="{{ item.notification_count }}"
                           aria-label="{{ item.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}"
                           title="{{ item.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}">{{ item.notification_display_count }}</span>
-                    {% endif %}
+                    {% endif %}{% dlux_menu_badge item 'sidebar' %}
                 </a>
                 {% endfor %}
             </div>
@@ -71,7 +74,7 @@
               data-dlux-sidebar-notification-badge
               aria-label="{{ entry.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}"
               title="{{ entry.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications|default:'unread notifications' }}">{{ entry.notification_display_count }}</span>
-        {% endif %}
+        {% endif %}{% dlux_menu_badge entry 'sidebar' %}
     </a>
     {% endif %}
 {% empty %}

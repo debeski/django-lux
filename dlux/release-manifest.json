@@ -1,18 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.21.2",
+  "version": "1.22.0b1",
   "display": {
-    "summary": "Pages change without flashing the menu and the bars, on every site. On a phone everything is smaller and the tools fit on one line.",
+    "summary": "One place for everything that is yours, records in two languages, a search that understands several words, and lists you can download. On a phone: a bar at the bottom of the screen and tools that stay in view.",
     "highlights": [
-      "Moving between pages keeps the sidebar and the titlebar still, on every site. System Settings > Components can switch it: Automatic, On or Off.",
-      "Phones: smaller text and spacing on every page, and a lower bar that shows the name of the page.",
-      "Phones: search, filters and the main button of a list stand on one line. The other buttons are behind three dots, with their names.",
-      "Phones: two lines under a table, the pages with the total, then Rows and Density side by side.",
-      "The question about unsaved changes has short answers on a phone: Back, Discard, Save.",
-      "Phones: columns are arranged in a list that fits, and a long press on a row opens its menu more easily.",
-      "Deleting from a list asks once and names the record. If it cannot be deleted, the reason is shown."
+      "Options is now your own place: Overview with your pins, Account and Preferences. A new Compact style shows every preference on one page.",
+      "A text can have its other language beside it, typed, suggested or filled in by itself. System Settings > Tables and data chooses the fields.",
+      "Search finds several words in any order, then records that miss one, and marks what it found. The button in the box switches to the exact text.",
+      "Lists can be downloaded as Excel with their files, with clear file names. You choose per table in System Settings.",
+      "Every table has a default order, and the arrow in a column shows it.",
+      "The search, the buttons and the table header stay in view while you scroll.",
+      "Phones: a bar at the bottom for the pages you use most, if it is switched on. The search box grows while you type.",
+      "Cards, columns, menus and buttons are put in order by dragging, with a finger or with the keyboard."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.21.2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.22.0b1"
   },
   "requires": {
     "updater_schema": ">=1",

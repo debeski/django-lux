@@ -7,7 +7,7 @@ Step 2 of [System Settings](../system-configuration.md).
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Allow User Language Override** `allow_user_language_override` | on | People choose their own language in Options, in the titlebar when [its switcher](titlebar.md) is on, and with the language buttons on the sign-in, sign-up and policy pages. Off, all of these disappear and everyone gets the default language. |
+| **Allow User Language Override** `allow_user_language_override` | on | People choose their own language in Preferences, in the titlebar when [its switcher](titlebar.md) is on, and with the language buttons on the sign-in, sign-up and policy pages. Off, all of these disappear and everyone gets the default language. |
 | **Available Languages** `languages` | English, Arabic | The languages of the site, in the [language table](#the-language-table). |
 | **Default Language** `default_language` | English | The language of everyone, visitors included, who has not chosen another one. It is the round button on a language's row. |
 | **Interface Translations** `translations_override` | none | The texts you changed, in the [translation table](#the-translation-table). |
@@ -28,9 +28,9 @@ Each language in the table can be renamed, given another direction or flag, made
 
 Every text of the interface, one row for each key and one column for each language.
 
-- **All parts**, or one tab: *Dlux* for DjangoLux's own texts, and one for each app of your project that has texts. Texts you changed stay in their own tab; the filter *Overrides* lists them.
-- **Search Translations** looks in the keys and in the texts.
-- **Filter**: *All*, *Missing* (a language has no text for the key), or *Overrides* (changed here).
+- **Part**: the texts come in parts. Those of your own project are first, one part for each app that has texts; then one for each component of DjangoLux, such as *Sign-in*, *Sidebar* or *Email*; *All parts* is last. A text you changed stays in its part.
+- **Search Translations** looks in the keys and in the texts of every part, and each row then names its part. Choose a part to narrow what was found.
+- **Filter**: *All*, *Missing* (a language has no text for the key), or *Overrides* (changed here). It looks in every part too.
 - Type into a cell to change a text for this site. The mark under a cell says where the text comes from. Only changed texts are stored; clear one to go back to the original. A DjangoLux update keeps your changes and brings new texts beside them.
 
 See [Translations](../translation-guide.md) for the texts of your own project.

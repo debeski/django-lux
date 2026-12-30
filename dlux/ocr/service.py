@@ -8,12 +8,17 @@ unchanged file is never read twice.
 
 import hashlib
 import logging
+import time
 from datetime import timedelta
 
-from django.db import IntegrityError, transaction
+from django.core.exceptions import EmptyResultSet
+from django.db import DatabaseError, DataError, IntegrityError, connections, transaction
 from django.utils import timezone
 
+from ..text_index import files
+from ..utils.arabic import terms_asked_together
 from ..utils.common import get_instance_scope_id
+from ..utils.pk_in import PkIn
 from . import RETRY_DELAYS, automatic_model_allowed, config, runnable
 from .client import OCRBusy, OCRRejected, OCRUnavailable, call_service
 
@@ -22,6 +27,12 @@ log = logging.getLogger('dlux')
 # django.tasks priorities, higher first: Run OCR, then automatic reads, then backfill.
 PRIORITY = {'manual': 0, 'auto': -6, 'backfill': -9}
 ACTIVE_STATUSES = ('pending', 'running')
+#: A search among so many records reads the texts of these only; among more, all texts of their model.
+FEW_RECORDS = 5000
+#: So many texts are read at once where the index names them, whatever else would leave out more.
+FEW_TEXTS = 1000
+#: Seconds between the attempts to store a text that was read.
+STORE_DELAYS = (1, 5, 15)
 
 
 def ocr_specs(model_or_instance):
@@ -183,7 +194,7 @@ def run(result_id, *, takeover=False):
     """Read one row's file. Raises ``OCRUnavailable`` when the caller should retry later.
 
     A ``running`` row is left alone while its claim is fresh, unless ``takeover``
-    says the claim belonged to this task's own lost run.
+    says the claim belonged to an attempt of this task that ended without a word.
     """
     from dlux.models import FileText
 
@@ -193,7 +204,7 @@ def run(result_id, *, takeover=False):
         if result is None or result.status == 'done' or (claimed and not takeover):
             return result
         if claimed:
-            log.warning('OCR for file text %s takes over the claim of a run lost with its worker.', result.pk)
+            log.warning('OCR for file text %s takes over the claim of an attempt that was broken off.', result.pk)
         if not runnable():
             raise OCRUnavailable('OCR is disabled or this image has no OCR engine; queued work will retry after it can run.')
         document = result.document
@@ -256,12 +267,39 @@ def _store(result, payload):
     result.error = f'Pages that could not be read: {", ".join(str(index + 1) for index in failed)}' if failed else ''
     result.status = 'done'
     result.finished_at = timezone.now()
-    result.save(update_fields=[
+    return _save_text(result, [
         'engine', 'engine_version', 'model_version', 'markdown', 'text', 'pages',
         'page_count', 'mean_confidence', 'timings', 'duration_ms', 'error',
         'status', 'finished_at', 'updated_at',
     ])
-    return result
+
+
+def _save_text(result, fields):
+    """Store a text that was read. Reading takes minutes, so the database gets a few chances first; then the file
+    goes back to the queue. One that no database takes, as with a NUL character, fails at once."""
+    using = result._state.db
+    for delay in (*STORE_DELAYS, None):
+        try:
+            with transaction.atomic(using=using):
+                result.save(update_fields=fields)
+            return result
+        except (DataError, ValueError) as exc:
+            return _finish(result, 'failed', error=f'The text could not be stored: {exc}')
+        except DatabaseError as exc:
+            error = f'The text was read but could not be stored: {" ".join(str(exc).split())}'
+            log.warning('File text %s: %s', result.pk, error)
+        try:
+            if not connections[using].in_atomic_block:
+                connections[using].close_if_unusable_or_obsolete()
+            if delay is None:
+                _finish(result, 'pending', error=error)
+            elif files.drop_unusable(using):
+                continue
+        except DatabaseError:
+            log.warning('File text %s: the database is away.', result.pk)
+        if delay is not None:
+            time.sleep(delay)
+    raise OCRUnavailable(error)
 
 
 def saved_file_changed(model, pk, fields):
@@ -315,12 +353,144 @@ def connect():
     from dlux.utils.arabic import register_model_text_search
 
     post_save.connect(document_saved, dispatch_uid='dlux.ocr.document_saved', weak=False)
-    register_model_text_search(text_search_q)
+    register_model_text_search(text_search_q, texts_to_read)
+
+
+class _Found(PkIn):
+    """The listed records that a text search found. While a filter is at work it notes which queries use it."""
+
+    def as_sql(self, compiler, connection):
+        if (together := terms_asked_together()) is not None:
+            together.used_in.append(compiler.query)
+        return super().as_sql(compiler, connection)
 
 
 def text_search_q(model, term):
     """The model-text search hook: OCR matches for models with OCR files, else None."""
     return search_q(model, term) if ocr_specs(model) else None
+
+
+def _searched_fields(model):
+    """The files of ``model`` whose text a search reads: none that it hides from the signed-in user."""
+    from dlux.middleware import get_current_user
+    from dlux.utils.authorization import hidden_fields
+
+    specs = ocr_specs(model)
+    if not specs or not config()['search']:
+        return []
+    hidden = hidden_fields(get_current_user(), model)
+    return [spec.field_name for spec in specs if spec.field_name not in hidden]
+
+
+def texts_to_read(model, term):
+    """The share of the texts that a search for ``term`` reads, as far as the index says it before."""
+    from dlux.utils.arabic import arabic_search_pattern
+
+    together, pattern = terms_asked_together(), arabic_search_pattern(term)
+    if together is None or pattern not in together.terms or not _searched_fields(model):
+        return None
+    known = files.named(together.terms, together.kept, _texts_database())
+    if known is None:
+        return None
+    texts, named = known
+    return 1 if named[pattern] is None else len(named[pattern]) / texts
+
+
+def _read_together(model, fields, pattern):
+    """The keys of the records whose text matches, from one reading of the texts for all terms that are asked
+    together. None where the text has to be asked for this one.
+
+    Most of the time of a search goes into unpacking the stored texts, and each question unpacks them again.
+    Where few records are searched, only their texts are read.
+    """
+    together, texts = terms_asked_together(), _current_texts(model, fields)
+    if together is None or pattern not in together.patterns or connections[texts.db].vendor != 'postgresql':
+        return None
+    place = 'dlux.ocr', model, tuple(fields)
+    known = files.named(together.terms, together.kept, texts.db)
+    if known is not None:
+        return _read_named(together, known[1], model, place, texts, pattern)
+    found = together.kept.setdefault((*place, None), {})
+    if pattern not in found and (few := together.few(FEW_RECORDS, model)) is not None:
+        if not few:
+            return few
+        found, texts = together.kept.setdefault((*place, few), {}), texts.filter(object_id__in=few)
+    if pattern not in found:
+        found.update(_read_texts(texts, [one for one in together.patterns if one not in found]))
+    return found[pattern]
+
+
+def _read_named(together, named, model, place, texts, pattern):
+    """The same from the texts that the index names, each read for the terms that it can hold."""
+    whole = found = together.kept.setdefault((*place, None), {})
+    if pattern in whole:
+        return whole[pattern]
+    read = together.kept.get((*place, together.narrowed), {}) if together.searches(model) else {}
+    if pattern in read:
+        together.cut = True
+        return read[pattern]
+
+    def quick(one):
+        return named[one] is not None and len(named[one]) <= FEW_TEXTS
+
+    if quick(pattern):
+        wanted = filter(quick, together.terms)
+    else:
+        # A text stands only where each part of it stands, such as its words.
+        parts, few = [whole[one] for one in whole if one in pattern], together.few(FEW_RECORDS, model)
+        if parts:
+            few = frozenset(min(parts, key=len)).intersection(*() if few is None else (few,))
+        waiting = together.in_turn and few is None and together.searches(model)
+        wanted = [pattern] if parts or waiting else together.patterns
+        if few is not None:
+            if not few:
+                return few
+            found, texts = together.kept.setdefault((*place, few), {}), texts.filter(object_id__in=few)
+    if pattern not in found:
+        found.update(_read_texts(texts, [one for one in dict.fromkeys((pattern, *wanted)) if one not in found], named))
+    return found[pattern]
+
+
+def _texts_database():
+    from dlux.models import FileText
+
+    return FileText.all_objects.all().db
+
+
+def _current_texts(model, fields, **more):
+    from django.contrib.contenttypes.models import ContentType
+
+    from dlux.models import FileText
+
+    return FileText.all_objects.filter(
+        content_type=ContentType.objects.get_for_model(model), field_name__in=fields,
+        is_current=True, status='done', deleted_at__isnull=True, **more)
+
+
+def _read_texts(texts, patterns, named=None):
+    """``{pattern: keys}``, in the SQL of PostgreSQL. ``named`` are the ids of the texts that can hold a pattern."""
+    from django.db.models import TextField, Value
+    from django.db.models.functions import Concat
+
+    ids = [named and named[pattern] for pattern in patterns]
+    if None not in ids:
+        texts = texts.filter(PkIn(set().union(*ids)))
+    found = {pattern: set() for pattern in patterns}
+    # Text put together with '' is unpacked once for all patterns; OFFSET 0 keeps the inner query a step of its own.
+    try:
+        inner, params = texts.order_by().values(
+            'id', 'object_id', whole=Concat('text', Value(''), output_field=TextField())).query.get_compiler(texts.db).as_sql()
+    except EmptyResultSet:
+        return found
+    holds = ['t.whole ~* %s' if one is None else 'CASE WHEN t.id = ANY(%s::bigint[]) THEN t.whole ~* %s ELSE false END' for one in ids]
+    asked = [value for pattern, one in zip(patterns, ids) for value in ([pattern] if one is None else [one, pattern])]
+    with connections[texts.db].cursor() as cursor:
+        cursor.execute(f"SELECT t.object_id, {', '.join(holds)} FROM ({inner} OFFSET 0) t", [*asked, *params])
+        for key, *hits in cursor:
+            for pattern, hit in zip(patterns, hits):
+                if hit:
+                    found[pattern].add(key)
+    return found
 
 
 def search_q(model, term):
@@ -329,21 +499,17 @@ def search_q(model, term):
     Empty (matches nothing) when OCR search is off or the model has no OCR field. The text of a
     file that the model hides from the signed-in user is not searched.
     """
-    from django.contrib.contenttypes.models import ContentType
     from django.db.models import Exists, OuterRef, Q
 
-    from dlux.utils.authorization import hidden_fields
-    from dlux.middleware import get_current_user
-    from dlux.models import FileText
     from dlux.utils.arabic import arabic_search_pattern
 
-    pattern = arabic_search_pattern(term)
-    hidden = hidden_fields(get_current_user(), model)
-    fields = [spec.field_name for spec in ocr_specs(model) if spec.field_name not in hidden]
-    if not pattern or not fields or not config()['search']:
+    pattern, fields = arabic_search_pattern(term), _searched_fields(model)
+    if not pattern or not fields:
         return Q(pk__in=[])
-    matches = FileText.all_objects.filter(
-        content_type=ContentType.objects.get_for_model(model), object_id=OuterRef('pk'), field_name__in=fields,
-        is_current=True, status='done', deleted_at__isnull=True, text__iregex=pattern,
-    )
-    return Q(Exists(matches))
+    keys = _read_together(model, fields, pattern)
+    if keys is not None:
+        return Q((_Found if terms_asked_together().searches(model) else PkIn)(keys))
+    matches = _current_texts(model, fields, object_id=OuterRef('pk'), text__iregex=pattern)
+    known = files.texts_holding([term], matches.db)
+    ids = known and known[1][term]
+    return Q(Exists(matches if ids is None else matches.filter(PkIn(ids))))

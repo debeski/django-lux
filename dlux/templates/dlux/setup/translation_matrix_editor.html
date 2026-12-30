@@ -1,67 +1,65 @@
+{% load dlux_tags %}
 <div class="dlux-translation-matrix dlux-settings-block" data-translation-matrix>
-  <div class="nav nav-pills flex-wrap gap-2 mb-3 dlux-translation-tabs" role="tablist" data-translation-group-tabs>
-    <button type="button" class="nav-link active" data-translation-group-tab="all">
-      {{ DLUX_STRINGS.translation_matrix_group_all|default:"All parts" }}
-    </button>
-    {% for group in translation_groups %}
-    <button type="button" class="nav-link" data-translation-group-tab="{{ group.id }}">
-      {{ group.label }} <span class="badge text-bg-light ms-1">{{ group.rows|length }}</span>
-    </button>
-    {% endfor %}
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <label class="form-label fw-semibold" for="dlux-translation-part">{{ DLUX_STRINGS.translation_matrix_part|default:"Part" }}</label>
+      <div class="dlux-translation-choice">
+        <select id="dlux-translation-part" class="form-select glass-input" autocomplete="off" data-translation-part>
+          {% if translation_groups.0.type != 'core' %}
+          <optgroup label="{{ DLUX_STRINGS.translation_matrix_source_project|default:'Project' }}">
+            {% for group in translation_groups %}{% if group.type != 'core' %}<option value="{{ group.id }}">{{ group.label }}</option>{% endif %}{% endfor %}
+          </optgroup>
+          {% endif %}
+          <optgroup label="DjangoLux">
+            {% for group in translation_groups %}{% if group.type == 'core' %}<option value="{{ group.id }}">{{ group.label }}</option>{% endif %}{% endfor %}
+          </optgroup>
+          <option value="all">{{ DLUX_STRINGS.translation_matrix_group_all|default:"All parts" }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="col-12 col-md">
+      <label class="form-label fw-semibold" for="dlux-translation-search">{{ DLUX_STRINGS.translation_matrix_search|default:"Search translations" }}</label>
+      <input id="dlux-translation-search" type="search" class="form-control glass-input" autocomplete="off" data-translation-search placeholder="{{ DLUX_STRINGS.translation_matrix_search_placeholder|default:'Key or value, in every part' }}">
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label fw-semibold" for="dlux-translation-status">{{ DLUX_STRINGS.translation_matrix_filter|default:"Filter" }}</label>
+      <div class="dlux-translation-choice">
+        <select id="dlux-translation-status" class="form-select glass-input" autocomplete="off" data-translation-status>
+          <option value="all">{{ DLUX_STRINGS.translation_matrix_all|default:"All" }}</option>
+          <option value="missing">{{ DLUX_STRINGS.translation_matrix_missing|default:"Missing" }}</option>
+          <option value="override">{{ DLUX_STRINGS.translation_matrix_overrides|default:"Overrides" }}</option>
+        </select>
+      </div>
+    </div>
   </div>
 
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <div class="flex-grow-1">
-      <label class="form-label fw-semibold" for="dlux-translation-search">{{ DLUX_STRINGS.translation_matrix_search|default:"Search translations" }}</label>
-      <input id="dlux-translation-search" type="search" class="form-control glass-input" data-translation-search placeholder="{{ DLUX_STRINGS.translation_matrix_search_placeholder|default:'Key or value' }}">
-    </div>
-    <div>
-      <label class="form-label fw-semibold" for="dlux-translation-status">{{ DLUX_STRINGS.translation_matrix_filter|default:"Filter" }}</label>
-      <select id="dlux-translation-status" class="form-select glass-input" data-translation-status>
-        <option value="all">{{ DLUX_STRINGS.translation_matrix_all|default:"All" }}</option>
-        <option value="missing">{{ DLUX_STRINGS.translation_matrix_missing|default:"Missing" }}</option>
-        <option value="override">{{ DLUX_STRINGS.translation_matrix_overrides|default:"Overrides" }}</option>
-      </select>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" data-translation-pager="top">
+    <span class="small text-muted" role="status" data-translation-range
+          data-label="{{ DLUX_STRINGS.translation_matrix_range|default:'{first} to {last} of {total}' }}"
+          data-empty="{{ DLUX_STRINGS.search_no_results|default:'No matches found.' }}"></span>
+    <div class="d-flex gap-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-translation-page="-1" disabled>{{ DLUX_STRINGS.translation_matrix_previous_rows|default:"Previous rows" }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-translation-page="1" disabled>{{ DLUX_STRINGS.translation_matrix_next_rows|default:"Next rows" }}</button>
     </div>
   </div>
 
   <div class="dlux-translation-table-wrap">
     <table class="table table-sm align-middle dlux-translation-table">
       <thead>
-        <tr>
-          <th class="dlux-translation-key-col">{{ DLUX_STRINGS.translation_matrix_key|default:"Key" }}</th>
-          {% for code, lang in languages.items %}
-          <th data-translation-lang-header="{{ code }}">{{ lang.name|default:code }} <span class="text-muted">({{ code }})</span></th>
-          {% endfor %}
+        <tr data-translation-head>
+          <th scope="col" class="dlux-translation-key-col">{{ DLUX_STRINGS.translation_matrix_key|default:"Key" }}</th>
         </tr>
       </thead>
-      <tbody data-translation-body>
-        {% for group in translation_groups %}
-        {% for row in group.rows %}
-        <tr data-translation-row data-translation-key="{{ row.key }}" data-translation-group="{{ group.id }}">
-          <th scope="row" class="dlux-translation-key">{{ row.key }}</th>
-          {% for cell in row.cells %}
-          <td data-translation-cell data-source="{{ cell.source }}">
-            <textarea
-              id="dlux-translation-{{ forloop.parentloop.counter0 }}-{{ forloop.counter0 }}"
-              class="form-control form-control-sm glass-input"
-              rows="2"
-              data-translation-input
-              dir="auto"
-              data-lang="{{ cell.language }}"
-              data-key="{{ row.key }}"
-              data-base-value="{{ cell.base_value }}"
-              data-override-value="{{ cell.override_value }}"
-              placeholder="{{ cell.base_value }}"
-              aria-label="{{ row.key }} ({{ cell.language }})"
-            >{{ cell.value }}</textarea>
-            <span class="badge dlux-translation-source">{{ cell.source }}</span>
-          </td>
-          {% endfor %}
-        </tr>
-        {% endfor %}
-        {% endfor %}
-      </tbody>
+      <tbody data-translation-body></tbody>
     </table>
   </div>
+
+  <div class="d-flex mt-2" data-translation-pager="bottom">
+    <div class="d-flex gap-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-translation-page="-1" disabled>{{ DLUX_STRINGS.translation_matrix_previous_rows|default:"Previous rows" }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-translation-page="1" disabled>{{ DLUX_STRINGS.translation_matrix_next_rows|default:"Next rows" }}</button>
+    </div>
+  </div>
+  <textarea class="d-none" data-translation-typed></textarea>
+  {{ translation_table|json_script_utf8:"dlux-translation-table-data" }}
 </div>

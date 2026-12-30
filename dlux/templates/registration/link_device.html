@@ -21,7 +21,7 @@
     {% endif %}
 </form>
 <p class="small mt-3 mb-0">{{ DLUX_STRINGS.link_device_warning }}</p>
-<a class="w-100 btn btn-link mt-2" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+<a class="w-100 btn btn-link mt-2" href="{% profile_address 'devices' %}">{{ DLUX_STRINGS.link_device_back }}</a>
 {% elif state == 'code' %}
 <div class="dlux-public-auth-header">
     <h1>{{ DLUX_STRINGS.link_device_code_title }}</h1>
@@ -33,7 +33,7 @@
     <a class="w-100 btn btn-lg mt-3" id="submit" href="{{ answer_url }}">{{ DLUX_STRINGS.link_device_has_number }}</a>
 </div>
 <p class="small mt-3 mb-0">{{ DLUX_STRINGS.link_device_warning }}</p>
-<a class="w-100 btn btn-link mt-2" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+<a class="w-100 btn btn-link mt-2" href="{% profile_address 'devices' %}">{{ DLUX_STRINGS.link_device_back }}</a>
 {% elif state == 'address' %}
 <div class="dlux-public-auth-header">
     <h1>{{ DLUX_STRINGS.link_device_address_title }}</h1>
@@ -42,7 +42,7 @@
 <div class="dlux-link-code">
     <img class="dlux-qr" src="data:image/png;base64,{{ picture }}" alt="{{ DLUX_STRINGS.link_device_picture }}">
 </div>
-<a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+<a class="w-100 btn btn-lg mt-3" id="submit" href="{% profile_address 'devices' %}">{{ DLUX_STRINGS.link_device_back }}</a>
 {% else %}
 <div class="dlux-public-auth-status">
     {% if state == 'allowed' %}
@@ -78,7 +78,7 @@
     </form>
     {% endif %}
     {% if state != 'camera' %}
-    <a class="w-100 btn {% if state == 'allowed' or state == 'elsewhere' %}btn-lg mt-3{% else %}btn-link mt-1{% endif %}"{% if state == 'allowed' or state == 'elsewhere' %} id="submit"{% endif %} href="{% url 'user_profile' %}">{{ DLUX_STRINGS.link_device_back }}</a>
+    <a class="w-100 btn {% if state == 'allowed' or state == 'elsewhere' %}btn-lg mt-3{% else %}btn-link mt-1{% endif %}"{% if state == 'allowed' or state == 'elsewhere' %} id="submit"{% endif %} href="{% profile_address 'devices' %}">{{ DLUX_STRINGS.link_device_back }}</a>
     {% endif %}
 </div>
 {% endif %}

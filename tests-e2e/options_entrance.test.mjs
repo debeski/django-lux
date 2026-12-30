@@ -13,7 +13,7 @@ let server;
 let browser;
 
 before(async () => {
-  server = await startServer({ configured: true });
+  server = await startServer({ optionsStyle: 'tabs' });
   browser = await chromium.launch();
 }, { timeout: 120000 });
 
@@ -50,7 +50,7 @@ test('Options plays its entrance once as it loads', async () => {
     assert.equal(first.done, false);
     assert.equal(first.title, 'dlux-reveal-in');
     assert.deepEqual(first.cards, ['dlux-reveal-in', 'dlux-reveal-in', 'dlux-reveal-in']);
-    // The default tabbed Options: the tab strip cascades, then the shown card,
+    // Options in tabs: the tab strip cascades, then the shown card,
     // without the stagger the card grid layout gives the others.
     assert.equal(first.style, 'tabs');
     assert.deepEqual(first.tabs, ['0.06s', '0.1s']);

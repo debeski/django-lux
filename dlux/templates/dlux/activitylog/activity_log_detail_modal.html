@@ -18,7 +18,7 @@
         <div class="col-md-6">
             <div class="mb-2">
                 <div class="info-label">{{ DLUX_STRINGS.label_user|default:"User" }}</div>
-                <div class="info-value">{{ object.user.username|default:"-" }} {% if object.user.get_full_name %}({{ object.user.get_full_name }}){% endif %}</div>
+                <div class="info-value">{{ object.user.username|default:"-" }} {% if object.user.get_full_name %}({{ object.user|person_name }}){% endif %}</div>
             </div>
         </div>
         <div class="col-md-6">

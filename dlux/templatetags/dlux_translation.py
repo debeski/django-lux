@@ -2,9 +2,11 @@ import json
 import re
 
 from django import template
+from django.db.models import Model
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
+from dlux.system.options_style import STYLE_KEY
 from dlux.translations import current_strings
 from dlux.utils import (
     SENSITIVE_ACTIVITY_MASK,
@@ -15,6 +17,7 @@ from dlux.utils import (
 
 register = template.Library()
 
+from dlux.second_labels import in_main, language_names, person_name as name_of_person, read_ahead, say, text_of
 from dlux.utils.authorization import visible_log_details
 from dlux.middleware import get_current_request, get_current_user
 
@@ -53,6 +56,33 @@ def dlux_column_label(value):
 
 
 @register.simple_tag
+def second_labels(records):
+    """Read the texts of ``records`` in the page's language together, before a loop shows them with ``|second``."""
+    read_ahead(get_current_user(), records or ())
+    return ''
+
+
+@register.filter
+def second(record, name=None):
+    """``{{ record|second:"name" }}``: the field in the page's language, else as it is. Without a name: the record itself."""
+    if name is not None:
+        return say(get_current_user(), record, name)
+    return text_of(get_current_user(), record) if isinstance(record, Model) else record
+
+
+@register.filter(name='main')
+def main_language_text(record, name):
+    """``{{ record|main:"name" }}``: the field in its main language, whichever way round it was typed. For an official print."""
+    return in_main(get_current_user(), record, name)
+
+
+@register.filter
+def person_name(user):
+    """``{{ user|person_name }}``: the full name in the page's language where each part has a text there, else as it is, or the user name."""
+    return name_of_person(user) or (user.get_username() if hasattr(user, 'get_username') else '')
+
+
+@register.simple_tag
 def format_log_details(details, model_key=None):
     """
     Format the details JSON into a readable HTML string, without the fields that the
@@ -60,9 +90,8 @@ def format_log_details(details, model_key=None):
     """
     if not details or not isinstance(details, dict):
         return ""
-    details = visible_log_details(get_current_user(), model_key, details)
-
     dlux_strings = current_strings()
+    details = _in_words(visible_log_details(get_current_user(), model_key, details), model_key, dlux_strings)
     html_parts = []
 
     # Check for specific types
@@ -124,8 +153,60 @@ def format_log_details(details, model_key=None):
 def _changes_to_show(details):
     """The details without what a download's own line shows: of those only the app it came through."""
     if 'filename' not in details:
-        return details.items()
+        return _with_second_lines(details)
     return [(name, details[name]) for name in ('via_app', 'via_app_device') if name in details]
+
+
+def _with_second_lines(details):
+    """A line of its own, "name (العربية)", for a text in another language."""
+    lines = []
+    for name, change in details.items():
+        texts = change.get('second') if isinstance(change, dict) else None
+        if not isinstance(texts, dict) or not change.get('only_second'):
+            lines.append((name, change))
+        if isinstance(texts, dict):
+            languages = language_names()
+            lines += [(f'{name} ({languages.get(language, language)})', text) for language, text in texts.items()]
+    return lines
+
+
+def _in_words(details, model_key, dlux_strings):
+    """What the settings window or a person's form calls it: the Options style, each table's sorting and downloads, the signature."""
+    if not model_key and 'tagline' in details:  # An entry about a person has no model key.
+        label = dlux_strings.get('form_tagline', 'Signature')
+        return {label if name == 'tagline' else name: value for name, value in details.items()}
+    if model_key != 'dlux.systemsettings':
+        return details
+    # Older entries hold it: a new random value with every save.
+    details = {name: value for name, value in details.items() if name != 'cache_revision'}
+    if any(name in str(details.get('tables_config', '')) for name in ('sorting', 'downloads', 'file_names', 'second_labels', 'second_label_site', 'label_words')):
+        details = _sorting_in_words(details, dlux_strings)
+    change = details.get(STYLE_KEY)
+    if not isinstance(change, dict):
+        return details
+    named = {side: dlux_strings.get(f'{STYLE_KEY}_{style}', style) for side, style in change.items()}
+    label = dlux_strings.get('form_sys_options_style', 'Preferences page style')
+    return {label if name == STYLE_KEY else name: named if name == STYLE_KEY else value for name, value in details.items()}
+
+
+def _sorting_in_words(details, dlux_strings):
+    """A line for each table with another sorting, other downloads, file names or second labels, and the rest of the table settings when more changed."""
+    from dlux.utils.download_words import table_changes
+    from dlux.utils.order_words import logged_sorting_changes
+
+    found = logged_sorting_changes(details['tables_config'], dlux_strings, table_changes)
+    if found is None:
+        return details
+    lines, old, new = found
+    shown = {}
+    for name, value in details.items():
+        if name != 'tables_config':
+            shown[name] = value
+            continue
+        shown.update({label: {'old': was, 'new': now} for label, was, now in lines})
+        if old != new:
+            shown[name] = {'old': str(old), 'new': str(new)}
+    return shown
 
 
 def _format_detail_label(field_name):
@@ -178,6 +259,7 @@ def render_log_details_panel(details, model_key=None):
     if len(details) < len(recorded):
         items.append(format_html('<p class="dlux-log-detail-empty">{}</p>', dlux_strings.get(
             'log_fields_hidden', 'Some of the changed fields are not shown: you have no permission to see them.')))
+    details = _in_words(details, model_key, dlux_strings)
 
     if 'filename' in details:
         filename = _prepare_log_value('filename', details.get('filename'))
@@ -271,4 +353,6 @@ def render_log_details_panel(details, model_key=None):
             mark_safe(values_html),
         ))
 
+    if not items:
+        return ""
     return mark_safe('<div class="dlux-log-details">{}</div>'.format("".join(str(item) for item in items)))

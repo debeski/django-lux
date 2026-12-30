@@ -46,29 +46,128 @@
         badge.textContent = count > 99 ? '99+' : String(count);
     }
 
+    function unreadBadge(entry) {
+        return entry.querySelector(':scope > [data-dlux-sidebar-notification-badge], :scope > h2 button [data-dlux-sidebar-notification-badge]');
+    }
+
+    function unreadKeys(entry) {
+        return Array.from(new Set((entry.dataset.dluxSidebarNotificationKeys || '').split(/\s+/).filter(Boolean)));
+    }
+
+    function showUnread(badge, count) {
+        const root = badge.closest('[data-dlux-sidebar-unread-label]');
+        const enabled = !root || root.dataset.dluxSidebarNotificationBadgesEnabled === 'true';
+        badge.dataset.dluxCount = count;
+        badge.classList.toggle('d-none', !enabled || !count);
+        badge.textContent = count > 99 ? '99+' : (count ? String(count) : '');
+        const label = root ? root.dataset.dluxSidebarUnreadLabel : 'unread notifications';
+        const accessibleLabel = count + ' ' + (label || 'unread notifications');
+        badge.setAttribute('aria-label', accessibleLabel);
+        badge.title = accessibleLabel;
+    }
+
     function updateSidebarSectionBadges(sectionCounts) {
         const counts = sectionCounts && typeof sectionCounts === 'object' ? sectionCounts : {};
         document.querySelectorAll('[data-dlux-sidebar-notification-keys]').forEach(function (entry) {
-            const keys = Array.from(new Set(
-                (entry.dataset.dluxSidebarNotificationKeys || '').split(/\s+/).filter(Boolean)
-            ));
-            const count = keys.reduce(function (total, key) {
-                return total + Math.max(0, Number(counts[key]) || 0);
-            }, 0);
-            const badge = entry.querySelector(':scope > [data-dlux-sidebar-notification-badge], :scope > h2 button [data-dlux-sidebar-notification-badge]');
+            const badge = unreadBadge(entry);
             if (!badge) {
                 return;
             }
-            const root = entry.closest('#sidebarTreeRoot');
-            const enabled = !root || root.dataset.dluxSidebarNotificationBadgesEnabled === 'true';
-            badge.classList.toggle('d-none', !enabled || !count);
-            badge.textContent = count > 99 ? '99+' : (count ? String(count) : '');
-            const label = root ? root.dataset.dluxSidebarUnreadLabel : 'unread notifications';
-            const accessibleLabel = count + ' ' + (label || 'unread notifications');
-            badge.setAttribute('aria-label', accessibleLabel);
-            badge.title = accessibleLabel;
+            showUnread(badge, unreadKeys(entry).reduce(function (total, key) {
+                return total + Math.max(0, Number(counts[key]) || 0);
+            }, 0));
+            if (entry.matches('.sidebar-group-node')) {
+                drawFolderBadge(entry);
+            }
         });
     }
+
+    // The number or dot of a project's own on a menu entry (dlux/menu_badges.py), drawn as the server does.
+    function drawMenuBadge(slot, value, text) {
+        slot.textContent = '';
+        if (!value) {
+            return;
+        }
+        const strings = window.DLUX_STRINGS || {};
+        const dot = value === true;
+        const mark = document.createElement('span');
+        mark.className = 'dlux-sidebar-notification-badge' + (dot ? ' dlux-sidebar-notification-badge--dot' : '');
+        mark.dataset.dluxMenuBadgeValue = dot ? '' : String(value);
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = dot ? '' : (value > 99 ? '99+' : String(value));
+        const spoken = document.createElement('span');
+        spoken.className = 'visually-hidden';
+        spoken.textContent = (text || (dot ? strings.menu_badge_dot : strings.menu_badge_count) || '{count}')
+            .replaceAll('{count}', dot ? '' : String(value)).trim();
+        slot.append(mark, ' ', spoken);
+    }
+
+    function menuBadgeSlot(host, name) {
+        let slot = Array.from(host.children).find(function (child) { return child.matches('.dlux-menu-badge'); });
+        if (!slot) {
+            slot = document.createElement('span');
+            slot.className = 'dlux-menu-badge';
+            slot.dataset.dluxMenuBadge = name;
+            host.append(slot);
+        }
+        return slot;
+    }
+
+    function valueInSlot(slot) {
+        const mark = slot.querySelector('[data-dlux-menu-badge-value]');
+        return mark ? (Number(mark.dataset.dluxMenuBadgeValue) || true) : 0;
+    }
+
+    // One badge for a folder: its own page and the pages in it, each counted once, and what is unread.
+    function drawFolderBadge(folder) {
+        const button = folder.querySelector('.sidebar-folder-button');
+        const values = Array.from(new Map(Array.from(folder.querySelectorAll('a[data-url-name]'), function (link) {
+            const slot = link.querySelector(':scope > .dlux-menu-badge');
+            return [link.dataset.urlName, slot ? valueInSlot(slot) : 0];
+        })).values()).filter(Boolean);
+        if (!values.length && !button.querySelector(':scope > .dlux-menu-badge')) {
+            return;
+        }
+        const unread = button.querySelector(':scope > [data-dlux-sidebar-notification-badge]:not(.d-none)');
+        const sum = values.reduce(function (total, one) { return total + (one === true ? 0 : one); }, 0);
+        drawMenuBadge(menuBadgeSlot(button, 'folder:' + folder.dataset.entryId),
+            values.length > 0 && ((sum + (unread ? Number(unread.dataset.dluxCount) || 0 : 0)) || true));
+    }
+
+    function setMenuBadge(urlName, value, text) {
+        const shown = value === true || Math.max(0, Math.floor(Number(value)) || 0);
+        document.querySelectorAll('#sidebar a[data-url-name], .dlux-bottom-bar a[data-url-name]').forEach(function (link) {
+            if (link.dataset.urlName !== urlName) {
+                return;
+            }
+            const slot = menuBadgeSlot(link, urlName);
+            drawMenuBadge(slot, shown, text || slot.dataset.dluxMenuBadgeText);
+            const folder = link.closest('.sidebar-group-node');
+            const own = unreadBadge(link);
+            if (own) {
+                takeUnreadOut(own, link, folder);
+            }
+            if (folder) {
+                drawFolderBadge(folder);
+            }
+        });
+    }
+
+    // The badge takes the place of the unread count, so the folder no longer counts that either.
+    function takeUnreadOut(badge, link, folder) {
+        const keys = unreadKeys(link);
+        const count = Number(badge.dataset.dluxCount) || 0;
+        badge.remove();
+        link.removeAttribute('data-dlux-sidebar-notification-keys');
+        const folderBadge = folder && unreadBadge(folder);
+        const stillThere = folder && Array.from(folder.querySelectorAll('a[data-dlux-sidebar-notification-keys]'), unreadKeys).flat();
+        if (folderBadge && !keys.some(function (key) { return stillThere.includes(key); })) {
+            folder.dataset.dluxSidebarNotificationKeys = unreadKeys(folder).filter(function (key) { return !keys.includes(key); }).join(' ');
+            showUnread(folderBadge, Math.max(0, (Number(folderBadge.dataset.dluxCount) || 0) - count));
+        }
+    }
+
+    window.DluxMenu = { setBadge: setMenuBadge };
 
     function createItem(root, item) {
         const metadata = item.metadata || {};
@@ -198,11 +297,12 @@
     function setOpen(root, open) {
         const panel = root.querySelector('[data-dlux-notifications-panel]');
         const trigger = root.querySelector('[data-dlux-notifications-toggle]');
-        if (!panel || !trigger) {
+        if (!panel || !trigger || panel.hidden === !open) {
             return;
         }
         panel.hidden = !open;
         trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        root.__dluxPhoneOverlay?.changed();
         if (open) {
             refreshRoot(root);
         }
@@ -411,6 +511,16 @@
             const clearAll = root.querySelector('[data-dlux-notifications-clear-all]');
             const back = root.querySelector('[data-dlux-notifications-back]');
             const dismiss = root.querySelector('[data-dlux-notifications-dismiss]');
+
+            const panel = root.querySelector('[data-dlux-notifications-panel]');
+            if (trigger && panel) {
+                root.__dluxPhoneOverlay = window.DluxPhoneOverlays?.register({
+                    element: root,
+                    trigger: trigger,
+                    isOpen: function () { return !panel.hidden; },
+                    close: function () { setOpen(root, false); },
+                });
+            }
 
             if (trigger) {
                 trigger.addEventListener('click', function (event) {

@@ -30,6 +30,7 @@
 
 .dlux-backup-create-block {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
 }
 
@@ -59,6 +60,7 @@
 
 .dlux-backup-create-form > .btn {
     flex: 0 0 auto;
+    max-width: 100%;
     margin-inline-start: auto;
 }
 

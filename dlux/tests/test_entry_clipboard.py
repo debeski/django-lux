@@ -67,8 +67,7 @@ class EntryClipboardSettingsTests(TestCase):
         request = RequestFactory().get('/?step=' + str(SETUP_STEP_BACKUPS))
         request.user = self.user
         form = SystemSettingsForm(data=BASE, instance=self.record, request=request)
-        self.assertFalse(form.initial['entry_clipboard_enabled'])
-        self.assertTrue(form.fields['entry_clipboard_enabled'].disabled)
+        self.assertNotIn('entry_clipboard_enabled', form.fields)
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
         self.record.refresh_from_db()
@@ -79,10 +78,11 @@ class EntryClipboardSettingsTests(TestCase):
         self.record.save()
         request = RequestFactory().get('/?step=' + str(SETUP_STEP_EXTRAS))
         request.user = self.user
-        form = SystemSettingsForm(instance=self.record, request=request)
-        form.cleaned_data = {'entry_clipboard_enabled': True}
-        form._apply_extra_features(self.record)
-        self.record.save()
+        form = SystemSettingsForm(
+            {**BASE, 'entry_clipboard_enabled': 'on', 'dlux_locked_fields': 'scanlink_enabled'},
+            instance=self.record, request=request)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
         self.record.refresh_from_db()
         self.assertTrue(self.record.extra_config['entry_clipboard']['enabled'])
         self.assertTrue(self.record.extra_config['scanlink']['enabled'])

@@ -35,7 +35,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 # Project imports
-from ..links import home_address, page_address
+from ..links import home_address, page_address, profile_address
 from ..guards import require_current_password
 from ..notifications import notify
 from ..translations import get_strings
@@ -51,7 +51,7 @@ from ..auth.trust import (
     trusted_device_model,
     trusted_device_token_hash,
 )
-from ..utils import email_flow_ready, email_switched_off, get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, log_audit_event, note_held_mail, normalize_homepage_config, queue_dlux_mail, set_profile_totp_state
+from ..utils import email_flow_ready, email_switched_off, get_client_ip, get_email_service_status, get_profile_totp_secret, get_system_config, homepage_settings, log_audit_event, note_held_mail, queue_dlux_mail, set_profile_totp_state
 
 User = get_user_model()
 logger = logging.getLogger('dlux')
@@ -185,7 +185,7 @@ def _resolve_safe_login_redirect(request):
 
     try:
         config = get_system_config()
-        home_url = normalize_homepage_config(config.get('homepage_config') or config)['default_url']
+        home_url = homepage_settings(config)['default_url']
     except Exception:
         home_url = None
 
@@ -823,7 +823,7 @@ def verify_otp_view(request, intent='login'):
                 return JsonResponse(response_data)
 
             notify.success(s.get('2fa_enabled_msg'), request=request, action='2fa_enabled', category='security')
-            return redirect('user_profile')
+            return redirect(profile_address('security'))
 
         challenge_spent = _record_twofa_failure(request, user, intent)
         try:
@@ -886,7 +886,7 @@ def setup_totp(request):
     beside_another = profile.is_2fa_enabled
     if beside_another:
         # Once confirmed, its codes open the account like those of the method in use.
-        if failure_response := require_current_password(request, allow_confirmed=True):
+        if failure_response := require_current_password(request, redirect_name=profile_address('security'), allow_confirmed=True):
             return failure_response
     # Always a new key: an unfinished setup may have shown the last one to somebody else.
     raw_secret = pyotp.random_base32()
@@ -966,7 +966,7 @@ def enable_2fa(request):
         # that needs the current password, as on the profile form.
         elif not request.user.has_usable_password():
             return JsonResponse({'status': 'error', 'message': s.get('help_email_no_password')}, status=403)
-        elif failure_response := require_current_password(request):
+        elif failure_response := require_current_password(request, redirect_name=profile_address('security')):
             return failure_response
 
     intent = f'enable_{method}'
@@ -990,7 +990,7 @@ def disable_2fa(request):
     Disables a specific 2FA method.
     """
     s = get_strings()
-    if failure_response := require_current_password(request, allow_confirmed=True):
+    if failure_response := require_current_password(request, redirect_name=profile_address('security'), allow_confirmed=True):
         return failure_response
 
     method = request.POST.get('method')
@@ -1010,7 +1010,7 @@ def disable_2fa(request):
         if is_ajax:
             return JsonResponse({'status': 'error', 'message': s.get('err_invalid_method')}, status=400)
         notify.error(s.get('err_invalid_method'), request=request, action='2fa_invalid_method', category='security')
-        return redirect('user_profile')
+        return redirect(profile_address('security'))
 
     if update_fields:
         profile.save(update_fields=update_fields)
@@ -1021,7 +1021,7 @@ def disable_2fa(request):
         return JsonResponse({'status': 'success'})
 
     notify.success(s.get('2fa_disabled_msg'), request=request, action='2fa_disabled', category='security')
-    return redirect('user_profile')
+    return redirect(profile_address('security'))
 
 
 # 2FA Helper — Resends OTP code for login or method activation
@@ -1094,7 +1094,7 @@ def resend_otp(request, intent='login'):
 @require_POST
 def generate_backup_codes(request):
     """Generates 8 new backup codes for the user."""
-    if failure_response := require_current_password(request, allow_confirmed=True):
+    if failure_response := require_current_password(request, redirect_name=profile_address('security'), allow_confirmed=True):
         return failure_response
 
     raw_codes = _generate_backup_code_values()

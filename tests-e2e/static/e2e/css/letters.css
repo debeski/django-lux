@@ -1,0 +1,4 @@
+/* The boundary that docs/developer-guide.md gives a page of its own: it holds fixed parts too. */
+.e2e-framed { contain: layout; display: grid; }
+.e2e-framed > * { min-width: 0; }
+.e2e-bar { position: sticky; top: var(--dlux-scroll-top, 0px); z-index: 5; height: 1.5rem; background: Canvas; color: CanvasText; }

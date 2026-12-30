@@ -26,10 +26,12 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from ..auth import linked_devices
 from ..forms.settings_password import password_question
 from ..guards import own_password_refusal
+from ..middleware import get_current_user
 from ..models import ClientApp, LinkedDevice
 from ..models.client_apps import linked_apps
 from ..notifications import notify
 from ..ribbon import Ribbon, build_ribbon_tabs
+from ..second_labels import person_name, read_ahead
 from ..translations import get_strings
 from ..updater import control_link
 from ..updater.service import runtime_store
@@ -121,6 +123,7 @@ def device_rows(devices):
     from ..templatetags.dlux_tags import dlux_timesince
 
     rows, s, now = list(devices.select_related('app', 'user')), get_strings(), timezone.now()
+    read_ahead(get_current_user(), [device.user for device in rows])
     for device in rows:
         used_at = device.last_used_at or device.signed_in_at
         device.problem = linked_devices.state_of(device)
@@ -275,7 +278,7 @@ def client_app_sign_out_view(request, pk):
 # ── One device ───────────────────────────────────────────────────────────────
 
 def _name(user):
-    return user.get_full_name() or user.get_username()
+    return person_name(user) or user.get_username()
 
 
 @login_required

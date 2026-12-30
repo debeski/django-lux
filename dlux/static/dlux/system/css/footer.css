@@ -19,7 +19,7 @@
     gap: 0.15rem 0.6rem;
     min-height: 1.35rem;
     padding: 0.12rem 0.85rem;
-    padding-bottom: calc(0.12rem + var(--dlux-safe-bottom, 0px));
+    padding-bottom: calc(0.12rem + var(--dlux-page-bottom, 0px));
     margin: 0;
     font-size: 0.68rem;
     line-height: 1.25;

@@ -25,11 +25,11 @@ from django.utils import translation
 from django.utils.safestring import mark_safe
 from django.views.generic import TemplateView, View
 
-from dlux import doctor, inplace, options
+from dlux import doctor, inplace, inplace_scripts, options
 from dlux.forms import SystemSettingsForm
 from dlux.inplace_checks import PROJECT_INCLUDES, TEMPLATE_ROOT
 from dlux.widgets import DluxChoiceSelectorWidget
-from dlux.models import SystemSettings
+from dlux.models import Profile, SystemSettings
 from dlux.system.constants import INPLACE_NAVIGATION_VALUES
 from dlux.system.normalizers import normalize_layout_config
 from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
@@ -129,7 +129,7 @@ class PageMarkTests(MarkedPageCase):
     @mock.patch.dict(inplace.READY_PAGES, {**PAGE, 'no_such_page': 'dlux/users/profile.html'}, clear=True)
     def test_a_listed_page_names_the_addresses_to_ask_for(self):
         html = self._page()
-        self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/'], 'patterns': []})
+        self.assertEqual(json.loads(MARK.search(html).group(1)), {'paths': ['/accounts/profile/'], 'patterns': [], 'part': 'profile'})
         self.assertIn('base/js/inplace.js', html)
         self.assertEqual(
             re.findall(r'data-dlux-inplace-region="([\w-]+)"', html), ['modals', 'form-tools', 'scripts', 'tools'])
@@ -242,6 +242,18 @@ class WhoDecidesTests(TestCase):
         self.assertEqual(set(field.widget.option_meta), INPLACE_NAVIGATION_VALUES)
 
 
+class OwnScriptsTests(SimpleTestCase):
+    # What they do with `beforeunload` is not about unsaved work that the person is asked for.
+    OTHER_USE = {'dlux/base/js/inplace.js', 'dlux/base/js/phone_overlays.js', 'dlux/sidebar/js/reorder.js'}
+
+    def test_a_script_that_asks_about_unsaved_work_also_asks_in_place(self):
+        # A project's page with only DjangoLux's files is switched in place without a look into them.
+        names = {str(file.relative_to(inplace_scripts.OWN_FILES)) for file in inplace_scripts.OWN_FILES.glob('dlux/**/*.js')
+                 if 'vendor' not in file.parts}
+        self.assertIn('dlux/setup/js/step_page.js', names)
+        self.assertEqual({name for name in names if inplace_scripts.asks_only_at_load(name)} - self.OTHER_USE, set())
+
+
 class ReadyPagesTests(SimpleTestCase):
     def test_every_ready_page_closes_what_it_opens(self):
         """One closing tag too many ends the part that is swapped before its windows."""
@@ -259,7 +271,7 @@ class OptionsAndReportsTests(MarkedPageCase):
         mark = MARK.search(self.client.get(address).content.decode())
         return json.loads(mark.group(1))['paths'] if mark else None
 
-    ALL = ['/accounts/profile/', '/sys/backup/', '/sys/logs/', '/sys/options/', '/sys/reports/', '/sys/sections/', '/sys/users/']
+    ALL = ['/accounts/overview/', '/accounts/profile/', '/sys/backup/', '/sys/logs/', '/sys/options/', '/sys/reports/', '/sys/sections/', '/sys/users/']
 
     def test_every_page_names_them_all(self):
         for address in self.ALL:
@@ -300,6 +312,13 @@ class OptionsAndReportsTests(MarkedPageCase):
         cache.clear()
         self._card('<p>Fine again</p>')
         self.assertEqual(self._paths('/sys/options/'), self.ALL)
+
+    def test_a_pinned_card_that_needs_a_load_takes_the_overview_out(self):
+        self._card('<script src="/static/none.js" defer></script>')
+        self.assertEqual(self._paths('/accounts/overview/'), self.ALL)
+        Profile.objects.update(pins=['card:sample'])
+        self.assertIsNone(self._paths('/accounts/overview/'))
+        self.assertEqual(self._paths('/sys/reports/'), [path for path in self.ALL if path != '/accounts/overview/'])
 
 
 @override_settings(ROOT_URLCONF='dlux.tests.test_inplace')
@@ -386,7 +405,7 @@ class ProjectPagesTests(MarkedPageCase):
     def test_marked_pages_and_djangolux_pages_name_each_other(self):
         state = self._state('/shop/')
         self.assertEqual(self._state('/shop/item/5/'), state)
-        self.assertEqual(self._state('/accounts/profile/'), state)
+        self.assertEqual(self._state('/accounts/profile/'), {**state, 'part': 'profile'})
         self.assertIn('/sys/options/', state['paths'])
         found = {address: [pattern for pattern in state['patterns'] if re.search(pattern, address)] for address in (
             '/shop/', '/shop/item/5/', '/shop/item-a.b/5/red/', '/shop/item/x/', '/shop/item-axb/5/red/', '/shop/unmarked/', '/shop/old/5/')}

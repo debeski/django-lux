@@ -18,6 +18,7 @@ from django.urls import reverse
 
 from dlux.auth import social
 from dlux.forms import CustomPasswordChangeForm, CustomUserChangeForm, UserProfileEditForm
+from dlux.links import profile_address
 from dlux.models import ActivityLog, SocialIdentity, SystemSettings
 from dlux.views import DynamicModalManagerView
 
@@ -308,7 +309,7 @@ class ProviderLinkTests(AccountCase):
         self.link(user, 'stranger')
         self.assertTrue(CustomPasswordChangeForm(user).fields['disconnect_providers'].initial)
         self.client.force_login(user)
-        page = self.client.get(reverse('user_profile'))
+        page = self.client.get(profile_address('security'))
         self.assertContains(page, 'Disconnect Google and Apple')
         self.assertContains(page, 'Ada@Example.com')
         self.assertContains(page, 'someone@example.net')
@@ -322,7 +323,7 @@ class ProviderLinkTests(AccountCase):
             user=user, provider='google', subject='x', email='{{ form.user.password }}<b>@example.net')
         self.client.force_login(user)
         self.assertContains(
-            self.client.get(reverse('user_profile')), '{{ form.user.password }}&lt;b&gt;@example.net')
+            self.client.get(profile_address('security')), '{{ form.user.password }}&lt;b&gt;@example.net')
 
     def test_an_apple_relay_account_is_offered_like_any_other(self):
         user = self.user()

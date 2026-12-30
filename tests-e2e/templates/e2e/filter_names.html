@@ -1,0 +1,7 @@
+{% extends "dlux/list_base.html" %}
+{% load dlux_tags crispy_forms_tags %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if ribbon %}{% dlux_ribbon %}{% else %}<h1 class="h4">{{ title }}</h1>{% crispy filter.form %}{% endif %}
+<p class="e2e-after">{{ title }}</p>
+{% endblock %}

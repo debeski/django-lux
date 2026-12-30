@@ -122,6 +122,12 @@ class DluxConfig(AppConfig):
         # OCR text for registered document files: save listener + search hook.
         from dlux.ocr.service import connect as connect_ocr
         connect_ocr()
+        from dlux.automatic_labels import renew_record
+        from dlux.second_labels import connect as connect_second_labels
+        connect_second_labels(renew_record)
+        from dlux.linked_texts import with_linked_texts
+        from dlux.utils.word_search import widen_list_search
+        widen_list_search(with_linked_texts)
         from django.db.models.signals import post_save
         from dlux.ocr.control import settings_saved
         post_save.connect(settings_saved, sender='dlux.SystemSettings', dispatch_uid='dlux.ocr.settings_saved', weak=False)
@@ -130,12 +136,13 @@ class DluxConfig(AppConfig):
         post_migrate.connect(_leave_removed_key_names, sender=self, dispatch_uid='dlux.leave_removed_key_names')
         post_migrate.connect(_record_mail_environment, sender=self, dispatch_uid='dlux.record_mail_environment')
         post_migrate.connect(_forget_rolled_back_sessions, sender=self, dispatch_uid='dlux.forget_rolled_back_sessions')
-        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files, linked apps, hidden fields.
+        # System checks: DLUX_TASK_SCHEDULE, the CSP script-src, pypdf for document files, linked apps, hidden fields, order fields.
         import dlux.taskrunner.checks  # noqa: F401
         import dlux.security_checks  # noqa: F401
         import dlux.files.checks  # noqa: F401
         import dlux.client_api_checks  # noqa: F401
         import dlux.access_checks  # noqa: F401
+        import dlux.order_checks  # noqa: F401
 
         # Auto-inject scope handling into ModelForm / FilterSet / Table
         from dlux.patches import apply_scoped_patches, apply_global_translation_patches

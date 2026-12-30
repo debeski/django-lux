@@ -13,6 +13,8 @@ to be spelled out, because what a new row must be is not derivable. Leave
 Everything else — the control, the rows, the near-match panel, the consent, and
 saving a record that did not exist — is handled here and in `dlux.patches`.
 """
+from collections import Counter
+
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -24,7 +26,8 @@ class DluxLookupField(forms.ModelChoiceField):
     """A ModelChoiceField that accepts a name as well as a key.
 
     A key posted by the control resolves as it always did. A name resolves
-    through `dlux.lookup`: an existing record is reused, a near miss is refused
+    through `dlux.lookup`: an existing record is reused, a name that several
+    records have is refused until one of them is picked, a near miss is refused
     with what it resembles, and anything else becomes an unsaved instance that
     `dlux.patches` saves just before the form's own object.
 
@@ -56,10 +59,17 @@ class DluxLookupField(forms.ModelChoiceField):
         return list(self.queryset)
 
     def _rows(self):
-        return [
-            {'value': record.pk, 'label': str(getattr(record, self.search_field, record))}
-            for record in self._records()
-        ]
+        records = self._records()
+        rows = [{'value': record.pk, 'label': str(getattr(record, self.search_field, record))} for record in records]
+        names = Counter(lookup_matching.normalize(row['label']) for row in rows)
+        shared = [(row, self.label_from_instance(record)) for row, record in zip(rows, records)
+                  if names[lookup_matching.normalize(row['label'])] > 1]
+        said = Counter((lookup_matching.normalize(row['label']), str(words)) for row, words in shared)
+        for row, words in shared:
+            # What tells records of one name apart: the words of the field for them, else their number.
+            told = str(words) != row['label'] and said[lookup_matching.normalize(row['label']), str(words)] == 1
+            row['hint'] = str(words) if told else f"#{row['value']}"
+        return rows
 
     def get_bound_field(self, form, field_name):
         """Fill the widget's rows on the way to being rendered.
@@ -81,10 +91,16 @@ class DluxLookupField(forms.ModelChoiceField):
 
         # A key from the control resolves exactly as a plain ModelChoiceField
         # would, including its "not one of the choices" error.
-        if text.isdigit():
+        if text.isdigit() and getattr(widget, 'picked', True):
             return super().to_python(text)
 
         records = self._records()
+        if len(lookup_matching.exact_matches(records, text, attr=self.search_field)) > 1:
+            if isinstance(widget, DluxLookupInput):
+                widget.rows, widget.typed, widget.near = self._rows(), text, None
+            raise ValidationError(
+                self.error_messages.get('several_records', _several_message()),
+                code='several_records', params={'name': text})
         record, near = lookup_matching.resolve(
             records, text,
             attr=self.search_field,
@@ -150,6 +166,13 @@ def _missing_message():
 
     return get_strings().get(
         'lookup_no_such_record', 'No entry called %(name)s. Pick one from the list.')
+
+
+def _several_message():
+    from ..translations import get_strings
+
+    return get_strings().get(
+        'lookup_several_records', 'Several entries are called %(name)s. Pick the right one from the list.')
 
 
 def _did_you_mean_message():

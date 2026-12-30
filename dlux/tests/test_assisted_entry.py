@@ -7,7 +7,7 @@ failed to produce a toggle.
 import json
 from pathlib import Path
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import options_page_source, setup_test_environment
 
 setup_test_environment()
 
@@ -17,6 +17,7 @@ from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from dlux.models import Profile, SystemSettings
+from dlux.translations import get_strings
 
 _STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
 _TEMPLATES = Path(__file__).resolve().parents[1] / 'templates' / 'dlux'
@@ -117,21 +118,20 @@ class AssistedEntryHelperTests(SimpleTestCase):
 
 
 class AssistedEntryOptionsCardTests(SimpleTestCase):
-    def test_card_offers_both_switches_with_descriptions(self):
-        html = (_TEMPLATES / 'system' / 'options.html').read_text(encoding='utf-8')
+    def test_card_offers_its_switches_with_descriptions(self):
+        from dlux.option_units import PERSONAL_UNITS
 
-        self.assertIn('data-assist-pref="autofill_from_related"', html)
-        self.assertIn('data-assist-pref="sticky_forms"', html)
-        self.assertIn('assist_related_desc', html)
-        self.assertIn('assist_sticky_desc', html)
-        self.assertNotIn('id="autofillToggle"', html)
+        strings = get_strings('en')
+        drawn = [unit.draws_with(None, strings) for unit in PERSONAL_UNITS if unit.card == 'autofill']
+        self.assertEqual([unit['preference'] for unit in drawn], ['autofill_from_related', 'sticky_forms', 'second_label_suggestions'])
+        self.assertEqual([unit['option_description'] for unit in drawn],
+                         [strings[f'assist_{name}_desc'] for name in ('related', 'sticky', 'second_label')])
+        self.assertNotIn('id="autofillToggle"', options_page_source())
 
-    def test_options_js_binds_both_and_drops_the_cookie_store(self):
-        js = (_STATIC / 'system' / 'js' / 'options.js').read_text(encoding='utf-8')
+    def test_the_script_binds_both_and_drops_the_cookie_store(self):
+        js = (_STATIC / 'system' / 'js' / 'option_units.js').read_text(encoding='utf-8')
 
-        self.assertIn('function initAssistedEntry()', js)
-        self.assertIn('initAssistedEntry();', js)
-        self.assertNotIn('function initAutofill', js)
+        self.assertIn("component('[data-option-unit] [data-assist-pref]'", js)
         # The cookie mirror is gone; the preference is the single source.
         self.assertNotIn('function setCookie', js)
         self.assertNotIn('function getCookie', js)

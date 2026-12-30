@@ -1,0 +1,3 @@
+<div data-option-unit="{{ option_unit.id }}">
+    {% include 'dlux/system/previews/table_density.html' with selected_density=user_preferences.table_density|default:APP_CONFIG.default_table_density picker_mode='options' density_choices=DLUX_TABLE_DENSITIES %}
+</div>

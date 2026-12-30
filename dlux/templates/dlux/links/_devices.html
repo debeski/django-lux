@@ -1,4 +1,4 @@
-{# Links, one app's devices: whose they are, newest first. #}
+{% load dlux_translation %}{# Links, one app's devices: whose they are, newest first. #}
 <div class="dlux-link-filter">
     <span class="badge rounded-pill text-bg-secondary"><bdi>{{ app.name }}</bdi></span>
     <a class="small" href="{{ apps_url }}" data-dlux-modal-nav>{{ DLUX_STRINGS.links_all_apps }}</a>
@@ -14,7 +14,7 @@
         <span class="dlux-link-icon"><i class="bi bi-phone" aria-hidden="true"></i></span>
         <div class="dlux-link-main">
             <div class="d-flex align-items-center flex-wrap gap-2">
-                <strong><bdi>{{ device.user.get_full_name|default:device.user.get_username }}</bdi></strong>
+                <strong><bdi>{{ device.user|person_name }}</bdi></strong>
                 <span class="text-muted"><bdi>{{ device.name }}</bdi>{% if device.app_version %} · <bdi>{{ app.name }} {{ device.app_version }}</bdi>{% endif %}</span>
                 {% include "dlux/links/_device_badge.html" %}
             </div>

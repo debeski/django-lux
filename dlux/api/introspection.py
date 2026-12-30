@@ -42,8 +42,8 @@ from ..utils.users import (  # noqa: F401  (re-exported by dlux.api)
 logger = logging.getLogger(__name__)
 
 def _can_view_model(user, model):
-    """Check if user has permission to view the model. Sessions are not read here."""
-    if issubclass(model, AbstractBaseSession):
+    """Check if user has permission to view the model. Sessions are not read here, and second texts only with their record."""
+    if issubclass(model, AbstractBaseSession) or model._meta.label_lower == "dlux.secondlabel":
         return False
     return user_has_model_permission(user, model, "view")
 

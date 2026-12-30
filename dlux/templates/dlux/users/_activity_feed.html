@@ -1,0 +1,28 @@
+{# The latest log entries of a person: `entries`, and `system` for those that are no work. #}
+{% load dlux_tags dlux_translation %}
+{% if entries %}
+<div class="activity-timeline">
+    {% for log in entries %}
+    <div class="timeline-item">
+        <div class="timeline-dot{% if system %} timeline-dot--system{% endif %}"></div>
+        <div class="timeline-content">
+            <div class="timeline-time">{% dlux_timesince log.timestamp %}</div>
+            <div class="timeline-title">
+                {{ log.action|translate_log:'action' }}{% if not system %} -{% endif %}
+                {% if log.model_name %}{{ log.model_name|translate_log:'model' }}{% else %}{{ DLUX_STRINGS.log_model_general|default:'General' }}{% endif %}
+            </div>
+            {% format_log_details log.details log.model_key as details_html %}
+            {% if details_html %}
+            <div class="mt-1 small">{{ details_html|safe }}</div>
+            {% elif system %}
+            <small class="text-muted">{{ log.ip_address|default:"-" }}</small>
+            {% else %}
+            <small class="text-muted">{{ log.object_id|default:"-" }}</small>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="text-muted small">{{ DLUX_STRINGS.timeline_empty }}</p>
+{% endif %}

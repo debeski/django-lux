@@ -51,8 +51,9 @@ class SettingsThemePersistenceTests(TestCase):
         # The fix refreshes the bound instance from the DB in __init__.
         self.assertEqual(form.instance.default_theme, 'gothic')
 
-        form.is_valid()
-        self.assertEqual(form.cleaned_data.get('default_theme'), 'gothic')
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(SystemSettings.objects.get(pk=1).default_theme, 'gothic')
 
     def test_bare_save_keeps_default_theme(self):
         """A no-op model save must never mutate default_theme."""

@@ -5,7 +5,7 @@ Step 3 of [System Settings](../system-configuration.md).
 
 ![The Email Service step of System Settings](../images/settings-email.webp)
 
-Features that need mail stay locked until this is on **and** a test email was sent without an error. The site cannot see whether it arrived, so look into the inbox.
+Features that need mail cannot be turned on until this is on **and** a test email was sent without an error. The site cannot see whether it arrived, so look into the inbox.
 
 ## Email Delivery
 
@@ -221,7 +221,7 @@ SMTP exception as it happens. It holds one web thread for at most the SMTP
 timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
-locked until delivery is enabled and verified: saving the Email step is not enough,
+locked until delivery is enabled and verified, unless they are on, so that they can still be turned off: saving the Email step is not enough,
 a test email has to succeed. The tooltip of a locked control says whether email is
 off or only untested. A passed **Send test email** verifies the connection it ran
 over; saving any settings step keeps that, the Email step with the same password

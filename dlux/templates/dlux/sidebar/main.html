@@ -35,16 +35,16 @@
         
         {% endblock %}
     </div>
+    {% if sidebar_toolbar_enabled and sidebar_reorder_enabled %}
+    <button type="button" class="sidebar-site-order" id="sidebarSiteOrder" data-confirm-text="{{ DLUX_STRINGS.sidebar_site_order_confirm }}" hidden>
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{{ DLUX_STRINGS.sidebar_site_order }}
+    </button>
+    {% endif %}
     </div>
 
     {% if sidebar_toolbar_enabled %}
     <!-- Sidebar Toolbar (Theme Picker, Reorder, etc.) -->
     <div class="sidebar-toolbar no-print">
-        {% if sidebar_has_sections_manager %}
-        <a href="{% url 'manage_sections' %}" class="sidebar-toolbar-link" title="{{ DLUX_STRINGS.sidebar_sections_manager_tooltip|default:DLUX_STRINGS.manage_sections }}">
-            <i class="bi bi-diagram-3"></i>
-        </a>
-        {% endif %}
         {% if sidebar_reorder_enabled %}
         <button type="button" class="reorder-toggle" id="sidebarReorderToggle" title="{{ DLUX_STRINGS.sidebar_reorder }}" aria-label="{{ DLUX_STRINGS.sidebar_reorder }}" aria-pressed="false" data-outside-folders="{{ DLUX_STRINGS.sidebar_outside_folders }}">
             <i class="bi bi-arrows-move"></i>
@@ -112,4 +112,12 @@
     </div>
     {% endif %}
 </div>
+{% if sidebar.toggle_position == 'sidebar' and sidebar.collapse_mode != 'locked_expanded' and not hide_sidebar_toggle %}
+{# Beside the sidebar, which cuts off what reaches past it and may be closed to no width at all. #}
+<div class="sidebar-tab no-print">
+    <button type="button" class="sidebar-tab__button{% if sidebar_collapsed %} is-collapsed{% endif %}" data-dlux-sidebar-toggle aria-label="{{ DLUX_STRINGS.tut_sidebar_title|default:'Sidebar' }}" aria-controls="sidebar" aria-expanded="{{ sidebar_collapsed|yesno:'false,true' }}">
+        <i class="bi bi-chevron-left dlux-icon-directional" aria-hidden="true"></i>
+    </button>
+</div>
+{% endif %}
 {% endif %}

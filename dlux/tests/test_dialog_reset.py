@@ -6,7 +6,7 @@ makes it resettable in one action, without touching unrelated preferences.
 import json
 from pathlib import Path
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import options_page_source, setup_test_environment
 
 setup_test_environment()
 
@@ -209,7 +209,7 @@ class DialogResetEndpointTests(_RegistryIsolation, TestCase):
 class DialogResetUiTests(SimpleTestCase):
     @property
     def _options_html(self):
-        return (_TEMPLATES / 'system' / 'options.html').read_text(encoding='utf-8')
+        return options_page_source()
 
     @property
     def _options_js(self):
@@ -246,8 +246,7 @@ class DialogResetUiTests(SimpleTestCase):
     def test_one_implementation_drives_both_bars(self):
         js = self._options_js
 
-        self.assertIn('function initResetBars(grid)', js)
-        self.assertIn("document.querySelectorAll('[data-reset-bar][data-reset-url]')", js)
+        self.assertIn("component('[data-reset-bar][data-reset-url]', initResetBar)", js)
         self.assertNotIn('function initResetDefaults', js)
 
     def test_restoring_prompts_does_not_wipe_local_ui_state(self):

@@ -227,14 +227,16 @@ shipped pages call are left out; `dlux/urls.py` has every route.
 | `/accounts/confirm/<provider>/` | POST: the provider part of that page |
 | `/accounts/confirm/code/` | POST: email the two-factor code the two dialogs ask for |
 | `/sys/users/<id>/accounts/<id>/remove/` | POST, superuser with their own password: disconnect a user's account |
-| `/accounts/profile/` | User profile |
+| `/accounts/overview/` | [The Overview](overview-page.md): what needs attention, pins, sign-ins, site health, own activity |
+| `/accounts/profile/` | [The Account page](account-page.md): `?section=security` and `?section=devices` open its other sections. GET shows, POST changes the own password |
 | `/accounts/profile/sessions/<session_key>/revoke/` | POST-only revocation for one of the current user’s signed-in sessions |
 | `/health/` | Django health-check endpoint for readiness checks |
 | `/fonts/<slug>.css` | `@font-face` rules for one font System Settings allows, plus `--dlux-main-font`; public, cached for an hour; 404 for any other font. Linked by `dlux/public_base.html` |
 | `/sys/api/styles/<version>.css` | Every registered font's `@font-face` rules, the font picker samples, custom theme swatches and the default `--dlux-main-font`/`--dlux-font-fallback`; public, cached for good under its version (a digest of the content). Linked by `dlux/base.html` |
 | `/sys/api/home-screen/<version>/<language>.webmanifest`, `/sys/api/home-screen/<version>/<icon>.png` | The web manifest and its square icons (`180`, `192`, `512`, `maskable-512`), made from System Settings; public, cached for good under their version, 404 at an older one |
 | `/sys/setup/` | First-launch setup language gate and system setup wizard |
-| `/sys/options/` | Options view |
+| `/sys/options/` | Options view, the Preferences tab of [the Options tabs](options-tabs.md) |
+| `/sys/settings/step/<slug>/` | Superuser-only (`settings_step`): GET opens and POST saves one System Settings step. See [The address of a step, and a step on a page](adding-system-settings.md#step-5b--the-address-of-a-step-and-a-step-on-a-page) |
 | `/sys/files/media-access/` | Asked by the proxy before it serves a private `/media/` file (`X-Forwarded-Uri`); answers 204 or 403. `DluxMiddleware` also answers this root URI when the project mounts `dlux.urls` under a prefix. See [Stored files](deployment-configuration.md#stored-files-media). |
 | `/sys/options/app-settings/<namespace>/` | Superuser-only modal for settings registered with `register_app_settings(...)` |
 | `/sys/options/app-settings-group/<group_id>/` | Superuser-only modal for a tile registered with `register_app_settings_group(...)`: every grouped section, one Save |
@@ -382,6 +384,12 @@ person's own devices:
 | `/accounts/devices/<pk>/rename/` | Give one's own device another name |
 | `/accounts/profile/link-device/` | Plain pages: [link a device by QR code](client-apps.md#linking-a-device-by-qr-code) |
 
+#### Order of records
+
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/sys/api/order/<app>/<model>/` (`dlux_save_order`) | `POST` | Save the order of the records of a model with `dlux_order_field` ([Save order](ui-integration.md#save-order)) |
+
 #### Autofill
 
 | Route | Method | Purpose |
@@ -414,6 +422,10 @@ Autofill security contract:
 | --- | --- | --- |
 | `/sys/api/preferences/update/` | `POST` | Merge updated preference values into `Profile.preferences` |
 | `/sys/api/preferences/reset/` | `POST` | Clear saved preferences and related session keys |
+| `/sys/api/second-label/` | `POST` | [A suggestion](second-labels.md#suggestions) for the text of a field in another language |
+| `/sys/api/settings/tables/automatic-labels/` | `POST` | [Automatic texts](second-labels.md#automatic) for the records that are there: preview, fill, take away. Superusers |
+| `/sys/api/settings/tables/label-records/` | `POST` | [Which language the records of a field are in](second-labels.md#a-look-at-the-records), and how many have no text in the main one. Superusers |
+| `/sys/api/preferences/pins/` | `POST` | Add, remove or order the caller's own [pins](pins.md) |
 | `/sys/api/preferences/app/<namespace>/` | `POST` | Set (or clear) one app-owned preference namespace |
 
 App-owned preference namespaces are described in
@@ -455,9 +467,10 @@ Common `Profile.preferences` keys:
 - `lang`
 - `table_density`
 - `table_page_size`
+- `search_match` — `words` or `exact`: how the lists and the search at the top are searched ([Searching A List](search.md#words-or-exact-text))
 - `sidebar_collapsed`
-- `sidebar_accordions`
-- `sidebar_order`
+- `open_accordions` — ids of the open sidebar folders
+- `sidebar_tree` — the person's own order ([Personal sidebar order](settings/sidebar.md#personal-sidebar-order))
 - `autofill_enabled`
 - `trusted_device` (internal): whether the current session is trusted for 30 days
 
@@ -476,6 +489,7 @@ Common runtime sidebar config keys in `get_system_config()["sidebar"]`:
 - `allow_user_density`
 - `collapse_mode`
 - `toggle_icon`
+- `toggle_position` — `titlebar` (default) or `sidebar`
 
 When `enabled` is `false`, Dlux does not render the runtime sidebar, ignores
 sidebar toolbar/reorder/density controls, and lets the main layout expand.
@@ -483,8 +497,7 @@ sidebar toolbar/reorder/density controls, and lets the main layout expand.
 the sidebar is drawn for one user; the context processor's `sidebar_enabled` is
 that answer.
 
-The sidebar step and `toggle_icon` are described in
-[System Configuration](system-configuration.md).
+The sidebar step and the toggle are described in [Sidebar](settings/sidebar.md).
 
 ### SystemSettings Storage
 
@@ -493,7 +506,8 @@ The sidebar step and `toggle_icon` are described in
 lives in JSON groups: `auth_config`, `email_config`, `registration_config`,
 `homepage_config`, `client_ip_config`, `notification_config`, `layout_config`,
 `language_config`, `theme_config`, `typography_config`, `login_config`,
-`titlebar_config`, `search_config`, `sidebar_config`, `ribbon_config`,
+`titlebar_config`, `search_config`, `sidebar_config`,
+[`bottom_bar_config`](bottom-bar.md#the-setting), `ribbon_config`,
 `tables_config`, `navbar_config`, `log_config`, `profile_config`, `backup_config`
 and `extra_config`. Asset foreign keys stay standalone protected references and are
 never embedded in JSON.
@@ -512,7 +526,8 @@ The `encrypted_*` values are never exported, and an import keeps the stored ones
 never stored here; see
 [From the server's environment](social-signin.md#from-the-servers-environment).
 
-`homepage_config` is the home and public-page group:
+`homepage_config` is the home and public-page group. `dlux.utils.homepage_settings(config=None)`
+returns it from the running configuration, complete and coerced:
 
 ```json
 {
@@ -532,12 +547,14 @@ never stored here; see
 }
 ```
 
+`public.show_sidebar` has no effect and always reads as `false`; see
+[Deprecation Countdown](deprecation-countdown.md#the-sidebar-on-the-public-page).
 `public.modal_size` (`compact`, `standard` or `wide`; legacy flat key
 `public_root_modal_size`) sets the width of the public modal
 (`dlux/public/modal.html`) on wide screens.
 
 New code uses `homepage_config` and `search_config`, or their accepted aliases
-(`homepage`/`public_homepage`, `search`/`global_search`). Until 2.0 the legacy
+(`homepage`/`public_homepage`, `search`/`global_search`). Until 1.26.0 the legacy
 `home_url` column, `public_root_config`, `profile_config['allow_user_home_url']` and
 the titlebar global-search keys stay synchronized mirrors, and `get_system_config()`
 also flattens grouped values back to legacy keys such as `home_url`, `public_root`,
@@ -680,21 +697,18 @@ Common keys in `get_system_config()`:
   trusted hops that append — the scaffold default of `1` matches one front
   proxy ahead of the bundled Caddy/nginx. See
   [Getting Started → Behind a Front Proxy](getting-started.md#behind-a-front-proxy--tls-terminator).
-- `public_root_theme` — Fixed theme applied to anonymous visitors on the public
-  page (`public_root_config.public_root_theme`, blank = inherit the normal theme).
+- `homepage_config.public.theme` — Fixed theme applied to anonymous visitors on the public
+  page (blank = inherit the normal theme).
   Its stylesheet is emitted even if it is not in the normally-allowed theme set.
   The control appears under Themes and Typography only while public page is enabled.
-- `public_root_title` / `public_root_meta_description` — Optional `<title>` and
+- `homepage_config.public.title` / `.meta_description` — Optional `<title>` and
   `<meta name="description">` emitted only for the anonymous public index
-  (`public_root_config.*`, length-bounded). Exposed as `APP_CONFIG.security.*`;
+  (length-bounded). Templates read them as `APP_CONFIG.homepage_config.public.*`;
   the controls appear under Identity only while public page is enabled.
-- `show_titlebar_on_public` / `show_sidebar_on_public` — Centralized public page
-  chrome toggles (`public_root_config.*`, both default **off** = hidden). They
-  replace the deprecated `titlebar_config.hide_on_public_unauthenticated_index` and
-  gate `base.html`'s titlebar/sidebar for
-  anonymous public page visitors via the shared `_is_public_index()` context flag.
-  Their controls appear under Titlebar and Sidebar respectively, only while public
-  page is enabled.
+- `homepage_config.public.show_titlebar` — Whether visitors see the titlebar on the
+  public page (default **off**). It replaces the deprecated
+  `titlebar_config.hide_on_public_unauthenticated_index` and gates `base.html`'s titlebar
+  via the shared `_is_public_index()` context flag. Its control is in the Homepage step.
 - `default_table_density` — System default table density (`balanced`, `dense`, or `roomy`)
 - `default_form_density` — System default form field spacing (`balanced`, `dense`,
   or `roomy`), independent of table density. Drives `--dlux-form-*` CSS variables
@@ -742,12 +756,13 @@ Common keys in `get_system_config()`:
   proportional widths are stored per table in browser `localStorage` and can be
   reset by double-clicking a resize handle. After resizing, nowrap body-cell values
   such as dates truncate with an ellipsis rather than overlapping adjacent columns.
-- `options_style` — Layout of the Options page (`/sys/options/`): `cards` (default,
-  rearrangeable card grid), `tabs` (one section at a time behind a generated tab
-  strip — the Admin panel is the first tab), or `compact` (a dense single-page,
-  desktop-app-style list). Exposed at `APP_CONFIG.appearance.options_style` and
-  emitted as `data-options-style` on `#dluxOptionsGrid`; `options.css`/`options.js`
-  render the three modes from the same card DOM .
+- `options_style` — Layout of the Options page (`/sys/options/`): `compact` (default,
+  rows in panels like the System Settings forms), `tabs` (one section at a time behind
+  a generated tab strip — the Admin panel is the first tab), or `cards` (rearrangeable
+  card grid). The style in force is at `APP_CONFIG.appearance.options_style` and on
+  `#dluxOptionsGrid` as `data-options-style`. The stored one counts once
+  `SystemSettings.options_style_rev` is 1, see [The Preferences
+  Page](options-page.md#which-style-a-site-has).
 - `inplace_navigation` — Whether DjangoLux's pages switch without a page load (`layout_config`):
   `auto` (default), `on` or `off`. See [In-place navigation](developer-guide.md#in-place-navigation).
 - `row_actions_style` — How table row actions are triggered (`layout_config`):
@@ -783,6 +798,9 @@ Common keys in `get_system_config()`:
   `localStorage`), `always` (the panel is always open and no toggle renders), or
   `off` (the advanced fields are not rendered at all). A server-rendered open panel
   wins over a stored "collapsed" so a filter that is in effect is never hidden.
+- `ribbon_sticky` — Whether the ribbon's row of tools stays under the titlebar while the page
+  scrolls (`layout_config`, default `True`); on the page as `body[data-dlux-sticky-ribbon]`. See
+  [Ribbon](ribbon.md#while-the-page-scrolls).
 - `footer_text` — Optional copyright/description line for the global page footer
   (`layout_config.footer_text`, max 300 chars, blank by default). Edited from
   *System Settings → Identity → Footer* and exposed to templates as
@@ -801,7 +819,7 @@ alias). Every row carries a `category`:
   denied). Audit rows are **append-only** (cannot be edited/deleted in-app) and are never
   auto-pruned by default.
 
-`log_config` (setup step 17, Logging) governs logging:
+`log_config` (setup step 18, Logging) governs logging:
 
 - `enabled` — master switch (does not gate audit).
 - `user` / `system` — each has `enabled`, `default_actions` (`create`/`update`/`delete`),
@@ -860,17 +878,19 @@ tabs (`?category=`); the audit tab is restricted to superusers/global staff.
 
 ### Profile Page and Onboarding (`profile_config`)
 
-`profile_config` (setup step 14, Profile) governs the user profile page and the
+`profile_config` (setup step 15, Profile) governs the user profile page and the
 first-login experience — it is **not** personalization defaults (those stay in
 theme/typography/layout/language configs) and **not** per-user prefs (those live in
 `Profile.preferences`):
 
-- `show_completion_widget`, `show_session_device_cards`, `show_activity_feed` — gate the
-  matching profile-page sections; `show_session_device_cards` hides the list of browsers,
-  and [linked devices](client-apps.md#linked-devices) are always shown. The profile activity feed shows at most the latest five
-  project activity entries and latest five system interaction entries. Their System Settings
+- `show_completion_widget`, `show_session_device_cards` — gate the matching parts of
+  [the Account page](account-page.md); `show_session_device_cards` hides the list
+  of browsers, and [linked devices](client-apps.md#linked-devices) are always shown.
+- `show_activity_feed` — the two lists of activity on [the Overview](overview-page.md), with at most
+  the latest five project activity entries and latest five system interaction entries. Their System Settings
   controls share an auto-fitting row and wrap as the available width narrows.
-- `security_nudges` — `off` / `subtle` / `persistent` (account-health prompt for missing 2FA).
+- `security_nudges` — `off` / `subtle` / `persistent` (what [the Overview](overview-page.md) says is missing for
+  the safety of the account; `off` hides it).
 - `homepage_config.allow_user_override` — let users pick their own landing page
   (stored as `Profile.preferences['user_home_url']`; honoured at login after an
   explicit `?next` and before `homepage_config.default_url` via
@@ -899,7 +919,7 @@ System and anonymous landing behavior share `homepage_config`: `default_url`
 is the authenticated/system destination and `public.url` is the optional separate
 anonymous destination. Per-user `user_home_url` remains in `Profile.preferences`.
 The `home_url`, `public_root_config` and flat public-page keys are synchronized
-compatibility mirrors until 2.0; see [Deprecation Countdown](deprecation-countdown.md).
+compatibility mirrors until 1.26.0; see [Deprecation Countdown](deprecation-countdown.md).
 
 **Initial User Setup** is the per-user first-login counterpart to the system setup wizard: a
 lightweight dlux dynamic modal (`/accounts/welcome/`, `initial_user_setup`) that auto-opens
@@ -913,7 +933,7 @@ always happens before optional onboarding preferences.
 
 ### Backups (`backup_config`)
 
-`backup_config` (setup step 18, Backups) holds the schedule, retention, retry and
+`backup_config` (setup step 19, Backups) holds the schedule, retention, retry and
 incremental-chain policy. Its keys and the backup lifecycle are in
 [Backups](backups.md).
 
@@ -938,8 +958,8 @@ Theme runtime:
 
 Options page:
 
-- Options cards are draggable through per-card handles and the current order is
-  persisted in browser `localStorage`
+- in the `cards` style, Options cards are put in order through per-card handles, with the
+  mouse, a finger or the arrow keys, and the order is persisted in browser `localStorage`
 - the wide System Info card intentionally keeps a double-column span inside the grid
 - Autofill and Reset Defaults are standalone cards in the shared Options card system,
   not nested sub-cards
@@ -948,7 +968,7 @@ Options page:
 - the authenticated Navbar groups Dlux-owned routes under an unclickable `System`
   crumb by default; unplaced Dlux system routes may also follow
   `SYSTEM_ROUTE_META[*].breadcrumb_parent` to mirror Dlux page links, so Backup &
-  Restore falls under Application Options unless the hierarchy builder explicitly
+  Restore falls under Preferences unless the hierarchy builder explicitly
   places it elsewhere; configurable Dlux system routes remain available in that
   builder for overrides
 
@@ -981,6 +1001,12 @@ Supported table Meta overrides:
 - `dlux_per_page = 20` to force a fixed default page size for one table
 - `dlux_per_page_options = (10, 20, 50, 100)` to override the built-in page-size choices
 - `dlux_actions = False` to disable default Dlux row actions
+- `order_by = ("-date", "number")` for the [default order](table-sorting.md), columns or
+  fields that are not shown
+- `dlux_default_order = False` to keep that order out of the administrator's setting
+- `dlux_downloads = ("excel_page", "excel_filtered", "files_page")`,
+  `dlux_download_columns = ("number", "date")` and `dlux_download_files = ("pdf_file",)` for what the
+  [Download button](list-downloads.md#starting-values-in-the-table) starts with
 - `dlux_refresh_in_place = False` to load the page after a modal save instead of
   redrawing the table ([Showing a save on the page](ui-integration.md#showing-a-save-on-the-page))
 - `dlux_show_footer = False` to drop the footer toolbar (page-size, density switcher,
@@ -1038,7 +1064,7 @@ The system records several action families out of the box, including:
 
 | Helper | Purpose |
 | --- | --- |
-| `require_current_password(request, allow_confirmed=False, allow_recent=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `allow_recent=True` lets a script's request through without a password when it was typed in this session in the last ten minutes; see [When the current password is asked for](security-dsrp-1.md#when-the-current-password-is-asked-for). `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
+| `require_current_password(request, redirect_name='user_profile', allow_confirmed=False, allow_recent=False)` | Reusable backend guard for destructive profile/security actions. Returns a failure response or `None`. `redirect_name`, a URL name or an address, is where a refused plain form post goes and where confirming another way leads back to. `allow_recent=True` lets a script's request through without a password when it was typed in this session in the last ten minutes; see [When the current password is asked for](security-dsrp-1.md#when-the-current-password-is-asked-for). `allow_confirmed=True` lets an account without a password through for ten minutes after it has confirmed itself on `/accounts/confirm/`; use it for a person's own settings only, never for administration. |
 | `check_own_password(request, raw_password, user=None)` | `user.check_password()` for the signed-in user that keeps the session: when a correct password is re-hashed because the hasher raised its work factor (a Django upgrade), the session auth hash is refreshed instead of signing the user out. `require_current_password` uses it. It counts and remembers nothing. |
 | `own_password_refusal(request, raw_password, user=None, allow_recent=False, rehash=True)` | For a form that checks the current password itself: why it is refused, as a text key, or `''`. Counts and logs wrong ones, and starts the ten minutes after a right one. `own_password_message(refusal)` is its translated text. |
 | `set_profile_totp_state(profile, raw_secret=..., enabled=...)` | Persist encrypted TOTP secret and/or enabled state directly without routing through the full `Profile.save()` path. |
@@ -1047,6 +1073,7 @@ The system records several action families out of the box, including:
 | `Ability(name, permissions=[…], writes=False)` | From `dlux.client_api`: one thing an administrator can let an app do, listed in a Django app's `app_abilities.py`. See [Abilities](client-apps.md#abilities). |
 | `LinkedDevice.objects.signed_in()` | From `dlux.models`: the devices whose sign-in works now. Ask it before anything is sent to a device. |
 | `public_form_limit(bucket, per_address=5, total=300, window=3600, on_limited=None)` | Decorator from `dlux.utils.ratelimit`: limits a public form view's POSTs per client address and in total, answering 429 with `Retry-After` and the translated message, or with `on_limited(request, result, *args, **kwargs)`. See [DSRP-1](security-dsrp-1.md#rate-limiting--session-controls). |
+| `within_limit(name, times, window=60)` | From `dlux.utils.ratelimit`: counts one use of `name`, such as an action of one signed-in person, and says whether it is among the first `times` of the window. |
 | `count_public_form_post(request, bucket, per_address=5, total=300, window=3600)` | Counts one POST against the same limits and returns `PublicFormLimitResult(allowed, limit, retry_after)`, for views that decide their own refusal. `rate_limited_response(request, result)` builds the default 429. |
 
 Typical current-password guard usage:
@@ -1107,6 +1134,12 @@ def complaint(request):
 | `apply_picture_field(form, 'field_name', max_edge=1600, original='')` | Make a file field store pictures upright, small and without hidden data, and show them on the file card. `PictureField` is the same for a form without a model. See [UI Integration](ui-integration.md#picture-fields). |
 | `build_settings_toggle_field(form, 'field_name', css_class='...')` | Render the shared setup/System Settings toggle-card control for boolean fields. |
 | `settings_section(title, *items)` | A titled panel for a project settings form's layout, to split a long tile into several panels. See [UI Integration](ui-integration.md#how-a-settings-tile-looks). |
+| `data-dlux-sortable`, `DluxSortable.create(list, options)` | A list that is put in order by mouse, finger or keyboard, or exchanges entries with others. See [UI Integration](ui-integration.md#sortable-lists). |
+| `DluxPhoneOverlays.register(options)` | Tells what lies over the page on a phone, so that one is open at a time and Back closes it. See [Phone Overlays](phone-overlays.md). |
+| `data-dlux-sortable-save="<address>"` | A sortable list whose new order waits for "Save order". See [Save order](ui-integration.md#save-order). |
+| `dlux_order_field = 'position'` (model attribute) | The whole-number field that holds the order of the records, for `dlux_save_order`; `'-position'` when the highest number comes first. |
+| `dlux_order_within = 'product'` (model attribute) | The link to the parent whose records have an order of their own ([Save order](ui-integration.md#the-address-for-a-model)). |
+| `DluxTreeBuilder.create(element, place)` | Entries in levels beside a list of what can be added, in the `settings` bundle. See [Tree Builder](tree-builder.md). |
 | `DluxLookupField(queryset=..., create={...})` | Turn a ForeignKey into a search-and-add box: type a name, reuse an exact match, get warned about a near miss, add what is genuinely new. See [UI Integration](ui-integration.md#search-and-add-fields). |
 
 ### Frequently Used Helpers
@@ -1147,14 +1180,17 @@ def complaint(request):
 | `has_related_records()` | Fast relation check before destructive actions |
 | `setup_filter_helper()` | Normalize filter UI and clear-button behavior |
 | `dlux.utils.markup`: `FinishedHTML`, `PlainHidden`, `PlainSubmit` | Crispy layout pieces that draw their text as it is. See [UI Integration](ui-integration.md#text-in-a-form-layout) |
-| `arabic_search_q(term, fields)` | Variant-aware Arabic `icontains`: one OR'd `Q` over `fields` matching every common spelling of `term` (alef/hamza forms, ي/ى/ئ, ة/ه, ق/غ, و/ؤ, Farsi ی/ک, Arabic-Indic digits, ignoring diacritics/tatweel/hamza) via `__iregex` — stored values need no migration |
+| `arabic_search_q(term, fields, model=None)` | Variant-aware Arabic `icontains`: one OR'd `Q` over `fields` matching every common spelling of `term` (alef/hamza forms, ي/ى/ئ, ة/ه, ق/غ, و/ؤ, Farsi ی/ک, Arabic-Indic digits, ignoring diacritics/tatweel/hamza) via `__iregex` — stored values need no migration. `model=` adds the [OCR text](ocr.md) of the record's files and leaves out fields that the model keeps from the signed-in user |
+| `search_by_words(rows, text, ask, request=None)` | The records with every word of `text`, for a view that reads its search text itself; `ask(rows, text)` is the view's own condition. See [Searching A List](search.md#a-view-that-reads-its-search-text-itself) |
 | `arabic_search_pattern(term)` | The underlying regex builder (confusable letters become character classes); reusable for custom lookups |
 | `normalize_arabic(value)` | Fold a string to one canonical Arabic spelling (for Python-side comparison, dedup keys, or a stored shadow column); `ARABIC_EQUIVALENCE_GROUPS` is the overridable default fold table (`groups=` kwarg on all three) |
-| `set_field_attrs()` | Apply DjangoLux-friendly widget classes and affordances to a form, including the shared datepicker hook (`.dlux-datepicker`; `.flatpickr` is still accepted) |
+| `set_field_attrs()` | Apply DjangoLux-friendly widget classes and affordances to a form, including the shared datepicker hook (`.dlux-datepicker`; `.flatpickr` is still accepted). `inline_labels=True` puts each label into its control, as the placeholder or first option |
 | `translate_choices()` | Translate choice lists using the system translation engine |
 | `log_user_action()` | Create consistent audit log entries |
-| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances. A picture's [kept original](ui-integration.md#keeping-the-original) only by its field name |
-| `fetch_excel()` | Export queryset data to Excel with hidden system/file columns |
+| `fetch_file()` | Download one file, many files, or ZIP bundles from model instances, or from a [table](table-sorting.md#downloads) (its page, or `scope="all"`), sent while they are read. The names follow [the rule of the model](list-downloads.md#file-names). A picture's [kept original](ui-integration.md#keeping-the-original) only by its field name |
+| `fetch_excel()` | Export queryset data, or a [table](table-sorting.md#downloads) (all its records, or `scope="page"`), to Excel with hidden system/file columns. `columns=` and `headers=` [name the columns](list-downloads.md#in-code) |
+| `dlux.utils.file_names`: `file_name(record, field, user=None)`, `FileNames(user)`, `shown_name(field_file, user=None)` | [What the file of a record is called](list-downloads.md#file-names): one name, those of a ZIP with no two alike, or the name on the pages of the record |
+| `shown_rows(table, scope="page")` | The records of a table [in the order on screen](table-sorting.md#downloads): those of the page as a list, or with `"all"` every record that the filters left, without those that miss a word of a search |
 | `dlux.utils.spreadsheets.append_text_safe_row()` | Append an openpyxl row whose strings stay text cells, never formulas |
 
 ### Row Filters
@@ -1169,8 +1205,13 @@ def complaint(request):
 | `dlux.utils.hides_path(user, model, path)` | Whether a table accessor or a lookup from `model`, such as `product__cost`, passes a field that `user` may not see. |
 | `inplace_page(view, template=None)` | Decorator from `dlux.inplace`: the page may switch without a load. See [A project's own pages in place](developer-guide.md#a-projects-own-pages-in-place). |
 | `DluxDom.scroller()` | In the browser: the element that scrolls the page, `#mainContent` or the document on a phone. |
+| `DluxDom.zoom()` | In the browser: how much larger the page is drawn than its styles say, 1.5 with Large Display. See [Developer Guide](developer-guide.md#authenticated-page-scroll-boundaries). |
 | `dlux.utils.visible_log_details(user, model_key, details)` | The `details` of a log entry without the values `user` may not see. |
 | `dlux_log_values = False` (model attribute) | The activity log keeps the event and the changed field names, never the values or the record's text. |
+| `dlux_second_labels = {'name': 'suggest', 'code': False}` (model attribute) | A start or a ban for [texts in the site's other languages](second-labels.md#in-the-projects-code). |
+| `dlux_second_records = {'motto': 'details'}` (ModelForm attribute) | An input whose text belongs to [another record beside the form's own](second-labels.md#in-forms). |
+| `DLUX_LABELS`, `DLUX_LABEL_LISTS` (in an app's `translations.py`) | [Word lists](second-labels.md#word-lists) that suggestions come from. |
+| `dlux.second_labels`: `say()`, `text_of()`, `person_name()`, `read_ahead()`, `read()`, `stored()`, `search_q()`, `fields_on()`, `why_not()`, `hand_over()`, `write()` | [Reading and writing those texts](second-labels.md#in-code), for a project's own view. |
 | `dlux_logged = False` (model attribute) | Rows of this table are not logged, the Logging step does not offer it, and data search leaves it out unless `DLUX_SEARCH_DATA_MODELS` names it. For bookkeeping only. |
 
 See [Developer Guide](developer-guide.md#rows-that-belong-to-one-user).
@@ -1213,15 +1254,25 @@ See [Task Runner](task-runner.md).
 | --- | --- | --- |
 | `dlux_timesince` | simple tag | Translated relative timestamp output |
 | `dlux_static` | simple tag | `{% static %}` with `?v=<DjangoLux version>-<project version>` (`dlux.static_storage`), for a project that keeps its own static storage; with `VersionedStaticFilesStorage` (the `dlux_settings()` default) plain `{% static %}` carries the same `v`. See [Settings integration](project-configuration.md#settings-integration). |
+| `dlux_bottom_bar` | simple tag | The entries of the bar at the bottom of a phone's screen for who is signed in, or `None`: `{% dlux_bottom_bar as bar %}`. See [The Bottom Bar](bottom-bar.md#the-entries-of-one-person). |
+| `dlux_menu_badge` | simple tag | The number or dot a project registered for a menu entry: `{% dlux_menu_badge entry 'sidebar' %}`. See [A number or a dot on an entry](bottom-bar.md#a-number-or-a-dot-on-an-entry) for `register_menu_badge()` and `DluxMenu.setBadge()`. |
 | `dlux_public_shell` | simple tag | What `dlux/public_base.html` takes from the public page settings: `{% dlux_public_shell as shell %}` gives `public`, `title`, `theme`, `font` and `home_url`, never from visitor preferences. See [Template Customization](template-customization.md#public-page-and-layout-behavior). |
 | `dlux_join_styles` | block tag | Around a run of DjangoLux stylesheet links: one link to all of them outside `DEBUG`. See [UI Integration](ui-integration.md#joined-stylesheets). |
-| `dlux_page_tools` | block tag | Prints its content and notes in `dlux_page_tools` which on-demand page tools it uses (date fields, uploads, lookups, row menus), so `dlux/base.html` links only those. See [UI Integration](ui-integration.md#on-demand-assets). |
+| `dlux_page_tools` | block tag | Prints its content and notes in `dlux_page_tools` which on-demand page tools it uses (date fields, uploads, lookups, second texts, row menus), so `dlux/base.html` links only those. See [UI Integration](ui-integration.md#on-demand-assets). |
 | `dlux_asset_bundles` | simple tag | The on-demand asset bundles (`dlux.lazy_assets.ASSET_BUNDLES`) with versioned URLs; `dlux/base.html` publishes them as `#dlux-asset-bundles` for `dlux/base/js/lazy.js`. See [UI Integration](ui-integration.md#on-demand-assets). |
 | `include_if_exists` | simple tag | Render a template only if it exists |
 | `include_once` | simple tag | Render a template at most once per request (dedupes shared asset partials) |
+| `dlux_option_unit` | simple tag | Draw one setting or action of the Options page: `{% dlux_option_unit unit %}`, `look='chip'` for the chip of an action, `look='row'` in a row of Compact. See [Units of the Options page](developer-guide.md#units-of-the-options-page). |
+| `dlux_option_row` | block tag | A row of the Compact style around a setting, with the arguments of `dlux_option_card`. See [Markup wrappers](developer-guide.md#markup-wrappers). |
+| `dlux_option_pin` | simple tag | The icon that pins units to the person's Overview: `{% dlux_option_pin 'option:theme' title %}`, several ids separated by spaces. See [Pins](pins.md). |
 | `dlux_ribbon` | simple tag | Render a list page's ribbon — title, filters and actions — from the `ribbon` context object put there by `dlux.ribbon.RibbonMixin`; `{% dlux_ribbon %}`, or pass one explicitly. Renders nothing when there is no ribbon. See [Ribbon](ribbon.md). |
 | `dlux_ribbon_field` | filter | The bound field for a name, or empty when the form lacks it — used by the ribbon templates |
+| `dlux_file_name` | filter | In `dlux_files`: `{{ contract.pdf_file\|dlux_file_name }}` is [the name of a record's file](list-downloads.md#file-names) for the person who reads the page |
+| `dlux_table_downloads` | simple tag | For a table template of your own: `{% dlux_table_downloads table %}` draws [the Download button](list-downloads.md), or nothing |
+| `dlux_sort_header` | simple tag | For a table template of your own: `{% dlux_sort_header table column as sort %}` gives `url`, `direction` (`asc`, `desc` or empty), `first` and `hint` for the header of a sortable column. See [Table Sorting](table-sorting.md#the-headers). |
+| `dlux_search_group` | simple tag | For rows a template draws itself: `{% dlux_search_group table row as near %}` gives `heading`, `missing` and `note` for a record that misses one word of the search; without `as` it draws them. See [Searching A List](search.md#rows-that-a-project-draws-itself). |
 | `json_script_utf8` | filter | Django's `json_script` with non-ASCII text kept as UTF-8 instead of `\uXXXX` escapes; `<`, `>` and `&` are escaped the same way |
+| `dlux_filter_field` | simple tag | How a filter is drawn with [its name inside](ui-integration.md#the-name-of-a-filter); `dlux/forms/filter_field.html` uses it |
 | `dlux_audit_trail` | inclusion tag | Render a grouped audit block (created/edited/deleted by and at) for a model instance — `{% dlux_audit_trail object %}`. Self-gates on the `show_audit_fields` setting + `dlux.view_audit_fields` permission (deleted line is superadmin-only); renders nothing otherwise. Drop into any detail template to replace hand-rolled audit sections. |
 
 ### `dlux_translation`
@@ -1229,6 +1280,8 @@ See [Task Runner](task-runner.md).
 | Name | Type | Purpose |
 | --- | --- | --- |
 | `translate_log` | filter | Translate log values with a prefix such as `action` or `model` |
+| `user\|person_name` | filter (`dlux_translation`) | [The full name of a person](second-labels.md#people-and-scopes) in the page's language, or the user name |
+| `{% second_labels records %}`, `record\|second:"name"` | simple tag, filter (`dlux_translation`) | [A field in the page's language](second-labels.md#in-a-projects-own-template) in a project's own template |
 | `format_log_details` | simple tag | Render structured log details as HTML badges; a dict or list value shows as a count (`log_value_fields`, `log_value_items`) and long text is cut at 40 characters |
 | `dlux_column_label` | filter | A table header in the viewer's language from `label_<header in snake case>` (`Updated By` → `label_updated_by`), else the header unchanged; `dlux/tables/table.html` applies it |
 
@@ -1405,8 +1458,8 @@ When you need to trace behavior in the code, these are the usual first stops:
   `Profile` (`users.py`), notifications, files, backup/restore records and updater
   state
 - `dlux/system/` for settings constants, defaults, normalizers and the registry
-- `dlux/forms/` for form logic: `system_settings.py` and `system_settings_groups/`
-  (setup wizard), `users.py`, `auth.py`, `registration.py`, `scopes.py`,
+- `dlux/forms/` for form logic: `settings_steps/` (one form per
+  settings step), `system_settings.py` (setup wizard), `users.py`, `auth.py`, `registration.py`, `scopes.py`,
   `permissions.py` and `builders.py` (the developer-facing field builders)
 - `dlux/views/sections.py` for sections and dynamic modal flows
 - `dlux/views/updater.py` and `dlux/updater/` for updater HTTP boundaries,

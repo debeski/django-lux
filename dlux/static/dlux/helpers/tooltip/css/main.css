@@ -6,7 +6,7 @@
     --dlux-tooltip-arrow-x: 50%;
     --dlux-tooltip-arrow-y: 50%;
     position: fixed;
-    max-width: min(22rem, calc(100vw - 1rem));
+    max-width: min(22rem, calc(var(--dlux-screen-width, 100vw) - 1rem));
     background: var(--dlux-tooltip-bg);
     color: var(--dlux-tooltip-color);
     padding: 0.45rem 0.72rem;
@@ -70,7 +70,7 @@
     --dlux-tooltip-bg: var(--title);
     --dlux-tooltip-color: var(--body);
     --dlux-tooltip-border: rgba(255, 255, 255, 0.12);
-    max-width: min(18rem, calc(100vw - 1rem));
+    max-width: min(18rem, calc(var(--dlux-screen-width, 100vw) - 1rem));
     padding: 0.5rem 0.75rem;
     font-size: 1.05rem;
     border-radius: 0.35rem;

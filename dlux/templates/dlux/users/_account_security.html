@@ -1,0 +1,159 @@
+{# Account, section Security: the password, two-factor sign-in and connected accounts. #}
+{% if force_password_change_required %}
+<div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center gap-3 mb-4" role="alert" data-autoclose="false">
+    <div class="d-flex align-items-center gap-2 flex-grow-1">
+        <i class="bi bi-shield-lock-fill fs-4"></i>
+        <div>
+            <div class="fw-bold">{{ DLUX_STRINGS.force_password_change_required }}</div>
+            <div class="small">{{ DLUX_STRINGS.force_password_change_required_detail }}</div>
+        </div>
+    </div>
+    <button type="button" class="btn btn-sm btn-danger rounded-pill flex-shrink-0" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">
+        <i class="bi bi-key me-1"></i>{{ DLUX_STRINGS.btn_change_password }}
+    </button>
+</div>
+{% else %}
+<div class="glass-card mb-4 p-3">
+    <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3 dlux-account-head">
+        <div class="d-flex align-items-center">
+            <div class="bg-dark rounded-circle dlux-profile-round-icon me-3">
+                <i class="bi bi-key-fill text-light" aria-hidden="true"></i>
+            </div>
+            <div>
+                <h5 class="mb-0">{{ DLUX_STRINGS.password }}</h5>
+                <p class="small mb-0">{% if user.has_usable_password %}{{ DLUX_STRINGS.profile_password_desc }}{% else %}{{ DLUX_STRINGS.profile_password_none }}{% endif %}</p>
+            </div>
+        </div>
+        {% if user.has_usable_password %}
+        <div class="ms-auto">
+            <button type="button" class="btn btn-sm btn-danger rounded-pill action-btn" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">
+                <i class="bi bi-key" aria-hidden="true"></i> <span class="dlux-long-word">{{ DLUX_STRINGS.btn_change_password }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.btn_change_password_short }}</span>
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="glass-card mb-4 p-3">
+    <div class="d-flex align-items-center mb-3">
+        <div class="bg-dark rounded-circle dlux-profile-round-icon me-3">
+            <i class="bi bi-shield-lock-fill text-light" aria-hidden="true"></i>
+        </div>
+        <div>
+            <h5 class="mb-0">{{ DLUX_STRINGS.2fa_title }}</h5>
+            <p class="small mb-0">{{ DLUX_STRINGS.2fa_desc }}</p>
+        </div>
+    </div>
+
+    <div class="list-group list-group-flush bg-transparent">
+        <!-- Email 2FA -->
+        {% if config_2fa.email or user.profile.is_email_2fa_enabled %}
+        <div class="list-group-item bg-transparent d-flex flex-row justify-content-between align-items-center px-0 security-method-row">
+            <div>
+                <i class="bi bi-envelope mx-2"></i> {{ DLUX_STRINGS.2fa_method_email }}
+            </div>
+            <div>
+                {% if user.profile.is_email_2fa_enabled %}
+                    <span class="badge bg-success me-2">{{ DLUX_STRINGS.status_enabled }}</span>
+                    <button class="btn btn-sm btn-outline-danger disable-2fa-btn"
+                            data-method="email"
+                            data-url="{% url 'disable_2fa' %}"
+                            data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_disable_2fa }}">
+                        <span class="btn-label"><span class="dlux-long-word">{{ DLUX_STRINGS.2fa_disable }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.2fa_disable_short }}</span></span>
+                    </button>
+                {% else %}
+                    <button class="btn btn-sm btn-primary setup-2fa-btn"
+                            data-method="email"
+                            data-url="{% url 'enable_2fa' %}"
+                            data-email="{{ user.email|default:'' }}">
+                        <span class="btn-label">{{ DLUX_STRINGS.enable }}</span>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Phone 2FA -->
+        {% if config_2fa.phone %}
+        <div class="list-group-item bg-transparent d-flex flex-row justify-content-between align-items-center px-0 security-method-row">
+            <div>
+                <i class="bi bi-phone mx-2"></i> {{ DLUX_STRINGS.2fa_method_phone }}
+            </div>
+            <div>
+                {% if user.profile.is_phone_2fa_enabled %}
+                    <span class="badge bg-success me-2">{{ DLUX_STRINGS.status_enabled }}</span>
+                    <button class="btn btn-sm btn-outline-danger disable-2fa-btn"
+                            data-method="phone"
+                            data-url="{% url 'disable_2fa' %}"
+                            data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_disable_2fa }}">
+                        <span class="btn-label"><span class="dlux-long-word">{{ DLUX_STRINGS.2fa_disable }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.2fa_disable_short }}</span></span>
+                    </button>
+                {% else %}
+                    <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="phone" data-url="{% url 'enable_2fa' %}">
+                        <span class="btn-label">{{ DLUX_STRINGS.enable }}</span>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- TOTP 2FA -->
+        {% if config_2fa.totp %}
+        <div class="list-group-item bg-transparent d-flex flex-row justify-content-between align-items-center px-0 security-method-row">
+            <div>
+                <i class="bi bi-app-indicator mx-2"></i> {{ DLUX_STRINGS.2fa_method_totp }}
+            </div>
+            <div>
+                {% if user.profile.is_totp_2fa_enabled %}
+                    <span class="badge bg-success me-2">{{ DLUX_STRINGS.status_enabled }}</span>
+                    <button class="btn btn-sm btn-outline-danger disable-2fa-btn"
+                            data-method="totp"
+                            data-url="{% url 'disable_2fa' %}"
+                            data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_disable_2fa }}">
+                        <span class="btn-label"><span class="dlux-long-word">{{ DLUX_STRINGS.2fa_disable }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.2fa_disable_short }}</span></span>
+                    </button>
+                {% else %}
+                    <button class="btn btn-sm btn-primary setup-2fa-btn" data-method="totp" data-url="{% url 'setup_totp' %}"
+                            {% if user.profile.is_2fa_enabled %}data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_add_totp }}"{% endif %}>
+                        <span class="btn-label">{{ DLUX_STRINGS.enable }}</span>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Backup Codes (Only if 2FA enabled) -->
+        {% if user.profile.is_2fa_enabled %}
+        <div class="list-group-item bg-transparent d-flex flex-row justify-content-between align-items-center px-0 security-method-row">
+            <div>
+                <i class="bi bi-safe mx-2"></i> {{ DLUX_STRINGS.2fa_method_backup }}
+            </div>
+            <div>
+                <button class="btn btn-sm btn-outline-warning mx-2"
+                        id="generateBackupCodesBtn"
+                        data-url="{% url 'generate_backup_codes' %}"
+                        data-confirm-msg="{{ DLUX_STRINGS.msg_confirm_generate_backup }}">
+                    <i class="bi bi-arrow-clockwise"></i> <span class="dlux-long-word">{{ DLUX_STRINGS.btn_generate_new }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.btn_generate_new_short }}</span>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if connected_accounts.links or connected_accounts.can_connect %}
+<!-- Connected accounts -->
+<div class="glass-card mb-4 p-3">
+    <div class="d-flex align-items-center mb-3">
+        <div class="bg-dark rounded-circle dlux-profile-round-icon me-3">
+            <i class="bi bi-link-45deg text-light"></i>
+        </div>
+        <div>
+            <h5 class="mb-0">{{ DLUX_STRINGS.connected_accounts_title }}</h5>
+            <p class="small mb-0 text-muted">{{ DLUX_STRINGS.connected_accounts_desc }}</p>
+        </div>
+    </div>
+    {% include "dlux/users/_connected_accounts.html" with links=connected_accounts.links can_connect=connected_accounts.can_connect %}
+</div>
+{% endif %}
+{% endif %}

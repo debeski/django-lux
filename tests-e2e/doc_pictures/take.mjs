@@ -100,7 +100,8 @@ const taken = [];
 async function take(browser, base, state, picture, tries = 3) {
   const page = await open(browser, base, picture, state);
   const lost = [];
-  page.on('requestfailed', (request) => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') lost.push(`${request.failure()?.errorText} ${request.url()}`); });
+  // Options asks for a ScanLink app on the reader's own computer, and there is none here.
+  page.on('requestfailed', (request) => { if (request.url().startsWith(base) && request.failure()?.errorText !== 'net::ERR_ABORTED') lost.push(`${request.failure()?.errorText} ${request.url()}`); });
   page.on('response', (response) => { if (response.status() >= 400) lost.push(`${response.status()} ${response.url()}`); });
   try {
     await page.goto(picture.path);

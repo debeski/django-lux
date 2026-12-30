@@ -13,6 +13,7 @@ import json
 import logging
 from types import MappingProxyType
 
+from .parts import PARTS, part_of
 from .strings import DLUX_STRINGS
 
 
@@ -178,6 +179,7 @@ def _build_translation_matrix_row(key, enabled_codes, base_strings, project_stri
     values = {}
     base_values = {}
     override_values = {}
+    base_sources = {}
     sources = {}
     for lang in enabled_codes:
         core_value = DLUX_STRINGS.get(lang, {}).get(key)
@@ -190,34 +192,23 @@ def _build_translation_matrix_row(key, enabled_codes, base_strings, project_stri
         values[lang] = '' if value is None else str(value)
         base_values[lang] = '' if base_value is None else str(base_value)
         override_values[lang] = '' if override_value is None else str(override_value)
-        if override_value is not None:
-            sources[lang] = 'override'
-        elif project_value is not None:
-            sources[lang] = 'project'
+        if project_value is not None:
+            base_sources[lang] = 'project'
         elif core_value is not None:
-            sources[lang] = 'core'
+            base_sources[lang] = 'core'
         elif discovered_value is not None:
-            sources[lang] = 'app'
+            base_sources[lang] = 'app'
         else:
-            sources[lang] = 'missing'
+            base_sources[lang] = 'missing'
+        sources[lang] = 'override' if override_value is not None else base_sources[lang]
 
-    cells = [
-        {
-            'language': lang,
-            'value': values.get(lang, ''),
-            'base_value': base_values.get(lang, ''),
-            'override_value': override_values.get(lang, ''),
-            'source': sources.get(lang, 'missing'),
-        }
-        for lang in enabled_codes
-    ]
     return {
         'key': key,
         'values': values,
         'base_values': base_values,
         'override_values': override_values,
+        'base_sources': base_sources,
         'sources': sources,
-        'cells': cells,
     }
 
 
@@ -229,10 +220,29 @@ def _enabled_language_codes(enabled_languages):
     ]
 
 
+def _core_part_groups(rows):
+    strings = current_strings()
+    by_part = {}
+    for row in rows:
+        by_part.setdefault(part_of(row['key']), []).append(row)
+    return [
+        {
+            # No app can have this id: an app label holds no hyphen.
+            'id': f'dlux-{part}',
+            'label': strings.get(f'translation_part_{part}', part),
+            'type': 'core',
+            'rows': by_part[part],
+        }
+        for part, _names in PARTS
+        if part in by_part
+    ]
+
+
 def build_translation_matrix_groups(enabled_languages, overrides=None):
     """
-    Build grouped editor data. Groups are used as UI tabs: Dlux, each app,
-    project settings translations, and override-only keys.
+    Build grouped editor data, one group for each part the editor offers: each app,
+    project settings translations, override-only keys, then DjangoLux's own texts in
+    the parts of ``dlux.translations.parts`` (type ``core``, ids ``dlux-<part>``).
     """
     enabled_codes = _enabled_language_codes(enabled_languages)
     base_strings = _discover_and_merge_translations()
@@ -241,6 +251,7 @@ def build_translation_matrix_groups(enabled_languages, overrides=None):
     overrides = overrides if isinstance(overrides, dict) else {}
 
     groups = []
+    core_groups = []
     claimed_keys = set()
     for source in _discover_translation_source_layers():
         source_keys = sorted(_translation_layer_keys(source.get('translations')))
@@ -250,7 +261,9 @@ def build_translation_matrix_groups(enabled_languages, overrides=None):
                 continue
             claimed_keys.add(key)
             rows.append(_build_translation_matrix_row(key, enabled_codes, base_strings, project_strings, overrides))
-        if rows:
+        if source['type'] == 'core':
+            core_groups = _core_part_groups(rows)
+        elif rows:
             groups.append({
                 'id': source['id'],
                 'label': source['label'],
@@ -283,7 +296,44 @@ def build_translation_matrix_groups(enabled_languages, overrides=None):
             ],
         })
 
-    return groups
+    return groups + core_groups
+
+
+#: What a cell of the translation table can come from, in the order its rows number them.
+TRANSLATION_SOURCES = ('missing', 'core', 'app', 'project', 'override')
+
+
+def translation_table_data(enabled_languages, groups):
+    """
+    The groups of build_translation_matrix_groups() as the browser reads them
+    (dlux/setup/js/translations.js). A row is its key, then the text and the number
+    of its source for each entry of ``texts``. Overrides are left out: the form's
+    ``translations_override`` field carries them.
+    """
+    texts = list(dict.fromkeys(_enabled_language_codes(enabled_languages)))
+    number = {source: index for index, source in enumerate(TRANSLATION_SOURCES)}
+    return {
+        'languages': [
+            {'code': code, 'name': payload.get('name') or code, 'dir': payload.get('dir') or 'ltr'}
+            for code, payload in (enabled_languages or {}).items()
+        ],
+        'texts': texts,
+        'sources': list(TRANSLATION_SOURCES),
+        'groups': [
+            {
+                'id': group['id'],
+                'rows': [
+                    [
+                        row['key'],
+                        [row['base_values'][lang] for lang in texts],
+                        [number[row['base_sources'][lang]] for lang in texts],
+                    ]
+                    for row in group['rows']
+                ],
+            }
+            for group in groups
+        ],
+    }
 
 
 def build_translation_matrix(enabled_languages, overrides=None):
@@ -508,6 +558,16 @@ def get_strings(lang_code=None, overrides=None):
     """
     table, kept = _string_table(lang_code, overrides)
     return dict(table) if kept else table
+
+
+def own_string_keys(lang_code, overrides=None):
+    """The names of the texts a language has itself, without those ``get_strings()``
+    takes from the default language because this one lacks them."""
+    lang = str(lang_code or '').split('-')[0]
+    stored = overrides.get(lang) if isinstance(overrides, dict) else None
+    own = {*_discover_and_merge_translations().get(lang, {}), *(stored or {})}
+    own.update(alias for alias, canonical in _STRING_ALIASES.items() if canonical in own)
+    return own
 
 
 def current_strings():

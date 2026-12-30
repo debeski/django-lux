@@ -18,7 +18,7 @@ let scanlinkOn = false;
 async function useServer(enabled) {
   if (server && scanlinkOn === enabled) return;
   if (server) await server.stop();
-  server = await startServer({ configured: true, scanlink: enabled });
+  server = await startServer({ configured: true, scanlink: enabled, optionsStyle: 'cards' });
   scanlinkOn = enabled;
 }
 
@@ -207,7 +207,7 @@ describe('scanlink ui', { concurrency: 1 }, () => {
           dluxWidgets: panel.querySelectorAll('[data-dlux-file-widget]').length,
           fileInputs: panel.querySelectorAll('input[type="file"]').length,
           dluxSwitch: panel.querySelectorAll('.dlux-settings-toggle-field').length,
-          back: !!panel.querySelector('[data-dynamic-modal*="step="]'),
+          back: !!panel.querySelector('[data-dynamic-modal*="/step/extras/"]'),
         };
       });
       assert.equal(shape.dluxWidgets, 1, 'the installer field is not the dlux file widget');

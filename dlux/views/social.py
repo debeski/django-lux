@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from ..auth import identity_check, social
 from ..auth.account_notices import tell_account
 from ..auth.registration import public_registration_config
+from ..links import profile_address
 from ..notifications import notify
 from ..translations import get_strings
 from ..utils import log_audit_event
@@ -61,15 +62,20 @@ def _clear_flow(request):
     request.session.pop(social.FLOW_SESSION_KEY, None)
 
 
-def _error(request, provider, code, status=400):
+def _error(request, provider, code, status=400, *, back_to=None):
+    """The page that says why. ``back_to`` is the page that sent a signed-in person here, when no flow holds it."""
     context = _public_auth_context(request)
+    flow = request.session.get(social.FLOW_SESSION_KEY)
+    on_account = request.user.is_authenticated and (back_to is not None or social.flow_purpose(flow) != social.SIGN_IN)
+    if on_account and back_to is None:
+        back_to = flow.get('next')
     key, default = ERROR_STRINGS.get(code, ('social_error_generic', 'Sign-in did not complete. Start again.'))
     context.update(
         status='error',
         provider=provider,
         error_message=context['DLUX_STRINGS'].get(key, default),
-        on_account=request.user.is_authenticated
-        and social.flow_purpose(request.session.get(social.FLOW_SESSION_KEY)) != social.SIGN_IN,
+        on_account=on_account,
+        back_to=back_to,
     )
     _clear_flow(request)
     return _no_store(render(request, 'registration/social.html', context, status=status))
@@ -217,7 +223,7 @@ def provider_label(name):
 
 def _finish_account_flow(request, provider, flow, claims):
     """The end of a provider flow that acts on the signed-in account."""
-    strings, user, goes_to = get_strings(), request.user, 'user_profile'
+    strings, user, goes_to = get_strings(), request.user, profile_address('security')
     if social.flow_purpose(flow) == social.CONFIRM:
         if not social.belongs_to(user, provider, claims):
             return _error(request, provider, 'other_account', status=403)

@@ -1,8 +1,12 @@
-{% load static dlux_weather %}
+{% load static dlux_translation dlux_weather %}
+{# Its links have a name of their own: an entry of the sidebar with the same address keeps its highlight. #}
 <div id="dlux-user-dropdown-card" class="dlux-user-dropdown-card no-print">
-    <div class="dlux-dropdown-header">
+    <div class="dlux-dropdown-header" data-dlux-inplace-links="user-menu">
         <div class="dlux-user-text">
-            <span class="dlux-display-name" dir="auto">{{ user.get_full_name|default:user.username }}</span>
+            {% with name=user|person_name %}
+            <a href="{% url 'user_profile' %}" class="dlux-display-name" dir="auto" data-dlux-account-link aria-label="{{ DLUX_STRINGS.options_tab_account }}: {{ name }}">{{ name }}</a>
+            {% endwith %}
+            {% if user.profile.tagline %}<span class="dlux-user-tagline" dir="auto">{{ user.profile|second:"tagline" }}</span>{% endif %}
             <span class="dlux-user-role">
                 {{ current_user_management_tier.title }}
             </span>
@@ -17,38 +21,21 @@
     </div>
     
     {% weather_widget placement="user_hub" %}
-    <div class="dlux-dropdown-toolbar" data-dlux-inplace-links>
+    <div class="dlux-dropdown-toolbar" data-dlux-inplace-links="user-menu">
         <div class="dlux-toolbar-left">
-            <a href="{% url 'user_profile' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.profile }}" aria-label="{{ DLUX_STRINGS.profile }}">
-                <i class="bi bi-person-bounding-box"></i>
-            </a>
             <button id="start-tour" type="button" class="dlux-tool-btn" data-dlux-start-tour data-dlux-tooltip="{{ DLUX_STRINGS.help }}" aria-label="{{ DLUX_STRINGS.help }}">
                 <i class="bi bi-question-circle-fill"></i>
             </button>
         </div>
         <div class="dlux-toolbar-right">
-            {% if can_view_user_directory %}
-            <a href="{% url 'manage_users' %}" class="dlux-tool-btn" data-dlux-users-link data-dlux-tooltip="{{ DLUX_STRINGS.manage_users }}" aria-label="{{ DLUX_STRINGS.manage_users }}">
-                <i class="bi bi-people-fill"></i>
+            {% if user_menu_has_sections %}
+            <a href="{% url 'manage_sections' %}" class="dlux-tool-btn" data-dlux-sections-link data-dlux-tooltip="{{ DLUX_STRINGS.manage_sections }}" aria-label="{{ DLUX_STRINGS.manage_sections }}">
+                <i class="bi bi-diagram-3"></i>
             </a>
             {% endif %}
-            
-            {% if can_view_activity_log %}
-            <a href="{% url 'user_activity_log' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.activity_log }}" aria-label="{{ DLUX_STRINGS.activity_log }}">
-                <i class="bi bi-clock-history"></i>
-            </a>
-            {% endif %}
-
-            {% if can_view_reports %}
-            <a href="{% url 'reports_overview' %}" class="dlux-tool-btn" data-dlux-tooltip="{{ DLUX_STRINGS.reports_title }}" aria-label="{{ DLUX_STRINGS.reports_title }}">
-                <i class="bi bi-bar-chart-fill"></i>
-            </a>
-            {% endif %}
-            
-            <a href="{% url 'options_view' %}" class="dlux-tool-btn" data-dlux-options-link data-dlux-tooltip="{{ DLUX_STRINGS.options_title }}" aria-label="{{ DLUX_STRINGS.options_title }}">
+            <a href="{% url 'account_overview' %}" class="dlux-tool-btn" data-dlux-options-link data-dlux-tooltip="{{ DLUX_STRINGS.options_title }}" aria-label="{{ DLUX_STRINGS.options_title }}">
                 <i class="bi bi-gear-fill"></i>
             </a>
-            
             <form method="POST" action="{% url 'logout' %}" class="m-0">
                 {% csrf_token %}
                 <button type="submit" class="dlux-tool-btn text-danger border-danger-subtle" data-dlux-tooltip="{{ DLUX_STRINGS.logout }}" aria-label="{{ DLUX_STRINGS.logout }}">

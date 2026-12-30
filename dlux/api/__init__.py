@@ -11,6 +11,11 @@ Split by what the code guards, not by size:
   permission check, scope narrowing and sensitive-field stripping all live
   there together.
 * :mod:`~dlux.api.preferences` — per-user profile writes.
+* :mod:`~dlux.api.pins` — what the caller pinned to their own Overview.
+* :mod:`~dlux.api.save_order` — the order of a model's records, for a list that waits for "Save order".
+* :mod:`~dlux.api.second_label` — a suggestion for a field's text in another language.
+* :mod:`~dlux.api.automatic_labels` — such texts for the records that are there, superuser only.
+* :mod:`~dlux.api.label_records` — which languages these records are in, superuser only.
 * :mod:`~dlux.api.system_config` — project-wide config writes, superuser only.
 * :mod:`~dlux.api.notifications` — the caller's own notifications.
 """
@@ -33,6 +38,7 @@ from .notifications import (  # noqa: F401
     notifications_list,
     notifications_mark_all_read,
 )
+from .pins import update_pins  # noqa: F401
 from .preferences import (  # noqa: F401
     _coerce_prefs_dict,
     _max_preferences_bytes,
@@ -43,5 +49,9 @@ from .preferences import (  # noqa: F401
     update_app_preference,
     update_preferences,
 )
+from .save_order import save_order  # noqa: F401
+from .automatic_labels import add_automatic_labels  # noqa: F401
+from .label_records import look_at_label_records  # noqa: F401
+from .second_label import suggest_second_label  # noqa: F401
 from .system_config import update_app_system_config  # noqa: F401
-from .table_columns import user_table_columns  # noqa: F401
+from .table_columns import file_name_example, user_table_columns  # noqa: F401

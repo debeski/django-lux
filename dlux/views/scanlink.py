@@ -28,7 +28,6 @@ from django.views.decorators.http import require_POST
 
 from ..files.serving import serve_file
 from ..models import ScanLinkRelease
-from ..system.constants import SETUP_STEP_EXTRAS
 from ..translations import get_strings
 from ..utils import scanlink_enabled
 
@@ -134,7 +133,7 @@ def scanlink_releases_modal(request):
         'releases': ScanLinkRelease.objects.select_related('asset').all()[:20],
         'enabled': scanlink_enabled(),
         'upload_url': reverse('scanlink_release_upload'),
-        'settings_step_url': f"{reverse('modal_manager', args=['dlux', 'SystemSettings', 1])}?step={SETUP_STEP_EXTRAS}",
+        'settings_step_url': reverse('settings_step', args=['extras']),
         'DLUX_STRINGS': _strings(),
     }, request=request)
     return JsonResponse({'html': html})
@@ -184,4 +183,4 @@ scanlink_update_manifest.sidebar_exclude = True
 # Not `sidebar_exclude = True`, which means every profile: this one is a dynamic
 # modal manager, so a ribbon button opening it is exactly what it is for. It stays
 # out of the navigation catalogs.
-scanlink_releases_modal.dlux_exclude = ('sidebar', 'navbar', 'navbar_root', 'search', 'landing')
+scanlink_releases_modal.dlux_exclude = ('sidebar', 'bottom_bar', 'navbar', 'navbar_root', 'search', 'landing')

@@ -32,6 +32,7 @@ from .inplace_scripts import STYLE, file_of, keeps_working, scripts_in
 
 # URL name -> the template its view renders. Pages without URL arguments only.
 READY_PAGES = {
+    'account_overview': 'dlux/users/overview.html',
     'options_view': 'dlux/system/options.html',
     'reports_overview': 'dlux/reports/overview.html',
     'manage_users': 'dlux/users/manage_users.html',
@@ -176,7 +177,8 @@ def judge(html, context):
     """What the finished page tells ``inplace.js``, or ``None`` when it takes no part.
 
     ``paths`` are DjangoLux's addresses worth asking for in place, ``patterns`` those of the
-    project. Any other link is a full load from the start, so no page is drawn twice.
+    project. Any other link is a full load from the start, so no page is drawn twice. ``part``
+    names what of an address with several parts is shown: another part counts as another page.
     """
     request = context['request']
     match = request.resolver_match
@@ -200,7 +202,10 @@ def judge(html, context):
                 continue
     known = frozenset(name for name, fine in pages.items() if fine and name not in READY_PAGES)
     prefix = re.escape(get_script_prefix())
-    return {
+    state = {
         'paths': sorted(paths),
         'patterns': [f'^{prefix}{address}$' for address, _view in ready_pages(known)],
     }
+    if part := context.get('dlux_page_part'):
+        state['part'] = part
+    return state

@@ -29,6 +29,7 @@ KEEP_FAILED_FOR = timedelta(days=7)
 
 KIND_REPORTS_XLSX = 'reports_xlsx'
 KIND_DATA_RESET = 'data_reset'
+KIND_SECOND_LABELS = 'second_labels'
 
 
 def _job_model():
@@ -54,6 +55,7 @@ def _is_superuser(user):
 def _run_reports_xlsx(job, progress):
     from .reports import build_reports_overview
     from .reports.export import build_model_entries_xlsx
+    from .utils.download_names import download_name
 
     params = job.params or {}
     window = params.get('window')
@@ -63,8 +65,7 @@ def _run_reports_xlsx(job, progress):
         overview,
         progress_callback=lambda percent, message: progress(5 + int(percent * 0.9), message),
     )
-    stamp = timezone.localdate().isoformat()
-    _store_file(job, content, f'dlux-entries-{overview["criteria"]["window"]}-{stamp}.xlsx', '.xlsx')
+    _store_file(job, content, download_name('entries', overview['criteria']['window'], extension='xlsx'), '.xlsx')
     from .utils import log_user_action
 
     log_user_action(
@@ -92,6 +93,13 @@ def _run_data_reset(job, progress):
     )
 
 
+def _run_second_labels(job, progress):
+    from .automatic_labels import fill
+
+    params = job.params or {}
+    return fill(_job_request(job), apps.get_model(params['model']), params['field'], progress)
+
+
 # kind -> (runner, permission check, download content type)
 KINDS = {
     KIND_REPORTS_XLSX: (
@@ -99,6 +107,7 @@ KINDS = {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ),
     KIND_DATA_RESET: (_run_data_reset, _is_superuser, ''),
+    KIND_SECOND_LABELS: (_run_second_labels, _is_superuser, ''),
 }
 
 
@@ -283,7 +292,7 @@ def content_type(job):
 
 
 __all__ = [
-    'KINDS', 'KIND_DATA_RESET', 'KIND_REPORTS_XLSX', 'TASK_NAME', 'content_type', 'job_lost',
+    'KINDS', 'KIND_DATA_RESET', 'KIND_REPORTS_XLSX', 'KIND_SECOND_LABELS', 'TASK_NAME', 'content_type', 'job_lost',
     'payload', 'request_context', 'run_job', 'set_progress', 'start_job',
     'start_payload', 'user_may_use', 'worker_available',
 ]

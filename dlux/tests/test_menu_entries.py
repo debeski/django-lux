@@ -1,5 +1,6 @@
 """What may become a menu entry: judged by the view itself, not by the name of its route."""
 
+import json
 from functools import partial
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -28,7 +29,7 @@ from dlux.discovery import (
 from dlux.discovery.callbacks import accepts_visit, declared_permissions, is_dialog, view_option
 from dlux.discovery.evidence import what_opens
 from dlux.ribbon.catalog import ribbon_destination_catalog
-from dlux.system.constants import DISCOVERY_PROFILES
+from dlux.system.constants import DISCOVERY_PROFILES, NAVBAR_LEVELS
 from dlux.views.sections import DynamicModalManagerView
 
 
@@ -422,6 +423,43 @@ class MenuTests(SimpleTestCase):
             {'kind': 'route', 'id': 'notes', 'url_name': 'notes', 'children': []}]}]
         cleaned = sanitize_navbar_config({'enabled': True, 'hierarchy': {'nodes': nodes}}, drop_unknown_routes=True)
         self.assertEqual([node['url_name'] for node in cleaned['hierarchy']['nodes']], ['notes'])
+
+
+class CleanedEntriesTests(SimpleTestCase):
+    def test_the_sidebar_keeps_order_unknown_keys_and_the_place_of_each_key(self):
+        entries = [
+            {'kind': 'group', 'labels': {'EN ': ' Tools ', 'ar': ''}, 'id': 'tools', 'mine': [1], 'items': [
+                {'url': '/b/', 'labels': {}, 'id': 'b', 'mine': 2}, 'no entry', {'url': '/a/', 'id': 'a', 'label': None}]},
+            {'kind': 'group', 'id': 'empty', 'items': []},
+            {'id': 'c', 'url': '/c/'},
+        ]
+        cleaned = sanitize_sidebar_config({'entries': entries})['entries']
+        self.assertEqual(json.dumps(cleaned), json.dumps([
+            {'kind': 'group', 'labels': {'en': 'Tools'}, 'id': 'tools', 'mine': [1], 'items': [
+                {'url': '/b/', 'id': 'b', 'mine': 2}, {'url': '/a/', 'id': 'a', 'label': ''}], 'label': 'Group', 'icon': ''},
+            {'id': 'c', 'url': '/c/'},
+        ]))
+
+    def test_the_sidebar_drops_an_entry_that_says_nothing(self):
+        for nothing in ({}, {'labels': {}}, {'labels': {'en': ' '}}):
+            folder = {'kind': 'group', 'id': 'g', 'label': 'Tools', 'items': [nothing]}
+            with self.subTest(nothing=nothing):
+                self.assertEqual(sanitize_sidebar_config({'entries': [nothing]})['entries'], [])
+                self.assertEqual(sanitize_sidebar_config({'entries': [folder]})['entries'], [])
+
+    def test_the_navbar_keeps_seven_levels_and_only_its_own_keys(self):
+        node = None
+        for level in range(10, 0, -1):
+            node = {'kind': 'manual', 'id': f'l{level}', 'url': f'/{level}/', 'mine': 1, 'labels': {'en_GB': 'Name', '?': 'x'},
+                    'children': [node] if node else []}
+        [at] = sanitize_navbar_config({'hierarchy': {'nodes': [node]}})['hierarchy']['nodes']
+        self.assertEqual(at, {**at, 'kind': 'manual', 'id': 'l1', 'url': '/1/', 'labels': {'en-gb': 'Name'}})
+        self.assertNotIn('mine', at)
+        levels = 1
+        while at['children']:
+            [at] = at['children']
+            levels += 1
+        self.assertEqual((levels, at['id']), (NAVBAR_LEVELS, 'l7'))
 
 
 class OwnRoutesTests(SimpleTestCase):

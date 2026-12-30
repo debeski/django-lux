@@ -70,7 +70,7 @@ const FILE = '/sys/files/studio/contract/1/pdf_file/';
 /** The page of each settings step in docs/settings/, and the step it shows. */
 const STEPS = {
   branding: 'branding', languages: 'languages', email: 'email', 'access-and-security': 'security', 'themes-and-fonts': 'appearance',
-  titlebar: 'titlebar', sidebar: 'sidebar', navbar: 'navbar', ribbon: 'ribbon', tables: 'tables', components: 'layout',
+  titlebar: 'titlebar', sidebar: 'sidebar', 'bottom-bar': 'bottom_bar', navbar: 'navbar', ribbon: 'ribbon', tables: 'tables', components: 'layout',
   'home-and-public-pages': 'homepage', 'login-page': 'login_page', 'profile-page': 'profile', 'global-search': 'search',
   notifications: 'notifications', logging: 'logging', 'system-backup': 'backups', 'extra-features': 'extras',
 };
@@ -80,7 +80,14 @@ const switchOn = (name) => (page) => page.locator(`${MODAL} [name="${name}"]`).e
   input.checked = true;
   input.dispatchEvent(new Event('change', { bubbles: true }));
 });
-const SWITCHED_ON = { navbar: switchOn('navbar_enabled') };
+const SWITCHED_ON = {
+  navbar: switchOn('navbar_enabled'),
+  bottom_bar: async (page) => {
+    await switchOn('bottom_bar_enabled')(page);
+    await page.locator(`${MODAL} label:has([name="bottom_bar_source"][value="own"])`).first().click();
+    await page.locator(`${MODAL} [data-bottom-bar-copy]`).click();
+  },
+};
 
 export const PICTURES = [
   // Lists, windows and themes: one invented project each
@@ -98,9 +105,10 @@ export const PICTURES = [
   { name: 'table-columns-personal', site: 'shop', path: '/orders/', do: click('[data-personal-columns-launch]') },
   { name: 'global-search', site: 'library', path: '/books/', do: async (page) => {
     await page.keyboard.press('Control+k');
-    await page.keyboard.type('history', { delay: 30 });
+    await page.keyboard.type('orla venn 2022', { delay: 30 });
     await page.waitForTimeout(900);
   } },
+  { name: 'search-words', site: 'library', path: '/books/?keyword=orla+garden+venn' },
   { name: 'entry-clipboard', site: 'shop', path: '/products/', do: both(openWindow('/sys/modals/manager/shop/Product/new/', 'Add product'), async (page) => {
     const open = () => page.locator(`${MODAL} .dlux-entry-clipboard-trigger`).click();
     for (const [field, text] of [['maker', 'Halden Weavers'], ['name', 'Linen napkins, set of 6'], ['code', 'JC-']]) {
@@ -142,6 +150,14 @@ export const PICTURES = [
   ...Object.entries(STEPS).map(([name, step]) => ({
     name: `settings-${name}`, site: 'library', path: '/sys/options/', size: 'tall', do: settings(step, SWITCHED_ON[step]), part: DIALOG, retake: 'before 1.22.0',
   })),
+  { name: 'table-downloads', site: 'studio', path: '/sys/options/', size: 'tall', part: `${MODAL} .dlux-inspector-shell__panel`, do: settings('tables', async (page) => {
+    await page.locator('[data-table-model="studio.contract"] [data-table-select]').click();
+    for (const kind of ['excel_page', 'files_page']) await page.locator(`[data-downloads-kind="${kind}"]`).check();
+    await page.locator('[data-downloads-fold="names"] summary').click();
+    await page.locator('[data-downloads-before]').selectOption('model');
+    await page.waitForTimeout(900);
+    await page.evaluate(() => document.activeElement.blur());
+  }) },
   { name: 'settings-project-settings', site: 'library', path: '/sys/options/', retake: 'before 1.22.0', part: DIALOG,
     do: openWindow('/sys/options/app-settings/library.loans/', 'Loan Rules') },
   { name: 'options', site: 'library', path: '/sys/options/', size: 'wide', retake: 'before 1.22.0' },

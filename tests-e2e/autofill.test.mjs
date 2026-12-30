@@ -38,7 +38,7 @@ after(async () => {
   if (server) await server.stop();
 });
 
-const PAGES = ['/sys/options/', '/sys/users/', '/accounts/profile/'];
+const PAGES = ['/sys/options/', '/sys/users/', '/accounts/profile/', '/accounts/profile/?section=security'];
 
 describe('password-manager autofill', { concurrency: 1 }, () => {
   test('the global search input carries no name attribute', async () => {

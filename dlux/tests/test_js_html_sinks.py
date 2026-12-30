@@ -20,18 +20,17 @@ STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
 # Interpolations that are not data: fixed strings, counts, or markup the script
 # has already escaped.
 SAFE_INTERPOLATIONS = {
-    'setup/js/main.js': {
-        "node.kind === 'route' ? 'bi-link-45deg' : 'bi-folder2-open'",
-        'idBound',
-        'group.items.length',
-        '(entry.items || []).length',
-        "state.selectedId === node.id ? ' is-active' : ''",
-    },
+    'setup/js/navbar_editor.js': set(),
+    'setup/js/sidebar_editor.js': set(),
+    'helpers/tree_builder/js/main.js': set(),
+    'helpers/inspector/js/fields.js': set(),
+    'setup/js/language_catalog.js': set(),
     'setup/js/language.js': {
         "dir !== 'rtl' ? ' selected' : ''",
         "dir === 'rtl' ? ' selected' : ''",
         "locked ? ' disabled' : ''",
     },
+    'setup/js/translations.js': set(),
     'users/js/permissions.js': set(),
     'activitylog/js/main.js': set(),
     'helpers/icon_picker/js/main.js': set(),

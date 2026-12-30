@@ -3,10 +3,13 @@ import json
 import django_tables2 as tables
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.db.models.fields.files import FieldFile
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.functional import lazy
+from django.utils.module_loading import import_string
 from django.utils.safestring import mark_safe
+from django_tables2.columns import library
 
 from .row_actions import build_default_actions
 from .system.constants import DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS
@@ -33,6 +36,31 @@ def _translated_renderer(field):
         return getattr(record, f"t_{field}")
 
     return render
+
+
+def _file_name_in(table, record, value):
+    # By name: what makes file names reads the settings of tables.
+    return import_string('dlux.utils.file_names.name_in_list')(table, record, value)
+
+
+class RecordFileColumn(tables.FileColumn):
+    """The column that a list makes for a file field of its model: the file goes by the name it has when somebody downloads it."""
+
+    def render(self, record, value, table):
+        if not isinstance(table, DluxTable) or not isinstance(value, FieldFile):
+            return super().render(record=record, value=value)
+        name = _file_name_in(table, record, value)
+        there = value.storage.exists(value.name)
+        return format_html('<span class="{}" title="{}">{}</span>', 'exists' if there else 'missing', name, name)
+
+    def value(self, record, value, table):
+        if not isinstance(table, DluxTable) or not isinstance(value, FieldFile):
+            return super().value(record=record, value=value)
+        return _file_name_in(table, record, value)
+
+
+# Right after the column it stands for, so that one of the project's own still goes before it.
+library.columns.insert(library.columns.index(tables.FileColumn) + 1, RecordFileColumn)
 
 
 class DluxTable(tables.Table):
@@ -89,11 +117,9 @@ class DluxTable(tables.Table):
             setattr(self, f"render_{field}", _translated_renderer(field))
 
     def get_dlux_record_name(self, record):
-        if hasattr(record, 'get_full_name'):
-            value = record.get_full_name() or ''
-            if value:
-                return value
-        return str(record)
+        if value := self.dlux_second_texts.person_name(record):
+            return value
+        return self.dlux_second_texts.text_of(record)
 
     def get_dlux_model_name(self):
         if getattr(self, 'model_name', None):
@@ -145,6 +171,11 @@ class UserTable(DluxTable):
             "data-dlux-context": "true",
             "data-dlux-actions": lambda record: json.dumps(_build_user_row_actions(record))
         }
+
+    def before_render(self, request):
+        super().before_render(request)
+        # The menu of each row names its person.
+        self.dlux_second_texts.read()
 
     def render_online_status(self, record):
         s = getattr(self, 'translations', None) or current_strings()
@@ -278,6 +309,7 @@ class ScopeTable(DluxTable):
     class Meta(DluxTable.Meta):
         model = apps.get_model('dlux', 'Scope')
         fields = ("name", "description", "public_registration_default")
+        order_by = ("name",)
         row_attrs = {
             "data-dlux-context": "true",
             "data-dlux-actions": lambda record: json.dumps(_build_scope_row_actions(record)),
@@ -364,10 +396,7 @@ def _build_user_row_actions(record):
 
     s = current_strings()
     is_self = record.pk == getattr(get_current_user(), 'pk', None)
-    display_name = ''
-    if hasattr(record, 'get_full_name'):
-        display_name = record.get_full_name() or ''
-    display_name = display_name or getattr(record, 'username', '')
+    display_name = import_string('dlux.second_labels.person_name')(record) or getattr(record, 'username', '')
 
     return [
         {

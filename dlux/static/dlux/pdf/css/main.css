@@ -97,7 +97,7 @@
     gap: 0.5rem;
     align-items: center;
     padding: 0.75rem;
-    background: #fff;
+    background: var(--dlux-panel-bg);
     border: 1px solid rgba(0, 0, 0, 0.08);
     border-radius: 8px;
 }
@@ -112,14 +112,38 @@
 }
 
 .dlux-pdf-page-card {
-    background: #fff;
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    position: relative;
+    background: var(--dlux-panel-bg);
+    border: 1px solid var(--dlux-line);
     border-radius: 8px;
     overflow: hidden;
 }
 
-.dlux-pdf-page-card.is-dragging {
-    opacity: 0.45;
+.dlux-pdf-page-grip {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    z-index: 1;
+    width: 36px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-end-end-radius: 8px;
+    background: var(--dlux-panel-bg);
+    color: var(--dlux-ink-muted);
+}
+
+.dlux-pdf-page-grip:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+
+/* A finger that holds a page drags it. */
+.dlux-pdf-thumb,
+.dlux-pdf-page-label {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .dlux-pdf-thumb {

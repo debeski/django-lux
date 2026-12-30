@@ -622,7 +622,7 @@ class NotificationSettingsFormTests(TestCase):
         }
         for language in ('en', 'ar'):
             strings = get_strings(language)
-            with patch('dlux.forms.system_settings.get_strings', return_value=strings):
+            with patch('dlux.forms.settings_steps.context.get_strings', return_value=strings):
                 form = SystemSettingsForm(instance=SystemSettings.load())
             for field_name, help_key in help_keys.items():
                 with self.subTest(language=language, field=field_name):
@@ -634,7 +634,8 @@ class NotificationSettingsFormTests(TestCase):
         EMAIL_PORT=None,
         DEFAULT_FROM_EMAIL='',
     )
-    def test_notification_email_toggles_disable_without_email_delivery(self):
+    def test_notification_email_toggles_turn_on_only_with_email_delivery(self):
+        """One that is on is shown on and can be turned off; one that is off is locked."""
         from dlux.models import SystemSettings
 
         settings_obj = SystemSettings.load()
@@ -646,12 +647,16 @@ class NotificationSettingsFormTests(TestCase):
         }
         settings_obj.save()
 
-        form = SystemSettingsForm(instance=settings_obj)
-
-        self.assertTrue(form.fields['notification_email_enabled'].disabled)
-        self.assertTrue(form.fields['notification_email_default'].disabled)
-        self.assertFalse(form.initial['notification_email_enabled'])
-        self.assertFalse(form.initial['notification_email_default'])
+        names = ('notification_email_enabled', 'notification_email_default')
+        for on in (True, False):
+            form = SystemSettingsForm(instance=settings_obj)
+            for name in names:
+                with self.subTest(name, on=on):
+                    self.assertIs(form.initial[name], on)
+                    self.assertIs(form.fields[name].disabled, not on)
+                    self.assertTrue(form.fields[name].help_text.startswith(
+                        'Nothing is sent until email works.' if on else 'Disabled until'), form.fields[name].help_text)
+            settings_obj.notification_config = {'email': {'enabled': False, 'default': False}}
 
     @override_settings(
         EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',

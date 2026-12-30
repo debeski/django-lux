@@ -21,7 +21,7 @@ from django.test import SimpleTestCase, override_settings
 from dlux import smtp_relay, smtp_session
 from dlux.forms import SystemSettingsForm
 from dlux.forms.builders import build_email_effective_panel
-from dlux.forms.system_settings_groups.email import pack_email_config
+from dlux.forms.settings_steps.email import pack_email_config
 from dlux.models import SystemSettings
 from dlux.system.constants import EMAIL_CONFIG_VERIFIED_FIELDS
 from dlux.system.normalizers import email_config_fingerprint, normalize_email_config

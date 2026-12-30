@@ -8,6 +8,7 @@ class {{ record_model }}Table(DluxTable):
     class Meta(DluxTable.Meta):
         model = {{ record_model }}
         fields = ("name", "is_active", "created_at")
+        order_by = ("-created_at",)  # Until an administrator chooses another order.
         dlux_actions = True  # Enable context menu actions.
 
     def get_dlux_row_actions(self, record, base_actions):

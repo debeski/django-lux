@@ -14,6 +14,8 @@ from .cache import (  # noqa: F401
     _stable_hash,
     _urlconf_cache_identity,
     _user_sidebar_permission_hash,
+    bump_drawn_sidebar,
+    bump_route_catalog_version,
     bump_sidebar_cache_version,
 )
 from .meta import (  # noqa: F401
@@ -63,9 +65,9 @@ from .sanitize import (  # noqa: F401
     _clone_sidebar_entry,
     _is_hidden_sidebar_entry,
     _is_hidden_sidebar_url,
-    _sanitize_sidebar_entry,
     _sidebar_entry_id,
     _sidebar_entry_route_is_missing,
+    sanitize_bottom_bar_config,
     sanitize_navbar_config,
     sanitize_sidebar_config,
 )
@@ -84,6 +86,8 @@ from .render import (  # noqa: F401
     _user_sees_entry,
     annotate_sidebar_notification_counts,
     build_sidebar_navigation,
+    folder_pages,
+    visible_menu_entries,
 )
 from .catalog import (  # noqa: F401
     _BASE_LOG_ACTIONS,
@@ -107,12 +111,15 @@ __all__ = [
     'build_log_model_catalog',
     'build_sidebar_navigation',
     'build_user_home_url_options',
+    'bump_route_catalog_version',
     'bump_sidebar_cache_version',
     'discover_routes',
     'discover_routes_for',
     'discover_sidebar_catalog',
     'known_route_names',
     'merge_sidebar_entries',
+    'sanitize_bottom_bar_config',
     'sanitize_navbar_config',
     'sanitize_sidebar_config',
+    'visible_menu_entries',
 ]

@@ -100,6 +100,31 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
+  test('a long list of results ends on the screen, with the button in its last line', async () => {
+    const { ctx, page, errors } = await loggedInPage(browser);
+    try {
+      const items = Array.from({ length: 15 }, (_, number) => ({ label: `Result ${number}`, url: '/sys/logs/', mode: 'link' }));
+      await page.route('**/search/**', (route) => (route.request().resourceType() === 'fetch'
+        ? route.fulfill({ json: { groups: [{ type: 'pages', items }], note: '' } }) : route.continue()));
+      for (const [width, height] of [[390, 780], [390, 400], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+        await openRail(page);
+        await page.locator('[data-global-search-toggle]').click();
+        await page.locator('[data-global-search-input]').fill('result');
+        await page.locator('.dlux-global-search__item').nth(14).waitFor({ state: 'attached' });
+        const ends = (selector) => page.locator(selector).last().evaluate((one) => one.getBoundingClientRect().bottom);
+        assert.ok(await ends('.dlux-global-search__foot') <= height, `${width}x${height}: ends at ${await ends('.dlux-global-search__foot')}`);
+        await page.locator('.dlux-global-search__item').last().scrollIntoViewIfNeeded();
+        const [last, foot] = await page.evaluate(() => ['.dlux-global-search__item:last-child', '.dlux-global-search__foot']
+          .map((selector) => Array.from(document.querySelectorAll(selector)).at(-1).getBoundingClientRect()));
+        assert.ok(last.bottom <= foot.top + 1, `${width}x${height}: the last result`);
+        await page.locator('.dlux-global-search__foot .dlux-search-match').click();
+      }
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+
   test('resizing an open desktop field to mobile restores the icon', async () => {
     const { ctx, page, errors } = await loggedInPage(browser);
     try {

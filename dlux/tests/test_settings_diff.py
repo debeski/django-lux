@@ -7,6 +7,7 @@ apply anything that was not ticked, and never post a partial config blob.
 from django.test import SimpleTestCase, TestCase
 
 from dlux.system.constants import SYSTEM_SETTINGS_EXPORT_FIELDS
+from dlux.system.old_names import WITHOUT_EFFECT
 from dlux.system.settings_diff import (
     ATOMIC_FIELDS,
     MAPPING_FIELDS,
@@ -31,12 +32,11 @@ class GroupCoverageTests(TestCase):
             sorted(grouped), sorted(set(grouped)),
             'a field is listed in more than one group',
         )
+        exported = set(SYSTEM_SETTINGS_EXPORT_FIELDS) - WITHOUT_EFFECT
         self.assertEqual(
-            sorted(set(SYSTEM_SETTINGS_EXPORT_FIELDS)), sorted(set(grouped)),
+            sorted(exported), sorted(set(grouped)),
             'ungrouped: {}; grouped but not exported: {}'.format(
-                sorted(set(SYSTEM_SETTINGS_EXPORT_FIELDS) - set(grouped)),
-                sorted(set(grouped) - set(SYSTEM_SETTINGS_EXPORT_FIELDS)),
-            ),
+                sorted(exported - set(grouped)), sorted(set(grouped) - exported)),
         )
 
     def test_atomic_and_mapping_fields_are_real_and_distinct(self):

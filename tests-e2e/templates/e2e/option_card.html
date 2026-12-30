@@ -1,0 +1,4 @@
+<p class="text-muted small">Card of {{ name }}</p>
+<select class="form-select" aria-label="Rows" data-dlux-app-pref="shop.rows"><option>10</option><option>20</option></select>
+<button type="button" class="btn btn-primary mt-2" data-shop-card>Open</button>
+<script nonce="{{ request.csp_nonce }}">window.shopCardRuns = (window.shopCardRuns || 0) + 1;</script>

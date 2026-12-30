@@ -665,7 +665,7 @@
 
 /* --- File cards --- */
 :root.theme-neon .dlux-file-tag {
-    box-shadow: 0 0 10px rgba(var(--primal-rgb), 0.1) !important;
+    box-shadow: var(--dlux-file-tag-shadow, 0 0 10px rgba(var(--primal-rgb), 0.1)) !important;
 }
 
 :root.theme-neon .dlux-file-tool-upload {
@@ -729,6 +729,10 @@
 
 :root.theme-neon .table-hover > tbody > tr.table-danger:hover > * {
     --bs-table-accent-bg: rgba(255, 0, 255, 0.25) !important;
+}
+
+:root.theme-neon .dlux-table-shell .dlux-data-table.table > tbody > tr.table-danger > .sticky-col {
+    background: linear-gradient(rgba(255, 0, 255, 0.15), rgba(255, 0, 255, 0.15)), var(--table-row) !important;
 }
 
 :root.theme-neon .table-bordered {
@@ -924,7 +928,6 @@
     text-shadow: 0 0 10px rgba(var(--primal-rgb), 0.5) !important;
 }
 
-:root.theme-neon .sidebar-toolbar-link:hover,
 :root.theme-neon .reorder-toggle:hover {
     box-shadow: 0 0 16px rgba(var(--primal-rgb), 0.15) !important;
 }

@@ -3,12 +3,12 @@
 .dlux-signature-pop {
     position: fixed;
     right: calc(1rem + var(--dlux-safe-right, 0px));
-    bottom: calc(1rem + var(--dlux-safe-bottom, 0px));
+    bottom: calc(1rem + var(--dlux-page-bottom, 0px));
     z-index: 2147482999;
     display: inline-flex;
     align-items: center;
     gap: 0.65rem;
-    max-width: min(360px, calc(100vw - 2rem));
+    max-width: min(360px, calc(var(--dlux-screen-width, 100vw) - 2rem));
     padding: 0.75rem 0.9rem;
     border: 1px solid rgba(255, 64, 85, 0.26);
     border-radius: 8px;
@@ -52,7 +52,7 @@
 @media (max-width: 575.98px) {
     .dlux-signature-pop {
         right: calc(0.5rem + var(--dlux-safe-right, 0px));
-        bottom: calc(0.5rem + var(--dlux-safe-bottom, 0px));
+        bottom: calc(0.5rem + var(--dlux-page-bottom, 0px));
     }
 }
 

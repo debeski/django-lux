@@ -76,7 +76,7 @@
         if (!widest) {
             return;
         }
-        const width = `${Math.ceil(widest)}px`;
+        const width = `${Math.ceil(widest / (window.DluxDom?.zoom() || 1))}px`;
         if (selector.style.getPropertyValue('--dlux-choice-option-fit') !== width) {
             selector.style.setProperty('--dlux-choice-option-fit', width);
         }

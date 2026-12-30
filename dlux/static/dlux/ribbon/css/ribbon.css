@@ -230,6 +230,97 @@
     padding-block-start: .625rem;
 }
 
+/* "Words / Exact text" beside the search field (docs/search.md). */
+.dlux-search-field {
+    display: flex;
+    align-items: flex-start;
+    gap: .25rem;
+    min-width: min(100%, 13rem);
+    container: dlux-search-field / inline-size;
+}
+
+/* A row without room for the search goes on in the next line, its buttons at the inline end. */
+.dlux-ribbon-filter .dlux-filter > .row:first-of-type:has(> .dlux-search-field) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.dlux-ribbon-filter .dlux-filter > .row:first-of-type > .form-group.dlux-search-field {
+    flex: 1 1 13rem !important;
+    min-width: min(100%, 13rem);
+}
+
+.dlux-search-field > [id^="div_id_"] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.dlux-search-match {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.95rem;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem;
+    background: none;
+    color: inherit;
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .dlux-search-match {
+        min-height: 44px;
+    }
+}
+
+.dlux-search-match:hover {
+    background: rgba(var(--primal-rgb, 13, 110, 253), .08);
+}
+
+.dlux-search-match:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.dlux-search-match > [data-match]:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    width: 100%;
+    min-height: inherit;
+    padding-inline: .625rem;
+    opacity: .9;
+}
+
+.dlux-search-match:is(:hover, :focus-visible) > [data-match] {
+    opacity: 1;
+}
+
+.dlux-search-match .bi {
+    font-size: 1rem;
+}
+
+@container dlux-search-field (max-width: 14.75rem) {
+    .dlux-search-match__name {
+        display: none;
+    }
+
+    .dlux-search-match > [data-match]:not([hidden]) {
+        padding-inline: 0;
+    }
+
+    .dlux-search-match .bi {
+        font-size: 1.25rem;
+    }
+}
+
+.dlux-ribbon-filter .dlux-filter > .dlux-search-line {
+    margin: -.625rem 0 0;
+    font-size: .8125rem;
+}
+
 /* The compact row carries the actions too. What does not fit beside a tablet's
    sidebar goes to the next line, the actions at its inline end. */
 @media (max-width: 991.98px) {
@@ -539,6 +630,7 @@
     .dlux-ribbon-actions > .btn,
     .dlux-ribbon-actions > :where(:not(.dropdown-menu, .btn-group-vertical)) > .btn {
         min-width: 2.75rem;
+        max-width: 100%;
         padding: .575rem .65rem;
         font-size: .8125rem;
     }
@@ -649,6 +741,10 @@
         min-height: 2.75rem;
     }
 
+    .dlux-ribbon-filter .dlux-filter > .dlux-search-line {
+        margin-block-start: .25rem;
+    }
+
     .dlux-ribbon-filter .dlux-filter .btn.dlux-ribbon-toggle {
         padding-inline: .875rem;
         font-size: .875rem;
@@ -665,6 +761,19 @@
     display: flex;
     align-items: center;
     gap: .5rem;
+}
+
+.dlux-ribbon-builder__bar[data-model-add-strip] {
+    flex-wrap: wrap;
+}
+
+.dlux-ribbon-builder__bar[data-model-add-strip] > :is(select, input) {
+    flex: 1 1 9rem;
+    min-width: 0;
+}
+
+.dlux-ribbon-builder__bar[data-model-add-strip] > button {
+    margin-inline-start: auto;
 }
 
 .dlux-ribbon-builder__strips {
@@ -896,9 +1005,6 @@
     text-decoration: line-through;
 }
 
-.dlux-ribbon-builder__pill.is-dragging { opacity: .5; cursor: grabbing; }
-.dlux-ribbon-builder__pill.is-drop-target { outline: 2px dashed var(--primal, #0d6efd); outline-offset: 2px; }
-
 .dlux-ribbon-builder__split,
 .dlux-ribbon-builder__relation {
     flex: 0 1 11rem;
@@ -918,9 +1024,63 @@
    layout. The blocks they stand in on a wide screen step aside (display: contents), so
    the line is one flex row of the ribbon. The other filters open below it. */
 .dlux-ribbon-filters,
-.dlux-ribbon-more,
-.dlux-ribbon-menu {
+.dlux-ribbon-more {
     display: none;
+}
+
+/* What the three dots open. On a wide screen the ribbon has them only while it stays in view
+   (ribbon_sticky.css). */
+.dlux-ribbon-menu {
+    position: absolute;
+    inset-block-start: calc(100% + .25rem);
+    inset-inline-end: .5rem;
+    z-index: 1040;
+    min-width: 13rem;
+    max-width: calc(100% - 1rem);
+    padding: .35rem;
+    border: 1px solid var(--dlux-line);
+    border-radius: 1rem;
+    background: var(--dlux-panel-bg);
+    box-shadow: var(--dlux-float-shadow);
+}
+
+.dlux-ribbon-menu button {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    width: 100%;
+    min-height: 2.9rem;
+    padding: .3rem .7rem;
+    border: 0;
+    border-radius: .7rem;
+    background: none;
+    color: var(--title);
+    text-align: start;
+}
+
+.dlux-ribbon-menu button[aria-disabled] {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.dlux-ribbon-menu small {
+    display: block;
+}
+
+.dlux-ribbon-menu button:is(:hover, :focus-visible) {
+    background: var(--dlux-hover-bg);
+}
+
+@media not screen {
+    .dlux-ribbon-menu {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) {
+    .dlux-ribbon-header:not(.is-stuck.is-folded) > .dlux-ribbon-menu {
+        display: none;
+    }
 }
 
 @media screen and (max-width: 767.98px) {
@@ -953,7 +1113,8 @@
         padding-inline: .25rem;
     }
 
-    .dlux-ribbon-header .dlux-ribbon-heading--in-the-bar,
+    :root:not(.accessibility-large-text) .dlux-ribbon-header .dlux-ribbon-heading--in-the-bar,
+    .dlux-ribbon-header .dlux-ribbon-heading--in-the-bar:has(.dlux-ribbon-title-in-tab),
     .dlux-ribbon-header .dlux-ribbon-heading:not(:has(h1, p)) {
         display: none;
     }
@@ -1001,12 +1162,88 @@
         padding-inline: .9rem 2.9rem;
     }
 
-    /* Room to read what is searched for; on the narrowest phones the main button goes below. */
-    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-search {
-        flex-basis: 10rem !important;
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .dlux-ribbon-search .form-control {
+        padding-inline-end: 5.4rem;
     }
 
-    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .dlux-ribbon-search .form-control {
+    /* "Words / Exact text" as an icon beside them, once there is something to search for. */
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-search-field {
+        position: relative;
+        flex: 1 1 6rem !important;
+        min-width: 0;
+    }
+
+    .dlux-ribbon-header .dlux-search-match {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 2.75rem;
+        width: 2.2rem;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .dlux-ribbon-header .dlux-search-match::after {
+        position: absolute;
+        inset-block: calc((100% - 44px) / 2);
+        inset-inline: -6px 0;
+        content: "";
+    }
+
+    .dlux-ribbon-header .dlux-search-match__name,
+    .dlux-ribbon-header .dlux-search-field:not(:focus-within, :has(input:not(:placeholder-shown))) .dlux-search-match {
+        display: none;
+    }
+
+    .dlux-ribbon-header .dlux-search-match > [data-match]:not([hidden]) {
+        height: 100%;
+        padding: 0;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-search-field:is(:focus-within, :has(input:not(:placeholder-shown))) .form-control {
+        padding-inline-end: 5rem;
+    }
+
+    /* Beside a long main button there is room for the text or for the icon. The first search brings
+       Clear and with it a wider field. */
+    @container dlux-search-field (max-width: 9.25rem) {
+        .dlux-ribbon-header:not(:has(.dlux-filter-clear)) .dlux-ribbon-filter .dlux-search-field .dlux-search-match {
+            display: none;
+        }
+
+        .dlux-ribbon-header:not(:has(.dlux-filter-clear)) .dlux-ribbon-filter .dlux-search-field:is(:focus-within, :has(input:not(:placeholder-shown))) .form-control {
+            padding-inline-end: 2.9rem;
+        }
+    }
+
+    /* Beside Clear there is no room for it: it takes the place of Clear while the field has the
+       focus. Without it a keyboard still reaches it. */
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-search-field:not(:focus-within) .dlux-search-match {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .dlux-ribbon-header .dlux-search-field:focus-within ~ [class*="col-md-2"] .dlux-filter-clear {
+        visibility: hidden;
+    }
+
+    .dlux-ribbon-header .dlux-search-field:focus-within ~ [class*="col-md-2"]:has(.dlux-filter-clear) {
+        pointer-events: none;
+    }
+
+    .dlux-ribbon-header .dlux-search-field:focus-within ~ [class*="col-md-2"] .dlux-filter-submit {
+        pointer-events: auto;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-search-match {
+        inset-inline-end: 0;
+        width: 2.6rem;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-search-match::after {
+        inset-inline: 0;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .dlux-search-field:is(:focus-within, :has(input:not(:placeholder-shown))) .form-control {
         padding-inline-end: 5.4rem;
     }
 
@@ -1023,7 +1260,25 @@
     }
 
     .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .row:first-of-type > [class*="col-md-2"] {
-        margin-inline-start: -5.6rem;
+        margin-inline-start: -5.7rem;
+    }
+
+    /* Until somebody is in the search, Clear stands there alone: the field keeps its room for what was
+       searched for, and the line its buttons. */
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-ribbon-search:not(:focus-within) ~ [class*="col-md-2"]:not(:focus-within) .btn.dlux-filter-submit:has(+ .dlux-filter-clear) {
+        display: none;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .row:first-of-type > .dlux-ribbon-search:not(:focus-within) ~ [class*="col-md-2"]:not(:focus-within) {
+        margin-inline-start: -3.1rem;
+    }
+
+    .dlux-ribbon-header:has(.dlux-filter-clear) .dlux-ribbon-filter .row:first-of-type:not(:has(> .dlux-ribbon-search:focus-within, > [class*="col-md-2"]:focus-within)) > .dlux-ribbon-search .form-control {
+        padding-inline-end: 2.9rem;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-search:not(:focus-within) ~ [class*="col-md-2"]:not(:focus-within) .btn.dlux-filter-clear {
+        border-radius: 50rem !important;
     }
 
     .dlux-ribbon-header:not(:has(.dlux-ribbon-search)) .dlux-ribbon-filter .row:first-of-type > [class*="col-md-2"] {
@@ -1047,7 +1302,7 @@
     /* The other filters: behind Filters. They stay in sight without that button, as in a
        project's older copy of a ribbon template. */
     .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > .form-group:not(.dlux-ribbon-search) {
-        order: 7;
+        order: 8;
         flex: 1 1 8rem;
         width: auto;
         margin: 0;
@@ -1055,7 +1310,7 @@
     }
 
     .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > [class*="col-md-3"] {
-        order: 7;
+        order: 8;
         width: auto;
         margin: 0;
         padding: 0;
@@ -1066,7 +1321,7 @@
     }
 
     .dlux-ribbon-header .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
-        order: 8;
+        order: 9;
         flex: 1 0 100%;
         padding: 0;
     }
@@ -1076,13 +1331,21 @@
         display: none;
     }
 
+    /* They begin below the line, so the search keeps its width. */
+    .dlux-ribbon-header.is-filtering .dlux-ribbon-filter::after {
+        order: 7;
+        flex: 0 0 100%;
+        margin-block-start: -.4rem;
+        content: "";
+    }
+
     .dlux-ribbon-header.is-filtering .dlux-ribbon-filter > .dlux-filter > .m-0:not(.row) {
         display: block;
         height: auto !important;
     }
 
     .dlux-ribbon-header .dlux-ribbon-filter .row:first-of-type > .dlux-ribbon-filters,
-    .dlux-ribbon-header:has(.dlux-ribbon-actions > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more)) .dlux-ribbon-more {
+    .dlux-ribbon-header:has(.dlux-ribbon-actions > :is(.btn:not(.dlux-ribbon-main, .dlux-ribbon-more), .dlux-downloads)) .dlux-ribbon-more {
         position: relative;
         order: 3;
         display: inline-flex;
@@ -1098,7 +1361,7 @@
         font-size: 1rem;
     }
 
-    .dlux-ribbon-header:has(.dlux-ribbon-actions > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more)) .dlux-ribbon-actions > .dlux-ribbon-more {
+    .dlux-ribbon-header:has(.dlux-ribbon-actions > :is(.btn:not(.dlux-ribbon-main, .dlux-ribbon-more), .dlux-downloads)) .dlux-ribbon-actions > .dlux-ribbon-more {
         order: 4;
     }
 
@@ -1120,8 +1383,16 @@
         text-align: center;
     }
 
-    .dlux-ribbon-header .dlux-ribbon-actions > * {
+    /* What the search found, under the line. */
+    .dlux-ribbon-header .dlux-ribbon-filter .dlux-search-line {
         order: 6;
+        flex: 0 0 100%;
+        margin: 0;
+        padding-inline: .25rem;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-actions > * {
+        order: 7;
     }
 
     .dlux-ribbon-header .dlux-ribbon-actions > .dlux-ribbon-main {
@@ -1132,6 +1403,7 @@
         min-height: 2.75rem;
         max-width: 11rem;
         margin: 0;
+        margin-inline-start: auto;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1142,9 +1414,32 @@
         max-width: none;
     }
 
-    /* The columns button alone, which a script adds, has no three dots beside it. */
-    .dlux-ribbon-header .dlux-ribbon-actions:has(> .dlux-ribbon-more) > .btn:not(.dlux-ribbon-main, .dlux-ribbon-more) {
+    /* While somebody types the search has the line to itself (ribbon.js). */
+    .dlux-ribbon-header.is-searching .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-ribbon-search {
+        flex-basis: calc(100% - 1px) !important;
+    }
+
+    .dlux-ribbon-header.is-searching [data-dlux-steps-aside] {
+        display: none !important;
+    }
+
+    /* Arrange columns and Download, which a script adds, have no three dots beside them in a
+       ribbon without buttons: there both stay in the line, Download as an icon. */
+    .dlux-ribbon-header .dlux-ribbon-actions:has(> .dlux-ribbon-more) > :is(.btn:not(.dlux-ribbon-main, .dlux-ribbon-more), .dlux-downloads) {
         display: none;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-actions:not(:has(> .dlux-ribbon-more)) > .dlux-downloads > .btn {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+
+    .dlux-ribbon-header .dlux-ribbon-actions:not(:has(> .dlux-ribbon-more)) > .dlux-downloads > .btn > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     /* Drawn smaller than a finger needs: the place that answers stays 44px. Not on the main
@@ -1154,38 +1449,5 @@
         position: absolute;
         inset: calc((100% - 44px) / 2 - 1px) -2px;
         content: "";
-    }
-
-    .dlux-ribbon-menu {
-        display: block;
-        position: absolute;
-        inset-block-start: calc(100% + .25rem);
-        inset-inline-end: .5rem;
-        z-index: 1040;
-        min-width: 13rem;
-        max-width: calc(100% - 1rem);
-        padding: .35rem;
-        border: 1px solid var(--dlux-line);
-        border-radius: 1rem;
-        background: var(--dlux-panel-bg);
-        box-shadow: var(--dlux-float-shadow);
-    }
-
-    .dlux-ribbon-menu button {
-        display: flex;
-        align-items: center;
-        gap: .7rem;
-        width: 100%;
-        min-height: 2.9rem;
-        padding: .3rem .7rem;
-        border: 0;
-        border-radius: .7rem;
-        background: none;
-        color: var(--title);
-        text-align: start;
-    }
-
-    .dlux-ribbon-menu button:is(:hover, :focus-visible) {
-        background: var(--dlux-hover-bg);
     }
 }

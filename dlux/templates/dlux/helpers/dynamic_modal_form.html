@@ -6,7 +6,6 @@
       {% if form.single_step_mode %}data-dlux-single-step-index="{{ form.single_step_index }}"{% endif %}
       action="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
       {% if form.is_multipart %}enctype="multipart/form-data"{% endif %}
-      {% if form.dlux_system_preview_counts %}data-dlux-allowed-theme-count="{{ form.dlux_system_preview_counts.allowed_themes }}" data-dlux-language-count="{{ form.dlux_system_preview_counts.languages }}"{% endif %}
       {% if wizard_initial_step is not None %}data-dlux-wizard-initial-step="{{ wizard_initial_step }}"{% endif %}
       {% if form.dlux_unsaved_guard %}data-dlux-unsaved-guard{% endif %}
       {% if form.is_bound %}data-dlux-refused{% endif %}

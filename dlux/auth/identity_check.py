@@ -18,6 +18,8 @@ from .typed_password import RECENT_SECONDS as CONFIRM_SECONDS, is_recent
 
 SESSION_KEY = 'dlux_identity_confirmed'
 SIGNED_IN_KEY = 'dlux_signed_in'
+# The log entry of the sign-in this session began with; None if it was not logged.
+SIGN_IN_ENTRY_KEY = 'dlux_sign_in_entry'
 
 PASSWORD, CONFIRMED, NEEDED = 'password', 'confirmed', 'needed'
 

@@ -33,7 +33,7 @@ register_document_file(
 | Hook | Default |
 |---|---|
 | `accept` | `('pdf', 'image')` |
-| `file_name` | the field's `upload_to` applied to `<model>_<pk>.pdf`; a name containing `/` is used as is. The storage never overwrites; a taken name gets a suffix. |
+| `file_name` | the field's `upload_to` applied to `<model>_<pk>.pdf`; a name containing `/` is used as is. The storage never overwrites; a taken name gets a suffix. Downloads keep this name until an administrator chooses [names for the model](list-downloads.md#file-names). |
 | `pdf_metadata` | `{'/Title': str(document), '/Subject': <verbose name>}`; existing info keys are kept unless replaced. |
 | `can_access` | `None` for every action, i.e. the standard check below. `True` grants, `False` refuses. Actions: `view`, `download`, `history`, `edit`. |
 | `ocr` | `True`: the field's text is read when OCR is enabled in Extra Features, and the viewer offers **Extracted text (OCR)**. `False` opts the field out. See [OCR text](ocr.md). |
@@ -111,7 +111,7 @@ may be evidence. A form can ask for clean pictures on such a field with
 
 | Surface | Detail |
 |---|---|
-| Routes (in `dlux.urls`) | `/sys/files/<app>/<model>/<pk>/<field>/` + `source/` (inline), `download/`, `edit/` (page editor), `history/` (modal list), `history/<version>/download/`. Excluded from navigation discovery. |
+| Routes (in `dlux.urls`) | `/sys/files/<app>/<model>/<pk>/<field>/` + `source/` (inline), `download/`, `edit/` (page editor), `history/` (modal list), `history/<version>/download/`. Excluded from navigation discovery. The file goes by [the naming rule of the model](list-downloads.md#file-names), not by its stored name. |
 | Route names | `dlux_document_file_source`, `_download`, `_edit`, `_history`, `_version`. File responses: [Serving stored files](#serving-stored-files). |
 | Viewer | `{% load dlux_files %}{% dlux_document_viewer object 'pdf_file' %}` renders `dlux/pdf/viewer.html` with these routes; edit and history buttons follow the user's access and the PDF tools settings. `dlux.files.views.document_file_context()` gives the same context to a project template. |
 | Page editor | The built-in `DocumentFileAdapter` behind `PdfEditorView` (accept = the registration's kinds). Images join as pages; pages can be selected, rotated and fitted to A4; Scan uses ScanLink (§5). Saving keeps the previous file in history. |
@@ -157,6 +157,12 @@ Only raster images and PDF open in the browser. Any other type could run as a pa
 this site, so it is sent as a download with a sandboxing `Content-Security-Policy`,
 whatever `as_attachment` says. `content_type` decides when it is given, else the file
 name.
+
+Without a `filename` a registered document file, and any file of a record whose stored name is only
+random letters, goes by [the naming rule](list-downloads.md#file-names) for the person who asks. Any other
+keeps its stored name, which may be the one that somebody gave the file. The type is that of the stored
+file. A `304` carries the name too, so a browser that has the file learns its new name.
+
 Byte ranges let pdf.js draw the first page before a large scan finishes
 downloading; revalidation means reopening a record does not download an
 unchanged file again.
@@ -181,6 +187,9 @@ unchanged file again.
   deleted: the replaced file and a PDF upload stay in the document's folder
   beside their history copy, so they remain available for audits. `/media/`
   refuses them to everyone, and the history views serve the copies.
+- The history lists and sends an earlier file under the record's name with **Earlier version** and the
+  number of the version at the end, `Contract_Signed_copy_112_2026-12-20_Earlier_version_3.pdf`, so
+  that nobody takes it for the present file. A long name is shortened before that part.
 - Soft-delete wiring uses `dlux.models.soft_delete_signals` (`soft_deleted`,
   `restored`). `ScopedModel` and `ScopedQuerySet` gather the arguments only when
   a receiver is connected for that model, so unregistered models pay nothing.
@@ -227,8 +236,8 @@ Settings → Extra Features); without it no scan code reaches the page.
 `('pdf',)`, so existing editors offer PDFs only. Setting
 `accept=('pdf', 'image')` adds images, converted to PDF in the browser round trip
 (`POST /sys/files/convert/`, `dlux_files_convert`) so the adapter still reads PDF
-bytes. This path and project-owned history models keep working through v1.x and
-are scheduled for removal in v2.0
+bytes. This path and project-owned history models keep working until they
+are removed in 1.26.0
 ([Deprecation countdown](deprecation-countdown.md)).
 
 ## 7. Moving a project over

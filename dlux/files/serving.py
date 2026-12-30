@@ -52,6 +52,16 @@ def _type_of(filename):
     return 'application/octet-stream' if encoding or not guessed else guessed
 
 
+def opens_in_browser(name):
+    """Does a browser show the stored file ``name``, or only save it?"""
+    return _type_of(name) in INLINE_TYPES
+
+
+def is_media_address(url):
+    """Does ``url`` lead to ``MEDIA_URL``, and not to a view of the project, which may answer with a page of its own?"""
+    return settings.MEDIA_URL not in ('', '/') and url.startswith(settings.MEDIA_URL)
+
+
 def _file_state(file_field):
     storage, name = file_field.storage, file_field.name
     size = storage.size(name)
@@ -132,14 +142,21 @@ def serve_stored(request, name, *, storage=None, **options):
 def serve_file(request, file_field, *, content_type=None, as_attachment=False, filename=None):
     """Respond with `file_field`: 200, 206 for one byte range, 304, or 416.
 
+    Without a ``filename`` a document file goes by the naming rule of its record
+    (`dlux.utils.file_names`), and so does one whose stored name is random; any other keeps its stored name.
+
     Behind a proxy that sends files itself, a 200 is empty and names the file for it; the
     proxy then answers the range.
     """
     if not file_field or not file_field.name or not file_field.storage.exists(file_field.name):
         raise Http404('No file is attached.')
-    filename = filename or os.path.basename(file_field.name)
+    # The type is that of the stored file, whatever a value in the name ends with.
+    content_type = content_type or _type_of(filename or file_field.name)
+    if not filename:
+        from ..utils.file_names import sent_name
+
+        filename = sent_name(file_field, getattr(request, 'user', None))
     size, modified, etag = _file_state(file_field)
-    content_type = content_type or _type_of(filename)
     runs_in_browser = content_type.split(';')[0].strip().lower() not in INLINE_TYPES
     as_attachment = as_attachment or runs_in_browser
 
@@ -156,6 +173,9 @@ def serve_file(request, file_field, *, content_type=None, as_attachment=False, f
 
     conditional = get_conditional_response(request, etag=etag, last_modified=modified)
     if conditional is not None:
+        if conditional.status_code == 304:
+            # The file is the same, its name may not be: the browser takes it into the copy it has.
+            conditional['Content-Disposition'] = content_disposition_header(as_attachment, filename)
         return finish(conditional)
 
     proxy_path = _proxy_path(request, file_field.storage, file_field.name)

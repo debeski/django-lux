@@ -54,7 +54,7 @@ export const content = (page) => page.evaluate(() => {
     lines.push(`${' '.repeat(depth)}<${element.localName} ${attrs}>`);
     element.childNodes.forEach((node) => {
       if (node.nodeType === 1) walk(node, depth + 1, lines);
-      else if (node.nodeType === 3 && node.nodeValue.trim()) lines.push(`${' '.repeat(depth + 1)}${node.nodeValue.trim().replace(/\s+/g, ' ').replace(/\d\d:\d\d(:\d\d)?/g, 'time')}`);
+      else if (node.nodeType === 3 && node.nodeValue.trim()) lines.push(`${' '.repeat(depth + 1)}${node.nodeValue.trim().replace(/\s+/g, ' ').replace(/\d\d:\d\d(:\d\d)?/g, 'time').replace(/^(Just now|الآن)$|\d+ (minutes?|دقيقة|دقائق)/g, 'minutes')}`);
     });
     return lines;
   };

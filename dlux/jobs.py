@@ -253,6 +253,16 @@ def ocr_background():
     return tick()
 
 
+@task(name="dlux.tasks.file_text_index")
+def file_text_index():
+    """Keep the search indexes over the texts of files and over the second labels; see ``dlux.text_index``."""
+    from .text_index import files, labels
+
+    now = files.keep()
+    labels.keep()
+    return now
+
+
 @task(name="dlux.tasks.ocr_saved_document")
 def ocr_saved_document(model_label, pk, fields):
     """Hash a saved document's OCR files and queue OCR, off web's request thread."""
@@ -281,8 +291,9 @@ def ocr_file(context, result_id):
 
     try:
         # A run put back after its worker died finds the row still "running"
-        # under the claim the dead worker held; it takes that claim over.
-        if run_was_recovered(context.run_id):
+        # under the claim the dead worker held; it takes that claim over. So
+        # does a retry, when the database was away too long to end the claim.
+        if context.retries or run_was_recovered(context.run_id):
             run(result_id, takeover=True)
         else:
             run(result_id)
@@ -310,6 +321,13 @@ def prune_activity_log():
     from .utils.activity_log import prune_activity_log as prune
 
     prune()
+
+
+@task(name="dlux.tasks.clean_second_labels")
+def clean_second_labels():
+    from .second_labels import clean
+
+    clean()
 
 
 @task(name="dlux.tasks.reap_stalled_system_backups")

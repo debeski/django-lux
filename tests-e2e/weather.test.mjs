@@ -141,7 +141,7 @@ test('Extra Features uses disabled tooltips, location search and the real save p
     assert.match(await root.locator('[data-weather-chosen] .dlux-builder-item', { hasText: 'Benghazi' }).innerText(), /Default/);
     await root.locator('[name="weather_placement"][value="embed"]').check({ force: true });
     const navigation = page.waitForNavigation({ waitUntil: 'networkidle' });
-    const responsePromise = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/sys/modals/'));
+    const responsePromise = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/sys/settings/step/'));
     await page.locator('.modal.show button[type="submit"]').last().click();
     const response = await responsePromise;
     assert.equal(response.status(), 200);

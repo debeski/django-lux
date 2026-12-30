@@ -60,7 +60,7 @@ test('Email Apply works from the Options form without a step query', async () =>
     if (!wasEnabled && !page.isClosed()) {
       await setToggle(page, 'email_config_enabled', false);
       const restoreResponse = page.waitForResponse((response) =>
-        response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/modals/manager/')
+        response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/settings/step/')
       );
       await page.locator('#universalDynamicModal .dlux-btn-submit').click();
       await restoreResponse;

@@ -1,11 +1,15 @@
 # Task Runner
 
-DjangoLux runs its background work on its own task manager: a queue table in
+DjangoLux runs its background work on its own task runner: a queue table in
 the project database and `python manage.py dlux_worker`. Backups and restores,
 the update check and the state tick, OCR, weather, outbound mail and the
 scheduled jobs all run there, with no Celery, Celery Beat or broker. In a generated stack the `worker`
 service runs it. A single-PC Windows desktop build runs it the same way, since
 nothing in it needs a broker.
+
+The **task runner** is the whole system: the task API, the queue and the
+schedules. The **worker** (`dlux_worker`, the `worker` service) is the process
+that takes tasks from the queue and runs them.
 
 The same API is public for projects: declare a task with `@task`, queue it with
 `.enqueue()` (or `.delay()`), schedule it in `DLUX_TASK_SCHEDULE`.
@@ -120,6 +124,10 @@ reaper to `worker_started`.
 
 ### `django.tasks` (Django 6.0+)
 
+Django 6.0 defines a task API but ships no production worker or database queue:
+its built-in backends run a task at once or only record it, for development and
+tests. DjangoLux provides the queue and the worker.
+
 `dlux.taskrunner.backend.DatabaseBackend` is a `django.tasks` backend over the
 same queue (`supports_defer`, `supports_priority`, `supports_get_result`). On
 Django 6.0+, `dlux_settings()` sets
@@ -149,10 +157,11 @@ Celery's arguments (`minute`, `hour`, `day_of_week`, `day_of_month`,
 or 7), evaluates in the project's `TIME_ZONE`, and, like Celery, requires day of
 month **and** day of week to match. `options.priority` (or `priority`),
 `options.queue`, `args` and `kwargs` are honoured. `dlux_settings()` adds
-DjangoLux's seven entries (`dlux-state-tick` 5 s,
+DjangoLux's nine entries (`dlux-state-tick` 5 s,
 `dlux-reap-stalled-backups` 60 s, `dlux-scheduled-system-backup-check` 900 s,
-`dlux-update-check` 3600 s, `dlux-ocr-background` 60 s and
-`dlux-clear-expired-sessions` and `dlux-prune-activity-log` 86400 s, the last three at
+`dlux-update-check` 3600 s, `dlux-ocr-background` 60 s, `dlux-file-text-index` 900 s and
+`dlux-clear-expired-sessions`, `dlux-prune-activity-log` and
+[`dlux-clean-second-labels`](second-labels.md#when-a-record-changes-or-goes) 86400 s, the last five at
 priority -9) next to the project's. A bad entry
 fails system check `dlux.E102`.
 
@@ -167,7 +176,7 @@ warns while a project still uses it, and generated stacks stop installing Celery
 Celery. A stack migrated by Composer keeps a project-only `celery` service until
 the project has moved:
 
-| Celery | DjangoLux task manager |
+| Celery | DjangoLux task runner |
 |---|---|
 | `@shared_task(name="crm.refresh")` / `@app.task` | `@task(name="crm.refresh")` from `dlux.taskrunner` |
 | `refresh.delay(1)` | `refresh.delay(1)` or `refresh.enqueue(1)` |
@@ -364,7 +373,8 @@ running side by side re-sync the rows each time one of them starts.
 ## Background jobs
 
 `dlux.background_jobs` hands a long request to the worker and lets the browser
-follow it. Export Entries (`reports_xlsx`) and Reset data (`data_reset`) use it.
+follow it. Export Entries (`reports_xlsx`), Reset data (`data_reset`) and
+[automatic second labels](second-labels.md#automatic) (`second_labels`) use it.
 
 1. The view checks the permission and inputs, then calls
    `start_job(kind, user, params)`. With a live worker it creates a
@@ -403,7 +413,7 @@ with its own row `SUCCESSFUL` and leaves other queued runs in place.
 
 ## Django before 6.0
 
-DjangoLux allows `Django>=5.2`. On 5.2 the task manager works for
+DjangoLux allows `Django>=5.2`. On 5.2 the task runner works for
 DjangoLux's and the project's `@task` functions: `@dlux.taskrunner.task`, the queue, the worker and the
 scheduler do not use `django.tasks`. Only `dlux.taskrunner.backend` (the
 `django.tasks` adapter) needs Django 6.0; `dlux_settings()` sets `TASKS` only on

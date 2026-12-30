@@ -1,7 +1,7 @@
 # Notifications
 
 How the site tells people that something happened.
-Step 16 of [System Settings](../system-configuration.md).
+Step 17 of [System Settings](../system-configuration.md).
 
 ![The Notifications step of System Settings](../images/settings-notifications.webp)
 
@@ -35,7 +35,7 @@ Short notices that appear and go.
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Enable notification email channel** `notification_email_enabled` | off | Notifications may also be sent by email. Needs working [email](email.md). |
+| **Enable notification email channel** `notification_email_enabled` | off | Notifications may also be sent by email. It can be turned on only with working [email](email.md). One that is on stays on while mail does not work, and nothing is sent until it does; saving Email Service without working mail turns it off. |
 | **Email by default** `notification_email_default` | off | Sends every stored notification by email unless its rule or the code says otherwise. Locked while the channel is off. |
 
 ## Automatic messages

@@ -81,6 +81,15 @@
         const mobile = window.matchMedia(MOBILE_QUERY);
         let grouped = false;
         let open = false;
+        let forTour = false;
+
+        const overlay = window.DluxPhoneOverlays?.register({
+            element: rail,
+            trigger: toggle,
+            // The tour goes through its buttons, and Back leaves the page as it does without them.
+            isOpen: function () { return open && !forTour; },
+            close: function () { setOpen(false); },
+        });
 
         function mirror() {
             MIRRORED_ATTRIBUTES.forEach(function (name) {
@@ -177,12 +186,23 @@
             return byChoice || !scatteredFits();
         }
 
-        function setOpen(next) {
-            open = grouped && next;
+        function measure() {
+            if (open) rail.style.setProperty('--dlux-titlebar-rail-height', rail.offsetHeight + 'px');
+        }
+
+        function setOpen(next, tour) {
+            next = grouped && next;
+            if (next === open) {
+                return;
+            }
+            open = next;
+            forTour = open && Boolean(tour);
             rail.classList.toggle('show', open);
+            measure();
             if (toggle) {
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
+            overlay?.changed();
         }
 
         function applyGrouping(next) {
@@ -233,6 +253,7 @@
             sync: function () {
                 applyGrouping(shouldGroup());
                 updateTitleRoom();
+                measure();
             },
         };
     }
@@ -317,12 +338,6 @@
             }
         });
 
-        // Its links may switch the page in place (base/js/inplace.js), and it stays open
-        // for the next one. On a phone it lies over the page that was asked for.
-        document.addEventListener('dlux:page-content-loaded', function () {
-            if (window.matchMedia('(max-width: 575.98px)').matches) rail.setOpen(false);
-        });
-
         // The rail and the user hub both hang off the same corner of the titlebar,
         // so opening one closes the other.
         document.addEventListener('dlux:user-hub-toggled', function (event) {
@@ -349,7 +364,7 @@
         window.__dluxTitlebarRail = {
             isGrouped: rail.isGrouped,
             isOpen: rail.isOpen,
-            open: function () { rail.setOpen(true); },
+            open: function (options) { rail.setOpen(true, options && options.tour); },
             close: function () { rail.setOpen(false); },
             sync: syncAll,
         };

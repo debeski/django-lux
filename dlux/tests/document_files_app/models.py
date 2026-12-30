@@ -1,5 +1,8 @@
 """Fixture models: a document, a project-owned legacy history table, and rows that hang on a linked device."""
 
+import uuid
+
+from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
@@ -185,3 +188,130 @@ class WareLine(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class Press(models.Model):
+    """Has an order of its own, so a volume sorted by its press goes by the rank."""
+    name = models.CharField(max_length=50)
+    rank = models.IntegerField(default=0)
+
+    class Meta:
+        app_label = 'document_files_app'
+        ordering = ['-rank']
+
+    def __str__(self):
+        return self.name
+
+
+class Imprint(Press):
+    """A table of its own beside its parent's: its name is a column of the press."""
+    motto = models.CharField(max_length=50, blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+
+class HousePress(Press):
+    """The same records under another class."""
+
+    class Meta:
+        app_label = 'document_files_app'
+        proxy = True
+
+
+class Volume(models.Model):
+    """One field of every kind that rows can be sorted by, empty ones included."""
+    dlux_field_permissions = {'worth': 'is_superuser'}
+
+    title = models.CharField(max_length=50, blank=True)
+    number = models.IntegerField(null=True, blank=True)
+    published = models.DateField(null=True, blank=True)
+    press = models.ForeignKey(Press, null=True, blank=True, on_delete=models.PROTECT, related_name='volumes')
+    labels = models.ManyToManyField(ShelfLabel, blank=True, related_name='+')
+    worth = models.IntegerField(default=0)
+    weight = models.IntegerField(default=0)
+    lending_token = models.CharField(max_length=20, blank=True)
+    scan = models.FileField(upload_to='volumes/', blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.title or f'#{self.pk}'
+
+
+class LentVolume(models.Model):
+    """No number to say which came last: the key is one that nobody can put in order."""
+    code = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    name = models.CharField(max_length=50)
+    lent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.name
+
+
+class Reader(models.Model):
+    """Shown by the name; who may not view readers never sees the phone."""
+    dlux_field_permissions = {'remark': 'is_superuser'}
+
+    name = models.CharField(max_length=50)
+    phone = models.CharField(max_length=20, blank=True)
+    remark = models.CharField(max_length=50, blank=True)
+    level = models.CharField(max_length=10, blank=True, choices=[('gold', 'First'), ('grey', 'Second')])
+    checksum = models.CharField(max_length=20, blank=True, editable=False)
+    history = models.TextField(blank=True)
+    anonymous = models.BooleanField(default=False)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return 'Somebody' if self.anonymous else self.name
+
+
+class LoanClerk(User):
+    """The users under another name."""
+
+    class Meta:
+        app_label = 'document_files_app'
+        proxy = True
+
+
+class Loan(models.Model):
+    """Says little itself: what it is about stands in the records that it is linked to."""
+    dlux_field_permissions = {'guarantor': 'is_superuser'}
+
+    note = models.CharField(max_length=100, blank=True)
+    volume = models.ForeignKey(Volume, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    reader = models.ForeignKey(Reader, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    guarantor = models.ForeignKey(Reader, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    paper = models.ForeignKey(Paper, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    clerk = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    helper = models.ForeignKey(LoanClerk, null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    group = models.ForeignKey('auth.Group', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    created_by = models.ForeignKey('auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    labels = models.ManyToManyField(ShelfLabel, blank=True, related_name='+')
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.note
+
+
+class LoanSlip(models.Model):
+    """Has no key of its own but that of its volume."""
+    volume = models.OneToOneField(Volume, primary_key=True, on_delete=models.PROTECT, related_name='+')
+    note = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        app_label = 'document_files_app'
+
+    def __str__(self):
+        return self.note

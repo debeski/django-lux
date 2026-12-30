@@ -11,7 +11,9 @@
  * Entries are known by their key, so the caller may draw the list again at any time, also
  * during a drag. Lists marked with `data-dlux-sortable` start and end by themselves and
  * report with the event `dlux:sorted`. The bundle `sortable` (dlux/lazy_assets.py) loads
- * the file. Contract: docs/ui-integration.md, "Sortable lists".
+ * the file. With `save: '/an/address/'` a new order waits for "Save order"
+ * (save_order.js, the bundle `sortable_save`).
+ * Contract: docs/ui-integration.md, "Sortable lists".
  */
 (function (root) {
     'use strict';
@@ -83,6 +85,15 @@
         sortable_cancelled: 'Not moved',
         sortable_hint: 'Drag it, or move it with the arrow keys, Home and End.',
         sortable_hint_lists: 'Drag it, or move it with the arrow keys, Home and End. Page Up and Page Down take it to another list.',
+        cancel: 'Cancel',
+        sortable_save: 'Save order',
+        sortable_unsaved: 'The new order is not saved yet.',
+        sortable_saved: 'Order saved.',
+        sortable_put_back: 'The order is as it was.',
+        sortable_not_saved: 'The order was not saved. Try again.',
+        sortable_no_answer: 'The server did not answer, so the order may not be saved. Try again.',
+        sortable_changed: 'Someone else saved another order meanwhile, so yours was not saved. Cancel shows theirs, Save order puts yours in its place.',
+        sortable_signed_out: 'You are signed out, so the order was not saved. Sign in again in another tab, then save the order here.',
     };
 
     const lists = new Map();
@@ -117,16 +128,20 @@
     const keyOf = (me, item) => (typeof me.key === 'function' ? me.key(item) : item.getAttribute(me.key));
     const find = (me, key) => itemsOf(me).find((item) => String(keyOf(me, item)) === String(key)) || null;
     const isRtl = (me) => root.getComputedStyle(me.list).direction === 'rtl';
-    const isOff = (me, item) => Boolean(typeof me.disabled === 'function' ? me.disabled(item) : me.disabled);
+    const isOff = (me, item) => me.unready || Boolean(typeof me.disabled === 'function' ? me.disabled(item) : me.disabled);
 
     function itemAround(me, node) {
         return listAround(node) === me ? itemsOf(me).find((item) => item.contains(node)) || null : null;
     }
 
-    function groupOf(me) {
+    /** The lists that exchange entries with this one, itself among them. */
+    function together(me) {
         if (!me.group) return [me];
-        return Array.from(lists.values())
-            .filter((other) => other === me || (other.group === me.group && other.list.isConnected))
+        return Array.from(lists.values()).filter((other) => other === me || (other.group === me.group && other.list.isConnected));
+    }
+
+    function groupOf(me) {
+        return together(me)
             .sort((a, b) => (a.list.compareDocumentPosition(b.list) & 4 ? -1 : 1));
     }
 
@@ -145,7 +160,7 @@
     /* Moving */
 
     function mayDrop(from, to, item, index) {
-        if (item.contains(to.list) || isOff(from, item) || isOff(to, item)) return false;
+        if (item.contains(to.list) || isOff(from, item) || isOff(to, item) || (from === to && to.unordered)) return false;
         const asked = { item, key: keyOf(from, item), from: from.list, to: to.list, index };
         return Array.from(new Set([from.canDrop, to.canDrop])).every((ask) => !ask || ask(asked) !== false);
     }
@@ -189,12 +204,15 @@
             fromOrder: itemsOf(from).map((entry) => keyOf(from, entry)),
         };
         if (step !== undefined) focused = { me: to, key, step, at: Date.now() };
+        if (to.saving) to.saving.moved(String(key), step || '');
         new Set([from.onChange, to.onChange]).forEach((report) => { if (report) report(detail); });
         // The caller may have drawn the list again, or started a new one on it.
         const now = lists.get(to.list) || to;
         if (step !== undefined) focusEntry(now, key, step, true);
         else restoreFocus(now);
-        say(host, wording ? fill(wording, place) : text(byLists ? 'sortable_moved_list' : 'sortable_moved', place));
+        const message = wording ? fill(wording, place) : text(byLists ? 'sortable_moved_list' : 'sortable_moved', place);
+        const note = now.saving && now.saving.note();
+        say(host, note ? `${message}. ${note}` : message);
         return true;
     }
 
@@ -229,6 +247,7 @@
         const at = group.indexOf(me);
         const reachable = way < 0 ? group.slice(0, at).reverse() : group.slice(at + 1);
         for (const to of reachable) {
+            if (to.unordered) continue;
             const opener = isShown(to.list) ? null : openerOf(to);
             if (!opener && !isShown(to.list)) continue;
             for (let index = itemsOf(to).length; index >= 0; index -= 1) {
@@ -350,10 +369,11 @@
         line.hidden = !mark;
         if (!mark) return;
         const zero = g.layer.layer.getBoundingClientRect();
-        line.style.left = `${mark.left - zero.left}px`;
-        line.style.top = `${mark.top - zero.top}px`;
-        line.style.width = `${mark.width}px`;
-        line.style.height = `${mark.height}px`;
+        const zoom = root.DluxDom.zoom();
+        line.style.left = `${(mark.left - zero.left) / zoom}px`;
+        line.style.top = `${(mark.top - zero.top) / zoom}px`;
+        line.style.width = `${mark.width / zoom}px`;
+        line.style.height = `${mark.height / zoom}px`;
     }
 
     function drawChip(g) {
@@ -362,12 +382,13 @@
         if (chip.hidden) return;
         chip.classList.toggle('is-refused', g.refused);
         const zero = g.layer.layer.getBoundingClientRect();
-        const { offsetWidth: width, offsetHeight: height } = chip;
+        const zoom = root.DluxDom.zoom();
+        const { width, height } = chip.getBoundingClientRect();
         // Above a finger, which would hide it; beside a pointer.
         const left = g.touch ? g.x - width / 2 : g.x + (g.rtl ? -width - 14 : 14);
         const top = g.touch ? g.y - height - 36 : g.y + 14;
-        chip.style.left = `${Math.max(4, Math.min(left, root.innerWidth - width - 4)) - zero.left}px`;
-        chip.style.top = `${Math.max(4, Math.min(top, root.innerHeight - height - 4)) - zero.top}px`;
+        chip.style.left = `${(Math.max(4, Math.min(left, root.innerWidth - width - 4)) - zero.left) / zoom}px`;
+        chip.style.top = `${(Math.max(4, Math.min(top, root.innerHeight - height - 4)) - zero.top) / zoom}px`;
     }
 
     /** The line between two entries: in the middle of the gap when they are neighbours. */
@@ -412,8 +433,13 @@
     function visibleRect(box) {
         const view = { left: 0, top: 0, right: root.innerWidth, bottom: root.innerHeight };
         if (box === document.scrollingElement || box === document.documentElement) {
-            // Below the titlebar, where the page itself scrolls (base/css/main.css).
-            return { ...view, top: parseFloat(root.getComputedStyle(document.documentElement).scrollPaddingTop) || 0 };
+            // Between the titlebar and a bar at the bottom, where the page itself scrolls (base/css/main.css).
+            const taken = root.getComputedStyle(document.documentElement);
+            return {
+                ...view,
+                top: parseFloat(taken.scrollPaddingTop) || 0,
+                bottom: view.bottom - (parseFloat(taken.scrollPaddingBottom) || 0),
+            };
         }
         const rect = box.getBoundingClientRect();
         return {
@@ -495,6 +521,11 @@
         const before = at >= 0 && geometry.before(rects[at], g, stacked, rtl);
         const index = at < 0 ? others.length : others.indexOf(shown[at]) + (before ? 0 : 1);
         if (to === g.me && index === entries.indexOf(item)) return true;
+        if (to.unordered && to !== g.me) {
+            if (mayDrop(g.me, to, item, others.length)) g.place = { to, index: others.length, mark: null };
+            else g.refused = true;
+            return true;
+        }
         if (!mayDrop(g.me, to, item, index)) {
             g.refused = true;
             return true;
@@ -631,6 +662,9 @@
         finish(false);
     }
 
+    /** Whether a finger has to hold here before it drags: the whole handle, or the part `hold` names. */
+    const holds = (me, target) => (typeof me.hold === 'string' ? Boolean(target.closest(me.hold)) : me.hold);
+
     /** A long press turns the finger's scrolling into a drag; only this keeps the page still then. */
     function holdPage(event) {
         if (gesture && gesture.active && event.cancelable) event.preventDefault();
@@ -650,7 +684,7 @@
         const touch = event.pointerType !== 'mouse';
         gesture = {
             me, item, key: keyOf(me, item), id: event.pointerId, touch, controller,
-            hold: touch && (!me.handle || me.hold), active: false, moved: false,
+            hold: touch && (!me.handle || holds(me, event.target)), active: false, moved: false,
             x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
         };
         if (gesture.hold) {
@@ -684,7 +718,7 @@
         if (!item || isOff(me, item)) return;
         const handle = me.handle ? event.target.closest(me.handle) : event.target;
         if (!handle || (me.handle ? !item.contains(handle) : handle !== item)) return;
-        const step = geometry.step(event.key, me.axis, isRtl(me));
+        const step = !me.unordered && geometry.step(event.key, me.axis, isRtl(me));
         if (!step || (step.list && groupOf(me).length < 2)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -718,14 +752,14 @@
     }
 
     function decorate(me) {
-        const lists = groupOf(me).length > 1;
+        const lists = together(me).length > 1;
         const message = me.labels.hint || text(lists ? 'sortable_hint_lists' : 'sortable_hint');
         itemsOf(me).forEach((item) => {
             const usable = !isOff(me, item);
             markDisabled(me, item, !usable);
             const handle = handleOf(me, item);
             if (!handle) return;
-            handle.classList.toggle(me.handle && !me.hold ? 'dlux-sortable-handle' : 'dlux-sortable-whole', usable);
+            handle.classList.toggle(me.handle && me.hold !== true ? 'dlux-sortable-handle' : 'dlux-sortable-whole', usable);
             if (!me.handle && usable && item.tabIndex < 0 && !item.hasAttribute('tabindex')) {
                 item.tabIndex = 0;
                 givenTabIndex.add(item);
@@ -770,18 +804,23 @@
             list,
             items: options.items || `[${ITEM}]`,
             handle: options.handle || '',
-            hold: Boolean(options.hold),
+            hold: typeof options.hold === 'string' ? options.hold : Boolean(options.hold),
+            unordered: Boolean(options.unordered),
             key: options.key || ITEM,
             axis: ['x', 'grid'].includes(options.axis) ? options.axis : 'y',
-            group: options.group || '',
+            // An order that waits to be saved is that of one list: nothing enters or leaves it.
+            group: options.save ? '' : options.group || '',
             canDrop: options.canDrop,
             onChange: options.onChange,
             labels: options.labels || {},
             disabled: options.disabled || false,
+            // Nothing moves before there is a way to save it.
+            unready: Boolean(options.save),
         };
         const refresh = () => {
             decorate(me);
             restoreFocus(me);
+            if (me.saving) me.saving.follow();
         };
         const observer = new MutationObserver(refresh);
         me.api = {
@@ -795,7 +834,10 @@
             },
             /** The keys in order. With keys, put them in that order first, without a report. */
             order(keys) {
-                if (Array.isArray(keys)) setOrder(me, keys);
+                if (Array.isArray(keys)) {
+                    setOrder(me, keys);
+                    if (me.saving) me.saving.settle();
+                }
                 return itemsOf(me).map((item) => keyOf(me, item));
             },
             refresh,
@@ -804,6 +846,7 @@
                 if (gesture && (gesture.me === me || gesture.to === me)) finish(false);
                 observer.disconnect();
                 controller.abort();
+                if (me.saving) me.saving.end();
                 undecorate(me);
                 lists.delete(list);
             },
@@ -819,12 +862,29 @@
         if (!me.handle || me.hold) on('touchmove', holdPage, { passive: false });
         observer.observe(list, { childList: true, subtree: true });
         if (list.isConnected) voice(hostOf(list));
-        groupOf(me).forEach(decorate);
+        // A second list changes what the first one says about its keys; a third one changes nothing.
+        const joined = together(me);
+        (joined.length === 2 ? joined : [me]).forEach(decorate);
         // A caller that draws its lists anew starts them again: the moved entry keeps the focus.
         const drawnAnew = Boolean(focused && focused.me.list !== list && !focused.me.list.isConnected && focused.me.group === me.group
             && Date.now() - focused.at < 2000 && focusIsLost() && find(me, focused.key));
         if (drawnAnew || (focused && focused.me.list === list)) focused.me = me;
         restoreFocus(me, drawnAnew);
+        const startSaving = () => {
+            if (lists.get(list) !== me) return;
+            me.unready = false;
+            decorate(me);
+            me.saving = root.DluxSaveOrder({
+                list, text,
+                address: options.save,
+                keys: () => itemsOf(me).map((item) => String(keyOf(me, item))),
+                put: (keys) => setOrder(me, keys),
+                focus: (key, step, reveal) => focusEntry(me, key, step, reveal),
+                say: (message) => say(hostOf(list), message),
+            });
+        };
+        if (options.save && root.DluxSaveOrder) startSaving();
+        else if (options.save) root.DluxAssets.load('sortable_save').then(startSaving, () => {});
         return me.api;
     }
 
@@ -832,6 +892,8 @@
         create,
         /** What `create()` returned for this list, or null. */
         get: (list) => (lists.has(list) ? lists.get(list).api : null),
+        /** Read `message` out as a move is, for what the caller does with its list itself. */
+        say: (list, message) => say(hostOf(list), message),
     };
 
     if (!root.DluxDom) return;
@@ -845,6 +907,7 @@
             labels: { list: list.getAttribute('data-dlux-sortable-name') },
             disabled: (item) => list.hasAttribute('data-dlux-sortable-disabled') || item.hasAttribute('data-dlux-sortable-locked'),
             onChange: announce,
+            save: list.getAttribute('data-dlux-sortable-save'),
         });
         return sortable.destroy;
     });

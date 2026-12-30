@@ -1,0 +1,34 @@
+{# The Compact style of Options: panels of rows in the look of the System Settings forms #}
+{# (option_panels() of dlux/option_units.py, css/options_compact.css).                    #}
+{% load dlux_tags %}
+{% for panel in option_panels %}
+{% with own=panel.card %}
+<section class="dlux-settings-section dlux-option-panel no-print{% if own %} dlux-options-card{% endif %}" aria-labelledby="dlux-option-panel-{{ panel.slug }}"{% if own %} data-options-card="{{ own.slug }}"{% if own.attrs %} {{ own.attrs|safe }}{% endif %}{% endif %}>
+    <h6 class="fw-bold"><span id="dlux-option-panel-{{ panel.slug }}">{{ panel.title }}</span>{% if own and own.units|length == 1 %}{% dlux_option_pin own.pins own.title %}{% endif %}</h6>
+    {% if own.description %}<p class="dlux-option-row__help">{{ own.description }}</p>{% endif %}
+    <div class="dlux-option-rows">
+        {% if own %}
+        {% for unit in own.units %}{% dlux_option_unit unit look='row' with_pin=True %}{% endfor %}
+        {% else %}
+        {% for card in panel.cards %}
+        {% dlux_option_row slug=card.slug title=card.title desc=card.description attrs=card.attrs pin_units=card.pins %}
+            {% for unit in card.units %}<div class="dlux-option-row__control">{% dlux_option_unit unit look='row' %}</div>{% endfor %}
+        {% enddlux_option_row %}
+        {% endfor %}
+        {% endif %}
+    </div>
+</section>
+{% endwith %}
+{% endfor %}
+{% if dlux_option_cards %}
+<section class="dlux-settings-section dlux-option-panel no-print" aria-labelledby="dlux-option-panel-projects">
+    <h6 class="fw-bold" id="dlux-option-panel-projects">{{ DLUX_STRINGS.options_panel_projects }}</h6>
+    <div class="dlux-option-rows">
+        {% for card in dlux_option_cards %}
+        {% dlux_option_row slug=card.id icon=card.icon title=card.title class='dlux-option-row--project' pin_units='card:'|add:card.id %}
+            <div class="dlux-options-card-body">{{ card.html|safe }}</div>
+        {% enddlux_option_row %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}

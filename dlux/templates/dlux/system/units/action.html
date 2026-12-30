@@ -1,0 +1,22 @@
+{# A window or a command: a tile, or with look='chip' a chip of the admin panel's rail. The #}
+{# wrapper holds only the action and, with `with_pin`, its pin icon beside it.              #}
+{% load dlux_tags %}<div class="dlux-option-action{% if look != 'chip' %} dlux-system-settings-actions{% endif %}" data-option-unit="{{ option_unit.id }}">
+    {% if look == 'chip' %}
+    <button class="dlux-admin-command-chip{% if action_kind == 'danger' %} dlux-admin-command-chip--danger{% endif %}"
+            type="button"{{ action_attrs }}
+            data-dlux-tooltip="{{ option_description }}"
+            aria-label="{{ option_title }}">
+        <i class="bi {{ option_unit.icon }}"></i>
+        <span>{{ action_short }}</span>
+    </button>
+    {% else %}
+    <{% if action_is_link %}a{% else %}button type="button"{% endif %}
+            class="dlux-system-settings-action dlux-system-settings-tile{% if action_kind == 'secondary' or action_kind == 'danger' %} dlux-system-settings-action--{{ action_kind }}{% endif %}"{{ action_attrs }}
+            data-dlux-tooltip="{{ option_description }}"
+            aria-label="{{ option_title }}. {{ option_description }}">
+        <span class="dlux-system-settings-tile-icon"><i class="bi {{ option_unit.icon }}"></i></span>
+        <span class="dlux-system-settings-tile-title">{{ option_title }}</span>
+    </{% if action_is_link %}a{% else %}button{% endif %}>
+    {% endif %}
+    {% if with_pin and option_unit.pinnable %}{% dlux_option_pin option_unit.id option_title %}{% endif %}
+</div>

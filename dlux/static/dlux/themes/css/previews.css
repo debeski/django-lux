@@ -7,6 +7,22 @@
     cursor: pointer;
 }
 
+.dlux-theme-choice {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+.dlux-theme-choice:focus-visible {
+    outline: none;
+}
+
+.dlux-theme-choice:focus-visible .dlux-theme-preview {
+    outline: 2px solid var(--primal) !important;
+    outline-offset: 5px;
+}
+
 .dlux-theme-preview--light {
     background: #f6f7f9;
 }

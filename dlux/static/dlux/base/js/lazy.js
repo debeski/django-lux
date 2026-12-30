@@ -24,6 +24,13 @@
  * DluxDom.scroller() is the element that scrolls the page: #mainContent, or the
  * document on a phone (base/css/main.css). Ask each time: turning a tablet changes it.
  *
+ * DluxDom.centerIn(strip, item) brings `item` to the middle of a strip that slides
+ * sideways, without moving the page.
+ *
+ * DluxDom.zoom() is 1.5 with Large Text, 1 without. Boxes, the pointer and the window are
+ * measured in pixels of the screen; what a script writes into a style, reads as an offset
+ * size or scrolls by is not. Divide by it before writing.
+ *
  * DluxDom.runScripts(root, response) runs the <script> tags that fetched markup
  * put into `root`. A script that carries the nonce of the response it came in
  * runs with this page's nonce; any other keeps its own, so a nonce-only policy
@@ -276,6 +283,20 @@
         return main && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : document.scrollingElement;
     }
 
+    /** How much larger the page is drawn than its styles say: 1.5 with Large Text. */
+    function zoom() {
+        const { body } = document;
+        const drawn = body && body.getBoundingClientRect().width / body.offsetWidth;
+        return Math.round(drawn * 100) / 100 || 1;
+    }
+
+    /** Bring `item` to the middle of a strip that slides sideways; the page stays. */
+    function centerIn(strip, item) {
+        const box = strip.getBoundingClientRect();
+        const own = item.getBoundingClientRect();
+        strip.scrollLeft += ((own.left + own.width / 2) - (box.left + box.width / 2)) / zoom();
+    }
+
     /** A tablet turned on its side changes what scrolls. Stay about where the page was. */
     let place = 0;
     document.addEventListener('scroll', (event) => {
@@ -290,7 +311,7 @@
         });
     });
 
-    window.DluxDom = { onAdded, component, runScripts, executable, ready: whenReady, scroller };
+    window.DluxDom = { onAdded, component, runScripts, executable, ready: whenReady, scroller, centerIn, zoom };
 
     Object.entries(bundles).forEach(([name, bundle]) => {
         if (bundle.on_arrival) onAdded(bundle.selector, () => load(name).catch(() => {}));

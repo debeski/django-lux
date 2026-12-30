@@ -10,7 +10,9 @@ from crispy_forms.bootstrap import FormActions
 from django.core.exceptions import ValidationError
 from django.apps import apps
 from django.db import transaction
+from ..second_labels import pass_on
 from ..system.constants import ADMIN_HOME_URL_PREFERENCE
+from ..text import one_line
 from ..translations import get_strings
 from ..utils import (
     get_user_management_tier_state,
@@ -894,13 +896,23 @@ class UserModalForm:
         return form
 
 
+class OneLineField(forms.CharField):
+    """Text cleaned to one plain line before its length is checked."""
+
+    def to_python(self, value):
+        return one_line(super().to_python(value))
+
+
 class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
     # Add fields from profile
     phone = forms.CharField(max_length=15, required=False, label="Phone Number")
+    tagline = OneLineField(max_length=60, required=False, label="Signature")
     profile_picture = ProfilePictureField(required=False, label="Profile Picture")
 
     handles_save = True  # Indicate to DynamicModalManagerView to call save(commit=True) directly
     refresh_parent = True # Force page reload on success
+    # The signature has a text in the other languages in the profile, not in the user.
+    dlux_second_records = {'tagline': 'profile'}
 
     class Meta:
         model = User
@@ -916,8 +928,12 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
 
         if user_instance and hasattr(user_instance, 'profile'):
             self.fields['phone'].initial = user_instance.profile.phone
+            self.fields['tagline'].initial = user_instance.profile.tagline
             self.fields['profile_picture'].initial = user_instance.profile.profile_picture
 
+        self.fields['tagline'].label = s.get('form_tagline', "Signature")
+        self.fields['tagline'].help_text = s.get('help_tagline', '')
+        self.fields['tagline'].widget.attrs['dir'] = 'auto'
         self.fields['username'].disabled = True
         self.fields['username'].label = s.get('form_username', "Username")
         self.fields['first_name'].label = s.get('form_firstname', "First Name")
@@ -960,6 +976,7 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                 Div(Field("last_name", css_class="form-control"), css_class="col-md-6"),
                 css_class="row"
             ),
+            Field("tagline", css_class="form-control"),
             Row(
                 Div(Field("phone", css_class="form-control"), css_class="col-md-6"),
                 Div(Field("email", css_class="form-control"), css_class="col-md-6"),
@@ -982,7 +999,8 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
                         <i class="bi bi-x-circle text-light me-1 h4"></i> {s.get('btn_cancel', 'Cancel')}
                     </button>
                     """
-                )
+                ),
+                data_dlux_modal_footer='phone',
             )
         ]
         
@@ -1000,9 +1018,13 @@ class UserProfileEditForm(OwnEmailNeedsPasswordMixin, forms.ModelForm):
         return user
 
     def _fill_profile(self, profile):
-        fields = [name for name in ('phone', 'profile_picture') if name in self.changed_data]
+        fields = [name for name in ('phone', 'tagline', 'profile_picture') if name in self.changed_data]
         if 'phone' in fields:
             profile.phone = self.cleaned_data.get('phone')
+        if 'tagline' in fields:
+            profile.tagline = self.cleaned_data['tagline']
+            if hasattr(self.instance, 'profile'):
+                pass_on(self.instance.profile, profile)
         if 'profile_picture' in fields:
             # False when the photo was cleared.
             profile.profile_picture = self.cleaned_data.get('profile_picture') or None

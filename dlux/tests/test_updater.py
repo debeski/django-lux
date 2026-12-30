@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest import mock
 import zipfile
 
-from dlux.tests.harness import setup_test_environment, expect_logs
+from dlux.tests.harness import options_page_source, setup_test_environment, expect_logs
 
 setup_test_environment()
 
@@ -1745,7 +1745,7 @@ class StackLayoutGateTests(TestCase):
 
     def test_the_card_words_the_block(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        template = options_page_source()
         script = (root / "static/dlux/system/js/updater.js").read_text(encoding="utf-8")
         self.assertIn("dlux_update_image_stack_schema", template)
         for name in ("labelImageStackSchema", "image_update_blocked_code", "stackBlockText(state)"):

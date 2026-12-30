@@ -49,11 +49,18 @@ export async function startServer({
   social = false,
   everySignIn = false,
   everyOption = false,
+  everyChoice = false,
+  signUpWithoutMail = false,
   captcha = false,
   storedSecrets = false,
   sidebarFolder = false,
   manyLogs = 0,
+  volumes = false,
+  labelRecords = false,
+  downloads = false,
+  secondLabels = false,
   publicTitlebar = false,
+  optionsStyle = '',
   relayPort = 0,
   environment = {},
 } = {}) {
@@ -66,10 +73,17 @@ export async function startServer({
   if (social || everySignIn) args.push('--social');
   if (everySignIn) args.push('--every-sign-in');
   if (everyOption) args.push('--every-option');
+  if (everyChoice) args.push('--every-choice');
+  if (signUpWithoutMail) args.push('--sign-up-without-mail');
   if (captcha) args.push('--captcha');
   if (storedSecrets) args.push('--stored-secrets');
   if (sidebarFolder) args.push('--sidebar-folder');
+  if (volumes || downloads || secondLabels || labelRecords) args.push('--volumes');
+  if (labelRecords) args.push('--label-records');
+  if (secondLabels) args.push('--second-labels');
+  if (downloads) args.push('--downloads');
   if (manyLogs) args.push(`--many-logs=${manyLogs}`);
+  if (optionsStyle) args.push(`--options-style=${optionsStyle}`);
   if (publicTitlebar) args.push('--public-titlebar');
   if (!languageOverride) args.push('--disable-language-override');
   if (searchMode === 'always') args.push('--always-search');
@@ -95,6 +109,7 @@ export async function startServer({
         SMTP_RELAY_HOST: 'smtp.provider.example', SMTP_RELAY_PORT: '587',
         SMTP_RELAY_USER: '', SMTP_RELAY_PASSWORD_SET: '',
       } : {}),
+      DLUX_E2E_MAIL_BY_SMTP: signUpWithoutMail ? '1' : '',
       ...environment,
     },
     stdio: 'ignore',

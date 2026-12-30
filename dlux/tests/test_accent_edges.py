@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from dlux.tests.harness import setup_test_environment
@@ -6,7 +7,6 @@ setup_test_environment()
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.template import Context, Template
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 
@@ -14,6 +14,7 @@ from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
 from dlux.system.constants import SETUP_STEP_TABLES, SETUP_STEP_SIDEBAR, SETUP_STEP_TITLEBAR, SYSTEM_SETTINGS_EXPORT_FIELDS
 from dlux.system.normalizers import normalize_layout_config, normalize_sidebar_behavior, normalize_titlebar_config
+from dlux.tests.settings_markup import markup_by_step
 from dlux.utils.config import get_system_config
 from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
 
@@ -114,42 +115,18 @@ class AccentEdgesSettingTests(TestCase):
                 settings_obj = saved
 
     def test_switches_are_rendered_in_their_own_steps(self):
-        source = (Path(__file__).resolve().parents[1] / 'forms/system_settings_groups/layout.py').read_text(encoding='utf-8')
-        def step_source(slug, constant):
-            """A step's body, sliced by its own markers rather than by position.
-
-            This used to slice between numbered badge keys, which made a test
-            about where three switches live fail the moment the steps were
-            reordered.
-            """
-            start = source.index(f"self._step_badge(s, '{slug}'")
-            return source[start:source.index(f"_step_css_class(SETUP_STEP_{constant})", start)]
-
-        sidebar_step = step_source('sidebar', 'SIDEBAR')
-        titlebar_step = step_source('titlebar', 'TITLEBAR')
-        tables_step = step_source('tables', 'TABLES')
-
-        self.assertIn("'sidebar_accent_edge'", sidebar_step)
-        self.assertIn("'titlebar_accent_edge'", titlebar_step)
-        self.assertIn("'table_accent_edges'", tables_step)
-        self.assertNotIn("'titlebar_accent_edge'", sidebar_step)
-        self.assertNotIn("'sidebar_accent_edge'", titlebar_step)
-
-        def row_from(step_source, first_field):
-            start = step_source.index(f"'{first_field}'")
-            end = step_source.index("css_class='g-3 mb-3'", start)
-            return step_source[start:end]
-
-        self.assertIn("'sidebar_accent_edge'", row_from(sidebar_step, 'sidebar_show_icons'))
-        self.assertIn("'titlebar_accent_edge'", row_from(titlebar_step, 'titlebar_show_language_switcher'))
-        self.assertIn("'sticky_table_headers'", row_from(tables_step, 'table_accent_edges'))
-        self.assertIn("'zebra_striping'", row_from(tables_step, 'resizable_table_columns'))
-
-        form = SystemSettingsForm(instance=SystemSettings(is_configured=False), mode='setup')
-        html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
-        for field_name in ('sidebar_accent_edge', 'titlebar_accent_edge', 'table_accent_edges'):
-            self.assertIn(f"data-dlux-settings-toggle-field='{field_name}'", html)
-            self.assertIn(f"id='id_{field_name}'", html)
+        steps = markup_by_step(SystemSettingsForm(instance=SystemSettings(is_configured=False), mode='setup'))
+        for step, name, neighbour in (
+            ('sidebar', 'sidebar_accent_edge', 'sidebar_show_icons'),
+            ('titlebar', 'titlebar_accent_edge', 'titlebar_show_language_switcher'),
+            ('tables', 'table_accent_edges', 'sticky_table_headers'),
+        ):
+            with self.subTest(step):
+                self.assertEqual([slug for slug, html in steps.items() if f"name='{name}'" in html], [step])
+                self.assertIn(f"id='id_{name}'", steps[step])
+                # One list of switches: they follow each other.
+                switches = re.findall(r"data-dlux-settings-toggle-field='(\w+)'", steps[step])
+                self.assertEqual(abs(switches.index(name) - switches.index(neighbour)), 1)
 
 
 class AccentEdgesRenderTests(TestCase):

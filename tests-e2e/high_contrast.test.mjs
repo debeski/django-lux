@@ -31,7 +31,7 @@ test('every text and icon can be read in every theme', async () => {
   const { ctx, page } = await loggedInPage(browser);
   const faint = [];
   try {
-    for (const path of ['/sys/options/', '/sys/users/', '/sys/logs/']) {
+    for (const path of ['/sys/options/', '/accounts/overview/', '/accounts/profile/', '/sys/users/', '/sys/logs/']) {
       await page.goto(BASE + path, { waitUntil: 'networkidle' });
       await lettersInIcons(page);
       for (const theme of themes) {
@@ -54,8 +54,10 @@ test('the open entry, tab and settings switch stand out in a light and a dark th
         return [style.backgroundColor, style.color];
       });
       assert.deepEqual(await look('.sidebar .list-group-item.active'), [ink, ground], `${theme}: sidebar`);
-      assert.deepEqual(await look('.dlux-options-tab.is-active'), [ink, ground], `${theme}: tab`);
-      assert.notEqual((await look('.dlux-options-tab:not(.is-active)'))[0], ink, `${theme}: another tab`);
+      assert.deepEqual(await look('.dlux-account-tabs__tab[aria-current]'), [ink, ground], `${theme}: tab`);
+      assert.notEqual((await look('.dlux-account-tabs__tab:not([aria-current])'))[0], ink, `${theme}: another tab`);
+      assert.deepEqual(await look('.dlux-option-row .dlux-density-option.is-active'), [ink, ground], `${theme}: choice`);
+      assert.notEqual((await look('.dlux-option-row .dlux-density-option:not(.is-active)'))[0], ink, `${theme}: another choice`);
       await page.click('.dlux-system-settings-tile[data-dlux-settings-step="logging"]');
       await page.waitForSelector('#universalDynamicModal.show form');
       // The tick and the knob are white pictures.

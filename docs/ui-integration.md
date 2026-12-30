@@ -14,6 +14,8 @@ component catalog and import paths live in the
 - [Global search](#global-search)
 - [Search-and-add fields](#search-and-add-fields) — `DluxLookupField`
 - [Inspector Shell](#inspector-shell) — builder editors
+- [Sortable lists](#sortable-lists) — `DluxSortable`, putting things in order
+- [Tree Builder](tree-builder.md) — `DluxTreeBuilder`, entries in levels beside what can be added
 - [Tables, filters, and row actions](#tables-filters-and-row-actions)
 - [Download helpers](#download-helpers)
 - [Notifications](#notifications) — `notify()`, models, rules and `notification_config`
@@ -151,7 +153,8 @@ A script that prepares table rows as the page loads listens for
 (`event.detail.model` names the model). A project view that answers the modal itself
 may add `saved_model` beside `refresh_parent` or `add_more`; without it the page is
 loaded. Page code can call `DluxTables.refresh('app.model')` after its own save: it
-resolves to `false` when the page has to be loaded.
+resolves to `false` when the page has to be loaded. The [buttons of the tables in the
+ribbon](ribbon.md#buttons-that-a-table-brings) are renewed with it.
 
 With Entry clipboard enabled in Extra Features, eligible text fields support
 manual snippets through an accessible clipboard-icon popover button beside the
@@ -183,8 +186,8 @@ the same footer without replacing the form's custom layout; if that helper
 already supplies a submit control, Dlux appends only the footer fields and leaves
 the form's actions alone.
 
-System Settings -> Sidebar stores `sidebar_config.show_sections_manager`. When
-false, the runtime hides the sidebar toolbar shortcut — and only that. The page
+System Settings -> Titlebar stores `titlebar_config.show_sections_button`. When
+false, [the user menu](user-menu.md) has no Sections button — and only that. The page
 stays reachable, because `manage_sections` is offered in the sidebar and ribbon
 builders as a configurable system item that an admin may have placed there
 deliberately. Who may open it is a permission question, not a chrome one.
@@ -227,6 +230,16 @@ settle. The `#dluxUnsavedModal` prompt offers:
 - **Go back** — cancels the close or move and returns to the form. Escape inside
   the prompt does the same, and keyboard focus returns to the control that had it and
   stays inside the modal.
+
+Leaving the page while a window holds changes asks as well: Back where the
+[pages are switched in place](developer-guide.md#in-place-navigation) opens the same prompt, and
+Save then stays on the page; a load of the page brings the browser's own question. A script that
+leaves whatever was typed, as the sign-out after inactivity does, calls
+`dluxUnsavedGuard.release()` first.
+
+A refused save leaves the form unsaved: the form drawn from the answer is compared
+with the snapshot of the one it replaces. A script that replaces a refused form itself
+calls `dluxUnsavedGuard.submitRefused(form, drawn)`.
 
 Only one prompt is open at a time, and Save submits once, even though a click on a
 dynamic modal's X raises `hide.bs.modal` twice (Bootstrap's dismiss handler and
@@ -355,8 +368,9 @@ window.updateAppPreference('myproject.dashboard.v1', null);
 ```
 
 `updateAppPreference()` mirrors a successful write into `window.USER_PREFS.app`,
-so a later `getAppPreference()` sees it. `window.updatePreferences(data)` writes
-Dlux-owned keys and also returns the `fetch` promise. Anything that navigates or
+so a later `getAppPreference()` sees it. `window.updatePreferences(data, options)` writes
+Dlux-owned keys and returns a promise that resolves with `true` once they are saved; `options` go
+to `fetch`, for example `{keepalive: true}` for a save that has to outlive the page. Anything that navigates or
 reloads after saving a preference must await it, or the navigation races the POST
 and the new page renders the old value.
 
@@ -782,7 +796,12 @@ synonyms for every language you ship.
 
 Your template renders only the card body; Dlux supplies the surrounding card
 chrome (heading, drag handle) and includes it in reordering/tabs like any
-built-in card. The card body context is your `context_builder` output plus
+built-in card. In the [Compact style](options-page.md) the card is a row of the panel
+**More options**. A body that is a sentence in a `<p>` and one control (a link, a button, a
+`fieldset`, a button group, a list, a settings field) has the control beside the title;
+anything else stands below it. The body is drawn once and stays where it is, so its scripts
+and fields work alike in every style, and on the [Overview](overview-page.md) of whoever
+[pinned](pins.md) the card. The card body context is your `context_builder` output plus
 `request`, `user`, and `DLUX_STRINGS`. Guarantees:
 
 - **Server-side gating** — `superuser_only`/`permission` are enforced before the
@@ -831,7 +850,7 @@ global default.
 
 ## Global search
 
-![The global search with matching records under the titlebar](images/global-search.webp)
+![The global search under the titlebar: a book with every word, and one that misses a word](images/global-search.webp)
 
 Global search has its own System Settings step and canonical `search_config`
 JSON:
@@ -847,9 +866,9 @@ either mode opens the field and results below the titlebar instead of consuming
 its width.
 
 New code should read `search_config`; the titlebar receives it as the `search`
-template context. Through v1.x, `titlebar_config.global_search_mode` (`disabled`,
+template context. Until 1.26.0, `titlebar_config.global_search_mode` (`disabled`,
 `icon`, or `always`) and `titlebar_config.global_search_include_data` are still
-accepted, and canonical saves are mirrored back to them; they are removed in v2.0
+accepted, and canonical saves are mirrored back to them
 (see [Deprecation Countdown](deprecation-countdown.md#global-search-titlebar-aliases)).
 
 The titlebar control is served by the `login_required` JSON endpoint
@@ -880,13 +899,34 @@ Arabic results and an Arabic query matches:
   no Language result, a single-theme install no Theme result, and the same
   applies to `allow_user_home_url`, `allow_user_font_override`,
   `navbar.allow_user_mode_override`, and `sidebar.allow_user_density`.
-- **Actions** are curated titlebar/nav shortcuts (My Profile, Options).
+- **Actions** are the Security and Devices sections of the Account page, Devices only for
+  whoever [has that section](account-page.md). The pages of
+  [the Options tabs](options-tabs.md) are found by the name of their tab and by words such as
+  "profile", "application options" and "signature".
 - **Data**, only when `search_config.include_data` is on **and** the request
-  passes `?data=1`, searches `icontains` across the text fields of the project's
-  real models (the activity-log model set plus User/Profile), gated by each
+  passes `?data=1`, searches the text fields of the project's real models (the
+  activity-log model set plus User/Profile) and the [text of their files](ocr.md), gated by each
   model's `view` permission; scoped models are row-filtered automatically by
-  `ScopedManager`. Fields whose names suggest secrets (password, token, hash, …)
-  are skipped, and a numeric query also matches the primary key.
+  `ScopedManager`. Fields that a model hides from the reader and fields whose names suggest secrets
+  (password, token, hash, …) are skipped. A number also matches the primary key.
+
+**Several words** are looked for one by one, as in
+[the search of a list](search.md#the-search-at-the-top-of-the-page): each in the name, the group or the
+keywords of a page, setting or action, and each in any field of a record. Every word goes by the
+[Arabic spellings](developer-guide.md#tables-and-filter-pages), and a number is also compared with a
+record's whole-number fields, but for those with `choices`. The names of the records that a record is
+linked to are read too, in `exact` as well, as far as the person sees them
+([Links](search.md#links-that-the-search-at-the-top-follows)). What the whole text finds comes first, then the
+entry whose weakest word fits best, and records found through a link after those that hold the words
+themselves. From three words on, a last group of type `near` holds what
+misses one of them. Each item names it in `missing`. The group takes the room that full matches leave:
+8 entries of a kind and 8 in all, 5 records of a model and 20 in all.
+
+The request says the kind of search with `match=words` or `match=exact`. Without it the choice of the
+person counts, else `DLUX_SEARCH_WORDS`. `exact` takes the text as it is, side by side and in one
+field. The answer repeats it in `match`, and `note` holds the sentence about
+[a limit](search.md#limits) that was applied. `run_search()` in `dlux.search` takes the same `match`; its
+default is `"exact"`.
 
 The component index is keyed on the sidebar cache version, which
 `SystemSettings.refresh_cache()` bumps on save, so configuration changes take
@@ -901,11 +941,14 @@ rows the generic record reader would show them: the user directory's tiers, the
 scope and the project's row filters
 ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 
-Two optional settings tune the data provider:
+Three optional settings tune the data provider:
 
 - `DLUX_SEARCH_DATA_MODELS` — an allowlist of `app_label.model` strings; when
   set, only these models are searched (otherwise the default heuristic set is
   used).
+- `DLUX_SEARCH_DATA_LINKS` — `False`, or the links to follow for each model
+  ([Links](search.md#links-that-the-search-at-the-top-follows)). `DLUX_SEARCH_DATA_MODELS` says nothing of
+  links: it names what is found, not what a found record is linked to.
 - `DLUX_SEARCH_DATA_URL_RESOLVER` — dotted path to a callable `obj → url` that
   produces the click-through URL for a data result. Without it, results link
   only when a `<model>_detail`, `<model>_update` or `<app_label>_<model>_detail`
@@ -1016,7 +1059,7 @@ class PersonForm(forms.ModelForm):
 The stored picture is upright, at most `max_edge` pixels long (default `1600`, `0` shrinks
 nothing) and without the place, the camera and other hidden data. It keeps its format, as
 [managed images](managed-assets.md#uploaded-pictures-are-cleaned) do. The field gets the
-file card with the picture on it, and the browser shrinks a large JPEG before sending it.
+[file card](file-field.md) with the picture on it, and the browser shrinks a large JPEG before sending it.
 Place it with `build_file_field('photo')`.
 
 - Call it in `__init__`, and after `apply_document_file_fields()` when the form uses both.
@@ -1107,7 +1150,7 @@ that belongs beside the actions rather than among the fields.
 
 The editor panel carries the selection's header and fields only, so it is hidden
 whenever nothing is selected. An adapter that offers an action with no selection
-(Nav Bar's Add Group) therefore renders an action row alone, not an empty card.
+therefore renders an action row alone, not an empty card.
 
 Fields flex into the row they are given: they share the available width evenly
 and wrap once each would fall below `--dlux-inspector-field-min` (12rem). Set that
@@ -1146,7 +1189,12 @@ it: it is not measured into the panel's placement, and it is never clipped or
 resized to fit. The panel is correspondingly never given a height cap, because a
 capped panel scrolls and a scrolling panel clips exactly that layer; when it is
 too tall for either side it takes the roomier one and is nudged inside the visible
-band whole. Placement measures the panel's own box, never its `scrollHeight` — an
+band whole. A panel higher than the band itself stays under its anchor and is scrolled
+with the content, so that its end can be reached; when it shrinks and fits again, the
+anchor is scrolled back into view and the panel stays in sight. A panel whose anchor is
+scrolled away goes out of sight with it. With `staysInUse: true` one that somebody has pressed
+or typed in stays where it is and is scrolled with the content: for a long
+popover with a list of its own, as the one of a table's columns. Placement measures the panel's own box, never its `scrollHeight` — an
 out-of-flow layer inflates a scroll container's overflow without being part of it.
 
 Room is measured inside whatever actually clips the panel — every scrolling or
@@ -1166,35 +1214,13 @@ it.
 
 ### Builders on the shell
 
-The **Nav Bar** builder is the reference adapter. It renders Add Group even with
-no selected node, then adds Up, Down, Remove, and Move To Root for a selected
-node; the shell pins Clear selection at the row end. Translated node names and the
-optional URL field render as peer fields in the shell's responsive grid, so the
-three share one row when space allows. Selecting a node only rerenders the
-builder; adding, moving, removing, renaming, or changing the URL serializes
-`navbar_config`. The Hierarchy Tree and Available Routes panes own matching
-fixed/capped heights; their internal lists scroll inside those panes.
-
-The Nav Bar editor is a popover anchored to the selected tree row: the action row
-stays inline and the field panel floats just below the row it edits — or just
-above it when there is no room below — so editing a node never pushes the panes
-down and never covers the node itself. Clicking another row re-anchors the panel;
-clicking anywhere else dismisses it. A node with no label in any language reads as
-its untitled-group placeholder in both the tree and the header; its generated id
-is not a name.
-
-The **Sidebar** builder's template supplies one `data-builder-inspector-shell`
-host above the shared fixed-height Selected/Available pane cards; the adapter owns
-the whole action row — Add Group, Add, Remove, Add All, Remove All, then Move To
-Root and Duplicate once something is selected, with Clear selection pinned at the
-end — and the popover carries the per-language label fields and the entry icon as
-peer fields in one row.
-
-Only a *stored* sidebar entry has anything to edit, so an Available pane selection
-gets the actions and no panel. Duplicate can clone a selected stored entry or
-create a new empty copy of a selected group. Selecting or clearing an entry is
-editor state only; persisting happens when the admin adds, removes, moves,
-duplicates, renames, or changes an icon.
+The **Sidebar** and **Nav Bar** builders stand on [`DluxTreeBuilder`](tree-builder.md), which
+owns the shell: the panel is a popover over the tree alone, anchored to the row it edits, with
+the entry's buttons above its fields, so the list of what can be added stays in reach. Pressing
+another row moves the panel there, pressing the same row or elsewhere closes it. Choosing an
+entry only draws; adding, moving, removing, renaming or changing an icon or address writes the
+hidden field. A group with no name in any language reads as "Untitled group" in the tree and in
+the head of the panel; its generated id is not a name.
 
 The **Ribbon** builder has no toolbar to hang actions off: a tab pill belongs to a
 strip, and a strip belongs to a page, so a single row of actions at the top of the
@@ -1206,11 +1232,24 @@ custom button gives labels, icon and destination; selecting a strip caption give
 the action row alone, which is how a strip whose split produces no tabs can still
 be removed.
 
-Before migrating another builder to the shell, write down its selection shape,
-editable field specs, contextual actions, commit triggers, render-only selection
-changes, and old DOM/function paths that can be removed after the migration.
-Migrate one builder at a time; the Nav Bar is the reference case for splitting
-`renderAll()` from `commitAndRender()` before replacing old inspector markup.
+### Fields that builders share
+
+`window.DluxInspectorFields` (`dlux/helpers/inspector/js/fields.js`, in the same bundle) makes the
+field specs that every builder has:
+
+```js
+const { names, icon } = DluxInspectorFields;
+names({ languages, labels: node.labels, placeholder, onChange: (labels) => { … } });
+
+const picker = icon({ picker, holder, value, fallback: 'bi-link-45deg', signal });
+picker.field('icon', node.icon, (next) => { … });
+```
+
+- `names()` returns one text field per language of `languages` (`{ code: { name } }`). `onChange`
+  gets `{ code: name }` with the names that are filled in; the given `labels` stay as they are.
+- `icon()` lends out the page's one icon picker: `picker` and `holder` are its field and the hidden
+  box it waits in, `value` the hidden input it writes to. `fallback` is what an emptied box stands
+  for; without it, empty stays empty.
 
 ### Icon pickers in a builder
 
@@ -1239,6 +1278,223 @@ The grid drops below the field, or rises above it when the room below runs out,
 measured against the box that actually clips it rather than the viewport — inside
 a scrollable modal there is usually screen below the modal and none inside it.
 
+## Sortable lists
+
+`DluxSortable` puts the entries of a list in order, or moves them between lists, with
+the mouse, a pen, a finger and the keyboard. It moves the element on the page and says
+what changed; your code owns the data and saves it. It is the `sortable` bundle
+([On-demand assets](#on-demand-assets)), so a page without such a list does not load it.
+
+A simple list needs markup only. It starts when it is on the page or arrives later, and
+ends when it leaves:
+
+```html
+<ul data-dlux-sortable="y">
+  <li data-dlux-sortable-item="{{ step.pk }}" data-dlux-sortable-label="{{ step.name }}">
+    <button type="button" data-dlux-sortable-handle aria-label="{{ DLUX_STRINGS.sidebar_reorder }}: {{ step.name }}">
+      <i class="bi bi-grip-vertical" aria-hidden="true"></i>
+    </button>
+    {{ step.name }}
+  </li>
+</ul>
+```
+
+```js
+document.addEventListener('dlux:sorted', ({ detail }) => save(detail.order));
+```
+
+The event comes once for each move, on the list that the entry is in afterwards. After a
+move between two lists `detail.fromOrder` holds the keys that are left in the other one.
+
+| On the list | Meaning |
+| --- | --- |
+| `data-dlux-sortable` | The direction: `y` (a column), `x` (a row) or `grid` |
+| `data-dlux-sortable-group` | Lists with the same group exchange entries |
+| `data-dlux-sortable-name` | What the list is called when a move is read out; without it, its `aria-label` |
+| `data-dlux-sortable-whole` | The whole entry is the handle |
+| `data-dlux-sortable-disabled` | Nothing in it moves, nothing leaves it and nothing comes in |
+| `data-dlux-sortable-save="<address>"` | A new order waits for "Save order" and is then sent to this address ([Save order](#save-order)) |
+
+| In the list | Meaning |
+| --- | --- |
+| `data-dlux-sortable-item="<key>"` | An entry. Its key is unique within the group |
+| `data-dlux-sortable-handle` | Its handle, a real `<button type="button">` with a name of its own |
+| `data-dlux-sortable-label` | The name of the entry; without it, its `aria-label` or its text |
+| `data-dlux-sortable-locked` | On an entry: it cannot be taken, though others may pass it. Its handle and its buttons get `aria-disabled` |
+| `data-dlux-sortable-move="previous"`, `"next"` | On a button in an entry: moves it one place |
+| `data-dlux-sortable-open` | On a button with `aria-expanded`, in a list: a drag that rests on it while it is `false` clicks it, so a closed group opens; so do Page Up and Page Down with `aria-controls` |
+
+### Starting a list from a script
+
+```js
+DluxAssets.load('sortable').then(() => {
+  const sortable = DluxSortable.create(list, {
+    items: '.row',
+    handle: '.grip',
+    key: 'data-id',
+    axis: 'y',
+    onChange: ({ order }) => save(order),
+  });
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `items` | Selector of the entries; `[data-dlux-sortable-item]` by default. In a group it has to match the entries of the other lists too |
+| `handle` | Selector of the handle. Without it the whole entry is the handle |
+| `hold` | `true` when a finger has to hold the handle for a moment, as it does an entry without one: for a wide handle in a list that is scrolled by finger. A selector limits this to the part of the handle it matches |
+| `unordered` | `true` for a list that entries are only taken from and put back into, such as a list of what can be added: nothing changes place in it, a drop on it shows no line, and the keys neither move its entries nor bring one in |
+| `key` | The attribute with the key, or a function that gets the entry; `data-dlux-sortable-item` by default |
+| `axis` | `y` (default), `x` or `grid` |
+| `group` | Name of the group of lists that exchange entries |
+| `canDrop({ key, item, from, to, index })` | Return `false` to refuse a place. `from` and `to` are the elements of the lists, `index` the place in `to` without the entry |
+| `onChange(change)` | Called after a move, never for a drag that changed nothing |
+| `labels` | `item`: a function that gives the name of an entry; `list`: the name of the list; `hint`, `moved`, `movedList` and `cancelled`: texts in place of the usual ones, with `{name}`, `{position}`, `{total}` and `{list}` |
+| `disabled` | `true`, or a function that gets the entry and returns `true` when it may not move |
+| `save` | The address that saves the order when the person asks for it ([Save order](#save-order)) |
+
+`onChange` and the `detail` of `dlux:sorted` hold `key`, `item`, `from`, `to`,
+`fromIndex`, `index`, `order` (the keys of `to`), `fromOrder` (the keys of `from`) and
+`source`: `pointer`, `keyboard`, `button` or `api`. In a move between two lists both are
+asked and told; a function that the two share is called once.
+
+| Method | Meaning |
+| --- | --- |
+| `move(key, index, toList)` | Move an entry as a drag does, with its report; `true` when it moved |
+| `order()`, `order(keys)` | The keys in order. With keys, put them in that order first, without a report: a stored order, or the old one after a save failed. A key from another list of the group is fetched from there |
+| `refresh()` | Read `disabled` again, also after `data-dlux-sortable-locked` or `data-dlux-sortable-disabled` changed on the page. New entries are noticed without it |
+| `destroy()` | End it; the entries stay as they are |
+
+`DluxSortable.get(list)` returns the same methods for a list that has already started,
+also one started by its markup. Keys may be given as numbers; the keys in a report are the
+text of the attribute, or what your `key` function returns.
+`DluxSortable.say(element, message)` reads a message out the way a move is, for what your
+code does with the list itself.
+
+### What a person can do
+
+- **Mouse:** drag the handle, or the entry when it has none. A line shows the place and a label follows the
+  pointer. An entry goes before or after another by the half under the pointer, in the
+  reading direction. Over a list that `canDrop` closes to it, the list around that one takes
+  it, so a folder can go before or after another folder.
+- **Finger and pen:** drag the handle at once, or hold an entry without a handle (or with `hold`) for a moment;
+  a quick slide scrolls as usual.
+- **Near an edge** the scroll box around the list scrolls by itself, then the one
+  around that. In a dialog nothing outside it scrolls.
+- **Escape** or an interrupted touch puts everything back and leaves the dialog open.
+- **Keyboard,** on the handle: the arrow keys move one place, Home and End to the ends,
+  Page Up and Page Down to the list before or after in the group. A closed group on the way
+  that can take the entry opens for it, when its button carries `data-dlux-sortable-open` and
+  `aria-controls`. Left and Right follow the reading direction.
+- A live region reads the new position, and the name of the list in a group. It also says
+  when a drag was cancelled, `canDrop` refused the place or no other list takes the entry.
+
+Handles matter on a phone and for the keyboard: use one wherever an entry holds fields
+or buttons. Without handles an entry that cannot take the focus gets a `tabindex`.
+
+The list may be drawn again at any time, from `onChange` or in the middle of a drag:
+entries are known by their key, so the drag goes on and the focus returns to the same
+entry, without scrolling the page to it. An empty list needs some height to be reached.
+
+### Save order
+
+A list whose order other people see, such as the cards of a public page, should not change by
+an accidental drag. With `data-dlux-sortable-save` nothing is sent while entries are moved. A
+bar with **Save order** and **Cancel** appears under the list, stays in view while the page
+scrolls, and goes when the order is saved, put back or moved back by hand:
+
+```python
+class Service(models.Model):
+    dlux_order_field = "position"
+
+    position = models.PositiveIntegerField(default=0, db_index=True)
+```
+
+```html
+<div data-dlux-sortable="grid"
+     {% if perms.catalog.change_service %}data-dlux-sortable-save="{% url 'dlux_save_order' 'catalog' 'service' %}"{% endif %}>
+  {% for service in services %}
+  <article data-dlux-sortable-item="{{ service.pk }}" data-dlux-sortable-label="{{ service.name }}">
+    {% if perms.catalog.change_service %}<button type="button" data-dlux-sortable-handle aria-label="{{ DLUX_STRINGS.sidebar_reorder }}: {{ service.name }}">…</button>{% endif %}
+    {{ service.name }}
+  </article>
+  {% endfor %}
+</div>
+```
+
+The page shows the records by that field (`order_by("position", …)`); no script and no view of
+its own is needed.
+
+- **Cancel** puts the entries back and the focus on the handle that was used last.
+- **A refused or unanswered save** keeps the new order on the page and says why in the bar.
+  Whoever was signed out can sign in again in another tab and then save here.
+- **Leaving** with an unsaved order asks with the window of the
+  [unsaved-changes guard](#unsaved-changes-guard): Save, Discard or Go back. That holds for
+  links, filters and Back where pages switch in place, and for closing the window that the list is in. For a
+  reload, a closed tab or a form that posts, the browser asks. Whoever chose "Don't ask again"
+  there is not asked here either, and the order is discarded.
+- **The same page shown again**, after a save in a window for example, takes the unsaved order over.
+  If somebody else saved another order meanwhile, the bar says so before it is overwritten.
+- The list exchanges no entries with others: `data-dlux-sortable-group` has no effect on it.
+
+#### The address for a model
+
+`dlux_save_order` (`/sys/api/order/<app>/<model>/`) takes a `POST` for a model that names its
+order field, an `IntegerField` of any size. `"-position"` says that the highest number comes first.
+For any other model it answers `404`; `manage.py check` reports a name that is no such field
+(`dlux.E601`). It asks for:
+
+- the change permission of the model, for a section the permission to manage sections, and the
+  permission of the order field if [`dlux_field_permissions`](developer-guide.md#fields-that-need-a-permission) names it;
+- records that the person may read: scope and the project's
+  [row filters](reference.md#row-filters). One record outside them, or a deleted one, refuses the whole order.
+
+The records that are on the page exchange their numbers, and no other record is written, so a filtered
+list or one page of a longer list can be put in order. Only where some of the records on the page have
+equal or empty numbers, as in a table that nobody has ordered yet, do the records around them that the
+person may see get different numbers too, in the sequence they had. Records that the person may not see
+are never written.
+
+Where each parent has an order of its own, such as the photos of a product, name the link to the parent:
+
+```python
+class Photo(models.Model):
+    dlux_order_field = "position"
+    dlux_order_within = "product"
+```
+
+Then only the photos of that product can get other numbers, and a list with those of several products is
+refused with `400`. Without it, the first order of one product's photos also gives different numbers to
+the photos of the other products, which keep their sequence. `manage.py check` reports a name that is no
+column of the model (`dlux.E602`).
+
+If somebody else saved another order of these records meanwhile, nothing is written and the bar says so.
+Cancel then shows the other order, and Save order puts one's own in its place.
+
+A save that changed something is one `UPDATE` entry of the model in the activity log, with the keys
+in their new order. It writes the numbers alone: no `save()`, no `post_save` and no new
+`updated_at`. Django accepts 1,000 fields in one request, so a list of more than 999 entries needs a
+higher `DATA_UPLOAD_MAX_NUMBER_FIELDS`.
+
+#### An address of your own
+
+`data-dlux-sortable-save` may name any address of the site. It gets a `POST` with the CSRF token in
+`X-CSRFToken` and two form fields: `order`, once per entry (`request.POST.getlist("order")`), and
+`before`, the sequence before the first move as a JSON list. Check the permission and the records
+there. The order counts as saved when the answer has a status from 200 to 299, unless it is an HTML page, was
+reached by a redirect or says `{"success": false}`. A `message` in the JSON is shown in the bar.
+With status `409` an `order` in it is what the list goes back to on Cancel. After a `403` without a
+`message` or `{"success": false}` the page's CSRF token is fetched again and the `POST` is sent once
+more, because a new sign-in replaces the token.
+
+#### From a script
+
+`DluxSortable.create(list, { save: address })` does the same; the entries can be moved once the bundle
+`sortable_save` is there. `onChange` and `dlux:sorted` still come with
+each move. `dlux:order-saved` and `dlux:order-cancelled` come on the list afterwards, with the keys in
+`detail.order`. `order(keys)` gives the list a stored order, so nothing waits after it.
+`destroy()` takes the bar away and leaves the entries where they are.
+
 ## Tables, filters, and row actions
 
 Prefer `DluxTable` for handwritten tables. It supplies the standard responsive
@@ -1266,6 +1522,34 @@ Render filters with `{% crispy filter.form %}`, not `{{ filter.form|crispy }}`:
 the filter form helper owns the form tag, action controls, advanced-collapse
 markup, and autosubmit data attributes. Use `setup_filter_helper()` for a plain
 filter bar.
+
+#### The name of a filter
+
+The name of a filter stands inside its field, in a plain filter bar and in the ribbon alike. It is
+large while the field is empty and small at the top of the field once it has a value or the focus,
+so "Open" or "2025" never stands there without a name. The field keeps its size in every form
+density, and no script takes part in it.
+
+| Filter | What it shows |
+| --- | --- |
+| Text, number, date | The name. A `placeholder` of your own is a hint beside it, shown while the field has the focus; without a label it is the name |
+| Drop-down, yes or no | The name while nothing is chosen. The empty entry of the opened list reads "All" (`filter_all`) and filters nothing |
+| Drop-down with an "All" of your own, a real choice with a value | Your "All" stays as it is; the empty entry carries the name |
+| Two boxes for a range, and a pair `<name>__gte` / `<name>__lte` | The name with "From" and "To", for numbers with "Least" and "Most" |
+| Several choices, check boxes, radio buttons | A frame like a field, the name small on its first line. An empty radio button without a text of your own reads "All" |
+| Several controls in one widget, like Django's `SelectDateWidget` | The same frame, with the controls in it |
+| One check box | The name beside the box, in a field that is pressed as a whole |
+| `keyword`, `q`, `search` | The placeholder of the search, and no label |
+
+`setup_filter_helper()` and `build_ribbon()` find the name (see
+[Ribbon](ribbon.md#what-is-derived-and-how)) and draw each filter with
+`dlux/forms/filter_field.html`. The form itself says the name as the placeholder or the first
+option of the control, so a template that draws `{{ filter.form.status }}` by itself still shows it.
+A widget with a template of its own is drawn as it is. `setup_filter_helper(…, inline_labels=False)`
+gives the usual labels above the fields, and forms for records always have those.
+
+The visible name is a `label` tied to its control. A screen reader takes the name from the control's
+`aria-label`, because a list in a window may repeat the ids of the list under it.
 
 The Clear control reflects filter state, not table presentation state. `page`,
 `per_page`, and `sort` never activate it.
@@ -1317,6 +1601,12 @@ the platform. Do not implement a second browser download flow when these helpers
 fit the operation. `fetch_excel()` writes every string as a text cell, so a stored
 value such as `=HYPERLINK(...)` is never a formula; a project that builds its own
 workbook appends rows with `dlux.utils.spreadsheets.append_text_safe_row()`.
+
+For the list itself no helper is needed: an administrator, or two lines in the table's `Meta`,
+switch on [a Download button](list-downloads.md) with Excel and the files.
+
+Both take the table of a list as well as records, and then follow the order and the page on
+screen: see [Downloads](table-sorting.md#downloads).
 
 ## Notifications
 
@@ -1447,8 +1737,9 @@ System Settings store `notification_config` with:
   project template without it shows Panel.
 - `drawer`: `enabled`, `badge_enabled`, `preview_limit`
 - `bridge.django_messages_enabled`: optional compatibility bridge for host-project Django messages
-- `email.enabled/default`: `enabled` is the master gate for notification email and
-  remains disabled/server-coerced off unless Dlux email delivery is configured;
+- `email.enabled/default`: `enabled` is the master gate for notification email. It is
+  turned on only while Dlux email delivery is configured, and saving Email Service
+  without a working connection turns it off;
   `default` emails eligible persisted notifications only after that gate is on
 - `retention.default_expiry_days`
 - `automatic.scoped_model_crud`: master switch for automatic `ScopedModel` CRUD notification sources
@@ -1462,7 +1753,7 @@ System Settings store `notification_config` with:
   deliberately opt successful automatic CRUD into durable self-notification
 
 The separate `sidebar_config.show_notification_badges` flag controls whether
-model-backed sidebar entries use each notification's existing
+model-backed entries of the sidebar and the [bottom bar](bottom-bar.md) use each notification's existing
 `source_model_key` to show per-section unread counters. It is independent from
 `notification_config.drawer.badge_enabled`; the global notifications master
 switch still disables both. Sidebar groups aggregate unique child model keys,
@@ -1546,13 +1837,17 @@ are grouped into bundles in `dlux/lazy_assets.py` (`ASSET_BUNDLES`) and loaded b
 | --- | --- | --- |
 | `settings` | The System Settings editors: `setup/js/*`, the ribbon, sidebar, navbar and table-column builders, the inspector shell, the icon picker, the weather and OCR settings panels, and their stylesheets | Markup matching the bundle's selector (a `form.dlux-system-setup-form`, a builder, `[data-dlux-icon-picker]`, `[data-weather-settings]`, `[data-ocr-settings]`, `[data-dlux-assets~="settings"]` ...) is on the page at `DOMContentLoaded` or arrives through the dynamic modal. Options also fetches it once the page is idle (`data-dlux-assets-warm="settings"`). |
 | `tutorial` | Driver.js and the tour | A tour button is clicked |
+| `sortable` | `DluxSortable` ([Sortable lists](#sortable-lists)) | `[data-dlux-sortable]` is on the page or arrives, or code calls `DluxAssets.load('sortable')` |
+| `sortable_save` | The bar of [Save order](#save-order) | `[data-dlux-sortable-save]` is on the page or arrives, or `DluxSortable.create()` gets `save` |
 | `pdf` | PDF.js | The PDF viewer or page editor opens a file (`window.DluxPdfJs.load()`) |
 | `dates` | The date picker | The page has a `.dlux-datepicker` or `.flatpickr` field, or `initDluxDatepickers(root)` finds one |
 | `uploads` | File fields, the picture picker and photo shrinking | `[data-dlux-file-widget]`, `[data-asset-picker]` or `[data-managed-image-input]` is on the page or arrives |
 | `lookup` | Search-and-select fields | `[data-dlux-lookup]` is on the page or arrives |
+| `second_label` | [The pill](second-labels.md#the-pill) of a text in another language | `[data-dlux-second-labels]` is on the page or arrives |
+| `search_marks` | The marks over [what a search found](search.md#what-was-found-is-marked) | `[data-dlux-search-marks]` is on the page or arrives |
 | `row_menu` | The menu of a table row | `[data-dlux-context]`, `[data-dlux-actions]` or `.dlux-row-actions-trigger` is on the page or arrives |
 
-The last four are tools of the page itself. `{% dlux_page_tools %}` in `dlux/base.html`
+`dates`, `uploads`, `lookup`, `second_label` and `row_menu` are tools of the page itself. `{% dlux_page_tools %}` in `dlux/base.html`
 looks for their `markers` in the finished body, and a page that shows one links its
 files like any other asset, in time for the project's `{% block scripts %}`. Markup that
 arrives later brings them: the dynamic modal waits for them before it shows its content,

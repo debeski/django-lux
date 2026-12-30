@@ -88,6 +88,7 @@ ROUTE_MACHINERY_PATH_PARTS = (
 # everything except the Nav Bar hierarchy (whose nodes match on route name and
 # render fine without a URL).
 DISCOVERY_PROFILE_SIDEBAR = 'sidebar'
+DISCOVERY_PROFILE_BOTTOM_BAR = 'bottom_bar'
 DISCOVERY_PROFILE_NAVBAR = 'navbar'
 DISCOVERY_PROFILE_NAVBAR_ROOT = 'navbar_root'
 DISCOVERY_PROFILE_SEARCH = 'search'
@@ -98,6 +99,10 @@ DISCOVERY_PROFILES = {
     # Form pages are offered but flagged `is_form_page`, so the builder keeps them
     # out of the available list until the admin asks for them.
     DISCOVERY_PROFILE_SIDEBAR: {
+        'actions': (ROUTE_ACTION_PAGE, ROUTE_ACTION_FORM),
+        'require_url': True,
+    },
+    DISCOVERY_PROFILE_BOTTOM_BAR: {
         'actions': (ROUTE_ACTION_PAGE, ROUTE_ACTION_FORM),
         'require_url': True,
     },
@@ -244,8 +249,9 @@ MODAL_SIZE_CLASSES = {
     'standard': 'modal-xl',
     'wide': 'modal-xl dlux-modal-wide',
 }
-# Options page/view layout style (layout_config.options_style): a tabbed layout
-# (default), a rearrangeable card grid, or a dense single-page "desktop app" view.
+# Options page/view layout style (layout_config.options_style): rows in panels like the
+# System Settings forms (default), a tabbed layout, or a rearrangeable card grid. The stored
+# value counts only once it was chosen: see dlux.system.options_style.
 # The choices are spelled literally: this constant used to double as the value for
 # Cards, so changing which style is default silently relabelled that option.
 OPTIONS_STYLE_CHOICES = (
@@ -253,7 +259,7 @@ OPTIONS_STYLE_CHOICES = (
     ('tabs', 'Tabs'),
     ('compact', 'Compact'),
 )
-DEFAULT_OPTIONS_STYLE = 'tabs'
+DEFAULT_OPTIONS_STYLE = 'compact'
 OPTIONS_STYLE_VALUES = {value for value, _label in OPTIONS_STYLE_CHOICES}
 # Which pages switch without a page load (layout_config.inplace_navigation; `dlux.inplace`).
 DEFAULT_INPLACE_NAVIGATION = 'auto'
@@ -301,6 +307,7 @@ JSON_ONLY_LAYOUT_KEYS = (
     'ribbon_title',
     'ribbon_advanced_trigger',
     'ribbon_nesting',
+    'ribbon_sticky',
 )
 
 # The ribbon: the band at the top of a list page carrying its title, its actions
@@ -338,6 +345,7 @@ RIBBON_ADVANCED_TRIGGER_CHOICES = (
     ('off', 'Hidden'),
 )
 RIBBON_ADVANCED_TRIGGER_VALUES = {v for v, _l in RIBBON_ADVANCED_TRIGGER_CHOICES}
+
 # Table row-actions trigger style (layout_config.row_actions_style): right-click/
 # long-press context menu (default, unchanged behavior), a dedicated three-dot
 # actions column, or both. Distinct from the per-table `dlux_actions` Meta flag,
@@ -361,6 +369,9 @@ SIDEBAR_COLLAPSE_MODE_CHOICES = (
     ('locked_expanded', 'Locked Expanded'),
 )
 SIDEBAR_COLLAPSE_MODE_VALUES = {value for value, _label in SIDEBAR_COLLAPSE_MODE_CHOICES}
+# Where the sidebar toggle stands on a wide screen: in the titlebar, or as a tab at the sidebar's edge.
+DEFAULT_SIDEBAR_TOGGLE_POSITION = 'titlebar'
+SIDEBAR_TOGGLE_POSITION_VALUES = (DEFAULT_SIDEBAR_TOGGLE_POSITION, 'sidebar')
 # Who sees the sidebar while it is on: every user, or staff and superusers only.
 SIDEBAR_AUDIENCE_EVERYONE = 'everyone'
 SIDEBAR_AUDIENCE_STAFF = 'staff'
@@ -372,6 +383,18 @@ SIDEBAR_AUDIENCE_VALUES = (SIDEBAR_AUDIENCE_EVERYONE, SIDEBAR_AUDIENCE_STAFF)
 DEFAULT_SIDEBAR_TOGGLE_ICON = 'bi-list'
 SIDEBAR_TOGGLE_ICON_PATTERN = r'^bi-[a-z0-9]+(?:-[a-z0-9]+)*$'
 SIDEBAR_TOGGLE_ICON_MAX_LENGTH = 64
+
+# The bar at the bottom of a phone's screen: beside the sidebar or in its place, and
+# whether it follows the sidebar's entries or has a list of its own.
+BOTTOM_BAR_BESIDE = 'beside'
+BOTTOM_BAR_REPLACE = 'replace'
+BOTTOM_BAR_MODE_VALUES = (BOTTOM_BAR_BESIDE, BOTTOM_BAR_REPLACE)
+BOTTOM_BAR_FROM_SIDEBAR = 'sidebar'
+BOTTOM_BAR_OWN_LIST = 'own'
+BOTTOM_BAR_SOURCE_VALUES = (BOTTOM_BAR_FROM_SIDEBAR, BOTTOM_BAR_OWN_LIST)
+DEFAULT_BOTTOM_BAR_PLACES = 5
+BOTTOM_BAR_PLACES_VALUES = (4, 5, 6)
+BOTTOM_BAR_MAX_ENTRIES = 12
 
 # Arrows and chevrons read as "pointing at the sidebar", which flips meaning in
 # RTL. These are mirrored by CSS; anything else renders as authored.
@@ -408,6 +431,8 @@ SIDEBAR_TOGGLE_DIRECTIONAL_ICONS = (
     'bi-box-arrow-in-right',
 )
 DEFAULT_NAVBAR_MODE = 'hierarchy'
+# How many levels of pages the navbar keeps.
+NAVBAR_LEVELS = 7
 NAVBAR_MODE_CHOICES = (
     (DEFAULT_NAVBAR_MODE, 'Hierarchy'),
     ('history', 'History'),
@@ -493,10 +518,13 @@ TITLEBAR_ACTIONS_ORDER = (
     'users',
     'activity',
     'reports',
+    'sections',
     'settings',
     'auth',
 )
 TITLEBAR_ACTIONS_ORDER_VALUES = set(TITLEBAR_ACTIONS_ORDER)
+# Keys that go right before another one in an order that lacks them, wherever that one was moved to.
+TITLEBAR_ACTIONS_JOIN = {'sections': 'settings'}
 # The Dropdown layout keeps user shortcuts inside the hub card, so only these
 # reach the titlebar there. Titlebar Actions offers the whole list.
 TITLEBAR_DROPDOWN_ACTION_KEYS = frozenset({
@@ -572,7 +600,9 @@ THEME_PICKER_LOCATION_VALUES = frozenset(value for value, _ in THEME_PICKER_LOCA
 #: A row is (slug, icon, search keywords). The slug names the step's strings:
 #: `system_settings_<slug>` for its label, `<slug>_desc` for its description,
 #: and `system_setup_step_<slug>` for the badge inside the panel. Adding a step
-#: is one row here plus those strings.
+#: is one row here plus those strings. The search knows its settings by their
+#: labels (`dlux.search.SETTING_WORDS`), so the keywords are only what else
+#: people call them.
 #:
 #: Order follows what a step depends on, then what it is about. Languages feeds
 #: the per-language fonts on Themes & Fonts, which populates `allowed_themes`,
@@ -599,13 +629,17 @@ SETUP_STEPS = (
      ('titlebar', 'title bar', 'user hub', 'actions')),
     ('sidebar', 'bi-layout-sidebar-inset',
      ('sidebar', 'menu', 'navigation', 'collapse', 'side nav')),
+    ('bottom_bar', 'bi-phone',
+     ('bottom bar', 'tab bar', 'phone', 'mobile', 'more')),
     ('navbar', 'bi-signpost-split',
      ('navbar', 'nav bar', 'breadcrumb', 'hierarchy')),
     ('ribbon', 'bi-menu-button-wide-fill',
-     ('ribbon', 'tabs', 'tab strip', 'filters', 'list header', 'page ribbon')),
+     ('ribbon', 'tabs', 'tab strip', 'filters', 'list header', 'page ribbon',
+      'sticky', 'pinned', 'stay in view', 'scroll')),
     ('tables', 'bi-table',
      ('tables', 'columns', 'table density', 'zebra', 'sticky headers',
-      'resizable columns', 'audit fields', 'soft deleted', 'row actions')),
+      'resizable columns', 'audit fields', 'soft deleted', 'row actions',
+      'sorting', 'downloads', 'excel', 'file names', 'other languages', 'second labels')),
     ('layout', 'bi-grid-1x2-fill',
      ('components', 'layout', 'form density', 'modal size', 'options page')),
     ('homepage', 'bi-house-gear-fill',
@@ -639,6 +673,7 @@ SETUP_STEP_SECURITY = SETUP_STEP_INDEX['security']
 SETUP_STEP_APPEARANCE = SETUP_STEP_INDEX['appearance']
 SETUP_STEP_TITLEBAR = SETUP_STEP_INDEX['titlebar']
 SETUP_STEP_SIDEBAR = SETUP_STEP_INDEX['sidebar']
+SETUP_STEP_BOTTOM_BAR = SETUP_STEP_INDEX['bottom_bar']
 SETUP_STEP_NAVBAR = SETUP_STEP_INDEX['navbar']
 SETUP_STEP_RIBBON = SETUP_STEP_INDEX['ribbon']
 SETUP_STEP_TABLES = SETUP_STEP_INDEX['tables']
@@ -741,6 +776,7 @@ SYSTEM_SETTINGS_CONFIG_FIELDS = (
     'titlebar_config',
     'search_config',
     'sidebar_config',
+    'bottom_bar_config',
     'ribbon_config',
     'tables_config',
     'navbar_config',
@@ -786,6 +822,7 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'ribbon_title',
     'ribbon_advanced_trigger',
     'ribbon_nesting',
+    'ribbon_sticky',
     'footer_enabled',
     'footer_text',
     'footer_link_text',
@@ -832,6 +869,7 @@ SYSTEM_SETTINGS_EXPORT_FIELDS = (
     'languages',
     'translations_override',
     'sidebar_config',
+    'bottom_bar_config',
     'ribbon_config',
     'tables_config',
     'navbar_config',
@@ -888,6 +926,22 @@ def deletion_column_names():
 def record_visibility_column_names():
     """Both sets — every column hidden by default and revealed by a setting."""
     return audit_column_names() + deletion_column_names()
+
+
+#: A field with one of these in its name holds a secret: no report writes it, no saved sorting goes by it.
+SENSITIVE_FIELD_PARTS = (
+    'password',
+    'passphrase',
+    'secret',
+    'token',
+    'api_key',
+    'apikey',
+    'private_key',
+    'session_key',
+    'recovery_code',
+    'backup_code',
+    'salt',
+)
 
 
 __all__ = [name for name in globals() if name.isupper()]

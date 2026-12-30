@@ -44,7 +44,7 @@ class {{ record_model }}ListView({{ record_model }}PermissionMixin, SingleTableM
     # DluxTable / django-tables2 patch; no ListView paginate_by needed.
 
     def get_queryset(self):
-        return _scope_filtered_queryset({{ record_model }}.objects.order_by("-created_at"), self.request.user)
+        return _scope_filtered_queryset({{ record_model }}.objects.all(), self.request.user)
 
     def get_filterset(self, filterset_class):
         filterset = super().get_filterset(filterset_class)

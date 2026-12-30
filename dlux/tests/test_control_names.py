@@ -14,6 +14,7 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
+from dlux.links import profile_address
 from dlux.models import SystemSettings
 from dlux.translations import get_strings
 from dlux.utils import setup_filter_helper
@@ -93,7 +94,8 @@ class NamedControlsTests(TestCase):
 
     def test_every_control_of_the_staff_pages_has_a_name(self):
         for name, query in (
-            ('options_view', {}), ('user_profile', {}), ('manage_users', {}), ('manage_users', {'keyword': 'x'}),
+            ('options_view', {}), ('user_profile', {}), ('user_profile', {'section': 'security'}),
+            ('user_profile', {'section': 'devices'}), ('manage_users', {}), ('manage_users', {'keyword': 'x'}),
             ('user_activity_log', {}), ('user_activity_log', {'keyword': 'x', 'year': '2026'}),
             ('reports_overview', {}),
         ):
@@ -139,9 +141,12 @@ class NamedControlsTests(TestCase):
         self.assertEqual(form.fields['state'].widget.attrs['aria-label'], 'Its own')
 
     def test_every_page_has_one_main_heading(self):
-        for name in ('options_view', 'user_profile', 'manage_users', 'user_activity_log', 'reports_overview'):
-            with self.subTest(page=name):
-                self.assertEqual(len(_controls(self.page(name)).headings), 1)
+        for name, query in (
+            ('options_view', {}), ('user_profile', {}), ('user_profile', {'section': 'security'}),
+            ('user_profile', {'section': 'devices'}), ('manage_users', {}), ('user_activity_log', {}), ('reports_overview', {}),
+        ):
+            with self.subTest(page=name, query=query):
+                self.assertEqual(len(_controls(self.page(name, **query)).headings), 1)
 
     def test_the_delete_question_ends_with_the_mark_of_its_language(self):
         for lang, mark in (('en', '?'), ('ar', '؟')):
@@ -199,7 +204,7 @@ class ProfileSessionQueriesTests(TestCase):
         from django.test.utils import CaptureQueriesContext
 
         with CaptureQueriesContext(connection) as captured:
-            response = client.get(reverse('user_profile'))
+            response = client.get(profile_address('devices'))
         self.assertEqual(response.status_code, 200)
         return response, [query['sql'] for query in captured if 'django_session' in query['sql'] and query['sql'].startswith('SELECT')]
 
@@ -234,7 +239,7 @@ class ProfileSessionQueriesTests(TestCase):
                 def sign_in(agent):
                     client = self.client_class(HTTP_USER_AGENT=agent)
                     client.force_login(user)
-                    client.get(reverse('user_profile'))
+                    client.get(profile_address('devices'))
                     clients.append(client)
 
                 sign_in('Mozilla/5.0 Chrome/122.0 Linux')

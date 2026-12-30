@@ -518,6 +518,54 @@ class AppPreferencesTests(TestCase):
                          json.dumps({'app': {'a': None}}), content_type='application/json')
         self.assertNotIn('app', self._prefs())
 
+    # --- the personal order of the sidebar ----------------------------------
+    def _save_order(self, tree):
+        return self.client.post(reverse('update_preferences'), json.dumps({'sidebar_tree': tree}),
+                                content_type='application/json')
+
+    def test_sidebar_order_keeps_kind_id_and_folders_only(self):
+        order = {'entries': [
+            {'kind': 'group', 'id': 'work', 'items': [{'kind': 'item', 'id': 'manage_users'}]},
+            {'kind': 'item', 'id': 'reports_overview'},
+            {'kind': 'group', 'id': 'empty', 'items': []},
+        ]}
+        self.assertEqual(self._save_order(order).status_code, 200)
+        self.assertEqual(self._prefs()['sidebar_tree'], order)
+
+        # What a page of an older version sends: a copy of every entry.
+        full = {'density': 'dense', 'entries': [
+            {'kind': 'group', 'id': 'work', 'label': 'Work', 'icon': 'bi-folder', 'url': '', 'items': [
+                {'kind': 'item', 'id': 'manage_users', 'url_name': 'manage_users', 'label': 'Users', 'permissions': ['x']}]},
+            {'id': 'reports_overview', 'label': 'Reports'},
+        ]}
+        self.assertEqual(self._save_order(full).status_code, 200)
+        self.assertEqual(self._prefs()['sidebar_tree'], {'entries': order['entries'][:2]})
+
+        self.assertEqual(self._save_order(None).status_code, 200)
+        self.assertNotIn('sidebar_tree', self._prefs())
+
+    def test_what_is_no_sidebar_order_is_refused_and_the_old_one_stays(self):
+        kept = {'entries': [{'kind': 'item', 'id': 'reports_overview'}]}
+        self._save_order(kept)
+        item = {'kind': 'item', 'id': 'x'}
+        for name, tree in {
+            'a text': 'x',
+            'a list': [item],
+            'no entries': {'other': 1},
+            'entries that are no list': {'entries': {'0': item}},
+            'an entry that is a text': {'entries': ['x']},
+            'an entry without an id': {'entries': [{'kind': 'item'}]},
+            'an id that is no text': {'entries': [{'kind': 'item', 'id': {'a': 1}}]},
+            'an id without an end': {'entries': [{'kind': 'item', 'id': 'x' * 501}]},
+            'an unknown kind': {'entries': [{'kind': 'script', 'id': 'x'}]},
+            'a folder in a folder': {'entries': [{'kind': 'group', 'id': 'a', 'items': [{'kind': 'group', 'id': 'b', 'items': []}]}]},
+            'items that are no list': {'entries': [{'kind': 'group', 'id': 'a', 'items': 'x'}]},
+            'too many': {'entries': [{'kind': 'group', 'id': 'a', 'items': [item] * 1000}]},
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self._save_order(tree).status_code, 400)
+                self.assertEqual(self._prefs()['sidebar_tree'], kept)
+
     # --- size cap ----------------------------------------------------------
     def test_oversized_payload_is_rejected_with_413(self):
         with self.settings(DLUX_MAX_PREFERENCES_BYTES=2048):

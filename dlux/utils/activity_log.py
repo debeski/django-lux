@@ -221,6 +221,28 @@ def scrub_logged_settings_secrets(using='default'):
 def activity_log_value_text(value):
     return mask_sensitive_activity_value(str(mask_sensitive_activity_value(value)))
 
+
+def without_second_texts(details):
+    """``details`` for a notice, which tells of the fields themselves and not of their texts in other languages."""
+    kept = {}
+    for name, change in details.items():
+        if isinstance(change, dict) and 'second' in change:
+            if change.get('only_second'):
+                continue
+            change = {side: change[side] for side in ('old', 'new')}
+        kept[name] = change
+    return kept
+
+
+def masked_change(change):
+    """A change in the log of a model whose values stay out of it."""
+    hidden = {'old': SENSITIVE_ACTIVITY_MASK, 'new': SENSITIVE_ACTIVITY_MASK}
+    if not isinstance(change, dict) or 'second' not in change:
+        return hidden
+    kept = {'only_second': True} if change.get('only_second') else {}
+    return {**hidden, **kept, 'second': dict.fromkeys(change['second'], hidden)}
+
+
 LOG_CATEGORY_USER = 'user'
 LOG_CATEGORY_SYSTEM = 'system'
 LOG_CATEGORY_AUDIT = 'audit'
@@ -299,6 +321,8 @@ LOG_NEVER_LOGGED_MODEL_KEYS = LOG_FORCED_EXCLUDED_MODEL_KEYS | {
     'dlux.dluxupdatestate',
     'dlux.dluxupdaterun',
     'dlux.filetext',
+    # A second text belongs to the entry of its record.
+    'dlux.secondlabel',
 }
 
 

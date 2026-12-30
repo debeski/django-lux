@@ -61,7 +61,7 @@ class FieldPermissionTests(TestCase):
         self.buyer = User.objects.create_user('buyer', password='x')
         self.buyer.user_permissions.add(*permissions.values())
         self.ware = Ware.objects.create(
-            name='Lamp', price=90, cost=4177, margin='12.50', supplier_note='Zanzibar traders', grade='a', contract='wares/none.txt')
+            name='Lamp', price=90, cost=41774177, margin='12.50', supplier_note='Zanzibar traders', grade='a', contract='wares/none.txt')
 
     @staticmethod
     def _sign_out():
@@ -95,12 +95,30 @@ class FieldPermissionTests(TestCase):
                 self.assertIn('price', data)
                 self.assertEqual(HIDDEN & set(data), seen)
 
+    def test_the_arabic_search_goes_by_what_the_reader_sees(self):
+        from dlux.utils import arabic_search_q
+
+        line = WareLine.objects.create(label='Shelf one', ware=self.ware)
+
+        def found(rows, term, *fields, **options):
+            return list(rows.objects.filter(arabic_search_q(term, fields, **options)))
+
+        for user, wares, lines in ((self.seller, [], []), (self.buyer, [self.ware], [line])):
+            self.request(user)
+            self.assertEqual(found(Ware, 'zanzibar', 'name', 'supplier_note', model=Ware), wares)
+            self.assertEqual(found(Ware, 'zanzibar', 'supplier_note', model=Ware), wares)
+            self.assertEqual(found(WareLine, 'zanzibar', 'label', 'ware__supplier_note', model=WareLine), lines)
+            self.assertEqual(found(Ware, 'lamp', 'name', 'supplier_note', model=Ware), [self.ware])
+            self.assertEqual(found(Ware, 'zanzibar', 'supplier_note'), [self.ware])
+            self.assertEqual(found(Ware, '', 'supplier_note', model=Ware), [self.ware])
+            self.assertEqual(found(Ware, 'zanzibar', model=Ware), [self.ware])
+
     def test_record_window_leaves_them_out(self):
         def shown(user):
             return str(_build_generic_detail_context(self.ware, self.request(user)))
 
-        self.assertIn('4177', shown(self.buyer))
-        self.assertNotIn('4177', shown(self.seller))
+        self.assertIn('41774177', shown(self.buyer))
+        self.assertNotIn('41774177', shown(self.seller))
         self.assertNotIn('Zanzibar', shown(self.seller))
         self.assertIn('Lamp', shown(self.seller))
 
@@ -114,7 +132,7 @@ class FieldPermissionTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
         self.ware.refresh_from_db()
-        self.assertEqual((self.ware.name, self.ware.cost), ('Desk lamp', 4177))
+        self.assertEqual((self.ware.name, self.ware.cost), ('Desk lamp', 41774177))
 
     def test_a_project_form_drawn_by_the_window_leaves_them_out_of_its_layout(self):
         from crispy_forms.helper import FormHelper
@@ -155,7 +173,7 @@ class FieldPermissionTests(TestCase):
 
     def test_generated_search_does_not_match_them(self):
         filter_class = _build_generic_filter_class(Ware, keyword_only=True)
-        for word in ('Zanzibar', '4177', '12.50'):
+        for word in ('Zanzibar', '41774177', '12.50'):
             for user, found in ((self.seller, 0), (self.buyer, 1)):
                 request = self.request(user, keyword=word)
                 for given in (request, None):
@@ -184,7 +202,7 @@ class FieldPermissionTests(TestCase):
             answer = fetch_excel(self.request(user), Ware.objects.all())
             cells = [str(value) for row in load_workbook(BytesIO(answer.content)).active.values for value in row]
             self.assertIn('Lamp', cells)
-            self.assertEqual('4177' in cells, seen)
+            self.assertEqual('41774177' in cells, seen)
 
     def test_files_of_a_hidden_field_are_refused(self):
         self.ware.contract.save('deal.txt', ContentFile(b'deal'))
@@ -198,7 +216,7 @@ class FieldPermissionTests(TestCase):
             self.assertEqual(fetch_file(request, self.ware).status_code, 200 if allowed else 302)
 
     def test_logged_values_follow_the_reader(self):
-        details = {'price': {'old': '90', 'new': '95'}, 'cost': {'old': '4177', 'new': '4200'}}
+        details = {'price': {'old': '90', 'new': '95'}, 'cost': {'old': '41774177', 'new': '4200'}}
         key = 'document_files_app.ware'
         entry = ActivityLog.objects.create(
             created_by=self.buyer, action='UPDATE', model_name='ware', model_key=key, object_id=self.ware.pk, details=details)
@@ -217,7 +235,7 @@ class FieldPermissionTests(TestCase):
             }
             for where, text in readings.items():
                 self.assertIn('95', text, where)
-                self.assertEqual('4177' in text, seen, where)
+                self.assertEqual('41774177' in text, seen, where)
             self.assertEqual('permission' in readings['panel'], not seen)
         self.assertEqual(entry.details, details)
 
@@ -227,14 +245,14 @@ class FieldPermissionTests(TestCase):
         settings_row.save(update_fields=['is_configured'])
         entry = ActivityLog.objects.create(
             created_by=self.buyer, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
-            details={'cost': {'old': '4177', 'new': '4200'}})
+            details={'cost': {'old': '41774177', 'new': '4200'}})
         self.seller.is_staff = True
         self.seller.save()
         self.seller.user_permissions.add(Permission.objects.get(codename='view_activitylog'))
         self.client.force_login(self.seller)
         answer = self.client.get(reverse('user_activity_log_detail', args=[entry.pk]))
         self.assertEqual(answer.status_code, 200)
-        self.assertNotIn('4177', answer.content.decode())
+        self.assertNotIn('41774177', answer.content.decode())
 
     def test_an_exported_log_follows_the_reader(self):
         from dlux.reports.export import build_model_entries_xlsx
@@ -243,7 +261,7 @@ class FieldPermissionTests(TestCase):
 
         ActivityLog.objects.create(
             created_by=self.buyer, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
-            details={'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}})
+            details={'cost': {'old': '41774177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}})
         with self.settings(DLUX_CONFIG={'reports': {'include_models': ['dlux.activitylog', 'document_files_app.ware']}}):
             for user, seen in ((self.seller, False), (self.buyer, True)):
                 self.request(user)
@@ -251,7 +269,7 @@ class FieldPermissionTests(TestCase):
                 book = load_workbook(BytesIO(build_model_entries_xlsx(user, overview)))
                 text = str([row for sheet in book for row in sheet.values])
                 self.assertIn('95', text)
-                self.assertEqual('4177' in text, seen)
+                self.assertEqual('41774177' in text, seen)
 
             def none_of_them(queryset, user):
                 return queryset.none() if queryset.model is Ware and user == self.seller else queryset
@@ -266,7 +284,7 @@ class FieldPermissionTests(TestCase):
     def test_a_notice_follows_its_reader(self):
         notice = DluxNotification.objects.create(
             title='Updated', message='Updated', source_model_key='document_files_app.ware',
-            metadata={'details': {'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '90', 'new': '95'}}})
+            metadata={'details': {'cost': {'old': '41774177', 'new': '4200'}, 'price': {'old': '90', 'new': '95'}}})
         for user, seen in ((self.seller, {'price'}), (self.buyer, {'price', 'cost'})):
             state = DluxNotificationState.objects.create(notification=notice, user=user)
             self.assertEqual(set(serialize_notification_state(state, self.request(user))['metadata']['details']), seen)
@@ -286,7 +304,7 @@ class HiddenRelationAndWindowTests(TestCase):
             if found:
                 self.user.user_permissions.add(found)
         self.label, self.other = ShelfLabel.objects.create(name='SECRETLABEL'), ShelfLabel.objects.create(name='other')
-        self.ware = Ware.objects.create(name='Lamp', cost=4177, contract='wares/none.txt')
+        self.ware = Ware.objects.create(name='Lamp', cost=41774177, contract='wares/none.txt')
         self.shelf = Shelf.objects.create(name='Top', best_ware=self.ware)
         self.shelf.labels.add(self.label)
         self.client.force_login(self.user)
@@ -424,11 +442,11 @@ class HiddenRelationAndWindowTests(TestCase):
         from openpyxl import load_workbook
 
         ActivityLog.objects.create(created_by=self.user, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
-                                   details={'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}})
+                                   details={'cost': {'old': '41774177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}})
         answer = fetch_excel(self.request(), ActivityLog.objects.filter(action='UPDATE'))
         text = str(list(load_workbook(BytesIO(answer.content)).active.values))
         self.assertIn('95', text)
-        self.assertNotIn('4177', text)
+        self.assertNotIn('41774177', text)
 
     def test_a_default_tab_from_a_hidden_field_falls_back(self):
         config = {'param': 'grade', 'default': 'a', 'sources': [{'type': 'field', 'field': 'grade'}]}
@@ -489,7 +507,7 @@ class FieldPermissionReachTests(TestCase):
         for codename in ('view_ware', 'add_ware', 'view_wareline', 'view_fileversion'):
             self.seller.user_permissions.add(Permission.objects.get(codename=codename))
         self.buyer = User.objects.create_superuser('buyer', password='x')
-        self.lamp = Ware.objects.create(name='Lamp', price=90, cost=4177, margin='12.50', grade='a')
+        self.lamp = Ware.objects.create(name='Lamp', price=90, cost=41774177, margin='12.50', grade='a')
         self.chair = Ware.objects.create(name='Chair', price=20, cost=9, margin='88.25', grade='b')
         self.lines = [WareLine.objects.create(label=f'line {ware.name}', ware=ware) for ware in (self.lamp, self.chair)]
 
@@ -530,7 +548,7 @@ class FieldPermissionReachTests(TestCase):
 
     def test_a_table_draws_the_changes_of_a_log_without_them(self):
         ActivityLog.objects.create(created_by=self.buyer, action='UPDATE', model_name='ware', model_key='document_files_app.ware',
-                                   details={'cost': {'old': '4177'}, 'price': {'old': '95'}})
+                                   details={'cost': {'old': '41774177'}, 'price': {'old': '95'}})
         entries = ActivityLog.objects.filter(action='UPDATE')
 
         class Counting(tables.Column):
@@ -557,8 +575,8 @@ class FieldPermissionReachTests(TestCase):
                           Other(entries.values('action', 'details', 'model_key'), request=request)):
                 text = str([[str(cell) for cell in row] for row in table.rows])
                 self.assertIn('95', text)
-                self.assertEqual('4177' in text, seen, (user.username, text))
-                self.assertNotIn('4177' if not seen else 'nothing', text)
+                self.assertEqual('41774177' in text, seen, (user.username, text))
+                self.assertNotIn('41774177' if not seen else 'nothing', text)
                 if 'many' in table.columns.names():
                     self.assertIn('2 changes' if seen else '1 changes', text)
                     self.assertIn('95 by UPDATE', text)
@@ -843,7 +861,7 @@ class FieldPermissionReachTests(TestCase):
             tabs = build_ribbon_tabs(
                 {'sources': [{'type': 'field', 'field': 'ware__grade'}]}, model=WareLine, request=self.request(user))
             self.assertEqual([tab.key for tab in tabs.items], keys)
-        for user, labels in ((self.seller, ['Lamp', 'Chair']), (self.buyer, ['4177', '9'])):
+        for user, labels in ((self.seller, ['Lamp', 'Chair']), (self.buyer, ['41774177', '9'])):
             tabs = build_ribbon_tabs(
                 {'sources': [{'type': 'field', 'field': 'ware', 'label_attr': 'cost'}]}, model=WareLine, request=self.request(user))
             self.assertEqual([tab.label for tab in tabs.items], labels)
@@ -916,19 +934,19 @@ class FieldPermissionReachTests(TestCase):
         self.assertIn('SECRETNO', answer['Content-Disposition'])
         entry = ActivityLog.objects.filter(action='DOWNLOAD').latest('pk')
         self.assertNotIn('SECRETNO', str(entry.details))
-        self.assertIn(f'_{self.lamp.pk}_', entry.details['filename'])
+        self.assertEqual(entry.details['filename'], f'Ware_Contract_{self.lamp.pk}.txt')
 
     def test_an_excel_file_of_notices_follows_the_reader(self):
         from openpyxl import load_workbook
 
         DluxNotification.objects.create(
             title='Lamp', source_model_key='document_files_app.ware',
-            metadata={'details': {'cost': {'old': '4177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}}})
+            metadata={'details': {'cost': {'old': '41774177', 'new': '4200'}, 'price': {'old': '1', 'new': '95'}}})
         for user, seen in ((self.seller, False), (self.buyer, True)):
             answer = fetch_excel(self.request(user), DluxNotification.objects.all())
             text = str(list(load_workbook(BytesIO(answer.content)).active.values))
             self.assertIn('95', text)
-            self.assertEqual('4177' in text, seen)
+            self.assertEqual('41774177' in text, seen)
 
     def test_notices_ask_for_their_reader_once(self):
         request = self.request(self.seller)
@@ -989,7 +1007,7 @@ class FieldPermissionReachTests(TestCase):
             self.assertEqual(form.fields['name'].label, 'What it is')
             form.save()
             self.lamp.refresh_from_db()
-            self.assertEqual(self.lamp.cost, 4177)
+            self.assertEqual(self.lamp.cost, 41774177)
 
     def test_a_rule_on_a_field_that_is_in_no_form_stays_skipped(self):
         class WareForm(forms.ModelForm):

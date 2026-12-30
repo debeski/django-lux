@@ -149,7 +149,7 @@ test('devices are listed, renamed and signed out, by an administrator and by the
     assert.equal(await page.innerText(TITLE), 'Links');
     assert.deepEqual(await states(), [200, 401, 200]);
 
-    await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/accounts/profile/?section=devices`, { waitUntil: 'networkidle' });
     const mine = page.locator('[data-dlux-linked-devices] [data-dlux-linked-device]');
     assert.equal(await mine.count(), 2);
     const pixel = mine.filter({ hasText: 'Pixel 12' }).filter({ hasNotText: 'Old phone' });
@@ -272,7 +272,7 @@ for (const [lang, width] of [['en', 1280], ['ar', 1280], ['ar', 390], ['en', 390
       await page.click('[data-dlux-link-app] [data-dynamic-modal]');
       await page.waitForSelector('[data-dlux-client-app-form]');
       await fits('form');
-      await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+      await page.goto(`${BASE}/accounts/profile/?section=devices`, { waitUntil: 'networkidle' });
       await page.locator('[data-dlux-linked-devices]').scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SHOTS}links-profile-${lang}-${width}.png` });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the profile fits');

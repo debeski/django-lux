@@ -1,0 +1,223 @@
+/* The Overview (users/_overview.html). Its panels are the `.dlux-settings-section` of the settings
+   forms, a pin is a row of the Compact style (system/css/options_compact.css), and the totals and
+   the activity come from profile.css. */
+.dlux-overview h6 {
+    margin-top: 0.8rem;
+}
+
+.dlux-overview__line,
+.dlux-overview__note {
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+.dlux-overview__line {
+    margin: 0.2rem 0 0.6rem;
+}
+
+.dlux-overview__line > a {
+    color: var(--dlux-accent-text, var(--primal));
+}
+
+.dlux-overview__line > .bi {
+    margin-inline-end: 0.35rem;
+}
+
+.dlux-overview__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: start;
+}
+
+@media (min-width: 992px) {
+    .dlux-overview__columns:has(> .dlux-overview__pins) {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    }
+}
+
+/* ---- What needs attention ----------------------------------------------- */
+.dlux-overview-matters,
+.dlux-pins {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dlux-overview-matters > li:not(:first-child) {
+    background: var(--dlux-settings-stitch);
+}
+
+.dlux-overview-matters a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.dlux-overview-matters a:hover > span {
+    text-decoration: underline;
+}
+
+.dlux-overview-matters__go {
+    margin-inline-start: auto;
+    opacity: 0.6;
+}
+
+html[dir="rtl"] .dlux-overview-matters__go {
+    transform: scaleX(-1);
+}
+
+/* ---- Sign-ins and the site ---------------------------------------------- */
+.dlux-overview-facts {
+    margin: 0;
+}
+
+.dlux-overview-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 1rem;
+    padding: 0.5rem 0;
+}
+
+.dlux-overview-facts > div:not(:first-child) {
+    background: var(--dlux-settings-stitch);
+}
+
+.dlux-overview-facts dt {
+    font-weight: 600;
+}
+
+.dlux-overview-facts dd {
+    flex: 1 1 9rem;
+    min-width: 0;
+    margin: 0;
+    text-align: end;
+}
+
+.dlux-overview-facts dd > .dlux-overview__note {
+    display: block;
+    margin-top: 0.1rem;
+    overflow-wrap: anywhere;
+}
+
+/* ---- Totals -------------------------------------------------------------- */
+.dlux-overview__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 992px) {
+    .dlux-overview__stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+/* ---- Pins ---------------------------------------------------------------- */
+.dlux-overview__pins-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 1rem;
+}
+
+.dlux-settings-section.dlux-overview__pins > .dlux-overview__pins-head > h6.fw-bold {
+    margin: 0.8rem 0 0.3rem !important;
+    padding-top: 0;
+    background: none;
+    color: inherit;
+    font-size: 1rem;
+}
+
+/* The stitches above the first line are cut off: which pins share it depends on the width. */
+.dlux-pins {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    clip-path: inset(2px -1rem -1rem);
+}
+
+.dlux-pin {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.35rem 0;
+    background: var(--dlux-settings-stitch);
+}
+
+.dlux-pin__grip {
+    flex: none;
+    width: 1.75rem;
+    height: 2.5rem;
+    margin-inline-start: -0.45rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: inherit;
+    opacity: 0.5;
+}
+
+.dlux-pin__grip:hover {
+    opacity: 1;
+}
+
+.dlux-pin__grip:focus-visible {
+    outline: 2px solid var(--dlux-accent-text, var(--primal));
+    opacity: 1;
+}
+
+.dlux-pin > .dlux-pin-toggle {
+    margin-top: 0.4rem;
+}
+
+.dlux-pin__body {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* The line stands above the whole pin. */
+.dlux-pin .dlux-option-rows.dlux-option-rows > :is(.dlux-option-row, .dlux-options-switch-row, .dlux-options-toggle-shell) {
+    min-width: 0;
+    flex: 1 0 100%;
+    padding-block: 0.4rem;
+    background: none !important;
+}
+
+.dlux-pin .dlux-option-action {
+    flex: 1 1 100%;
+}
+
+.dlux-pin .dlux-system-settings-tile.dlux-system-settings-tile {
+    min-height: 2.75rem;
+    padding-block: 0.35rem;
+}
+
+/* Two actions share a line. */
+@media (min-width: 768px) {
+    .dlux-pin--action {
+        flex: 1 0 calc(50% - 0.375rem);
+    }
+}
+
+@media (pointer: coarse) {
+    .dlux-pin__grip {
+        width: 36px;
+    }
+
+    .dlux-pin > .dlux-pin-toggle {
+        width: 36px;
+        height: 36px;
+        margin-top: 0.15rem;
+    }
+}

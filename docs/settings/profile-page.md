@@ -1,7 +1,8 @@
 # Profile Page
 
-What people see about themselves, and their first minute on the site.
-Step 14 of [System Settings](../system-configuration.md).
+What people see about themselves on their [Account page](../account-page.md) and
+[Overview](../overview-page.md), and their first minute on the site.
+Step 15 of [System Settings](../system-configuration.md).
 
 ![The Profile Page step of System Settings](../images/settings-profile-page.webp)
 
@@ -11,10 +12,10 @@ Every value is stored in `profile_config`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Show profile completion widget** `show_completion_widget` | on | A bar that shows how much of the account is set up. |
+| **Show profile completion widget** `show_completion_widget` | on | A bar that shows how much of the account is set up: name, email, phone, picture, and two-factor sign-in where the site offers it. |
 | **Show the list of browsers** `show_session_device_cards` | on | People see where they are signed in and can sign other browsers out. Linked devices of an app are shown either way. |
-| **Show activity feed** `show_activity_feed` | on | The person's own recent actions. |
-| **Security nudges** `security_nudges` | Subtle | The account health note: *Good* with two-factor sign-in, *Needs Attention* without it. *Off* hides it; *Subtle* and *Persistent* show the same note. |
+| **Show activity feed** `show_activity_feed` | on | The person's own recent actions on the Overview. The totals above them stay. |
+| **Security nudges** `security_nudges` | Subtle | What the Overview says about the safety of the person's own account: two-factor sign-in that is off, missing backup codes, no email address, each only where the site offers it. *Off* hides these; *Subtle* and *Persistent* show the same. |
 
 ## Initial User Setup (first login)
 

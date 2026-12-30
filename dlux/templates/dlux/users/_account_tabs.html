@@ -1,0 +1,8 @@
+{# The strip above the pages of a person's Options (dlux/account_tabs.py). #}
+<nav class="dlux-account-tabs no-print" aria-label="{{ DLUX_STRINGS.options_title }}" data-dlux-account-tabs>
+    <ul class="dlux-account-tabs__list">
+        {% for tab in DLUX_ACCOUNT_TABS %}
+        <li><a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %} class="dlux-account-tabs__tab" data-dlux-account-tab="{{ tab.name }}"><i class="bi {{ tab.icon }}" aria-hidden="true"></i><span>{{ tab.label }}</span></a></li>
+        {% endfor %}
+    </ul>
+</nav>

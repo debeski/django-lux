@@ -3,7 +3,8 @@
 // Built from the same parts as the Sidebar builder: two panes of
 // `dlux-builder-item` rows (chosen locations, search results) and a
 // DluxInspectorShell whose action row adds, orders, defaults and removes the
-// selected row, and whose field panel renames it. The locations and the default
+// selected row, and whose field panel renames it. A chosen row is also put in order
+// by dragging it or with the arrow keys (DluxSortable). The locations and the default
 // still live in the form's hidden `weather_locations` / `weather_default_location`
 // fields, so the settings form saves them like any other field.
 (function () {
@@ -11,16 +12,10 @@
 
     const MAX_LOCATIONS = 10;
 
-    function init() {
-        document.querySelectorAll('[data-weather-settings]').forEach(setup);
-    }
-
-    function setup(root) {
-        if (root.dataset.weatherReady) return;
+    function setup(root, { signal }) {
         const form = root.closest('form');
         const builder = root.querySelector('[data-weather-location-builder]');
         if (!form || !builder) return;
-        root.dataset.weatherReady = 'true';
 
         const labels = builder.dataset;
         const helpers = window.DluxSetupDom;
@@ -36,6 +31,7 @@
             shellHost: builder.querySelector('[data-weather-inspector-shell]'),
         };
         const state = { results: [], selected: null };
+        let sortable = null;
 
         const enabled = () => Boolean(field('enabled') && field('enabled').checked);
 
@@ -142,6 +138,12 @@
             meta.className = 'dlux-builder-item-meta';
             meta.textContent = `${location.lat}, ${location.lon}`;
             copy.append(label, meta);
+            if (pane === 'chosen') {
+                const grip = document.createElement('i');
+                grip.className = 'bi bi-grip-vertical text-muted';
+                grip.setAttribute('aria-hidden', 'true');
+                main.append(grip);
+            }
             main.append(icon, copy);
             button.append(main);
             if (badgeText) {
@@ -270,6 +272,7 @@
                 on ? labels.labelCorner : labels.labelDisabled,
             );
             if (shell) shell.render();
+            if (sortable) sortable.refresh();
         }
 
         function render() {
@@ -351,12 +354,22 @@
         form.querySelectorAll('[name="weather_placement"]').forEach((input) => input.addEventListener('change', sync));
         hidden.addEventListener('change', render);
         render();
+
+        window.DluxAssets.load('sortable').then(() => {
+            if (signal.aborted) return;
+            sortable = window.DluxSortable.create(refs.chosen, {
+                items: '[data-weather-location-id]',
+                key: 'data-weather-location-id',
+                labels: { item: (item) => item.querySelector('.dlux-builder-item-label').textContent },
+                disabled: () => !enabled(),
+                onChange: ({ order }) => {
+                    const locations = new Map(read().map((item) => [item.id, item]));
+                    write(order.map((id) => locations.get(id)));
+                },
+            });
+            signal.addEventListener('abort', sortable.destroy, { once: true });
+        }).catch(() => {});
     }
 
-    if (window.DluxDom) {
-        window.DluxDom.onAdded('[data-weather-settings]', setup);
-    } else {
-        new MutationObserver(init).observe(document.documentElement, { childList: true, subtree: true });
-    }
-    init();
+    window.DluxDom.component('[data-weather-settings]', setup);
 }());

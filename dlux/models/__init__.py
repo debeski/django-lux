@@ -74,6 +74,9 @@ from .files import (  # noqa: F401
     file_version_upload_to,
     original_picture_upload_to,
 )
+from .second_labels import (  # noqa: F401
+    SecondLabel,
+)
 from .notifications import (  # noqa: F401
     DluxNotification,
     DluxNotificationRule,
@@ -163,6 +166,7 @@ __all__ = [
     'ScopeForeignKey',
     'ScopeSettings',
     'ScopedModel',
+    'SecondLabel',
     'Section',
     'SingletonModel',
     'SystemBackup',

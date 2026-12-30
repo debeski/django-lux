@@ -8,7 +8,7 @@ summary, and the read-only [DLB viewer](../tools/dlb-viewer/README.md) opens a
 
 Backups live on the superuser-only **Backup & Restore** page (`/sys/backup/`, opened
 from **Options → Admin panel**). The policy is the **System Backup** step of the
-setup wizard (step 18 of 19) and the same group in System Settings. It is stored in
+setup wizard (step 19 of 20) and the same group in System Settings. It is stored in
 `SystemSettings.backup_config`.
 
 ## What a backup contains
@@ -119,8 +119,8 @@ the settings-row lock that the scheduler also takes, so two simultaneous submits
 create one backup.
 
 A manual backup is queued on the [Task Runner](task-runner.md) when a
-`dlux_worker` is running (a fresh heartbeat). Otherwise, or with `use_celery` off,
-it runs inline in the web request, which suits small installs only.
+`dlux_worker` is running (a fresh heartbeat). Otherwise, or with `run_in_background`
+off, it runs inline in the web request, which suits small installs only.
 
 ## Policy (`backup_config`)
 
@@ -138,7 +138,7 @@ it runs inline in the web request, which suits small installs only.
 | `incremental_enabled` | `false` | Scheduled runs continue their open [chain](#incremental-chains) as increments. Used only with `scheduled_enabled`. |
 | `full_every_days` | `7` | 1–365. A chain whose full backup is older than this is closed, for manual increments too. |
 | `max_chain_length` | `24` | Increments per chain, 1–500, before the next backup is full, for manual increments too. |
-| `use_celery` | `true` | Build backups and restores in the background on the task worker when one is running. Off runs them inline and disables automatic retries. The key keeps its stored name and needs no Celery. |
+| `run_in_background` | `true` | Build backups and restores in the background on the task worker when one is running. Off runs them inline and disables automatic retries. The older name `use_celery` is read too ([Deprecation Countdown](deprecation-countdown.md#use_celery-in-the-backup-settings)). |
 | `exclude_models` | `[]` | Extra `app_label.model_name` keys, lower-cased, to leave out of every backup. |
 
 Numbers outside their range are clamped to it; the settings form refuses them, and an
@@ -148,7 +148,7 @@ interval and the incremental switch and keeps their values. The form rejects an 
 contains `.` or `..` segments, uses characters other than letters, digits, `.`, `_`,
 `-` and `/`, is longer than 180 characters, or names a public folder.
 
-`use_celery` and `exclude_models` have no field on the settings page. Saving the page
+`run_in_background` and `exclude_models` have no field on the settings page. Saving the page
 keeps their stored values, and a settings import carries them. Until System Settings
 stores a backup policy, the whole group comes from the `DLUX_CONFIG['backup']`
 fallback.
@@ -249,6 +249,32 @@ so. An increment's **Download** returns the chain up to it as one ZIP
 restored. The ZIP is stored (members are not recompressed) and streamed while it
 is written, so the download starts at once and has no length up front. The DLB viewer opens a chain ZIP, or an increment beside its earlier
 members, as the merged state.
+
+## Names of downloaded files
+
+Every download of the whole site is named after the project, what it is and the minute
+it was made, in the site's time zone (`TIME_ZONE`), by `dlux.utils.download_names.download_name()`:
+
+| Download | Name |
+| --- | --- |
+| Full backup | `dlux-harbour-office-backup-2026-12-29-1430.dlb` |
+| One increment | `dlux-harbour-office-backup-increment-2-2026-12-29-1430.dlb` |
+| Chain up to an increment | `dlux-harbour-office-backup-chain-2-2026-12-29-1430.zip` |
+| Archive ZIP of the reports | `dlux-harbour-office-report-backup-week-2026-12-29-1430.zip` |
+| Exported entries | `dlux-harbour-office-entries-week-2026-12-29-1430.xlsx` |
+| Report of a user | `dlux-harbour-office-user-report-7-week-2026-12-29-1430.xlsx` |
+| Exported settings | `dlux-harbour-office-settings-2026-12-29-1430.json` |
+
+A backup has the time it was completed. The number is the place of the increment in its
+chain, or the user's id, and `week` is the period of the report. The project is the name of its
+folder (`BASE_DIR`). Where the folder has a general name such as `app`, it is the English
+system name, then the host name in `BASE_URL` (`harbour-example-org`), and `project` when
+that is an IP address or `localhost`. Only letters without accents, digits, `-` and `_`
+stay in it. Nothing reads these names back: a renamed file is uploaded, restored and
+opened by the DLB viewer like any other, because its content says what it is. Only a file
+copied into the backup folder by hand, or opened together with other members of its chain,
+has to keep the ending `.dlb`. The files of records follow
+[their own rule](list-downloads.md#file-names).
 
 ## Interrupted backups
 

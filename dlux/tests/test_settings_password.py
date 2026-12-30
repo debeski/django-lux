@@ -171,9 +171,9 @@ class GuardedSettingsTests(SettingsBase):
 
     def test_a_save_that_meets_another_one_asks_when_it_would_undo_it(self):
         """The timeout alone asks nothing, but the row it is written on has another host by then."""
-        from dlux.forms import SystemSettingsForm
+        from dlux.forms.settings_steps import SettingsFormBase
 
-        save = SystemSettingsForm.save
+        save = SettingsFormBase.save
 
         def late(form, commit=True):
             row = SystemSettings.objects.get()
@@ -182,7 +182,7 @@ class GuardedSettingsTests(SettingsBase):
             return save(form, commit)
 
         data = {**MAIL, 'email_config_timeout': '45'}
-        with patch.object(SystemSettingsForm, 'save', late):
+        with patch.object(SettingsFormBase, 'save', late):
             answer = self.save(SETUP_STEP_EMAIL, data)
             self.assertEqual((answer.status_code, answer.json()['message']), (200, REQUIRED))
             _store_email_config(secret_storage='encrypted_db')
@@ -302,15 +302,21 @@ class EveryPostTests(SettingsBase):
         self.assertTrue(self.save(SETUP_STEP_LAYOUT, {'zebra_striping': 'on'}, pk='new').json()['success'])
         self.assertEqual((self.secret(), self.secret('apple')), secrets)
 
-    def test_a_form_on_an_empty_row_asks_before_it_drops_the_secrets(self):
+    def test_a_form_on_an_empty_row_drops_no_secret(self):
         from dlux.forms import SystemSettingsForm
 
         # The mail settings are the defaults, so the two secrets are the only difference.
         SystemSettings.objects.update(email_config={})
+        secrets = self.secret(), self.secret('apple')
+        self.assertTrue(all(secrets))
         request = self.client.post('/').wsgi_request
-        form = SystemSettingsForm({'zebra_striping': 'on'}, instance=SystemSettings(), step=SETUP_STEP_LAYOUT, request=request)
-        self.assertFalse(form.is_valid())
-        self.assertEqual(form.password_refusal, 'current_password_required')
+        for step, refusal in ((SETUP_STEP_LAYOUT, ''), (SETUP_STEP_SECURITY, 'current_password_required')):
+            with self.subTest(step):
+                form = SystemSettingsForm({'zebra_striping': 'on'}, instance=SystemSettings(), step=step, request=request)
+                self.assertEqual((form.is_valid(), form.password_refusal), (not refusal, refusal))
+                if not refusal:
+                    form.save()
+                self.assertEqual((self.secret(), self.secret('apple')), secrets)
 
     def test_a_setup_file_sent_to_the_settings_window_changes_nothing(self):
         """Only the first setup and the import page read one, and the import page asks."""

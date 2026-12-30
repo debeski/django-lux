@@ -511,6 +511,8 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn("log_user_action", views_contents)
             self.assertIn('reverse("modal_manager", args=[app_label, model_name, record.pk]) + "?action=view"', tables_contents)
             self.assertIn('"event": "dlux:dynamic_modal:open"', tables_contents)
+            self.assertIn('order_by = ("-created_at",)', tables_contents)
+            self.assertNotIn('order_by', views_contents)
             self.assertIn("{% url 'modal_manager' 'inventory' 'InventoryRecord' 'new' %}", list_template_contents)
             self.assertIn('data-dynamic-modal=', list_template_contents)
             self.assertIn("Dynamic Modal Example", readme_contents)

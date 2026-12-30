@@ -1,7 +1,7 @@
 # Home & Public Pages
 
 Where people land after signing in, and what visitors see without an account.
-Step 12 of [System Settings](../system-configuration.md).
+Step 13 of [System Settings](../system-configuration.md).
 
 ![The Home & Public Pages step of System Settings](../images/settings-home-and-public-pages.webp)
 
@@ -11,7 +11,7 @@ Step 12 of [System Settings](../system-configuration.md).
 |---|---|---|
 | **Global Home URL** `home_url` | the profile page | Where people land after signing in and where the Home button goes. An address of this site or the name of a page. |
 | **Choose From Discovered Pages** `home_url_discovered` | none | A list of the project's pages that fills in the field above. |
-| **Allow users to set their landing page** `allow_user_home_url` | off | Each person can choose another page in Options, and administrators can assign one to a person or a group. |
+| **Allow users to set their landing page** `allow_user_home_url` | off | Each person can choose another page in Preferences, and administrators can assign one to a person or a group. |
 
 ## Public page
 
@@ -26,13 +26,13 @@ Step 12 of [System Settings](../system-configuration.md).
 | **Public page title** `public_root_title` | the system name | The title in the browser tab, up to 120 characters. |
 | **Public page meta description** `public_root_meta_description` | empty | The text search engines and link previews show, up to 300 characters. |
 | **Show titlebar on public page** `show_titlebar_on_public` | off | Visitors see the titlebar. |
-| **Show sidebar on public page** `show_sidebar_on_public` | off | Meant to show the sidebar to visitors. The menu itself is drawn only for signed-in people. |
 
 ## How the home page is chosen
 
 `SystemSettings.homepage_config` and `SystemSettings.search_config` are the canonical
-homepage and global-search stores. The older flat, titlebar and public-page keys are
-compatibility mirrors scheduled for removal in v2.0 (see
+homepage and global-search stores, and `dlux.utils.homepage_settings()` returns the
+homepage of the running configuration. The older flat, titlebar and public-page keys are
+compatibility mirrors scheduled for removal in 1.26.0 (see
 [Deprecation Countdown](../deprecation-countdown.md)); new project code uses the
 canonical configurations.
 
@@ -41,14 +41,14 @@ choose a landing page for a user (Edit User → Landing Page, from the pages tha
 can open) or for everyone in a group preset (Groups → Members' Landing Page). The
 order is:
 
-1. the user's own Options choice;
+1. the user's own choice in Preferences;
 2. the user's assignment;
 3. the assignment of the user's first active group, by name;
 4. the system Home URL.
 
 A home page may be an address or the name of a page. When the project has no page of
-that name (an export from another project, or a page that was renamed), the profile
-page opens in its place, and the sign-in page for a visitor's public page. The import
+that name (an export from another project, or a page that was renamed), the person's
+[Overview](../overview-page.md) opens in its place, and the sign-in page for a visitor's public page. The import
 review names such a page, and the doctor reports it as `db.home_page`.
 
 An assigned page the user can no longer open is skipped at sign-in. Turning the

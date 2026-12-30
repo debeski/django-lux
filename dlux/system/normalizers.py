@@ -12,8 +12,13 @@ from copy import deepcopy
 from urllib.parse import urlsplit
 from .booleans import parse_boolean as _to_bool
 from .media_folders import backup_folder_is_public
+from .menu_entries import clean_menu_entries, clean_menu_labels
 
 from .constants import (
+    BOTTOM_BAR_MAX_ENTRIES,
+    BOTTOM_BAR_MODE_VALUES,
+    BOTTOM_BAR_PLACES_VALUES,
+    BOTTOM_BAR_SOURCE_VALUES,
     GROUP_HOME_URLS_KEY,
     EMAIL_CONFIG_VERIFIED_FIELDS,
     CLIENT_IP_MODE_CUSTOM,
@@ -56,6 +61,7 @@ from .constants import (
     ROW_ACTIONS_STYLE_VALUES,
     PUBLIC_ROOT_META_DESCRIPTION_MAX_LENGTH,
     PUBLIC_ROOT_TITLE_MAX_LENGTH,
+    NAVBAR_LEVELS,
     NAVBAR_MODE_VALUES,
     NAVBAR_ROOT_MODE_VALUES,
     NOTIFICATION_FLASH_POSITIONS,
@@ -71,10 +77,12 @@ from .constants import (
     SIDEBAR_COLLAPSE_MODE_VALUES,
     SIDEBAR_TOGGLE_ICON_MAX_LENGTH,
     SIDEBAR_TOGGLE_ICON_PATTERN,
+    SIDEBAR_TOGGLE_POSITION_VALUES,
     SIDEBAR_DENSITY_VALUES,
     TABLE_DENSITY_VALUES,
     TABLE_EDGES_VALUES,
     CARD_EDGES_VALUES,
+    TITLEBAR_ACTIONS_JOIN,
     TITLEBAR_ACTIONS_ORDER,
     TITLEBAR_ACTIONS_ORDER_VALUES,
     TITLEBAR_ALIGN_VALUES,
@@ -91,6 +99,7 @@ from .constants import (
 from .defaults import (
     default_auth_config,
     default_backup_config,
+    default_bottom_bar_config,
     default_client_ip_config,
     default_email_config,
     default_entry_clipboard_config,
@@ -111,6 +120,7 @@ from .defaults import (
     default_titlebar_config,
     default_typography_config,
 )
+from .old_names import settle_names
 
 
 _BACKUP_TARGET_SEGMENT_RE = re.compile(r'^[A-Za-z0-9._-]+$')
@@ -481,7 +491,8 @@ def normalize_public_root_config(value):
         ),
         'public_root_modal_size': _normalize_public_modal_size(cfg.get('public_root_modal_size')),
         'show_titlebar_on_public': show_titlebar,
-        'show_sidebar_on_public': _to_bool(cfg.get('show_sidebar_on_public', False), False),
+        # Without effect (old_names.WITHOUT_EFFECT); code that reads the key still finds it.
+        'show_sidebar_on_public': False,
     }
 
 
@@ -546,13 +557,7 @@ def normalize_homepage_config(value):
                 ),
                 legacy_public['show_titlebar_on_public'],
             ),
-            'show_sidebar': _to_bool(
-                public.get(
-                    'show_sidebar',
-                    config.get('show_sidebar_on_public', legacy_public['show_sidebar_on_public']),
-                ),
-                legacy_public['show_sidebar_on_public'],
-            ),
+            'show_sidebar': False,
         },
     }
 
@@ -572,9 +577,29 @@ def homepage_config_legacy_values(value):
             'public_root_meta_description': public['meta_description'],
             'public_root_modal_size': public['modal_size'],
             'show_titlebar_on_public': public['show_titlebar'],
-            'show_sidebar_on_public': public['show_sidebar'],
         }),
     }
+
+
+def homepage_in_old_columns(columns):
+    """The homepage a stored row has in its older columns only, or None. ``columns`` maps names to values.
+
+    They count while ``homepage_config`` holds nothing but defaults: every save of DjangoLux keeps both
+    in line, so code that writes the older columns alone, such as a project's migration, left it so.
+    """
+    homepage = columns.get('homepage_config')
+    if homepage and normalize_homepage_config(homepage) != default_homepage_config():
+        return None
+    home_url = str(columns.get('home_url') or '').strip()
+    if home_url == '/sys/' and not columns.get('is_configured'):
+        home_url = ''
+    public, profile = columns.get('public_root_config'), columns.get('profile_config')
+    older = normalize_homepage_config({
+        'home_url': home_url,
+        **(public if isinstance(public, dict) else {}),
+        'allow_user_home_url': profile.get('allow_user_home_url') if isinstance(profile, dict) else False,
+    })
+    return None if older == default_homepage_config() else older
 
 
 def _normalize_footer_text_value(value):
@@ -660,6 +685,7 @@ def normalize_layout_config(value):
         'ribbon_title': _to_bool(cfg.get('ribbon_title', True), True),
         'ribbon_nesting': ribbon_nesting,
         'ribbon_advanced_trigger': advanced_trigger,
+        'ribbon_sticky': _to_bool(cfg.get('ribbon_sticky', True), True),
         'footer_enabled': _to_bool(footer_enabled, True),
         'footer_text': _normalize_footer_text_value(cfg.get('footer_text')),
         'footer_link_text': _normalize_footer_text_value(cfg.get('footer_link_text')),
@@ -819,6 +845,11 @@ def normalize_titlebar_actions_order(value):
     for action_key in TITLEBAR_ACTIONS_ORDER:
         if action_key in seen:
             continue
+        neighbour = TITLEBAR_ACTIONS_JOIN.get(action_key)
+        if neighbour in seen:
+            normalized.insert(normalized.index(neighbour), action_key)
+            seen.add(action_key)
+            continue
         # Insert at the default order's position relative to what is already
         # placed, rather than appending: a key added by a later release belongs
         # where it was designed to sit, not behind every key the admin has ever
@@ -841,6 +872,7 @@ def normalize_titlebar_config(titlebar_config):
     normalized['show_title'] = _to_bool(config.get('show_title', normalized['show_title']), normalized['show_title'])
     normalized['show_logo'] = _to_bool(config.get('show_logo', normalized['show_logo']), normalized['show_logo'])
     normalized['show_home_button'] = _to_bool(config.get('show_home_button', normalized['show_home_button']), normalized['show_home_button'])
+    normalized['show_sections_button'] = _to_bool(config.get('show_sections_button'), normalized['show_sections_button'])
     normalized['hide_on_public_unauthenticated_index'] = _to_bool(config.get('hide_on_public_unauthenticated_index', normalized['hide_on_public_unauthenticated_index']), normalized['hide_on_public_unauthenticated_index'])
 
     buttons_shape = config.get('buttons_shape', config.get('home_shape'))
@@ -957,7 +989,6 @@ def normalize_sidebar_behavior(sidebar_config):
         normalized['entries'] = [entry for entry in config.get('entries', []) if isinstance(entry, dict)]
     normalized['enable_reorder'] = _to_bool(config.get('enable_reorder', normalized['enable_reorder']), normalized['enable_reorder'])
     normalized['show_toolbar'] = _to_bool(config.get('show_toolbar', normalized['show_toolbar']), normalized['show_toolbar'])
-    normalized['show_sections_manager'] = _to_bool(config.get('show_sections_manager', normalized['show_sections_manager']), normalized['show_sections_manager'])
     normalized['show_icons'] = _to_bool(config.get('show_icons', normalized['show_icons']), normalized['show_icons'])
     normalized['show_notification_badges'] = _to_bool(config.get('show_notification_badges', normalized['show_notification_badges']), normalized['show_notification_badges'])
     normalized['allow_user_density'] = _to_bool(config.get('allow_user_density', normalized['allow_user_density']), normalized['allow_user_density'])
@@ -971,6 +1002,8 @@ def normalize_sidebar_behavior(sidebar_config):
         normalized['collapse_mode'] = collapse_mode
 
     normalized['toggle_icon'] = normalize_sidebar_toggle_icon(config.get('toggle_icon'))
+    if config.get('toggle_position') in SIDEBAR_TOGGLE_POSITION_VALUES:
+        normalized['toggle_position'] = config['toggle_position']
 
     if not normalized['show_icons'] and normalized['collapse_mode'] == 'icons':
         normalized['collapse_mode'] = 'hidden'
@@ -995,48 +1028,79 @@ def normalize_sidebar_toggle_icon(value):
     return icon
 
 
+def _bottom_bar_icon(value):
+    icon = str(value or '').strip().lower()
+    fits = len(icon) <= SIDEBAR_TOGGLE_ICON_MAX_LENGTH and re.fullmatch(SIDEBAR_TOGGLE_ICON_PATTERN, icon)
+    return icon if fits else ''
+
+
+def _bottom_bar_entries(value):
+    entries = {}
+    for raw in value if isinstance(value, list) else []:
+        url_name = raw.get('url_name') if isinstance(raw, dict) and raw.get('kind', 'item') == 'item' else None
+        url_name = url_name.strip() if isinstance(url_name, str) else ''
+        if not url_name or url_name in entries:
+            continue
+        # The id is the page: one that names another would bring that page's permission along.
+        entry = {'id': url_name, 'url_name': url_name}
+        if labels := _normalize_navbar_labels(raw.get('labels')):
+            entry['labels'] = labels
+        if icon := _bottom_bar_icon(raw.get('icon')):
+            entry['icon'] = icon
+        entries[url_name] = entry
+        if len(entries) == BOTTOM_BAR_MAX_ENTRIES:
+            break
+    return list(entries.values())
+
+
+def normalize_bottom_bar_config(value):
+    """The bar at the bottom of a phone's screen. Its entries name pages; who may see one is the page's to say."""
+    config = value if isinstance(value, dict) else {}
+    normalized = default_bottom_bar_config()
+    normalized['enabled'] = _to_bool(config.get('enabled', False), False)
+    if config.get('mode') in BOTTOM_BAR_MODE_VALUES:
+        normalized['mode'] = config['mode']
+    if config.get('source') in BOTTOM_BAR_SOURCE_VALUES:
+        normalized['source'] = config['source']
+    places = _to_int(config.get('places'), 0)
+    if places in BOTTOM_BAR_PLACES_VALUES:
+        normalized['places'] = places
+    normalized['entries'] = _bottom_bar_entries(config.get('entries'))
+    return normalized
+
+
 def _normalize_navbar_labels(value):
-    if not isinstance(value, dict):
-        return {}
-    labels = {}
-    for raw_code, raw_label in value.items():
-        code = _normalize_language_code(raw_code)
-        label = str(raw_label or '').strip()
-        if code and label:
-            labels[code] = label
-    return labels
+    return clean_menu_labels(value, _normalize_language_code, lambda label: str(label or '').strip())
 
 
-def _normalize_navbar_nodes(value, depth=0):
-    if not isinstance(value, list) or depth > 6:
+def _clean_navbar_node(raw_node, inner, level):
+    if not isinstance(raw_node, dict):
         return []
+    kind = 'route' if raw_node.get('kind') == 'route' else 'manual'
+    node_id = str(raw_node.get('id') or '').strip()
+    if not node_id:
+        return []
+    children = raw_node.get('children')
+    node = {
+        'kind': kind,
+        'id': node_id[:180],
+        'children': inner(children) if isinstance(children, list) and level + 1 < NAVBAR_LEVELS else [],
+    }
+    labels = _normalize_navbar_labels(raw_node.get('labels'))
+    if labels:
+        node['labels'] = labels
+    url = str(raw_node.get('url') or '').strip()
+    if url:
+        node['url'] = url[:500]
+    if kind == 'route':
+        node['url_name'] = str(raw_node.get('url_name') or node_id).strip()[:255]
+        if not node['url_name']:
+            return []
+    return [node]
 
-    nodes = []
-    for raw_node in value:
-        if not isinstance(raw_node, dict):
-            continue
-        kind = 'route' if raw_node.get('kind') == 'route' else 'manual'
-        node_id = str(raw_node.get('id') or '').strip()
-        if not node_id:
-            continue
-        node = {
-            'kind': kind,
-            'id': node_id[:180],
-            'children': _normalize_navbar_nodes(raw_node.get('children'), depth + 1),
-        }
-        labels = _normalize_navbar_labels(raw_node.get('labels'))
-        if labels:
-            node['labels'] = labels
-        url = str(raw_node.get('url') or '').strip()
-        if url:
-            node['url'] = url[:500]
-        if kind == 'route':
-            url_name = str(raw_node.get('url_name') or node_id).strip()
-            if not url_name:
-                continue
-            node['url_name'] = url_name[:255]
-        nodes.append(node)
-    return nodes
+
+def _normalize_navbar_nodes(value):
+    return clean_menu_entries(value, _clean_navbar_node) if isinstance(value, list) else []
 
 
 def normalize_navbar_config(navbar_config):
@@ -1135,7 +1199,7 @@ def normalize_log_config(value):
 
 
 def normalize_backup_config(value):
-    config = value if isinstance(value, dict) else {}
+    config = settle_names('backup_config', value) if isinstance(value, dict) else {}
     defaults = default_backup_config()
     raw_target = str(config.get('auto_export_target') or defaults['auto_export_target']).strip().strip('/')
     target_parts = raw_target.split('/') if raw_target else []
@@ -1158,7 +1222,7 @@ def normalize_backup_config(value):
         if model_key and model_key not in normalized_excluded:
             normalized_excluded.append(model_key)
 
-    return {
+    return settle_names('backup_config', {
         'scheduled_enabled': _to_bool(config.get('scheduled_enabled'), defaults['scheduled_enabled']),
         'schedule_interval_hours': _to_int(
             config.get('schedule_interval_hours'),
@@ -1179,7 +1243,7 @@ def normalize_backup_config(value):
             max_value=10000,
         ),
         'auto_export_target': raw_target,
-        'use_celery': _to_bool(config.get('use_celery'), defaults['use_celery']),
+        'run_in_background': _to_bool(config.get('run_in_background'), defaults['run_in_background']),
         'exclude_models': normalized_excluded,
         'stall_timeout_minutes': _to_int(
             config.get('stall_timeout_minutes'),
@@ -1213,7 +1277,7 @@ def normalize_backup_config(value):
             min_value=1,
             max_value=500,
         ),
-    }
+    })
 
 
 def normalize_profile_config(value):

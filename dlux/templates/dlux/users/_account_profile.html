@@ -1,0 +1,101 @@
+{# Account, section Profile: who the person is. What they did and what needs attention: overview.html. #}
+{% load static dlux_tags dlux_translation %}
+<div class="row align-items-start dlux-account-person">
+    {# The person comes first in reading order; on a wide screen the picture stands at the end. #}
+    <div class="col-md-4 order-md-last text-center mb-4 mb-md-0 border-start ps-md-4 dlux-account-person__who">
+        <div class="profile-img-container mb-3">
+            {% if user.profile.profile_picture %}
+                <img src="{{ user.profile.profile_picture.url }}" alt="Profile Image">
+            {% else %}
+                <img src="{% static 'img/default_profile.webp' %}" alt="Profile Image">
+            {% endif %}
+        </div>
+        <h3 class="fw-bold text-dark mb-1">
+            {% if user.profile.full_name %}{{ user|person_name }}{% else %}<span class="dlux-short-word">{{ user.username }}</span>{% endif %}
+            {% if user.is_active %}<i class="bi bi-check-circle-fill text-success fs-5" title="{{ DLUX_STRINGS.account_active }}"></i>{% endif %}
+        </h3>
+        {% if user.profile.tagline %}<p class="dlux-profile-tagline text-muted mb-2" dir="auto">{{ user.profile|second:"tagline" }}</p>{% endif %}
+        <div class="mb-3 dlux-account-person__badges">
+            <span class="badge {{ current_user_management_tier.badge_classes }} badge-role">
+                <i class="bi {{ current_user_management_tier.icon }} me-1"></i>{{ current_user_management_tier.title }}
+            </span>
+            {% if current_user_management_tier.can_delegate_staff %}
+                <span class="badge bg-light text-primary border badge-role ms-1">{{ current_user_management_tier.delegation_badge_label }}</span>
+            {% endif %}
+            {% if user.public_registration %}
+                <span class="badge bg-light text-primary border badge-role ms-1">
+                    <i class="bi bi-person-plus me-1"></i>{{ DLUX_STRINGS.account_source_public|default:"Public signup" }}
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-md-8 pe-md-4">
+        <!-- Completeness -->
+        {% if profile_show_completion %}
+        <div class="completeness-container" data-dlux-card-edges-ignore>
+            <div class="completeness-label">
+                <span>{{ DLUX_STRINGS.profile_completeness }}</span>
+                <span>{{ completeness }}%</span>
+            </div>
+            <div class="progress progress-custom">
+                <div class="progress-bar bg-success" role="progressbar" data-inline-width="{{ completeness }}%" aria-valuenow="{{ completeness }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Info Grid -->
+        <div class="row g-3 mb-4 dlux-account-facts">
+            <div class="col-md-6">
+                <div class="mb-2">
+                    <div class="info-label">{{ DLUX_STRINGS.tbl_username }}</div>
+                    <div class="info-value">{{ user.username }}</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-2">
+                    <div class="info-label">{{ DLUX_STRINGS.tbl_email }}</div>
+                    <div class="info-value">{{ user.email|default:"-" }}</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-2">
+                    <div class="info-label">{{ DLUX_STRINGS.tbl_phone }}</div>
+                    <div class="info-value"><bdi dir="ltr">{{ user.profile.phone|default:"-" }}</bdi></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-2">
+                    <div class="info-label">{{ DLUX_STRINGS.role_type }}</div>
+                    <div class="info-value">
+                        {{ current_user_management_tier.title }}
+                        {% if current_user_management_tier.can_delegate_staff %}
+                            <span class="badge bg-light text-primary border ms-1">{{ current_user_management_tier.delegation_badge_label }}</span>
+                        {% endif %}
+                        <div class="small text-muted mt-1">{{ current_user_management_tier.description }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-2">
+                    <div class="info-label">{{ DLUX_STRINGS.date_joined }}</div>
+                    <div class="info-value fs-6 text-dark">{{ user.date_joined|date }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-end gap-2 mb-4 dlux-account-actions">
+            <button type="button" class="btn btn-sm btn-info rounded-pill action-btn" data-dynamic-modal="{% url 'user_report_modal' request.user.pk %}" data-modal-title="{{ DLUX_STRINGS.user_report_title }}">
+                <i class="bi bi-file-earmark-person" aria-hidden="true"></i> <span class="dlux-long-word">{{ DLUX_STRINGS.user_report_title }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.user_report_short }}</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-success rounded-pill action-btn" data-dynamic-modal="{% url 'modal_profile_edit' pk=user.pk %}" data-modal-title="{{ DLUX_STRINGS.btn_edit_profile|default:'Edit Profile' }}" title="{{ DLUX_STRINGS.btn_update_data }}">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ DLUX_STRINGS.btn_edit }}
+            </button>
+            {% if user.has_usable_password %}
+            <a class="btn btn-sm btn-danger rounded-pill action-btn" href="{% profile_address 'security' %}#change-password">
+                <i class="bi bi-key" aria-hidden="true"></i> <span class="dlux-long-word">{{ DLUX_STRINGS.btn_change_password }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.password }}</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>

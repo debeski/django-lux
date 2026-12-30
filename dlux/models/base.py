@@ -132,10 +132,11 @@ class SingletonModel(models.Model):
                     obj.default_theme = config.get('default_theme')
                 if hasattr(obj, 'default_table_density') and config.get('default_table_density') in TABLE_DENSITY_VALUES:
                     obj.default_table_density = config.get('default_table_density')
-                if 'home_url' in config:
-                    obj.home_url = config.get('home_url') or obj.home_url
                 if hasattr(obj, 'homepage_config') and isinstance(config.get('homepage_config'), dict):
                     obj.homepage_config = config.get('homepage_config')
+                elif hasattr(obj, 'homepage_config') and 'show_titlebar_on_public' in config:
+                    # From the older, opposite switch of the titlebar, the only one of the page that was given.
+                    obj.homepage_config = {'public': {'show_titlebar': bool(config['show_titlebar_on_public'])}}
                 if hasattr(obj, 'languages') and isinstance(config.get('languages'), dict):
                     obj.languages = config.get('languages')
                 if hasattr(obj, 'translations_override') and isinstance(config.get('translations'), dict):
@@ -185,24 +186,6 @@ class SingletonModel(models.Model):
                             except (TypeError, ValueError):
                                 pass
                     obj.auth_config = auth
-                if hasattr(obj, 'public_root') and 'public_root' in config:
-                    obj.public_root = bool(config.get('public_root'))
-                if hasattr(obj, 'public_root_split_enabled') and 'public_root_split_enabled' in config:
-                    obj.public_root_split_enabled = bool(config.get('public_root_split_enabled'))
-                if hasattr(obj, 'public_root_url') and 'public_root_url' in config:
-                    obj.public_root_url = str(config.get('public_root_url') or '').strip()
-                if hasattr(obj, 'public_root_theme') and 'public_root_theme' in config:
-                    obj.public_root_theme = str(config.get('public_root_theme') or '').strip()
-                if hasattr(obj, 'public_root_title') and 'public_root_title' in config:
-                    obj.public_root_title = str(config.get('public_root_title') or '').strip()
-                if hasattr(obj, 'public_root_meta_description') and 'public_root_meta_description' in config:
-                    obj.public_root_meta_description = str(config.get('public_root_meta_description') or '').strip()
-                if hasattr(obj, 'public_root_modal_size') and 'public_root_modal_size' in config:
-                    obj.public_root_modal_size = str(config.get('public_root_modal_size') or '').strip()
-                if hasattr(obj, 'show_titlebar_on_public') and 'show_titlebar_on_public' in config:
-                    obj.show_titlebar_on_public = bool(config.get('show_titlebar_on_public'))
-                if hasattr(obj, 'show_sidebar_on_public') and 'show_sidebar_on_public' in config:
-                    obj.show_sidebar_on_public = bool(config.get('show_sidebar_on_public'))
                 if hasattr(obj, 'public_registration_enabled') and 'public_registration_enabled' in config:
                     obj.public_registration_enabled = bool(config.get('public_registration_enabled'))
                 if hasattr(obj, 'registration_activation_mode') and config.get('registration_activation_mode'):
@@ -410,8 +393,8 @@ class SingletonModel(models.Model):
          self._store_in_cache(self, replace_anchor=True)
          if self.__class__.__name__ == 'SystemSettings':
              try:
-                 from ..context_processors import clear_sidebar_cache
-                 clear_sidebar_cache()
+                 from ..discovery import bump_drawn_sidebar
+                 bump_drawn_sidebar()
              except Exception:
                  pass
              # The merged config is memoised for the length of a request, and the

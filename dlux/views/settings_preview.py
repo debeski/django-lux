@@ -23,6 +23,7 @@ from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_POST
 
 from ..system import preview as settings_preview
+from ..system.normalizers import normalize_language_catalog
 from ..tables import DluxTable
 from ..translations import get_current_language_code, get_strings
 
@@ -40,20 +41,20 @@ def _preview_targets(draft):
     """Where each kind of preview points. The client adds the token."""
     from ..system.normalizers import normalize_homepage_config
 
+    homepage = normalize_homepage_config(getattr(draft, 'homepage_config', None))
     targets = {
         'login': {'path': _reverse('login'), 'audience': 'anonymous'},
         'home_user': {'path': '/', 'audience': ''},
         'profile': {'path': _reverse('user_profile'), 'audience': ''},
     }
     try:
-        homepage = normalize_homepage_config(getattr(draft, 'homepage_config', None) or {})
         default_url = str(homepage.get('default_url') or '').strip()
         if default_url.startswith('/'):
             targets['home_user']['path'] = default_url
     except Exception:
         pass
-    if getattr(draft, 'public_root', False):
-        public_url = str(getattr(draft, 'public_root_url', '') or '').strip() or '/'
+    if homepage['public']['enabled']:
+        public_url = homepage['public']['url'] or '/'
         targets['home_public'] = {'path': public_url if public_url.startswith('/') else '/', 'audience': 'anonymous'}
     for kind in SAMPLE_KINDS:
         targets[f'sample_{kind}'] = {'path': _reverse('system_settings_preview_sample', kind=kind), 'audience': ''}
@@ -97,7 +98,8 @@ def system_settings_preview_draft_view(request):
         return JsonResponse({'ok': False, 'errors': exc.errors}, status=400)
 
     token = settings_preview.store_draft(request, kind=kind, data=data, mode=mode, namespace=namespace, step=step)
-    languages = getattr(draft, 'languages', None) or {}
+    # A site that never saved its Languages step stores none and offers the usual ones.
+    languages = normalize_language_catalog(getattr(draft, 'languages', None))
     return JsonResponse({
         'ok': True,
         'token': token,
@@ -107,7 +109,7 @@ def system_settings_preview_draft_view(request):
         'language': settings_preview.preview_language(draft, '', request),
         'languages': [
             {'code': code, 'name': (meta or {}).get('name', code), 'dir': (meta or {}).get('dir', 'ltr')}
-            for code, meta in (languages.items() if isinstance(languages, dict) else [])
+            for code, meta in languages.items()
         ],
         'targets': _preview_targets(draft),
     })

@@ -167,6 +167,19 @@ label:not(.visually-hidden) + div .dlux-file-tag {
     word-break: break-word;
 }
 
+/* `dir="auto"` of the name is for the phone. */
+@media (min-width: 768px) {
+    .dlux-file-name {
+        direction: inherit;
+    }
+}
+
+/* The file that a plain file field holds. Bootstrap's .text-break does nothing in a right-to-left page. */
+.dlux-file-current {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .dlux-file-meta {
     max-width: 100%;
     color: var(--bs-secondary-color, #6c757d);
@@ -174,12 +187,261 @@ label:not(.visually-hidden) + div .dlux-file-tag {
     line-height: 1.3;
 }
 
-@media (max-width: 767.98px) {
-    .dlux-file-card {
-        min-height: 7.75rem;
+/* On a phone the card is a low line of its own: the picture or icon at the inline start, the label,
+   the file name and the note beside it, the tools at the inline end. Where they have no room beside
+   the text, which the width of the card says and not that of the screen, they get a row under it.
+   No selector is stronger than on a wide screen, so what a project says about the card still counts. */
+@media screen and (max-width: 767.98px) {
+    /* The width is not taken from what is in the card any more, so a box that is as wide as what is
+       in it gets one from this line of nothing. */
+    .dlux-file-field::before {
+        content: ". . . .";
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        word-spacing: 5rem;
     }
 
+    .dlux-file-card {
+        /* A line of text here, whatever a theme makes of it on a wide screen. */
+        --dlux-file-tag-bg: none;
+        --dlux-file-tag-line: 0;
+        --dlux-file-tag-shadow: none;
+        container: dlux-file-card / inline-size;
+        contain-intrinsic-inline-size: 5rem;
+        display: grid;
+        grid-template-columns: fit-content(min(11rem, 50%)) minmax(0, 1fr) auto;
+        grid-template-rows: repeat(5, auto);
+        gap: 0;
+        min-height: 0;
+        padding: 0.6rem;
+    }
+
+    .dlux-file-body {
+        display: grid;
+        grid-area: 1 / 1 / span 4 / -1;
+        grid-template: subgrid / subgrid;
+        gap: 0;
+        padding: 0;
+        text-align: start;
+    }
+
+    .dlux-file-icon {
+        grid-area: 1 / 1 / span 3;
+        width: auto;
+        min-width: 3.5rem;
+        height: 3.5rem;
+        margin-inline-end: 0.75rem;
+    }
+
+    .dlux-file-icon.has-picture {
+        max-width: 8.5rem;
+        min-height: 3.5rem;
+        padding: 0.25rem;
+    }
+
+    .dlux-file-icon.has-picture > img,
+    .dlux-file-icon.has-picture > canvas {
+        max-height: 3rem;
+        border-radius: 0.6rem;
+    }
+
+    .dlux-file-name,
+    .dlux-file-meta {
+        grid-area: 2 / 2 / auto / -1;
+        min-width: 0;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .dlux-file-meta {
+        grid-row: 3;
+        margin-top: 0.1rem;
+    }
+
+    /* It has the direction of its own letters (`dir="auto"`), so a Latin name in an Arabic page is cut
+       at its end too, and it stands on the side of the other lines. */
+    .dlux-file-name {
+        text-align: left;
+    }
+
+    :where([dir="rtl"]) .dlux-file-name {
+        text-align: right;
+    }
+
+    /* The whole name is in the title and is what a screen reader says. Cut at the side only: the dots
+       under an Arabic letter hang below the line. */
+    :where(.has-file) .dlux-file-name {
+        overflow: clip visible;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dlux-file-topbar {
+        z-index: 1;
+        grid-area: 1 / 2 / auto / -1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+        margin-bottom: 0.1rem;
+    }
+
+    /* As wide as its longest word at least, so it is not broken into pieces beside the tools. */
     .dlux-file-tag {
-        max-width: calc(100% - 6.6rem);
+        display: block;
+        flex: 1 1 min-content;
+        grid-area: 1 / 2 / auto / -1;
+        max-width: none;
+        min-width: 0;
+        min-height: 0;
+        padding: 0;
+        background: none;
+        font-size: 12px;
+        line-height: 1.3;
+        overflow-wrap: break-word;
+    }
+
+    .dlux-file-tools {
+        flex: none;
+        grid-area: 5 / 1 / auto / -1;
+        gap: 8px;
+        max-width: 100%;
+        margin-inline-start: auto;
+        margin-top: var(--dlux-file-tools-gap, 0);
+    }
+
+    /* Drawn 36px, and a finger has 44 by 40: up to the middle of the gap, whatever edge a theme draws. */
+    .dlux-file-tool {
+        position: relative;
+        width: 36px;
+        height: 36px;
+    }
+
+    .dlux-file-tool::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 44px;
+        height: 40px;
+        transform: translate(-50%, -50%);
+    }
+
+    /* Large Text: half as much room, and every pixel is one and a half. */
+    :where(.accessibility-large-text) .dlux-file-tools {
+        gap: 6px;
+    }
+
+    :where(.accessibility-large-text) .dlux-file-tool {
+        width: 28px;
+        height: 28px;
+    }
+
+    :where(.accessibility-large-text) .dlux-file-tool::after {
+        width: 34px;
+        height: 32px;
+    }
+
+    /* With the label above the card the file name takes its place beside the tools. Three or more
+       would leave too little of the name, so they have the first line and it has the next. */
+    :where(label:not(.visually-hidden) + div) .dlux-file-tag {
+        display: none;
+    }
+
+    :where(label:not(.visually-hidden) + div) .dlux-file-topbar {
+        grid-area: 2 / 3 / span 2;
+        justify-content: flex-end;
+        margin: 0;
+        padding-inline-start: 0.5rem;
+    }
+
+    :where(label:not(.visually-hidden) + div) .dlux-file-name {
+        grid-column: 2;
+        align-self: end;
+    }
+
+    :where(label:not(.visually-hidden) + div) .dlux-file-meta {
+        grid-column: 2;
+        align-self: start;
+    }
+
+    /* Over the empty row under the note too, so that the two lines stand in its middle. */
+    :where(label:not(.visually-hidden) + div) .dlux-file-icon {
+        grid-row-end: span 4;
+    }
+
+    :where(label:not(.visually-hidden) + div) .dlux-file-topbar:where(:has(.dlux-file-tool:nth-child(3 of :not([hidden])))) {
+        grid-area: 1 / 2 / auto / -1;
+        margin-bottom: 0.25rem;
+        padding: 0;
+    }
+
+    :where(label:not(.visually-hidden) + div .dlux-file-card:has(.dlux-file-tool:nth-child(3 of :not([hidden])))) :is(.dlux-file-name, .dlux-file-meta) {
+        grid-column: 2 / -1;
+    }
+
+    /* No room beside the text for this many tools and a few words: they stand under it. In rem, as
+       with Large Text one browser measures the card in enlarged pixels and another does not. */
+    @container dlux-file-card (max-width: 15.9rem) {
+        .dlux-file-topbar {
+            --dlux-file-tools-gap: 0.35rem;
+            display: contents;
+        }
+
+        /* Four of them on one line in half a row of a form. */
+        .dlux-file-tools {
+            column-gap: 4px;
+        }
+
+        .dlux-file-tool::after {
+            width: 40px;
+        }
+
+        :where(.accessibility-large-text) .dlux-file-tool::after {
+            width: 32px;
+        }
+    }
+
+    @container dlux-file-card (max-width: 19.2rem) {
+        .dlux-file-topbar:where(:has(.dlux-file-tool:nth-child(3 of :not([hidden]))):not(label:not(.visually-hidden) + div *)) {
+            --dlux-file-tools-gap: 0.35rem;
+            display: contents;
+        }
+    }
+
+    /* A picture may be wider than an icon by far. */
+    @container dlux-file-card (max-width: 22.2rem) {
+        .dlux-file-topbar:where(:has(.dlux-file-tool:nth-child(2 of :not([hidden]))):has(+ .dlux-file-body :is(img, canvas))),
+        .dlux-file-topbar:where(:has(.dlux-file-tool:nth-child(4 of :not([hidden]))):not(label:not(.visually-hidden) + div *)) {
+            --dlux-file-tools-gap: 0.35rem;
+            display: contents;
+        }
+    }
+
+    /* Five, or three beside a picture. */
+    @container dlux-file-card (max-width: 25.5rem) {
+        .dlux-file-topbar:where(:has(.dlux-file-tool:nth-child(5 of :not([hidden]))), :has(.dlux-file-tool:nth-child(3 of :not([hidden]))):has(+ .dlux-file-body :is(img, canvas))):where(:not(label:not(.visually-hidden) + div *)) {
+            --dlux-file-tools-gap: 0.35rem;
+            display: contents;
+        }
+    }
+
+    /* A narrow column of a form: the lines take the whole width and the picture stands under them. */
+    @container dlux-file-card (max-width: 9.72rem) {
+        .dlux-file-icon {
+            grid-area: 4 / 1 / auto / -1;
+            justify-self: start;
+            min-width: min(3.5rem, 100%);
+            margin: 0.35rem 0 0;
+        }
+
+        .dlux-file-tag,
+        .dlux-file-name,
+        .dlux-file-meta {
+            grid-column: 1 / -1;
+        }
     }
 }

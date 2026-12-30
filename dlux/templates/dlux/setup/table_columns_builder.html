@@ -1,7 +1,9 @@
 <div class="dlux-ribbon-builder dlux-table-columns dlux-settings-block" data-table-column-builder
      data-catalog='{{ table_columns_catalog_json }}' data-strings='{{ table_columns_strings_json }}'
      data-empty-project-label="{{ DLUX_STRINGS.table_columns_no_project_tables }}"
-     data-languages='{{ languages_json }}' data-language="{{ catalog_language }}">
+     data-second-labels='{{ second_label_fields_json }}'
+     data-languages='{{ languages_json }}' data-language="{{ catalog_language }}"
+     data-file-name-url="{% url 'file_name_example' %}"{% if mode != 'setup' %} data-automatic-labels-url="{% url 'automatic_labels' %}" data-label-records-url="{% url 'label_records' %}"{% endif %}>
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
         <p class="text-muted small mb-0">{{ DLUX_STRINGS.table_columns_intro }}</p>
         <div class="form-check form-switch small mb-0">
@@ -16,5 +18,15 @@
     </div>
     <div class="dlux-ribbon-builder__models" data-table-column-models></div>
     <p class="text-muted small" data-table-columns-empty hidden>{{ DLUX_STRINGS.table_columns_empty }}</p>
+    <section class="dlux-table-columns__below dlux-label-fields" data-label-fields hidden>
+        <h6 class="fw-semibold mb-1">{{ DLUX_STRINGS.second_label_part }}</h6>
+        <p class="text-muted small mb-2">{{ DLUX_STRINGS.second_label_hint }}</p>
+        <div class="dlux-label-fields__host" data-label-fields-list></div>
+    </section>
+    <section class="dlux-table-columns__below dlux-label-words" data-label-words hidden>
+        <h6 class="fw-semibold mb-1">{{ DLUX_STRINGS.second_label_words }}</h6>
+        <p class="text-muted small mb-2">{{ DLUX_STRINGS.second_label_words_hint }}</p>
+        <div data-label-words-list></div>
+    </section>
     <div class="visually-hidden" aria-live="polite" data-table-columns-status></div>
 </div>

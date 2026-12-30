@@ -1,15 +1,20 @@
+import re
 from pathlib import Path
 
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 
+from .settings_markup import markup_by_step
 from .theme_css import effective_css
 
+from dlux.forms import SystemSettingsForm
+from dlux.models import SystemSettings
 from dlux.system.constants import (
     TITLEBAR_ACTIONS_LAYOUT_GROUPED,
     TITLEBAR_ACTIONS_LAYOUT_SCATTERED,
 )
 from dlux.utils import default_titlebar_config, normalize_titlebar_config
+from dlux.widgets import DluxChoiceSelectorWidget
 
 STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
 TEMPLATES = Path(__file__).resolve().parents[1] / 'templates' / 'dlux'
@@ -86,37 +91,25 @@ class TitlebarActionsLayoutSettingTests(TestCase):
             TITLEBAR_ACTIONS_LAYOUT_SCATTERED,
         )
 
+    def drawn(self, **titlebar):
+        form = SystemSettingsForm(mode='setup', instance=SystemSettings(is_configured=True, titlebar_config=titlebar))
+        return form, markup_by_step(form)['titlebar']
+
     def test_selector_is_disabled_until_its_layout_is_chosen(self):
-        layout_source = _read(
-            Path(__file__).resolve().parents[1], 'forms', 'system_settings_groups', 'layout.py'
-        )
-        setup_js = _read(STATIC, 'setup', 'js', 'main.js')
-
-        self.assertIn('dlux-titlebar-actions-layout-dependent', layout_source)
-        self.assertIn('dlux-dependent-settings', layout_source)
+        setup_js = _read(STATIC, 'setup', 'js', 'titlebar.js')
         self.assertIn("form.querySelectorAll('.dlux-titlebar-actions-layout-dependent')", setup_js)
-        self.assertIn('setDependentFieldEnabled(\n                        node,\n                        titlebarActions,', setup_js)
+        self.assertIn('setDependentFieldEnabled(\n                    node,\n                    titlebarActions,', setup_js)
+        for style, state in (('dropdown', 'is-disabled'), ('titlebar_actions', '')):
+            with self.subTest(style):
+                _form, html = self.drawn(user_hub_style=style)
+                classes = re.search(r'dlux-titlebar-actions-layout-dependent dlux-dependent-settings ?([\w-]*)', html)[1]
+                self.assertEqual(classes, state)
 
-    def test_setting_sits_under_the_style_it_depends_on(self):
-        layout_source = _read(
-            Path(__file__).resolve().parents[1], 'forms', 'system_settings_groups', 'layout.py'
-        )
-
-        self.assertLess(
-            layout_source.index("Field('titlebar_user_hub_style')"),
-            layout_source.index("Field('titlebar_actions_layout')"),
-        )
-
-    def test_setting_is_a_dlux_selector_beside_the_user_hub_style(self):
-        form_source = _read(Path(__file__).resolve().parents[1], 'forms', 'system_settings.py')
-        layout_source = _read(
-            Path(__file__).resolve().parents[1], 'forms', 'system_settings_groups', 'layout.py'
-        )
-
-        self.assertIn("titlebar_actions_layout = forms.ChoiceField(", form_source)
-        self.assertIn("self.fields['titlebar_actions_layout'],", form_source)
-        self.assertIn("'actions_layout': cleaned.get('titlebar_actions_layout'", form_source)
-        self.assertIn("Field('titlebar_actions_layout')", layout_source)
+    def test_setting_is_a_dlux_selector_under_the_style_it_depends_on(self):
+        form, html = self.drawn(actions_layout=TITLEBAR_ACTIONS_LAYOUT_GROUPED)
+        self.assertIsInstance(form.fields['titlebar_actions_layout'].widget, DluxChoiceSelectorWidget)
+        self.assertEqual(form.initial['titlebar_actions_layout'], TITLEBAR_ACTIONS_LAYOUT_GROUPED)
+        self.assertLess(html.index('name="titlebar_user_hub_style"'), html.index('name="titlebar_actions_layout"'))
 
 
 class TitlebarActionRailMarkupTests(TestCase):
@@ -361,16 +354,15 @@ class TitlebarActionRailStyleTests(TestCase):
 
 
 class TitlebarActionsOrderBuilderTests(TestCase):
-    def test_handle_is_a_real_drag_source(self):
+    def test_an_entry_has_a_handle_that_takes_the_focus_and_two_buttons(self):
         from dlux.forms import build_titlebar_actions_order_builder
 
         html = str(build_titlebar_actions_order_builder([], {}))
 
-        self.assertIn('data-titlebar-action-order-handle', html)
-        self.assertIn("draggable='true'", html)
-        # The buttons stay: drag is the pointer path, they are the keyboard one.
-        self.assertIn("data-titlebar-action-move='-1'", html)
-        self.assertIn("data-titlebar-action-move='1'", html)
+        self.assertIn("<button type='button' class='dlux-titlebar-action-order-handle'", html)
+        self.assertNotIn('draggable', html)
+        self.assertIn("data-titlebar-action-move='-1' data-dlux-sortable-move='previous'", html)
+        self.assertIn("data-titlebar-action-move='1' data-dlux-sortable-move='next'", html)
 
     def test_the_controls_wear_the_theme_and_are_named_in_the_users_language(self):
         from dlux.forms import build_titlebar_actions_order_builder
@@ -382,26 +374,10 @@ class TitlebarActionsOrderBuilderTests(TestCase):
 
             # `btn-light` is white in every theme, the dark ones included.
             self.assertNotIn('btn-light', html)
-            for key in ('drag', 'up', 'down', 'reset'):
+            for key in ('up', 'down', 'reset'):
                 self.assertIn(f"aria-label='{strings[f'titlebar_actions_order_{key}']}'", html)
+            self.assertIn(f"aria-label='{strings['titlebar_actions_order_drag']}: {strings['btn_home']}'", html)
         self.assertNotIn('Move up', html)
-
-    def test_drag_reorder_is_bound_and_writes_through_the_same_path_as_the_buttons(self):
-        js = _read(STATIC, 'setup', 'js', 'main.js')
-
-        for event in ('dragstart', 'dragover', 'dragleave', 'drop', 'dragend'):
-            self.assertIn(f"list.addEventListener('{event}'", js)
-        # A drop must persist exactly like a button move does.
-        self.assertEqual(js.count('renderTitlebarActionsOrderBuilder(builder, form);'), 4)
-        self.assertIn('list.insertBefore(dragged, before ? item : item.nextSibling);', js)
-
-    def test_drop_affordances_are_styled(self):
-        css = _read(STATIC, 'setup', 'css', 'main.css')
-
-        self.assertIn('.dlux-titlebar-action-order-item.is-dragging {', css)
-        self.assertIn('.dlux-titlebar-action-order-item.is-drop-before {', css)
-        self.assertIn('.dlux-titlebar-action-order-item.is-drop-after {', css)
-        self.assertIn('cursor: grab;', css)
 
 
 class TitlebarActionsOrderIsOneListTests(TestCase):
@@ -529,14 +505,6 @@ class TitlebarActionsOrderResetTests(TestCase):
 
         self.assertIn('data-titlebar-actions-order-reset', html)
         self.assertIn('bi-arrow-counterclockwise', html)
-
-    def test_reset_restores_the_default_order_through_the_usual_path(self):
-        js = _read(STATIC, 'setup', 'js', 'main.js')
-
-        self.assertIn("event.target.closest('[data-titlebar-actions-order-reset]')", js)
-        self.assertIn('TITLEBAR_ACTIONS_DEFAULT_ORDER.forEach((key) => {', js)
-        # A reset must re-render, re-preview and persist exactly like a move does.
-        self.assertEqual(js.count('renderTitlebarActionsOrderBuilder(builder, form);'), 4)
 
 
 class GlobalSearchDismissalTests(TestCase):

@@ -8,7 +8,7 @@ import logging
 import time
 from types import SimpleNamespace
 
-from django.urls import reverse
+from ..links import profile_address
 
 logger = logging.getLogger('dlux')
 
@@ -35,7 +35,7 @@ def tell_account(user, key, *, addresses=(), strings=None, **values):
             message, title=title, category='security', action=f'account_{key}',
             # Also when an administrator of another scope did it.
             recipients=[user], any_scope=True, to=[], persist=True, flash=False, email=False, include_actor=True,
-            target_url=reverse('user_profile'),
+            target_url=profile_address('devices' if key.startswith('app') else 'security'),
             event_key=f'account_{key}:{user.pk}:{time.time()}',
         )
         recipients = list(dict.fromkeys(str(a).strip().lower() for a in (addresses or [user.email]) if str(a or '').strip()))

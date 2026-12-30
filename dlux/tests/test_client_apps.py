@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 
 from dlux.auth import approval_session, client_apps, identity_check, linked_devices, return_addresses, typed_password
+from dlux.links import profile_address
 from dlux.models import ActivityLog, ClientApp, ClientGrant, DluxNotification, LinkedDevice, TrustedDevice
 from dlux.tests.client_app_case import APP_ID, RETURN, ClientAppCase, User
 from dlux.translations import get_strings
@@ -697,7 +698,7 @@ class WhoIsThereTests(ClientAppCase):
         for address in ('https://evil.example/', '//evil.example/', '/\\evil.example', 'javascript:alert(1)', 'evil', ''):
             with self.subTest(address):
                 response = self.client.get(reverse('confirm_identity'), {'next': address})
-                self.assertRedirects(response, reverse('user_profile'), fetch_redirect_response=False)
+                self.assertRedirects(response, profile_address('security'), fetch_redirect_response=False)
 
     def test_an_account_changed_while_the_page_was_answered_gets_no_code(self):
         def change(**values):

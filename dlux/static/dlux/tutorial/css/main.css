@@ -72,7 +72,7 @@ html[dir="rtl"] .driver-popover-description {
     bottom: 0;
     left: 0;
     right: 0;
-    width: 100vw;
+    width: var(--dlux-screen-width, 100vw);
     background-color: var(--tut-bar-bg);
     border-top: 1px solid var(--tut-bar-border);
     padding: 15px max(12px, env(safe-area-inset-right)) max(15px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -139,11 +139,13 @@ html[dir="rtl"] .driver-popover-description {
 
 @media (max-width: 575.98px) {
     #tutorial-controls {
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: 10px;
     }
 
     .tut-actions {
+        flex-wrap: wrap;
         gap: 6px;
     }
 
@@ -151,6 +153,16 @@ html[dir="rtl"] .driver-popover-description {
         padding: 8px 12px;
         font-size: 0.85rem;
     }
+}
+
+/* The step about the bar at the bottom of a phone: the buttons of the tour stand above it. */
+:root:has(.dlux-bottom-bar__places.driver-active-element) #tutorial-controls {
+    bottom: var(--dlux-page-bottom, 0px);
+    padding-bottom: 0;
+}
+
+:root:has(.dlux-bottom-bar__places.driver-active-element) .driver-popover {
+    translate: 0 -4.25rem;
 }
 
 /* Glass theme. */
@@ -256,6 +268,10 @@ html[dir="rtl"] .driver-popover-description {
 .driver-popover-prev-btn.driver-popover-btn-disabled {
     opacity: 0.5 !important;
     pointer-events: none !important;
+}
+
+:root.accessibility-large-text:has(.dlux-bottom-bar__places.driver-active-element) .driver-popover {
+    translate: 0 -6.4rem;
 }
 
 /* Close Button (X) */

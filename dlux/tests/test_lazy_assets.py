@@ -57,7 +57,8 @@ class BundleDefinitionTests(SimpleTestCase):
         js = list(ASSET_BUNDLES['settings']['js'])
         self.assertLess(js.index('dlux/setup/js/dom.js'), js.index('dlux/setup/js/main.js'))
         self.assertLess(js.index('dlux/helpers/inspector/js/main.js'), js.index('dlux/ribbon/js/ribbon_builder.js'))
-        self.assertEqual(js[-1], 'dlux/table_columns/js/main.js')
+        # A step on a page counts as unchanged once every script of the bundle has started.
+        self.assertEqual(js[-1], 'dlux/setup/js/step_page.js')
         self.assertEqual(ASSET_BUNDLES['tutorial']['js'][0], 'dlux/tutorial/js/driver.js')
 
     def test_asset_bundle_urls_uses_the_given_resolver(self):
@@ -150,15 +151,15 @@ class PageShellTests(SimpleTestCase):
         self.assertIn('data-dlux-assets-warm="settings"', _template('dlux/system/options.html'))
 
     def test_shared_watch_replaces_document_wide_rescans(self):
-        for path, selector in (
-            ('dlux/weather/js/main.js', '[data-weather-widget]'),
-            ('dlux/weather/js/settings.js', '[data-weather-settings]'),
-            ('dlux/helpers/password_reveal/js/main.js', 'input[type="password"]'),
-            ('dlux/tables/js/main.js', '.dlux-table-shell[data-dlux-table-resizable="true"]'),
+        for path, watch in (
+            ('dlux/weather/js/main.js', "onAdded('[data-weather-widget]'"),
+            ('dlux/weather/js/settings.js', "component('[data-weather-settings]'"),
+            ('dlux/helpers/password_reveal/js/main.js', """onAdded('input[type="password"]'"""),
+            ('dlux/tables/js/main.js', """onAdded('.dlux-table-shell[data-dlux-table-resizable="true"]'"""),
         ):
             source = (PACKAGE / 'static' / path).read_text(encoding='utf-8')
             with self.subTest(path=path):
-                self.assertIn(f"window.DluxDom.onAdded('{selector}'", source)
+                self.assertIn(f'window.DluxDom.{watch}', source)
 
 
 class RenderedPageTests(TestCase):
@@ -194,7 +195,7 @@ class RenderedPageTests(TestCase):
 
 
 class PageToolsTests(TestCase):
-    """Date fields, uploads, lookups and row menus: linked by a page that shows one, and
+    """Date fields, uploads, lookups, second texts and row menus: linked by a page that shows one, and
     by no other (`dlux_page_tools`). tests-e2e/tools_on_demand.test.mjs covers markup that arrives later."""
 
     #: One element of each tool, as DjangoLux and projects write them.
@@ -203,6 +204,7 @@ class PageToolsTests(TestCase):
         'uploads': (
             '<div data-dlux-file-widget></div>', '<div data-asset-picker></div>', '<input type="file" data-managed-image-input>'),
         'lookup': ('<div data-dlux-lookup="party"></div>',),
+        'second_label': ('<input data-dlux-second-labels="{}">',),
         'row_menu': (
             '<tr data-dlux-context="true"></tr>', "<tr data-dlux-actions='[]'></tr>",
             '<button class="dlux-row-actions-trigger"></button>', '<button class="btn add-subsection-btn"></button>'),

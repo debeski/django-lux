@@ -45,9 +45,107 @@ all 12 themes and adds text contrast (`faint_text.mjs`), buttons and badges that
 stay white in a dark theme, by a colour or a gradient (`white_boxes.mjs`), and switches drawn as boxes. A failure lists each
 place as `rule: panel / setting (measure)`.
 
+`phone_overlays.test.mjs` opens the menus of a phone and closes them by Back, a tap, Escape, a
+link, a form and a window, and counts the steps in the history with `navigation.entries()`.
+
+`large_text.test.mjs` turns Large Display on at 320 and 390px in English and Arabic: no page wider than
+the screen, nothing wider than its card, and the search, the menus, dragging, the calendar, the tour and
+the popovers of the settings builders on the screen, beside what they belong to.
+
+`unsaved_guard_leave.test.mjs` leaves the page while a settings window holds a change: Back in place, on a
+desktop and a phone, a load of the page, and the sign-out after inactivity.
+
+`sticky_ribbon.test.mjs` scrolls a long, wide list (`/e2e-letters/`, whose `?shape=` draws two tables, two
+ribbons, one written by hand and others) and DjangoLux's own pages, on phones and wide screens: the row of
+tools and the table header stay, nothing jumps, and focus, links, filters, a calendar and menus work meanwhile,
+readable in all 12 themes. `?box=` puts the list into a box of a project; windows, a tablet held upright, the
+keyboard of a phone and the tour have cases of their own.
+
+`search_words.test.mjs` searches a list (`/e2e-search/`) and the search at the top of the page for several
+words: the group "Missing one word", the switch "Words / Exact text" by mouse, finger and keyboard, what is
+remembered, the marks, 320px in both languages, and contrast in all 12 themes.
+
+`updates_refused.test.mjs` starts the site with `DLUX_UPDATE_POLICY=inline` and a report of an application
+update that also needs newer stack files, and reads the reason on the Updates card by mouse, finger, keyboard
+and name, for an administrator and for somebody who may not update, in all 12 themes and in high contrast.
+
 `greyed_options_kept.test.mjs` starts from `--every-option` (every main switch on and no
 option under it at its default), switches each one off and on again with a save each time,
 and compares `storedSettings()`: only the switch itself may change.
+
+`settings_refused.test.mjs` starts from `signUpWithoutMail` (public registration and emailed
+two-factor codes on, mail incomplete), scrolls Email Service and Access & Security down, and checks
+that a refused save shows its reason beside Save and at the setting, that the setting is scrolled
+into view with the focus in it, and that both are readable in every theme.
+
+`settings_scripts.test.mjs` opens, changes and saves every settings step in English and Arabic,
+and does the whole first setup. For each value a step reads from another one it has a test in its
+window and one in the first setup, where the other step is there. It also puts two settings forms
+on one page and counts the page's listeners after windows were opened and closed.
+
+`settings_step_page.test.mjs` puts two settings steps on a page of the test project
+(`/e2e-settings-steps/<step>+<step>/`): no shared id, each saved, refused or called off at the
+password question while the other keeps what was typed.
+
+`user_menu.test.mjs` measures the user menu from 360px to a desktop in English and Arabic with short and
+long signatures, goes through it by keyboard, reads it in all 12 themes, writes a signature, follows the
+tour, and checks a site with titlebar buttons and the ribbon under the strip of tabs on a phone.
+
+`translation_table.test.mjs` follows own texts of the Languages step through search, filters,
+pages, added and removed languages, a refused save, an uploaded settings file and Back to the
+hidden field that is posted. It also goes through the parts by keyboard in English and Arabic, light
+and dark, at desktop, tablet and phone width, where nothing of the table may be cut off.
+
+`table_sorting.test.mjs` chooses the default sorting of a function view's list (`/e2e-volumes/`,
+seeded with `volumes: true`) in the Tables and data step, by mouse, finger and keys, in English and Arabic,
+on a phone and in all 12 themes, saves it and reads the list page.
+
+`table_downloads.test.mjs` uses the Download button of a function view's lists (`/e2e-downloads/<shape>/`,
+seeded with `downloads: true`) by mouse, keys and finger, in English and Arabic, on a phone and in all
+12 themes, takes the files and opens a list whose download is refused.
+
+`second_labels_shown.test.mjs` reads a list and a record's window in Arabic and in English (seeded with
+`secondLabels: true`), saves a text through the window as the browser sends it, reads the log and looks for the letter behind a text whose main one is missing.
+
+`second_labels_step.test.mjs` turns fields on in the list of the Tables and data step, one by one and together, by mouse, keys and finger: the bar, the line for
+the whole site, the question before a main language changes, the look at the records, 320 pixels, Large Display and all 12 themes.
+
+`automatic_labels.test.mjs` fills the records that are there, takes the texts away and keeps the site's own words in the
+Tables and data step (seeded with `labelRecords: true`). `second_labels_people.test.mjs` gives a person's names and signature
+in the profile and reads them in Arabic.
+
+`second_label_pill.test.mjs` types into forms whose fields have a text in another language (`/labels/`, a project's
+page) by mouse, finger and keys: each state of the pill, what is sent and stored, slow and wrong answers, groups, tables,
+a window, 320 pixels and all 12 themes. `second_label_main.test.mjs` does it for fields with a main language: the places of the texts and
+each way they change, with the table of cases that the Python tests read too (`dlux/tests/second_label_main_cases.json`).
+`second_labels_phone.test.mjs` measures the pill and the settings of the fields in the layout
+of phones, with Large Display too, and counts what stays behind on pages that are switched in place.
+
+`shown_file_names.test.mjs` opens the window and the form of records with files, in English and
+Arabic, light and dark, saves the file under the name of the naming rule, and opens it at its address.
+A long name has to stay inside the form on a phone.
+
+`table_downloads_step.test.mjs` switches those downloads on in the Tables and data step, presses the
+tiles for the file fields, the Excel columns and the file names by mouse, keys and finger, reads the example and the
+list afterwards, and checks that the popover is whole in sight at 1280x900, 1024x560 and on a phone,
+in English and Arabic, light and dark, readable in all 12 themes, and works in the first setup.
+
+`titlebar_order.test.mjs` puts the buttons of the Titlebar step in order with a mouse, a finger, the
+keys and the buttons, and reads the order back from the hidden field, the draft page and a save.
+
+`pdf_pages_order.test.mjs` does the same with the pages of the PDF editor in the dynamic modal
+(`/e2e-pdf/`), reads the order back from what the save sent, and checks the cards in all 12 themes.
+`weather_order.test.mjs` does it with the chosen places of the weather settings.
+
+`save_order.test.mjs` moves cards whose order waits for "Save order" (`/cards/`, a project's page), by mouse,
+finger and keys: Cancel, refused and unanswered saves, an order saved by somebody else, and every way of
+leaving the page or the window. `DLUX_E2E_SHOTS=<folder>` keeps pictures of the bar.
+
+`tree_builder.test.mjs` adds, nests, moves and names entries of the Sidebar and Navbar builders and
+puts the tabs and buttons of the Ribbon builder in order: on a page, in the window and in the first
+setup, by mouse, finger and keys, in English and Arabic. `menu_builder_formats.test.mjs` compares
+what the three builders write, letter by letter, with `fixtures/menu_builders.json`, recorded with
+the builders before them, so an earlier DjangoLux reads it.
 
 `button_sides.test.mjs` opens the pages, every settings step and the dialogs at desktop width,
 narrows them to a phone, in English and Arabic, and lists each group of buttons that was at the
@@ -57,8 +155,44 @@ inline end and fell to the start when its row wrapped (`button_sides.mjs` does t
 either (`unseen_focus.mjs` lists the focus stops nobody can see). `phone_lists.test.mjs` checks
 empty tables, sort links and the Options tabs on a phone.
 
+`table_headers.test.mjs` presses the headers of a list by keyboard, mouse and finger: up, down and
+back to the default order, in place, with Back, search, filters, pages and hidden columns between, in
+English and Arabic. It also measures the arrows in all 12 themes.
+
+`account_tabs.test.mjs` goes through the tabs over a person's own pages: in place, by keyboard, and
+on a phone at 360, 390 and 430 px in English and Arabic, where the open tab has to be in view.
+`account_sections.test.mjs` does it with the profile's sections, and follows a changed password and
+a trusted browser back to the section they began in.
+`account_phone.test.mjs` measures the same pages, a person's record and the forms of an account at 320
+and 390 px in English and Arabic, with Large Text, and that a wide screen keeps its layout.
+`modal_refused.test.mjs` saves forms with refused fields of every kind in a dynamic modal, on a phone
+and on a wide screen: the error is in view with nothing over it, and the focus is in the field.
+
+`file_field_phone.test.mjs` measures the file card in every kind of field and place at 320, 390 and
+767 px, in English and Arabic, with Large Text, and compares the wide card with fixed numbers. The
+fields are in `file_fields.py`; `DLUX_E2E_FILE_FIELDS=1` puts them at `/file-fields/`.
+
+`options_compact.test.mjs` measures the rows of the Compact style of Options in English and Arabic from
+1440 to 390 px, uses every setting from its row, puts seven shapes of a project's card in it
+(`DLUX_E2E_OPTION_CARDS=all`) and reads the texts in all 12 themes. `startServer({ optionsStyle })`
+gives the site a chosen style; without it Options is Compact, as on a site where nobody chose one.
+
+`option_pins.test.mjs` pins from each style of Options, uses every setting and action pinned alone on
+the Overview, puts the pins in order by mouse, finger and keyboard, and measures and reads the page
+from 1440 to 360 px in both languages and all 12 themes.
+
+`bottom_bar.test.mjs` sets a height for a bar at the bottom of the screen and measures that the parts
+of a page move up by it, on a phone, a tablet and a wide screen, and that dialogs stay.
+`bottom_bar_drawn.test.mjs` uses the bar itself: its places from 320 to 767 px, More, badges, the
+sidebar that gives way, page switches in place, large text and all 12 themes.
+`bottom_bar_step.test.mjs` builds its list in System Settings, saves it and looks at it on a phone.
+
+`option_units.test.mjs` opens every setting and action of Options alone on a page of the test
+project (`/e2e-option-units/<id>+<id>/`) that holds nothing but the files and windows it asks for:
+it looks as on Options, works, saves once and ends with its markup.
+
 `high_contrast.test.mjs` switches High Contrast on in all 12 themes and measures every text
-and icon of three pages, then that the open entry, the open tab and a switch stand out.
+and icon of five pages, then that the open entry, the open tab and a switch stand out.
 
 `phone_fields.test.mjs` names every field under 16 px on a touch screen, which an iPhone zooms
 into (`small_fields.mjs` does the measuring).
@@ -105,7 +239,7 @@ Three behaviours worth knowing, all discovered by writing these:
 
 ## What it covers
 
-9 pages x 12 themes = 108 screenshots per run.
+11 pages x 12 themes = 132 screenshots per run.
 
 Pages are in `routes.mjs`. Only real HTML pages qualify — several `/sys/.../manage/`
 URLs return `application/json` modal payloads that a browser renders as raw text,

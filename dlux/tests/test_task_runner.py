@@ -680,7 +680,7 @@ class ExclusionTests(TaskRunnerTestCase):
             live_worker()
             restore = SystemRestore.objects.create(requested_by_username="root", backup_file_path=backup.file_path)
             self.assertTrue(dispatch_system_restore(restore))
-            self.assertEqual(burst(), 1)
+            self.assertEqual(burst(), 2)  # The restore, and the cleaning of the second texts that it queues.
             restore.refresh_from_db()
             self.assertEqual(restore.status, SystemRestore.STATUS_COMPLETED, restore.error)
             self.assertFalse(User.objects.filter(username="intruder").exists())

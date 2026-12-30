@@ -4,5 +4,5 @@
     {% if ribbon.form %}{% include "dlux/ribbon/_form.html" %}{% endif %}
     {% if ribbon.actions %}
         <div class="dlux-ribbon-actions dlux-ribbon-actions-below">{% include "dlux/ribbon/_actions.html" %}</div>
-    {% endif %}
+    {% else %}{{ tools_alone }}{% endif %}
 </div>

@@ -880,7 +880,7 @@
                 body.classList.remove('dlux-builder-icon-picker--above');
                 const bounds = visibleBounds(picker);
                 const fieldRect = picker.getBoundingClientRect();
-                const needed = body.offsetHeight + 8;
+                const needed = (body.offsetHeight + 8) * (window.DluxDom?.zoom() || 1);
                 const roomBelow = bounds.bottom - fieldRect.bottom;
                 const roomAbove = fieldRect.top - bounds.top;
                 if (needed > roomBelow && roomAbove > roomBelow) {

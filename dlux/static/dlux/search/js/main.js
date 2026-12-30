@@ -7,7 +7,9 @@
  * Debounced fetch to the JSON endpoint, grouped dropdown, full keyboard nav,
  * RTL/theme aware. Component results (pages/settings/actions) resolve to a link
  * or a dynamic-modal deep-link; data results navigate to the record when a URL
- * is known. Ctrl/Cmd-K focuses the box from anywhere.
+ * is known. Ctrl/Cmd-K focuses the box from anywhere. The switch "Words / Exact
+ * text" in the last line is the one of the lists (docs/search.md) and is kept
+ * with it.
  */
 (function () {
     'use strict';
@@ -27,6 +29,7 @@
         option: function () { return s('search_group_options', 'Options'); },
         action: function () { return s('search_group_actions', 'Actions'); },
         data: function () { return s('search_group_data', 'Data'); },
+        near: function () { return s('search_missing_one', 'Missing one word'); },
     };
 
     function init(root) {
@@ -42,6 +45,10 @@
         var includeData = root.getAttribute('data-global-search-include-data') === '1';
         var input = root.querySelector('[data-global-search-input]');
         var results = root.querySelector('[data-global-search-results]');
+        // A titlebar of a project's own may still have the list alone.
+        var list = root.querySelector('[data-global-search-list]') || results;
+        var note = root.querySelector('[data-global-search-note]');
+        var match = root.querySelector('[data-global-search-match]');
         var toggle = root.querySelector('[data-global-search-toggle]');
         var mobileQuery = window.matchMedia('(max-width: 767.98px)');
         if (!input || !results) { return; }
@@ -68,12 +75,30 @@
                 root.classList.remove('dlux-global-search--open');
             }
         }
+        /** Under the row of grouped buttons the answer starts lower than the stylesheet knows. */
+        function showResults() {
+            results.hidden = false;
+            results.style.maxHeight = '';
+            // Large Text zooms the page: a height counts in its pixels, the window in those of the screen.
+            var drawn = results.getBoundingClientRect();
+            var room = (window.innerHeight - drawn.top - 8) * results.offsetWidth / drawn.width;
+            results.style.maxHeight = Math.min(parseFloat(getComputedStyle(results).maxHeight), room) + 'px';
+        }
+        window.addEventListener('resize', function () {
+            if (!results.hidden) { showResults(); }
+        });
+
         function closeResults() {
             results.hidden = true;
-            results.innerHTML = '';
+            list.innerHTML = '';
             flatItems = [];
             activeIndex = -1;
             input.setAttribute('aria-expanded', 'false');
+        }
+
+        function openPage(url) {
+            if (window.DluxPhoneOverlays) { window.DluxPhoneOverlays.leaveTo(url); }
+            else { window.location.href = url; }
         }
 
         function activate(item) {
@@ -94,10 +119,10 @@
                     // No modal host on this page (a bare or non-dlux layout).
                     // Land on the page that owns the setting instead of doing
                     // nothing at all, which is indistinguishable from a dead UI.
-                    window.location.href = item.fallback_url;
+                    openPage(item.fallback_url);
                 }
             } else if (modeAttr === 'link' && url) {
-                window.location.href = url;
+                openPage(url);
             }
             // mode 'none' (unresolved data URL) is intentionally inert.
         }
@@ -107,7 +132,7 @@
         }
 
         function setActive(next) {
-            var nodes = results.querySelectorAll('[data-search-item]');
+            var nodes = list.querySelectorAll('[data-search-item]');
             if (!nodes.length) { return; }
             if (activeIndex >= 0 && nodes[activeIndex]) {
                 nodes[activeIndex].classList.remove('is-active');
@@ -119,17 +144,19 @@
             input.setAttribute('aria-activedescendant', node.id);
         }
 
-        function render(groups, query) {
-            results.innerHTML = '';
+        function render(groups, about) {
+            list.innerHTML = '';
             flatItems = [];
             activeIndex = -1;
+            input.removeAttribute('aria-activedescendant');
+            if (note) { note.textContent = about || ''; }
 
             if (!groups || !groups.length) {
                 var empty = document.createElement('div');
                 empty.className = 'dlux-global-search__empty';
                 empty.textContent = s('search_no_results', 'No matches found.');
-                results.appendChild(empty);
-                results.hidden = false;
+                list.appendChild(empty);
+                showResults();
                 input.setAttribute('aria-expanded', 'true');
                 return;
             }
@@ -138,7 +165,7 @@
                 var heading = document.createElement('div');
                 heading.className = 'dlux-global-search__group';
                 heading.textContent = (GROUP_LABELS[group.type] ? GROUP_LABELS[group.type]() : group.type);
-                results.appendChild(heading);
+                list.appendChild(heading);
 
                 group.items.forEach(function (item) {
                     var idx = flatItems.length;
@@ -169,6 +196,7 @@
                         sub.setAttribute('dir', 'auto');
                         text.appendChild(sub);
                     }
+                    if (item.missing) { text.appendChild(without(item.missing)); }
                     row.appendChild(text);
 
                     row.addEventListener('mouseenter', function () { setActive(idx); });
@@ -176,17 +204,29 @@
                         e.preventDefault();
                         activate(item);
                     });
-                    results.appendChild(row);
+                    list.appendChild(row);
                 });
             });
 
-            results.hidden = false;
+            showResults();
             input.setAttribute('aria-expanded', 'true');
+        }
+
+        /** "without: bridge", the word in its own direction. */
+        function without(word) {
+            var line = document.createElement('span');
+            line.className = 'dlux-global-search__item-sub dlux-global-search__item-near';
+            var parts = s('search_without', 'without: {word}').split('{word}');
+            var bdi = document.createElement('bdi');
+            bdi.textContent = word;
+            line.append(parts[0], bdi, parts[1] || '');
+            return line;
         }
 
         function fetchResults(query) {
             var mySeq = ++seq;
-            var url = endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '');
+            var url = endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '')
+                + (match ? '&match=' + match.dataset.globalSearchMatch : '');
             fetch(url, {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -194,7 +234,7 @@
               .then(function (payload) {
                   if (mySeq !== seq) { return; }        // a newer request superseded this
                   if (input.value.trim() !== query) { return; }
-                  render(payload.groups || [], query);
+                  render(payload.groups || [], payload.note);
               }).catch(function () {
                   if (mySeq === seq) { closeResults(); }
               });
@@ -227,6 +267,31 @@
                 if (!results.hidden) { closeResults(); } else { input.blur(); closeBox(); }
             }
         });
+
+        function sayMatch(value) {
+            match.dataset.globalSearchMatch = value;
+            match.querySelectorAll('[data-match]').forEach(function (part) {
+                part.hidden = part.dataset.match !== value;
+                if (!part.hidden) { match.setAttribute('aria-label', part.dataset.name); }
+            });
+        }
+
+        if (match) {
+            match.addEventListener('click', function () {
+                var value = match.dataset.globalSearchMatch === 'exact' ? 'words' : 'exact';
+                sayMatch(value);
+                if (window.updatePreferences) { window.updatePreferences({ search_match: value }, { keepalive: true }); }
+                document.dispatchEvent(new CustomEvent('dlux:search-match', { detail: { match: value, from: match } }));
+                if (input.value.trim().length >= MIN_LEN) { fetchResults(input.value.trim()); }
+            });
+            match.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { closeResults(); input.focus(); }
+            });
+            // The switch beside the search of a list on this page.
+            document.addEventListener('dlux:search-match', function (e) {
+                if (e.detail.from !== match) { sayMatch(e.detail.match); }
+            });
+        }
 
         if (toggle) {
             // One click opens it, the next closes it again.

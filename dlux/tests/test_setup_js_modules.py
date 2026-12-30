@@ -1,6 +1,6 @@
 """Static contract for the setup wizard's JavaScript modules.
 
-`setup/js/main.js` is being split into feature modules that share state through
+The wizard's script is split into feature modules that share helpers through
 namespaces on `window` (`DluxSetup`, `DluxSetupDom`, `DluxSetupModel`). Two
 mistakes are easy to make and neither shows up in `node --check`:
 
@@ -12,7 +12,7 @@ mistakes are easy to make and neither shows up in `node --check`:
   destructure at the top of its IIFE reads `undefined` and the page dies on
   load while still rendering plausibly.
 
-Both have happened during this split. These tests make them fail here instead.
+Both have happened. These tests make them fail here instead.
 """
 import re
 from pathlib import Path
@@ -21,11 +21,10 @@ from django.test import SimpleTestCase
 
 JS_DIR = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'js'
 
-NAMESPACES = ('DluxSetup', 'DluxSetupDom', 'DluxSetupModel')
+NAMESPACES = ('DluxSetup', 'DluxSetupDom', 'DluxSetupModel', 'DluxSetupPreview')
 
-# main.js is the orchestrator: it loads last and destructures every namespace,
-# so it is checked for load order but not for ownership.
-ORCHESTRATOR = 'main.js'
+# main.js starts last: it finishes what needs every other module running.
+LAST = 'main.js'
 
 
 def _modules():
@@ -46,12 +45,11 @@ def _export_block(source):
 
 def _body(source):
     """Everything before the trailing export assignment."""
-    cut = source.rfind('root.DluxSetup')
-    return source[:cut] if cut != -1 else source
+    return re.split(r'\n    root\.DluxSetup\w* = ', source)[0]
 
 
 def _declared(body):
-    own = set(re.findall(r'\n    function ([A-Za-z_$][\w$]*)\(', body))
+    own = set(re.findall(r'\n    (?:async )?function ([A-Za-z_$][\w$]*)\(', body))
     imported = set()
     for match in re.finditer(r'const \{(.*?)\} = root\.\w+;', body, re.S):
         imported |= {
@@ -88,8 +86,8 @@ class SetupJsModuleContractTests(SimpleTestCase):
     def test_main_js_loads_last(self):
         order = _script_order()
         self.assertEqual(
-            order[-1], ORCHESTRATOR,
-            f'{ORCHESTRATOR} destructures every namespace at the top of its IIFE, '
+            order[-2:], [LAST, 'step_page.js'],
+            f'{LAST} finishes the restore of a form once every step runs, '
             f'so it must load after all of them; order is {order}',
         )
 
@@ -102,15 +100,11 @@ class SetupJsModuleContractTests(SimpleTestCase):
         """
         owner = {}
         for path in _modules():
-            if path.name == ORCHESTRATOR:
-                continue
             for name in _export_block(path.read_text(encoding='utf-8')):
                 owner.setdefault(name, path.name)
 
         gaps = {}
         for path in _modules():
-            if path.name == ORCHESTRATOR:
-                continue
             body = _body(path.read_text(encoding='utf-8'))
             own, imported = _declared(body)
             called = set(re.findall(r'\b([A-Za-z_$][\w$]*)\s*\(', body))
@@ -140,15 +134,11 @@ class SetupJsModuleContractTests(SimpleTestCase):
 
         owner = {}
         for path in _modules():
-            if path.name == ORCHESTRATOR:
-                continue
             for name in _export_block(path.read_text(encoding='utf-8')):
                 owner.setdefault(name, path.name)
 
         problems = []
         for path in _modules():
-            if path.name == ORCHESTRATOR:
-                continue
             body = _body(path.read_text(encoding='utf-8'))
             _, imported = _declared(body)
             for name in imported:
@@ -172,7 +162,8 @@ class SharedJsonHelperTests(SimpleTestCase):
     def test_one_definition_and_no_local_copies(self):
         head = (self.STATIC / 'base' / 'js' / 'base_head.js').read_text(encoding='utf-8')
         self.assertIn('window.dluxParseJson = function (text, fallback)', head)
-        for rel in ('navbar/js/main.js', 'setup/js/main.js', 'setup/js/previews.js'):
-            source = (self.STATIC / rel).read_text(encoding='utf-8')
-            self.assertNotIn('function parseJson(', source, rel)
-            self.assertIn('const parseJson = window.dluxParseJson;', source, rel)
+        for path in (self.STATIC / 'navbar' / 'js' / 'main.js', *_modules()):
+            source = path.read_text(encoding='utf-8')
+            self.assertNotIn('function parseJson(', source, path.name)
+            if 'parseJson(' in source:
+                self.assertRegex(source, r'const parseJson = (window|root)\.dluxParseJson;', path.name)

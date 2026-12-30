@@ -138,7 +138,7 @@ test('after closing the question the typed values still count as unsaved', async
   await settle();
 
   // Saved from that prompt: the question lies over the dimmed settings window.
-  await page.route('**/sys/modals/manager/**', async (route) => {
+  await page.route('**/sys/settings/step/**', async (route) => {
     await new Promise((done) => setTimeout(done, 200));
     await route.continue();
   });

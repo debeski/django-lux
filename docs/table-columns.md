@@ -1,8 +1,8 @@
 # Configurable table columns
 
 Administrators choose, per model, which table columns show, in what order, with
-which header label and icon, and how a table sorts by default. They do this in the
-**Tables** step of System Settings. Viewers can then arrange their own columns
+which header label and icon, and how a table [sorts by default](table-sorting.md). They do this in the
+**Tables and data** step of System Settings. Viewers can then arrange their own columns
 within those limits (see [Personal column layouts](#personal-column-layouts)).
 
 The configuration lives in `SystemSettings.tables_config`, added by the additive
@@ -14,7 +14,7 @@ migration `0028_tables_config`.
 registered with the settings registry, runtime configuration and settings
 import/export.
 
-The **Tables** step sits between Ribbon and Components. It owns:
+The **Tables and data** step sits between Ribbon and Components. It owns:
 
 - table density, accent edges, sticky headers, resizing and zebra stripes;
 - row actions and audit/soft-deleted visibility;
@@ -30,8 +30,8 @@ The flat settings keys stay public. `tables_config` is the canonical storage and
 `layout_config` keeps synchronized legacy mirrors of the table keys:
 
 - `SystemSettings.load()` reads legacy values through without writing,
-  preserving existing column overlays and explicit canonical values. The next
-  ordinary settings save persists the canonical group and its mirrors.
+  preserving existing column overlays and explicit canonical values. Saving
+  the Tables and data step, or the row itself, persists the canonical group and its mirrors.
 - ORM saves through either group, including `update_fields`, synchronize both
   groups. When both are supplied, explicit canonical writes win.
 - Loaded-value snapshots tell a legacy edit apart from unchanged cached
@@ -83,20 +83,22 @@ Store only changed preferences, never a snapshot of all columns.
 | model key | Lower-case Django model label (`app_label.model_name`). |
 | `hidden`, `order` | Lists of table column identifiers. |
 | `headers` | Per column: language-keyed plain-text `labels` (up to 200 characters each) and one validated `bi-*` `icon` class. |
-| `sorting` | At most two distinct column aliases; prefix an alias with `-` for descending order. |
+| `sorting` | Up to five names of columns or fields, `-` in front for descending: the [default order](table-sorting.md#the-setting). |
 | `user_columns` | Boolean, default `true`: whether viewers may arrange this model's columns (see [Personal column layouts](#personal-column-layouts)). |
 
 Explicit empty values clear preferences in partial imports.
 
 ## Column discovery and runtime behavior
 
-`dlux.discovery.tables.table_column_catalog(request=None, urlconf=None)` builds
-the builder's catalog:
+`dlux.discovery.tables.table_column_catalog(request=None, urlconf=None, stored=None)` builds
+the builder's catalog. `stored` is the `tables_config` that the builder opens with:
 
 - It walks named routes, inspecting declared table classes and
   `get_table_class()` results.
 - It resolves model-backed dynamic managers through the same model-class
   resolver as their runtime, and includes section tables.
+- For a model that no route brought, it takes the table classes that the project's apps
+  write in their `tables` module, so lists of function views have a card too.
 - It constructs tables with empty data rather than querying rows or rendering
   pages. Configuration and scope helpers and project constructors may still read
   settings.
@@ -107,11 +109,11 @@ the builder's catalog:
   names it in `dlux_own_columns`, as the activity log does with `created_by`: there it is
   a column like any other.
 - Each entry carries model keys, translated labels, column names, labels and
-  orderability, route names and an `is_system` classification.
+  orderability, route names, an `is_system` classification and `sorting`: what the model
+  can be [sorted by](table-sorting.md#what-the-step-offers).
 
-`SystemSettingsForm.table_columns_catalog` supplies this catalog lazily and caches
-it for that form instance. The builder renders it only in Tables or the full setup
-wizard. Discovery suppresses only the saved presentation overlay, so hidden columns
+The Tables and data step works this catalog out while it is drawn (`TablesStep.draw()`), in its
+window and in the full setup wizard; a save does not. Discovery suppresses only the saved presentation overlay, so hidden columns
 remain available to re-enable.
 
 Intentionally blank headers get builder-only labels from
@@ -121,7 +123,7 @@ name; their runtime headers stay blank.
 A failed constructor, URL walk or request-dependent table-class resolver logs a
 diagnostic and degrades safely. Discovery cannot fully infer:
 
-- function views other than the built-in section manager;
+- function views whose table class is written outside the `tables` module of its app;
 - tables created only inside page execution;
 - columns added after the common initialization hook.
 
@@ -157,30 +159,21 @@ Header labels use the current Dlux language and fall back to the code labels whe
 no override exists for it. Icons and labels render through the shared table
 template with escaping.
 
-Default sorting applies only to visible, orderable, configurable columns; stale,
-protected and excluded names are ignored. An unsupported computed sort logs a
-warning and keeps the table's code ordering. A request's explicit sort takes
-precedence through the normal django-tables2 request configuration.
+What a table is sorted by, and which names are skipped, is described in
+[Table Sorting](table-sorting.md).
 
-A column that the code hides, with `visible=False` or `table.columns.hide()`, sorts
-nothing: `?sort=` and the default sorting skip it, also when it is hidden after the
-table was built, for example in `before_render()`. `table.columns.show()` brings it back.
-Use one of these two calls, because a change of `visible` on the finished table is not
-noticed. A shown column may still name a hidden one in `order_by=`, and the code may
-sort by any column. Columns that the administrator or the person put away can still be
-sorted by; to keep the values of a field from some readers, use
-[`dlux_field_permissions`](developer-guide.md#fields-that-need-a-permission).
+[Table Sorting](table-sorting.md#hidden-fields) says which columns sort nothing.
 
 ## Using the builder
 
-Open **Options → Tables**. Each discovered model uses the ribbon builder's card
+Open **Options → Tables and data**. Each discovered model uses the ribbon builder's card
 shell and the shared element inspector; there is no separate selection grid.
 Select a header to:
 
 - edit its labels in the configured languages;
 - choose an optional icon with the shared picker;
 - show or remove it, or reset it;
-- assign it primary or secondary default sorting and a direction.
+- sort the table by it first, in one of the two directions.
 
 Removed developer columns stay in the header strip as muted, selectable
 placeholders so they can be restored. The last shown column cannot be removed.
@@ -189,8 +182,11 @@ controls and are absent from the inspector. The builder configures the columns
 tables declare; it cannot create new ones.
 
 Select a table title to reach the model-level controls: **Use table defaults**
-(the ribbon's rewind icon), which removes only that model's overlay, and **Allow
-personal column layouts** (see [Personal column layouts](#personal-column-layouts)).
+(the ribbon's rewind icon), which removes only that model's overlay, **Allow
+personal column layouts** (see [Personal column layouts](#personal-column-layouts)) and
+[**Default sorting**](settings/tables.md#default-sorting) and
+[**Downloads**](settings/tables.md#downloads). The icon beside the title opens
+the same popover and is filled when a sorting is chosen.
 
 The Mono theme's column-builder and disclosure styling lives in
 `dlux/static/dlux/themes/css/mono.css`.
@@ -215,14 +211,16 @@ still control access.
 
 ### Ordering, restoring and saving
 
-- **Reorder**: drag shown headers within their strip. The focused header also
-  takes Left/Right arrow keys in the current reading direction, and the adjacent
-  earlier/later buttons give tap controls on phones. The strip scrolls
-  horizontally within its card.
+- **Reorder**: drag shown headers within their strip; one goes before or after another
+  by the half under the pointer. A finger holds the header for a moment before it drags,
+  and a quick slide scrolls the strip within its card. The focused header also takes the
+  Left and Right keys in the current reading direction, Home and End, and the adjacent
+  earlier/later buttons do the same. A removed header keeps its place and is passed over.
+  The new position is read out.
 - **Restore** (per column, rewind icon): restores the column's labels, icon and
-  visibility and removes its sort assignment, keeping other columns and the
-  header order. It is disabled while the selected column has no header,
-  visibility or sort override, and follows pending edits immediately.
+  visibility, keeping other columns, the header order and the sorting. It is disabled
+  while the selected column has no header or visibility override, and follows pending
+  edits immediately.
 - Dismiss the inspector with its clear-selection action before selecting a header
   it covers.
 - Save the normal settings form to apply changes to actual tables. Closing
@@ -261,7 +259,7 @@ template, so builder header overrides apply to them. Their page size is fixed by
 Signed-in viewers can open **Arrange columns** for a Dlux table and change, for
 themselves, which columns show and in what order.
 
-- The ribbon carries an icon-only Arrange columns action with a Dlux tooltip,
+- The [ribbon](ribbon.md#buttons-that-a-table-brings) carries an icon-only Arrange columns action with a Dlux tooltip,
   including a ribbon inside a dialog. Without a ribbon, the icon stays in the
   table's footer, at the end of its controls; a table that shows no footer
   (unpaginated, empty, or opted out) gets a slim bar under it that holds only
@@ -269,8 +267,10 @@ themselves, which columns show and in what order.
 - The dialog uses the same header strip as the administrator builder, without
   an inspector. Each header carries an eye: open means the column shows for you;
   struck means it is hidden, and the header is dimmed. Click the eye to switch.
-- Reorder by dragging or with the arrow keys and earlier/later buttons, in the
-  reading direction.
+- Reorder by dragging a header, with the keys on it (the arrows, Home and End) or
+  with the earlier/later buttons, in the reading direction. A finger holds the header
+  for a moment before it drags; a quick slide scrolls the strip. The new position is
+  read out.
 - Below 768px the columns stand one under the other, the first on top: the buttons point up and down, and
   a finger that rests on a name can drag it. A column without a heading has a name here: the text
   `table_columns_<name>`, or its field name.
@@ -330,8 +330,13 @@ and audit toggles do not reset a viewer's choices.
 ### Header strip API
 
 Both builders draw headers with `DluxColumnStrip.header()` from
-`dlux/static/dlux/helpers/column_strip/js/main.js`, which supplies the drag
-handles and earlier/later arrows.
+`dlux/static/dlux/helpers/column_strip/js/main.js`, which supplies the handles
+and earlier/later arrows.
+
+- `DluxColumnStrip.sort(strip, options)` lets the headers of a strip be put in order
+  with [`DluxSortable`](ui-integration.md#sortable-lists): it loads the component and
+  returns the function that ends it. `options` are the component's; `onChange` gets the
+  new order. The arrows of `header()` work through it.
 
 - `header({..., visibility: {show, hide, keepOne}})` adds the per-header eye
   button (`.dlux-table-columns__eye`, `aria-pressed` when hidden). The personal

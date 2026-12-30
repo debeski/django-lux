@@ -43,9 +43,30 @@ body[data-dlux-form-density="roomy"] {
     margin-bottom: var(--dlux-form-row-mb, 1rem) !important;
 }
 
+/* The line of the pill below a field with a second text, kept free until its script
+   (helpers/second_label) puts it there: nothing moves then. */
+:root {
+    --dlux-second-line: calc(max(1.75rem, 28px) + 0.4rem);
+}
+
+@media (pointer: coarse) {
+    :root {
+        --dlux-second-line: 44px;
+    }
+}
+
+[data-dlux-second-labels]:not([data-dlux-second-labels="off"], .dlux-second-input, .input-group > *, .form-floating > *) {
+    margin-bottom: var(--dlux-second-line);
+}
+
 .dlux-filter .form-group,
 .dlux-filter [class*="col-"] {
     min-width: 0;
+}
+
+/* Beside many filters the search keeps room to type. */
+.dlux-filter .dlux-search-field {
+    min-width: min(100%, 13rem);
 }
 
 .dlux-filter .form-control,
@@ -65,6 +86,11 @@ body[data-dlux-form-density="roomy"] {
     .dlux-filter .form-select {
         font-size: max(1rem, 16px);
     }
+
+    .dlux-filter .dlux-filter-name {
+        font-size: max(1rem, 16px) !important;
+        line-height: 1.4;
+    }
 }
 
 .dlux-filter .form-select {
@@ -76,10 +102,177 @@ body[data-dlux-form-density="roomy"] {
     padding-inline: 0.2rem;
 }
 
+/* The name of a filter lies in its field (dlux/utils/filter_fields.py): large while the field is
+   empty, small at its top with a value or the focus. Label and control share one grid cell, so a
+   drop-down with short choices is still as wide as its name, and no state changes a size: the
+   label is only drawn smaller. */
+.dlux-filter-field {
+    display: grid;
+}
+
+.dlux-filter-field > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+/* The value makes room for the small name inside the height that the field has anyway. */
+.dlux-filter .dlux-filter-field > :is(.form-control, .form-select) {
+    padding-block: calc(var(--dlux-form-input-py, 0.5rem) + 0.4rem) max(0rem, calc(var(--dlux-form-input-py, 0.5rem) - 0.4rem));
+}
+
+/* Otherwise `#id_year` begins at the other side than its name. */
+.dlux-filter .dlux-filter-field > .form-select {
+    direction: inherit !important;
+}
+
+.dlux-filter .dlux-filter-name {
+    display: grid;
+    align-items: center;
+    justify-self: start;
+    max-width: 100%;
+    margin: 0 calc(0.75rem + 1px);
+    font-size: 0.96rem;
+    font-weight: 400;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-25%) scale(0.75);
+    transform-origin: left;
+    transition: transform 0.12s ease;
+}
+
+[dir="rtl"] .dlux-filter .dlux-filter-name {
+    transform-origin: right;
+}
+
+.dlux-filter .form-select + .dlux-filter-name {
+    margin-inline-end: 2.35rem;
+}
+
+.dlux-filter .dlux-filter-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: color-mix(in srgb, var(--dlux-ink-muted), var(--title));
+}
+
+.dlux-filter textarea ~ .dlux-filter-name {
+    align-self: start;
+    height: var(--dlux-form-input-h, 3.05rem);
+}
+
+/* Colours that the system forces would show "All" under a large name, so the name stays small there. */
+@media (forced-colors: none) {
+    .dlux-filter .dlux-filter-field > :placeholder-shown:not(:focus, :autofill) ~ .dlux-filter-name {
+        transform: none;
+    }
+
+    .dlux-filter .dlux-filter-field > select:not(:focus):has(> option[value=""]:checked) + .dlux-filter-name {
+        transform: none;
+    }
+
+    .dlux-filter .dlux-filter-field > select:not(:focus):has(> option[value=""]:checked) {
+        -webkit-text-fill-color: transparent;
+    }
+
+    .dlux-filter .dlux-filter-field > select > * {
+        -webkit-text-fill-color: currentColor;
+    }
+
+    .dlux-filter .dlux-filter-field > :not(:focus)::placeholder {
+        opacity: 0 !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dlux-filter .dlux-filter-name {
+        transition: none;
+    }
+}
+
+.dlux-filter-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.dlux-filter-boxes > .dlux-filter-field {
+    flex: 1 1 8rem;
+}
+
+/* Several choices to tick or pick: the frame is the field, and its name the first line in it. */
+.dlux-filter .dlux-filter-frame {
+    height: auto;
+    padding-block: 0.3rem 0.4rem;
+}
+
+.dlux-filter .dlux-filter-frame__name {
+    display: block;
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.dlux-filter .dlux-filter-frame__name > span {
+    color: color-mix(in srgb, var(--dlux-ink-muted), var(--title));
+}
+
+/* The list has no edge of its own, so the ring of the keyboard goes around the frame. */
+.dlux-filter .dlux-filter-frame:has(> select[multiple]:focus-visible) {
+    outline: var(--dlux-focus-outline, 2px solid var(--primal, #0d6efd));
+    outline-offset: 2px;
+}
+
+.dlux-filter .dlux-filter-frame > select[multiple]:not(#_) {
+    outline: 0 !important;
+    box-shadow: none !important;
+}
+
+.dlux-filter .dlux-filter-frame > select[multiple] {
+    width: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+/* A theme's own colour for every option hides which ones are chosen. */
+.dlux-filter .dlux-filter-frame > select > option:checked {
+    background: rgba(var(--primal-rgb, 13, 110, 253), 0.25) !important;
+    font-weight: 700;
+}
+
+.dlux-filter .dlux-filter-frame .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.15rem 0 0;
+    padding: 0;
+}
+
+.dlux-filter .dlux-filter-frame .form-check-label {
+    font-size: 0.96rem;
+}
+
+.dlux-filter .dlux-filter-check {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.dlux-filter .dlux-filter-check > .form-check-input {
+    flex: none;
+    margin: 0;
+}
+
+.dlux-filter .dlux-filter-check > .form-check-label {
+    font-size: 0.96rem;
+}
+
 /* Field captions only. A choice selector's options are <label>s too; this rule
    made them inline-flex, so each one shrank to its own text instead of filling
    its column. */
-.dlux-form label:not(.form-check-label):not(.visually-hidden):not(.dlux-choice-option),
+.dlux-form label:not(.form-check-label):not(.visually-hidden):not(.dlux-choice-option):where(:not(.dlux-filter-field *, .dlux-filter-check, .dlux-filter-frame__name)),
 .dlux-document-form label:not(.form-check-label):not(.visually-hidden):not(.dlux-choice-option) {
     display: inline-flex;
     align-items: center;
@@ -216,6 +409,11 @@ body[data-dlux-form-density="roomy"] {
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.028);
 }
 
+/* The box of a search-and-select field stands between the input and its error, which Bootstrap shows only beside one. */
+.dlux-lookup:has(> .is-invalid) ~ .invalid-feedback {
+    display: block;
+}
+
 .dlux-form .invalid-feedback,
 .dlux-form .form-text,
 .dlux-document-form .invalid-feedback,
@@ -250,4 +448,10 @@ body[data-dlux-form-density="roomy"] {
 .dlux-form .form-switch .form-check-input:checked {
     background-position: right center !important;
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e") !important;
+}
+
+/* A phone number reads from left to right in every language, or its plus sign ends up behind it. */
+[dir="rtl"] input:is([type="tel"], [autocomplete="tel"]) {
+    direction: ltr;
+    text-align: right;
 }

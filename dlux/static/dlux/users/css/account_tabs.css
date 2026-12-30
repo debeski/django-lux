@@ -1,0 +1,91 @@
+/* The strip above the pages of a person's Options (dlux/account_tabs.py): underlined text,
+   so the pill tabs of a page under it read as the second level. */
+.dlux-account-tabs {
+    margin-bottom: 1.15rem;
+}
+
+.dlux-account-tabs__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.35rem;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--dlux-accent-text, var(--primal)) 22%, transparent);
+    list-style: none;
+}
+
+.dlux-account-tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.85rem;
+    border-bottom: 3px solid transparent;
+    color: var(--title);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.dlux-account-tabs__tab:hover {
+    border-bottom-color: color-mix(in srgb, var(--dlux-accent-text, var(--primal)) 35%, transparent);
+    color: var(--dlux-accent-text, var(--primal));
+}
+
+.dlux-account-tabs__tab[aria-current] {
+    border-bottom-color: currentColor;
+    color: var(--dlux-accent-text, var(--primal));
+}
+
+.dlux-account-tabs__tab:focus-visible {
+    border-radius: 0.4rem;
+    outline: 2px solid var(--dlux-accent-text, var(--primal));
+    outline-offset: -2px;
+}
+
+@media (max-width: 767.98px) {
+    /* One row that slides; account_tabs.js brings the open tab into view. */
+    .dlux-account-tabs__list {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+
+    .dlux-account-tabs__list > li {
+        flex: none;
+    }
+}
+
+/* On paper there is no strip, so there the page keeps its own title. */
+@media screen and (max-width: 767.98px) {
+    .dlux-account-tabs {
+        margin-bottom: 0.75rem;
+    }
+
+    .dlux-account-tabs__tab {
+        min-height: 44px;
+    }
+
+    /* The open tab says it already; a screen reader still finds the heading. */
+    .dlux-account-tabs ~ .page-title,
+    .dlux-ribbon-title-in-tab {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px !important;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dlux-account-tabs__tab {
+        transition: none;
+    }
+}

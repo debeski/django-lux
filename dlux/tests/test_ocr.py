@@ -5,6 +5,8 @@ import shutil
 import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
+from threading import Barrier, Thread
+from unittest import skipUnless
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
@@ -14,7 +16,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
+from django.db import DataError, OperationalError, connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from dlux import ocr
@@ -26,6 +30,7 @@ from dlux.ocr.views import text_available
 REAL_ENGINE_INSTALLED = ocr.engine_installed
 from dlux.tests.document_files_app.models import Paper
 from dlux.tests.harness import expect_logs
+from dlux.utils.arabic import arabic_search_pattern, asked_together, terms_asked_together
 
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
 
@@ -67,6 +72,18 @@ def configure(**values):
     record.extra_config = extra
     record.save()
     cache.clear()
+
+
+def refusing(times, error):
+    """The database refuses a finished text so often."""
+    save, left = FileText.save, [error] * times
+
+    def refuse(one, *args, **kwargs):
+        if one.status == 'done' and left:
+            raise left.pop()
+        return save(one, *args, **kwargs)
+
+    return patch.object(FileText, 'save', refuse)
 
 
 class OCRTestCase(TestCase):
@@ -244,6 +261,55 @@ class RunTests(OCRTestCase):
         row.refresh_from_db()
         self.assertEqual((row.status, row.error), ('failed', 'cannot open the PDF'))
 
+    @expect_logs(('dlux', 'WARNING'))
+    def test_a_text_that_the_database_refuses_is_stored_later(self):
+        row = self.rows(self.paper()).get()
+        with patch('dlux.ocr.service.STORE_DELAYS', (0, 0)):
+            with refusing(3, OperationalError('gone')), self.assertRaisesRegex(ocr.client.OCRUnavailable, 'could not be stored: gone'):
+                self.read(row)
+            row.refresh_from_db()
+            # Waiting, so the task that tries again reads it.
+            self.assertEqual((row.status, row.text, row.finished_at), ('pending', '', None))
+            with refusing(2, OperationalError('gone')):
+                self.assertEqual(self.read(row).call_count, 1)
+            self.assertEqual((row.status, row.text, row.error), ('done', payload()['text'], ''))
+
+    @expect_logs(('dlux', 'WARNING'))
+    def test_a_text_is_read_again_after_the_database_was_away(self):
+        """Away so long that not even "pending" could be stored: the file still says "running"."""
+        from dlux.jobs import ocr_file
+        from dlux.taskrunner import Retry, TaskContext
+
+        row, save, away = self.rows(self.paper()).get(), FileText.save, []
+
+        def read(_content):
+            away.append(True)
+            return payload()
+
+        def stored(one, *args, **kwargs):
+            if away:
+                raise OperationalError('gone')
+            return save(one, *args, **kwargs)
+
+        with patch.object(FileText, 'save', stored), patch('dlux.ocr.service.time.sleep'), \
+                patch('dlux.ocr.service.call_service', side_effect=read), self.assertRaises(Retry):
+            ocr_file.call(row.pk)
+        row.refresh_from_db()
+        self.assertEqual(row.status, 'running')
+        with patch('dlux.ocr.service.call_service', return_value=payload()):
+            ocr_file.invoke(TaskContext(task_name=ocr_file.name, attempt=2), (row.pk,), {})
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.text, row.attempts), ('done', payload()['text'], 2))
+
+    def test_a_text_that_no_database_takes_fails_at_once(self):
+        row = self.rows(self.paper()).get()
+        for error in (ValueError('a NUL character'), DataError('a NUL character')):
+            FileText.objects.filter(pk=row.pk).update(status='pending')
+            with refusing(9, error), patch('dlux.ocr.service.time.sleep') as sleep:
+                self.read(row)
+            sleep.assert_not_called()
+            self.assertEqual((row.status, row.error), ('failed', 'The text could not be stored: a NUL character'))
+
     def test_a_busy_engine_is_told_apart_from_an_outage(self):
         from dlux.ocr.client import OCRBusy, call_service
 
@@ -387,6 +453,66 @@ class SearchTests(OCRTestCase):
 
         self.assertFalse(is_model_loggable('dlux.filetext'))
         self.assertNotIn(FileText, _searchable_models(admin))
+
+
+class TextsReadOnceTests(OCRTestCase):
+    """Several words from one reading of the texts."""
+    TEXTS = ('Lease of the north harbour', 'عقد ايجار الميناء رقم ١١٢', 'north wind', '')
+    TERMS = ['lease', 'north', 'الميناء', 'إيجار', '112', 'nothing', 'ء']
+
+    def setUp(self):
+        super().setUp()
+        self.content_type = ContentType.objects.get_for_model(Paper)
+        self.papers = [Paper.objects.create(title=f'Paper {number}') for number in range(len(self.TEXTS))]
+        for paper, text in zip(self.papers, self.TEXTS):
+            self.text(paper, text)
+        self.text(self.papers[3], 'lease once', is_current=False, file_sha256='1' * 64)
+
+    def text(self, paper, text, **values):
+        return FileText.objects.create(**{
+            'content_type': self.content_type, 'object_id': paper.pk, 'field_name': 'pdf_file', 'file_name': 'a.pdf',
+            'file_sha256': '0' * 64, 'is_current': True, 'status': 'done', 'text': text, **values})
+
+    def found(self, term):
+        return set(Paper.objects.filter(service.search_q(Paper, term)).values_list('pk', flat=True))
+
+    def test_the_answers_are_those_of_one_question_for_each_word(self):
+        apart = {term: self.found(term) for term in self.TERMS}
+        self.assertEqual(apart['north'], {self.papers[0].pk, self.papers[2].pk})
+        self.assertEqual(apart['lease'], {self.papers[0].pk})
+        with asked_together(self.TERMS):
+            self.assertEqual({term: self.found(term) for term in self.TERMS}, apart)
+            self.assertEqual(self.found('wind'), {self.papers[2].pk})
+        with patch.object(service, 'config', return_value={**ocr.DEFAULTS, 'search': False}), asked_together(['north']):
+            self.assertEqual(self.found('north'), set())
+
+    @skipUnless(connection.vendor == 'postgresql', 'only PostgreSQL reads them together')
+    def test_the_texts_are_read_once_and_only_when_asked(self):
+        with CaptureQueriesContext(connection) as asked, asked_together(self.TERMS):
+            pass
+        self.assertFalse(asked.captured_queries)
+        with CaptureQueriesContext(connection) as asked, asked_together(self.TERMS):
+            for term in self.TERMS:
+                self.found(term)
+        self.assertEqual(sum('~*' in one['sql'] for one in asked.captured_queries), 1)
+
+    @skipUnless(connection.vendor == 'postgresql', 'only PostgreSQL reads them together')
+    def test_two_threads_keep_their_own_words(self):
+        met, answers = Barrier(2, timeout=10), {}
+
+        def ask(term):
+            with asked_together([term]):
+                met.wait()
+                answers[term] = [terms_asked_together().patterns for _turn in range(50)]
+                met.wait()
+
+        threads = [Thread(target=ask, args=(term,)) for term in ('lease', 'north')]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        for term in ('lease', 'north'):
+            self.assertEqual(set(answers[term]), {(arabic_search_pattern(term),)})
 
 
 class SettingsFormTests(OCRTestCase):

@@ -397,14 +397,15 @@ browser's address bar, and `100dvh` is the part that shows.
 
 ## Assisted entry
 
-Two independent aids for repetitive data entry, each a user preference:
+Independent aids for data entry, each a user preference:
 
 | Preference | Default | Behaviour |
 | --- | --- | --- |
 | `autofill_from_related` | on | Choosing a ForeignKey copies that record's matching-named fields into the form. Reacts only to a deliberate selection. |
 | `sticky_forms` | off | A new form starts pre-filled from the last record the user created. Off by default because it changes a form nobody touched. |
+| `second_label_suggestions` | on | Offers the text of a field [in the site's other language](second-labels.md#suggestions). |
 
-Neither feature gates the other. Only sticky forms gets an inline switch, on the
+No feature gates another. Only sticky forms gets an inline switch, on the
 forms that support it; filling from a related record reacts to a deliberate
 selection and is configured from Options alone. Turning sticky off clears the
 remembered record id.

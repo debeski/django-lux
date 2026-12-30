@@ -44,13 +44,13 @@
         document.addEventListener('pointerout', handlePointerOut);
         document.addEventListener('focusin', handleFocusIn);
         document.addEventListener('focusout', handleFocusOut);
-        document.addEventListener('click', hideTooltip);
+        document.addEventListener('click', handleClick, true);
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 hideTooltip();
             }
         });
-        window.addEventListener('scroll', hideTooltip, true);
+        window.addEventListener('scroll', handleScroll, true);
         window.addEventListener('resize', hideTooltip);
     }
 
@@ -202,10 +202,12 @@
 
         tooltip.dataset.placement = best.placement;
         tooltip.dataset.tooltipKind = tooltipConfig.name;
-        tooltip.style.left = `${Math.round(left)}px`;
-        tooltip.style.top = `${Math.round(top)}px`;
-        tooltip.style.setProperty('--dlux-tooltip-arrow-x', `${Math.round(arrowX)}px`);
-        tooltip.style.setProperty('--dlux-tooltip-arrow-y', `${Math.round(arrowY)}px`);
+        const zoom = window.DluxDom?.zoom() || 1;
+        const px = (value) => `${Math.round(value / zoom)}px`;
+        tooltip.style.left = px(left);
+        tooltip.style.top = px(top);
+        tooltip.style.setProperty('--dlux-tooltip-arrow-x', px(arrowX));
+        tooltip.style.setProperty('--dlux-tooltip-arrow-y', px(arrowY));
         tooltip.classList.add('show');
     }
 
@@ -240,6 +242,31 @@
         }
     }
 
+    // Tab scrolls its control into view, so the tooltip of a control the keyboard is on goes along.
+    function handleScroll(event) {
+        if (!tooltipTarget || !tooltipTarget.matches(':focus-visible')) {
+            hideTooltip();
+            return;
+        }
+        const scroller = event.target instanceof Element ? event.target : document.documentElement;
+        window.cancelAnimationFrame(tooltipFrame);
+        tooltipFrame = window.requestAnimationFrame(() => {
+            if (inView(tooltipTarget, scroller)) {
+                positionTooltip();
+            } else {
+                tooltip.classList.remove('show');
+            }
+        });
+    }
+
+    function inView(target, scroller) {
+        const box = target.getBoundingClientRect();
+        const clip = scroller !== document.documentElement && scroller.contains(target)
+            ? scroller.getBoundingClientRect() : { top: 0, left: 0, bottom: Infinity, right: Infinity };
+        return box.bottom > Math.max(0, clip.top) && box.top < Math.min(window.innerHeight, clip.bottom)
+            && box.right > Math.max(0, clip.left) && box.left < Math.min(window.innerWidth, clip.right);
+    }
+
     function handlePointerOver(event) {
         const match = matchTooltipTarget(event.target);
         if (match) {
@@ -260,8 +287,18 @@
 
     function handleFocusIn(event) {
         const match = matchTooltipTarget(event.target);
-        if (match) {
+        if (match && event.target.matches(':focus-visible')) {
             showTooltip(match.target, match.config);
+        }
+    }
+
+    // A press on what is switched off does nothing else, and a finger has no other way to its reason.
+    function handleClick(event) {
+        const match = matchTooltipTarget(event.target);
+        if (match && match.target.matches('[aria-disabled="true"]:not(:disabled)')) {
+            showTooltip(match.target, match.config);
+        } else {
+            hideTooltip();
         }
     }
 

@@ -43,6 +43,7 @@ from ..backup.errors import BackupError
 from ..backup.keys import describe_secrets, missing_container_key, missing_secrets_key
 from ..backup.restore import check_restore_keys, other_active_restore
 from ..utils.backup_progress import format_duration, missing_files_message, read_restore_progress
+from ..utils.download_names import download_name
 from ..files.serving import serve_stored
 from ..guards import require_current_password
 from ..notifications import notify
@@ -378,7 +379,7 @@ def _backup_ribbon(request):
 def _backup_action_specs(request=None):
     strings = get_strings()
     return [{
-        'label': strings.get('sysbackup_back_to_options', 'Back to Options'),
+        'label': strings.get('sysbackup_back_to_options', 'Back to Preferences'),
         'icon': 'bi bi-arrow-left',
         'css_class': 'btn btn-outline-secondary rounded-pill dlux-back-link',
         'url': reverse('options_view'),
@@ -584,12 +585,12 @@ def system_backup_download_view(request, token):
         raise Http404
     if not default_storage.exists(backup.file_path):
         raise Http404
-    stamp = timezone.localdate(backup.completed_at).isoformat()
+    kind = ('increment', backup.sequence) if backup.is_incremental else ()
     return serve_stored(
         request,
         backup.file_path,
         as_attachment=True,
-        filename=f'dlux-system-backup-{stamp}.dlb',
+        filename=download_name('backup', *kind, extension='dlb', when=backup.completed_at),
         content_type='application/octet-stream',
     )
 
@@ -654,13 +655,12 @@ def system_backup_chain_download_view(request, token):
         raise Http404
     if not all(default_storage.exists(path) for path in paths):
         raise Http404
-    stamp = timezone.localdate(backup.completed_at).isoformat()
     response = StreamingHttpResponse(
         (chunk for chunk in stream_chain_zip(paths) if chunk),
         content_type='application/zip',
     )
     response['Content-Disposition'] = content_disposition_header(
-        True, f'dlux-backup-chain-{stamp}-{backup.sequence}.zip')
+        True, download_name('backup', 'chain', backup.sequence, extension='zip', when=backup.completed_at))
     return response
 
 

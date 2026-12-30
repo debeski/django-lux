@@ -1,0 +1,13 @@
+{% load crispy_forms_tags %}{% comment %}
+One settings step on a page of its own or beside others: `form` is a form of
+dlux.forms.settings_steps.settings_step_form(). It saves in place (setup/js/step_page.js).
+{% endcomment %}
+{% with step=form.saved_steps.0 %}
+<form method="post" action="{% url 'settings_step' step %}" class="dlux-form {{ form.extra_form_class }}" novalidate
+      {% if form.is_multipart %}enctype="multipart/form-data"{% endif %}
+      data-dlux-step-page="{{ step }}" data-dlux-single-step-index="{{ form.single_step_index }}" data-dlux-unsaved-guard>
+    {% csrf_token %}
+    {% crispy form %}
+</form>
+<div class="small text-end mt-2" role="status" data-dlux-step-status="{{ step }}"></div>
+{% endwith %}

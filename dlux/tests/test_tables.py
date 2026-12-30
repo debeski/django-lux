@@ -257,7 +257,7 @@ class TableRenderingTests(TestCase):
         template = Template('{% load django_tables2 %}{% render_table table %}')
         html = template.render(Context({'table': table, 'request': request}))
 
-        self.assertIn('?page=3&amp;sort=-username', html)
+        self.assertIn('href="?sort=-username"', html)
 
     def test_user_table_renders_staff_tier_badges(self):
         table = UserTable(User.objects.filter(pk=self.global_staff.pk), request=self._request())
@@ -424,6 +424,9 @@ class TableRenderingTests(TestCase):
         table = AutoCapturedHostTable(User.objects.order_by('username'), request=request)
 
         self.assertEqual(table.dlux_per_page, 100)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.preferences.get('table_page_size'), 20)  # Until a page shows it.
+        table.as_html(request)
         self.user.profile.refresh_from_db()
         self.assertEqual(self.user.profile.preferences.get('table_page_size'), 100)
 

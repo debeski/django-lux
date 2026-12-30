@@ -1,0 +1,8 @@
+{% extends 'dlux/base.html' %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'e2e/css/file_fields.css' %}">
+<h1 class="h4 mb-3">{{ title }}</h1>
+{% include 'e2e/_file_fields.html' %}
+{% endblock %}

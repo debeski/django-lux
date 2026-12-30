@@ -81,7 +81,7 @@
     // The strings script that base.html loads just before this one has set
     // DLUX_STRINGS already; a settings preview embeds the table instead.
     window.DLUX_STRINGS = parseJsonScript('dlux-strings-data', null) || window.DLUX_STRINGS || {};
-    // Compatibility until v2.0 (docs/deprecation-countdown.md): project scripts
+    // Compatibility until 1.26.0 (docs/deprecation-countdown.md): project scripts
     // that parse the old embedded block get the table, serialised only if read.
     if (!document.getElementById('dlux-strings-data') && document.head) {
         const legacyStrings = document.createElement('script');

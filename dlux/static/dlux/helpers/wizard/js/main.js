@@ -22,13 +22,6 @@
         return null;
     }
 
-    function prepareWizardContainer(container) {
-        if (typeof window.__dluxPrepareWizardContainer !== 'function') {
-            return;
-        }
-        window.__dluxPrepareWizardContainer(container);
-    }
-
     function controlFor(container, selector) {
         const localControl = container.querySelector(selector);
         if (localControl) {
@@ -57,14 +50,13 @@
 
         // Prevent double-binding
         if (container.dataset.dluxWizardBound === 'true') return;
-        // A System Settings wizard needs its on-demand settings scripts (their
-        // container hooks) before it binds.
+        // A System Settings wizard needs its on-demand settings scripts before it
+        // binds: they start with the form and know which step it opens on.
         const assets = window.DluxAssets;
         if (assets && assets.missing(container).length) {
             assets.ensure(container).catch(() => {}).then(() => initWizard(container));
             return;
         }
-        prepareWizardContainer(container);
         container.dataset.dluxWizardBound = 'true';
 
         let currentStep = 0;

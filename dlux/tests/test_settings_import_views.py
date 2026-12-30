@@ -355,8 +355,8 @@ class SettingsImportViewTests(TestCase):
             html = self.client.get(self.review_url).json()['html']
             self.assertEqual('has no such page' in html, unknown, value)
 
-    def test_an_unknown_home_page_opens_the_profile_page(self):
-        profile = reverse('user_profile')
+    def test_an_unknown_home_page_opens_the_overview(self):
+        overview = reverse('account_overview')
         for value in ('old_app:list', '-1', 'a\x01b', 'javascript:alert(1)', 'gone.page'):
             row = SystemSettings.load()
             row.homepage_config = {**row.homepage_config, 'default_url': value}
@@ -366,15 +366,15 @@ class SettingsImportViewTests(TestCase):
             with self.subTest(value):
                 self.client.logout()
                 response = self.client.post(reverse('login'), {'username': 'plain', 'password': 'pw'})
-                self.assertRedirects(response, profile, fetch_redirect_response=False)
-                self.assertEqual(self.client.get(profile).status_code, 200)
+                self.assertRedirects(response, overview, fetch_redirect_response=False)
+                self.assertEqual(self.client.get(overview).status_code, 200)
 
     def test_an_unknown_public_page_opens_sign_in(self):
         from dlux.middleware import DluxMiddleware
 
         targets = DluxMiddleware._resolve_root_targets({'homepage_config': {
             'default_url': 'old_app:list', 'public': {'enabled': True, 'separate_url': True, 'url': 'old_app:front'}}})
-        self.assertEqual(targets['home_url'], reverse('user_profile'))
+        self.assertEqual(targets['home_url'], reverse('account_overview'))
         self.assertEqual(targets['anonymous_public_target'], reverse('login'))
 
 

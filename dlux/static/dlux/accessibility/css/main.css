@@ -31,15 +31,26 @@
 }
 
 /* The open or chosen one is turned round, whatever accent the theme fills it with. */
-:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-setup-step-nav__item.is-active):not(#_),
+:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-account-tabs__tab[aria-current], .dlux-density-option.is-active, .dlux-theme-choice[aria-pressed="true"], .dlux-setup-step-nav__item.is-active, .dlux-bottom-bar__place.active, .dlux-sidebar-notification-badge):not(#_),
 :root.accessibility-high-contrast .page-item.active > .page-link:not(#_) {
     background: var(--dlux-contrast-ink) !important;
     color: var(--dlux-contrast-ground) !important;
 }
 
-:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-setup-step-nav__item.is-active) *:not(#_) {
+:root.accessibility-high-contrast :is(.nav-link.active, .page-link.active, .list-group-item.active, .dropdown-item.active, .dlux-options-tab.is-active, .dlux-account-tabs__tab[aria-current], .dlux-density-option.is-active, .dlux-theme-choice[aria-pressed="true"], .dlux-setup-step-nav__item.is-active, .dlux-bottom-bar__place.active, .dlux-sidebar-notification-badge) *:not(#_) {
     background-color: transparent !important;
     color: inherit !important;
+}
+
+:root.accessibility-high-contrast .dlux-tooltip:not(#_) {
+    --dlux-tooltip-bg: var(--dlux-contrast-ink) !important;
+    background: var(--dlux-contrast-ink) !important;
+    color: var(--dlux-contrast-ground) !important;
+}
+
+/* Faint until pointed at; here they are always plain. */
+:root.accessibility-high-contrast :is(.dlux-pin-toggle, .dlux-pin__grip) {
+    opacity: 1 !important;
 }
 
 /* Strong borders make every button and field distinct */
@@ -57,6 +68,16 @@
 :root.accessibility-high-contrast :is(input, select, textarea):not(#_, [type="submit"], [type="button"], [type="reset"]) {
     border: 2px solid var(--dlux-contrast-ink) !important;
     background-color: var(--dlux-contrast-ground) !important;
+}
+
+/* A filter of several choices is one field, with its choices inside. */
+:root.accessibility-high-contrast :is(.dlux-filter-frame, .dlux-filter-check):not(#_) {
+    border: 2px solid var(--dlux-contrast-ink) !important;
+    background: var(--dlux-contrast-ground) !important;
+}
+
+:root.accessibility-high-contrast .dlux-filter-frame > select[multiple]:not(#_, #_ *) {
+    border: 0 !important;
 }
 
 /* Its tick is white. */
@@ -87,6 +108,15 @@
 /* Large Text Mode (Zoom x1.5) */
 :root.accessibility-large-text {
     zoom: 150% !important;
+    /* vw and dvh stay those of the screen, and are zoomed once more. */
+    --dlux-screen-width: 66.666vw;
+    --dlux-screen-height: 66.666vh;
+}
+
+@supports (height: 100dvh) {
+    :root.accessibility-large-text {
+        --dlux-screen-height: 66.666dvh;
+    }
 }
 
 :root.accessibility-large-text body {
@@ -104,6 +134,11 @@
     max-height: calc(66.666dvh - var(--header-height, 60px)) !important;
 }
 
+:root.accessibility-large-text :is(.sidebar, .sidebar-tab) {
+    height: calc(66.666vh - var(--header-height, 60px));
+    height: calc(66.666dvh - var(--header-height, 60px));
+}
+
 @media (max-width: 991.98px) {
     :root[data-dlux-page-scroll].accessibility-large-text body {
         height: auto !important;
@@ -116,6 +151,22 @@
     :root[data-dlux-page-scroll].accessibility-large-text #mainContent {
         height: auto !important;
         max-height: none !important;
+    }
+}
+
+/* The tour's library writes measured numbers into the place of its note: the text in it is enlarged, not the note. */
+:root.accessibility-large-text .driver-popover {
+    zoom: calc(1 / 1.5);
+}
+
+:root.accessibility-large-text .driver-popover > * {
+    zoom: 1.5;
+}
+
+/* Seven days side by side would be wider than a small phone. */
+@media (max-width: 399.98px) {
+    :root.accessibility-large-text .datepicker-dropdown {
+        zoom: 0.8;
     }
 }
 

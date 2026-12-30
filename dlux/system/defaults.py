@@ -5,6 +5,9 @@ callables and Django startup remain stable.
 """
 
 from .constants import (
+    BOTTOM_BAR_BESIDE,
+    BOTTOM_BAR_FROM_SIDEBAR,
+    DEFAULT_BOTTOM_BAR_PLACES,
     DEFAULT_HOME_URL,
     DEFAULT_FORM_DENSITY,
     DEFAULT_MODAL_SIZE,
@@ -21,6 +24,7 @@ from .constants import (
     DEFAULT_SIDEBAR_COLLAPSE_MODE,
     SIDEBAR_AUDIENCE_EVERYONE,
     DEFAULT_SIDEBAR_TOGGLE_ICON,
+    DEFAULT_SIDEBAR_TOGGLE_POSITION,
     DEFAULT_SIDEBAR_DENSITY,
     DEFAULT_TABLE_DENSITY,
     DEFAULT_TABLE_EDGES,
@@ -215,7 +219,8 @@ def default_tables_config():
     from .constants import TABLE_CONFIG_KEYS
 
     layout = default_layout_config()
-    return {**{key: layout[key] for key in TABLE_CONFIG_KEYS}, 'columns': {}}
+    return {**{key: layout[key] for key in TABLE_CONFIG_KEYS}, 'columns': {}, 'downloads': {}, 'file_names': {},
+            'second_labels': {}, 'second_label_site': {}, 'label_words': ''}
 
 
 def default_layout_config():
@@ -244,6 +249,7 @@ def default_layout_config():
         'ribbon_title': True,
         'ribbon_nesting': DEFAULT_RIBBON_NESTING,
         'ribbon_advanced_trigger': DEFAULT_RIBBON_ADVANCED_TRIGGER,
+        'ribbon_sticky': True,
         # Table row-actions trigger: 'context' (right-click/long-press menu),
         # 'column' (dedicated three-dot column), or 'both'.
         'row_actions_style': DEFAULT_ROW_ACTIONS_STYLE,
@@ -301,6 +307,8 @@ def default_titlebar_config():
         'show_title': True,
         'show_logo': True,
         'show_home_button': True,
+        # For whoever may open Sections, in a project that has section models.
+        'show_sections_button': True,
         'hide_on_public_unauthenticated_index': False,
         'buttons_shape': 'circle',
         'home_shape': 'circle',
@@ -344,13 +352,23 @@ def default_sidebar_config():
         'entries': [],
         'enable_reorder': True,
         'show_toolbar': True,
-        'show_sections_manager': True,
         'show_icons': True,
         'show_notification_badges': True,
         'density': DEFAULT_SIDEBAR_DENSITY,
         'allow_user_density': True,
         'collapse_mode': DEFAULT_SIDEBAR_COLLAPSE_MODE,
         'toggle_icon': DEFAULT_SIDEBAR_TOGGLE_ICON,
+        'toggle_position': DEFAULT_SIDEBAR_TOGGLE_POSITION,
+    }
+
+
+def default_bottom_bar_config():
+    return {
+        'enabled': False,
+        'mode': BOTTOM_BAR_BESIDE,
+        'source': BOTTOM_BAR_FROM_SIDEBAR,
+        'places': DEFAULT_BOTTOM_BAR_PLACES,
+        'entries': [],
     }
 
 
@@ -429,7 +447,7 @@ def default_backup_config():
         'retention_days': 0,
         'max_backups_to_keep': 0,
         'auto_export_target': 'dlux_backups',
-        'use_celery': True,
+        'run_in_background': True,
         'exclude_models': [],
         'stall_timeout_minutes': 30,
         'auto_retry_enabled': True,

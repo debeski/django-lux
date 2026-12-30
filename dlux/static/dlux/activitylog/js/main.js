@@ -6,7 +6,7 @@ window.DluxDom.component('#activityLogDetailModal', function (modalEl, scope) {
     autoSubmitElements.forEach(element => {
         element.addEventListener('change', function() {
             const form = this.form;
-            if (!window.DluxInplace || !window.DluxInplace.submit(form)) form.submit();
+            if (!window.DluxInplace || !window.DluxInplace.submit(form, null, this)) form.submit();
         });
     });
 

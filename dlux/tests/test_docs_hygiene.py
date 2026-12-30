@@ -189,7 +189,7 @@ class DocsHygieneTests(SimpleTestCase):
 #: The page of each System Settings step, by the step's slug (``SETUP_STEPS``).
 SETTINGS_PAGES = {
     'branding': 'branding', 'languages': 'languages', 'email': 'email', 'security': 'access-and-security',
-    'appearance': 'themes-and-fonts', 'titlebar': 'titlebar', 'sidebar': 'sidebar', 'navbar': 'navbar',
+    'appearance': 'themes-and-fonts', 'titlebar': 'titlebar', 'sidebar': 'sidebar', 'bottom_bar': 'bottom-bar', 'navbar': 'navbar',
     'ribbon': 'ribbon', 'tables': 'tables', 'layout': 'components', 'homepage': 'home-and-public-pages',
     'login_page': 'login-page', 'profile': 'profile-page', 'search': 'global-search',
     'notifications': 'notifications', 'logging': 'logging', 'backups': 'system-backup', 'extras': 'extra-features',

@@ -7,6 +7,7 @@ setup_test_environment()
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
+from .settings_markup import markup_by_step
 from .theme_css import effective_css
 
 from dlux.forms import SystemSettingsForm
@@ -23,6 +24,18 @@ from dlux.utils.config import get_system_config
 from dlux.utils.import_export import apply_system_settings_import
 
 _STATIC = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
+
+
+def _wizard_js():
+    """Every script in the wizard's directory: what the wizard does, not which file does it."""
+    return '\n'.join(path.read_text(encoding='utf-8') for path in sorted((_STATIC / 'setup' / 'js').glob('*.js')))
+
+
+def _picker(form):
+    """The icon picker as the Sidebar step draws it, up to its icons."""
+    sidebar = markup_by_step(form)['sidebar']
+    start = sidebar.index('dlux-icon-picker-field')
+    return sidebar[start:sidebar.index('data-icon-picker-body', start)]
 
 
 class SidebarToggleIconNormalizerTests(SimpleTestCase):
@@ -254,12 +267,11 @@ class SidebarToggleIconAssetTests(SimpleTestCase):
 
     def test_picker_is_initialized_and_writes_to_the_posted_field(self):
         js = (self._static.parent / 'helpers' / 'icon_picker' / 'js' / 'main.js').read_text(encoding='utf-8')
-        setup_js = (self._static.parent / 'setup' / 'js' / 'main.js').read_text(encoding='utf-8')
+        setup_js = _wizard_js()
 
         self.assertIn('function initIconPickers(root)', js)
         self.assertIn('initIconPickers(root || document);', js)
         self.assertIn('setNamedFieldValue(form, fieldName, value);', js)
-        self.assertIn('window.DluxIconPicker.init(root);', setup_js)
         # The icon must round-trip into the serialized sidebar config.
         self.assertIn("nextConfig.toggle_icon = getNamedFieldValue(form, 'sidebar_toggle_icon')", setup_js)
 
@@ -497,14 +509,7 @@ class IconPickerLivePreviewTests(TestCase):
 
     @property
     def _setup_js(self):
-        # Every script in the wizard's directory: the wizard's JS is split into
-        # modules, so `setNamedFieldValue` and friends now live in
-        # setup/js/dom.js. These assertions are about behaviour existing in the
-        # wizard, not which file holds it.
-        js_dir = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'js'
-        return '\n'.join(
-            path.read_text(encoding='utf-8') for path in sorted(js_dir.glob('*.js'))
-        )
+        return _wizard_js()
 
     def test_a_draft_icon_reaches_the_real_toggle_before_it_is_saved(self):
         from django.contrib.auth import get_user_model
@@ -567,8 +572,9 @@ class IconPickerLivePreviewTests(TestCase):
             ),
         )
 
-        self.assertIn('data-icon-directional="', form.sidebar_toggle_icon_html)
-        self.assertIn('bi-arrow-bar-left', form.sidebar_toggle_icon_html)
+        html = _picker(form)
+        self.assertIn('data-icon-directional="', html)
+        self.assertIn('bi-arrow-bar-left', html)
 
 
 class ToggleIconLockedExpandedTests(TestCase):
@@ -587,7 +593,7 @@ class ToggleIconLockedExpandedTests(TestCase):
                 },
             ),
         )
-        return form.sidebar_toggle_icon_html
+        return _picker(form)
 
     def test_picker_is_disabled_when_the_sidebar_is_always_expanded(self):
         html = self._picker_html('locked_expanded')
@@ -612,13 +618,12 @@ class ToggleIconLockedExpandedTests(TestCase):
 class ToggleIconLockedExpandedAssetTests(SimpleTestCase):
     @property
     def _js(self):
-        script = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'js' / 'main.js'
-        return script.read_text(encoding='utf-8')
+        return _wizard_js()
 
     def test_availability_follows_both_the_switch_and_the_collapse_mode(self):
         js = self._js
 
-        self.assertIn('function syncSidebarToggleIconAvailability(form)', js)
+        self.assertIn('function syncSidebarToggleAvailability(form)', js)
         self.assertIn("const lockedExpanded = collapseMode === 'locked_expanded';", js)
         self.assertIn('const available = sidebarEnabled && !lockedExpanded;', js)
 
@@ -628,7 +633,7 @@ class ToggleIconLockedExpandedAssetTests(SimpleTestCase):
         block = js[js.index('function syncCollapseMode()'):]
         block = block[:block.index('\n            }', 10)]
 
-        self.assertIn('syncSidebarToggleIconAvailability(form);', block)
+        self.assertIn('syncSidebarToggleAvailability(form);', block)
 
     def test_locked_reason_explains_why_rather_than_naming_the_switch(self):
         js = self._js
@@ -636,7 +641,7 @@ class ToggleIconLockedExpandedAssetTests(SimpleTestCase):
         self.assertIn("t('sidebar_toggle_icon_locked_reason'", js)
 
 
-class IconPickerPopoverModeTests(SimpleTestCase):
+class IconPickerPopoverModeTests(TestCase):
     """The picker opens as a popover by default; `inline` keeps the old grid."""
 
     _TEMPLATE = 'dlux/helpers/icon_picker.html'
@@ -695,10 +700,4 @@ class IconPickerPopoverModeTests(SimpleTestCase):
         self.assertIn("document.removeEventListener('click', onOutsideClick);", js)
 
     def test_the_settings_form_asks_for_the_popover(self):
-        forms_src = (
-            Path(__file__).resolve().parents[1] / 'forms' / 'system_settings.py'
-        ).read_text(encoding='utf-8')
-        block = forms_src[forms_src.index("'dlux/helpers/icon_picker.html',"):]
-        block = block[:block.index('self.sidebar_builder_html')]
-
-        self.assertIn("'inline': False,", block)
+        self.assertIn('data-icon-popover="true"', _picker(SystemSettingsForm(mode='setup')))

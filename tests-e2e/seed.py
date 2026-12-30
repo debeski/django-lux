@@ -146,6 +146,21 @@ def main():
             'enabled': True, 'title': 'Citizen Services', 'show_titlebar': True}}
     if '--every-option' in sys.argv:
         every_option(s)
+    style = next((arg.partition('=')[2] for arg in sys.argv if arg.startswith('--options-style=')), '')
+    if style:
+        s.layout_config = {**(s.layout_config or {}), 'options_style': style}
+        s.options_style_rev = 1
+    if '--every-choice' in sys.argv:
+        # Every card of Options a person can have.
+        s.theme_picker_location = 'disabled'
+        s.homepage_config = {**(s.homepage_config or {}), 'allow_user_override': True}
+        s.navbar_config = {**(s.navbar_config or {}), 'enabled': True, 'allow_user_mode_override': True}
+    if '--sign-up-without-mail' in sys.argv:
+        # Both features that need mail are on, and the mail connection is not complete.
+        s.registration_config = {**(s.registration_config or {}), 'public_registration_enabled': True}
+        s.auth_config = {**(s.auth_config or {}), 'email_2fa': True}
+        s.email_config = {**(s.email_config or {}), 'enabled': True, 'transport': 'direct',
+                          'secret_storage': 'encrypted_db', 'host': '', 'username': 'sender', 'default_from_email': ''}
     if os.environ.get('DLUX_E2E_MENU_ENTRIES'):
         # As a menu saved by 1.18 left it: every route it found, pages or not.
         entry = lambda name: {'kind': 'item', 'id': name, 'url_name': name, 'label': name, 'icon': 'bi-link-45deg'}
@@ -155,6 +170,50 @@ def main():
              'items': [entry(name) for name in ('sample_unsure', 'sample_data', 'sample_move', 'sample_gone')]},
         ]}
     s.save()
+    if '--volumes' in sys.argv:
+        # Typed in another sequence than their dates (table_sorting.test.mjs).
+        from datetime import date
+
+        from dlux.tests.document_files_app.models import Press, Volume
+
+        presses = [Press.objects.create(name=name, rank=rank) for name, rank in (('North Press', 1), ('Harbour Press', 2))]
+        for number, (title, day) in enumerate((('Maps', 9), ('Tides', 2), ('Birds', 9), ('Winds', 25), ('Stones', None)), 1):
+            Volume.objects.create(title=title, number=number, worth=100 - number, press=presses[number % 2],
+                                  published=date(2026, 3, day) if day else None)
+        s.search_config = {**(s.search_config or {}), 'include_data': True}
+        s.save()
+        if '--label-records' in sys.argv:
+            # Three titles that the word list knows, and two that nobody does (automatic_labels.test.mjs).
+            Volume.objects.bulk_create([Volume(title=title) for title in ('Active', 'active', 'Address', 'Harbour office', 'Harbour office')])
+        if '--second-labels' in sys.argv:
+            # Two titles and a press in Arabic too, one of them added automatically (second_labels_shown.test.mjs).
+            from dlux.second_labels import write
+
+            s.tables_config = {**(s.tables_config or {}), 'second_label_site': {'main': 'typed'}, 'second_labels': {
+                'document_files_app.volume': {'title': 'hand'}, 'document_files_app.press': {'name': 'hand'}}}
+            s.save()
+            for model, name, original, text, by_person in (
+                    (Volume, 'title', 'Maps', 'خرائط', True), (Volume, 'title', 'Tides', 'المد والجزر', False),
+                    (Press, 'name', 'North Press', 'مطبعة الشمال', True)):
+                write(model.objects.get(**{name: original}), name, 'ar', text, by_person=by_person)
+        if '--downloads' in sys.argv:
+            # Lists that offer files, and one file that is no longer on the disk (table_downloads.test.mjs).
+            from django.core.files.base import ContentFile
+
+            for volume in Volume.objects.exclude(title='Stones'):
+                volume.scan.save(f'{volume.title}.pdf', ContentFile(b'%PDF-1.4 ' + volume.title.encode()))
+            Volume.objects.filter(title='Winds').update(scan='volumes/gone.pdf')
+            from dlux.tests.document_files_app.models import Portrait
+
+            for name in ('Ann', 'Ben'):
+                portrait = Portrait(name=name)
+                for field, ending in (('photo', 'png'), ('photo_original', 'png'), ('public_copy', 'png'), ('paper', 'pdf')):
+                    getattr(portrait, field).save(f'{name}.{ending}', ContentFile(f'{name} {field}'.encode()), save=False)
+                portrait.save()
+            s.tables_config = {**(s.tables_config or {}),
+                               'downloads': {'document_files_app.volume': {'offer': ['excel_page', 'excel_filtered', 'files_page']}},
+                               'file_names': {'document_files_app.volume': {'prefix': 'model', 'fields': ['number', 'title']}}}
+            s.save()
     many_logs = next((int(arg.partition('=')[2]) for arg in sys.argv if arg.startswith('--many-logs=')), 0)
     if many_logs:
         # Enough rows for several pages of the activity log.
@@ -198,13 +257,14 @@ def every_option(s):
     }
     s.sidebar_config = {
         **(s.sidebar_config or {}), 'enabled': True, 'audience': 'staff', 'accent_edge': True,
-        'enable_reorder': False, 'show_sections_manager': False, 'show_icons': False, 'show_notification_badges': False,
+        'enable_reorder': False, 'show_icons': False, 'show_notification_badges': False,
         'allow_user_density': False, 'collapse_mode': 'hidden', 'toggle_icon': 'bi-layout-sidebar',
+        'toggle_position': 'sidebar',
     }
     s.navbar_config = {**(s.navbar_config or {}), 'enabled': True, 'default_mode': 'history', 'allow_user_mode_override': False}
     s.titlebar_config = {
         **(s.titlebar_config or {}), 'show_logo': True, 'logo_treatment': 'plate', 'logo_treatment_shape': 'pill',
-        'user_hub_style': 'titlebar_actions', 'actions_layout': 'grouped',
+        'user_hub_style': 'titlebar_actions', 'actions_layout': 'grouped', 'show_sections_button': False,
     }
     s.search_config = {'enabled': True, 'display_mode': 'always', 'include_data': True}
     s.login_config = {**(s.login_config or {}), 'style': 'fullpage', 'logo_treatment': 'plate',

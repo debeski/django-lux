@@ -330,7 +330,7 @@ controls only the first-launch setup UI language and direction. The saved system
 default language is selected separately in the Languages step and can be
 different.
 
-![The setup wizard on its first step, Branding, with its nineteen steps and the project's own step listed above](images/setup-wizard.webp)
+![The setup wizard on its first step, Branding, with its twenty steps and the project's own step listed above](images/setup-wizard.webp)
 
 The wizard then walks through every System Settings step in order, from Branding
 and Languages to Backups and Extra Features, plus a final Project Settings step

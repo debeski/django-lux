@@ -11,8 +11,8 @@
     position: fixed;
     top: calc(var(--header-height) + 10px);
     inset-inline-end: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
-    width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)));
-    max-height: calc(100dvh - var(--header-height) - 20px);
+    width: min(var(--dlux-dropdown-width), calc(var(--dlux-screen-width, 100vw) - (var(--dlux-dropdown-edge-gap) * 2)));
+    max-height: calc(var(--dlux-screen-height, 100vh) - var(--header-height) - 20px);
     background: var(--dlux-glass-bg);
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -71,12 +71,47 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-decoration: none;
     /* The name may be written the other way than the page. */
     text-align: left;
 }
 
 [dir="rtl"] .dlux-display-name {
     text-align: right;
+}
+
+/* The whole head of the card is the link to the account. */
+.dlux-display-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.dlux-display-name:focus-visible {
+    outline: none;
+}
+
+.dlux-display-name:focus-visible::after {
+    border-radius: var(--dlux-dropdown-radius);
+    outline: 2px solid var(--dlux-accent-text, var(--primal));
+    outline-offset: -6px;
+}
+
+/* A line may run the other way than the page; it stays under the name. */
+.dlux-user-tagline,
+.dlux-profile-tagline {
+    overflow-wrap: anywhere;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+}
+
+.dlux-user-tagline {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--title);
+    font-size: 0.875rem;
+    line-height: 1.35;
 }
 
 .dlux-user-role {
@@ -232,7 +267,7 @@
         inset-inline: calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-start, 0px)) calc(var(--dlux-dropdown-edge-gap) + var(--dlux-safe-end, 0px));
         width: auto;
         max-width: none;
-        max-height: calc(100dvh - var(--header-height) - 16px - var(--dlux-safe-bottom, 0px));
+        max-height: calc(var(--dlux-screen-height, 100vh) - var(--header-height) - 16px - var(--dlux-safe-bottom, 0px));
         overflow-y: auto;
         overscroll-behavior: contain;
         transform-origin: top center;
@@ -271,9 +306,9 @@
     }
 
     .dlux-dropdown-toolbar {
-        padding: 12px;
+        padding: 12px 18px;
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: space-between;
         gap: 8px 10px;
     }
 
@@ -307,5 +342,22 @@
     .dlux-tool-btn {
         width: 40px;
         height: 40px;
+    }
+}
+
+@media (max-width: 389.98px) {
+    /* Drawn 1.5 times as large, so all four still stand in one row. */
+    :root.accessibility-large-text .dlux-dropdown-toolbar {
+        padding-inline: 10px;
+        gap: 4px;
+    }
+
+    :root.accessibility-large-text .dlux-toolbar-right {
+        gap: 4px;
+    }
+
+    :root.accessibility-large-text .dlux-tool-btn {
+        width: 36px;
+        height: 36px;
     }
 }

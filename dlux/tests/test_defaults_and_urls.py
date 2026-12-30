@@ -1,4 +1,4 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import options_page_source, setup_test_environment
 
 setup_test_environment()
 
@@ -15,6 +15,8 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from types import SimpleNamespace
 from unittest.mock import call, patch
+
+from crispy_forms.utils import render_crispy_form
 from pathlib import Path
 from io import StringIO
 from html.parser import HTMLParser
@@ -41,9 +43,12 @@ from dlux.system.constants import (
 )
 from dlux.context_processors import dlux_context
 from dlux.forms import SystemSettingsForm, _build_file_widget
+from dlux.forms.settings_steps import settings_step_form
 from dlux.models import SystemSettings
+from dlux.tests.settings_markup import markup_by_step
 from dlux.tests.theme_css import effective_css
 from dlux.themes import get_theme_names
+from dlux.translations import get_strings
 from dlux.utils import (
     decrypt_email_secret,
     export_system_settings_payload,
@@ -498,6 +503,13 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
         # search/theme/language became orderable after these orders were stored.
         # Appending them would have shoved them behind every key an admin had ever
         # arranged; they belong where they were designed to sit.
+        # The Sections button goes right before the gear, also where the gear was moved.
+        for order in (['settings', 'home', 'auth'], ['auth', 'settings', 'home'], ['home', 'auth', 'settings']):
+            whole = normalize_titlebar_actions_order(order)
+            self.assertEqual(whole[whole.index('sections') + 1], 'settings', order)
+            self.assertEqual([key for key in whole if key in order], order)
+        self.assertEqual(stored_order(normalize_titlebar_actions_order(['sections', 'home', 'settings']),
+                                      'sections', 'home', 'settings'), ['sections', 'home', 'settings'])
         legacy = normalize_titlebar_actions_order(
             ['notifications', 'home', 'profile', 'help', 'users', 'activity', 'reports', 'settings', 'auth']
         )
@@ -539,6 +551,41 @@ class DluxDefaultRouteTests1(_DluxDefaultRouteBase):
             {'entries': []},
         )
         self.assertEqual(preserved['hierarchy']['nodes'][0]['id'], 'kept')
+
+    def test_navbar_seed_gives_a_page_only_the_names_typed_for_it(self):
+        seeded = seed_navbar_config_from_sidebar(
+            {'enabled': True, 'hierarchy': {'nodes': []}},
+            {'entries': [
+                {'kind': 'item', 'id': 'manage_users', 'url_name': 'manage_users', 'label': 'User Management'},
+                {'kind': 'item', 'id': 'reports_overview', 'url_name': 'reports_overview', 'label': 'Reports',
+                 'labels': {'ar': 'الأرقام'}},
+                {'kind': 'group', 'id': 'work', 'label': 'Work', 'labels': {'ar': 'العمل'}, 'items': [
+                    {'kind': 'item', 'id': 'gone_page', 'url_name': 'gone_page', 'label': 'Gone'}]},
+            ]},
+            lang_code='en',
+        )
+
+        users, reports, work = seeded['hierarchy']['nodes']
+        self.assertNotIn('labels', users)
+        self.assertEqual(reports['labels'], {'ar': 'الأرقام'})
+        self.assertEqual(work['labels'], {'en': 'Work', 'ar': 'العمل'})
+        self.assertEqual(work['children'][0]['labels'], {'en': 'Gone'})
+
+    def test_a_page_named_in_one_language_keeps_its_own_name_in_the_others(self):
+        request = RequestFactory().get('/sys/users/')
+        request.resolver_match = SimpleNamespace(view_name='manage_users', url_name='manage_users')
+        config = {'enabled': True, 'hierarchy': {'nodes': [{
+            'kind': 'manual', 'id': 'work', 'labels': {'en': 'Work'}, 'children': [
+                {'kind': 'route', 'id': 'manage_users', 'url_name': 'manage_users', 'labels': {'en': 'Team'}, 'children': []}],
+        }]}}
+
+        def names(language):
+            crumbs = build_navbar_hierarchy_crumbs(request, config, language, get_strings(language))
+            return [crumb['label'] for crumb in crumbs[-2:]]
+
+        self.assertEqual(names('en'), ['Work', 'Team'])
+        # A word has no name of its own, so the one it has shows everywhere.
+        self.assertEqual(names('ar'), ['Work', get_strings('ar')['manage_users']])
 
     def test_navbar_hierarchy_runtime_crumbs_win_over_static_route_tree(self):
         request = RequestFactory().get('/documents/record/')
@@ -911,7 +958,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         request.resolver_match = SimpleNamespace(view_name='dlux:options_view', url_name='options_view')
         catalog = [{
             'url_name': 'options_view',
-            'label': 'Application Options',
+            'label': 'Preferences',
             'url': '/sys/options/',
             'group_key': 'dlux',
         }]
@@ -924,7 +971,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
                 {'navbar_root': 'Root', 'navbar_system': 'System'},
             )
 
-        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'System', 'Application Options'])
+        self.assertEqual([crumb['label'] for crumb in crumbs], ['Root', 'System', 'Preferences'])
         self.assertFalse(crumbs[1]['clickable'])
         self.assertTrue(crumbs[2]['clickable'])
 
@@ -937,7 +984,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         catalog = [
             {
                 'url_name': 'options_view',
-                'label': 'Application Options',
+                'label': 'Preferences',
                 'url': '/sys/options/',
                 'group_key': 'dlux',
             },
@@ -959,7 +1006,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
 
         self.assertEqual(
             [crumb['label'] for crumb in crumbs],
-            ['Root', 'System', 'Application Options', 'Backup & Restore'],
+            ['Root', 'System', 'Preferences', 'Backup & Restore'],
         )
         self.assertFalse(crumbs[1]['clickable'])
         self.assertTrue(crumbs[2]['clickable'])
@@ -988,7 +1035,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         catalog = [
             {
                 'url_name': 'options_view',
-                'label': 'Application Options',
+                'label': 'Preferences',
                 'url': '/sys/options/',
                 'group_key': 'dlux',
             },
@@ -1012,7 +1059,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
             [crumb['label'] for crumb in crumbs],
             ['Root', 'System', 'Maintenance', 'Backup & Restore'],
         )
-        self.assertNotIn('Application Options', [crumb['label'] for crumb in crumbs])
+        self.assertNotIn('Preferences', [crumb['label'] for crumb in crumbs])
 
     def test_navbar_frontend_uses_language_aware_history_and_allows_system_routes_in_builder(self):
         navbar_js = Path('dlux/static/dlux/navbar/js/main.js').read_text(encoding='utf-8')
@@ -1038,12 +1085,12 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         self.assertNotIn('crumb.clickable && crumb.url && !isCurrent', navbar_js)
 
     def test_navbar_builder_renders_pinned_root_selector(self):
-        form = SystemSettingsForm(instance=SystemSettings(is_configured=False), mode='setup')
+        html = render_crispy_form(SystemSettingsForm(instance=SystemSettings(is_configured=False), mode='setup'))
 
-        self.assertIn('data-navbar-root-select', form.navbar_builder_html)
-        self.assertIn('value="neutral"', form.navbar_builder_html)
-        self.assertIn('value="home"', form.navbar_builder_html)
-        self.assertIn('Navigation Root', form.navbar_builder_html)
+        self.assertIn('data-navbar-root-select', html)
+        self.assertIn('value="neutral"', html)
+        self.assertIn('value="home"', html)
+        self.assertIn('Navigation Root', html)
 
     def test_unconfigured_root_url_redirects_anonymous_to_login(self):
         response = Client().get('/')
@@ -1170,7 +1217,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         self.assertEqual(form.initial['default_table_density'], 'roomy')
         self.assertFalse(form.initial['sidebar_enable_reorder'])
         self.assertFalse(form.initial['sidebar_enable_toolbar'])
-        self.assertFalse(form.initial['sidebar_show_sections_manager'])
+        self.assertFalse(form.initial['titlebar_show_sections_button'])
         self.assertFalse(form.initial['sidebar_show_notification_badges'])
 
     @override_settings(DLUX_CONFIG={
@@ -1246,11 +1293,10 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         )
         # Every layout orders its actions now, so the builder always renders; the
         # entries a layout does not offer are hidden per-item in the setup JS.
-        self.assertNotIn('d-none', form.titlebar_actions_order_html.split('data-titlebar-actions-order-builder')[0])
-        for key in ('search', 'theme', 'language'):
-            self.assertIn(f"data-action-key='{key}'", form.titlebar_actions_order_html)
-        self.assertIn('data-titlebar-actions-order-builder', form.titlebar_actions_order_html)
-        self.assertIn("data-action-key='auth'", form.titlebar_actions_order_html)
+        html = markup_by_step(form)['titlebar']
+        self.assertRegex(html, r"class='dlux-titlebar-actions-order-builder(?:(?!d-none)[^'])*' data-titlebar-actions-order-builder")
+        for key in ('search', 'theme', 'language', 'auth'):
+            self.assertIn(f"data-action-key='{key}'", html)
         self.assertIn('id="id_titlebar_user_hub_style"', str(form['titlebar_user_hub_style']))
         self.assertIn('data-dlux-selector-variant="toggle"', str(form['titlebar_user_hub_style']))
 
@@ -1293,7 +1339,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         from dlux.translations import get_strings
 
         one_language = {'en': {'name': 'English', 'dir': 'ltr', 'flag': '🇬🇧'}}
-        with patch('dlux.forms.system_settings.normalize_language_catalog', return_value=one_language):
+        with patch('dlux.forms.settings_steps.context.normalize_language_catalog', return_value=one_language):
             form = SystemSettingsForm(instance=SystemSettings(is_configured=False))
 
         field = form.fields['titlebar_show_language_switcher']
@@ -1336,6 +1382,15 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         },
     })
     def test_setup_form_surfaces_titlebar_toggle_widgets_and_homepage_step(self):
+        form = SystemSettingsForm(instance=SystemSettings(is_configured=False))
+        self.assertFalse(form.initial['titlebar_show_title'])
+        self.assertIn('data-dlux-selector-variant="toggle"', str(form['sidebar_density']))
+        self.assertIn('dlux-choice-option', str(form['sidebar_collapse_mode']))
+        self.assertIn('lang-option', str(form['sidebar_collapse_mode']))
+        self.assertIn('dlux-choice-option', str(form['titlebar_title_align']))
+        self.assertIn('data-dlux-selector-variant="toggle"', str(form['titlebar_title_align']))
+        self.assertIn('dlux-choice-option', str(form['titlebar_surface']))
+
         request = RequestFactory().get(
             f'/sys/modals/dlux/systemsettings/1/?step={SETUP_STEP_HOMEPAGE}'
         )
@@ -1346,15 +1401,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
 
         self.assertTrue(form.single_step_mode)
         self.assertEqual(form.single_step_index, SETUP_STEP_HOMEPAGE)
-        self.assertFalse(form.initial['titlebar_show_title'])
-        self.assertIn('data-dlux-selector-variant="toggle"', str(form['default_table_density']))
-        self.assertIn('lang-option', str(form['default_table_density']))
-        self.assertIn('data-dlux-selector-variant="toggle"', str(form['sidebar_density']))
-        self.assertIn('dlux-choice-option', str(form['sidebar_collapse_mode']))
-        self.assertIn('lang-option', str(form['sidebar_collapse_mode']))
-        self.assertIn('dlux-choice-option', str(form['titlebar_title_align']))
-        self.assertIn('data-dlux-selector-variant="toggle"', str(form['titlebar_title_align']))
-        self.assertIn('dlux-choice-option', str(form['titlebar_surface']))
+        self.assertNotIn('titlebar_show_title', form.fields)
         self.assertIn('<select', str(form['home_url_discovered']))
         self.assertIn('<select', str(form['public_root_url_discovered']))
         self.assertNotIn('data-dlux-selector-search', str(form['home_url_discovered']))
@@ -1365,23 +1412,26 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
             mode='setup',
         )
 
-        self.assertIn('data-setup-theme-choice="light"', form.theme_picker_html)
+        html = markup_by_step(form)['appearance']
+        html = html[:html.index('id="id_default_theme"')]
+        html = html[html.index('data-setup-theme-picker'):]
+        self.assertIn('data-setup-theme-choice="light"', html)
         self.assertIn(
             'data-setup-theme-preview-url="/static/dlux/themes/css/light.css?v=',
-            form.theme_picker_html,
+            html,
         )
-        self.assertIn('data-setup-theme-allow-toggle="light"', form.theme_picker_html)
-        self.assertIn('dlux-theme-settings-option__preview', form.theme_picker_html)
-        self.assertIn('aria-pressed="true"', form.theme_picker_html)
-        self.assertIn('aria-label="Default Theme: Light"', form.theme_picker_html)
-        self.assertIn('data-setup-theme-allowed="light"', form.theme_picker_html)
-        self.assertIn('data-setup-theme-allowed-control', form.theme_picker_html)
-        self.assertIn('dlux-theme-settings-option__checkbox', form.theme_picker_html)
-        self.assertNotIn('dlux-choice-option__copy', form.theme_picker_html)
-        self.assertNotIn('dlux-choice-option__label', form.theme_picker_html)
-        self.assertNotIn('dlux-choice-option__meta', form.theme_picker_html)
-        self.assertNotIn('dlux-theme-settings-option__default-indicator', form.theme_picker_html)
-        self.assertNotIn('bi-check2-circle', form.theme_picker_html)
+        self.assertIn('data-setup-theme-allow-toggle="light"', html)
+        self.assertIn('dlux-theme-settings-option__preview', html)
+        self.assertIn('aria-pressed="true"', html)
+        self.assertIn('aria-label="Default Theme: Light"', html)
+        self.assertIn('data-setup-theme-allowed="light"', html)
+        self.assertIn('data-setup-theme-allowed-control', html)
+        self.assertIn('dlux-theme-settings-option__checkbox', html)
+        self.assertNotIn('dlux-choice-option__copy', html)
+        self.assertNotIn('dlux-choice-option__label', html)
+        self.assertNotIn('dlux-choice-option__meta', html)
+        self.assertNotIn('dlux-theme-settings-option__default-indicator', html)
+        self.assertNotIn('bi-check2-circle', html)
 
     @override_settings(DLUX_CONFIG={'system_names': {'en': 'Demo System', 'ar': 'نظام تجريبي'}})
     def test_setup_identity_step_renders_language_keyed_system_names(self):
@@ -1396,7 +1446,7 @@ class DluxDefaultRouteTests2(_DluxDefaultRouteBase):
         self.assertIn('data-system-name-row data-language-code="en"', html)
         self.assertIn('value="Demo System"', html)
         self.assertIn('data-language-catalog-editor', html)
-        self.assertIn('data-translation-group-tab="dlux"', html)
+        self.assertIn('<option value="dlux-signin">', html)
         self.assertNotIn('data-setup-language-picker', html)
 
     def test_setup_identity_step_uses_dlux_file_widget_for_import_logo_and_favicon(self):
@@ -1588,7 +1638,6 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
                     'entries': [],
                     'enable_reorder': True,
                     'show_toolbar': True,
-                    'show_sections_manager': False,
                     'show_icons': True,
                     'show_notification_badges': False,
                     'density': 'roomy',
@@ -1603,19 +1652,11 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
         self.assertFalse(form.cleaned_data['sidebar_config']['enabled'])
         self.assertTrue(form.cleaned_data['sidebar_config']['enable_reorder'])
         self.assertTrue(form.cleaned_data['sidebar_config']['show_toolbar'])
-        self.assertFalse(form.cleaned_data['sidebar_config']['show_sections_manager'])
         self.assertTrue(form.cleaned_data['sidebar_config']['show_icons'])
         self.assertFalse(form.cleaned_data['sidebar_config']['show_notification_badges'])
         self.assertEqual(form.cleaned_data['sidebar_config']['density'], 'roomy')
         self.assertTrue(form.cleaned_data['sidebar_config']['allow_user_density'])
         self.assertEqual(form.cleaned_data['sidebar_config']['collapse_mode'], 'icons')
-        self.assertTrue(form.cleaned_data['sidebar_enable_reorder'])
-        self.assertTrue(form.cleaned_data['sidebar_enable_toolbar'])
-        self.assertFalse(form.cleaned_data['sidebar_show_sections_manager'])
-        self.assertTrue(form.cleaned_data['sidebar_show_icons'])
-        self.assertFalse(form.cleaned_data['sidebar_show_notification_badges'])
-        self.assertTrue(form.cleaned_data['sidebar_allow_user_density'])
-        self.assertEqual(form.cleaned_data['sidebar_collapse_mode'], 'icons')
 
     def test_setup_form_saves_navbar_config_and_manual_hierarchy_nodes(self):
         form = SystemSettingsForm(
@@ -1692,7 +1733,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             steps[SETUP_STEP_APPEARANCE],
         )
         self.assertLessEqual(
-            {'default_form_density', 'default_modal_size', 'options_style'},
+            {'default_form_density', 'default_modal_size', 'options_style', 'inplace_navigation'},
             steps[SETUP_STEP_LAYOUT],
         )
         self.assertLessEqual(
@@ -1708,7 +1749,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             steps[SETUP_STEP_APPEARANCE].isdisjoint({
                 'default_table_density', 'default_form_density', 'default_modal_size',
                 'sticky_table_headers', 'resizable_table_columns', 'zebra_striping',
-                'show_audit_fields', 'show_soft_deleted', 'options_style',
+                'show_audit_fields', 'show_soft_deleted', 'options_style', 'inplace_navigation',
             })
         )
         self.assertLessEqual(
@@ -1716,7 +1757,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
                 'home_url', 'allow_user_home_url', 'public_root',
                 'public_root_split_enabled', 'public_root_url', 'public_root_theme',
                 'public_root_title', 'public_root_meta_description', 'public_root_modal_size',
-                'show_sidebar_on_public', 'show_titlebar_on_public', 'homepage_config',
+                'show_titlebar_on_public',
             },
             steps[SETUP_STEP_HOMEPAGE],
         )
@@ -1738,7 +1779,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             })
         )
         self.assertNotIn('public_root_theme', steps[SETUP_STEP_SECURITY])
-        self.assertNotIn('show_sidebar_on_public', steps[SETUP_STEP_SECURITY])
+        self.assertFalse([fields for fields in steps if 'show_sidebar_on_public' in fields])
         self.assertNotIn('show_titlebar_on_public', steps[SETUP_STEP_SECURITY])
         self.assertNotIn('public_root_title', steps[SETUP_STEP_SECURITY])
         self.assertNotIn('public_root_meta_description', steps[SETUP_STEP_SECURITY])
@@ -1747,7 +1788,6 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
                 'public_root_title',
                 'public_root_meta_description',
                 'public_root_split_enabled',
-                'show_sidebar_on_public',
                 'show_titlebar_on_public',
                 'public_root_theme',
             },
@@ -1766,12 +1806,11 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
         self.assertIn("data-dlux-settings-toggle-field='public_root'", html)
         self.assertIn("data-dlux-settings-toggle-field='sidebar_enabled'", html)
         self.assertIn("data-dlux-settings-toggle-field='sidebar_enable_toolbar'", html)
-        self.assertIn("data-dlux-settings-toggle-field='sidebar_show_sections_manager'", html)
+        self.assertIn("data-dlux-settings-toggle-field='titlebar_show_sections_button'", html)
         self.assertIn("data-dlux-settings-toggle-field='allow_user_theme_override'", html)
         self.assertIn("data-dlux-settings-toggle-field='titlebar_show_title'", html)
         self.assertIn("data-dlux-settings-toggle-field='public_root_split_enabled'", html)
         self.assertIn("data-dlux-settings-toggle-field='show_titlebar_on_public'", html)
-        self.assertIn("data-dlux-settings-toggle-field='show_sidebar_on_public'", html)
         self.assertIn("data-dlux-settings-toggle-field='honeypot_enabled'", html)
         self.assertIn("data-dlux-settings-toggle-field='sticky_table_headers'", html)
         self.assertIn("data-dlux-settings-toggle-field='resizable_table_columns'", html)
@@ -1841,15 +1880,13 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             'help_sys_public_root_url_discovered': 'Anon root discovered help custom.',
         }
 
-        # The labels are built in the settings-form module, which holds its own
-        # `get_strings` binding after the forms package split.
-        with patch('dlux.forms.system_settings.get_strings', return_value=translated_strings):
+        with patch('dlux.forms.settings_steps.context.get_strings', return_value=translated_strings):
             form = SystemSettingsForm(
                 instance=SystemSettings(is_configured=False),
                 mode='setup',
             )
 
-        html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
+            html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
 
         self.assertIn('Security Custom', html)
         self.assertIn('Routing Custom', html)
@@ -1875,10 +1912,10 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             },
             instance=SystemSettings(
                 is_configured=True,
-                home_url='/dashboard/',
-                public_root=True,
-                public_root_split_enabled=True,
-                public_root_url='/anonymous-landing/',
+                homepage_config={
+                    'default_url': '/dashboard/',
+                    'public': {'enabled': True, 'separate_url': True, 'url': '/anonymous-landing/'},
+                },
             ),
         )
 
@@ -1954,7 +1991,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
         self.assertEqual(saved.public_root_modal_size, 'wide')
         self.assertEqual(saved.homepage_config['public']['modal_size'], 'wide')
         self.assertTrue(saved.show_titlebar_on_public)
-        self.assertTrue(saved.show_sidebar_on_public)
+        self.assertFalse(saved.show_sidebar_on_public)
         # R2-036: its toggle is disabled (never posted) while registration is off.
         self.assertTrue(saved.honeypot_enabled)
 
@@ -2043,7 +2080,7 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
             path.read_text(encoding='utf-8') for path in sorted(js_dir.glob('*.js'))
         )
 
-        self.assertIn("target.name !== 'public_root'", script)
+        self.assertIn("target.name === 'public_root'", script)
         self.assertNotIn("splitToggle.checked = false", script)
         self.assertIn("setNamedFieldDisabled(form, 'public_root_split_enabled'", script)
         self.assertNotIn("#id_public_root, #id_public_root_split_enabled", script)
@@ -2103,8 +2140,8 @@ class DluxDefaultRouteTests3(_DluxDefaultRouteBase):
         self.assertTrue(context['dlux_is_public_index'])
         # show_titlebar_on_public=True -> titlebar not hidden.
         self.assertFalse(context['hide_titlebar_for_public_index'])
-        # show_sidebar_on_public=True -> sidebar rendered for the anonymous visitor.
-        self.assertTrue(context['dlux_show_sidebar'])
+        # Accepted and without effect: the sidebar is for signed-in people.
+        self.assertFalse(context['dlux_show_sidebar'])
         # Public theme override forces the configured theme for the visitor.
         self.assertEqual(context['user_preferences'].get('theme'), 'dark')
         self.assertEqual(context['APP_CONFIG']['security']['public_root_title'], 'Public Landing')
@@ -2449,6 +2486,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertEqual(instance.client_ip_config['custom_header'], 'HTTP_CF_CONNECTING_IP')
 
     def test_setup_form_schema_covers_simple_config_field_names(self):
+        from dlux.system.old_names import WITHOUT_EFFECT
         from dlux.system.registry import get_setting_group
 
         form = SystemSettingsForm(
@@ -2456,44 +2494,30 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
             mode='setup',
         )
 
-        for storage_field in SystemSettingsForm._SCHEMA_SIMPLE_CONFIG_GROUPS:
+        for storage_field in ('auth_config', 'registration_config', 'public_root_config', 'layout_config', 'client_ip_config', 'backup_config'):
             for field_schema in get_setting_group(storage_field).fields:
-                self.assertIn(field_schema.form_name, form.fields)
+                if field_schema.form_name in WITHOUT_EFFECT:
+                    continue
+                # A policy text has a field for each language.
+                per_language = f'{field_schema.form_name}_en'
+                self.assertTrue({field_schema.form_name, per_language} & set(form.fields), field_schema.form_name)
 
-    def test_setup_form_schema_packs_simple_config_groups(self):
+    def test_the_security_step_packs_its_groups(self):
         from dlux.system.normalizers import normalize_auth_config, normalize_client_ip_config
 
-        form = SystemSettingsForm(
-            instance=SystemSettings(is_configured=False),
-            mode='setup',
-        )
-        form.cleaned_data = {
-            'email_2fa': True,
-            'prevent_multiple_active_sessions': True,
-            'login_lockout_enabled': False,
+        auth = {
+            'email_2fa': True, 'prevent_multiple_active_sessions': True, 'login_lockout_enabled': False,
             'enforce_strong_passwords': True,
-            'client_ip_mode': 'custom',
-            'client_ip_trusted_proxy_hops': 4,
-            'client_ip_custom_header': 'CF-Connecting-IP',
         }
-
-        self.assertEqual(
-            form._schema_group_from_cleaned('auth_config'),
-            normalize_auth_config({
-                'email_2fa': True,
-                'prevent_multiple_active_sessions': True,
-                'login_lockout_enabled': False,
-                'enforce_strong_passwords': True,
-            }),
-        )
-        self.assertEqual(
-            form._schema_group_from_cleaned('client_ip_config'),
-            normalize_client_ip_config({
-                'mode': 'custom',
-                'trusted_proxy_hops': 4,
-                'custom_header': 'CF-Connecting-IP',
-            }),
-        )
+        form = settings_step_form('security')({
+            'prevent_multiple_active_sessions': 'on', 'enforce_strong_passwords': 'on', 'client_ip_mode': 'custom',
+            'client_ip_trusted_proxy_hops': '4', 'client_ip_custom_header': 'CF-Connecting-IP', 'email_2fa': 'on',
+        }, instance=SystemSettings(auth_config={'email_2fa': True}))
+        self.assertTrue(form.is_valid(), form.errors)
+        packed = form._packed['security']
+        self.assertEqual(packed['auth_config'], normalize_auth_config(auth))
+        self.assertEqual(packed['client_ip_config'], normalize_client_ip_config({
+            'mode': 'custom', 'trusted_proxy_hops': 4, 'custom_header': 'CF-Connecting-IP'}))
 
     def test_setup_form_saves_enforce_strong_passwords_to_auth_config(self):
         form = SystemSettingsForm(
@@ -2538,11 +2562,11 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertNotIn('defaultInput.disabled = true;', contents)
         self.assertNotIn('aria-disabled="true"', contents)
         self.assertIn('function applySetupFormStateValues(form, values, options) {', contents)
-        self.assertIn('function finalizeSetupFormStateRestore(root) {', contents)
+        self.assertIn('function finishSetupFormStateRestore(form, state) {', contents)
         self.assertIn('function readSetupWizardCurrentStep(form) {', contents)
         self.assertIn('function rememberSetupWizardStep(form, step) {', contents)
         self.assertIn('state.currentStep = currentStep;', contents)
-        self.assertIn('form.dataset.dluxWizardInitialStep = String(Number(state.currentStep));', contents)
+        self.assertIn('form.dataset.dluxWizardInitialStep = String(step);', contents)
         self.assertIn('form.__dluxPendingSetupState = state;', contents)
         self.assertIn('const fieldsByName = new Map();', contents)
         self.assertIn("state.values[name] = fields\n                        .filter((field) => field.checked)\n                        .map((field) => field.value);", contents)
@@ -2560,9 +2584,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         # the Options page, and absent from every sibling project.
         self.assertIn('syncTranslationOverrides(form);', contents)
         self.assertIn('applySystemSettingsPreview(form);', contents)
-        self.assertIn('form.dataset.dluxAllowedThemeCount', contents)
-        self.assertIn('form.dataset.dluxLanguageCount', contents)
-        self.assertIn('getSetupLanguageCount(form)', contents)
+        self.assertIn('step.dataset.dluxAllowedThemeCount', contents)
         self.assertIn('delete form.__dluxPendingSetupState;', contents)
         self.assertIn('rehydrateSetupLanguageEditors(form)', contents)
         self.assertIn('restoreImportedEmailPasswordNotice(form);', contents)
@@ -2571,31 +2593,24 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn('sessionStorage.removeItem(getSetupStateKey(form));', contents)
         self.assertIn("notice.setAttribute('data-autoclose', 'false');", contents)
         self.assertNotIn('suppressSetupLanguagePreview', contents)
-        self.assertIn('window.__dluxGetWizardInitialStep = function (container) {', contents)
-        self.assertIn('if (stepHasValidationError(steps[index])) {', contents)
-        self.assertIn('return index;', contents)
-        self.assertIn("input.matches('[data-language-default]')", contents)
-        self.assertIn('#id_sidebar_enable_toolbar, #id_sidebar_enabled', contents)
+        self.assertIn('root.__dluxGetWizardInitialStep = function (container) {', contents)
+        self.assertIn('.findIndex(stepHasValidationError)', contents)
+        self.assertIn("target.matches('[data-language-default]')", contents)
         self.assertIn('function syncSidebarBehaviorConfig(form) {', contents)
         self.assertIn('const hiddenInput = form.querySelector(\'input[name="sidebar_config"]\');', contents)
-        self.assertIn('nextConfig.show_toolbar = readBooleanField(form, \'#id_sidebar_enable_toolbar\', true);', contents)
-        self.assertIn(
-            "nextConfig.show_sections_manager = readBooleanField(form, '#id_sidebar_show_sections_manager', true);",
-            contents,
-        )
+        self.assertIn('nextConfig.show_toolbar = readBooleanField(form, \'[name="sidebar_enable_toolbar"]\', true);', contents)
         self.assertIn(
             'nextConfig.show_notification_badges = readBooleanField('
-            "form, '#id_sidebar_show_notification_badges', true);",
+            """form, '[name="sidebar_show_notification_badges"]', true);""",
             contents,
         )
         self.assertIn('syncSidebarBehaviorConfig(form);', contents)
-        self.assertIn('function seedNavbarConfigFromSidebar(form) {', contents)
-        self.assertIn("shell.classList.contains('mode-setup')", contents)
+        self.assertIn('function seedNavbarConfigFromSidebar(form, step) {', contents)
         self.assertIn('navbarHierarchyHasNodes(navbarConfig)', contents)
         self.assertIn("toolbarToggle.disabled = !available;", contents)
         # The dependent-field list moved into the shared DEPENDENT_FIELDS table;
         # it used to be duplicated per call site and drifted between the copies.
-        self.assertIn("'sidebar_enable_toolbar',\n            'sidebar_show_sections_manager',", contents)
+        self.assertIn("'sidebar_enable_toolbar',\n            'sidebar_show_icons',", contents)
         self.assertIn('const DEPENDENT_FIELDS = {', contents)
         self.assertNotIn('toolbarToggle.checked = false;', contents)
         self.assertIn('data-public-registration-dependent', contents)
@@ -2617,27 +2632,24 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         # height into a CSS var (that measurement shoved the shell up behind the
         # titlebar on every preview change). The wizard action bar is relocated into
         # the fixed footer instead.
-        self.assertIn("function initSetupFooterRelocation(root)", contents)
+        self.assertIn("function relocateSetupFooter(form)", contents)
         self.assertIn("footer.appendChild(actions)", contents)
         self.assertNotIn("getBoundingClientRect().height", contents)
         self.assertNotIn("--dlux-setup-titlebar-offset", contents)
-        self.assertIn('window.__dluxPrepareWizardContainer = function (container) {', contents)
-        self.assertIn('scan(document);', contents)
-        self.assertLess(contents.index('restoreSetupFormState(root);'), contents.index('finalizeSetupFormStateRestore(root);'))
         self.assertNotIn('dlux-setup-language-switch-pending', contents)
         self.assertNotIn('function setupDefaultLanguageWillSwitch(language) {', contents)
         self.assertIn("hiddenInput.addEventListener('change', () => {", contents)
         self.assertIn('function normalizeTitlebarActionsOrder(value) {', contents)
-        self.assertIn('function initTitlebarActionsOrderBuilder(form) {', contents)
+        self.assertIn('function startTitlebarActionsOrder(builder, { signal }) {', contents)
         self.assertIn("setNamedFieldReadonly(form, 'titlebar_logo_treatment_shape', !showPlateShape);", contents)
         self.assertIn("const showPlateShape = showLogo && logoTreatment === 'plate';", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_activation_mode', !enabled)", contents)
         self.assertIn("setNamedFieldDisabled(form, 'registration_throttle_enabled', !enabled)", contents)
-        self.assertIn('initClientIpOptions', contents)
+        self.assertIn('startClientIp', contents)
         self.assertIn('data-client-ip-mode-input', contents)
         self.assertIn("setNamedFieldDisabled(form, 'client_ip_trusted_proxy_hops', !showHops)", contents)
         self.assertIn("setNamedFieldDisabled(form, 'client_ip_custom_header', !showCustomHeader)", contents)
-        self.assertIn('function initSystemSetupStepValidation(root) {', contents)
+        self.assertIn('function startStepValidation(form, { signal }) {', contents)
         self.assertIn('function updateSetupStepValidationState(form) {', contents)
         self.assertIn("String(error.textContent || '').trim()", contents)
         self.assertIn('!isElementHiddenInsideStep(error, step)', contents)
@@ -2645,10 +2657,9 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("step.classList.toggle('dlux-setup-step-has-error', hasError);", contents)
         self.assertIn("navItem.classList.toggle('has-validation-error', hasError);", contents)
         self.assertIn("bullet.textContent = hasError ? '!' : bullet.dataset.dluxStepNumber;", contents)
-        self.assertIn("form.addEventListener('invalid', syncSoon, true);", contents)
+        self.assertIn("form.addEventListener('invalid', syncSoon, { capture: true, signal });", contents)
         self.assertIn('persistSetupFormState(form);', contents)
         self.assertIn("form.querySelectorAll('.dlux-btn-submit').forEach((button) => {", contents)
-        self.assertIn('initSystemSetupStepValidation(root);', contents)
 
     def test_branding_modal_syncs_visible_system_names_without_language_editor(self):
         # Every script in the wizard's directory — the wizard's JS is split into
@@ -2661,9 +2672,8 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
 
         self.assertIn('function syncSystemNamesField(form) {', contents)
         self.assertIn("form.querySelector('[name=\"system_names\"]')", contents)
-        self.assertIn("input.addEventListener('input', () => syncSystemNamesField(form));", contents)
-        self.assertIn("form.addEventListener('submit', () => syncSystemNamesField(form));", contents)
-        self.assertIn('initSystemNamesEditor(root);\n        initLanguageCatalogEditor(root);', contents)
+        self.assertIn("root.DluxDom.component('[data-system-names-editor]', startSystemNames);", contents)
+        self.assertIn('const write = () => syncSystemNamesField(form);', contents)
 
     def test_wizard_helper_reveals_server_hidden_steps(self):
         script = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'helpers' / 'wizard' / 'js' / 'main.js'
@@ -2675,11 +2685,9 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("button.classList.toggle('d-none', !isVisible);", contents)
         self.assertIn("button.style.display = isVisible ? '' : 'none';", contents)
         self.assertIn("button.setAttribute('aria-hidden', isVisible ? 'false' : 'true');", contents)
-        self.assertIn('function prepareWizardContainer(container) {', contents)
-        self.assertIn("typeof window.__dluxPrepareWizardContainer !== 'function'", contents)
-        self.assertIn('prepareWizardContainer(container);', contents)
+        # A settings form starts with its scripts; the wizard binds after them.
         self.assertLess(
-            contents.index('prepareWizardContainer(container);'),
+            contents.index('assets.ensure(container)'),
             contents.index("container.dataset.dluxWizardBound = 'true';"),
         )
         self.assertIn("container.querySelectorAll('[data-dlux-wizard-step-target]')", contents)
@@ -2692,7 +2700,7 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         stylesheet = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'titlebar' / 'css' / 'user_hub.css'
         contents = stylesheet.read_text(encoding='utf-8')
 
-        self.assertIn('width: min(var(--dlux-dropdown-width), calc(100vw - (var(--dlux-dropdown-edge-gap) * 2)))', contents)
+        self.assertIn('width: min(var(--dlux-dropdown-width), calc(var(--dlux-screen-width, 100vw) - (var(--dlux-dropdown-edge-gap) * 2)))', contents)
         self.assertIn('@media (max-width: 575.98px)', contents)
         self.assertIn('position: fixed', contents)
         self.assertIn('inset-inline: calc(var(--dlux-dropdown-edge-gap)', contents)
@@ -2710,28 +2718,6 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("h: '[data-titlebar-home]'", contents)
         self.assertIn("u: '[data-dlux-users-link], [data-titlebar-action-key=\"users\"]'", contents)
         self.assertIn('link.click();', contents)
-
-    def test_the_users_shortcut_marker_follows_the_directory_permission(self):
-        """Ctrl/Cmd-U navigates by the rendered link, so the gate is the link's."""
-        from django.contrib.auth import get_user_model
-        from django.template.loader import render_to_string
-        from django.urls import reverse
-
-        viewer = get_user_model()(username='hubviewer', email='hubviewer@example.com')
-        permitted = render_to_string('dlux/users/user_hub.html', {
-            'user': viewer,
-            'can_view_user_directory': True,
-            'DLUX_STRINGS': {},
-        })
-        self.assertIn('data-dlux-users-link', permitted)
-        self.assertIn(reverse('manage_users'), permitted)
-
-        denied = render_to_string('dlux/users/user_hub.html', {
-            'user': viewer,
-            'can_view_user_directory': False,
-            'DLUX_STRINGS': {},
-        })
-        self.assertNotIn('data-dlux-users-link', denied)
 
     def test_tutorial_uses_modal_user_trigger_on_manage_users(self):
         script = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'tutorial' / 'js' / 'main.js'
@@ -2974,7 +2960,7 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         # Options are <label>s; the form caption rule made them inline-flex, so
         # each shrank to its own text instead of filling its column.
         fields = (static / 'forms' / 'css' / 'form_fields.css').read_text(encoding='utf-8')
-        self.assertIn('.dlux-form label:not(.form-check-label):not(.visually-hidden):not(.dlux-choice-option),', fields)
+        self.assertIn('.dlux-form label:not(.form-check-label):not(.visually-hidden):not(.dlux-choice-option)', fields)
         self.assertNotIn('.dlux-form label:not(.form-check-label):not(.visually-hidden),', fields)
 
         html = DluxMultipleChoiceSelectorWidget(
@@ -3018,7 +3004,8 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('position: static;', contents)
         self.assertIn('overflow-wrap: break-word;', contents)
         self.assertIn('word-break: normal;', contents)
-        self.assertNotIn('overflow-wrap: anywhere;', contents)
+        toggle_rules = [rule for rule in contents.split('}') if 'dlux-settings-toggle-field' in rule]
+        self.assertFalse([rule for rule in toggle_rules if 'overflow-wrap: anywhere;' in rule])
         self.assertIn('@media (max-width: 400px)', contents)
         self.assertIn('flex-direction: column;', contents)
         self.assertIn('justify-content: flex-end;', contents)
@@ -3119,8 +3106,7 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('cursor: pointer;', contents)
 
     def test_options_template_uses_external_assets_and_draggable_cards(self):
-        template_path = Path(__file__).resolve().parents[1] / 'templates' / 'dlux' / 'system' / 'options.html'
-        contents = template_path.read_text(encoding='utf-8')
+        contents = options_page_source()
 
         self.assertIn("dlux/system/css/options.css", contents)
         self.assertIn("dlux/system/js/options.js", contents)
@@ -3130,7 +3116,6 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('id="dluxOptionsGrid"', contents)
         self.assertIn('dlux-admin-panel-card', contents)
         self.assertIn('dlux-admin-tile--status', contents)
-        self.assertIn('{% dlux_option_card slug="autofill"', contents)
         self.assertIn('dlux-options-reset-footer', contents)
         # Card chrome (drag handle, grip icon) is owned by the shared wrapper.
         card_partial = (
@@ -3140,18 +3125,13 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn('data-options-card-handle', card_partial)
         self.assertIn('bi-grip-vertical', card_partial)
         self.assertNotIn('bi-arrow-left-right', contents)
-        # Assisted entry is two independent switches now, not one autofill toggle.
-        self.assertIn('data-assist-pref="autofill_from_related"', contents)
-        self.assertIn('data-assist-pref="sticky_forms"', contents)
-        self.assertIn('name="accessibility_high_contrast"', contents)
         self.assertIn('id="btnResetInit"', contents)
         self.assertIn('id="resetActions"', contents)
         self.assertNotIn('<style nonce=', contents)
         self.assertNotIn('<script nonce=', contents)
-        # The settings tiles render from `setup_steps`, one loop rather than
-        # eighteen copies, so assert the loop instead of any one step's string.
-        self.assertIn('{% for step in setup_steps %}', contents)
-        self.assertIn("?step={{ step.index }}", contents)
+        # What stands in the cards and on the tiles: test_option_units.py.
+        self.assertIn('{% for unit in card.units %}{% dlux_option_unit unit %}{% endfor %}', contents)
+        self.assertIn('{% for unit in option_settings %}{% dlux_option_unit unit with_pin=True %}{% endfor %}', contents)
         self.assertNotIn("default:'Access & Security'", contents)
 
     def test_dlux_first_component_catalog_includes_icon_picker(self):
@@ -3536,13 +3516,12 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertIn('id="dlux-translation-search"', translation_editor)
         self.assertIn('id="dlux-translation-status"', translation_editor)
         self.assertIn('id="dlux-sidebar-catalog-data-', sidebar_builder)
-        self.assertIn('id="dlux-sidebar-builder-search-', sidebar_builder)
-        self.assertIn('id="sidebarSystemItemsToggle-', sidebar_builder)
+        self.assertIn("name='dlux-sidebar-tree-'", sidebar_builder)
+        self.assertNotIn(' name="', (templates_root.parent / 'helpers' / 'tree_builder.html').read_text(encoding='utf-8'))
         self.assertNotIn('name="ms_', language_editor)
         self.assertNotIn('name="ms_', system_names_editor)
         self.assertNotIn('name="ms_', translation_editor)
         self.assertNotIn('name="ms_', sidebar_builder)
-        self.assertNotIn('name="sidebarSystemItemsToggle-', sidebar_builder)
         self.assertNotIn('name="ms_language_default_choice"', setup_script)
 
     def test_language_fonts_table_uses_themed_surface(self):
@@ -3599,7 +3578,6 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
 
         self.assertNotIn('name="ms_', html)
-        self.assertNotIn('name="sidebarSystemItemsToggle-', html)
         # Coarse budget guarding against JS-only editor controls leaking into the
         # POST. Raised for the Step 13 backup-recovery fields, then the ribbon
         # layout fields, then the four notification dropdowns. A dlux choice
@@ -3628,7 +3606,9 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         # The browser check (captcha) adds one switch, the flash style selector three radios.
         # The public modal size selector adds three radios, and so does the one for
         # switching pages without a reload.
-        self.assertLess(len(re.findall(r'\sname=', html)), 351)
+        # The bottom bar adds a switch, seven radios, its JSON transport and the icon
+        # picker's scratch field.
+        self.assertLess(len(re.findall(r'\sname=', html)), 361)
 
     def test_options_assets_define_shared_card_system_and_reorder_logic(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'
@@ -3640,34 +3620,20 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertIn('.dlux-options-panel {', css_contents)
         self.assertIn('.dlux-options-card {', css_contents)
         self.assertIn('.dlux-options-card-handle {', css_contents)
-        self.assertIn('.dlux-options-card-handle:not(:disabled),', css_contents)
-        self.assertIn('.dlux-options-card-handle .bi {', css_contents)
-        self.assertIn('cursor: grab;', css_contents)
-        self.assertIn('.dlux-options-card-handle:not(:disabled):active,', css_contents)
-        self.assertIn('.dlux-options-card-handle:active .bi {', css_contents)
-        self.assertIn('cursor: grabbing;', css_contents)
         self.assertIn('float: inline-end;', css_contents)
         self.assertNotIn('top: 1rem;', css_contents)
         self.assertIn('.dlux-options-card--wide {', css_contents)
         self.assertIn('--dlux-options-grid-gap: 1.35rem;', css_contents)
         self.assertIn('position: relative;', css_contents)
         self.assertIn('0 16px 30px -28px rgba(15, 23, 42, 0.28);', css_contents)
-        self.assertIn('inset-block: 1rem;', css_contents)
-        self.assertIn('width: 3px;', css_contents)
-        self.assertIn('.dlux-options-card.is-drag-over-before::after,', css_contents)
-        self.assertIn('.dlux-options-card.is-drag-over-after::after {', css_contents)
-        self.assertIn('inset-inline-start: calc((var(--dlux-options-grid-gap) / -2) - 1.5px);', css_contents)
-        self.assertIn('inset-inline-end: calc((var(--dlux-options-grid-gap) / -2) - 1.5px);', css_contents)
-        self.assertIn('pointer-events: none;', css_contents)
         self.assertIn('.dlux-options-system-info-table .table {', css_contents)
         self.assertIn('--bs-table-bg: transparent;', css_contents)
         self.assertIn('.dlux-options-system-info-table .progress {', css_contents)
         self.assertIn('OPTIONS_ORDER_STORAGE_KEY', js_contents)
         self.assertIn('data-options-card-handle', js_contents)
-        self.assertIn('persistCardOrder(grid, storageKey)', js_contents)
-        self.assertIn('function shouldInsertBefore(targetCard, event)', js_contents)
-        self.assertIn("const direction = window.getComputedStyle(targetCard).direction || document.documentElement.dir || 'ltr';", js_contents)
-        self.assertIn('return event.clientX < midpoint;', js_contents)
+        # The drag itself is the shared component's (tests-e2e/sortable.test.mjs).
+        self.assertIn("window.DluxAssets.load('sortable')", js_contents)
+        self.assertNotIn('dragstart', js_contents)
 
     def test_updates_tile_metadata_wraps_inside_narrow_cards(self):
         css_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'css' / 'options.css'
@@ -3689,9 +3655,10 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertIn('text-overflow: ellipsis;', target_rule)
 
     def test_profile_confirmation_script_submits_password_modal_on_enter(self):
-        template_path = Path(__file__).resolve().parents[1] / 'templates' / 'dlux' / 'users' / 'profile.html'
+        users = Path(__file__).resolve().parents[1] / 'templates' / 'dlux' / 'users'
         script_path = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'users' / 'js' / 'profile_2fa.js'
-        template = template_path.read_text(encoding='utf-8')
+        template = ''.join((users / name).read_text(encoding='utf-8') for name in (
+            'profile.html', '_account_security.html', '_account_security_windows.html', '_account_devices.html'))
         script = script_path.read_text(encoding='utf-8')
 
         confirm_js = (Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'system' / 'js' / 'confirm_password.js').read_text(encoding='utf-8')
@@ -3720,9 +3687,9 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
     def test_global_confirm_password_prompt_wiring(self):
         base = Path(__file__).resolve().parents[1]
         base_html = (base / 'templates' / 'dlux' / 'base.html').read_text(encoding='utf-8')
-        options_html = (base / 'templates' / 'dlux' / 'system' / 'options.html').read_text(encoding='utf-8')
+        options_html = options_page_source()
         partial = (base / 'templates' / 'dlux' / 'system' / 'confirm_password_modal.html').read_text(encoding='utf-8')
-        options_js = (base / 'static' / 'dlux' / 'system' / 'js' / 'options.js').read_text(encoding='utf-8')
+        admin_js = (base / 'static' / 'dlux' / 'system' / 'js' / 'admin_panel.js').read_text(encoding='utf-8')
 
         # base.html renders the global prompt + loads its script for authenticated users.
         self.assertIn("include 'dlux/system/confirm_password_modal.html'", base_html)
@@ -3737,10 +3704,9 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertIn('data-autoclose="false"', partial)
         self.assertIn('data-dlux-confirm-password', partial)
         # Admin force-password drives the global prompt from the chip; no bespoke modal.
-        self.assertIn('data-force-pass-change-open', options_html)
-        self.assertIn('dlux_force_pass_change_all', options_html)
+        self.assertIn("component('[data-force-pass-change-open]'", admin_js)
         self.assertNotIn('data-force-pass-change-modal', options_html)
-        self.assertIn('window.dluxConfirmPassword', options_js)
+        self.assertIn('window.dluxConfirmPassword', admin_js)
 
     def test_navbar_current_title_translates_for_reports_and_profile(self):
         # The Nav Bar current-page title (navbar_current_label = last crumb) must
@@ -3755,7 +3721,7 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         navbar_config = {'enabled': True, 'mode': 'hierarchy', 'hierarchy': {'nodes': []}}
         cases = {
             '/sys/reports/': {'en': 'Reports', 'ar': 'التقارير'},
-            '/accounts/profile/': {'en': 'Profile', 'ar': 'الملف الشخصي'},
+            '/accounts/profile/': {'en': 'Account', 'ar': 'الحساب'},
         }
         for path, expected in cases.items():
             for lang, label in expected.items():
@@ -3973,12 +3939,11 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
             instance=SystemSettings(default_language='ar', is_configured=False),
         )
 
-        self.assertEqual(
-            [call.kwargs['lang_code'] for call in mock_discover_routes.call_args_list],
-            ['ar', 'ar', 'en', 'ar', 'ar'],
-        )
-        self.assertIn('dlux-sidebar-catalog-fallback-data', form.sidebar_builder_html)
-        self.assertIn('Demo', form.sidebar_builder_html)
+        html = markup_by_step(form)['sidebar']
+        self.assertEqual({call.kwargs['lang_code'] for call in mock_discover_routes.call_args_list}, {'ar', 'en'})
+        fallback = html[html.index('dlux-sidebar-catalog-fallback-data'):].split('</textarea>', 1)[0]
+        self.assertIn('Demo', fallback)
+        self.assertNotIn('Demo', html[html.index('dlux-sidebar-catalog-data'):].split('</textarea>', 1)[0])
 
     def test_system_setup_js_keeps_last_allowed_theme_postable(self):
         # Every script in the wizard's directory — the wizard's JS is split into
@@ -3992,8 +3957,6 @@ class DluxDefaultRouteTests6(_DluxDefaultRouteBase):
         self.assertNotIn('checkbox.disabled = checkbox.checked && resolvedAllowedThemes.length === 1;', contents)
         self.assertIn("if (checkbox.checked && getAllowedThemes().length === 1)", contents)
         self.assertIn("checkbox.setAttribute('aria-disabled', isLocked ? 'true' : 'false');", contents)
-        self.assertIn("candidate.getAttribute('data-setup-theme-choice') === theme", contents)
-        self.assertIn("option ? option.getAttribute('data-setup-theme-preview-url') || '' : ''", contents)
         self.assertIn('const allowToggleContainers = Array.from(picker.querySelectorAll(\'[data-setup-theme-allow-toggle]\'));', contents)
         self.assertIn('function isThemeAllowControlTarget(target) {', contents)
         self.assertIn("target.closest('[data-setup-theme-allowed], [data-setup-theme-allowed-control]')", contents)

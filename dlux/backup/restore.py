@@ -33,6 +33,7 @@ from .keys import (
     missing_container_key,
     missing_secrets_key,
 )
+from ..second_labels import clean_later
 from .errors import BackupError
 from .reporters import _format_count, format_size
 
@@ -392,6 +393,7 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
     every row is in place.
     """
     from ..auth.linked_devices import after_restore as lock_restored_devices
+    from .. import text_index
     from ..signals import suspend_dlux_signals
     from ..utils.backup_progress import NullRestoreReporter
     from ..translations import get_strings
@@ -416,6 +418,10 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                     strings.get("sysrestore_stage_wiping", "Clearing current data..."),
                     stage=stage,
                 )
+                for index in (text_index.files, text_index.labels):
+                    if any(model._meta.label == index.model for model in models_to_restore):
+                        # Row by row it would cost more than making it anew, which the worker does.
+                        index.drop(connection.alias)
                 with connection.cursor() as cursor:
                     # These rows FK to users (which are being replaced) but are
                     # excluded from the payload — clear them so no dangling refs remain.
@@ -862,6 +868,8 @@ def run_system_restore(restore_pk, passphrase=None, *, old_key="", clear_secrets
             "secrets_cleared": sum((report.get("secrets") or {}).get("cleared", {}).values()),
         })
         finish_restore_progress(restore, success=True)
+        # Texts of records that the backup does not have, or has with another original.
+        clean_later()
     except Exception as exc:
         logger.exception("System restore pk=%s failed", restore_pk)
         restore.status = SystemRestore.STATUS_FAILED

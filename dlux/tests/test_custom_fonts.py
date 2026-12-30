@@ -12,6 +12,7 @@ from dlux.fonts import (
 )
 from dlux.forms import SystemSettingsForm
 from dlux.system.defaults import default_typography_config
+from dlux.tests.settings_markup import markup_by_step
 from dlux.system.normalizers import normalize_allowed_fonts, normalize_default_fonts
 
 
@@ -90,4 +91,4 @@ class CustomFontFormTests(TestCase):
             ('project_sans', 'Project Sans'),
             list(form.fields['allowed_fonts'].choices),
         )
-        self.assertIn('data-font-option="project_sans"', form.font_picker_html)
+        self.assertIn('data-font-option="project_sans"', markup_by_step(form)['appearance'])

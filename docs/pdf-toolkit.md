@@ -158,7 +158,12 @@ In the dynamic modal, the viewer's history, extracted text and edit buttons open
 on top of the entry, and their Back returns to it
 ([Sections and dynamic modals](ui-integration.md#sections-and-dynamic-modals)).
 
-The editor uses a DjangoLux file widget, supports reorder/remove/append, page
+The editor puts its pages in order with
+[`DluxSortable`](ui-integration.md#sortable-lists): the mouse drags a page by its grip,
+picture or name, a finger holds one of them for a moment first, and the arrow keys, Home
+and End move a page from its grip.
+
+It uses a DjangoLux file widget, supports remove/append, page
 selection, Rotate and Fit to A4, guards unsaved page edits (on close, Back, and
 links to another view in the modal), releases thumbnail workers, and avoids
 submitting an untouched current PDF. Its Scan button uses

@@ -61,6 +61,8 @@ from ..system.defaults import (
     default_sidebar_config as _system_default_sidebar_config,
 )
 from ..system.normalizers import (
+    _normalize_navbar_labels,
+    _normalize_navbar_nodes,
     normalize_navbar_config as _system_normalize_navbar_config,
     normalize_sidebar_behavior as _system_normalize_sidebar_behavior,
     normalize_sidebar_toggle_icon as _system_normalize_sidebar_toggle_icon,
@@ -97,56 +99,18 @@ def normalize_sidebar_toggle_icon(value):
 def default_navbar_config():
     return _system_default_navbar_config()
 
-# Navbar Config - Helper validates translated navbar labels.
-def _normalize_navbar_labels(value):
-    if not isinstance(value, dict):
-        return {}
-    labels = {}
-    for raw_code, raw_label in value.items():
-        code = _normalize_language_code(raw_code)
-        label = str(raw_label or '').strip()
-        if code and label:
-            labels[code] = label
-    return labels
-
-# Navbar Config - Helper validates recursive navbar nodes.
-def _normalize_navbar_nodes(value, depth=0):
-    if not isinstance(value, list) or depth > 6:
-        return []
-
-    nodes = []
-    for raw_node in value:
-        if not isinstance(raw_node, dict):
-            continue
-        kind = 'route' if raw_node.get('kind') == 'route' else 'manual'
-        node_id = str(raw_node.get('id') or '').strip()
-        if not node_id:
-            continue
-        node = {
-            'kind': kind,
-            'id': node_id[:180],
-            'children': _normalize_navbar_nodes(raw_node.get('children'), depth + 1),
-        }
-        labels = _normalize_navbar_labels(raw_node.get('labels'))
-        if labels:
-            node['labels'] = labels
-        url = str(raw_node.get('url') or '').strip()
-        if url:
-            node['url'] = url[:500]
-        if kind == 'route':
-            url_name = str(raw_node.get('url_name') or node_id).strip()
-            if not url_name:
-                continue
-            node['url_name'] = url_name[:255]
-        nodes.append(node)
-    return nodes
-
 # Navbar Config - Function validates navbar modes, labels, and hierarchy.
 def normalize_navbar_config(navbar_config):
     return _system_normalize_navbar_config(navbar_config)
 
 # Navbar Config - Function builds a default navbar hierarchy from sidebar config.
+# A page that DjangoLux finds has a name in every language, so it gets only the names typed
+# for it; a folder and any other entry keep their one name, under `lang_code`
+# (setup/js/builder_model.js does the same in the first setup).
 def seed_navbar_config_from_sidebar(navbar_config, sidebar_config, lang_code='en'):
+    from ..discovery import discover_routes_for
+    from ..system.constants import DISCOVERY_PROFILE_NAVBAR
+
     navbar = normalize_navbar_config(navbar_config)
     if not navbar.get('enabled'):
         return navbar
@@ -155,11 +119,19 @@ def seed_navbar_config_from_sidebar(navbar_config, sidebar_config, lang_code='en
 
     sidebar = normalize_sidebar_behavior(sidebar_config)
     language_code = _normalize_language_code(lang_code) or 'en'
+    pages = {
+        name for page in discover_routes_for(
+            DISCOVERY_PROFILE_NAVBAR, lang_code=language_code, include_system_items=True)
+        for name in (page.get('id'), page.get('url_name')) if name
+    }
 
     # Navbar Config - Helper resolves entry labels across configured languages.
     def labels_for(entry):
-        label = str((entry or {}).get('label') or '').strip()
-        return {language_code: label} if label else {}
+        typed = _normalize_navbar_labels(entry.get('labels'))
+        if entry.get('kind') != 'group' and pages.intersection((entry.get('id'), entry.get('url_name'))):
+            return typed
+        label = str(entry.get('label') or '').strip()
+        return {**({language_code: label} if label else {}), **typed}
 
     # Navbar Config - Helper derives stable navbar node identifiers.
     def node_id(prefix, entry, index):

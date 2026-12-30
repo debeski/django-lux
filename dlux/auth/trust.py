@@ -57,7 +57,7 @@ def device_label(user_agent):
     elif 'safari/' in lowered:
         browser = 'Safari'
     else:
-        browser = 'Browser'
+        browser = s.get('device_browser_generic', 'Browser')
     if 'android' in lowered:
         platform = 'Android'
     elif 'iphone' in lowered or 'ipad' in lowered:

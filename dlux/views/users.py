@@ -47,6 +47,7 @@ from ..utils import (
     user_report_access,
     USER_REPORT_ACTIVITY,
 )
+from ..utils.download_names import download_name
 from ..reports.users import build_user_report, build_user_report_xlsx
 from ..ribbon import RibbonMixin
 from ..translations import get_strings
@@ -129,7 +130,7 @@ class CustomLoginView(LoginView):
             from django.shortcuts import resolve_url
             from .twofa import get_trusted_device_for_login, prepare_login_2fa_challenge, _sync_session_device_metadata
             from ..auth.trust import enforce_single_active_session
-            from dlux.utils import get_system_config, normalize_homepage_config
+            from dlux.utils import get_system_config, homepage_settings
 
             trusted_device = get_trusted_device_for_login(self.request, user)
             if trusted_device:
@@ -145,9 +146,7 @@ class CustomLoginView(LoginView):
                 if user.is_superuser and not config_dict.get('is_configured', False):
                     default_redirect = resolve_url('system_setup')
                 else:
-                    home_url = normalize_homepage_config(
-                        config_dict.get('homepage_config') or config_dict
-                    )['default_url']
+                    home_url = homepage_settings(config_dict)['default_url']
                     default_redirect = home_address(home_url)
 
             prepare_login_2fa_challenge(
@@ -219,7 +218,7 @@ class CustomLoginView(LoginView):
             return url
             
         # 2. Check System Config for home_url
-        from dlux.utils import get_system_config, normalize_homepage_config, resolve_user_home_url
+        from dlux.utils import get_system_config, homepage_settings, resolve_user_home_url
         from django.shortcuts import resolve_url
         config_dict = get_system_config()
         if self.request.user.is_superuser and not config_dict.get('is_configured', False):
@@ -231,9 +230,7 @@ class CustomLoginView(LoginView):
             return own_page
 
         # 4. The system's home page, or the profile page when the project has no such page.
-        home_url = normalize_homepage_config(
-            config_dict.get('homepage_config') or config_dict
-        )['default_url']
+        home_url = homepage_settings(config_dict)['default_url']
         return home_address(home_url)
 
 
@@ -242,10 +239,10 @@ def session_ended_view(request):
     active-session eviction, or a remote 'sign out this device'). It is a deliberate
     dead-end: a single button back to home — which, when the public home is disabled,
     resolves to the login page."""
-    from ..utils import get_system_config, normalize_homepage_config
+    from ..utils import get_system_config, homepage_settings
 
     config = get_system_config()
-    homepage = normalize_homepage_config(config.get('homepage_config') or config)
+    homepage = homepage_settings(config)
     if homepage['public']['enabled']:
         home_target = home_address(homepage['default_url'])
         target_is_login = False
@@ -596,7 +593,7 @@ def user_report_xlsx_view(request, pk):
         custom_start=request.GET.get('custom_start'), custom_end=request.GET.get('custom_end'),
     )
     content = build_user_report_xlsx(report, window=window)
-    filename = f"dlux-user-report-{target_user.pk}-{report['selected_window']}.xlsx"
+    filename = download_name('user-report', target_user.pk, report['selected_window'], extension='xlsx')
     response = HttpResponse(
         content,
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

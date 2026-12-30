@@ -149,6 +149,7 @@
   flex-direction: column;
 }
 
+.dlux-email-toggle-field__content,
 .dlux-email-toggle-field__row {
   min-width: 0;
 }
@@ -182,8 +183,8 @@
 }
 
 .dlux-titlebar-action-order-item {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
@@ -194,27 +195,26 @@
   box-shadow: var(--dlux-setup-item-shadow);
 }
 
+/* As high as the entry, for a finger. */
 .dlux-titlebar-action-order-handle {
+  align-self: stretch;
+  width: 36px;
+  margin-block: -0.55rem;
+  margin-inline: -0.65rem -0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
   color: var(--dlux-setup-muted);
-  line-height: 1;
-  cursor: grab;
 }
 
-.dlux-titlebar-action-order-handle:active {
-  cursor: grabbing;
+.dlux-titlebar-action-order-handle:disabled {
+  opacity: 0.35;
 }
 
-.dlux-titlebar-action-order-item.is-dragging {
-  opacity: 0.5;
-}
-
-/* Where the drop would land, drawn on the neighbour being pushed aside. */
-.dlux-titlebar-action-order-item.is-drop-before {
-  box-shadow: inset 0 3px 0 0 var(--primal);
-}
-
-.dlux-titlebar-action-order-item.is-drop-after {
-  box-shadow: inset 0 -3px 0 0 var(--primal);
+.dlux-titlebar-action-order-handle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 
 .dlux-titlebar-action-order-icon {
@@ -229,6 +229,7 @@
 }
 
 .dlux-titlebar-action-order-label {
+  flex: 1 1 4rem;
   min-width: 0;
   overflow: hidden;
   font-weight: 650;
@@ -239,6 +240,7 @@
 
 .dlux-titlebar-action-order-controls {
   display: inline-flex;
+  margin-inline-start: auto;
   gap: 0.25rem;
 }
 
@@ -293,12 +295,6 @@
   margin-bottom: 1rem;
 }
 
-.dlux-navbar-builder__grid {
-  display: grid;
-  grid-template-columns: minmax(15rem, 1fr) minmax(16rem, 1fr);
-  gap: 0.85rem;
-}
-
 .dlux-navbar-root-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
@@ -334,130 +330,12 @@
   }
 }
 
-.dlux-navbar-builder__pane {
-  display: flex;
-  flex-direction: column;
-  height: 560px;
-  max-height: 70vh;
-  min-height: 380px;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0.9rem;
-  border: 1px solid var(--dlux-setup-pane-border);
-  border-radius: 1rem;
-  background: var(--dlux-setup-pane-bg);
-}
-
-.dlux-navbar-tree,
-.dlux-navbar-route-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-.dlux-navbar-node + .dlux-navbar-node,
-.dlux-navbar-route + .dlux-navbar-route {
-  margin-top: 0.45rem;
-}
-
-.dlux-navbar-node__surface,
-.dlux-navbar-route {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.7rem;
-  width: 100%;
-  min-width: 0;
-  padding: 0.68rem 0.72rem;
-  border: 1px solid var(--dlux-setup-item-border);
-  border-radius: 0.82rem;
-  color: var(--dlux-setup-text);
-  background: var(--dlux-setup-item-bg);
-  text-align: start;
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-}
-
-.dlux-navbar-node__surface:hover,
-.dlux-navbar-node__surface.is-active,
-.dlux-navbar-route:hover {
-  border-color: rgba(var(--primal-rgb), 0.42);
-  background: var(--dlux-setup-item-active-bg);
-}
-
-.dlux-navbar-node__surface.is-active {
-  border-color: var(--primal);
-  box-shadow: 0 0 0 3px var(--dlux-setup-item-active-ring);
-}
-
-.dlux-navbar-node__label,
-.dlux-navbar-route span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.52rem;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dlux-navbar-node__surface small,
-.dlux-navbar-route small {
-  max-width: 46%;
-  overflow: hidden;
-  color: var(--dlux-setup-muted);
-  font-size: 0.74rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dlux-navbar-node__children {
-  display: grid;
-  gap: 0.45rem;
-  margin-top: 0.45rem;
-  margin-inline-start: 0.8rem;
-  padding-inline-start: 0.8rem;
-  border-inline-start: 2px solid var(--dlux-setup-connector);
-}
-
-.dlux-navbar-route-group + .dlux-navbar-route-group {
-  margin-top: 0.95rem;
-}
-
-.dlux-navbar-route-group h6 {
-  margin-bottom: 0.48rem;
-  color: var(--dlux-setup-muted);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.dlux-sidebar-builder__action-row .dlux-icon-picker-field {
-  margin: 0;
-}
-
-.dlux-sidebar-builder__pane-card {
-  display: flex;
-  flex-direction: column;
-  height: 560px;
-  max-height: 70vh;
-  min-height: 380px;
-}
-
-.dlux-sidebar-builder__pane-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
 .dlux-setup-builder .card {
   border-radius: 1rem;
   background: var(--dlux-setup-card-bg) !important;
   border: 1px solid var(--dlux-setup-card-border) !important;
 }
 
-.dlux-sidebar-tree,
 .dlux-sidebar-available {
   min-height: 0;
   flex: 1 1 auto;
@@ -468,26 +346,7 @@
   background: var(--dlux-setup-pane-bg);
 }
 
-.dlux-builder-available-group + .dlux-builder-available-group {
-  margin-top: 1rem;
-}
-
-.dlux-builder-available-group {
-  position: relative;
-}
-
-.dlux-builder-available-items {
-  margin-top: 0.55rem;
-  margin-inline-start: 1rem;
-  padding-inline-start: 1rem;
-  border-inline-start: 1px solid var(--dlux-setup-connector);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.dlux-builder-item,
-.dlux-builder-node {
+.dlux-builder-item {
   width: 100%;
   display: flex;
   align-items: center;
@@ -501,51 +360,18 @@
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-.dlux-builder-item:hover,
-.dlux-builder-node:hover {
+.dlux-builder-item:hover {
   background: var(--dlux-setup-item-hover-bg);
   border-color: rgba(var(--primal-rgb), 0.35);
   box-shadow: var(--dlux-setup-item-shadow);
 }
 
-.dlux-builder-item.is-active,
-.dlux-builder-node.is-active {
+.dlux-builder-item.is-active {
   background: var(--dlux-setup-item-active-bg);
   border-color: var(--primal);
   box-shadow: 0 0 0 3px var(--dlux-setup-item-active-ring);
 }
 
-.dlux-builder-item.available-item.is-child,
-.dlux-builder-group-items .dlux-builder-node.is-item {
-  position: relative;
-}
-
-.dlux-builder-item.available-item.is-child::before,
-.dlux-builder-group-items .dlux-builder-node.is-item::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -0.92rem;
-  top: 50%;
-  width: 0.7rem;
-  border-top: 1px solid var(--dlux-setup-connector);
-  transform: translateY(-50%);
-}
-
-.dlux-builder-node {
-  cursor: pointer;
-}
-
-.dlux-builder-item[draggable="true"],
-.dlux-builder-node[draggable="true"] {
-  cursor: grab;
-}
-
-.dlux-builder-node.is-group {
-  display: block;
-  padding: 0.75rem;
-}
-
-.dlux-builder-group-header,
 .dlux-builder-item-main {
   display: flex;
   align-items: center;
@@ -591,51 +417,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.dlux-builder-group-items {
-  margin-top: 0.75rem;
-  margin-inline-start: 0.5rem;
-  padding: 0.85rem 0.85rem 0.85rem 1rem;
-  border-radius: 0.8rem;
-  background: var(--dlux-setup-tree-bg);
-  border: 1px dashed var(--dlux-setup-pane-border);
-  border-inline-start: 3px solid var(--dlux-setup-tree-accent);
-}
-
-.dlux-builder-group-items .dlux-builder-node {
-  margin-bottom: 0.45rem;
-}
-
-.dlux-builder-group-header {
-  justify-content: space-between;
-  padding: 0.2rem 0.1rem 0.2rem 0.15rem;
-  font-weight: 700;
-  color: var(--dlux-setup-text);
-}
-
-.dlux-builder-group-header .badge,
-.dlux-builder-item.available-item.fw-semibold .badge {
-  background: var(--dlux-setup-badge-bg) !important;
-  color: var(--dlux-setup-badge-color) !important;
-}
-
-.dlux-builder-drop-target {
-  border-color: var(--primal) !important;
-  background: var(--dlux-setup-item-active-bg) !important;
-}
-
-.dlux-builder-drop-before {
-  box-shadow: inset 0 3px 0 var(--primal);
-}
-
-.dlux-builder-drop-after {
-  box-shadow: inset 0 -3px 0 var(--primal);
-}
-
-.dlux-builder-item.is-dragging,
-.dlux-builder-node.is-dragging {
-  opacity: 0.55;
 }
 
 .dlux-setup-builder .glass-input,
@@ -809,25 +590,33 @@
   white-space: nowrap;
 }
 
+/* `.glass-input` takes the arrow of a list box away; here it is the way through the parts. */
+.dlux-translation-choice {
+  position: relative;
+}
+
+.dlux-translation-choice::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - 3px);
+  inset-inline-end: 1rem;
+  border: 5px solid transparent;
+  border-block-start-color: var(--dlux-setup-text);
+  border-block-end: 0;
+  pointer-events: none;
+}
+
+.dlux-translation-choice > select.form-select.glass-input {
+  padding-inline-end: 2.25rem !important;
+}
+
 .dlux-translation-table-wrap {
+  container-type: inline-size;
   max-height: 30rem;
   overflow: auto;
   border: 1px solid var(--dlux-setup-pane-border);
   border-radius: 0.9rem;
   background: var(--dlux-setup-pane-bg);
-}
-
-.dlux-translation-tabs .nav-link {
-  border: 1px solid var(--dlux-setup-item-border);
-  border-radius: 999px;
-  color: var(--dlux-setup-text);
-  background: var(--dlux-setup-item-bg);
-}
-
-.dlux-translation-tabs .nav-link.active {
-  color: var(--on-primal, #fff);
-  background: var(--primal);
-  border-color: var(--primal);
 }
 
 .dlux-translation-table {
@@ -855,11 +644,60 @@
   color: var(--dlux-setup-muted);
 }
 
+.dlux-translation-part {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: var(--bs-body-font-family);
+  font-weight: 400;
+  color: var(--dlux-setup-text);
+}
+
+.dlux-translation-lang {
+  display: none;
+}
+
 .dlux-translation-source {
   margin-top: 0.35rem;
   text-transform: capitalize;
   background: rgba(var(--primal-rgb), 0.1);
   color: var(--dlux-setup-text);
+}
+
+/* By the width of its own box: a window leaves less room than the page has. */
+@container (max-width: 779.98px) {
+  .dlux-translation-table {
+    min-width: 0;
+  }
+
+  .dlux-translation-table thead {
+    display: none;
+  }
+
+  .dlux-translation-table :is(tbody, tr, th, td) {
+    display: block;
+    width: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .dlux-translation-table tr + tr {
+    border-top: 1px solid var(--dlux-setup-item-border);
+  }
+
+  .dlux-translation-table.table > tbody > tr > :is(th, td) {
+    padding: 0.35rem 0.75rem;
+    border: 0;
+  }
+
+  .dlux-translation-table.table > tbody > tr > :last-child {
+    padding-bottom: 0.75rem;
+  }
+
+  .dlux-translation-lang {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--dlux-setup-text);
+  }
 }
 
 .dlux-import-error {
@@ -941,17 +779,6 @@
 }
 
 @media (max-width: 991.98px) {
-  .dlux-navbar-builder__pane,
-  .dlux-sidebar-builder__pane-card {
-    height: 460px;
-    max-height: 70vh;
-    min-height: 360px;
-  }
-
-  .dlux-navbar-builder__grid {
-    grid-template-columns: 1fr;
-  }
-
   .dlux-navbar-builder__header {
     flex-direction: column;
   }
@@ -1187,7 +1014,7 @@
 
 .dlux-log-audit__events {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: 0.75rem 1rem;
 }
 
@@ -1202,8 +1029,17 @@
     margin-inline-start: 0;
   }
 
+  :root.accessibility-large-text :is(.dlux-log-retention, .dlux-log-audit__retention) {
+    flex-wrap: wrap;
+  }
+
+  :root.accessibility-large-text .dlux-log-audit__event .dlux-log-switch {
+    gap: 0.25rem;
+  }
+
+  /* Three side by side, fewer where their words would run into each other. */
   .dlux-log-model-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(max(4.2rem, (100% - 2.1rem) / 3), 1fr));
   }
 
   .dlux-log-model-toggle {
@@ -1637,6 +1473,12 @@
   position: relative;
   z-index: 1;
   clip-path: inset(4px -100vmax -100vmax);
+}
+
+/* The editor of a builder may open above it, where the cut would take its upper part. */
+.dlux-settings-section > div.dlux-settings-block:nth-child(1 of :not(h6, p, input[type="hidden"], .alert, .d-none)):has(.dlux-inspector-shell) {
+  --dlux-settings-stitch: none;
+  clip-path: none;
 }
 
 /* A help line's small indent is for boxed forms; here text starts at the panel's edge. */
@@ -2139,4 +1981,53 @@ body.dlux-system-preview-active .modal-backdrop.show {
     height: 100%;
     border-radius: 0;
   }
+}
+
+/* The bar as a phone shows it, in the Bottom Bar step. */
+.dlux-bottom-bar-sample {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+
+.dlux-bottom-bar-sample__places {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  max-width: 24.375rem;
+  margin: 0;
+  padding: 0.45rem 0.15rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--title) 22%, transparent);
+  border-radius: 0.8rem;
+  background: var(--hbody);
+  color: var(--title);
+  list-style: none;
+}
+
+.dlux-bottom-bar-sample__places[hidden] {
+  display: none;
+}
+
+.dlux-bottom-bar-sample__places > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0 0.15rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.dlux-bottom-bar-sample__places .bi {
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.dlux-bottom-bar-sample__places span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

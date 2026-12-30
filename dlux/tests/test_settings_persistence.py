@@ -14,6 +14,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, TransactionTes
 
 from dlux.auth import typed_password
 from dlux.forms import SystemSettingsForm
+from dlux.forms.settings_steps import settings_form
 from dlux.models import SystemSettings
 from dlux.options import write_app_system_config, write_app_system_configs
 from dlux.system.constants import SETUP_STEP_SLUGS
@@ -70,6 +71,9 @@ class CatalogBooleanContracts(SimpleTestCase):
                             # Audit logging cannot be disabled or made mutable by configuration.
                             self.assertTrue(_at(group.normalizer(supplied), path))
                             continue
+                        if path[-1] in ('show_sidebar', 'show_sidebar_on_public'):
+                            # Accepted without effect, and always read as off.
+                            expected = False
                         self.assertIs(_at(group.normalizer(supplied), path), expected)
                         probes += 1
         self.assertGreater(probes, 500)
@@ -114,7 +118,7 @@ class _SettingsPersistenceBase(TestCase):
         request = self.factory.post(f'/sys/settings/?step={step}', data)
         request.user = self.user
         request.session = {typed_password.SESSION_KEY: {'user': self.user.pk, 'at': time.time()}}
-        return SystemSettingsForm(request.POST, instance=obj, request=request, user=self.user)
+        return settings_form(step, request.POST, instance=obj, request=request, user=self.user)
 
 
 class SettingsPersistenceContracts1(_SettingsPersistenceBase):
@@ -184,7 +188,7 @@ class SettingsPersistenceContracts1(_SettingsPersistenceBase):
 
 
 class SettingsPersistenceContracts2(_SettingsPersistenceBase):
-    @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
+    @patch('dlux.utils.email_features_unlocked', return_value=True)
     def test_registration_safeguards_keep_their_value_while_registration_is_off(self, _verified_email):
         # R2-036: the toggles are disabled, so an absent value is not an operator's choice.
         obj = self.configured(True)
@@ -214,33 +218,27 @@ class SettingsPersistenceContracts2(_SettingsPersistenceBase):
 
 
 class SettingsPersistenceContracts3(_SettingsPersistenceBase):
-    def test_inactive_fields_ignore_missing_and_stale_payloads_in_every_section(self):
-        for enabled in (False, True):
-            for step in range(len(SETUP_STEP_SLUGS)):
-                with self.subTest(enabled=enabled, step=SETUP_STEP_SLUGS[step]):
-                    obj = self.configured(enabled)
-                    form = self.form(obj, step, {'default_language': 'ar'})
-                    self.assertGreater(len(form.field_steps), 150)
-                    self.assertEqual(
-                        set(form.fields) - set(form.field_steps),
-                        {'settings_import_file'},
-                        'A new settings field must have a section owner before it can be saved safely.',
-                    )
+    def test_every_field_has_a_step(self):
+        form = SystemSettingsForm(instance=self.configured())
+        self.assertGreater(len(form.field_steps), 200)
+        self.assertEqual(
+            set(form.fields) - set(form.field_steps), {'settings_import_file'},
+            'A new settings field must have a step before it can be saved safely.')
+
+    def test_a_window_holds_and_reads_nothing_of_another_step(self):
+        whole = SystemSettingsForm(instance=self.configured(True))
+        for step, slug in enumerate(SETUP_STEP_SLUGS):
+            with self.subTest(slug):
+                obj = self.configured(True)
+                stale = {name: 'on' if name.endswith('enabled') else '{}' for name, owner in whole.field_steps.items() if owner != step}
+                rows = []
+                for data in ({'default_language': 'ar'}, {**stale, 'default_language': 'ar'}):
+                    form = self.form(SystemSettings.objects.get(pk=obj.pk), step, data)
+                    self.assertEqual(form.field_steps, dict.fromkeys(form.fields, step))
                     self.assertTrue(form.is_valid(), form.errors)
-                    for name, owner in form.field_steps.items():
-                        if owner != step:
-                            self.assertTrue(form.fields[name].disabled, (name, owner, step))
-                    expected = {name: deepcopy(form.cleaned_data.get(name)) for name, owner in form.field_steps.items() if owner != step}
-                    stale = {'default_language': 'en'}
-                    for name in expected:
-                        if form.fields[name].__class__.__name__ == 'BooleanField':
-                            stale[name] = '' if enabled else 'on'
-                        elif name != 'default_language':
-                            stale[name] = '{}'
-                    rebound = self.form(SystemSettings.objects.get(pk=obj.pk), step, stale)
-                    self.assertTrue(rebound.is_valid(), rebound.errors)
-                    for name, value in expected.items():
-                        self.assertEqual(rebound.cleaned_data.get(name), value, (name, step))
+                    form.save(commit=False)
+                    rows.append({field.name: field.value_from_object(form.instance) for field in obj._meta.concrete_fields})
+                self.assertEqual(*rows)
 
 
 class SettingsPersistenceContracts4(_SettingsPersistenceBase):
@@ -311,7 +309,7 @@ class SettingsPersistenceContracts5(_SettingsPersistenceBase):
                     if other != path:
                         self.assertEqual(_at(after, other), value, (group.key, other))
 
-    @patch('dlux.forms.system_settings.email_features_unlocked', return_value=True)
+    @patch('dlux.utils.email_features_unlocked', return_value=True)
     def test_reported_toggles_still_accept_on_and_off_in_their_own_section(self, _verified_email):
         fields = {
             'languages': ['allow_user_language_override'],
@@ -504,14 +502,16 @@ class ConcurrentSettingsWriterContracts(TransactionTestCase):
         obj = contracts.configured(True)
         sidebar, login = SETUP_STEP_SLUGS.index('sidebar'), SETUP_STEP_SLUGS.index('login_page')
         first_locked, release_first, second_started, second_finished = (Event() for _ in range(4))
-        original = SystemSettingsForm._save
+        from dlux.forms.settings_steps.base import SettingsFormBase
 
-        def held(form, commit):
+        original = SettingsFormBase._values_for  # Asked for the locked row.
+
+        def held(form, row):
             if form.single_step_index == sidebar:
                 first_locked.set()
                 if not release_first.wait(60):
                     raise AssertionError('Timed out waiting to release first writer')
-            return original(form, commit)
+            return original(form, row)
 
         def save(step, signal=None, done=None):
             close_old_connections()
@@ -526,7 +526,7 @@ class ConcurrentSettingsWriterContracts(TransactionTestCase):
             finally:
                 connection.close()
 
-        with patch.object(SystemSettingsForm, '_save', autospec=True, side_effect=held), ThreadPoolExecutor(max_workers=2) as pool:
+        with patch.object(SettingsFormBase, '_values_for', autospec=True, side_effect=held), ThreadPoolExecutor(max_workers=2) as pool:
             first = pool.submit(save, sidebar)
             try:
                 self.signalled(first_locked, first, 'First writer reaching its locked save')

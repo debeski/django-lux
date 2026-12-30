@@ -219,6 +219,11 @@ select.glass-input,
     color: var(--dlux-danger-text) !important;
 }
 
+/* Bootstrap's own red is too dark for a dark surface. */
+.invalid-feedback {
+    color: var(--dlux-danger-text);
+}
+
 .text-success:not([class*="-subtle"]) {
     color: var(--dlux-success-text) !important;
 }
@@ -582,6 +587,18 @@ form label {
     --bs-btn-active-border-color: transparent;
 }
 
+/* What shows of the screen (see `body`). Inside var() a unit that a browser does not know
+   would take the whole declaration with it, so the unit is chosen here. */
+:root {
+    --dlux-screen-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    :root {
+        --dlux-screen-height: 100dvh;
+    }
+}
+
 /* The parts of a screen that its rounded corners, its notch or the bar of the home
    gesture take. All zero in a window, so a bar on an edge simply adds them. */
 :root {
@@ -590,9 +607,21 @@ form label {
     --dlux-safe-bottom: env(safe-area-inset-bottom, 0px);
     --dlux-safe-start: var(--dlux-safe-left);
     --dlux-safe-end: var(--dlux-safe-right);
-    /* What the titlebar covers of the part that scrolls: a bar that sticks to the top
-       of a page adds it to its own `top`. */
-    --dlux-scroll-top: 0px;
+    --dlux-titlebar-cover: 0px;
+    --dlux-ribbon-cover: 0px;
+    /* What the titlebar and the ribbon's row of tools (ribbon/css/ribbon_sticky.css) cover of the
+       part that scrolls: a bar that sticks to the top of a page adds it to its own `top`. */
+    --dlux-scroll-top: calc(var(--dlux-titlebar-cover) + var(--dlux-ribbon-cover));
+    /* How high a bar at the bottom of the screen is, without the safe area under it.
+       Whatever draws one sets it here, on the root. */
+    --dlux-bottom-bar: 0px;
+    /* What a part of the page keeps free at the bottom. A dialog lies over the bar and
+       keeps to --dlux-safe-bottom. */
+    --dlux-page-bottom: calc(var(--dlux-bottom-bar) + var(--dlux-safe-bottom));
+    /* The bar with its safe area, and nothing at all without a bar. */
+    --dlux-bar-room: min(calc(var(--dlux-bottom-bar) * 1000), var(--dlux-page-bottom));
+    /* What gets the focus does not stay under the bar. */
+    scroll-padding-bottom: var(--dlux-bar-room);
 }
 
 :root[dir="rtl"] {
@@ -633,10 +662,11 @@ body {
 }
 
 #mainContent {
-    height: calc(100vh - var(--header-height, 60px));
-    height: calc(100dvh - var(--header-height, 60px));
-    max-height: calc(100vh - var(--header-height, 60px));
-    max-height: calc(100dvh - var(--header-height, 60px));
+    scroll-padding-top: var(--dlux-scroll-top);
+    height: calc(100vh - var(--header-height, 60px) - var(--dlux-bar-room));
+    height: calc(100dvh - var(--header-height, 60px) - var(--dlux-bar-room));
+    max-height: calc(100vh - var(--header-height, 60px) - var(--dlux-bar-room));
+    max-height: calc(100dvh - var(--header-height, 60px) - var(--dlux-bar-room));
     overflow-y: auto;
 }
 
@@ -644,27 +674,22 @@ body {
    `DLUX_PHONE_PAGE_SCROLL = False` leaves the attribute out. */
 @media (max-width: 991.98px) {
     :root[data-dlux-page-scroll] {
-        --dlux-scroll-top: var(--header-height, 60px);
-        --dlux-page-height: 100dvh;
+        --dlux-titlebar-cover: var(--header-height, 60px);
         scroll-padding-top: var(--dlux-scroll-top);
         /* Bootstrap turns every jump of the page into a slide. */
         scroll-behavior: auto;
     }
 
     :root[data-dlux-page-scroll]:has(.titlebar[data-titlebar-height="dense"]) {
-        --dlux-scroll-top: calc(var(--header-height, 60px) - 8px);
+        --dlux-titlebar-cover: calc(var(--header-height, 60px) - 8px);
     }
 
     :root[data-dlux-page-scroll]:has(.titlebar[data-titlebar-height="roomy"]) {
-        --dlux-scroll-top: calc(var(--header-height, 60px) + 8px);
+        --dlux-titlebar-cover: calc(var(--header-height, 60px) + 8px);
     }
 
     :root[data-dlux-page-scroll]:not(:has(.titlebar)) {
-        --dlux-scroll-top: 0px;
-    }
-
-    :root[data-dlux-page-scroll].accessibility-large-text {
-        --dlux-page-height: 66.666dvh;
+        --dlux-titlebar-cover: 0px;
     }
 
     :root[data-dlux-page-scroll] .dlux-page-shell {
@@ -674,9 +699,9 @@ body {
     :root[data-dlux-page-scroll] #mainContent {
         min-width: 0;
         height: auto;
-        min-height: calc(var(--dlux-page-height) - var(--dlux-scroll-top) - var(--dlux-safe-bottom));
+        min-height: calc(var(--dlux-screen-height, 100vh) - var(--dlux-titlebar-cover) - var(--dlux-page-bottom));
         max-height: none;
-        margin-bottom: var(--dlux-safe-bottom);
+        margin-bottom: var(--dlux-page-bottom);
         overflow: visible;
     }
 }
@@ -798,6 +823,31 @@ body {
     border-top: 1px solid rgba(var(--primal-rgb, 35, 99, 195), 0.1);
     justify-content: flex-end;
     flex-shrink: 0;
+}
+
+/* The buttons of a record window, for a finger. */
+@media (max-width: 767.98px) and (pointer: coarse) {
+    #universalDynamicModal .modal-header .btn-close {
+        box-sizing: border-box;
+        flex: none;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        background-size: 1rem;
+    }
+
+    .dlux-record-file {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .dlux-record-file + .dlux-record-file {
+        margin-inline-start: 0.35rem;
+    }
 }
 
 /* Relocated action bars carry their own mt/pt/border utilities meant for
@@ -940,6 +990,12 @@ html[data-dlux-inplace-busy]::after {
     }
 }
 
+/* Bootstrap leaves this class out of its right-to-left file, so a long email or address
+   ran out of its box there. */
+[dir="rtl"] .text-break {
+    overflow-wrap: anywhere;
+}
+
 /* A settings preview frame (dlux/system/preview.py) re-renders a real page with
    unsaved values; animations and transitions would replay on every render and
    make it read as a reload. */
@@ -964,6 +1020,11 @@ html[data-dlux-preview] *::after {
         font-size: 90%;
     }
 
+    /* As high for every choice of the titlebar's height. */
+    :root[data-dlux-page-scroll]:has(.titlebar[data-titlebar-height]) {
+        --dlux-titlebar-cover: var(--header-height);
+    }
+
     .dlux-short-word {
         display: inline;
     }
@@ -978,7 +1039,7 @@ html[data-dlux-preview] *::after {
     }
 
     /* A heading that only says what the bar says; it stays for a screen reader. */
-    .dlux-in-the-bar {
+    :root:not(.accessibility-large-text) .dlux-in-the-bar {
         position: absolute !important;
         width: 1px;
         height: 1px;

@@ -58,7 +58,10 @@ ${PROMPT}
   window.fetch = function (url, options) {
     if (options && options.method === 'POST') {
       window.__posted += 1;
-      const payload = JSON.stringify({ success: true, close_modal: true });
+      const typed = options.body.get('title');
+      const payload = JSON.stringify(typed === 'Refused'
+        ? { success: false, html: ${JSON.stringify(FORM)}.replace('value=""', 'value="Refused"') }
+        : { success: true, close_modal: true });
       return Promise.resolve({ ok: true, text: () => Promise.resolve(payload) });
     }
     const html = ${JSON.stringify(FORM)};
@@ -136,6 +139,25 @@ describe('closing a dirty dynamic modal', () => {
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => window.__requested), 1, 'Save asked the form to submit more than once');
     assert.equal(await page.evaluate(() => window.__posted), 1);
+  });
+
+  test('a refused form still asks, and Save changes sends it again', async () => {
+    await openDirtyFormAndClose();
+    await page.click('[data-dlux-unsaved-modal] .modal-footer [data-dlux-unsaved-stay]');
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-unsaved-modal].show'));
+    await page.fill('#id_title', 'Refused');
+    for (let time = 1; time <= 2; time += 1) {
+      await page.evaluate(() => { document.querySelector('#universalDynamicModalBody form').dataset.before = ''; });
+      await page.click('.dlux-form-action-primary');
+      await page.waitForFunction((count) => window.__posted === count
+        && !document.querySelector('#universalDynamicModalBody form').hasAttribute('data-before'), time);
+      await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => window.dluxUnsavedGuard.isDirty(document.querySelector('#universalDynamicModalBody form'))), true);
+    }
+    await page.click('#modalClose');
+    await page.waitForSelector('[data-dlux-unsaved-modal].show [data-dlux-unsaved-save]');
+    await page.click('[data-dlux-unsaved-modal] [data-dlux-unsaved-save]');
+    await page.waitForFunction(() => window.__posted === 3);
   });
 
   test('Discard changes closes the modal without submitting', async () => {

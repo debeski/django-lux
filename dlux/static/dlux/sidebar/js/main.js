@@ -141,7 +141,8 @@ document.addEventListener('dlux:page-content-loaded', function () {
 
 document.addEventListener("DOMContentLoaded", function () {
     const sidebar = document.getElementById("sidebar");
-    const sidebarToggle = document.getElementById("sidebarToggle");
+    // The button in the titlebar, and the tab at the sidebar's edge where the site has one.
+    const sidebarToggles = Array.from(document.querySelectorAll('#sidebarToggle, [data-dlux-sidebar-toggle]'));
     const densityIndicator = document.getElementById("sidebarDensityIndicator");
     const densityPopup = document.getElementById("sidebarDensityPopup");
     const densityOptions = densityPopup ? Array.from(densityPopup.querySelectorAll('[data-sidebar-density-choice]')) : [];
@@ -203,18 +204,33 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // The toggle reports the sidebar it controls: `aria-expanded` for assistive
+    const overlay = window.DluxPhoneOverlays?.register({
+        element: sidebar,
+        trigger: () => sidebarToggles.find((toggle) => toggle.getClientRects().length),
+        below: mobileBreakpoint,
+        isOpen: () => !sidebar.classList.contains('collapsed'),
+        close(reason) {
+            // Escape ends the reorder mode first (reorder.js).
+            if (reason === 'escape' && isReordering()) return;
+            applyCollapsedState(true);
+        },
+    });
+
+    // Each toggle reports the sidebar it controls: `aria-expanded` for assistive
     // tech, `is-collapsed` for the icon's facing direction. Read back off the
     // sidebar's own class rather than the requested value, because the branches
     // below can override the request (mobile, locked_expanded).
     function syncToggleState() {
-        if (!sidebarToggle) {
-            return;
-        }
         const collapsed = sidebar.classList.contains('collapsed');
-        sidebarToggle.classList.toggle('is-collapsed', collapsed);
-        sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        sidebarToggle.classList.add('is-ready');
+        sidebarToggles.forEach((sidebarToggle) => {
+            sidebarToggle.classList.toggle('is-collapsed', collapsed);
+            sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            sidebarToggle.classList.add('is-ready');
+        });
+        if (collapsed && isMobileViewport()) {
+            sidebar.dispatchEvent(new CustomEvent('dlux:sidebar-closed'));
+        }
+        overlay?.changed();
     }
 
     function applyCollapsedState(collapsed) {
@@ -250,7 +266,7 @@ document.addEventListener("DOMContentLoaded", function () {
     applySidebarDensity((window.USER_PREFS && window.USER_PREFS.sidebar_density) || sidebar.dataset.sidebarDensity || 'balanced');
     window.addEventListener("resize", adjustSidebarForWindowSize);
 
-    if (sidebarToggle) {
+    sidebarToggles.forEach((sidebarToggle) => {
         sidebarToggle.addEventListener("click", function () {
             if (!isMobileViewport() && collapseMode === 'locked_expanded') {
                 return;
@@ -269,7 +285,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 window.USER_PREFS.sidebar_collapsed = isCollapsed;
             }
         });
-    }
+    });
 
     const themePopup = document.getElementById('sidebarThemePopup');
     const themeIndicator = document.getElementById('sidebarThemeIndicator');
@@ -342,7 +358,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
-    // While a person arranges the sidebar (sidebar/js/reorder.js) every folder stays as it was opened.
+    // While a person arranges the sidebar (sidebar/js/reorder.js) every folder stays as
+    // it was opened, and that script saves which ones are open.
     function isReordering() {
         return sidebar.classList.contains('reorder-mode');
     }
@@ -377,6 +394,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function saveAccordionState(event) {
+        if (isReordering()) return;
         const openItems = Array.from(document.querySelectorAll('.sidebar .accordion-collapse.show'))
             .map(el => el.id)
             .filter(id => id);
@@ -400,11 +418,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     document.addEventListener("click", function (event) {
-        if (!isMobileViewport() || !sidebarToggle) {
+        if (!isMobileViewport() || !sidebarToggles.length) {
             return;
         }
 
-        if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target) && !sidebar.classList.contains("collapsed")) {
+        if (!sidebar.contains(event.target) && !event.target.closest('.modal') && !sidebarToggles.some((toggle) => toggle.contains(event.target)) && !sidebar.classList.contains("collapsed")) {
             sidebar.classList.add("collapsed");
             syncToggleState();
         }

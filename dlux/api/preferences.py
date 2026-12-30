@@ -27,13 +27,20 @@ from ..system.constants import (
     TABLE_DENSITY_VALUES,
     TABLE_PAGE_SIZE_VALUES,
 )
+from ..system.menu_entries import clean_menu_entries
 from ..utils import (
     get_effective_allowed_themes,
     get_system_config,
     log_user_action,
     normalize_navbar_config,
     normalize_sidebar_behavior,
+    user_home_override_enabled,
 )
+from ..utils.word_search import EXACT, PREFERENCE as SEARCH_MATCH, WORDS
+
+# Far above any real sidebar; the ceiling of the whole blob applies as well.
+SIDEBAR_TREE_MAX_ENTRIES = 1000
+SIDEBAR_TREE_ID_MAXLEN = 500
 
 def _max_preferences_bytes():
     """Resolved size ceiling for the whole Profile.preferences blob."""
@@ -41,6 +48,36 @@ def _max_preferences_bytes():
         return max(int(getattr(settings, 'DLUX_MAX_PREFERENCES_BYTES', DEFAULT_MAX_PREFERENCES_BYTES)), 1024)
     except (TypeError, ValueError):
         return DEFAULT_MAX_PREFERENCES_BYTES
+
+def _clean_sidebar_tree(value):
+    """A person's own order of the sidebar, as it is stored: ``{'entries': [...]}``.
+
+    An entry keeps its ``kind`` and ``id``, a folder also its ``items``; every other key is
+    dropped, because ``merge_sidebar_entries`` takes names, icons and permissions from the
+    site. Raises ``ValueError`` for anything that is no such order.
+    """
+    count = 0
+
+    def listed(entries):
+        if not isinstance(entries, list):
+            raise ValueError('A list of entries is expected.')
+        return entries
+
+    def clean(entry, inner, level):
+        nonlocal count
+        count += 1
+        if count > SIDEBAR_TREE_MAX_ENTRIES or not isinstance(entry, dict):
+            raise ValueError('Too many entries, or one that is no entry.')
+        kind, entry_id = entry.get('kind', 'item'), entry.get('id')
+        if not isinstance(entry_id, str) or not 0 < len(entry_id) <= SIDEBAR_TREE_ID_MAXLEN:
+            raise ValueError('An entry needs an id.')
+        if kind == 'group' and level == 0:
+            return [{'kind': kind, 'id': entry_id, 'items': inner(listed(entry.get('items', [])))}]
+        if kind == 'item':
+            return [{'kind': kind, 'id': entry_id}]
+        raise ValueError('An unknown kind of entry, or a folder in a folder.')
+
+    return {'entries': clean_menu_entries(listed(value.get('entries') if isinstance(value, dict) else None), clean)}
 
 def _coerce_prefs_dict(value):
     """Return a plain dict for a stored preferences value (tolerating legacy str)."""
@@ -178,6 +215,16 @@ def update_preferences(request):
                         if value not in SIDEBAR_DENSITY_VALUES:
                             prefs.pop('sidebar_density', None)
                             continue
+                    if key == 'sidebar_tree':
+                        if not value:
+                            prefs.pop('sidebar_tree', None)
+                            continue
+                        try:
+                            value = _clean_sidebar_tree(value)
+                        except ValueError:
+                            return JsonResponse(
+                                {'status': 'error', 'message': 'Invalid sidebar order.'}, status=400,
+                            )
                     if key == 'navbar_mode':
                         if (
                             not navbar_config.get('enabled', False)
@@ -186,6 +233,9 @@ def update_preferences(request):
                         ):
                             prefs.pop('navbar_mode', None)
                             continue
+                    if key == SEARCH_MATCH and value not in (WORDS, EXACT):
+                        prefs.pop(SEARCH_MATCH, None)
+                        continue
                     if key == 'table_page_size':
                         try:
                             coerced_value = int(value)
@@ -196,9 +246,9 @@ def update_preferences(request):
                             prefs.pop('table_page_size', None)
                             continue
                         value = coerced_value
-                    if key in ('autofill_from_related', 'sticky_forms'):
+                    if key in ('autofill_from_related', 'sticky_forms', 'second_label_suggestions'):
                         # Assisted-entry switches. Stored as strict bools; the
-                        # two features are independent, so neither implies the
+                        # features are independent, so neither implies the
                         # other.
                         coerced = value
                         if isinstance(coerced, str):
@@ -220,9 +270,8 @@ def update_preferences(request):
                         request.session['sidebarCollapsed'] = False
                         continue
                     if key == 'user_home_url':
-                        profile_config = system_config.get('profile_config') or {}
                         cleaned_home = str(value or '').strip()
-                        if not profile_config.get('allow_user_home_url') or not cleaned_home:
+                        if not user_home_override_enabled(system_config) or not cleaned_home:
                             prefs.pop('user_home_url', None)
                             continue
                         # Only accept a page the user may actually access (discovered + perm-filtered).
