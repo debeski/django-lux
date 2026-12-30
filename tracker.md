@@ -49,6 +49,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2026-12-31 1.22 after b1, a release that waits for its own migrations: the Python suite 6,711 OK on Django 6.1 and 5.2; an update of a real project watched by a signed-in person, no error; gunicorn and `runserver`.
 - 2026-12-30 1.22.0b1: the Python suite 6,700 OK on SQLite (52 skipped) and PostgreSQL 17 (4 skipped), also with all test modules in one process and with Django 5.2 on Python 3.12; 164 browser test files, 1,602 of 1,603, the last one on a rerun; the search on phones changed after that, with 48 files again.
 - 2026-12-30 1.22 after the joint review: 15 findings about upgrades, second labels, settings windows, phones and texts repaired; the touched Python modules and browser files passed.
 - 2026-12-30 1.22, second labels after the review of the main language: the Python suite 6,677 OK on SQLite (52 skipped), its files about second labels and search on PostgreSQL 17; 62 browser test files about second labels, settings, tables, forms, page switching, themes and phones.
