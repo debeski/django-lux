@@ -49,7 +49,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
-- 2026-12-30 1.22.0b1: the Python suite 6,700 OK on SQLite (52 skipped) and PostgreSQL 17 (4 skipped); 164 browser test files, 1,602 of 1,603, the last one on a rerun; the search on phones changed after that, with 48 files again.
+- 2026-12-30 1.22.0b1: the Python suite 6,700 OK on SQLite (52 skipped) and PostgreSQL 17 (4 skipped), also with all test modules in one process and with Django 5.2 on Python 3.12; 164 browser test files, 1,602 of 1,603, the last one on a rerun; the search on phones changed after that, with 48 files again.
 - 2026-12-30 1.22 after the joint review: 15 findings about upgrades, second labels, settings windows, phones and texts repaired; the touched Python modules and browser files passed.
 - 2026-12-30 1.22, second labels after the review of the main language: the Python suite 6,677 OK on SQLite (52 skipped), its files about second labels and search on PostgreSQL 17; 62 browser test files about second labels, settings, tables, forms, page switching, themes and phones.
 - 2026-12-30 The file field low on every phone form (`docs/file-field.md`), after the review fixes: the Python suite OK on SQLite (47 skipped); 16 browser test files with file fields, windows, settings and themes, all passed; looked at in Safari's engine as well. Not seen on a real phone.

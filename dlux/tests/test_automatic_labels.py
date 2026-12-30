@@ -348,7 +348,8 @@ class FillTests(AutomaticTests, TestCase):
         Ware.objects.bulk_create([Ware(name='Lamp') for _ in range(1200)])
         with CaptureQueriesContext(connection) as queries:
             self.assertEqual(self.ask('fill')['count'], 1203)
-        self.assertLess(len(queries), 60)
+        # Django before 6 writes fewer rows at a time to SQLite.
+        self.assertLess(len(queries), 80)
 
 
 class OwnWordsTests(AutomaticTests, TestCase):

@@ -415,7 +415,8 @@ class LogAndImportTests(OrderWordsTestCase):
         upload = SimpleUploadedFile('site.json', json.dumps(exported).encode(), content_type='application/json')
         self.client_page('post', 'system_settings_import_preview', {'config_file': upload})
         review = self.client_page('get', 'system_settings_import_review').json()['html']
-        self.assertIn('Published, newest first · Number, lowest first · Title, A to Z', review)
+        # Tables of other test modules may give the title a name of their own.
+        self.assertRegex(review, r'Published, newest first · Number, lowest first · [^·<]+, A to Z')
         ActivityLog.objects.all().delete()
         self.client_page('post', 'system_settings_import_apply', {'apply': ['tables_config']})
         self.assertEqual(SystemSettings.objects.get().tables_config['columns'][KEY]['sorting'], names)

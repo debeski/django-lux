@@ -21,7 +21,7 @@ _UNWRITABLE = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]'
 
 
 def field_at(model, path):
-    """The field that ``path`` (``department__name``) ends at, None when it leads nowhere or to many records on the way."""
+    """The field that ``path`` (``department__name``) ends at, None when it leads nowhere or to many records."""
     field = None
     for step in str(path).split('__'):
         if model is None or (field is not None and (field.many_to_many or field.one_to_many)):
@@ -31,7 +31,8 @@ def field_at(model, path):
         except Exception:
             return None
         model = getattr(field, 'related_model', None)
-    return field if field is not None and field.concrete else None
+    # Django before 6 calls a many-to-many field concrete, although the record has no column for it.
+    return field if field is not None and field.concrete and not field.many_to_many else None
 
 
 def can_be_shown(model, path, files=True):

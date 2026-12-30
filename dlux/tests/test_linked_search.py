@@ -213,7 +213,8 @@ class ReadOnceTests(LinkedSearchTestCase):
                 'ميناء', 'ميناء الشمال', 'الشمال ميناء', 'شمال قديم', 'قديم الميناء الشمال', 'ميناء harbour', 'harbour', '7 ميناء',
                 'ميناء شمال غرب', 'الشمال harbour 0911', '"ميناء قديم" شمال', 'ال ميناء') for full, near in [self.find(text, user)]]
 
-        with mock.patch('dlux.search.DATA_LIMIT_PER_MODEL', 200), mock.patch.object(_data_by_words, '__defaults__', (900,)):
+        with mock.patch('dlux.search.DATA_LIMIT_PER_MODEL', 200), mock.patch.object(_data_by_words, '__defaults__', (900,)), \
+                mock.patch.object(search_data, '__defaults__', (None, 900)):
             before = answers()
             for most in (0, 20, 60):
                 with mock.patch('dlux.search.LINKED_LIMIT', most):
