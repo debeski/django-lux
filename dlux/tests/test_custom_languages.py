@@ -5,7 +5,9 @@ setup_test_environment()
 from django.test import SimpleTestCase, TestCase
 
 from dlux.forms import SystemSettingsForm
+from dlux.models import SystemSettings
 from dlux.system.normalizers import normalize_language_catalog
+from dlux.tests.settings_markup import markup_by_step
 from dlux.translations import discover_translation_languages
 
 
@@ -51,26 +53,28 @@ class CustomLanguageRegistryTests(SimpleTestCase):
 
 
 class CustomLanguageFormTests(TestCase):
-    def _form(self, **initial):
-        return SystemSettingsForm(mode='modal', initial=initial)
+    def _steps(self, **stored):
+        row = SystemSettings.load()
+        for name, value in stored.items():
+            setattr(row, name, value)
+        row.save()
+        return markup_by_step(SystemSettingsForm(mode='setup', instance=row))
 
     def test_custom_language_flows_into_the_settings_editors(self):
-        form = self._form(
-            languages=CUSTOM_CATALOG,
-            system_names={'sw': 'Mfumo'},
-        )
+        steps = self._steps(languages=CUSTOM_CATALOG, system_names={'sw': 'Mfumo'})
 
-        self.assertIn('sw', form.language_catalog_html)
-        self.assertIn('Kiswahili', form.language_catalog_html)
-        self.assertIn('ckb', form.language_catalog_html)
-        self.assertIn('sw', form.system_names_html)
-        self.assertIn('Kiswahili', form.system_names_html)
-        self.assertIn('sw', form.translation_matrix_html)
+        self.assertIn('data-language-code="sw"', steps['languages'])
+        self.assertIn('Kiswahili', steps['languages'])
+        self.assertIn('data-language-code="ckb"', steps['languages'])
+        self.assertIn('{"code": "sw"', steps['languages'])
+        self.assertIn('data-language-code="sw"', steps['branding'])
+        self.assertIn('value="Mfumo"', steps['branding'])
+        self.assertIn('id="id_login_hero_message_sw"', steps['login_page'])
 
     def test_translation_only_language_is_surfaced_as_a_suggestion(self):
-        form = self._form(translations_override={'sw': {'greeting': 'Habari'}})
+        steps = self._steps(translations_override={'sw': {'greeting': 'Habari'}})
 
-        self.assertIn('sw', form.language_catalog_html)
+        self.assertIn('data-language-suggestion="sw"', steps['languages'])
 
     def test_custom_language_survives_clean(self):
         form = SystemSettingsForm(mode='setup')

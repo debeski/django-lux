@@ -10,6 +10,7 @@ import re
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
+from importlib import import_module
 import inspect
 from pathlib import Path
 import unicodedata
@@ -25,6 +26,7 @@ from django.forms import modelform_factory
 from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
+from django.template.loader import render_to_string
 from django.utils.html import escape, format_html
 from django.utils.module_loading import import_string
 from django.utils.safestring import SafeData, mark_safe
@@ -59,6 +61,7 @@ except ImportError:
 
 # ── intra-package imports (shared + feature deps) ──
 from .common import is_scope_enabled
+from .filter_fields import name_in_control, range_words, set_first_choice
 
 # Context Menu - Function filters row actions by permissions and section rules.
 def filter_context_actions(user, actions, manage_sections_perm=None):
@@ -261,6 +264,10 @@ def _build_generic_detail_context(instance, request=None):
     if not is_scope_enabled():
         exclude_fields.append('scope')
 
+    # By name: it reads the setting of tables, which reads the labels from here.
+    second_labels = import_module('dlux.second_labels')
+    texts = second_labels.window_texts(user, instance, s)
+
     for field in instance._meta.get_fields():
         if field.name in exclude_fields:
             continue
@@ -275,17 +282,28 @@ def _build_generic_detail_context(instance, request=None):
             if isinstance(field, ManyToManyField):
                 if value is not None:
                     # evaluate M2M manager
-                    qs = without_hidden_order(user, value.all())
-                    value = ", ".join(str(item) for item in qs)
+                    qs = list(without_hidden_order(user, value.all()))
+                    second_labels.read_ahead(user, qs)
+                    value = ", ".join(second_labels.text_of(user, item) for item in qs)
                     if not value:
                         value = "-"
             elif isinstance(value,FieldFile):
                 if value and value.name:
+                    # By name: what makes file names reads the labels from here.
+                    shown_name = import_string('dlux.utils.file_names.shown_name')
+                    url, stored = value.url, value.name
+                    # A view of the project says the name itself, and its sign-in page must not be saved as the file.
+                    saves = import_string('dlux.files.serving.is_media_address')(url)
                     value = format_html(
-                        '<a href="{}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> {}</a>',
-                        value.url,
-                        s.get('label_download'),
+                        '<a href="{}" target="_blank" class="btn btn-sm btn-outline-primary dlux-record-file"{}><i class="bi bi-download"></i> {}</a>',
+                        url, format_html(' download="{}"', shown_name(value, user)) if saves else '', s.get('label_download'),
                     )
+                    if saves and import_string('dlux.files.serving.opens_in_browser')(stored):
+                        value += format_html(
+                            ' <a href="{0}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary dlux-record-file" title="{1}" aria-label="{1}">'
+                            '<i class="bi bi-box-arrow-up-right"></i></a>',
+                            url, s.get('file_field_open_action'),
+                        )
                 else:
                     value = "-"
             elif isinstance(value, bool):
@@ -297,6 +315,8 @@ def _build_generic_detail_context(instance, request=None):
                 display_func = getattr(instance, f"get_{field.name}_display", None)
                 if display_func:
                     value = display_func()
+            else:
+                value = second_labels.shown(user, instance, field.name, value)
             
             label = resolve_detail_field_label(instance, field, request=request, strings=s)
             
@@ -304,6 +324,7 @@ def _build_generic_detail_context(instance, request=None):
                 'label': str(label).capitalize(),
                 'value': value,
                 'is_html': isinstance(value, SafeData),
+                **texts.get(field.name, {}),
             })
         except Exception:
             pass
@@ -593,20 +614,18 @@ def set_field_attrs(form, request=None, inline_labels=False):
             range_type = None
             if "__gte" in field_name:
                 clean_name = field_name.replace("__gte", "")
-                suffix = f" ({dlux_strings.get('filter_from', 'From')})"
                 range_type = "from"
             elif "__lte" in field_name:
                 clean_name = field_name.replace("__lte", "")
-                suffix = f" ({dlux_strings.get('filter_to', 'To')})"
                 range_type = "to"
             elif field_name.endswith("_gte"):
                 clean_name = field_name[:-4]
-                suffix = f" ({dlux_strings.get('filter_from', 'From')})"
                 range_type = "from"
             elif field_name.endswith("_lte"):
                 clean_name = field_name[:-4]
-                suffix = f" ({dlux_strings.get('filter_to', 'To')})"
                 range_type = "to"
+            if range_type:
+                suffix = f" ({range_words(field, dlux_strings)[range_type == 'to']})"
 
             if clean_name == "date" and range_type == "from":
                 label = dlux_strings.get('filter_date_from')
@@ -628,6 +647,7 @@ def set_field_attrs(form, request=None, inline_labels=False):
                     or 'is greater than' in str(base_label).lower()
                     or 'is less than' in str(base_label).lower()
                 ):
+                    own_name = str(field.widget.attrs.get('placeholder') or '').strip() if inline_labels else ''
                     base_label = clean_name.replace('_', ' ').split('.')[-1].title()
                     # Secondary lookup for core field name in translations
                     base_label = (
@@ -635,10 +655,13 @@ def set_field_attrs(form, request=None, inline_labels=False):
                         or dlux_strings.get(f"filter_{clean_name}")
                         or dlux_strings.get(f"label_{base_label.lower()}")
                         or dlux_strings.get(f"filter_{base_label.lower()}")
+                        or own_name
                         or base_label
                     )
-                
-                label = f"{base_label}{suffix}"
+                    if base_label == own_name:
+                        suffix = ""
+
+                label = str(base_label) if str(base_label).endswith(suffix) else f"{base_label}{suffix}"
 
         if label:
             field.label = label
@@ -650,14 +673,7 @@ def set_field_attrs(form, request=None, inline_labels=False):
         is_hidden = isinstance(widget, (forms.HiddenInput, forms.MultipleHiddenInput))
 
         if label and inline_labels and not is_hidden:
-            if is_select:
-                set_first_choice(field, label)
-                # The first choice shows the label only until another is chosen.
-                field.widget.attrs.setdefault('aria-label', label)
-                field.label = ''
-            elif not is_select_multiple and not is_check_like:
-                field.widget.attrs.setdefault('placeholder', label)
-                field.label = ''
+            name_in_control(field, label, dlux_strings)
 
         field.widget.attrs['dir'] = direction  # Set text direction dynamically
         
@@ -707,20 +723,26 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
     from crispy_forms.layout import Layout, Div, Field
 
     from .markup import FinishedHTML, PlainHidden
+    from .word_search import PARAMETER as MATCH_PARAMETER, SEARCH_NAMES, match_of
     
     helper = FormHelper()
     helper.form_method = 'get'
     helper.form_tag = True
     helper.form_class = 'py-3 row g-2 no-print m-0 dlux-form dlux-filter'
     
+    # Labels go into the controls first: a bound field, which the layout asks for, keeps the label it finds.
+    set_field_attrs(filter_instance.form, request, inline_labels=inline_labels)
+
     # Determine which keys to preserve in the URL and form state
     if preserve_keys is None:
         preserve_keys = ['type', 'sort', 'per_page', 'export_type', 'model', 'id', 'category']
-        
-    layout_hidden = []
+    preserve_keys = [*preserve_keys, MATCH_PARAMETER]
+    match = match_of(filter_instance, request)
+
+    layout_hidden = [PlainHidden(MATCH_PARAMETER, match)] if match else []
     if request and request.GET:
         for key in preserve_keys:
-            if key in request.GET:
+            if key in request.GET and not (key == MATCH_PARAMETER and match):
                 val = request.GET.get(key)
                 layout_hidden.append(PlainHidden(key, val))
 
@@ -731,8 +753,17 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
     # Calculate col width
     col_class = 'col-sm-6 col-md-3 col-lg-auto flex-grow-1'
     
+    strings = get_strings()
+    switch_at = next((f for f in fields if f in SEARCH_NAMES), None) if match else None
+    template = 'dlux/forms/filter_field.html' if inline_labels else None
     for f in fields:
-        divs.append(Div(Field(f, wrapper_class='mb-0'), css_class=col_class))
+        if f == switch_at:
+            switch = render_to_string('dlux/ribbon/_match.html', {
+                'match': match, 'strings': strings, 'field': filter_instance.form[f].auto_id,
+                'keep': getattr(getattr(request, 'user', None), 'is_authenticated', False)})
+            divs.append(Div(Field(f, wrapper_class='mb-0', template=template), FinishedHTML(switch), css_class=f'{col_class} dlux-search-field'))
+        else:
+            divs.append(Div(Field(f, wrapper_class='mb-0', template=template), css_class=col_class))
     
     # Determine if we have active filters
     has_active_filters = False
@@ -747,7 +778,6 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
             clear_url = f"?{qs}"
 
     # Build button group
-    strings = get_strings()
     search_name = escape(strings.get('filter_search_action', 'Search'))
     clear_name = escape(strings.get('filter_clear_action', 'Clear'))
     if has_active_filters:
@@ -771,68 +801,7 @@ def setup_filter_helper(filter_instance, request=None, preserve_keys=None, inlin
         Div(*divs, css_class='row g-2 align-items-start mb-0')
     )
     filter_instance.form.helper = helper
-    
-    # Apply shared field attrs, defaulting filters to inline placeholder labels.
-    set_field_attrs(filter_instance.form, request, inline_labels=inline_labels)
 
-
-# Form Choices - Function safely replaces a field placeholder choice.
-def _sync_widget_choices(field):
-    """Push the field's choices onto its widget.
-
-    A form field and its widget hold choices separately. `ModelChoiceField`
-    hands its widget a live `ModelChoiceIterator`, so changing `empty_label`
-    shows up in the rendered `<select>` on its own — but a plain `ChoiceField`
-    (including django-filter's) gives the widget a snapshot list, so the same
-    change never reaches the markup and the placeholder stays "---------".
-    That asymmetry is why a model-backed filter picked up its label while a
-    year or a status filter did not.
-    """
-    widget = getattr(field, 'widget', None)
-    if widget is None or not hasattr(field, 'choices'):
-        return
-    try:
-        widget.choices = field.choices
-    except (AttributeError, TypeError):
-        # A widget that does not carry choices (a text input behind a custom
-        # field, say) has nothing to sync and is not an error.
-        pass
-
-
-def set_first_choice(field, placeholder):
-    """Set the first choice of a specified field safely without overwriting data."""
-    # 1. Handle fields with explicit empty_label (ModelChoiceField, etc.)
-    if hasattr(field, 'empty_label'):
-        field.empty_label = placeholder
-        _sync_widget_choices(field)
-        return
-
-    # 2. Handle ChoiceFields or fields with a choices attribute
-    if not hasattr(field, 'choices'):
-        return
-        
-    choices = list(field.choices)
-    
-    # Check if the first choice looks like an empty placeholder
-    is_empty = False
-    if choices:
-        val, lbl = choices[0]
-        # Common empty values: None, '', 0
-        # Common empty labels: empty string, or Django's default '---------'
-        if val in ('', None) or (isinstance(val, int) and val == 0 and not lbl):
-             is_empty = True
-        elif lbl and ('---' in str(lbl) or str(lbl).strip() == ''):
-             is_empty = True
-
-    if is_empty:
-        val = choices[0][0]
-        choices[0] = (val, placeholder)
-    else:
-        # Otherwise insert a standard empty string choice
-        choices.insert(0, ('', placeholder))
-
-    field.choices = choices
-    _sync_widget_choices(field)
 
 # Form Choices - Function translates Django choices through DLUX_STRINGS.
 def translate_choices(choices, dlux_strings):

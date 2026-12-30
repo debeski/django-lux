@@ -1,0 +1,5 @@
+<p>Cards in the window</p>
+<div class="e2e-cards" id="windowCards" data-dlux-sortable="grid" data-dlux-sortable-save="{% url 'dlux_save_order' 'document_files_app' 'volume' %}">
+  {% include 'e2e/_cards_list.html' %}
+</div>
+<button type="button" class="btn btn-link" data-dynamic-modal="/cards/window/?only=odd" data-modal-title="Odd">Odd ones</button>

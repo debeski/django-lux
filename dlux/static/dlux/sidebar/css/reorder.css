@@ -111,7 +111,7 @@
 
 /* Room to drop into a folder that has become empty, and below the last folder. */
 .sidebar.reorder-mode .sidebar-group-items {
-    min-height: 2.5rem;
+    min-height: 40px;
 }
 
 .sidebar.reorder-mode .sidebar-tree-root {
@@ -136,6 +136,37 @@
     z-index: 3;
     border: 2px dashed var(--primal);
     pointer-events: none;
+}
+
+/* At the end of the list, where it covers no entry. */
+.sidebar-site-order {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: calc(100% - 1.25rem);
+    min-height: 40px;
+    margin: 0.5rem 0.625rem;
+    border: 1px solid var(--dlux-line);
+    border-radius: 0.75rem;
+    background: var(--dlux-panel-bg);
+    color: var(--dlux-accent-text, var(--primal));
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.sidebar-site-order[hidden],
+.sidebar.collapsed .sidebar-site-order {
+    display: none;
+}
+
+.sidebar-site-order:hover {
+    border-color: var(--dlux-line-hover);
+}
+
+.sidebar-site-order:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 /* A long press selects no text and opens no menu. */

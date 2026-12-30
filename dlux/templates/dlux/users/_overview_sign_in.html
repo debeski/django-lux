@@ -1,0 +1,1 @@
+{% load dlux_tags %}{% if sign_in.at %}<bdi dir="ltr" title="{% dlux_timesince sign_in.at %}">{{ sign_in.at|date:'Y-m-d H:i' }}</bdi>{% endif %}<span class="dlux-overview__note">{{ sign_in.device }}{% if sign_in.ip_address %} · <bdi dir="ltr">{{ sign_in.ip_address }}</bdi>{% endif %}</span>

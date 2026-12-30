@@ -1,0 +1,41 @@
+{# The bar at the bottom of a phone's screen, and More (docs/bottom-bar.md). #}
+<div class="dlux-bottom-bar no-print" data-dlux-bottom-bar="{{ bar.mode }}"{% if bar.replaces_sidebar %} data-dlux-replaces-sidebar{% endif %} data-dlux-inplace-links="bottom-bar" data-dlux-sidebar-notification-badges-enabled="{{ menu_notification_badges_enabled|yesno:'true,false' }}" data-dlux-sidebar-unread-label="{{ DLUX_STRINGS.sidebar_unread_notifications }}">
+    <nav class="dlux-bottom-bar__places" aria-label="{{ DLUX_STRINGS.bottom_bar_label }}">
+        {% for link in bar.entries %}
+        {% include 'dlux/bottom_bar/link.html' with place_class='dlux-bottom-bar__place' %}
+        {% endfor %}
+        {% if bar.more %}
+        <button type="button" class="dlux-bottom-bar__place dlux-bottom-bar__more" data-dlux-bottom-more-open aria-haspopup="dialog" aria-expanded="false" aria-controls="dluxBottomMore">
+            <span class="dlux-bottom-bar__icon"><i class="bi bi-three-dots" aria-hidden="true"></i><span class="dlux-bottom-bar__mark"><span class="dlux-sidebar-notification-badge dlux-sidebar-notification-badge--dot" aria-hidden="true"></span> <span class="visually-hidden">{{ DLUX_STRINGS.menu_badge_dot }}</span></span></span>
+            <span class="dlux-bottom-bar__label">{{ DLUX_STRINGS.bottom_bar_more }}</span>
+        </button>
+        {% endif %}
+    </nav>
+    {% if bar.more %}
+    <dialog class="dlux-bottom-more" id="dluxBottomMore" aria-labelledby="dluxBottomMoreTitle">
+        <div class="dlux-bottom-more__sheet">
+            <div class="dlux-bottom-more__head">
+                <h2 class="dlux-bottom-more__title" id="dluxBottomMoreTitle">{{ DLUX_STRINGS.bottom_bar_more }}</h2>
+                <button type="button" class="dlux-bottom-more__close" data-dlux-bottom-more-close aria-label="{{ DLUX_STRINGS.btn_close }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <nav class="dlux-bottom-more__list" aria-labelledby="dluxBottomMoreTitle">
+                {% for link in bar.more.entries %}
+                {% include 'dlux/bottom_bar/link.html' with place_class='dlux-bottom-more__link' %}
+                {% endfor %}
+                {% for entry in bar.more.sidebar %}
+                {% if entry.kind == 'group' %}
+                <section class="dlux-bottom-more__folder" aria-labelledby="dluxBottomMoreFolder{{ forloop.counter }}">
+                    <h3 class="dlux-bottom-more__folder-name" id="dluxBottomMoreFolder{{ forloop.counter }}">{% if entry.icon %}<i class="bi {{ entry.icon }}" aria-hidden="true"></i>{% endif %}<span>{{ entry.label }}</span></h3>
+                    {% for link in entry.items %}
+                    {% include 'dlux/bottom_bar/link.html' with place_class='dlux-bottom-more__link' %}
+                    {% endfor %}
+                </section>
+                {% else %}
+                {% include 'dlux/bottom_bar/link.html' with link=entry place_class='dlux-bottom-more__link' %}
+                {% endif %}
+                {% endfor %}
+            </nav>
+        </div>
+    </dialog>
+    {% endif %}
+</div>

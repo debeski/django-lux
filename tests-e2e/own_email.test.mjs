@@ -66,7 +66,7 @@ test('a new password disconnects Google only when asked', async () => {
   const { ctx, page } = await loggedInPage(browser);
   const dialog = '#resetPasswordModal';
   const change = async (from, to, disconnect) => {
-    await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/accounts/profile/?section=security`, { waitUntil: 'networkidle' });
     await page.click('[data-bs-target="#resetPasswordModal"]');
     await page.waitForSelector(`${dialog}.show`);
     const toggle = page.locator(`${dialog} input[name="disconnect_providers"]`);

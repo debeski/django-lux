@@ -268,9 +268,9 @@ class SettingsPersistenceTests(TestCase):
         form = SystemSettingsForm(
             data={'x': '1'}, instance=SystemSettings.load(), request=req, mode='modal'
         )
-        form.cleaned_data = {}
-        self.assertTrue(form._clean_preserved_toggle('show_audit_fields', 9, False))
-        self.assertTrue(form._clean_preserved_toggle('show_soft_deleted', 9, False))
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        self.assertTrue(saved.show_audit_fields and saved.show_soft_deleted)
 
     def test_flags_are_in_the_export_whitelist(self):
         from dlux.utils.import_export import SYSTEM_SETTINGS_EXPORT_FIELDS

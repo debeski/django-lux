@@ -7,6 +7,7 @@
     {% if table.dlux_refresh_model %}data-dlux-table-model="{{ table.dlux_refresh_model }}"{% endif %}
     data-dlux-table-resizable="{% if table.dlux_resizable_columns %}true{% else %}false{% endif %}"
     {% if table.dlux_density_locked %}data-dlux-table-density-locked="true"{% endif %}
+    {% dlux_search_marks table as marks %}{% if marks %}data-dlux-search-marks="{{ marks }}"{% endif %}
 >
     <div class="dlux-table-scroll">
         <table {{ table.attrs.as_html }}>
@@ -18,15 +19,18 @@
             <thead class="dlux-table-head">
                 <tr>
                     {% for column in table.columns %}
-                    <th {{ column.attrs.th.as_html }} scope="col" data-dlux-table-col="{{ column.name }}">
+                    {% if column.orderable %}{% dlux_sort_header table column as sort %}{% endif %}
+                    <th {{ column.attrs.th.as_html }} scope="col" data-dlux-table-col="{{ column.name }}"{% if column.orderable and sort.first %} aria-sort="{% if sort.direction == 'desc' %}descending{% else %}ascending{% endif %}"{% endif %}>
                         <span class="dlux-table-head-content">
                         {% if column.orderable %}
                         <a
-                            href="{% dlux_querystring table.prefixed_order_by_field column.order_by_alias.next %}"
-                            class="dlux-table-sort-link{% if column.is_ordered %} is-ordered{% endif %}{% if column.order_by_alias.is_descending %} is-desc{% else %} is-asc{% endif %}"
+                            href="{{ sort.url }}"
+                            class="dlux-table-sort-link{% if sort.direction %} is-ordered is-{{ sort.direction }}{% endif %}{% if sort.first %} is-first{% endif %}"
+                            title="{{ sort.hint }}"
+                            aria-description="{{ sort.hint }}"
                         >
                             <span>{% if column.column.dlux_header_icon %}<i class="bi {{ column.column.dlux_header_icon }} me-1" aria-hidden="true"></i>{% endif %}{% firstof column.column.dlux_header_label column.header|dlux_column_label %}</span>
-                            <i class="bi bi-arrow-down-up dlux-table-sort-icon" aria-hidden="true"></i>
+                            <i class="bi {% if sort.direction == 'desc' %}bi-arrow-down{% elif sort.direction %}bi-arrow-up{% else %}bi-arrow-down-up{% endif %} dlux-table-sort-icon" aria-hidden="true"></i>
                         </a>
                         {% else %}
                         <span class="dlux-table-head-label">{% if column.column.dlux_header_icon %}<i class="bi {{ column.column.dlux_header_icon }} me-1" aria-hidden="true"></i>{% endif %}{% firstof column.column.dlux_header_label column.header|dlux_column_label %}</span>
@@ -49,11 +53,18 @@
             </thead>
             <tbody class="dlux-table-body">
                 {% for row in table.paginated_rows %}
+                {% dlux_search_group table row as near %}
+                {% if near.heading %}
+                <tr class="dlux-search-group-row">
+                    <th scope="rowgroup" colspan="{{ table.columns|length }}"><span class="dlux-search-group">{{ near.heading }}</span></th>
+                </tr>
+                {% endif %}
                 <tr {{ row.attrs.as_html }}>
                     {% for column, cell in row.items %}
                     <td {{ column.attrs.td.as_html }}>
                         {{ cell }}{% if forloop.first and table.dlux_marks_deleted and row.record.deleted_at %}
                         <span class="badge bg-secondary dlux-row-deleted-badge" title="{{ DLUX_STRINGS.label_deleted_at }}: {{ row.record.deleted_at|date:'Y-m-d H:i' }}{% if row.record.deleted_by %} · {{ DLUX_STRINGS.label_deleted_by }}: {{ row.record.deleted_by }}{% endif %}">{{ DLUX_STRINGS.row_deleted|default:'Deleted' }}</span>{% endif %}
+                        {% if near.missing and column.name == near.column %}{{ near.note }}{% endif %}
                     </td>
                     {% endfor %}
                 </tr>
@@ -66,7 +77,13 @@
                             </div>
                             <div class="dlux-table-empty-state__copy">
                                 <strong>{{ DLUX_STRINGS.table_empty_title|default:DLUX_STRINGS.no_items|default:"No records found" }}</strong>
+                                {% dlux_search_words_url table as words_url %}
+                                {% if words_url %}
+                                <span>{{ DLUX_STRINGS.search_exact_none|default:"Nothing was found for this exact text." }}</span>
+                                <a href="{{ words_url }}" data-dlux-match-link="words"{% if request.user.is_authenticated %} data-dlux-match-keep{% endif %}>{{ DLUX_STRINGS.search_for_words|default:"Search for the words" }}</a>
+                                {% else %}
                                 <span>{{ DLUX_STRINGS.table_empty_desc|default:"There is no matching data to display right now." }}</span>
+                                {% endif %}
                             </div>
                         </div>
                     </td>
@@ -156,7 +173,7 @@
                 <span class="dlux-table-summary__pages">{{ DLUX_STRINGS.table_of_label|default:"of" }}</span>
                 <strong class="dlux-table-summary__pages">{{ table.paginator.num_pages }}</strong>
             </div>
-            {% if table.dlux_user_columns_url %}{% include "dlux/tables/_columns_launch.html" %}{% endif %}
+            {% dlux_table_tools table %}
         </div>
 
         {% if table.paginator.num_pages > 1 %}
@@ -206,7 +223,5 @@
         </div>
         {% endif %}
     </div>
-    {% elif table.dlux_user_columns_url %}
-    <div class="dlux-table-tools" data-dlux-table-tools>{% include "dlux/tables/_columns_launch.html" %}</div>
-    {% endif %}
+    {% else %}{% dlux_table_tools table bar=True %}{% endif %}
 </div>

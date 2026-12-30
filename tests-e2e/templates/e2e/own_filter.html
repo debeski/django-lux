@@ -1,0 +1,7 @@
+{% extends 'dlux/list_base.html' %}
+{% block content %}
+<form method="get" class="dlux-form dlux-filter" data-dlux-filter-autosubmit="true">
+  <input name="keyword" id="id_keyword" value="{{ request.GET.keyword }}">
+  <select name="year" id="id_year"><option value="">-</option>{% for year in years %}<option{% if year == request.GET.year %} selected{% endif %}>{{ year }}</option>{% endfor %}</select>
+</form>
+{% endblock %}

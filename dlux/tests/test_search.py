@@ -1,19 +1,16 @@
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import options_page_source, setup_test_environment
 
 setup_test_environment()
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, RequestFactory, TestCase, override_settings
+from django.urls import reverse
 
 from dlux.system.constants import (
     SETUP_STEP_COUNT,
-    SETUP_STEP_EMAIL,
-    SETUP_STEP_HOMEPAGE,
-    SETUP_STEP_LAYOUT,
     SETUP_STEP_RIBBON,
-    SETUP_STEP_SEARCH,
-    SETUP_STEP_SECURITY,
+    SETUP_STEP_SLUGS,
 )
 from dlux.search import get_component_index, run_search, search_components
 from dlux.translations import get_strings
@@ -78,30 +75,29 @@ class ComponentIndexTests(TestCase):
         self.assertEqual(len(settings_entries), SETUP_STEP_COUNT)
         for entry in settings_entries:
             self.assertEqual(entry['mode'], 'modal')
-            self.assertIn('?step=', entry['url'])
-            self.assertIn('SystemSettings', entry['url'])
+            self.assertIn('/sys/settings/step/', entry['url'])
 
     def test_security_section_maps_to_step_2(self):
         index = get_component_index('en')
         security = next(e for e in index if e['type'] == 'setting' and 'Security' in e['label'])
-        self.assertIn(f'?step={SETUP_STEP_SECURITY}', security['url'])
+        self.assertEqual(security['url'], reverse('settings_step', args=['security']))
 
     def test_layout_section_maps_to_its_wizard_step(self):
         index = get_component_index('en')
         layout = next(e for e in index if e['type'] == 'setting' and e['label'] == get_strings('en')['system_settings_layout'])
-        self.assertIn(f'?step={SETUP_STEP_LAYOUT}', layout['url'])
+        self.assertEqual(layout['url'], reverse('settings_step', args=['layout']))
 
     def test_email_section_deeplinks_to_its_own_step(self):
         index = get_component_index('en')
         email = next(e for e in index if e['type'] == 'setting' and e['label'] == get_strings('en')['system_settings_email'])
-        self.assertIn(f'?step={SETUP_STEP_EMAIL}', email['url'])
+        self.assertEqual(email['url'], reverse('settings_step', args=['email']))
 
     def test_homepage_and_search_have_dedicated_steps(self):
         index = get_component_index('en')
         homepage = next(e for e in index if e['type'] == 'setting' and e['label'] == get_strings('en')['system_settings_homepage'])
         search = next(e for e in index if e['type'] == 'setting' and e['label'] == get_strings('en')['system_settings_search'])
-        self.assertIn(f'?step={SETUP_STEP_HOMEPAGE}', homepage['url'])
-        self.assertIn(f'?step={SETUP_STEP_SEARCH}', search['url'])
+        self.assertEqual(homepage['url'], reverse('settings_step', args=['homepage']))
+        self.assertEqual(search['url'], reverse('settings_step', args=['search']))
 
     def test_index_includes_options_cards(self):
         index = get_component_index('en')
@@ -174,7 +170,7 @@ class ArabicLocalizationTests(TestCase):
         return next(
             entry
             for entry in index
-            if entry['type'] == 'setting' and entry['url'].endswith(f'?step={step}')
+            if entry['type'] == 'setting' and entry['url'] == reverse('settings_step', args=[SETUP_STEP_SLUGS[step]])
         )
 
     def test_arabic_index_labels_are_translated(self):
@@ -334,6 +330,241 @@ class SearchEndpointTests(TestCase):
         self.assertTrue(payload.get('disabled'))
 
 
+class WordsAmongPagesTests(TestCase):
+    """Pages, settings and actions by several words, each in the name, the group or the keywords."""
+
+    def setUp(self):
+        _configure_system()
+        self.superuser = User.objects.create_superuser('boss', 'boss@x.com', 'pw12345!')
+        self.plain = User.objects.create_user('joe', 'joe@x.com', 'pw12345!')
+
+    def find(self, text, user=None, language='en', match='words'):
+        return {group['type']: group['items'] for group in run_search(
+            user or self.superuser, text, lang_code=language, match=match)}
+
+    def labels(self, text, kind, **how):
+        return [item['label'] for item in self.find(text, **how).get(kind, [])]
+
+    def test_words_in_any_order_and_place(self):
+        strings = get_strings('en')
+        for text, kind, label in (
+            ('log activity', 'page', strings['activity_log']),
+            ('table settings', 'setting', strings['system_settings_tables']),
+            ('password change', 'action', strings['profile_section_security']),
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn(label, self.labels(text, kind, match='exact'))
+                self.assertIn(label, self.labels(text, kind))
+
+    def test_another_spelling_and_the_article(self):
+        security = get_strings('ar')['system_settings_security']
+        self.assertIn('إ', get_strings('ar')['search_group_settings'])
+        self.assertTrue(self.labels('اعدادات', 'setting', language='ar'))
+        self.assertFalse(self.find('اعدادات', language='ar', match='exact').get('setting'))
+        self.assertIn(security, self.labels(f"الإعدادات {security.split()[0]}", 'setting', language='ar'))
+
+    def test_nobody_finds_less_than_with_the_exact_text(self):
+        for language in ('en', 'ar'):
+            for entry in get_component_index(language):
+                for text in (entry['label'], entry['label'][:3], entry['keywords'][:12]):
+                    before = {item['url'] for group in run_search(self.superuser, text, lang_code=language) for item in group['items']}
+                    if len(text.strip()) < 2 or len(before) > 7:
+                        continue
+                    now = {item['url'] for kind, items in self.find(text, language=language).items() if kind != 'near' for item in items}
+                    self.assertLessEqual(before, now, (language, text))
+
+    def test_the_whole_text_first_then_the_weakest_word(self):
+        from unittest import mock
+
+        def entry(label, keywords=''):
+            return {'type': 'page', 'label': label, 'sublabel': '', 'icon': '', 'url': label, 'mode': 'link',
+                    'keywords': keywords, '_vis': ('authenticated', ())}
+
+        entries = [entry('Archive', 'lease harbour'), entry('Harbour and lease'), entry('Lease of a harbour'), entry('The lease harbour list')]
+        with mock.patch('dlux.search.get_component_index', return_value=entries):
+            self.assertEqual(self.labels('lease harbour', 'page'), [
+                'The lease harbour list', 'Archive', 'Harbour and lease', 'Lease of a harbour'])
+            self.assertEqual(self.labels('harbour lease', 'page'), ['Harbour and lease', 'Lease of a harbour', 'The lease harbour list', 'Archive'])
+
+    def test_what_misses_one_word_comes_last_with_the_word(self):
+        found = self.find('activity log zebra')
+        self.assertEqual(list(found), ['near'])
+        near = {item['label']: item['missing'] for item in found['near']}
+        self.assertEqual(near[get_strings('en')['activity_log']], 'zebra')
+        self.assertLessEqual(len(near), 8)
+        self.assertFalse(self.find('activity zebra'))
+        self.assertFalse(self.find('activity log zebra', match='exact'))
+        # Nothing is told of a page that this person may not open.
+        self.assertFalse(self.find('activity log zebra', user=self.plain))
+
+    def test_nothing_for_a_text_without_words(self):
+        for text in ('', ' ', 'a', '!', '\u064b\u064b\u064b'):
+            self.assertEqual(run_search(self.superuser, text, lang_code='en', match='words'), [], repr(text))
+
+
+@override_settings(DLUX_SEARCH_DATA_MODELS=['document_files_app.volume'])
+class WordsAmongRecordsTests(TestCase):
+    """Records by several words, with the group of those that miss one."""
+
+    TITLES = ('Harbour maps', 'Harbour bridge maps', 'Bridge lease', 'Harbour lease', 'Maps', 'قرار تنظيم المباني', 'اجازه سنوية')
+
+    def setUp(self):
+        from dlux.tests.document_files_app.models import Volume
+
+        _configure_system(global_search_include_data=True)
+        self.superuser = User.objects.create_superuser('boss', 'boss@x.com', 'pw12345!')
+        # High numbers: a record is found by its key too.
+        for at, title in enumerate(self.TITLES):
+            Volume.objects.create(title=title, number=None if at % 2 else 990100 + at, worth=7700 + at)
+
+    def find(self, text, user=None):
+        from dlux.search import _data_by_words
+        from dlux.utils.word_search import asked_words
+
+        text, words, _limit = asked_words(text, 'words')
+        full, near = _data_by_words(user or self.superuser, text, words)
+        return [item['label'] for item in full], {item['label']: item['missing'] for item in near}
+
+    def test_words_and_numbers(self):
+        self.assertEqual(self.find('maps harbour'), (['Harbour maps', 'Harbour bridge maps'], {}))
+        self.assertEqual(self.find('990100 maps'), (['Harbour maps'], {}))
+        self.assertEqual(self.find('إجازة ٢٠٢٥'), ([], {}))
+        self.assertEqual(self.find('إجازة'), (['اجازه سنوية'], {}))
+        self.assertEqual(self.find('القرار مباني'), (['قرار تنظيم المباني'], {}))
+
+    def test_what_misses_one(self):
+        full, near = self.find('harbour bridge maps')
+        self.assertEqual(full, ['Harbour bridge maps'])
+        self.assertEqual(near, {'Harbour maps': 'bridge'})
+        # The second has no number at all.
+        self.assertEqual(self.find('990100 harbour maps'), (['Harbour maps'], {'Harbour bridge maps': '990100'}))
+        self.assertEqual(self.find('harbour lease 990555'), ([], {'Harbour lease': '990555'}))
+
+    def test_against_a_slow_count_by_hand(self):
+        from itertools import combinations, permutations
+
+        terms = ('harbour', 'bridge', 'maps', 'lease', 'zebra')
+        for size in (2, 3, 4):
+            for words in (order for group in combinations(terms, size) for order in list(permutations(group))[:2]):
+                held = {title: [word for word in words if word not in title.lower()] for title in self.TITLES}
+                full, near = self.find(' '.join(words))
+                self.assertCountEqual(full, [title for title, missing in held.items() if not missing], words)
+                self.assertEqual(near, {title: missing[0] for title, missing in held.items() if len(missing) == 1} if size > 2 else {}, words)
+
+    def test_the_groups_share_the_room(self):
+        from dlux.tests.document_files_app.models import Volume
+
+        for at in range(4):
+            Volume.objects.create(title=f'Harbour bridge maps {at}')
+        full, near = self.find('harbour bridge maps')
+        self.assertEqual((len(full), near), (5, {}))
+        full, near = self.find('harbour bridge zebra')
+        self.assertEqual((full, len(near)), ([], 5))
+
+    def test_what_the_whole_text_finds_is_first(self):
+        from dlux.tests.document_files_app.models import Press, Volume
+
+        for at in range(8):
+            Volume.objects.create(title=f'Bridge works {at}, north side', number=2024)
+        Volume.objects.create(title='North bridge lease')
+        Volume.objects.create(title='Report 2024')
+        self.assertEqual(self.find('north bridge')[0], ['North bridge lease', *(f'Bridge works {at}, north side' for at in range(4))])
+        full, _near = self.find('2024')
+        self.assertEqual((full[0], len(full)), ('Report 2024', 5))
+        # Not even the words in many models push it out.
+        Press.objects.create(name='North bridge press')
+        with override_settings(DLUX_SEARCH_DATA_MODELS=['document_files_app.volume', 'document_files_app.press']):
+            from dlux.search import _data_by_words
+            from dlux.utils.word_search import asked_words
+
+            text, words, _limit = asked_words('north bridge', 'words')
+            full, _near = _data_by_words(self.superuser, text, words, limit=3)
+        self.assertEqual({item['label'] for item in full[:2]}, {'North bridge lease', 'North bridge press'})
+        self.assertEqual(len(full), 3)
+
+    def test_a_hidden_field_counts_as_if_it_held_nothing(self):
+        from django.contrib.auth.models import Permission
+
+        reader = User.objects.create_user('reader', 'reader@x.com', 'pw12345!')
+        reader.user_permissions.add(Permission.objects.get(codename='view_volume'))
+        reader = User.objects.get(pk=reader.pk)
+        self.assertEqual(self.find('7701 harbour bridge')[0], ['Harbour bridge maps'])
+        self.assertEqual(self.find('7701 harbour bridge', reader), ([], {'Harbour bridge maps': '7701'}))
+        self.assertEqual(self.find('7701 harbour', reader), ([], {}))
+        self.assertEqual(self.find('7701', reader), ([], {}))
+
+    def test_a_key_that_is_no_number(self):
+        from dlux.tests.document_files_app.models import LentVolume
+
+        LentVolume.objects.create(name='Tides of 2025')
+        with override_settings(DLUX_SEARCH_DATA_MODELS=['document_files_app.lentvolume']):
+            self.assertEqual(len(self.find('2025 tides')[0]), 1)
+            self.assertEqual(len(self.find('²² tides')[0]), 0)
+
+    def test_the_group_ends_the_answer(self):
+        groups = run_search(self.superuser, 'harbour bridge maps', include_data=True, lang_code='en', match='words')
+        self.assertEqual([group['type'] for group in groups], ['data', 'near'])
+        self.assertEqual(groups[1]['items'][0]['missing'], 'bridge')
+        self.assertNotIn('missing', groups[0]['items'][0])
+        self.assertEqual(run_search(self.superuser, 'harbour lease', include_data=True, lang_code='en')[0]['items'][0]['label'], 'Harbour lease')
+        self.assertEqual(run_search(self.superuser, 'lease harbour', include_data=True, lang_code='en'), [])
+
+
+class SearchMatchTests(TestCase):
+    """Which kind of search the endpoint does, and the switch in the drop-down."""
+
+    def setUp(self):
+        _configure_system()
+        self.superuser = User.objects.create_superuser('boss', 'boss@x.com', 'pw12345!')
+        self.client.force_login(self.superuser)
+
+    def ask(self, text='log activity', **more):
+        return self.client.get(reverse('global_search'), {'q': text, **more}).json()
+
+    def choose(self, match):
+        self.superuser.profile.preferences = {**(self.superuser.profile.preferences or {}), 'search_match': match}
+        self.superuser.profile.save()
+        cache.clear()
+
+    def test_the_request_then_the_person_then_the_project(self):
+        self.assertEqual(self.ask()['match'], 'words')
+        self.assertTrue(self.ask()['groups'])
+        self.assertEqual(self.ask(match='exact')['groups'], [])
+        self.assertEqual(self.ask(match='sideways')['match'], 'words')
+        self.choose('exact')
+        self.assertEqual(self.ask()['match'], 'exact')
+        self.assertEqual(self.ask(match='words')['match'], 'words')
+        self.choose('')
+        with override_settings(DLUX_SEARCH_WORDS='exact'):
+            self.assertEqual(self.ask()['match'], 'exact')
+            self.assertEqual(self.ask(match='words')['match'], 'words')
+        with override_settings(DLUX_SEARCH_WORDS=False):
+            self.assertEqual(self.ask(match='words')['match'], 'exact')
+            self.assertEqual(self.ask(match='words')['groups'], [])
+
+    def test_a_search_stores_no_choice(self):
+        self.ask(match='exact')
+        self.superuser.profile.refresh_from_db()
+        self.assertNotIn('search_match', self.superuser.profile.preferences or {})
+
+    def test_a_limit_is_told(self):
+        self.assertEqual(self.ask()['note'], '')
+        self.assertIn('10', self.ask(' '.join(f'word{at}' for at in range(11)))['note'])
+        self.assertIn('64', self.ask('log ' + 'x' * 65)['note'])
+        self.assertIn('255', self.ask('x' * 300, match='exact')['note'])
+
+    def test_the_switch(self):
+        page = self.client.get(reverse('options_view')).content.decode()
+        self.assertInHTML('<span class="dlux-search-match__name">Words</span>', page)
+        self.assertIn('data-global-search-match="words"', page)
+        self.choose('exact')
+        self.assertIn('data-global-search-match="exact"', self.client.get(reverse('options_view')).content.decode())
+        with override_settings(DLUX_SEARCH_WORDS=False):
+            page = self.client.get(reverse('options_view')).content.decode()
+            self.assertIn('data-global-search-list', page)
+            self.assertNotIn('data-global-search-match', page)
+
+
 class SearchActivationWiringTests(TestCase):
     """The click path from a result to the thing it names.
 
@@ -383,13 +614,7 @@ class SearchActivationWiringTests(TestCase):
         self.assertTrue(item['fallback_url'])
 
     def test_admin_panel_is_addressable_without_becoming_reorderable(self):
-        from pathlib import Path
-
-        import dlux
-
-        template = (
-            Path(dlux.__file__).parent / 'templates' / 'dlux' / 'system' / 'options.html'
-        ).read_text(encoding='utf-8')
+        template = options_page_source()
         self.assertIn('dlux-admin-panel-card" data-options-deeplink="admin-panel"', template)
         # data-options-card is what drag-reordering keys off, so the admin panel
         # must NOT gain it just to be deep-linkable.
@@ -456,10 +681,10 @@ class OptionCardVisibilityTests(TestCase):
                 self.assertIn('theme', visible)
                 self.assertIn('language', visible)
 
-    def test_landing_page_follows_allow_user_home_url(self):
-        off = self._slugs(profile_config={'allow_user_home_url': False})
+    def test_landing_page_follows_the_homepage_setting(self):
+        off = self._slugs(homepage_config={'allow_user_override': False})
         self.assertNotIn('landing-page', off)
-        on = self._slugs(profile_config={'allow_user_home_url': True})
+        on = self._slugs(homepage_config={'allow_user_override': True})
         self.assertIn('landing-page', on)
 
     def test_sidebar_density_follows_the_sidebar_being_enabled(self):

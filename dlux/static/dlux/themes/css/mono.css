@@ -295,6 +295,10 @@
     color: inherit !important;
 }
 
+:root.theme-mono .btn.dlux-ribbon-filters .dlux-ribbon-filters__count {
+    color: var(--on-primal) !important;
+}
+
 /* --- Forms and fields --- */
 /* --- Language and choice cards --- */
 :root.theme-mono .lang-option:hover {

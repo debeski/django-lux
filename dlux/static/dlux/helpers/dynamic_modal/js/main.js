@@ -97,6 +97,7 @@
     // content has a standard action bar to pin.
     function resetModalFooter() {
         if (!footer) return;
+        pinnedOnPhone = null;
         footer.innerHTML = '';
         footer.style.display = 'none';
     }
@@ -113,7 +114,12 @@
     // priority over the built-in bars. For custom buttons that need their own JS,
     // bind via document-level delegation (the element is moved out of the modal body)
     // or rely on the `form=` association added below for submit buttons.
-    const DEV_FOOTER_SELECTOR = '[data-dlux-modal-footer]';
+    // With the value "phone" it is pinned on a phone only, and stays in the body elsewhere.
+    const DEV_FOOTER_SELECTOR = '[data-dlux-modal-footer]:not([data-dlux-modal-footer="phone"])';
+    const PHONE_FOOTER_SELECTOR = '[data-dlux-modal-footer="phone"]';
+    const phoneWidth = window.matchMedia('(max-width: 767.98px)');
+    // The bar pinned for a phone only, and where the form had it and its submit button.
+    let pinnedOnPhone = null;
 
     // The records list a section-manager modal renders beneath its form.
     const MODAL_LIST_SELECTOR = '[data-dlux-modal-list]';
@@ -139,9 +145,17 @@
         // footer it would read as the submit for the table it sits under.
         if (modalBody.querySelector(MODAL_LIST_SELECTOR)) return;
 
-        const actions = modalBody.querySelector(DEV_FOOTER_SELECTOR)
+        const phoneActions = phoneWidth.matches && modalBody.querySelector(PHONE_FOOTER_SELECTOR);
+        const actions = modalBody.querySelector(DEV_FOOTER_SELECTOR) || phoneActions
             || modalBody.querySelector(BUILTIN_ACTION_SELECTOR);
         if (!actions) return;
+        if (actions === phoneActions) {
+            const save = actions.querySelector('[type="submit"]');
+            pinnedOnPhone = { actions, save, next: save && save.nextSibling, place: document.createComment('') };
+            actions.before(pinnedOnPhone.place);
+            // Saving stands last, as in every other footer.
+            if (save) save.parentElement.append(save);
+        }
 
         const form = actions.closest('form') || modalBody.querySelector('form');
         if (form) {
@@ -159,6 +173,20 @@
         }
         footer.style.display = '';
     }
+
+    // A phone turned sideways, or upright again, while the window is open.
+    phoneWidth.addEventListener('change', () => {
+        if (!footer) return;
+        if (pinnedOnPhone) {
+            const { actions, save, next, place } = pinnedOnPhone;
+            if (!footer.contains(actions)) actions.append(...footer.childNodes);
+            if (save) save.parentElement.insertBefore(save, next);
+            place.replaceWith(actions);
+            resetModalFooter();
+        } else if (!footer.hasChildNodes() && modalBody.querySelector(PHONE_FOOTER_SELECTOR)) {
+            syncModalFooter();
+        }
+    });
 
     resetModalFooter();
 
@@ -393,6 +421,17 @@
         openModalAndLoad(url);
     });
 
+    // The headers, pages and sizes of a table in the window: their links are made for the
+    // address the window was loaded from, not for the page behind it.
+    modalBody.addEventListener('click', function(e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest('.dlux-table-shell a[href^="?"]');
+        if (!link || link.closest('tbody') || link.target || link.hasAttribute('download') || !currentLoadedUrl) return;
+        e.preventDefault();
+        const address = new URL(link.getAttribute('href'), new URL(currentLoadedUrl, window.location.href));
+        openModalAndLoad(address.pathname + address.search);
+    });
+
     // 2. Load Content via AJAX
     function openModalAndLoad(url, trigger = null) {
         const loadToken = activeLoadToken + 1;
@@ -474,6 +513,8 @@
             if (data.html) {
                 modalBody.style.minHeight = '';
                 renderContent(data.html, loadResponse);
+                // The window may not be on the screen yet, so by their classes.
+                notices = Array.from(modalBody.querySelectorAll('.alert-danger:not(.d-none, .d-none *, [hidden], [hidden] *)'), words);
             } else if (data.error) {
                 showError(data.error);
             }
@@ -495,6 +536,31 @@
         syncHeaderBack();
         if (window.DluxDom) window.DluxDom.runScripts(modalBody, response, isCoreScript);
         notifyContentLoaded();
+    }
+
+    // The red notices a form was opened with: they are no answer to a save.
+    let notices = [];
+    const words = node => node.textContent.trim();
+
+    // The answer to a refused save is drawn from its top; the refused field may be far below.
+    // A settings step goes to its setting itself (setup/js/main.js).
+    function showFirstRefused() {
+        if (modalBody.querySelector('.dlux-system-setup-form')) return;
+        const shown = node => node.checkVisibility();
+        const refused = Array.from(modalBody.querySelectorAll('.alert-danger, .is-invalid'))
+            .find(node => shown(node) && (node.matches('.is-invalid') || !notices.includes(words(node))));
+        if (!refused) return;
+        // The error stands under its field: both come into view.
+        const block = refused.closest('[id^="div_id_"]') || refused;
+        const seen = modalBody.getBoundingClientRect(), at = block.getBoundingClientRect();
+        if (at.top < seen.top || at.bottom > seen.bottom) block.scrollIntoView({ block: 'center' });
+        const control = 'input:not([type="hidden"]), select, textarea, button, [tabindex="0"]';
+        const field = refused.matches(control) ? refused
+            : refused.matches('.is-invalid') && Array.from(refused.querySelectorAll(control)).find(shown);
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        // A date field opens its calendar on focus, over the error.
+        if (field.datepicker) field.datepicker.hide();
     }
 
     // 3. Attach Listeners to Table Rows (Edit & Delete) and Form Submit
@@ -719,6 +785,11 @@
                 // syncModalFooter()/resetModalFooter() rebuild the footer from the
                 // fresh markup, discarding this (busy) button — no restore needed.
                 renderContent(data.html, submitResponse);
+                if (window.dluxUnsavedGuard) {
+                    window.dluxUnsavedGuard.submitRefused(form, modalBody.querySelector('form[data-dlux-unsaved-guard]'));
+                }
+                // Once the scripts of the fields have put them in their places.
+                requestAnimationFrame(showFirstRefused);
             } else {
                 releaseSubmit();
                 showError(data.error || 'Failed to save record.');

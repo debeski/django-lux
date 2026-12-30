@@ -10,8 +10,10 @@ Settings → Extra Features → Weather**, or in the same step of first-run setu
 2. Search by city, optionally adding a country code (for example `Tripoli,LY`).
    The location builder works like the Sidebar builder: select a search result
    and **Add** it, then select a chosen location to **Set as default**, move it
-   up or down, rename it in the inspector panel, or **Remove** it. Up to ten
-   locations.
+   up or down, rename it in the inspector panel, or **Remove** it. A chosen
+   location is also put in order by dragging it
+   ([`DluxSortable`](ui-integration.md#sortable-lists); a finger holds it for a
+   moment first) or with the arrow keys, Home and End. Up to ten locations.
 3. Choose Celsius or Fahrenheit, a display style, and a placement, then save.
 
 Display styles are **icon only**, **temperature only**, **icon + temperature**,

@@ -1,8 +1,8 @@
-{% if confirm_needed %}
+{% if confirm_url %}
 <div class="text-center py-3">
     <i class="bi bi-person-lock fs-1 d-block mb-3" aria-hidden="true"></i>
     <p class="mb-3">{{ DLUX_STRINGS.identity_confirm_no_password }}</p>
-    <a class="btn btn-primary rounded-pill px-4" href="{% url 'confirm_identity' %}">{{ DLUX_STRINGS.identity_confirm_open }}</a>
+    <a class="btn btn-primary rounded-pill px-4" href="{{ confirm_url }}">{{ DLUX_STRINGS.identity_confirm_open }}</a>
 </div>
 {% else %}
 <form method="post" action="{{ action }}" novalidate data-dlux-connected-account-form>

@@ -1,8 +1,9 @@
 # Deprecation Countdown
 
 This page records live compatibility contracts and their concrete removal targets.
+Everything below that has a removal date goes in one release, 1.26.0.
 
-## Active through v1.x
+## Active
 
 ### Celery for project tasks
 
@@ -26,9 +27,45 @@ backup and report availability checks are `system_backup_worker_available` and
 `report_backup_worker_available`, and there is no `dlux.tasks` module; send
 DjangoLux's tasks by name with `dlux.taskrunner.enqueue()`.
 
-Task names stay `dlux.tasks.*`. The stored config keys `use_celery` (backups)
-and `backup_use_celery` (reports) keep their names; they switch background
-builds on the task worker.
+Task names stay `dlux.tasks.*`.
+
+### `use_celery` in the backup settings
+
+The switches for background builds on the task worker are `backup_config.run_in_background`
+and, for the report backups, `DLUX_CONFIG['reports']['backup_run_in_background']`. Their older
+names `use_celery` and `backup_use_celery` are read in `config.json`, `DLUX_CONFIG`, an import
+and the stored row; where both stand, the new name counts. While backups in the background are
+off, DjangoLux also stores and exports `use_celery: false`, so a release that knows only the old
+name keeps them off after a rollback. `DLUX_CONFIG` and `config.json` get no such copy: a release
+that knows only the old name takes a switch that stands there under the new one alone for on.
+Keep a switch that is off under both names there while a return to such a release is possible,
+also `backup_run_in_background`, which has no stored copy at all:
+
+```python
+DLUX_CONFIG = {
+    "backup": {"run_in_background": False, "use_celery": False},
+    "reports": {"backup_run_in_background": False, "backup_use_celery": False},
+}
+```
+
+The doctor names a project whose `config.json` or `DLUX_CONFIG` has only an old name
+(`settings.old_names`); both together are fine. The old names are removed in 1.26.0; change them
+in the project's configuration.
+
+### `show_sections_manager` in the sidebar settings
+
+The Sections button is in [the user menu](user-menu.md), and its switch is
+`titlebar_config.show_sections_button`. The older one, `sidebar_config.show_sections_manager`, is
+read in `config.json`, `DLUX_CONFIG`, an import and the stored row; where both stand, the new name
+counts. No migration moves it: a release that knows only the old name reads the row after a
+rollback, and the files of a project have to be read in either case. DjangoLux stores and exports
+the old one with the same value beside the new one, unless `sidebar_config` is empty, which leaves
+the sidebar to the project. Only the switch itself is taken over. Whether the sidebar or its
+toolbar was on does not count, since the button stands in neither.
+
+The doctor names a `config.json` or `DLUX_CONFIG` that has only the old name (`settings.old_names`).
+As with `use_celery`, keep a switch that is off under both names there while a return to such a
+release is possible. The old name is removed in 1.26.0.
 
 ### The `docker-socket-proxy` service
 
@@ -42,15 +79,19 @@ removes its container and its service from the generated Composer block.
 
 ### Homepage settings aliases
 
-`SystemSettings.homepage_config` is canonical. The legacy `home_url`, `public_root_config`, and profile landing-page permission paths are mirrored on save, accepted by runtime configuration/import, and scheduled for removal in v2.0. Move host code to `homepage_config` now; user-facing copy should call the anonymous destination the public page.
+`SystemSettings.homepage_config` holds the homepage and the public page, and it is all DjangoLux reads. `home_url`, `public_root_config` with its flat names (`public_root`, `public_root_url` and the others) and `profile_config['allow_user_home_url']` are accepted in `config.json`, `DLUX_CONFIG` and an import that has no `homepage_config`, and mirrored on save and in `get_system_config()`; they are scheduled for removal in 1.26.0. Both columns stay in the row until then, and what a project writes only there is heard as [Saving settings](system-configuration.md#saving-settings) says. The doctor names a `config.json` or `DLUX_CONFIG` that has only the older names, also inside its `homepage_config` (`settings.old_names`). Move host code to `homepage_config` now, or read it with `dlux.utils.homepage_settings()`; user-facing copy should call the anonymous destination the public page.
+
+### The sidebar on the public page
+
+The sidebar is for signed-in people, so `homepage_config.public.show_sidebar` and its older name `show_sidebar_on_public` have no effect. Both are accepted in `config.json`, `DLUX_CONFIG`, an import and a stored row, always read as `false`, and are named by neither the doctor nor the review of an import. A project need not change anything. They go with the homepage aliases in 1.26.0.
 
 ### Global-search titlebar aliases
 
-`SystemSettings.search_config` is canonical. `titlebar_config.global_search_mode` and `titlebar_config.global_search_include_data` remain accepted/mirrored through v1.x and are removed in v2.0. Move host code to `search_config` now.
+`SystemSettings.search_config` is canonical. `titlebar_config.global_search_mode` and `titlebar_config.global_search_include_data` remain accepted and mirrored, and are removed in 1.26.0. The doctor names a `config.json` or `DLUX_CONFIG` that sets the search only through them (`settings.old_names`). Move host code to `search_config` now.
 
 ### Static/template compatibility paths
 
-The `dlux/main/css/{main,buttons,index_cards}.css` compatibility stylesheets and `dlux/includes/messages.html` template shim remain until the next major release. New project code should use `dlux/base/css/...` and `dlux/notifications/messages.html`.
+The `dlux/main/css/{main,buttons,index_cards}.css` compatibility stylesheets and `dlux/includes/messages.html` template shim are removed in 1.26.0. New project code should use `dlux/base/css/...` and `dlux/notifications/messages.html`.
 
 ### Embedded strings block
 
@@ -60,7 +101,7 @@ it as `<script id="dlux-strings-data" type="application/json">`. For project scr
 that still parse that block, `base_head.js` adds an
 empty element with that id whose `textContent` serialises `window.DLUX_STRINGS`
 when read. Read `window.DLUX_STRINGS` or `window.dluxString()` instead; the element
-is removed in v2.0.
+is removed in 1.26.0.
 
 ### Public package facades
 
@@ -68,7 +109,7 @@ The `dlux.forms`, `dlux.models`, `dlux.reports`, `dlux.discovery`, `dlux.backup`
 
 ### Project-owned PDF adapters and file-history models
 
-As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring between the file card, Scan, viewer, page editor and history (`register_document_file()`, see [Document files](document-files.md)). `PdfEditorView` with a project adapter, and a project's own history models, keep working unchanged through v1.x. Move to `register_document_file()` and run `dlux_adopt_file_history <app.Model>`; the adapter path is scheduled for removal in v2.0.
+As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring between the file card, Scan, viewer, page editor and history (`register_document_file()`, see [Document files](document-files.md)). `PdfEditorView` with a project adapter, and a project's own history models, keep working unchanged until 1.26.0. Move to `register_document_file()` and run `dlux_adopt_file_history <app.Model>`; the adapter path is scheduled for removal in 1.26.0.
 
 ### `pdfjsLib` before PDF.js loads
 
@@ -79,7 +120,7 @@ As of v1.12.0b2 DjangoLux owns file history (`dlux.FileVersion`) and the wiring 
 `GlobalWorkerOptions.workerSrc` set on it carries over, so project code that
 calls `window.pdfjsLib.getDocument()` keeps working. Nothing else on the stand-in works. Switch
 to `const pdfjsLib = await window.DluxPdfJs.load()`; the stand-in is removed in
-v2.0.
+1.26.0.
 
 ### `destroy()` on a loaded PDF.js document
 
@@ -87,13 +128,13 @@ PDF.js 6 removed `PDFDocumentProxy.prototype.destroy()`; a document is released
 by destroying its loading task. So that project code calling `pdf.destroy()` on
 a resolved document keeps working, `DluxPdfJs.load().getDocument()` restores a
 `destroy()` on the returned document that destroys the loading task. Call
-`loadingTask.destroy()` instead; the document-level shim is removed in v2.0.
+`loadingTask.destroy()` instead; the document-level shim is removed in 1.26.0.
 
 ### `dlux/tutorial/main.html`
 
 The guided tour loads on its first click, so `dlux/base.html` does not include
 `dlux/tutorial/main.html`. The template is kept and renders nothing for projects
-that include it; remove the include. Removed in v2.0.
+that include it; remove the include. Removed in 1.26.0.
 
 ### `dlux/panel/css/main.css`
 
@@ -101,11 +142,11 @@ Pairing with a central panel is a part of the Links window, so DjangoLux has no 
 Panel page of its own: `dlux/panel/main.html` and `dlux/panel/js/main.js` are gone, and
 `/sys/control-panel/` opens the window. The stylesheet stays at its path because project
 pages load it for `dlux-control-card`; copy the rules you use into the project. The
-card rules DjangoLux itself no longer uses are removed in v2.0.
+card rules DjangoLux itself no longer uses are removed in 1.26.0.
 
 ### Composer `self update`
 
-Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh update self`, and a plain `./start.sh update` now refreshes the deployer before the stack. `self update` stays as a deprecated alias that prints a pointer to `update self`. DjangoLux keeps showing `./start.sh self update` to stacks whose Composer is too old for an operation (`dlux.updater.ops`, `dlux.relay`, `dlux_relay`, `dlux_ops_composer_behind_host`), because those stacks' wrappers and Composer do not know `update self`. Remove the alias, and switch that guidance to `update self`, only once DjangoLux's Composer floor is at least 1.9.1 and wrapper 5 has been out through one stable cycle; target v2.0.
+Composer 1.9.1b1 (wrapper 5) replaces `./start.sh self update` with `./start.sh update self`, and a plain `./start.sh update` now refreshes the deployer before the stack. `self update` stays as a deprecated alias that prints a pointer to `update self`. DjangoLux keeps showing `./start.sh self update` to stacks whose Composer is too old for an operation (`dlux.updater.ops`, `dlux.relay`, `dlux_relay`, `dlux_ops_composer_behind_host`), because those stacks' wrappers and Composer do not know `update self`. Remove the alias, and switch that guidance to `update self`, only once DjangoLux's Composer floor is at least 1.9.1 and wrapper 5 has been out through one stable cycle; target 1.26.0.
 
 ### Raw `ImageField` for project images
 

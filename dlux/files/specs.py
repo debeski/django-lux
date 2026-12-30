@@ -60,3 +60,10 @@ def file_field_names(model):
     from django.db.models import FileField
 
     return [field.name for field in model._meta.concrete_fields if isinstance(field, FileField)]
+
+
+def listed_file_fields(model):
+    """The file fields whose files a list may give: all but the one that keeps the original of a picture."""
+    from ..models.files import original_picture_upload_to
+
+    return [name for name in file_field_names(model) if model._meta.get_field(name).upload_to is not original_picture_upload_to]

@@ -1,0 +1,10 @@
+{% extends 'dlux/base.html' %}
+{% block title %}PDF pages{% endblock %}
+{% block content %}
+<h1>PDF pages</h1>
+<button type="button" id="edit" class="btn btn-primary" data-dynamic-modal="/e2e-pdf/modal/" data-modal-title="Edit PDF">Edit PDF</button>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% include 'dlux/pdf/assets.html' %}
+{% endblock %}

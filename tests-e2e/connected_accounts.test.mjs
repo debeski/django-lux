@@ -53,9 +53,9 @@ async function language(page, wanted) {
   assert.equal(status, 200);
 }
 
-const profile = (page) => page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+const profile = (page, section = 'security') => page.goto(`${BASE}/accounts/profile/?section=${section}`, { waitUntil: 'networkidle' });
 const submit = (page) => page.click(`${MODAL} button[type="submit"]:visible`);
-const onProfile = (url) => url.pathname === '/accounts/profile/';
+const onSection = (section) => (url) => url.pathname === '/accounts/profile/' && url.search === `?section=${section}`;
 
 for (const [lang, width] of [['en', 1280], ['ar', 1280], ['ar', 390], ['en', 390]]) {
   test(`the list and the dialog fit (${lang}, ${width}px)`, async () => {
@@ -98,7 +98,7 @@ test('an unknown account is disconnected with the password, and the own one conn
     await page.fill(`${MODAL} [name="current_password"]`, CREDENTIALS.password);
     await submit(page);
     await page.click('#back');
-    await page.waitForURL(onProfile);
+    await page.waitForURL(onSection('security'));
     assert.match(await page.innerText(ACCOUNTS), /visual@example\.com/);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
@@ -111,19 +111,22 @@ test('an account without a password confirms with Google, then trusts its device
     await page.click('.dlux-social-signin__button--google');
     await page.click('#back');
     await page.waitForURL((url) => !/\/accounts\/(login|social)\//.test(url.pathname));
-    await profile(page);
+    await profile(page, 'devices');
     await page.click('.profile-session-trust-form button');
-    await page.waitForURL('**/accounts/confirm/');
+    await page.waitForURL('**/accounts/confirm/**');
     await page.screenshot({ path: `${SHOTS}confirm-identity.png` });
     await page.click('.dlux-social-signin__button--google');
     await page.click('#back');
-    await page.waitForURL(onProfile);
+    await page.waitForURL(onSection('devices'));
     await page.waitForLoadState('networkidle');
     await page.click('.profile-session-trust-form button');
     await page.waitForSelector('[data-dlux-confirm-submit]', { state: 'visible' });
     assert.equal(await page.locator('[data-dlux-confirm-password]').isVisible(), false);
     await Promise.all([page.waitForNavigation(), page.click('[data-dlux-confirm-submit]')]);
+    assert.ok(onSection('devices')(new URL(page.url())), page.url());
     assert.equal(await page.locator('.profile-session-trust-form').count(), 0);
+    await profile(page);
+    assert.equal(await page.locator('[data-bs-target="#resetPasswordModal"]').count(), 0);
     // Google is the only way in, so leaving it asks for a password first.
     await page.click(`${ACCOUNTS} [data-dynamic-modal*="/disconnect/"]`);
     await page.waitForSelector(`${MODAL} [name="new_password1"]`, { state: 'visible' });

@@ -2,9 +2,13 @@ import json
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from dlux.models import SystemSettings
+from dlux.system.normalizers import normalize_homepage_config
+from dlux.system.settings_save import save_settings
 from dlux.utils import apply_system_settings_import, export_system_settings_payload
+from dlux.utils.import_export import without_unmarked_style
 
 
 class Command(BaseCommand):
@@ -57,7 +61,7 @@ class Command(BaseCommand):
         self.stdout.write("SystemSettings singleton: present")
         self.stdout.write(f"pk: {instance.pk}")
         self.stdout.write(f"is_configured: {bool(instance.is_configured)}")
-        self.stdout.write(f"home_url: {instance.home_url or ''}")
+        self.stdout.write(f"home_url: {normalize_homepage_config(instance.homepage_config)['default_url']}")
         self.stdout.write(f"default_language: {instance.default_language or ''}")
         self.stdout.write(f"default_theme: {instance.default_theme or ''}")
         self.stdout.write(f"prevent_multiple_active_sessions: {bool(getattr(instance, 'prevent_multiple_active_sessions', False))}")
@@ -65,9 +69,10 @@ class Command(BaseCommand):
         self.stdout.write(f"navbar_enabled: {bool((instance.navbar_config or {}).get('enabled', False))}")
 
     def _set_configured(self, value):
-        instance = SystemSettings.load()
-        instance.is_configured = bool(value)
-        instance.save(update_fields=["is_configured"])
+        def mark(row):
+            row.is_configured = bool(value)
+
+        save_settings(mark, update_fields=["is_configured"])
         state = "configured" if value else "unconfigured"
         self.stdout.write(self.style.SUCCESS(f"SystemSettings marked {state}."))
 
@@ -77,9 +82,12 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Deleted SystemSettings singleton rows: {deleted}."))
 
     def _reset(self):
-        SystemSettings._default_manager.filter(pk=1).delete()
-        instance = SystemSettings(is_configured=False)
-        instance.save()
+        with transaction.atomic():
+            # Locked first: a save that is under way ends before the row goes.
+            SystemSettings._default_manager.select_for_update().filter(pk=1).first()
+            SystemSettings._default_manager.filter(pk=1).delete()
+            instance = SystemSettings(is_configured=False)
+            instance.save()
         self._clear_cache()
         instance.refresh_cache()
         self.stdout.write(self.style.SUCCESS("SystemSettings reset to model defaults and marked unconfigured."))
@@ -105,13 +113,13 @@ class Command(BaseCommand):
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise CommandError(f"Invalid import JSON: {exc}") from exc
 
-        instance = SystemSettings.load()
-        apply_system_settings_import(
-            instance,
-            payload,
+        save_settings(lambda row: apply_system_settings_import(
+            row,
+            without_unmarked_style(payload),
             mark_configured=not leave_unconfigured,
             preserve_email_secret=True,
-        )
+            commit=False,
+        ))
         state = "unconfigured" if leave_unconfigured else "configured"
         self.stdout.write(self.style.SUCCESS(f"Imported SystemSettings from {path} and marked {state}."))
 

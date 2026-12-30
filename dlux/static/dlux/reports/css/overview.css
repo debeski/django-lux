@@ -3,6 +3,7 @@
     --dlux-report-border: rgba(var(--primal-rgb, 13, 110, 253), 0.16);
     --dlux-report-muted: var(--bs-secondary-color, #6c757d);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
 }
 
@@ -128,7 +129,6 @@
     background: rgba(var(--primal-rgb, 13, 110, 253), 0.05);
     color: var(--dlux-report-muted);
     font-size: 0.82rem;
-    white-space: nowrap;
 }
 
 .dlux-report-selection-summary strong {
@@ -143,7 +143,7 @@
    beside it, at their height, so the row's three controls line up. */
 .dlux-report-period-preview {
     display: flex;
-    height: var(--dlux-form-input-h, 3.05rem);
+    min-height: var(--dlux-form-input-h, 3.05rem);
     align-items: center;
     padding-block: 0;
 }
@@ -368,6 +368,10 @@
 }
 
 @media (max-width: 575.98px) {
+    :root.accessibility-large-text .dlux-report-backup-action {
+        min-width: min(13rem, 100%);
+    }
+
     .dlux-report-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

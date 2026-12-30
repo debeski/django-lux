@@ -4,7 +4,8 @@
 from .inference import _normalize_sidebar_labels, _plain_text
 from .meta import HIDDEN_SIDEBAR_GROUP_KEYS, SYSTEM_ROUTE_META, _route_leaf
 from .routes import _is_api_navigation_route, _is_configurable_system_url, known_route_names, unlisted_route_names
-from ..system.constants import DISCOVERY_PROFILE_NAVBAR, DISCOVERY_PROFILE_SIDEBAR
+from ..system.constants import DISCOVERY_PROFILE_BOTTOM_BAR, DISCOVERY_PROFILE_NAVBAR, DISCOVERY_PROFILE_SIDEBAR
+from ..system.menu_entries import clean_menu_entries
 
 
 def _listable_route_names(profile):
@@ -70,52 +71,36 @@ def _sidebar_entry_route_is_missing(entry, known_routes):
     return bool(url_name) and url_name not in known_routes
 
 
-def _sanitize_sidebar_entry(entry, allow_system_items=False, known_routes=None):
-    if not isinstance(entry, dict):
-        return None
+def _sidebar_entries(entries, allow_system_items=False, known_routes=None):
+    def clean(entry, inner, _level):
+        if not isinstance(entry, dict):
+            return []
+        cleaned = dict(entry)
 
-    kind = entry.get('kind', 'item')
-    if kind == 'group':
-        items = []
-        for item in entry.get('items', []):
-            cleaned_item = _sanitize_sidebar_entry(item, allow_system_items=allow_system_items, known_routes=known_routes)
-            if cleaned_item:
-                items.append(cleaned_item)
-
-        if not items:
-            return None
-
-        cleaned_group = dict(entry)
-        cleaned_group['label'] = _plain_text(cleaned_group.get('label') or 'Group')
-        # No icon stays no icon: the sidebar then uses the one its items suggest.
-        cleaned_group['icon'] = _plain_text(cleaned_group.get('icon') or '')
-        cleaned_group['items'] = items
-        group_labels = _normalize_sidebar_labels(cleaned_group.get('labels'))
-        if group_labels:
-            cleaned_group['labels'] = group_labels
+        if entry.get('kind', 'item') == 'group':
+            cleaned['items'] = inner(entry.get('items', []))
+            if not cleaned['items']:
+                return []
+            cleaned['label'] = _plain_text(entry.get('label') or 'Group')
+            # No icon stays no icon: the sidebar then uses the one its items suggest.
+            cleaned['icon'] = _plain_text(entry.get('icon') or '')
         else:
-            cleaned_group.pop('labels', None)
-        return cleaned_group
+            if _is_hidden_sidebar_entry(entry, allow_system_items=allow_system_items):
+                return []
+            if _sidebar_entry_route_is_missing(entry, known_routes):
+                return []
+            for key in ('label', 'icon', 'group_label'):
+                if key in cleaned:
+                    cleaned[key] = _plain_text(cleaned[key])
 
-    if _is_hidden_sidebar_entry(entry, allow_system_items=allow_system_items):
-        return None
+        labels = _normalize_sidebar_labels(cleaned.get('labels'))
+        if labels:
+            cleaned['labels'] = labels
+        else:
+            cleaned.pop('labels', None)
+        return [cleaned] if cleaned else []
 
-    if _sidebar_entry_route_is_missing(entry, known_routes):
-        return None
-
-    cleaned_item = dict(entry)
-    if 'label' in cleaned_item:
-        cleaned_item['label'] = _plain_text(cleaned_item.get('label'))
-    if 'icon' in cleaned_item:
-        cleaned_item['icon'] = _plain_text(cleaned_item.get('icon'))
-    if 'group_label' in cleaned_item:
-        cleaned_item['group_label'] = _plain_text(cleaned_item.get('group_label'))
-    item_labels = _normalize_sidebar_labels(cleaned_item.get('labels'))
-    if item_labels:
-        cleaned_item['labels'] = item_labels
-    else:
-        cleaned_item.pop('labels', None)
-    return cleaned_item
+    return clean_menu_entries(entries, clean)
 
 
 def sanitize_sidebar_config(sidebar_config, allow_system_items=False, drop_unknown_routes=False):
@@ -137,11 +122,7 @@ def sanitize_sidebar_config(sidebar_config, allow_system_items=False, drop_unkno
         })
 
     sanitized = dict(sidebar_config)
-    sanitized_entries = []
-    for entry in sidebar_config.get('entries', []):
-        cleaned_entry = _sanitize_sidebar_entry(entry, allow_system_items=allow_system_items, known_routes=known_routes)
-        if cleaned_entry:
-            sanitized_entries.append(cleaned_entry)
+    sanitized_entries = _sidebar_entries(sidebar_config.get('entries', []), allow_system_items, known_routes)
 
     home_url_name = sidebar_config.get('home_url_name')
     if _is_hidden_sidebar_url(home_url_name, allow_system_items=allow_system_items):
@@ -165,6 +146,20 @@ def sanitize_sidebar_config(sidebar_config, allow_system_items=False, drop_unkno
     return sanitized
 
 
+def sanitize_bottom_bar_config(bottom_bar_config, drop_unknown_routes=False):
+    """Clean the stored bar of a phone's screen; ``drop_unknown_routes`` as for the sidebar."""
+    from ..system.normalizers import normalize_bottom_bar_config
+
+    known_routes = _listable_route_names(DISCOVERY_PROFILE_BOTTOM_BAR) if drop_unknown_routes else None
+    sanitized = normalize_bottom_bar_config(bottom_bar_config)
+    sanitized['entries'] = [
+        entry for entry in sanitized['entries']
+        if not _is_hidden_sidebar_entry(entry, allow_system_items=True)
+        and not _sidebar_entry_route_is_missing(entry, known_routes)
+    ]
+    return sanitized
+
+
 def sanitize_navbar_config(navbar_config, drop_unknown_routes=False):
     """Clean a stored navbar hierarchy.
 
@@ -178,31 +173,19 @@ def sanitize_navbar_config(navbar_config, drop_unknown_routes=False):
     known_routes = _listable_route_names(DISCOVERY_PROFILE_NAVBAR) if drop_unknown_routes else None
     sanitized = normalize_navbar_config(navbar_config)
 
-    def sanitize_nodes(nodes):
-        cleaned = []
-        for raw_node in nodes if isinstance(nodes, list) else []:
-            node = dict(raw_node)
-            children = sanitize_nodes(node.get('children'))
-            kind = node.get('kind')
-            url_name = node.get('url_name') or (node.get('id') if kind == 'route' else '')
-            url = node.get('url', '')
+    def clean(node, inner, _level):
+        children = inner(node['children'])
+        url_name, url = node.get('url_name'), node.get('url', '')
+        if node['kind'] == 'route':
+            if _is_api_navigation_route(url_name, url) or (known_routes is not None and url_name not in known_routes):
+                return children
+        elif url and _is_api_navigation_route(url=url):
+            if not children:
+                return []
+            node = {key: value for key, value in node.items() if key != 'url'}
+        return [{**node, 'children': children}]
 
-            if kind == 'route' and _is_api_navigation_route(url_name, url):
-                cleaned.extend(children)
-                continue
-            if kind == 'route' and known_routes is not None and url_name not in known_routes:
-                cleaned.extend(children)
-                continue
-            if kind != 'route' and url and _is_api_navigation_route(url=url):
-                node.pop('url', None)
-                if not children:
-                    continue
-
-            node['children'] = children
-            cleaned.append(node)
-        return cleaned
-
-    sanitized['hierarchy']['nodes'] = sanitize_nodes(sanitized.get('hierarchy', {}).get('nodes'))
+    sanitized['hierarchy']['nodes'] = clean_menu_entries(sanitized['hierarchy']['nodes'], clean)
     root = sanitized.get('root', {})
     if root.get('mode') == 'route' and (
         _is_api_navigation_route(root.get('url_name'))

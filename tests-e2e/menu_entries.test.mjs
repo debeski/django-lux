@@ -35,10 +35,9 @@ test('a menu saved by 1.18 draws its pages, and the builder marks the rest', asy
     const drawn = await page.locator('a[href^="/samples/"]').evaluateAll(
       (links) => [...new Set(links.map((link) => link.getAttribute('href')))].sort());
     assert.deepEqual(drawn, ['/samples/page/', '/samples/unsure/']);
-    await open(page, 'sidebar', '[data-builder-selected-tree]');
-    const tree = page.locator(`${MODAL} [data-builder-selected-tree]`);
-    const marked = await tree.locator('.is-item:has([data-builder-not-shown])').evaluateAll(
-      (rows) => rows.map((row) => row.dataset.entryId));
+    await open(page, 'sidebar', '[data-tree-list]');
+    const tree = page.locator(`${MODAL} [data-tree-list]`);
+    const marked = await tree.locator('.dlux-tree__row:has([data-tree-not-shown]) .dlux-tree__note').allTextContents();
     assert.deepEqual(marked, ['sample_data', 'sample_move', 'sample_gone']);
     await tree.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SHOTS}menu-entries-not-shown.png` });
@@ -47,14 +46,14 @@ test('a menu saved by 1.18 draws its pages, and the builder marks the rest', asy
 });
 
 for (const [step, list, toggle] of [
-  ['sidebar', '[data-builder-available-list]', '[data-builder-unsure-toggle]'],
-  ['navbar', '[data-navbar-route-list]', '[data-navbar-unsure-toggle]'],
+  ['sidebar', '[data-tree-catalog]', '[data-tree-switch="unsure"]'],
+  ['navbar', '[data-tree-catalog]', '[data-tree-switch="unsure"]'],
 ]) {
   test(`${step}: an uncertain entry waits behind its switch`, async () => {
     const { ctx, page, errors } = await loggedInPage(browser);
     try {
       await open(page, step, list);
-      if (step === 'sidebar') await page.click(`${MODAL} [data-action-id="remove-all"], ${MODAL} button:has-text("Remove All")`);
+      if (step === 'sidebar') await page.click(`${MODAL} [data-tree-remove-all]`);
       const offered = () => page.locator(`${MODAL} ${list}`).evaluate((node) => node.textContent.toLowerCase());
       let text = await offered();
       assert.match(text, /sample page/);

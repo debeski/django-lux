@@ -6,10 +6,11 @@ from django.urls import NoReverseMatch, get_script_prefix, reverse
 
 from ..links import menu_link
 from ..resilient_cache import safe_get, safe_set
+from ..system.constants import DISCOVERY_PROFILE_SIDEBAR
 from .cache import SIDEBAR_CACHE_TIMEOUT, _sidebar_render_cache_key
 from .inference import _humanize, _normalize_permissions, _pick_sidebar_label
 from .merge import merge_sidebar_entries
-from .routes import _is_api_navigation_route, discover_sidebar_catalog, unlisted_route_names
+from .routes import _is_api_navigation_route, _is_unlisted, discover_routes, discover_routes_for, unlisted_route_names
 from .sanitize import sanitize_sidebar_config
 
 
@@ -83,6 +84,8 @@ def _apply_sidebar_active_state(entries, request_path, open_accordions):
 
 
 def annotate_sidebar_notification_counts(entries, section_counts):
+    from ..menu_badges import has_menu_badge
+
     normalized_counts = {}
     if isinstance(section_counts, dict):
         for raw_key, raw_count in section_counts.items():
@@ -103,7 +106,7 @@ def annotate_sidebar_notification_counts(entries, section_counts):
                 model_keys.update(annotate(item))
         else:
             key = str(entry.get('notification_model_key') or '').strip().lower()
-            model_keys = {key} if key else set()
+            model_keys = {key} if key and not has_menu_badge(entry.get('url_name')) else set()
 
         count = sum(normalized_counts.get(key, 0) for key in model_keys)
         entry['notification_model_keys'] = sorted(model_keys)
@@ -116,6 +119,95 @@ def annotate_sidebar_notification_counts(entries, section_counts):
     return entries
 
 
+def _visible_entries(entries, lang_code, user, profile):
+    catalog = {entry['id']: entry for entry in discover_routes_for(profile, lang_code=lang_code, include_system_items=True)}
+    unlisted = unlisted_route_names(profile)
+
+    def visible(entry):
+        if not isinstance(entry, dict) or (entry.get('url_name') or entry.get('id')) in unlisted:
+            return None
+        item = _resolve_sidebar_item(entry, catalog, lang_code)
+        return item if item and _user_sees_entry(user, item) else None
+
+    shown = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get('kind', 'item') != 'group':
+            if item := visible(entry):
+                shown.append(item)
+            continue
+        if not (items := [item for item in map(visible, entry.get('items', [])) if item]):
+            continue
+        group_id = entry.get('id') or f"group-{len(shown) + 1}"
+        label = _pick_sidebar_label(entry.get('labels'), lang_code)
+        inferred_label = next((item.get('group_label') for item in items if item.get('group_label')), None)
+        inferred_icon = next((item.get('group_icon') for item in items if item.get('group_icon')), None)
+        shown.append({
+            'kind': 'group',
+            'id': group_id,
+            'label': label or inferred_label or entry.get('label') or 'Group',
+            'icon': entry.get('icon') or inferred_icon or 'bi-folder2-open',
+            'url': _resolve_group_url(entry),
+            'url_name': entry.get('url_name'),
+            'items': items,
+            'has_active': False,
+            'is_open': False,
+            'raw_name': entry.get('id') or group_id,
+        })
+    return shown
+
+
+def visible_menu_entries(entries, lang_code=None, user=None, profile=DISCOVERY_PROFILE_SIDEBAR):
+    """The stored ``entries`` of a menu as ``user`` sees them: with name, icon and address, and without
+    the pages they may not open and the folders that leaves empty. A copy of its own for each caller."""
+    key = _sidebar_render_cache_key(lang_code, entries, user, profile)
+    return _remembered(key, lambda: _visible_entries(entries, lang_code, user, profile))
+
+
+def _remembered(key, work_out):
+    known = safe_get(key, cache=cache)
+    if known is None:
+        known = work_out()
+        safe_set(key, known, SIDEBAR_CACHE_TIMEOUT, cache=cache)
+    return copy.deepcopy(known)
+
+
+def folder_pages(folders, lang_code=None, user=None, linked=False):
+    """The pages that the ``folders`` of a resolved menu open themselves, ``{(url_name, url): entry}``.
+
+    ``linked`` is for a list that stands in for a menu that links them already: only a page that names its
+    permission itself, which ``user`` lacks, is left out. Otherwise a guess from the page's name counts too,
+    and a page that asks for nothing DjangoLux can name shows to superusers only.
+    """
+    pages = [(str(folder.get('url_name') or ''), str(folder.get('url') or '')) for folder in folders]
+    pages = [page for page in pages if menu_link(page[1]) not in ('', '#')]
+    if not pages:
+        return {}
+    key = _sidebar_render_cache_key(lang_code, ['folder pages', linked, pages], user)
+    return _remembered(key, lambda: _folder_pages(pages, lang_code, user, linked))
+
+
+def _folder_pages(pages, lang_code, user, linked):
+    routes = discover_routes(lang_code=lang_code)
+    by_name = {route['url_name']: route for route in routes}
+    by_address = {_normalized_active_path(route['url']): route for route in routes if route['url']}
+
+    def shown(route):
+        if linked and not (route.get('permissions') and route['permissions_explicit']):
+            return True
+        if not linked and route and _is_unlisted(route, DISCOVERY_PROFILE_SIDEBAR):
+            return False
+        return _user_sees_entry(user, route)
+
+    found = {}
+    for name, address in pages:
+        route = (by_name.get(name) if name else by_address.get(_normalized_active_path(address.partition('#')[0]))) or {}
+        if shown(route):
+            found[name, address] = {**route, 'id': name or address, 'url_name': name or address, 'url': menu_link(address)}
+    return found
+
+
 def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, request_path='', open_accordions=None):
     """
     Transform sidebar JSON config into a single render-ready sidebar tree.
@@ -123,102 +215,33 @@ def build_sidebar_navigation(lang_code=None, sidebar_override=None, user=None, r
     from ..utils import get_system_config
 
     config = get_system_config()
-    base_sidebar = sanitize_sidebar_config(config.get('sidebar', {}), allow_system_items=True)
-    if not base_sidebar.get('enabled', True):
+    sidebar = sanitize_sidebar_config(config.get('sidebar', {}), allow_system_items=True)
+    if not sidebar.get('enabled', True):
         return {
             'entries': [],
             'auto_items': [],
             'extra_groups': [],
             'home_url_name': None,
-            'sidebar': base_sidebar,
-        }
-    override_sidebar = sanitize_sidebar_config(sidebar_override, allow_system_items=True) if isinstance(sidebar_override, dict) else None
-    if override_sidebar and override_sidebar.get('entries'):
-        sidebar = {
-            'home_url_name': base_sidebar.get('home_url_name'),
-            'entries': merge_sidebar_entries(base_sidebar.get('entries', []), override_sidebar.get('entries', [])),
-        }
-    else:
-        sidebar = base_sidebar
-
-    open_accordions = set(open_accordions or [])
-
-    def resolve(entry, catalog):
-        if (entry.get('url_name') or entry.get('id')) in unlisted:
-            return None
-        return _resolve_sidebar_item(entry, catalog, lang_code)
-
-    def render_sidebar_entries(raw_entries, catalog):
-        if not isinstance(raw_entries, list):
-            return []
-
-        render_entries = []
-        for entry in raw_entries:
-            if not isinstance(entry, dict):
-                continue
-
-            kind = entry.get('kind', 'item')
-            if kind == 'group':
-                items = []
-                for raw_item in entry.get('items', []):
-                    resolved_item = resolve(raw_item, catalog)
-                    if resolved_item and _user_sees_entry(user, resolved_item):
-                        items.append(resolved_item)
-                if items:
-                    group_id = entry.get('id') or f"group-{len(render_entries) + 1}"
-                    group_label_override = _pick_sidebar_label(entry.get('labels'), lang_code)
-                    inferred_group_label = next((item.get('group_label') for item in items if item.get('group_label')), None)
-                    inferred_group_icon = next((item.get('group_icon') for item in items if item.get('group_icon')), None)
-                    render_entries.append({
-                        'kind': 'group',
-                        'id': group_id,
-                        'label': group_label_override or inferred_group_label or entry.get('label') or 'Group',
-                        'icon': entry.get('icon') or inferred_group_icon or 'bi-folder2-open',
-                        'url': _resolve_group_url(entry),
-                        'url_name': entry.get('url_name'),
-                        'items': items,
-                        'has_active': False,
-                        'is_open': False,
-                        'raw_name': entry.get('id') or group_id,
-                    })
-                continue
-
-            resolved = resolve(entry, catalog)
-            if resolved and _user_sees_entry(user, resolved):
-                render_entries.append(resolved)
-        return render_entries
-
-    render_cache_key = _sidebar_render_cache_key(lang_code, sidebar, override_sidebar, user)
-    cached_navigation = safe_get(render_cache_key, cache=cache)
-    if cached_navigation is None:
-        catalog = {entry['id']: entry for entry in discover_sidebar_catalog(lang_code=lang_code, include_system_items=True)}
-        unlisted = unlisted_route_names()
-        render_entries = render_sidebar_entries(sidebar.get('entries', []) if isinstance(sidebar, dict) else [], catalog)
-        fallback_used = False
-        if override_sidebar and override_sidebar.get('entries') and not render_entries and base_sidebar.get('entries'):
-            sidebar = base_sidebar
-            render_entries = render_sidebar_entries(base_sidebar.get('entries', []), catalog)
-            fallback_used = True
-        cached_navigation = {
-            'entries': render_entries,
-            'home_url_name': sidebar.get('home_url_name'),
             'sidebar': sidebar,
-            'fallback_used': fallback_used,
         }
-        safe_set(render_cache_key, cached_navigation, SIDEBAR_CACHE_TIMEOUT, cache=cache)
 
-    cached_navigation = copy.deepcopy(cached_navigation)
-    render_entries = cached_navigation.get('entries', [])
+    render_entries = []
+    if isinstance(sidebar_override, dict):
+        own_order = sanitize_sidebar_config(sidebar_override, allow_system_items=True).get('entries')
+        if own_order:
+            merged = merge_sidebar_entries(sidebar.get('entries', []), own_order)
+            render_entries = visible_menu_entries(merged, lang_code, user)
+            if render_entries:
+                sidebar = {'home_url_name': sidebar.get('home_url_name'), 'entries': merged}
+    if not render_entries:
+        render_entries = visible_menu_entries(sidebar.get('entries', []), lang_code, user)
     _apply_sidebar_active_state(render_entries, request_path, open_accordions)
-    sidebar = cached_navigation.get('sidebar') or sidebar
-    if cached_navigation.get('fallback_used'):
-        sidebar = base_sidebar
 
     return {
         'entries': render_entries,
         'auto_items': [entry for entry in render_entries if entry.get('kind') != 'group'],
         'extra_groups': [entry for entry in render_entries if entry.get('kind') == 'group'],
-        'home_url_name': cached_navigation.get('home_url_name'),
+        'home_url_name': sidebar.get('home_url_name'),
         'sidebar': sidebar,
     }
 

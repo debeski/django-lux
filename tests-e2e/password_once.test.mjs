@@ -39,7 +39,7 @@ beforeEach(async () => {
 afterEach(async () => { await ctx.close(); });
 
 const options = () => page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
-const profile = () => page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+const profile = (section = 'profile') => page.goto(`${BASE}/accounts/profile/?section=${section}`, { waitUntil: 'networkidle' });
 const click = (selector) => page.evaluate((target) => document.querySelector(target).click(), selector);
 /** Ten minutes passed for the server; the browser's note of it is still there. */
 const earlier = async () => assert.equal(await page.evaluate(() => fetch('/e2e/password-earlier/').then((r) => r.status)), 200);
@@ -114,7 +114,7 @@ test('a browser that forgot asks, and a wrong password is refused even within th
 test('ending a session is not asked again, trusting this browser is', async () => {
   const other = await signIn();
   try {
-    await profile();
+    await profile('devices');
     await page.locator('.profile-session-revoke-form button[type="submit"]').first().click();
     await page.waitForSelector(CONFIRM);
     assert.equal(await page.isVisible(FIELD), false);
@@ -215,7 +215,7 @@ test('an answer that is a page, or none at all, is said in words', async () => {
   }
   const other = await signIn();
   try {
-    await profile();
+    await profile('devices');
     await slow('**/revoke/', 0, { status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' });
     await page.locator('.profile-session-revoke-form button[type="submit"]').first().click();
     await page.waitForSelector(CONFIRM);
@@ -283,28 +283,28 @@ test('the OCR switch saves without the question, and with it when the server ask
   assert.match(await page.innerText(WINDOW), /starts or stops the ocr service/);
   // The page is shown anew after the save, with a load as the menu changes.
   const shownAnew = page.waitForEvent('load');
-  assert.equal((await posted('/sys/modals/', () => page.click(CONFIRM))).status, 200);
+  assert.equal((await posted('/sys/settings/step/', () => page.click(CONFIRM))).status, 200);
   await shownAnew;
 
   await flip();
   await earlier();
-  await posted('/sys/modals/', () => page.click(CONFIRM));
+  await posted('/sys/settings/step/', () => page.click(CONFIRM));
   await page.waitForSelector('#universalDynamicModal [name="ocr_current_password"].is-invalid', { state: 'visible' });
   await page.click('#universalDynamicModal .dlux-btn-submit');
   await page.fill(FIELD, CREDENTIALS.password);
-  await posted('/sys/modals/', () => page.click(CONFIRM));
+  await posted('/sys/settings/step/', () => page.click(CONFIRM));
   await page.waitForFunction(() => !document.querySelector('#universalDynamicModal').classList.contains('show'));
   assert.deepEqual(errors, []);
 });
 
 test('an authenticator app beside another method asks for the password first', async () => {
-  await profile();
+  await profile('security');
   const button = 'button.setup-2fa-btn[data-method="totp"]';
   assert.equal(await page.getAttribute(button, 'data-confirm-msg'), null);
   await page.click(button);
   await page.waitForSelector('#totp-qr-container img', { state: 'visible' });
 
-  await profile();
+  await profile('security');
   await page.evaluate((selector) => { document.querySelector(selector).dataset.confirmMsg = 'Codes open your account.'; }, button);
   await page.click(button);
   await page.waitForSelector(FIELD, { state: 'visible' });
@@ -318,7 +318,7 @@ test('an authenticator app beside another method asks for the password first', a
 });
 
 test('a profile drawn before the other method came on asks after all', async () => {
-  await profile();
+  await profile('security');
   await slow('**/2fa/setup/totp/', 0, { status: 400, json: { status: 'error', message: 'Please enter your current password.' } });
   await page.click('button.setup-2fa-btn[data-method="totp"]');
   await page.waitForSelector(FIELD, { state: 'visible' });

@@ -247,10 +247,9 @@ class StepOrderTests(TestCase):
         # Split over several rows, an odd switch is left alone on a line in the middle of the list.
         for names in (
             ('titlebar_show_title', 'titlebar_show_logo', 'titlebar_show_home_button',
-             'titlebar_show_language_switcher', 'titlebar_accent_edge'),
-            ('sidebar_enable_reorder', 'sidebar_enable_toolbar', 'sidebar_show_sections_manager',
-             'sidebar_allow_user_density', 'sidebar_show_icons', 'sidebar_accent_edge',
-             'sidebar_show_notification_badges'),
+             'titlebar_show_language_switcher', 'titlebar_show_sections_button', 'titlebar_accent_edge'),
+            ('sidebar_enable_reorder', 'sidebar_enable_toolbar', 'sidebar_allow_user_density',
+             'sidebar_show_icons', 'sidebar_accent_edge', 'sidebar_show_notification_badges'),
             ('notification_flash_enabled', 'notification_bridge_enabled', 'notification_email_enabled',
              'notification_email_default', 'notification_auto_crud_enabled', 'notification_auto_delete'),
             ('table_accent_edges', 'sticky_table_headers', 'zebra_striping', 'show_soft_deleted'),

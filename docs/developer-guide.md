@@ -62,6 +62,8 @@ The main system-level models are:
 
 - `Profile`
   Extends the user model with phone, profile picture, preferences, and 2FA state.
+  `tagline` is the person's [signature](user-menu.md#the-signature), one line of up to 60
+  characters, and `pins` their [pins](pins.md), an ordered list or null.
   Profiles are created automatically. `save()` redraws a new profile picture upright,
   at most `Profile.PICTURE_EDGE` (300) pixels long and as WebP, keeping transparency and
   the colour profile. The profile dialog refuses a picture that cannot be read; code that
@@ -284,6 +286,10 @@ Nav Bar builders list it behind **Show uncertain entries**, and it is never adde
 sidebar by itself. Set `dlux_include = True` on the view to settle that it is a page, or
 `dlux_exclude = True` that it is not. A saved entry it is not sure about stays in the menu.
 
+`label_translated` says whether an entry's `label` is a translation: a text of the language
+itself or a lazy `sidebar_label` or verbose name. A name made from the route is none, so
+the Nav Bar puts a name that was typed for another language before it.
+
 A saved entry the sidebar leaves out stays in the settings, marked **Not shown** in the
 sidebar builder, until somebody removes it there. In a Nav Bar hierarchy it stays a step
 of the trail without a link. Importing a settings file drops such entries from the file's
@@ -294,6 +300,7 @@ Which profile accepts which action:
 | Profile | Accepts | Needs a reversible URL |
 | --- | --- | --- |
 | `sidebar` | `page`, `form` | yes |
+| `bottom_bar` | `page`, `form` | yes |
 | `navbar` | `page`, `form`, `edit` | no |
 | `navbar_root` | `page` | yes |
 | `search` | `page`, `form` | yes |
@@ -317,6 +324,10 @@ sidebar/Navbar trees and imported/exported settings are sanitized by the same
 rule; when an old API hierarchy node contains valid page children, those children
 are kept.
 
+The sidebar, the Navbar hierarchy and a person's own sidebar order are cleaned by one
+walk, `clean_menu_entries()` in `dlux/system/menu_entries.py`; each passes a function
+that says what an entry may hold. The Navbar keeps seven levels (`NAVBAR_LEVELS`).
+
 Known entries in `SYSTEM_ROUTE_META` use that metadata's `group_key` before model
 app-label inference, so `manage_users` remains in the dlux System group even
 though the page is backed by `auth.User`.
@@ -336,8 +347,14 @@ Both accept a profile name, an iterable of names, or `True` for every profile.
 `dlux_exclude` always wins over `dlux_include`. `view.sidebar_exclude = True`
 hides the view from every feature. `dlux_modal` (`True` or `False`) says whether the
 view is a dialog, and `sidebar_label`, `sidebar_icon` and `sidebar_group` name its entry.
+`menu_active_for` names the pages its entry on the [bottom bar](bottom-bar.md) also stands for.
 An attribute on the callback wins over the class's. An excluded view leaves saved menus
 as well.
+
+`sidebar_exclude` may be an object whose truth follows a switch of the project. The list of
+pages is made again when `write_app_system_config()` stores the project's settings; where
+the switch lives elsewhere, call `bump_sidebar_cache_version()` from `dlux.discovery` after
+changing it.
 
 ### Sidebar Permission Inference
 
@@ -369,7 +386,7 @@ Django widget or generic Bootstrap structure:
 
 - `DluxFileInput` from `dlux.widgets` for ordinary file uploads. Inside Crispy
   layouts, use `build_file_field()` so the file card, validation output, drag/drop
-  behavior, toolbar, and translations stay intact. Do not write a raw
+  behavior, toolbar, and translations stay intact (see [The File Field](file-field.md)). Do not write a raw
   `<input type="file">` in a Dlux-owned template.
 - `apply_picture_field()` or `PictureField` from `dlux.forms` when a file field takes photos:
   stored upright, small and without hidden data. See
@@ -378,7 +395,9 @@ Django widget or generic Bootstrap structure:
   should hold, or when readers would otherwise create a second record for one that
   already exists. It renders a box you type into, reuses an exact name, refuses a near
   miss with what it resembles, and — given `create` — adds a record that genuinely is
-  new. Do not hand-build a `<datalist>` and a hidden key beside a text input.
+  new. Where several records have the typed name, the form asks to pick one, and the list tells
+  them apart by the field's `label_from_instance()`, or by their number where that says no more
+  than the name. Do not hand-build a `<datalist>` and a hidden key beside a text input.
 - `ManagedAssetField` from `dlux.models` for **any** model image or font — not
   `ImageField`. It supplies the picker, the instant permission-checked upload and the
   namespace that keeps one pool out of another's picker; pair it with
@@ -414,6 +433,14 @@ Django widget or generic Bootstrap structure:
   inspector surface, action row, pinned Clear selection action, and responsive field
   grid; the adapter owns the selected object, supported actions, field specs,
   mutation, and commit behavior.
+- `DluxSortable` for anything a person puts in order: mark the list with
+  `data-dlux-sortable`, or start it with `window.DluxSortable.create(list, options)`
+  ([Sortable lists](ui-integration.md#sortable-lists)). For the order of a model's records add
+  `data-dlux-sortable-save` ([Save order](ui-integration.md#save-order)). Do not write `dragstart`
+  handlers; `dlux/tests/test_drag_code.py` refuses them.
+- [`DluxTreeBuilder`](tree-builder.md) for entries in levels, such as a menu with folders,
+  and `DluxInspectorFields` for the name and icon fields of a builder
+  ([Fields that builders share](ui-integration.md#fields-that-builders-share)).
 - `build_settings_toggle_field()` and `build_email_toggle_field()` from `dlux.forms`
   for settings switches; do not hand-build Bootstrap switch markup. For a
   server-locked toggle, set `field.disabled = True` and `field.dlux_lock_reason`: the
@@ -440,7 +467,11 @@ Django widget or generic Bootstrap structure:
   `base_head.js` and opened once the modal's script has started.
 - `data-dlux-context` plus the Dlux row-action schema for context menus, and
   `data-dlux-tooltip` for themed accessible tooltips instead of one-off menu/tooltip
-  implementations.
+  implementations. A control that is switched off with a reason uses `aria-disabled="true"`,
+  not `disabled`: it keeps the hover and the focus, and a press or tap on it opens the
+  tooltip and leaves it open. Its own script has to do nothing on that press. A tooltip
+  that opened by keyboard focus moves with its control when the page scrolls; any other
+  closes.
 - `from dlux.notifications import notify` for user-facing success, warning, and error
   feedback so drawer/history behavior remains consistent. Supply a stable `event_key`
   for retryable background events; automatic CRUD already keys durable delivery to its
@@ -479,7 +510,51 @@ icon heading:
 
 `slug` becomes `data-options-card` (the reorder/deep-link key). Pass `attrs` for
 extras such as `data-options-deeplink`. Cards registered through
-`dlux.options.register_card()` are rendered through the same wrapper.
+`dlux.options.register_card()` are rendered through the same wrapper. In the Compact style
+`dlux_option_row` takes its place, with the same arguments: the title and the description of
+a row, and the control in a `.dlux-option-row__control`.
+
+#### Units of the Options page
+
+Everything a person can use alone on Options is a *unit* (`dlux/option_units.py`): one
+accessibility switch, the theme picker, a settings tile, a command of the admin panel. A card
+holds one unit or several. A unit names its template, the texts and icon it is announced
+with, who may see it, and its needs: the stylesheets, scripts and windows it does not work
+without. `visible_units(request)` returns those the person may see by id, `needs_of(units)`
+each file and window once, and `{% dlux_option_unit unit %}` draws one:
+
+```html
+{% for file in needs.settings_styles %}…{% endfor %}   {# block settings_styles, ahead of the theme #}
+{% for file in needs.styles %}…{% endfor %}            {# block extra_head #}
+{% for unit in units %}{% dlux_option_unit unit %}{% endfor %}
+{% for window in needs.windows %}{% include window %}{% endfor %}
+{% for file in needs.scripts %}…{% endfor %}           {# block scripts, with the nonce #}
+```
+
+| Id | Unit |
+|---|---|
+| `option:theme`, `option:accessibility.invert` | a person's own setting; the part after the dot is a row of the card |
+| `step:branding` | the window of a System Settings step |
+| `settings:<namespace>`, `settings-group:<id>` | a project's settings tile or group of them |
+| `action:operations` and others | a command of the admin panel, the export and the import of settings |
+| `card:<id>` | a project's own card, from `register_card()` |
+
+- The context is built when the unit is drawn, so a page pays only for the units it shows. A
+  settings tile asks no service.
+- An id grants nothing. Take a unit from `visible_units()` in the request that draws it.
+- The root of each unit carries `data-option-unit="<id>"`. Its script binds there with
+  `DluxDom.component()`, so it starts when the markup arrives and ends with it.
+- A page draws a unit once, because its fields have ids of their own.
+- A tile or chip stands alone in a `.dlux-option-action`; `with_pin=True` puts its
+  [pin icon](pins.md) beside it. `{% dlux_option_unit unit look='chip' %}` draws an action as a chip.
+- A page with project cards marks the element around them `data-dlux-options` and loads
+  `options.js` last: it binds their `data-dlux-app-pref` fields and dispatches
+  `dlux:options-ready`.
+
+To add a setting of a person: its template in `dlux/system/units/`, an entry in
+`PERSONAL_UNITS`, a card in `OPTION_CARDS` and its place in `OPTION_PANELS` unless it joins a
+card, its behaviour in
+`system/js/option_units.js`, and its entry in `OPTIONS_CARDS` of `dlux/search.py`.
 
 Block tags render their body into the partial as `content`, so the wrapper stays
 editable markup (`dlux/tables/shell.html`, `dlux/base/card.html`,
@@ -543,13 +618,50 @@ Below 992px the page itself scrolls, so a phone's browser can put its own bars a
 - A script asks `DluxDom.scroller()` for the element that scrolls, each time it needs it:
   turning a tablet changes the answer. `#mainContent.scrollTop` stays 0 on a phone. An
   `IntersectionObserver` takes no `root` there.
-- A bar that sticks to the top of the page sticks behind the titlebar unless it adds what the
-  titlebar covers: `top: var(--dlux-scroll-top, 0px)`. The value is `0px` where
-  `#mainContent` scrolls.
+- A bar that sticks to the top of the page sticks behind the titlebar unless it adds what
+  covers the page there: `top: var(--dlux-scroll-top, 0px)`. That is the titlebar, and on every
+  screen the [ribbon's row of tools](ribbon.md#while-the-page-scrolls) on a page that has one.
+  Where `#mainContent` scrolls, the titlebar does not lie over it and only the row counts.
+- A sticky bar with a negative offset, which cancels the padding of `#mainContent` while that
+  box scrolls, needs an offset of its own below 992px. With the minus it slides that far under
+  the titlebar:
+
+  ```css
+  .the-bar {
+      position: sticky;
+      inset-block-start: -1.5rem;
+  }
+
+  @media (max-width: 991.98px) {
+      :root[data-dlux-page-scroll] .the-bar {
+          inset-block-start: var(--dlux-scroll-top, 0px);
+      }
+  }
+  ```
 - A bar on an edge of the screen adds `--dlux-safe-bottom`, `--dlux-safe-start`,
   `--dlux-safe-end`, `--dlux-safe-left` or `--dlux-safe-right`, the room that a notch or the
   bar of the home gesture takes. They are `0px` on other screens.
+- A part of the page that is fixed to the bottom takes `--dlux-page-bottom` instead, which adds
+  the height of a [bottom bar](bottom-bar.md#room-on-the-page). A dialog lies over that bar and
+  keeps to `--dlux-safe-bottom`.
 - Content wider than the screen widens the whole page. Let it scroll in an element of its own.
+
+Large Display (Options, Accessibility) draws the page 1.5 times as large with `zoom`:
+
+- Boxes (`getBoundingClientRect()`), the pointer and `window.innerWidth` are measured in pixels of
+  the screen. What a script writes into a style, reads as `offsetWidth` or adds to `scrollLeft` is
+  not. A script that places something works in pixels of the screen and divides by
+  `DluxDom.zoom()` as it writes: `` box.style.left = `${left / DluxDom.zoom()}px` ``.
+- `vw` and `dvh` stay those of the screen and are enlarged once more. A part that goes by the
+  screen takes `var(--dlux-screen-width, 100vw)` and `var(--dlux-screen-height, 100vh)`; the second is
+  already what shows of the screen. `dvh` inside `var()` or a variable takes the whole declaration
+  away in a browser that does not know it.
+- A small phone has about 210px left. Give the columns of a grid `min(12rem, 100%)` instead
+  of a fixed smallest width. A button in a row that is as wide as its content takes that only under
+  `:root.accessibility-large-text`: the row counts the percentage as nothing and comes out too
+  narrow. A media query does not see the zoom.
+- Bootstrap's menus are placed wrongly there. `tests-e2e/large_text.test.mjs` opens the pages and
+  menus at 320 and 390px in both directions.
 
 `DLUX_PHONE_PAGE_SCROLL = False` keeps `#mainContent` as the scroll pane on every screen.
 `tests-e2e/phone_scroll.test.mjs` opens every page for it.
@@ -565,7 +677,7 @@ in place of the site's name and logo.
 - A button of your own with a long text can carry a short one for phones:
   `<span class="dlux-long-word">Add new contract</span><span class="dlux-short-word">Add</span>`.
 - A page heading that repeats the `title` block takes the class `dlux-in-the-bar`: a phone does not draw
-  it, a screen reader still reads it.
+  it, a screen reader still reads it. With Large Text it is drawn, and the titlebar leaves the name out.
 
 ### In-place navigation
 
@@ -575,7 +687,7 @@ has nothing to add.
 
 | Choice | Pages that switch in place |
 |---|---|
-| **Automatic** (default) | DjangoLux's own (`READY_PAGES` in `dlux/inplace.py`): Options, Reports, users, the activity log, the profile, backups and sections. And every page of the project that extends `dlux/base.html` and whose scripts surely keep working. |
+| **Automatic** (default) | DjangoLux's own (`READY_PAGES` in `dlux/inplace.py`): Options, Reports, users, the activity log, the Overview, the profile, backups and sections. And every page of the project that extends `dlux/base.html` and whose scripts surely keep working. |
 | **On** | All of these, whatever their scripts do. |
 | **Off** | None. |
 
@@ -602,16 +714,23 @@ has nothing to add.
   After Back or Forward the place stays put while the page fills in, until the visitor
   acts.
   The sidebar, the titlebar actions, the user menu and the navbar trail are such links.
+  Two such areas with the same address in them need a name each (`data-dlux-inplace-links="user-menu"`),
+  so that each link takes its highlight from its own area.
 - What is open around the page stays open: the user menu and the titlebar's action row close on
   a click elsewhere, Escape or their own button. On a phone they lie over the page, so they
-  close, as the sidebar does.
+  close, as the sidebar does ([Phone Overlays](phone-overlays.md)).
 - What is unfolded in a page stays so when the same page is drawn again, after a save or a
   filter: a `<details>` with an `id`, and what a button with `aria-expanded`, `aria-controls`
   and `data-dlux-keep-open` opens.
 - A link or a filter form (`method="get"`) that leads to the page itself, such as a tab, a
   sort link or another page of the table, keeps the place on the page, the focus and the
-  caret. A script that sends such a form calls `DluxInplace.submit(form)` first, and
-  `form.submit()` when that is missing or returns `false`.
+  caret. A page that draws one of several parts at its address, such as the sections of the
+  profile, names it as `dlux_page_part` in its context: another part starts at the top.
+  A script that sends such a form calls `DluxInplace.submit(form)` first, and
+  `form.submit()` when that is missing or returns `false`. When the choice of a select sends it,
+  `DluxInplace.submit(form, null, select)`: the select says again what the page shows if somebody
+  with unsaved work stays.
+- `DluxInplace.renamed(url)` gives the page that is shown another address, without a request.
 - `DluxInplace.refresh('.my-card')` replaces only the elements of that selector in
   `#mainContent` by what the server sends for them now. It resolves to `false`, with nothing
   changed, when the answer is not the same page or holds another number of them.
@@ -672,7 +791,12 @@ it renders. The mark is the project's word that the page's scripts are ready:
    change.
 3. **No inline scripts.** Such a page is always loaded. Data in `json_script` is fine.
 4. **Unsaved work.** `beforeunload` does not come. Cancel `dlux:page-leave` while something is
-   unsaved: the page is then left with a load, and `beforeunload` asks.
+   unsaved: the page is then left with a load, and `beforeunload` asks. To ask yourself, call
+   `event.detail.hold()` instead: nothing happens until you call `leave()` or `stay()` of what it
+   returns. `event.detail.again` says that the same page is only shown anew. After `stay()`
+   comes `dlux:page-stays` on the document: a control that asked for the other page shows again
+   what this one shows. A select that `DluxInplace.submit()` was given does so by itself. A form with the
+   [unsaved-changes guard](ui-integration.md#unsaved-changes-guard) in a window needs nothing.
 5. **Windows** (`.modal`) of the page go inside `content` or `page_modals`, and every `<div>`
    that a block opens it closes.
 6. A script that scrolls asks [`DluxDom.scroller()`](#authenticated-page-scroll-boundaries).
@@ -889,6 +1013,11 @@ pinned the same way:
 Notes:
 
 - The marked container takes priority over the built-in bars.
+- `data-dlux-modal-footer="phone"` pins it below 768px only, with the submit button last; on a wider
+  screen it stays where the form has it. It moves when a phone is turned.
+- A refused save brings its first refused field and the error under it into view and puts the focus
+  in the field. A date field keeps its calendar closed. A `.alert-danger` counts as an error unless
+  the form was opened with it.
 - Its buttons are associated to the modal form via the `form=` attribute, so AJAX
   submit interception and multi-step wizard navigation still work after relocation.
 - The element is physically moved out of the modal body, so any custom JS for those
@@ -1015,8 +1144,9 @@ For a user without the permission DjangoLux leaves the field out of:
 - columns of any table, also when a column reaches the field through its accessor or through a
   related record (`product.cost`), and sorting by them. A list that the model itself would order
   by the field comes newest first
-- the search box of a generated filter, data search, the text OCR read from a hidden file, and
-  ribbon tabs made from the field, also through a related record
+- the search box of a generated filter, data search, the text OCR read from a hidden file, what
+  `arabic_search_q()` searches when it is given the `model`, and ribbon tabs made from the
+  field, also through a related record
 - the Excel exports (`fetch_excel()` and the report's entries), and `fetch_file()` with the names
   it gives to files. The log entry of a download names no such field for anybody
 - the stored-file routes, the file history and `/media/`, when the field holds a file. In the folder
@@ -1029,7 +1159,8 @@ For a user without the permission DjangoLux leaves the field out of:
   linked records. The parts of an order that go by such a field are dropped, the view's own
   order included; the rest stays, and the newest records come first after that. A slice is
   read and sorted again, so it still tells by which records it holds: "the ten dearest" is
-  a question the view answers.
+  a question the view answers. [Table Sorting](table-sorting.md#hidden-fields) says what else
+  an order may not go by.
 
 What stays the project's own work: the order of a plain list and of the choices
 in a form or a filter, its views, templates, forms and filters, a property or a
@@ -1091,6 +1222,8 @@ Keep these invariants when extending the DjangoLux tour:
 - a target inside a hidden container never becomes a step: Options defaults to the
   tabbed layout, where only the active pane renders, so the tour introduces the tab
   strip (`.dlux-options-tabs`) instead of each hidden card
+- the pages of the Options tabs have a step for the strip (`.dlux-account-tabs`); the user
+  menu's step stands on its trigger, and a site with titlebar buttons has a step for those
 - the tour starts from Help in the user hub, and `user_hub.js` closes the hub on that
   click; do not target elements inside `#dlux-user-dropdown-card` from a step, or the
   closed card will drop them
@@ -1144,7 +1277,8 @@ The table contract:
   `Profile.preferences["table_density"]` -> `SystemSettings.default_table_density` ->
   `balanced`
 - page-size precedence is `Table.Meta.dlux_per_page` -> request `per_page` ->
-  `Profile.preferences["table_page_size"]` -> `20`
+  `Profile.preferences["table_page_size"]` -> `20`; a size in the address that is not the one
+  in force anyway is remembered as the person's own once the table is drawn with it, not by a file
 - only sizes in `Meta.dlux_per_page_options` reach the paginator; invalid or oversized
   URL values fall back through that precedence. Prefixes and a custom
   `Meta.per_page_field` are supported; a fixed `Meta.dlux_per_page` wins over the URL.
@@ -1158,6 +1292,9 @@ The table contract:
 - dynamic modal manager tables set that kwarg themselves: a modal has no room for the
   toolbar and its paging links would navigate the page underneath
 - default row actions are `dlux:record:view`, `dlux:record:edit`, and `dlux:record:delete`
+- rows come in one [default order](table-sorting.md): the administrator's, else
+  `Meta.order_by` with any field of the model, else the view's; `Meta.dlux_default_order = False`
+  keeps the setting out
 - disable default row actions with `Meta.dlux_actions = False`
 - customize the action list with `get_dlux_row_actions(self, record, base_actions)`
 
@@ -1177,7 +1314,7 @@ class InvoiceTable(DluxTable):
 
 Filter bars without a Ribbon:
 
-- `setup_filter_helper()` defaults to inline placeholder labels
+- `setup_filter_helper()` puts [the name of a filter](ui-integration.md#the-name-of-a-filter) inside its field
 - if you want normal external labels instead, pass `inline_labels=False`
 - if a page cannot extend `dlux/list_base.html`, include `dlux/forms/filter_assets_head.html`
 
@@ -1194,9 +1331,13 @@ class ContractFilter(django_filters.FilterSet):
 
     def filter_keyword(self, queryset, name, value):
         return queryset.filter(
-            arabic_search_q(value, ["title", "keywords", "category__name"])
+            arabic_search_q(value, ["title", "keywords", "category__name"], model=queryset.model)
         )
 ```
+
+With `model`, the text that OCR read from the record's files is searched too, and a field that
+the model [keeps from the signed-in user](#fields-that-need-a-permission) is left out. A search with several words asks this filter once for each of them, so it needs
+nothing for that ([Searching A List](search.md)).
 
 For the full contract and more examples, use:
 

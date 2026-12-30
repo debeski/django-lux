@@ -1,0 +1,347 @@
+/* The Compact style of the Options page: panels of rows, as in the System Settings forms. The
+   panel, its title and the stitches are `.dlux-settings-section` (setup/css/main.css) and the
+   theme files; here are the rows and what Options puts into them. */
+.dlux-options-grid[data-options-style="compact"] {
+    display: block;
+}
+
+.dlux-options-grid[data-options-style="compact"] > .dlux-admin-panel-card {
+    margin-bottom: 1rem;
+}
+
+.dlux-option-rows {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--dlux-settings-row-gap);
+}
+
+/* A unit drawn as a row brings a box of its own on the other styles; the dark themes paint it,
+   and the card edges of the site (base/css/card_edges.css) would round it. */
+.dlux-option-rows.dlux-option-rows > :is(.dlux-option-row, .dlux-options-switch-row, .dlux-options-toggle-shell) {
+    flex: 1 0 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: var(--dlux-settings-item-gap) 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--dlux-settings-stitch) !important;
+}
+
+.dlux-option-rows > :is(.dlux-options-switch-row, .dlux-options-toggle-shell) {
+    flex-direction: row;
+    align-items: center;
+}
+
+.dlux-option-rows > .dlux-options-toggle-shell > .dlux-options-inline-switch {
+    align-self: center;
+}
+
+.dlux-option-row__title,
+.dlux-option-rows > .dlux-options-switch-row > label,
+.dlux-option-rows > .dlux-options-toggle-shell .dlux-options-toggle-label {
+    color: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.dlux-option-row__title > .bi {
+    margin-inline-end: 0.35rem;
+    color: var(--dlux-accent-text, var(--primal));
+}
+
+.dlux-option-row__help {
+    margin: 0.2rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+.dlux-option-panel > .dlux-option-row__help {
+    margin-top: 0;
+}
+
+.dlux-option-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    column-gap: 1rem;
+}
+
+.dlux-option-row__control {
+    order: 1;
+    margin-top: 0.5rem;
+}
+
+.dlux-option-row__control .form-select {
+    width: 100%;
+}
+
+/* ---- Choices as pills -------------------------------------------------- */
+.dlux-option-row :is(.dlux-density-options, .dlux-theme-choices) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem !important;
+}
+
+.dlux-option-row :is(.dlux-density-option, .dlux-theme-choice) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: auto;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--dlux-setup-item-border, rgba(148, 163, 184, 0.3));
+    border-radius: 999px;
+    background: var(--dlux-setup-item-bg, rgba(255, 255, 255, 0.88));
+    box-shadow: none;
+    transform: none;
+    transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+@media (pointer: coarse) {
+    .dlux-option-row :is(.dlux-density-option, .dlux-theme-choice) {
+        min-height: 40px;
+    }
+}
+
+.dlux-option-row :is(.dlux-density-option, .dlux-theme-choice):hover {
+    border-color: rgba(var(--primal-rgb, 35, 99, 195), 0.4);
+}
+
+.dlux-option-row :is(.dlux-density-option, .dlux-theme-choice):focus-visible {
+    outline: 2px solid rgba(var(--bs-primary-rgb, var(--primal-rgb, 35, 99, 195)), 0.65);
+    outline-offset: 2px;
+}
+
+.dlux-option-row :is(.dlux-density-option.is-active, .dlux-theme-choice[aria-pressed="true"]) {
+    border-color: var(--bs-primary, var(--primal, #2363c3));
+    background: color-mix(in srgb, var(--bs-primary, #2363c3) 12%, transparent);
+    color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #2363c3)));
+}
+
+.dlux-option-row .dlux-density-option__icon {
+    width: auto;
+    height: auto;
+    background: none;
+    color: inherit;
+    font-size: 0.95rem;
+}
+
+.dlux-option-row .dlux-density-option__copy strong,
+.dlux-option-row.dlux-option-row .dlux-theme-choice > small {
+    color: inherit !important;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.dlux-option-row :is(.dlux-density-option.is-active strong, .dlux-theme-choice[aria-pressed="true"] > small) {
+    font-weight: 700;
+}
+
+.dlux-option-row .font-preview-sample {
+    font-size: 1rem;
+}
+
+/* What a choice does stays there for a screen reader. */
+.dlux-option-row .dlux-density-option__copy small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.dlux-option-row.dlux-option-row .dlux-theme-choice > .dlux-theme-preview.theme-preview {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0 !important;
+    border-color: color-mix(in srgb, currentColor 40%, transparent) !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    transform: none;
+}
+
+/* ---- ScanLink ---------------------------------------------------------- */
+.dlux-option-rows > [data-option-unit="option:scanlink"] {
+    flex: 1 0 100%;
+    min-width: 0;
+    padding-block: 0.25rem var(--dlux-settings-item-gap);
+}
+
+.dlux-option-rows [data-scanlink-card-intro] {
+    margin-bottom: 0.35rem;
+    font-size: 0.875rem;
+}
+
+.dlux-option-rows [data-scanlink-metrics] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 2rem;
+    margin: 0 0 0.35rem !important;
+}
+
+.dlux-option-rows [data-scanlink-metrics] > * {
+    width: auto;
+    margin: 0;
+    padding: 0;
+}
+
+.dlux-option-rows [data-scanlink-metric] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.dlux-option-rows :is([data-scanlink-status], [data-scanlink-notice]) {
+    margin: 0.35rem 0 !important;
+}
+
+/* ---- Cards of the project ---------------------------------------------- */
+.dlux-option-row--project > .dlux-options-card-body {
+    min-width: 0;
+}
+
+.dlux-option-row--project > .dlux-options-card-body:not(:has(> p:first-child)) {
+    margin-top: 0.5rem;
+}
+
+.dlux-option-row--project > .dlux-options-card-body > p:first-child {
+    margin: 0.2rem 0 0.5rem !important;
+    font-size: 0.875rem;
+}
+
+.dlux-option-row--project > .dlux-options-card-body > :nth-last-child(1 of :not(script, style, template, [hidden])) {
+    margin-bottom: 0 !important;
+}
+
+.dlux-option-row--project .btn {
+    --bs-btn-padding-y: 0.3rem;
+    --bs-btn-padding-x: 0.85rem;
+    --bs-btn-font-size: 0.875rem;
+    padding: var(--bs-btn-padding-y) var(--bs-btn-padding-x);
+    font-size: var(--bs-btn-font-size);
+}
+
+/* A settings field inside a card is not a row of the panel. */
+.dlux-settings-section.dlux-settings-section .dlux-option-row--project.dlux-option-row--project [id^="div_id_"] {
+    padding-block: 0;
+    background: none !important;
+}
+
+/* A button that stands at the end beside its card's title stays at the end below it. */
+@media (max-width: 767.98px) {
+    .dlux-option-row--project > .dlux-options-card-body:not(:has(> :nth-child(3 of :not(script, style, template, [hidden])))) > p:first-child + :is(a, button) {
+        display: block;
+        width: fit-content;
+        margin-inline-start: auto !important;
+    }
+}
+
+/* ---- The label and its control on one line ------------------------------ */
+@media (min-width: 768px) {
+    .dlux-option-row:has(> .dlux-option-row__control) {
+        grid-template-columns: minmax(min-content, 1fr) auto;
+    }
+
+    .dlux-option-row > .dlux-option-row__help {
+        grid-column: 1 / -1;
+        width: 0;
+        min-width: 100%;
+    }
+
+    .dlux-option-row > .dlux-option-row__control {
+        grid-column: 2;
+        grid-row: 1;
+        max-width: 100%;
+        margin-top: 0;
+    }
+
+    .dlux-option-row__control .form-select {
+        width: auto;
+        min-width: 8rem;
+        max-width: 18rem;
+    }
+
+    .dlux-option-row__control :is(.dlux-density-options, .dlux-theme-choices) {
+        justify-content: flex-end;
+    }
+
+    /* More than six choices take a line of their own. */
+    .dlux-option-row:has(:is(.dlux-density-options, .dlux-theme-choices) > :nth-child(7)) > .dlux-option-row__control {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        margin-top: 0.5rem;
+    }
+
+    .dlux-option-row__control :is(.dlux-density-options, .dlux-theme-choices):has(> :nth-child(7)) {
+        justify-content: flex-start;
+    }
+
+    /* A card that is a sentence and one control reads like a setting; anything else stacks
+       under its title. */
+    .dlux-option-row--project:has(> .dlux-options-card-body > p:first-child):has(> .dlux-options-card-body > :nth-child(2 of :not(script, style, template, [hidden])):is(a, button, select, input, fieldset, .btn-group, .form-check, .dlux-choice-selector, [id^="div_id_"])):not(:has(> .dlux-options-card-body > :nth-child(3 of :not(script, style, template, [hidden])))) {
+        grid-template-columns: minmax(0, 1fr) fit-content(66%);
+
+        > .dlux-options-card-body {
+            display: contents;
+        }
+
+        > .dlux-options-card-body > p:first-child {
+            grid-column: 1;
+            margin-bottom: 0 !important;
+        }
+
+        > .dlux-options-card-body > :nth-child(2 of :not(script, style, template, [hidden])) {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            justify-self: end;
+            margin: 0 !important;
+        }
+
+        > .dlux-options-card-body > :is(select, input:not([type="checkbox"], [type="radio"])) {
+            width: auto;
+            max-width: 18rem;
+        }
+    }
+}
+
+/* Two settings share a line where each fits in half of it. */
+@media (min-width: 992px) {
+    .dlux-option-rows.dlux-option-rows > :is(.dlux-option-row:not(.dlux-option-row--project), .dlux-options-switch-row, .dlux-options-toggle-shell) {
+        flex: 1 0 auto;
+        min-width: calc(50% - var(--dlux-settings-row-gap) / 2);
+    }
+}
+
+/* ---- Reset ------------------------------------------------------------- */
+.dlux-options-grid[data-options-style="compact"] + .dlux-options-reset-footer {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+
+    .dlux-options-reset-bar {
+        padding-block: 0.6rem;
+    }
+
+    h4 {
+        font-size: 1rem;
+    }
+}
+
+/* ---- Pins (options.css) ------------------------------------------------- */
+/* Beside the label, without making its line taller. */
+:is(.dlux-option-row__title, .dlux-options-toggle-title, .dlux-option-panel > h6) > .dlux-pin-toggle {
+    margin-block: -0.35rem;
+    margin-inline-start: 0.25rem;
+}
+
+.dlux-option-rows > .dlux-options-switch-row > .dlux-pin-toggle {
+    margin-block: -0.35rem;
+    margin-inline: -0.75rem auto;
+}

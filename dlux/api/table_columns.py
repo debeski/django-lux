@@ -1,7 +1,8 @@
-"""Authenticated, CSRF-protected personal table settings; never reads model rows."""
+"""Personal table settings, which never read model rows, and the example of a file's name for the Tables and data step."""
 
 import json
 
+from django.apps import apps
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
@@ -91,3 +92,25 @@ def user_table_columns(request):
         'DLUX_STRINGS': strings,
     }, request=request)
     return JsonResponse({'html': html, 'success': False}, status=400 if error else 200)
+
+
+@login_required
+@require_http_methods(['GET'])
+def file_name_example(request):
+    """What the files of a real record of ``model`` would be called by ``rule``, a value of ``tables_config.file_names``.
+
+    For the Tables and data step, so for superusers. Nothing is saved.
+    """
+    if not user_matches_permission_token(request.user, 'is_superuser'):
+        return JsonResponse({'success': False}, status=403)
+    from ..system.table_columns import normalize_tables_config
+    from ..files.list_access import example_names
+
+    try:
+        model = apps.get_model(request.GET.get('model', ''))
+        rule = json.loads(request.GET.get('rule') or '{}')
+    except (LookupError, ValueError):
+        return JsonResponse({'success': False}, status=400)
+    key = model._meta.label_lower
+    clean = normalize_tables_config({'file_names': {key: rule}})['file_names'].get(key)
+    return JsonResponse({'success': True, 'names': example_names(request, model, clean)})

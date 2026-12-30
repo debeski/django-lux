@@ -50,6 +50,7 @@
         const labels = {
             pdfJsFailed: shell.dataset.labelPdfjsFailed || "PDF.js failed to load. Reload the page and try again.",
             removePage: shell.dataset.labelRemovePage || "Remove page",
+            reorder: shell.dataset.labelReorder || "Reorder",
             pagesReady: shell.dataset.labelPagesReady || "{count} page(s) ready. Drag pages to reorder them.",
             pageShort: shell.dataset.labelPageShort || "p.",
             notAccepted: shell.dataset.labelNotAccepted || "This file type cannot be added.",
@@ -141,6 +142,7 @@
             modalElement?.removeEventListener("hide.bs.modal", guardClose);
             modalElement?.removeEventListener("hidden.bs.modal", shell.disposePdfEditor);
             modalElement?.removeEventListener("dlux:dynamic_modal:leave", guardLeave);
+            sortable?.destroy();
         };
         modalElement?.addEventListener("hide.bs.modal", guardClose);
         modalElement?.addEventListener("hidden.bs.modal", shell.disposePdfEditor);
@@ -151,45 +153,28 @@
         let pendingSources = 0;
         let saving = false;
         let uploadCounter = 0;
-        let draggedId = null;
+        let sortable = null;
 
         shell.dataset.pdfEditorReady = "1";
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
-        // Moves a page next to `targetId` (after it when `after`), or to the end
-        // when there is no target: a drop past the last card.
-        function reorderPages(fromId, targetId, after) {
-            if (!fromId || fromId === targetId) return;
-            const fromIndex = pages.findIndex((item) => item.id === fromId);
-            if (fromIndex < 0) return;
-            const moved = pages.splice(fromIndex, 1)[0];
-            const targetIndex = targetId ? pages.findIndex((item) => item.id === targetId) : -1;
-            if (targetId && targetIndex < 0) {
-                pages.splice(fromIndex, 0, moved);
-                return;
-            }
-            pages.splice(targetId ? targetIndex + (after ? 1 : 0) : pages.length, 0, moved);
-            shell.dataset.dirty = "1";
-            renderGrid();
-        }
-
-        // The half of the card the pointer is over decides before/after,
-        // mirrored in right-to-left layouts.
-        function dropsAfter(card, event) {
-            const rect = card.getBoundingClientRect();
-            const rightHalf = event.clientX > rect.left + rect.width / 2;
-            const rtl = window.getComputedStyle(card).direction === "rtl";
-            return rtl ? !rightHalf : rightHalf;
-        }
-
-        grid.addEventListener("dragover", function (event) {
-            if (draggedId) event.preventDefault();
-        });
-        grid.addEventListener("drop", function (event) {
-            if (!draggedId || event.target.closest(".dlux-pdf-page-card")) return;
-            event.preventDefault();
-            reorderPages(draggedId, null, true);
-        });
+        window.DluxAssets?.load("sortable").then(function () {
+            if (shell.dataset.closed === "1") return;
+            sortable = window.DluxSortable.create(grid, {
+                items: ".dlux-pdf-page-card",
+                handle: "[data-page-grip], .dlux-pdf-thumb, .dlux-pdf-page-label",
+                hold: true,
+                key: "data-page-id",
+                axis: "grid",
+                labels: { item: (card) => pages.find((item) => item.id === card.dataset.pageId).label },
+                onChange: function ({ order }) {
+                    const byId = new Map(pages.map((item) => [item.id, item]));
+                    pages.splice(0, pages.length, ...order.map((id) => byId.get(id)));
+                    shell.dataset.dirty = "1";
+                    renderGrid();
+                },
+            });
+        }).catch(() => {});
 
         function selectedPages() {
             return pages.filter((item) => item.selected);
@@ -216,10 +201,16 @@
             pages.forEach((item, index) => {
                 const li = document.createElement("li");
                 li.className = "dlux-pdf-page-card";
-                li.draggable = true;
                 li.dataset.pageId = item.id;
 
                 li.classList.toggle("is-selected", !!item.selected);
+                const grip = document.createElement("button");
+                grip.type = "button";
+                grip.className = "dlux-pdf-page-grip";
+                grip.dataset.pageGrip = "";
+                grip.setAttribute("aria-label", `${labels.reorder}: ${item.label}`);
+                grip.innerHTML = '<i class="bi bi-grip-vertical" aria-hidden="true"></i>';
+
                 const thumb = document.createElement("div");
                 thumb.className = "dlux-pdf-thumb";
                 item.canvas.style.transform = item.rotate ? `rotate(${item.rotate}deg)` : "";
@@ -279,25 +270,9 @@
                 footer.appendChild(label);
                 footer.appendChild(rotateButton);
                 footer.appendChild(removeButton);
+                li.appendChild(grip);
                 li.appendChild(thumb);
                 li.appendChild(footer);
-
-                li.addEventListener("dragstart", function () {
-                    draggedId = item.id;
-                    li.classList.add("is-dragging");
-                });
-                li.addEventListener("dragend", function () {
-                    draggedId = null;
-                    li.classList.remove("is-dragging");
-                });
-                li.addEventListener("dragover", function (event) {
-                    event.preventDefault();
-                });
-                li.addEventListener("drop", function (event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    reorderPages(draggedId, item.id, dropsAfter(li, event));
-                });
 
                 grid.appendChild(li);
             });

@@ -23,9 +23,10 @@
     const NOTICES_KEY = 'dlux.keptNotices';
     const NOTICES = '.dlux-flash-container, .dlux-page-alert-container';
     const COLUMNS = '[data-personal-columns-launch]';
-    // Not compared: the notices, a table's columns button (its address is signed with
-    // the time), and what is parsed in two ways.
-    const APART = `${NOTICES}, ${COLUMNS}, noscript`;
+    const TOOLS = `${COLUMNS}, [data-dlux-downloads]`;
+    // Not compared: the notices, what a table brings for the ribbon (it follows the records, and an
+    // address in it is signed with the time), and what is parsed in two ways.
+    const APART = `${NOTICES}, ${TOOLS}, noscript`;
     const TABLES = '.dlux-table-shell[data-dlux-table-model]';
     const OWN_TAG = 'script[data-dlux-table-refresh]';
     // Django masks its CSRF token anew in every answer. (A SHA-256 is as long, in hex.)
@@ -37,6 +38,9 @@
 
     /** The page's content as the server sent it, by the model whose tables are left out. */
     let sent = new Map();
+    /** The names of its buttons for the ribbon, and its ribbons as they are shown: a script may have added others. */
+    let sentTools = new Set();
+    let sentRibbons = [];
 
     function mainOf(doc) {
         return doc.getElementById('mainContent');
@@ -94,12 +98,21 @@
             .map((script) => script.textContent).join('\n').replace(CSRF_TOKEN, '');
     }
 
+    function ribbonsOf(doc) {
+        return Array.from(mainOf(doc)?.querySelectorAll('.dlux-ribbon-header') || []).filter((ribbon) => !ribbon.closest('.modal'));
+    }
+
+    function nameOf(tool) {
+        return tool.matches(COLUMNS) ? `columns ${tool.dataset.personalColumnsLaunch}` : `download ${tool.dataset.dluxDownloads}`;
+    }
+
     /** Take `doc` as the page now shown. Its scripts must not have changed it yet. */
     function remember(doc) {
         const main = mainOf(doc);
         const models = main && doc.querySelector(OWN_TAG)
             ? Array.from(main.querySelectorAll(TABLES), (shell) => shell.dataset.dluxTableModel) : [];
         sent = new Map(Array.from(new Set(models), (model) => [model, contentOf(doc, model)]));
+        sentTools = new Set(Array.from(doc.querySelectorAll(TOOLS), nameOf));
     }
 
     /** Whether the server sends the same page as before, but for the tables of `model`. */
@@ -118,13 +131,33 @@
         else main.prepend(added);
     }
 
-    /** The tables that stay get the new addresses of their columns buttons: one lasts an hour. */
-    function renewColumnsButtons(next) {
-        const fresh = new Map(Array.from(next.querySelectorAll(COLUMNS),
-            (button) => [button.dataset.personalColumnsLaunch, button.dataset.dynamicModal]));
-        document.querySelectorAll(COLUMNS).forEach((button) => {
-            const address = fresh.get(button.dataset.personalColumnsLaunch);
-            if (address) button.dataset.dynamicModal = address;
+    /** The buttons that the tables of `next` bring, in the ribbons and at the tables that stay: other records
+     *  may have another download, and the address of a columns button lasts an hour. `parts` have come from `next`. */
+    function renewTools(next, parts = []) {
+        const fresh = new Map(Array.from(next.querySelectorAll(TOOLS), (tool) => [nameOf(tool), tool]));
+        document.querySelectorAll(TOOLS).forEach((tool) => {
+            const source = fresh.get(nameOf(tool));
+            if (!source) {
+                if (sentTools.has(nameOf(tool)) && tool.closest('.dlux-ribbon-header') && !tool.closest('.modal')) tool.remove();
+            } else if (tool.matches(COLUMNS)) tool.dataset.dynamicModal = source.dataset.dynamicModal;
+            else if (!tool.isEqualNode(source)) tool.replaceWith(document.importNode(source, true));
+        });
+        const ribbons = ribbonsOf(document).filter((ribbon) => sentRibbons.includes(ribbon) || parts.some((part) => part.contains(ribbon)));
+        sentRibbons = ribbons;
+        const nextRibbons = ribbonsOf(next);
+        if (nextRibbons.length !== ribbons.length) return;
+        nextRibbons.forEach((from, index) => {
+            const source = from.querySelector('.dlux-ribbon-actions');
+            if (!source) return;
+            const own = new Map(Array.from(ribbons[index].querySelectorAll(TOOLS), (tool) => [nameOf(tool), tool]));
+            const tools = Array.from(source.querySelectorAll(TOOLS));
+            if (tools.every((tool) => own.has(nameOf(tool)))) return;
+            let host = ribbons[index].querySelector('.dlux-ribbon-actions');
+            if (!host) {
+                host = document.importNode(source, false);
+                ribbons[index].append(host);
+            }
+            host.append(...tools.map((tool) => own.get(nameOf(tool)) || document.importNode(tool, true)));
         });
     }
 
@@ -191,7 +224,7 @@
                 if (scroller && scrolled) scroller.scrollLeft = scrolled;
                 added.dispatchEvent(new CustomEvent('dlux:table-refreshed', { bubbles: true, detail: { model } }));
             });
-            renewColumnsButtons(next);
+            renewTools(next);
             showNotices(notices);
             remember(next);
             done = true;
@@ -209,6 +242,7 @@
     window.DluxTables = {
         refresh,
         remember,
+        renewTools,
         /** Show the notices of a fetched page after the load that follows. */
         keepNotices(doc) {
             const main = mainOf(doc);
@@ -217,6 +251,8 @@
     };
 
     remember(document);
+    sentRibbons = ribbonsOf(document);
+    document.addEventListener('dlux:page-content-loaded', () => { sentRibbons = ribbonsOf(document); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showKeptNotices);
     else showKeptNotices();
     document.addEventListener('dlux:page-content-loaded', showKeptNotices);

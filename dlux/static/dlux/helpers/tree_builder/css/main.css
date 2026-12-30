@@ -1,0 +1,328 @@
+/* Entries in levels beside a list of what can be added (helpers/tree_builder/js/main.js). */
+
+.dlux-tree-builder {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.dlux-tree-builder__side {
+  position: relative;
+  min-width: 0;
+}
+
+.dlux-tree-builder__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  height: 460px;
+  max-height: 70vh;
+  min-height: 360px;
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--dlux-setup-pane-border);
+  border-radius: 1rem;
+  background: var(--dlux-setup-card-bg);
+}
+
+@media (min-width: 992px) {
+  .dlux-tree-builder {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dlux-tree-builder__pane {
+    height: 560px;
+    min-height: 380px;
+  }
+}
+
+.dlux-tree-builder__tools,
+.dlux-tree-builder__switches,
+.dlux-tree-builder__search,
+.dlux-tree-builder__into {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+}
+
+.dlux-tree-builder__tools,
+.dlux-tree-builder__search {
+  gap: 0.5rem;
+}
+
+.dlux-tree-builder__search .form-control {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.dlux-tree-builder__search .btn {
+  margin-inline-start: auto;
+}
+
+.dlux-tree-builder [hidden] {
+  display: none !important;
+}
+
+.dlux-tree-builder.is-failed > :not([data-tree-failed]) {
+  display: none;
+}
+
+.dlux-tree-builder__into {
+  color: var(--dlux-setup-text);
+}
+
+.dlux-tree-builder__into > span {
+  overflow-wrap: anywhere;
+}
+
+.dlux-tree-builder__into .btn {
+  padding: 0;
+}
+
+.dlux-tree-builder__close {
+  margin-inline-start: auto;
+}
+
+[dir="rtl"] .dlux-tree-builder__mirrored {
+  transform: scaleX(-1);
+}
+
+/* The two lists */
+
+.dlux-tree,
+.dlux-tree-catalog {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0.25rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.dlux-tree {
+  container-type: inline-size;
+}
+
+.dlux-tree__item + .dlux-tree__item,
+.dlux-tree-catalog__item + .dlux-tree-catalog__item {
+  margin-block-start: 0.4rem;
+}
+
+.dlux-tree__item {
+  position: relative;
+}
+
+.dlux-tree__row,
+.dlux-tree-catalog__add {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--dlux-setup-item-border);
+  border-radius: 0.8rem;
+  color: var(--dlux-setup-text);
+  background: var(--dlux-setup-item-bg);
+}
+
+.dlux-tree__row:hover,
+.dlux-tree-catalog__add:hover {
+  border-color: rgba(var(--primal-rgb), 0.42);
+  background: var(--dlux-setup-item-hover-bg);
+}
+
+.dlux-tree__row:has(> .is-active) {
+  border-color: var(--primal);
+  background: var(--dlux-setup-item-active-bg);
+  box-shadow: 0 0 0 3px var(--dlux-setup-item-active-ring);
+}
+
+.dlux-tree__item.is-target > .dlux-tree__row {
+  border-inline-end: 4px solid var(--primal);
+}
+
+.dlux-tree__item.is-new > .dlux-tree__row {
+  border-color: var(--primal);
+}
+
+.dlux-tree__grip,
+.dlux-tree__name {
+  border: 0;
+  border-radius: 0.75rem;
+  color: inherit;
+  background: none;
+}
+
+.dlux-tree__grip {
+  flex: 0 0 2.5rem;
+  color: var(--dlux-setup-muted);
+}
+
+.dlux-tree__name,
+.dlux-tree-catalog__add {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: start;
+}
+
+.dlux-tree__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.3rem 0.6rem 0.3rem 0;
+  padding-inline: 0 0.6rem;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dlux-tree-catalog__add {
+  padding: 0.3rem 0.75rem;
+}
+
+.dlux-tree__copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.dlux-tree__label,
+.dlux-tree__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* `dir="auto"` turns a Latin name in an Arabic page; it stays at the side of the others. */
+[dir="rtl"] .dlux-tree__label {
+  text-align: right;
+}
+
+[dir="ltr"] .dlux-tree__label {
+  text-align: left;
+}
+
+.dlux-tree__note {
+  color: var(--dlux-setup-muted);
+  font-size: 0.74rem;
+}
+
+.dlux-tree__name.is-active .dlux-tree__note {
+  color: inherit;
+}
+
+.dlux-tree__item.is-folder > .dlux-tree__row .dlux-tree__label,
+.dlux-tree-catalog__item.is-folder .dlux-tree__label {
+  font-weight: 700;
+}
+
+.dlux-tree__marks {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+}
+
+.dlux-tree__count {
+  color: var(--dlux-setup-badge-color);
+  background: var(--dlux-setup-badge-bg);
+}
+
+/* A level */
+
+.dlux-tree__list {
+  margin: 0.4rem 0 0;
+  margin-inline-start: 0.6rem;
+  padding: 0;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 2px solid var(--dlux-setup-connector);
+  list-style: none;
+}
+
+.dlux-tree__item.is-folder > .dlux-tree__list {
+  border-inline-start-color: var(--dlux-setup-tree-accent);
+}
+
+.dlux-tree__list:empty {
+  display: none;
+}
+
+@container (max-width: 24rem) {
+  .dlux-tree__list {
+    margin-inline-start: 0.2rem;
+    padding-inline-start: 0.4rem;
+  }
+}
+
+/* An empty folder keeps a place of its own; a page shows one only while something is dragged. */
+.dlux-tree__item.is-folder > .dlux-tree__list:empty {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0.3rem 0.6rem;
+  border: 1px dashed var(--dlux-setup-pane-border);
+  border-radius: 0.7rem;
+  background: var(--dlux-setup-tree-bg);
+  color: var(--dlux-setup-muted);
+  font-size: 0.8rem;
+}
+
+.dlux-tree__item.is-folder > .dlux-tree__list:empty::before {
+  content: attr(data-empty);
+}
+
+.dlux-tree-builder:has(.dlux-sortable-active) .dlux-tree__item:not(.is-folder) > .dlux-tree__list:empty {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset-block: 4px;
+  inset-inline-end: 4px;
+  width: 38%;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed var(--dlux-setup-muted);
+  border-radius: 0.6rem;
+  color: var(--dlux-setup-text);
+  background: var(--bs-body-bg);
+  font-size: 0.78rem;
+}
+
+.dlux-tree-builder:has(.dlux-sortable-active) .dlux-tree__item:not(.is-folder) > .dlux-tree__list:empty::before {
+  content: attr(data-inside);
+}
+
+.dlux-tree-builder .dlux-tree__item .dlux-tree__list.is-full:empty,
+.dlux-tree-builder .dlux-sortable-dragging .dlux-tree__list:empty {
+  display: none !important;
+}
+
+/* The panel of an entry would lie over the places it can go to. */
+.dlux-tree-builder:has(.dlux-sortable-active) .dlux-inspector-shell__panel {
+  visibility: hidden;
+}
+
+/* What can be added */
+
+.dlux-tree-catalog__heading {
+  margin-block: 0.9rem 0.45rem;
+  color: var(--dlux-setup-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.dlux-tree-catalog__heading:first-child {
+  margin-block-start: 0;
+}
+
+.dlux-tree-catalog__item.is-folder ~ .dlux-tree-catalog__item:not(.is-folder) {
+  margin-inline-start: 1rem;
+}
+
+.dlux-tree-catalog__used {
+  color: var(--dlux-setup-muted);
+}
+
+.dlux-tree-catalog__plus {
+  color: var(--dlux-accent-text, var(--primal));
+}

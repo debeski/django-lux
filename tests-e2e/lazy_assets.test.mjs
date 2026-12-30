@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
 
 const ON_DEMAND = /\/static\/dlux\/(setup\/js\/|ribbon\/js\/ribbon_(builder|settings)|helpers\/(inspector|icon_picker)\/js\/|table_columns\/js\/|weather\/js\/settings|ocr\/js\/settings|tutorial\/js\/|pdf\/vendor\/)/;
-const RIBBON_STEP = 8;
+const RIBBON_STEP = 9;
 
 let server;
 let browser;
@@ -69,7 +69,7 @@ async function openRibbonStep(page) {
   await page.waitForSelector('#universalDynamicModal.show .dlux-system-setup-form', { timeout: 10000 });
   await page.waitForFunction(() => {
     const builder = document.querySelector('#universalDynamicModal [data-ribbon-builder]');
-    return builder && builder.dataset.ribbonBuilderReady === '1';
+    return builder && builder.querySelector('[data-ribbon-models]').childElementCount > 0;
   }, null, { timeout: 10000 });
 }
 

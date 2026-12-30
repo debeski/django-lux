@@ -9,6 +9,8 @@ const clientPath = path.join(root, 'dlux/static/dlux/helpers/scanlink/js/main.js
 const buttonPath = path.join(root, 'dlux/static/dlux/helpers/scanlink/js/scan_button.js');
 const updatePath = path.join(root, 'dlux/static/dlux/system/js/scanlink_update.js');
 let passed = 0;
+// base/js/lazy.js as far as the card needs it: start at once, never end.
+const startOn = (card) => ({ component: (selector, start) => start(card, { signal: { aborted: false } }) });
 
 function runtime(file, fetch, secure = true, extra = {}) {
     const { window: windowExtra, ...globals } = extra;
@@ -425,18 +427,15 @@ async function updateScenario(secure, health, failed = false, latest = '0.7.5') 
     }
     const card = {
         dataset: { origins: JSON.stringify(['https://localhost:5443', 'http://localhost:5000']), manifestUrl: '/manifest' },
-        querySelector: (selector) => nodes.get(selector), isConnected: true,
+        querySelector: (selector) => nodes.get(selector),
     };
-    const document = {
-        readyState: 'complete', querySelectorAll: () => [card], addEventListener() {},
-        createElement: () => ({ setAttribute() {} }),
-    };
+    const document = { createElement: () => ({ setAttribute() {} }) };
     runtime(updatePath, async (url) => {
         calls.push(url);
         if (url === '/manifest') return response({ latest_version: latest, downloads: { x64: '/installer' } });
         if (failed || url.startsWith('https:')) throw new TypeError('not reachable');
         return response(health);
-    }, secure, { document });
+    }, secure, { document, window: { DluxDom: startOn(card) } });
     await new Promise((resolve) => setTimeout(resolve, 20));
     return { calls, nodes };
 }
@@ -470,12 +469,11 @@ for (const [installed, latest, expected] of [
     }
     const card = {
         dataset: { origins: JSON.stringify(['https://localhost:5443']), manifestUrl: '/manifest' },
-        querySelector: (selector) => nodes.get(selector), isConnected: true,
+        querySelector: (selector) => nodes.get(selector),
     };
     let linked = false;
     const clicks = [];
     const document = {
-        readyState: 'complete', querySelectorAll: () => [card], addEventListener() {},
         createElement: () => ({ setAttribute() {}, addEventListener(type, handler) { clicks.push(handler); } }),
     };
     const DluxScan = { messagesFor: () => ({ linking: 'Choose Allow' }), link: async () => { linked = true; } };
@@ -483,7 +481,7 @@ for (const [installed, latest, expected] of [
         if (url === '/manifest') return response({ latest_version: '0.8.0', downloads: { x64: '/installer' } });
         if (!linked) return { ok: false, status: 403, json: async () => ({ error: { code: 'origin_not_allowed' } }) };
         return response({ version: '0.8.0', https_setup: 'ready' });
-    }, true, { document, window: { DluxScan } });
+    }, true, { document, window: { DluxScan, DluxDom: startOn(card) } });
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(nodes.get('[data-scanlink-connection]').textContent, 'Not allowed here');
     assert.match(nodes.get('[data-scanlink-status]').textContent, /has not allowed this site/);

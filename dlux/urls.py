@@ -70,6 +70,7 @@ urlpatterns = [
     path('accounts/password-reset/sent/', views.DluxPasswordResetDoneView.as_view(), name='password_reset_done'),
     path('accounts/reset/<uidb64>/<token>/', views.DluxPasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('accounts/reset/done/', views.DluxPasswordResetCompleteView.as_view(), name='password_reset_complete'),
+    path('accounts/overview/', views.account_overview, name='account_overview'),
     path('accounts/profile/', views.user_profile, name='user_profile'),
     path('accounts/welcome/', views.initial_user_setup, name='initial_user_setup'),
     path('accounts/profile/sessions/<str:session_key>/revoke/', views.revoke_profile_session, name='revoke_profile_session'),
@@ -99,6 +100,7 @@ urlpatterns = [
     path('sys/settings/import/review/', views.settings_import_review_view, name='system_settings_import_review'),
     path('sys/settings/import/apply/', views.settings_import_apply_view, name='system_settings_import_apply'),
     path('sys/settings/import/revert/', views.settings_import_revert_view, name='system_settings_import_revert'),
+    path('sys/settings/step/<slug:step>/', views.settings_step_view, name='settings_step'),
     path('sys/settings/email/health/', views.email_health_check_view, name='email_health_check'),
     path('sys/settings/email/apply/', views.email_config_apply_view, name='email_config_apply'),
     path('sys/settings/signin/<str:provider>/remove-secret/', views.signin_secret_remove_view, name='signin_secret_remove'),
@@ -245,10 +247,17 @@ urlpatterns = [
     # model details API
     path('sys/api/details/<str:app_label>/<str:model_name>/empty_schema/', api.get_model_details, {'pk': 'empty_schema'}, name='api_get_empty_schema'),
     path('sys/api/details/<str:app_label>/<str:model_name>/<int:pk>/', api.get_model_details, name='api_get_model_details'),
+    # The order of a model's records, from a list that waits for "Save order"
+    path('sys/api/order/<str:app_label>/<str:model_name>/', api.save_order, name='dlux_save_order'),
     # preferences API
+    path('sys/api/second-label/', api.suggest_second_label, name='second_label_suggestion'),
+    path('sys/api/settings/tables/automatic-labels/', api.add_automatic_labels, name='automatic_labels'),
+    path('sys/api/settings/tables/label-records/', api.look_at_label_records, name='label_records'),
+    path('sys/api/settings/tables/file-name/', api.file_name_example, name='file_name_example'),
     path('sys/api/preferences/tables/columns/', api.user_table_columns, name='user_table_columns'),
     path('sys/api/preferences/update/', api.update_preferences, name='update_preferences'),
     path('sys/api/preferences/reset/', api.reset_preferences, name='reset_preferences'),
+    path('sys/api/preferences/pins/', api.update_pins, name='update_pins'),
     path('sys/api/preferences/dialogs/reset/', api.reset_dialog_prompts, name='reset_dialog_prompts'),
     path('sys/api/preferences/app/<str:namespace>/', api.update_app_preference, name='update_app_preference'),
     # System-level app-owned config (superuser only)

@@ -1,7 +1,6 @@
 """HTTP endpoints for document files: conversion, source/download, page editor and history."""
 
 import json
-import os
 
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
@@ -14,6 +13,7 @@ from django.utils.crypto import salted_hmac
 from django.views.decorators.http import require_POST
 
 from ..utils.authorization import hidden_fields
+from ..utils.file_names import earlier_name, name_beside_form
 from .registry import get_document_file
 
 VIEW_ACTIONS = ('view', 'download', 'history')
@@ -92,7 +92,7 @@ def document_file_context(request, document, field_name='pdf_file'):
         **urls,
         'source_url': urls['source_url'] if has_file else '',
         'download_url': urls['download_url'] if has_file else '',
-        'file_name': os.path.basename(file_field.name) if has_file else '',
+        'file_name': name_beside_form(file_field, request.user) if has_file else '',
         'can_edit': can_access(request, spec, document, 'edit'),
         'pdf_features': features,
         'document': document,
@@ -119,10 +119,10 @@ def resolve_document(request, app_label, model_name, pk, field_name, action, loc
     return spec, document
 
 
-def _file_response(request, file_field, *, as_attachment):
+def _file_response(request, file_field, *, as_attachment, filename=None):
     from .serving import serve_file
 
-    return serve_file(request, file_field, as_attachment=as_attachment)
+    return serve_file(request, file_field, as_attachment=as_attachment, filename=filename)
 
 
 @login_required
@@ -197,7 +197,7 @@ def document_file_history(request, app_label, model_name, pk, field_name):
     versions = list(versions_for(document, field_name).select_related('created_by'))
     kwargs = _route_kwargs(document, field_name)
     for version in versions:
-        version.file_name = os.path.basename(version.archived_file.name)
+        version.file_name = earlier_name(version, document, request.user)
         version.download_url = reverse('dlux_document_file_version', kwargs={**kwargs, 'version': version.version_number})
     edit_url = reverse('dlux_document_file_edit', kwargs=kwargs)
     spec = get_document_file(document, field_name)
@@ -221,7 +221,7 @@ def document_file_version(request, app_label, model_name, pk, field_name, versio
         raise PermissionDenied
     _, document = resolve_document(request, app_label, model_name, pk, field_name, 'history')
     row = get_object_or_404(versions_for(document, field_name), version_number=version)
-    return _file_response(request, row.archived_file, as_attachment=True)
+    return _file_response(request, row.archived_file, as_attachment=True, filename=earlier_name(row, document, request.user))
 
 
 for _view in (convert_to_pdf, document_file_source, document_file_download, document_file_edit,

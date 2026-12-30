@@ -174,7 +174,8 @@ def get_system_backup_models(*, include_system_data=True):
     return _dependency_sorted(result)
 
 
-def _system_model_queryset(model):
+def _system_model_queryset(model, exported=None):
+    """The rows of ``model`` that a backup of the ``exported`` models holds."""
     manager = getattr(model, "all_objects", model._base_manager)
     queryset = manager.all()
     if model._meta.label_lower == "dlux.dluxnotification":
@@ -189,6 +190,10 @@ def _system_model_queryset(model):
             notification__source="backup",
             notification__metadata__backup_progress=True,
         )
+    elif model._meta.label_lower == "dlux.secondlabel" and exported is not None:
+        from ..second_labels import rows_about
+
+        queryset = rows_about(queryset, exported)
     return queryset
 
 

@@ -17,7 +17,6 @@ function element() {
         listeners: {}, dataset: {}, children: [], disabled: false,
         classList: { add() {}, remove() {}, toggle() {} }, style: {},
         setAttribute() {},
-        getBoundingClientRect() { return { left: 0, width: 100 }; },
         closest() { return null; },
         addEventListener(name, fn) { this.listeners[name] = fn; },
         removeEventListener(name) { delete this.listeners[name]; },
@@ -40,11 +39,13 @@ function harness(currentUrl = '') {
     const tasks = [];
     let reloads = 0;
     let requests = 0;
+    let sortable = null;
     const reply = deferred();
     const forms = [];
     const window = {
         location: { reload() { reloads += 1; } },
-        getComputedStyle: () => ({ direction: 'ltr' }),
+        DluxAssets: { load: async () => {} },
+        DluxSortable: { create(list, options) { sortable = { list, options, destroyed: false }; return { destroy() { sortable.destroyed = true; } }; } },
         pdfjsLib: {
             GlobalWorkerOptions: {},
             getDocument() {
@@ -80,7 +81,7 @@ function harness(currentUrl = '') {
         selectors['#dlux-pdf-file-input'].files = [{ name, async arrayBuffer() { return new ArrayBuffer(1); } }];
         await selectors['#dlux-pdf-file-input'].listeners.change();
     }
-    return { shell, selectors, tasks, pdf, upload, choose, reply, forms, window, modal, reloads: () => reloads, requests: () => requests };
+    return { shell, selectors, tasks, pdf, upload, choose, reply, forms, window, modal, reloads: () => reloads, requests: () => requests, sortable: () => sortable };
 }
 
 test('save waits for current PDF even after uploaded pages become ready', async () => {
@@ -118,7 +119,7 @@ test('page rotation and fit travel in the save manifest', async () => {
     const h = harness();
     await h.upload();
     const card = () => h.selectors['[data-page-grid]'].children.at(-1);
-    const footer = () => card().children[1];
+    const footer = () => card().children[2];
     footer().children[2].listeners.click();
     footer().children[2].listeners.click();
     h.selectors['[data-save-pdf]'].listeners.click();
@@ -135,27 +136,26 @@ test('files outside the accepted kinds are refused without a request', async () 
     assert.match(h.selectors['[data-editor-status]'].textContent, /cannot be added/);
 });
 
-test('a page can be dragged to the last position', async () => {
+test('the new order of the pages is drawn, saved and ends with the editor', async () => {
     const h = harness();
     h.pdf.numPages = 3;
     await h.upload();
     const grid = h.selectors['[data-page-grid]'];
     // The fake grid never empties on re-render; the current cards are the last three.
     const cards = () => grid.children.slice(-3);
-    const order = () => cards().map(card => card.children[1].children[1].textContent.slice(-1));
-    const drop = (card, clientX) => card.listeners.drop({ preventDefault() {}, stopPropagation() {}, clientX });
-
-    cards()[0].listeners.dragstart();
-    drop(cards()[2], 80);
-    assert.deepEqual(order(), ['2', '3', '1']);
-
-    cards()[0].listeners.dragstart();
-    grid.listeners.drop({ preventDefault() {}, target: grid });
-    assert.deepEqual(order(), ['3', '1', '2']);
-
-    cards()[2].listeners.dragstart();
-    drop(cards()[0], 20);
-    assert.deepEqual(order(), ['2', '3', '1']);
+    const order = () => cards().map(card => card.children[2].children[1].textContent);
+    assert.equal(h.sortable().list, grid);
+    const [first, second, third] = cards().map(card => card.dataset.pageId);
+    assert.equal(h.sortable().options.labels.item(cards()[1]), 'new.pdf p.2');
+    h.sortable().options.onChange({ order: [second, third, first] });
+    assert.deepEqual(order(), ['1. new.pdf p.2', '2. new.pdf p.3', '3. new.pdf p.1']);
+    assert.equal(h.shell.dataset.dirty, '1');
+    h.selectors['[data-save-pdf]'].listeners.click();
+    await tick();
+    const manifest = JSON.parse(h.forms.find(([name]) => name === 'manifest')[1]);
+    assert.deepEqual(manifest.map(({ page }) => page), [2, 3, 1]);
+    h.shell.disposePdfEditor();
+    assert.equal(h.sortable().destroyed, true);
 });
 
 test('closing with unsaved edits asks through the DjangoLux unsaved prompt', async () => {

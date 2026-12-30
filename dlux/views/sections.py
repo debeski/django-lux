@@ -17,10 +17,12 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import conditional_escape
+from django.utils.module_loading import import_string
 from django.views import View
 from crispy_forms.helper import FormHelper
 from django_tables2 import RequestConfig
 
+from .. import second_labels
 from ..utils.authorization import hidden_fields as fields_hidden_from
 from ..forms.builders import build_settings_toggle_field
 from ..notifications import crud_message, notify
@@ -1039,6 +1041,8 @@ def get_section_details(request):
                     val = getattr(instance, field.name)
                     if hasattr(instance, f"get_{field.name}_display"):
                          val = getattr(instance, f"get_{field.name}_display")()
+                    else:
+                        val = second_labels.shown(request.user, instance, field.name, val)
                     label = resolve_detail_field_label(instance, field, request=request)
                     fields_data[str(label)] = str(val) if val is not None else ""
                 except:
@@ -1048,7 +1052,7 @@ def get_section_details(request):
         
         return JsonResponse({
             'success': True,
-            'title': str(instance),
+            'title': second_labels.text_of(request.user, instance),
             'fields': fields_data,
             'related': related_objects
         })
@@ -1297,7 +1301,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                     'attrs': {'data-dlux-modal-nav': '', 'data-url': f'{base_url}?action=add'},
                 })
         else:
-            title = str(instance) if instance else add_label
+            title = second_labels.text_of(request.user, instance) if instance else add_label
             subtitle = manager_title
             if surface == 'detail' and instance and self._has_model_action_permission(model, 'change'):
                 specs.append({
@@ -1321,6 +1325,15 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             title_icon=self.manager_icon,
             actions=actions,
         )
+
+    def _window_form(self, model, classes):
+        """The form class. A System Settings window holds only the step in its address."""
+        form_class = self.form_class or classes['form']
+        if self._is_system_settings_model(model):
+            # By name: a step lists pages and tables, and those come from the views.
+            window_form = import_string('dlux.forms.settings_steps.settings_window_form')
+            return window_form(self._get_wizard_initial_step(model), form_class)
+        return form_class
 
     def _build_form(self, form_class, *args, **kwargs):
         """
@@ -1433,8 +1446,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         form = None
         if show_form:
-            form_class = self.form_class or classes['form']
-            form = self._build_form(form_class, instance=instance)
+            form = self._build_form(self._window_form(model, classes), instance=instance)
         
         context = {
             'model': model,
@@ -1485,7 +1497,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             tpl = 'dlux/helpers/dynamic_modal_combined.html'
             
         html = render_to_string(tpl, context, request=request)
-        return JsonResponse({'html': html})
+        # As \uXXXX escapes, Arabic takes three times the bytes.
+        return JsonResponse({'html': html}, json_dumps_params={'ensure_ascii': False})
 
     def post(self, request, *args, **kwargs):
         model = self.get_model()
@@ -1498,7 +1511,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Permission denied'}, status=403)
 
         classes = get_model_classes(model._meta.model_name, app_label=model._meta.app_label)
-        form_class = self.form_class or classes['form']
+        form_class = self._window_form(model, classes)
         # Read before the form binds: validation already puts the new upload on the instance.
         from ..files.forms import document_file_names
         from ..files.registry import document_file_fields
@@ -1507,6 +1520,11 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             spec.field_name: '' for spec in document_file_fields(model)
         }
         form = self._build_form(form_class, request.POST, request.FILES, instance=instance)
+        if self._is_system_settings_model(model) and getattr(form, 'is_outdated', False):
+            return JsonResponse({'success': False, 'error': get_strings().get(
+                'error_sys_window_outdated',
+                'Nothing was saved: this window was opened before the system was updated. '
+                'Reload the page and make the change again.')}, status=409)
 
         if form.is_valid():
             from contextlib import nullcontext
@@ -1539,21 +1557,23 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                     if previous_files:
                         record_document_file_uploads(obj, previous_files, user=request.user)
             except ValidationError:
-                if not getattr(form, 'password_refusal', ''):
+                if getattr(form, 'password_refusal', ''):
+                    return self._ask_for_password(form)
+                if not form.errors:
                     raise
-                return self._ask_for_password(form)
+                # Refused on the row as it is by now: the form names the reason below.
             except ValueError as exc:
                 if not previous_files:
                     raise
                 logger.warning('Document file save failed; database changes rolled back.', exc_info=True)
                 return JsonResponse({'success': False, 'error': str(exc)}, status=400)
-
-            return JsonResponse({
-                'success': True,
-                'refresh_parent': self._should_refresh_parent_after_save(model, form),
-                'add_more': self._should_add_more_after_save(form),
-                'saved_model': self._saved_model_key(model, obj, form),
-            })
+            else:
+                return JsonResponse({
+                    'success': True,
+                    'refresh_parent': self._should_refresh_parent_after_save(model, form),
+                    'add_more': self._should_add_more_after_save(form),
+                    'saved_model': self._saved_model_key(model, obj, form),
+                })
         
         if getattr(form, 'password_refusal', ''):
             return self._ask_for_password(form)
@@ -1582,7 +1602,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             context['ribbon'] = self._build_manager_ribbon(model, 'form', instance=instance)
             tpl = 'dlux/helpers/modal_manager.html'
         html = render_to_string(tpl, context, request=request)
-        return JsonResponse({'success': False, 'html': html})
+        return JsonResponse({'success': False, 'html': html}, json_dumps_params={'ensure_ascii': False})
 
 
 # Dynamic Modal CRUD — Generic AJAX delete with related-object protection

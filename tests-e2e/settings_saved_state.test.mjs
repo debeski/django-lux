@@ -44,7 +44,7 @@ const copies = (page) => page.evaluate(() => Object.keys(sessionStorage)
   .map((key) => sessionStorage.getItem(key)));
 
 async function submit(page) {
-  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/sys/modals/manager/'));
+  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/sys/settings/step/'));
   await page.locator(`${MODAL} .dlux-btn-submit`).click();
   return answer;
 }

@@ -71,7 +71,7 @@ a secret. Link an app only when you have just opened it yourself.
 
 ## Linked Devices
 
-A person's profile lists them under **Signed-in devices → Linked devices**, with the
+A person's [Account page](account-page.md) lists them under **Devices → Linked devices**, with the
 app, its version, the device, since when it is linked and when it was last used. The
 person can give a device another name and sign it out.
 
@@ -90,7 +90,7 @@ One person can have 20 devices in one app; after that the one used longest ago g
 
 ### Linking A Device By QR Code
 
-**Link a device** on the profile shows a QR code. The person scans it with the app,
+**Link a device** under Devices on the profile shows a QR code. The person scans it with the app,
 reads a number in the app and types it on the page where the code is. No address and no
 password are typed on the phone.
 

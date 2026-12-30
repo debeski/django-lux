@@ -35,31 +35,11 @@
         'users',
         'activity',
         'reports',
+        'sections',
         'settings',
         'auth',
     ];
     const TITLEBAR_ACTIONS_KNOWN = new Set(TITLEBAR_ACTIONS_DEFAULT_ORDER);
-    const SYSTEM_SETTINGS_STEPS = [
-        'branding',
-        'languages',
-        'email',
-        'security',
-        'appearance',
-        'titlebar',
-        'sidebar',
-        'navbar',
-        'ribbon',
-        'tables',
-        'layout',
-        'homepage',
-        'login_page',
-        'profile',
-        'search',
-        'notifications',
-        'logging',
-        'backups',
-        'extras',
-    ];
     // Steps whose subject is the chrome of the page behind the Options modal.
     // Extras: weather places widgets on every page (titlebar, user hub, floating).
     const GLASS_STEPS = new Set(['branding', 'languages', 'appearance', 'titlebar', 'sidebar', 'navbar', 'layout', 'extras']);
@@ -112,7 +92,9 @@
             }
         });
         TITLEBAR_ACTIONS_DEFAULT_ORDER.forEach((key) => {
-            if (!seen.has(key)) normalized.push(key);
+            if (seen.has(key)) return;
+            const neighbour = key === 'sections' ? normalized.indexOf('settings') : -1;
+            normalized.splice(neighbour < 0 ? normalized.length : neighbour, 0, key);
         });
         return normalized;
     }
@@ -131,8 +113,13 @@
         return form ? form.closest('#universalDynamicModal') : null;
     }
 
+    // The form of one step, in the dialog or on a page; the first setup holds them all.
+    function holdsOneStep(form) {
+        return form.dataset.dluxSingleStepIndex !== undefined;
+    }
+
     function formMode(form) {
-        return modalOf(form) ? 'options' : 'setup';
+        return modalOf(form) || holdsOneStep(form) ? 'options' : 'setup';
     }
 
     function csrfToken(form) {
@@ -143,12 +130,11 @@
 
     const pendingDrafts = new WeakMap();
 
-    // An Options step editor posts one step, and its save names it with ?step=N
-    // so the other steps keep their stored values; the draft is validated the same way.
+    // A form of one step posts only that; the draft is made from it the way the save is.
     function draftStepQuery(form) {
-        if (!modalOf(form) || !isSettingsForm(form)) return '';
-        const index = SYSTEM_SETTINGS_STEPS.indexOf(currentPreviewStep(form));
-        return index >= 0 ? `?step=${index}` : '';
+        if (!isSettingsForm(form) || formMode(form) !== 'options') return '';
+        const number = shownStep(form)?.dataset.dluxSetupStepIndex;
+        return number === undefined ? '' : `?step=${number}`;
     }
 
     // POST the unsaved form; resolves to the endpoint's JSON (ok + token, or errors).
@@ -194,12 +180,15 @@
 
     // ── Step awareness ───────────────────────────────────────────────────
 
-    function currentPreviewStep(form) {
+    // The page says which steps a form holds and in which order (`data-dlux-setup-step`).
+    function shownStep(form) {
         const steps = Array.from(form.querySelectorAll('.wizard-step'));
-        const activeIndex = steps.findIndex((step) => !step.classList.contains('d-none') && step.style.display !== 'none');
-        if (activeIndex >= 0) return SYSTEM_SETTINGS_STEPS[activeIndex] || '';
-        const initialIndex = Number(form.dataset.dluxWizardInitialStep);
-        return Number.isInteger(initialIndex) ? SYSTEM_SETTINGS_STEPS[initialIndex] || '' : '';
+        return steps.find((step) => !step.classList.contains('d-none') && step.style.display !== 'none')
+            || steps[Number(form.dataset.dluxWizardInitialStep)];
+    }
+
+    function currentPreviewStep(form) {
+        return shownStep(form)?.dataset.dluxSetupStep || '';
     }
 
     function isSettingsForm(form) {
@@ -339,8 +328,9 @@
         baselines.set(form, serializeForm(form));
     }
 
+    // Without a baseline the form is still starting, so nothing was changed yet.
     function isPristine(form) {
-        return baselines.has(form) && baselines.get(form) === serializeForm(form);
+        return !baselines.has(form) || baselines.get(form) === serializeForm(form);
     }
 
     // Open the copy where the reader is: the same scroll offset as the real page.
@@ -442,7 +432,7 @@
             exitGlassPreview();
         };
         const hideHandler = () => exitGlassPreview();
-        glassPreviewState = { modal, button, shield, clickHandler, keyHandler, hideHandler };
+        glassPreviewState = { form, modal, button, shield, clickHandler, keyHandler, hideHandler };
         shield.addEventListener('click', clickHandler, true);
         // Keys and hiding count at once; only the modal's click waits a tick, so
         // the click that opened glass mode is not also the one that closes it.
@@ -669,31 +659,24 @@
         });
     }
 
-    function initPreviewControls(form) {
+    function startPreviewControls(form, signal) {
         previewButtonsFor(form).forEach((button) => {
-            if (button.dataset.dluxSystemPreviewBound === 'true') return;
-            button.dataset.dluxSystemPreviewBound = 'true';
             button.addEventListener('click', () => {
                 const { mode, target } = resolvePreviewMode(form);
                 if (mode === 'glass') enterGlassPreview(form, button);
                 else if (mode === 'popup') openPopup(target, () => systemDraft(form), button);
-            });
+            }, { signal });
         });
         form.querySelectorAll('[data-dlux-preview-target]').forEach((eye) => {
-            if (eye.dataset.dluxSystemPreviewBound === 'true') return;
-            eye.dataset.dluxSystemPreviewBound = 'true';
             eye.addEventListener('click', (event) => {
                 event.preventDefault();
                 openPopup(eye.dataset.dluxPreviewTarget, () => systemDraft(form), eye);
-            });
+            }, { signal });
         });
-        if (form.dataset.dluxPreviewStepBound !== 'true') {
-            form.dataset.dluxPreviewStepBound = 'true';
-            form.addEventListener('dlux:wizard-step-change', () => {
-                syncPreviewButtons(form);
-                scheduleRefresh(form);
-            });
-        }
+        form.addEventListener('dlux:wizard-step-change', () => {
+            syncPreviewButtons(form);
+            scheduleRefresh(form);
+        }, { signal });
         syncPreviewButtons(form);
     }
 
@@ -703,35 +686,33 @@
         if (isSettingsForm(form)) scheduleRefresh(form);
     }
 
-    function applyThemePreview() {
-        const form = backdrop.form || document.querySelector('#universalDynamicModal form.dlux-system-setup-form');
-        if (form) scheduleRefresh(form);
-    }
-
-    function initSystemSettingsPreview(scope) {
-        initAppPreviewControls(scope);
-        scope.querySelectorAll('form.dlux-system-setup-form').forEach((form) => {
-            if (form.dataset.systemSettingsPreviewBound !== 'true') {
-                form.dataset.systemSettingsPreviewBound = 'true';
-                const refreshVisualChange = event => {
-                    if (!isNonvisual(event.target)) scheduleRefresh(form);
-                };
-                form.addEventListener('input', refreshVisualChange);
-                form.addEventListener('change', refreshVisualChange);
-                const modal = modalOf(form);
-                if (modal && modal.dataset.dluxPreviewBackdropBound !== 'true') {
-                    modal.dataset.dluxPreviewBackdropBound = 'true';
-                    modal.addEventListener('hidden.bs.modal', () => {
-                        hideBackdrop();
-                        clearModalFont();
-                    });
-                }
+    function startSettingsPreview(form, { signal }) {
+        const refreshVisualChange = (event) => {
+            if (!isNonvisual(event.target)) scheduleRefresh(form);
+        };
+        form.addEventListener('input', refreshVisualChange, { signal });
+        form.addEventListener('change', refreshVisualChange, { signal });
+        const modal = modalOf(form);
+        if (modal) {
+            modal.addEventListener('hidden.bs.modal', () => {
+                hideBackdrop();
+                clearModalFont();
+            }, { signal });
+        }
+        startPreviewControls(form, signal);
+        // The settings scripts still write hidden fields while they start; the baseline
+        // is the form as the reader first sees it.
+        root.DluxAssets.load('settings').catch(() => {}).then(() => root.setTimeout(() => {
+            if (!signal.aborted && !baselines.has(form)) rememberBaseline(form);
+        }, 0));
+        return () => {
+            pendingDrafts.get(form)?.abort();
+            if (glassPreviewState?.form === form) exitGlassPreview();
+            if (backdrop.form === form) {
+                hideBackdrop();
+                clearModalFont();
             }
-            initPreviewControls(form);
-            // Initialisers may still write hidden fields this tick; the baseline
-            // is the form as the reader first sees it.
-            root.setTimeout(() => { if (!baselines.has(form)) rememberBaseline(form); }, 0);
-        });
+        };
     }
 
     // ── App-owned settings ───────────────────────────────────────────────
@@ -817,10 +798,8 @@
     const previewApi = {
         TITLEBAR_ACTIONS_DEFAULT_ORDER,
         applySystemSettingsPreview,
-        applyThemePreview,
         closePreview: closePopup,
         initAppPreviewControls,
-        initSystemSettingsPreview,
         normalizeTitlebarActionsOrder,
         openPreview: (form, target) => openPopup(target, () => systemDraft(form)),
         readBooleanField,
@@ -831,8 +810,7 @@
         unregisterAppPreview,
     };
     root.DluxSetupPreview = Object.assign(root.DluxSetupPreview || {}, previewApi);
-    root.DluxSetup = Object.assign(root.DluxSetup || {}, previewApi, {
-        applyImmediateSystemSettingsPreview: applySystemSettingsPreview,
-        initImmediateSystemSettingsPreview: initSystemSettingsPreview,
-    });
+
+    root.DluxDom.component('form.dlux-system-setup-form', startSettingsPreview);
+    root.DluxDom.component('form[data-dlux-app-settings-namespace]', initAppPreviewControls);
 })(typeof window !== 'undefined' ? window : globalThis);

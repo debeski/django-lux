@@ -66,9 +66,8 @@ class RowActionsSettingTests(TestCase):
         req = RequestFactory().post('/?step=3', {'x': '1'})
         req.user = admin
         form = SystemSettingsForm(data={'x': '1'}, instance=SystemSettings.load(), request=req, mode='modal')
-        form.cleaned_data = {}
-        # A single-step save of another step must preserve the stored choice.
-        self.assertEqual(form._clean_preserved_choice('row_actions_style', 9, {'context', 'column', 'both'}, 'context'), 'both')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().row_actions_style, 'both')
 
 
 class RowActionsColumnTests(TestCase):

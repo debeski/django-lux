@@ -183,4 +183,13 @@ describe('the launcher of the organizer', () => {
     await add(shell('users'));
     assert.deepEqual(await places(), ['dlux-ribbon-actions'], 'the table drawn again replaces its own');
   });
+
+  test('a ribbon in a closed window above the table is not its ribbon, and a window has no Download', async () => {
+    await page.goto(`${BASE}/ltr.html`);
+    await add('<div class="dlux-ribbon-header" id="own"></div><div class="modal"><div class="dlux-ribbon-header" id="hidden"></div></div>');
+    await add(shell('users'));
+    assert.equal(await page.locator('#own [data-personal-columns-launch]').count(), 1);
+    await add('<div class="modal"><div class="dlux-ribbon-header"><div class="dlux-ribbon-actions"><div data-dlux-downloads="x"></div></div></div></div>');
+    assert.equal(await page.locator('[data-dlux-downloads]').count(), 0);
+  });
 });

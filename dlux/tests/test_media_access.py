@@ -7,6 +7,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.db import models
@@ -14,12 +15,14 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.test.utils import isolate_apps
 from django.urls import reverse
 
-from dlux.files.media import APP_ONLY_MEDIA, PUBLIC_MEDIA, backup_folder_is_public, media_decision, media_name
+from dlux.files.media import (
+    APP_ONLY_MEDIA, PUBLIC_MEDIA, backup_folder_is_public, media_decision, media_name, refused_media,
+)
 from dlux.files.serving import PROXY_PREFIX, PROXY_SENDS_FROM
 from dlux.files.registry import register_document_file, unregister_document_file
-from dlux.models import ReportBackup, Scope, ScopeSettings, SystemBackup, SystemSettings
+from dlux.models import FileVersion, ReportBackup, Scope, ScopeSettings, SystemBackup, SystemSettings
 from dlux.system.normalizers import normalize_backup_config
-from dlux.tests.document_files_app.models import Paper
+from dlux.tests.document_files_app.models import Paper, Portrait, Ware
 
 PROXY_TEMPLATES = Path(__file__).resolve().parents[1] / 'scaffold' / 'templates' / 'project' / '.proxy'
 
@@ -427,6 +430,41 @@ class MediaAccessTests(TestCase):
         papers = [q['sql'] for q in queries.captured_queries if Paper._meta.db_table in q['sql']]
         # The registered pdf_file and the attachment field.
         self.assertEqual(len(papers), 2, papers)
+
+    def test_a_page_of_files_is_answered_as_each_file_is(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        other = Paper.objects.create(title='Other', attachment='letters/one.pdf', pdf_file='letters/kept/scan.pdf')
+        version = FileVersion.objects.create(
+            content_type=ContentType.objects.get_for_model(Paper), object_id=other.pk, field_name='pdf_file', version_number=1,
+            active_name_before='before/old.pdf', archived_file='before/copy.pdf')
+        backup = SystemBackup.objects.create(file_path='somewhere/full.zip')
+        SystemBackup.objects.create(file_path='somewhere/part.dlb')
+        Ware.objects.create(name='Lamp', contract='deals/lamp.pdf')
+        names = [
+            self.name, self.name.upper(), 'papers/beside.pdf', 'PAPERS/Beside.pdf', 'papers/sub/free.pdf', 'letters/one.pdf', 'Letters/One.pdf',
+            'letters/free.pdf', 'letters/kept/x.pdf', 'free/a.pdf', 'free/ملف.pdf', 'root.pdf', 'public/a.pdf', 'dlux_backups/a.pdf', 'free/a.dlb',
+            version.active_name_before, version.archived_file.name, backup.file_path, 'somewhere/part.idx', 'somewhere/free.idx',
+            'deals/lamp.pdf', 'Deals/lamp.pdf', 'deals/free.pdf',
+        ]
+        for name in names:
+            Portrait.objects.create(name='x', paper=name)
+        for hook in (None, lambda request, paper, action: False, lambda request, paper, action: paper.title == 'Other'):
+            unregister_document_file(Paper, 'pdf_file')
+            register_document_file(Paper, 'pdf_file', can_access=hook)
+            for user in (self.admin, self.reader, self.stranger):
+                request = RequestFactory().get('/')
+                request.user = user
+                with self.subTest(user=user.username):
+                    single = {name for name in names if not media_decision(request, name)}
+                    self.assertEqual(refused_media(request, Portrait, names), single)
+                    self.assertTrue(single)
+        with CaptureQueriesContext(connection) as few:
+            refused_media(request, Portrait, ['free/0.pdf'])
+        with CaptureQueriesContext(connection) as many:
+            refused_media(request, Portrait, [f'free/{number}.pdf' for number in range(150)])
+        self.assertEqual(len(many), len(few))
 
     def test_the_file_the_editor_replaced_stays_on_disk_but_no_one_fetches_it(self):
         from dlux.files.history import save_new_version

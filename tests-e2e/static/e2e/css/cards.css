@@ -1,0 +1,4 @@
+.e2e-cut { overflow: hidden; }
+.e2e-cards { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.e2e-card { display: flex; gap: 8px; align-items: center; height: 120px; padding: 8px; border: 1px solid var(--dlux-line); border-radius: 12px; }
+@media (max-width: 600px) { .e2e-cards { grid-template-columns: minmax(0, 1fr); } }

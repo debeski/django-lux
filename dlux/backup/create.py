@@ -134,7 +134,7 @@ def write_system_backup(
     # Progress is weighted by rows, not by model count, so the bar (and the ETA
     # derived from it) moves at the rate work is actually done: a 20k-row
     # activity log is most of a backup, an empty settings table is nothing.
-    querysets = [(model, _system_model_queryset(model)) for model in models_to_export]
+    querysets = [(model, _system_model_queryset(model, models_to_export)) for model in models_to_export]
     weights = []
     for model, qs in querysets:
         has_files = include_media and any(

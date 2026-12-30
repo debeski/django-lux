@@ -33,7 +33,7 @@ optional/marketing/analytics processing on top — which DjangoLux does not do.
 
 | Area | Model / store | Data |
 | --- | --- | --- |
-| **Profile** | `Profile` | Phone number, profile picture (redrawn on upload: no location, camera or other hidden data), per-user preferences, 2FA flags, encrypted TOTP secret, hashed backup codes, email-verification timestamp |
+| **Profile** | `Profile` | Phone number, profile picture (redrawn on upload: no location, camera or other hidden data), per-user preferences and [pins](pins.md), 2FA flags, encrypted TOTP secret, hashed backup codes, email-verification timestamp |
 | **Managed images** | `ManagedAsset` | Logos, backgrounds and the pictures of project records; name, checksum and the user who uploaded it. An upload loses its location, camera and other hidden data before it is stored; a file adopted from a project's field keeps what it holds. A project's own file fields store what they are given unless the form [asks for clean pictures](ui-integration.md#picture-fields), and one that keeps the original beside it holds that data on purpose |
 | **Activity / audit log** | `ActivityLog` | Actor (user), action, category (user/system/audit), model + object identity, document number, **IP address**, timestamps. Sensitive field values are masked; audit rows are append-only |
 | **Known devices** | `UserKnownDevice` | Per-user device history keyed by a **signed, hashed** first-party device cookie — device label, **IP address list**, **user-agent list**, first/last seen |
@@ -70,7 +70,7 @@ itself configurable in step 4, **Access & Security**, of
   changed field names and the record's number
   ([Developer Guide](developer-guide.md#rows-that-belong-to-one-user)).
 - **Trusted devices** expire after 30 days; users can revoke device trust and
-  individual sessions from their Profile → Signed-in devices card.
+  individual sessions from Devices on their [Account page](account-page.md).
 - **Linked devices** stay until they are signed out. A device that was not used for the
   app's number of days must sign in again and keeps its row, so that it can still be
   signed out.

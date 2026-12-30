@@ -53,10 +53,8 @@ class ContentDependentInitialisersListenTests(TestCase):
     def test_ribbon_builder_reinitialises_on_new_content(self):
         js = _read(STATIC, 'ribbon', 'js', 'ribbon_builder.js')
 
-        self.assertIn(f"document.addEventListener('{EVENT}'", js)
-        self.assertIn('boot(event.target)', js)
-        # Both events can fire for one injection, so init has to be idempotent.
-        self.assertIn("if (root.dataset.ribbonBuilderReady === '1') return;", js)
+        # DluxDom.component() starts it for content that arrives later, once, and ends it with the content.
+        self.assertIn("window.DluxDom.component('[data-ribbon-builder]', init);", js)
 
     def test_ribbon_settings_reinitialises_on_new_content(self):
         js = _read(STATIC, 'ribbon', 'js', 'ribbon_settings.js')

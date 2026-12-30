@@ -6,7 +6,7 @@ save / discard / go back, plus a reversible "don't ask again" opt-out.
 import json
 from pathlib import Path
 
-from dlux.tests.harness import setup_test_environment
+from dlux.tests.harness import options_page_source, setup_test_environment
 
 setup_test_environment()
 
@@ -208,7 +208,7 @@ class UnsavedGuardPreferenceTests(TestCase):
 
 class UnsavedGuardOptionsSurfaceTests(SimpleTestCase):
     def test_options_page_has_no_redundant_warning_toggle(self):
-        options = (_TEMPLATES / 'system' / 'options.html').read_text(encoding='utf-8')
+        options = options_page_source()
         js = (_STATIC.parent / 'system' / 'js' / 'options.js').read_text(encoding='utf-8')
 
         self.assertNotIn('data-unsaved-warning-toggle', options)

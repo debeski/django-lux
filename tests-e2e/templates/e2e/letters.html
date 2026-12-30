@@ -1,0 +1,26 @@
+{% extends 'dlux/base.html' %}
+{% load django_tables2 dlux_tags static %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'e2e/css/letters.css' %}">{% endblock %}
+{% block content %}
+{% if shape == 'framed' %}<div class="e2e-framed">{% endif %}
+{% if shape == 'own' %}
+<div class="dlux-ribbon-header dlux-ribbon-skin-accent">
+    <div class="dlux-ribbon-header-row">
+        <div class="dlux-ribbon-heading"><h1>{{ title }}</h1></div>
+        <div class="dlux-ribbon-actions"><a class="btn btn-primary" href="#add">Add letter</a></div>
+    </div>
+</div>
+{% elif shape == 'boxed' %}
+<div class="row"><div class="col-12">{% dlux_ribbon %}</div></div>
+{% elif ribbon %}{% dlux_ribbon %}{% endif %}
+{% if shape == 'framed' %}
+<form id="e2e-other" method="get" action="/e2e-letters/"><input type="hidden" name="other" value="yes"></form>
+<div class="e2e-bar">Bar</div>
+{% endif %}
+{% if box %}<div class="{{ box }}">{% render_table table %}</div>{% else %}{% render_table table %}{% endif %}
+{% if shape == 'beside' %}{% dlux_ribbon second %}{% render_table other %}
+{% elif second %}<div class="mt-4">{% dlux_ribbon second %}{% render_table other %}</div>
+{% elif other %}<div class="mt-4">{% render_table other %}</div>{% endif %}
+{% if shape == 'framed' %}</div>{% endif %}
+{% endblock %}

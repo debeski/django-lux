@@ -6,10 +6,13 @@
  * not a new tab. Written on submit and when the titlebar buttons are reordered —
  * a step change merely records the index in a dataset attribute.
  *
- * The first-run wizard restores it on any load. A settings step in the dialog
+ * The first-run wizard restores it on any load. A settings step, in the dialog or on a page,
  * restores it only onto the form the server refused (`data-dlux-refused`): any
  * other opening must show what is stored, so there the copy is dropped. It can hold
  * typed passwords, so base_head.js also drops it on the next page after a save.
+ *
+ * This module comes before every step in the `settings` bundle, so they start on the
+ * values it put back; setup/js/main.js finishes the restore once all of them run.
  *
  * Covered by tests-e2e/wizard.test.mjs ("submitting caches the form",
  * "a cached state is restored") and tests-e2e/settings_saved_state.test.mjs.
@@ -18,6 +21,9 @@
  */
 (function (root) {
     'use strict';
+
+    const parseJson = root.dluxParseJson;
+    const { getNamedFieldValue, restoreImportedEmailPasswordNotice } = root.DluxSetupDom;
 
     const SETUP_STATE_KEY_PREFIX = 'dlux.systemSetupState:';
 
@@ -148,7 +154,8 @@
     }
 
     function mayRestoreSetupFormState(form) {
-        return !form.closest('.modal') || form.hasAttribute('data-dlux-refused');
+        const oneStep = form.dataset.dluxSingleStepIndex !== undefined || form.closest('.modal');
+        return !oneStep || form.hasAttribute('data-dlux-refused');
     }
 
     function readSetupWizardCurrentStep(form) {
@@ -191,14 +198,49 @@
         }
     }
 
+    function readSetupState(form) {
+        try {
+            return parseJson(sessionStorage.getItem(getSetupStateKey(form)), null);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function rememberStateStep(form, state) {
+        const step = Number(state.currentStep);
+        if (!Number.isInteger(step) || step < 0) return;
+        rememberSetupWizardStep(form, step);
+        form.dataset.dluxWizardInitialStep = String(step);
+    }
+
+    function restoreSetupFormState(form) {
+        if (!mayRestoreSetupFormState(form)) {
+            forgetSetupFormState(form);
+            return;
+        }
+        const state = readSetupState(form);
+        if (!state || state.surface !== resolveSetupStateSurface(form) || !state.values || typeof state.values !== 'object') {
+            return;
+        }
+        if ((state.values.settings_import_id || '') !== (getNamedFieldValue(form, 'settings_import_id') || '')) {
+            // Typed in the wizard of another settings file, or of none.
+            forgetSetupFormState(form);
+            return;
+        }
+
+        applySetupFormStateValues(form, state.values);
+        form.__dluxPendingSetupState = state;
+        rememberStateStep(form, state);
+        restoreImportedEmailPasswordNotice(form);
+    }
+
+    root.DluxDom.component('form.dlux-system-setup-form', restoreSetupFormState);
+
     root.DluxSetup = Object.assign(root.DluxSetup || {}, {
         applySetupFormStateValues,
         forgetSetupFormState,
-        getSetupStateKey,
-        mayRestoreSetupFormState,
         persistSetupFormState,
-        readSetupWizardCurrentStep,
         rememberSetupWizardStep,
-        resolveSetupStateSurface
+        rememberStateStep
     });
 })(typeof window !== 'undefined' ? window : globalThis);

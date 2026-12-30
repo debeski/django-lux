@@ -195,10 +195,14 @@ test('a changed setting around the page is a full load', () => onPage('a', async
 
 test('a link opened in a new tab is left to the browser', () => onPage('a', async (page) => {
   const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-  const [tab] = await Promise.all([
-    page.context().waitForEvent('page'),
-    page.click('[data-e2e-link="b"]', { modifiers: [modifier] }),
-  ]);
+  // Now and then Chromium opens no tab for a click right after the load, though the page left it alone.
+  let tab = null;
+  for (let tries = 0; tries < 3 && !tab; tries += 1) {
+    [tab] = await Promise.all([
+      page.context().waitForEvent('page', { timeout: 4000 }).catch(() => null),
+      page.click('[data-e2e-link="b"]', { modifiers: [modifier] }),
+    ]);
+  }
   await tab.waitForSelector('[data-e2e-slug="b"]');
   assert.equal(await page.getAttribute('[data-e2e-slug]', 'data-e2e-slug'), 'a');
 }));

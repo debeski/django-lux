@@ -30,7 +30,7 @@ const python = (code) => execFileSync(PY, ['-c', `import json, django; django.se
 });
 
 before(async () => {
-  execFileSync(PY, [path.join(HERE, 'seed.py'), '--every-option'], { cwd: HERE, stdio: 'pipe' });
+  execFileSync(PY, [path.join(HERE, 'seed.py'), '--every-option', '--options-style=tabs'], { cwd: HERE, stdio: 'pipe' });
   source = storedSettings();
   exported = python(`from dlux.models import SystemSettings
 from dlux.utils import export_system_settings_payload
@@ -52,7 +52,8 @@ async function wizardAgain(page) {
 
 async function chooseAndWait(page, body, name = 'office-settings.json') {
   await choose(page, body, name);
-  await page.locator(CARD, { hasText: name }).waitFor({ timeout: 15000 });
+  // Attached, not visible: a wizard that needs the mail password leaves the card's step at once.
+  await page.locator(CARD, { hasText: name }).waitFor({ state: 'attached', timeout: 15000 });
   await wizardAgain(page);
 }
 

@@ -106,16 +106,25 @@ window.DluxDom.component('[data-dlux-identity]', function (_page, scope) {
         });
     }
 
-    if (resetPasswordModal && resetPasswordModal.dataset.dluxOpenOnLoad === 'true' && window.bootstrap?.Modal) {
+    const asked = window.location.hash === '#change-password';
+    if (asked) {
+        // Loading the page again must not open it again.
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+    if (resetPasswordModal && (asked || resetPasswordModal.dataset.dluxOpenOnLoad === 'true') && window.bootstrap?.Modal) {
         resetPasswordModal.addEventListener('shown.bs.modal', function handlePasswordModalShown() {
             resetPasswordModal.removeEventListener('shown.bs.modal', handlePasswordModalShown);
             const invalidField = resetPasswordModal.querySelector('.is-invalid, [aria-invalid="true"]');
-            const fallbackField = resetPasswordModal.querySelector('input:not([type="hidden"]), select, textarea, button');
+            const fallbackField = resetPasswordModal.querySelector('input:not([type="hidden"], [tabindex="-1"])');
             const focusTarget = invalidField || fallbackField;
             if (focusTarget && typeof focusTarget.focus === 'function') {
                 focusTarget.focus();
             }
         });
+        // Nobody pressed the section's button, so Bootstrap has no place to give the focus back to.
+        resetPasswordModal.addEventListener('hidden.bs.modal', function () {
+            document.querySelector('[data-bs-target="#resetPasswordModal"]')?.focus();
+        }, { once: true, signal: scope.signal });
         window.bootstrap.Modal.getOrCreateInstance(resetPasswordModal).show();
     }
 });

@@ -43,7 +43,7 @@ def build_relation_schema(models_list):
     )
 
 from ._shared import logger
-from .config import _reports_config
+from .config import _reports_config, report_backups_run_in_background
 from .export import _entry_export_queryset, _models_for_report_criteria, build_model_entries_xlsx
 from .overview import build_reports_overview
 from .queries import _iter_queryset_by_pk
@@ -163,7 +163,7 @@ def write_backup_zip(actor, fileobj, *, window="all", criteria=None, progress_ca
                 )
         if progress_callback:
             progress_callback(92, strings.get("reports_backup_building_workbook", "Building report workbook..."))
-        zf.writestr(REPORT_ZIP_WORKBOOK_NAME, build_model_entries_xlsx(actor, overview))
+        zf.writestr(REPORT_ZIP_WORKBOOK_NAME, build_model_entries_xlsx(actor, overview, stored_files=True))
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
     return manifest
 
@@ -192,8 +192,8 @@ def _report_backup_model():
 
 def report_backup_worker_available():
     """True when the backup task can actually run in the background right now:
-    background builds on (stored as ``backup_use_celery``), and a live ``dlux_worker``."""
-    if not _reports_config().get("backup_use_celery", True):
+    background builds on (``backup_run_in_background``), and a live ``dlux_worker``."""
+    if not report_backups_run_in_background():
         return False
     from ..taskrunner import worker_alive
 

@@ -507,7 +507,7 @@
        fit, it wraps onto another line rather than scrolling: an action parked off
        the edge of a scroller is an action nobody finds. */
     width: max-content;
-    max-width: calc(100vw - (var(--dlux-titlebar-rail-gap) * 2) - var(--dlux-safe-left, 0px) - var(--dlux-safe-right, 0px));
+    max-width: calc(var(--dlux-screen-width, 100vw) - (var(--dlux-titlebar-rail-gap) * 2) - var(--dlux-safe-left, 0px) - var(--dlux-safe-right, 0px));
     z-index: 2000;
     display: none;
     align-items: center;
@@ -517,7 +517,7 @@
     padding: 0.65rem 0.75rem;
     /* A panel hung from the rail is as wide as the rail, but never too narrow to
        read: a rail of two buttons is about 100px wide. */
-    --dlux-titlebar-rail-panel: max(100%, min(360px, calc(100vw - (var(--dlux-titlebar-rail-gap) * 2) - var(--dlux-safe-left, 0px) - var(--dlux-safe-right, 0px))));
+    --dlux-titlebar-rail-panel: max(100%, min(360px, calc(var(--dlux-screen-width, 100vw) - (var(--dlux-titlebar-rail-gap) * 2) - var(--dlux-safe-left, 0px) - var(--dlux-safe-right, 0px))));
     border: 1px solid rgba(var(--primal-rgb), 0.12);
     border-radius: 18px;
     background: var(--table-row, #fff);
@@ -575,6 +575,19 @@
     max-width: none;
 }
 
+/* What is left of the screen under the rail, which may have two lines. */
+.dlux-titlebar-rail {
+    --dlux-titlebar-rail-room: calc(var(--dlux-screen-height, 100vh) - var(--header-height) - 10px - var(--dlux-titlebar-rail-height, 3.5rem) - var(--dlux-safe-bottom, 0px));
+}
+
+.dlux-titlebar-rail .dlux-global-search[data-global-search-mode] .dlux-global-search__results {
+    max-height: min(30rem, calc(var(--dlux-titlebar-rail-room) - 3.65rem));
+}
+
+.dlux-titlebar-rail .dlux-notifications__panel {
+    max-height: min(520px, calc(var(--dlux-titlebar-rail-room) - 1rem));
+}
+
 /* Opening search must not resize the titlebar. In flow, the field's own width
    pushed the brand aside as you typed; anchored to its toggle it overlays the row
    instead and the title never moves. The toggle stays put underneath — collapsing
@@ -624,6 +637,26 @@
         top: calc(var(--header-height) + 8px);
         border-radius: 14px;
     }
+
+    /* Large Text leaves about 210px of a small phone for the bar: everything stands closer. */
+    :root.accessibility-large-text .titlebar {
+        gap: 0.25rem;
+    }
+
+    :root.accessibility-large-text .titlebar__logo {
+        margin-inline-end: 0;
+    }
+
+    :root.accessibility-large-text .titlebar .dlux-user-trigger {
+        padding-inline-end: 2px;
+    }
+}
+
+/* Here the logo would lie under the buttons. */
+@media (max-width: 343.98px) {
+    :root.accessibility-large-text .titlebar__brand {
+        display: none;
+    }
 }
 
 /* The page's name, on phones only: in place of the site's, on two small lines when long. */
@@ -656,6 +689,15 @@
         font-size: 1.1rem;
         font-weight: 700;
         line-height: 1.2;
+    }
+
+    /* Large Text leaves the bar no room for it, so the page says its name itself. */
+    :root.accessibility-large-text .titlebar__brand--has-page .titlebar__page {
+        display: none;
+    }
+
+    :root.accessibility-large-text .titlebar__brand--has-page .titlebar__logo {
+        display: block;
     }
 
     .titlebar__page > span {

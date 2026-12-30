@@ -1,6 +1,7 @@
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {startServer, loggedInPage, chromium, BASE} from './server.mjs';
+import {drag} from './drag.mjs';
 
 let server;
 let browser;
@@ -90,7 +91,7 @@ async function resetTable(page, model) {
 
 async function save(page) {
   const [response] = await Promise.all([
-    page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/sys/modals/')),
+    page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/sys/settings/step/')),
     page.locator('#universalDynamicModalFooter button[type="submit"]').click(),
   ]);
   assert.equal(response.status(), 200);
@@ -110,7 +111,7 @@ test('inspector visibility, drag and reopening update the real users table', asy
     const baseline = await headers(model);
     await setShown(page, model, 'email', false);
     assert.equal((await headers(model)).includes('email'), false);
-    await model.locator('[data-column-header="full_name"]').dragTo(model.locator('[data-column-header]').first());
+    await model.locator('[data-column-header="full_name"]').dragTo(model.locator('[data-column-header]').first(), {targetPosition:{x:4,y:12}});
     assert.equal((await headers(model))[0], 'full_name');
     const expected = await headers(model);
     await save(page);
@@ -210,7 +211,7 @@ test('discarding inspector edits keeps the saved table unchanged', async () => {
   } finally { await ctx.close(); }
 });
 
-test('column inspector persists localized text, icons, two sorts and independent resets', async () => {
+test('column inspector persists localized text, icons and sorts, and Restore leaves the sorting', async () => {
   const {ctx, page, errors} = await loggedInPage(browser);
   try {
     let model = await openTables(page);
@@ -221,10 +222,10 @@ test('column inspector persists localized text, icons, two sorts and independent
     await inspector(page).locator('[data-icon-toggle]').click();
     await inspector(page).locator('[data-icon-search]').fill('bi-envelope');
     await inspector(page).locator('[data-icon-suggestions] button[title="bi-envelope"]').click();
-    await inspector(page).locator('[data-inspector-field="sort-priority"] select').selectOption('0');
-    await inspector(page).locator('[data-inspector-field="sort-direction"] select').selectOption('desc');
     await selectHeader(page, model, 'username');
-    await inspector(page).locator('[data-inspector-field="sort-priority"] select').selectOption('1');
+    await inspector(page).locator('[data-inspector-field="sorting"] select').selectOption('username');
+    await selectHeader(page, model, 'email');
+    await inspector(page).locator('[data-inspector-field="sorting"] select').selectOption('-email');
     const config = JSON.parse(await page.locator('#universalDynamicModal [name="tables_config"]').inputValue());
     assert.deepEqual(config.columns['auth.user'].sorting, ['-email','username']);
     assert.deepEqual(config.columns['auth.user'].headers.email.labels, {en:'Contact email',ar:'البريد المخصص'});
@@ -248,7 +249,7 @@ test('column inspector persists localized text, icons, two sorts and independent
     assert.equal(await model.locator('[data-column-header="email"]').getAttribute('data-column-enabled'),'true');
     const restored = JSON.parse(await page.locator('#universalDynamicModal [name="tables_config"]').inputValue());
     assert.equal(restored.columns['auth.user'].headers?.email,undefined);
-    assert.deepEqual(restored.columns['auth.user'].sorting,['username']);
+    assert.deepEqual(restored.columns['auth.user'].sorting,['-email','username']);
     await resetTable(page,model);
     await save(page);
     assert.deepEqual(errors,[]);
@@ -323,11 +324,12 @@ test('ribbon buttons drag, save and reopen in their configured order', async () 
     const host=catalog.find(entry=>entry.url && entry.actions.filter(action=>action.key).length>=2);
     assert.ok(host,'a real ribbon host supplies at least two destination buttons');
     const model=()=>page.locator('#universalDynamicModal [data-model]').filter({has:page.locator('[data-model-key]',{hasText:host.route_name})}).first();
-    const buttons=()=>model().locator('[data-action-key]');
-    const original=await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.actionKey));
-    await buttons().nth(1).dragTo(buttons().nth(0));
+    const buttons=()=>model().locator('.dlux-ribbon-builder__pills').first().locator('[data-pill-key]');
+    const original=await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.pillKey));
+    await buttons().nth(1).scrollIntoViewIfNeeded();
+    await drag(page,buttons().nth(1),buttons().nth(0),[0.1,0.5]);
     const ordered=[original[1],original[0],...original.slice(2)];
-    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.actionKey)),ordered);
+    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.pillKey)),ordered);
     await save(page);
     await page.goto(new URL(host.url,BASE).href,{waitUntil:'networkidle'});
     const actual=await page.locator('.dlux-ribbon-actions').first().evaluate(node=>[...node.querySelectorAll('a,button')].map(button=>{
@@ -336,9 +338,10 @@ test('ribbon buttons drag, save and reopen in their configured order', async () 
     }));
     assert.deepEqual(actual.filter(key=>ordered.includes(key)),ordered);
     await openRibbon();
-    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.actionKey)),ordered);
-    await buttons().nth(1).dragTo(buttons().nth(0));
-    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.actionKey)),original);
+    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.pillKey)),ordered);
+    await buttons().nth(1).scrollIntoViewIfNeeded();
+    await drag(page,buttons().nth(1),buttons().nth(0),[0.1,0.5]);
+    assert.deepEqual(await buttons().evaluateAll(nodes=>nodes.map(node=>node.dataset.pillKey)),original);
     await save(page);
     assert.deepEqual(errors,[]);
   } finally { await ctx.close(); }

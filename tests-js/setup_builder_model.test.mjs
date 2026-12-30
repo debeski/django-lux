@@ -24,6 +24,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // resolves to its hard-coded fallback, which is what the assertions expect.
 globalThis.window = globalThis;
 globalThis.DLUX_STRINGS = {};
+// dom.js also listens on the document while it loads; nothing here sends events.
+globalThis.document = { addEventListener() {} };
 
 // dom.js first: builder_model.js takes `t` from it, so requiring them the
 // other way round throws — which is exactly how a load-order mistake in
@@ -39,7 +41,7 @@ test('namespace exposes the whole model', () => {
     'normalizeLanguageCode', 'normalizeNavbarBuilderNode', 'readNavbarBuilderConfig',
     'navbarHierarchyHasNodes', 'sidebarNodeId', 'normalizeCatalog', 'buildCatalogLookup',
     'findCatalogEntry', 'cloneEntry', 'makeGroupId', 'collectSelectedItemIds',
-    'findEntryLocation', 'insertEntryIntoConfig', 'topLevelItems',
+    'topLevelItems',
   ]) {
     assert.equal(typeof M[fn], 'function', `${fn} missing`);
   }
@@ -114,72 +116,6 @@ test('collectSelectedItemIds descends into groups and ignores idless entries', (
 test('collectSelectedItemIds handles empty and missing input', () => {
   assert.equal(M.collectSelectedItemIds([]).size, 0);
   assert.equal(M.collectSelectedItemIds(null).size, 0);
-});
-
-test('findEntryLocation reports root vs group container', () => {
-  const entries = [
-    { kind: 'item', id: 'a' },
-    { kind: 'group', id: 'g1', items: [{ kind: 'item', id: 'b' }] },
-  ];
-  const root = M.findEntryLocation(entries, 'a', 'item');
-  assert.equal(root.container, 'root');
-  assert.equal(root.index, 0);
-
-  const nested = M.findEntryLocation(entries, 'b', 'item');
-  assert.equal(nested.container, 'group');
-  assert.equal(nested.group.id, 'g1');
-  assert.equal(nested.index, 0);
-});
-
-test('findEntryLocation matches on kind as well as id', () => {
-  const entries = [{ kind: 'group', id: 'dup', items: [] }, { kind: 'item', id: 'dup' }];
-  assert.equal(M.findEntryLocation(entries, 'dup', 'item').entry.kind, 'item');
-  assert.equal(M.findEntryLocation(entries, 'dup', 'group').entry.kind, 'group');
-  assert.equal(M.findEntryLocation(entries, 'missing', 'item'), null);
-});
-
-test('insertEntryIntoConfig appends for a root container', () => {
-  const cfg = [{ kind: 'item', id: 'a' }];
-  M.insertEntryIntoConfig(cfg, { kind: 'item', id: 'new' }, { type: 'root-container' });
-  assert.deepEqual(cfg.map((e) => e.id), ['a', 'new']);
-});
-
-test('insertEntryIntoConfig honours before/after around a root node', () => {
-  const mk = () => [{ kind: 'item', id: 'a' }, { kind: 'item', id: 'b' }];
-  const before = mk();
-  M.insertEntryIntoConfig(before, { kind: 'item', id: 'x' },
-    { type: 'root-node', targetId: 'b', targetKind: 'item', before: true });
-  assert.deepEqual(before.map((e) => e.id), ['a', 'x', 'b']);
-
-  const after = mk();
-  M.insertEntryIntoConfig(after, { kind: 'item', id: 'x' },
-    { type: 'root-node', targetId: 'b', targetKind: 'item', before: false });
-  assert.deepEqual(after.map((e) => e.id), ['a', 'b', 'x']);
-});
-
-test('insertEntryIntoConfig falls back to the root when the target is missing', () => {
-  // The drop target can disappear between drag start and drop; losing the entry
-  // entirely would be data loss, so it lands at the root instead.
-  const cfg = [{ kind: 'item', id: 'a' }];
-  M.insertEntryIntoConfig(cfg, { kind: 'item', id: 'x' },
-    { type: 'root-node', targetId: 'ghost', targetKind: 'item', before: true });
-  assert.deepEqual(cfg.map((e) => e.id), ['a', 'x']);
-});
-
-test('insertEntryIntoConfig places into a group container, and falls back if the group is gone', () => {
-  const cfg = [{ kind: 'group', id: 'g1', items: [] }];
-  M.insertEntryIntoConfig(cfg, { kind: 'item', id: 'x' }, { type: 'group-container', groupId: 'g1' });
-  assert.deepEqual(cfg[0].items.map((e) => e.id), ['x']);
-
-  M.insertEntryIntoConfig(cfg, { kind: 'item', id: 'y' }, { type: 'group-container', groupId: 'ghost' });
-  assert.deepEqual(cfg.map((e) => e.id), ['g1', 'y']);
-});
-
-test('insertEntryIntoConfig positions relative to a node inside a group', () => {
-  const cfg = [{ kind: 'group', id: 'g1', items: [{ kind: 'item', id: 'a' }, { kind: 'item', id: 'b' }] }];
-  M.insertEntryIntoConfig(cfg, { kind: 'item', id: 'x' },
-    { type: 'group-node', parentGroupId: 'g1', targetId: 'b', targetKind: 'item', before: true });
-  assert.deepEqual(cfg[0].items.map((e) => e.id), ['a', 'x', 'b']);
 });
 
 test('sidebarNodeId prefers url_name, then id, then url, then a positional fallback', () => {

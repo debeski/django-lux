@@ -4,7 +4,7 @@
 it lived in `dlux/utils/navigation.py` until 1.8.0, which meant `urls.py` had to
 import the whole `dlux.utils` package for this one route. The sidebar's *other*
 concerns are correctly layered already: settings schema in `dlux.system`, the
-form group in `dlux.forms.system_settings_groups.sidebar`, structure building in
+form group in `dlux.forms.settings_steps.sidebar`, structure building in
 `dlux.discovery`, and preference resolution in `dlux.utils.navigation`.
 """
 from django.http import JsonResponse

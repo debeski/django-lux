@@ -37,7 +37,7 @@ uses `setdefault`, so explicitly declared Django settings win.
 | `DLUX_VERSIONED_STATIC` | Django setting, read by `dlux_settings()` | boolean, `True` | Swaps Django's default `StaticFilesStorage` for `dlux.static_storage.VersionedStaticFilesStorage`, so `{% static %}` URLs carry `?v=<DjangoLux version>-<project version>` and change with every release (the generated proxy caches `/static/` for a year). Another `staticfiles` backend is kept. Set `False` before `dlux_settings(globals())` to keep Django's storage. See [Project Configuration](project-configuration.md#settings-integration). |
 | `DLUX_JOIN_STYLES` | Django setting | boolean, on outside `DEBUG` and a test run | Sends the stylesheets of a page as two joined files instead of some thirty ([Joined stylesheets](ui-integration.md#joined-stylesheets)). |
 | `DLUX_ISOLATE_TEST_CACHE` | Django setting | boolean, `True` | Replaces the default cache with process-local memory during test processes. Set `False` only when a dedicated test cache is already isolated from live sessions and settings. |
-| `DLUX_BASE_URL` | Django setting, then `BASE_URL` environment fallback | string, empty | Public URL used by `dlux_doctor` deployment checks. It does not change Django host/origin settings. |
+| `DLUX_BASE_URL` | Django setting, then `BASE_URL` environment fallback | string, empty | Public URL used by `dlux_doctor` deployment checks. Its host name also names the [downloads](backups.md#names-of-downloaded-files) of a site that has no other name for them. It does not change Django host/origin settings. |
 
 ## Cache outages
 
@@ -193,7 +193,9 @@ unreachable, `manage.py check` waits out one `DLUX_DB_CONNECT_TIMEOUT`.
 | `DLUX_MAX_PREFERENCES_BYTES` | Django setting | integer bytes, `65536`, minimum `1024` | Maximum serialized size of a user's complete `Profile.preferences` payload. |
 | `DLUX_MAX_SYSTEM_APP_CONFIG_BYTES` | Django setting | integer bytes, `65536`, minimum `1024` | Maximum serialized size accepted for one app-owned System Settings namespace write. |
 | `DLUX_DLB_UPLOAD_MAX_MB` | Django setting | integer MB, `512`, minimum `1` | Largest `.dlb` the Backup & Restore upload form accepts. The reverse-proxy body limit (`CADDY_MAX_SIZE` / `NGINX_MAX_SIZE`, both `10M` by default) applies first, so raising this alone does not admit a larger file. |
+| `DLUX_SEARCH_WORDS` | Django setting | `True`, `"exact"` or `False`; `True` | How the search box of a list and the search at the top of the page start: with words, with the exact text, or with `False` neither splits a text and the button is gone. A FilterSet can say otherwise ([Searching A List](search.md#choosing-for-a-project)). |
 | `DLUX_SEARCH_DATA_MODELS` | Django setting | iterable of `app_label.model`, unset | Restricts global data search to the listed models. Unset uses DjangoLux discovery. |
+| `DLUX_SEARCH_DATA_LINKS` | Django setting | `True`, `False` or `{"app_label.model": ["link", "link__field"]}`; `True` | Whether global data search finds a record by the names of the records it is linked to, and by which. A model that the dict leaves out keeps the default, an empty list follows none ([Searching A List](search.md#links-that-the-search-at-the-top-follows)). |
 | `DLUX_SEARCH_DATA_URL_RESOLVER` | Django setting | dotted callable path, unset | Resolves a searched object to its click-through URL. The callable receives the object and returns a URL. |
 
 ## Session, Registration, and Two-Factor Controls

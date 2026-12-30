@@ -37,16 +37,19 @@ const UPDATER = `
      data-label-policy-inline="inline only" data-label-policy-none="all off" data-label-policy-partial="some only."
      data-label-policy-with-image="dlux with image." data-label-policy-no-inline="dlux from server."
      data-label-policy-no-image="image from server." data-label-policy-no-composer="composer from server."
-     data-label-policy-mismatch="app {web}, pair {resident}."
+     data-label-policy-mismatch="app {web}, pair {resident}." data-label-policy-invalid="unknown value."
+     data-label-wheel-available="DjangoLux {version} is available." data-label-image-available="Application update available" data-label-image-unchecked="Not checked yet"
+     data-label-image-unreadable="Registry unreadable" data-label-image-stack-schema="needs {required}, has {deployed}."
      data-label-baked-dlux="baked dlux" data-note-baked-dlux="DjangoLux version baked into this image">
   <div class="dlux-upd-row">
     <button type="button" class="dlux-upd-ic" title="Check for updates" aria-label="Check for updates" data-dlux-update-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
     <button type="button" class="dlux-upd-ic dlux-upd-ic--avail" data-dlux-update-review hidden><i class="bi bi-arrow-down-circle-fill"></i></button>
     <span data-dlux-update-active></span><span data-dlux-update-latest></span>
-    <button type="button" data-dlux-update-rollback hidden></button><button type="button" data-dlux-release-notes hidden></button>
+    <span data-dlux-wheel-target hidden></span><button type="button" data-dlux-update-rollback hidden></button><button type="button" data-dlux-release-notes hidden></button>
   </div>
   <div class="dlux-upd-row">
-    <i class="bi bi-check-circle-fill dlux-upd-ic dlux-upd-ic--static dlux-upd-ic--ok" data-dlux-image-ok title="The application image is up to date"></i>
+    <button type="button" class="dlux-upd-ic" title="Check for an application update" aria-label="Check for an application update" data-dlux-image-check><i class="bi bi-arrow-clockwise" data-dlux-check-glyph></i></button>
+    <i class="bi bi-box-seam dlux-upd-ic dlux-upd-ic--static" data-dlux-image-ok role="img" aria-label="Not checked yet" data-title-base="The application image is up to date"></i>
     <button type="button" class="dlux-upd-ic dlux-upd-ic--avail" data-dlux-update-image title="Application update available" hidden><i class="bi bi-arrow-down-circle-fill"></i></button>
     <span data-dlux-image-name>Application</span><span data-dlux-app-version></span>
     <span data-dlux-image-target hidden></span><span data-dlux-image-digest></span>
@@ -72,6 +75,7 @@ const UPDATER = `
   </div>
   <div data-dlux-update-error hidden></div>
   <details data-dlux-update-failure hidden><summary>What the services reported</summary><pre data-dlux-update-failure-text></pre></details>
+  <button type="button" class="d-none" data-dlux-update-recheck>Re-check</button>
   <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dlux-update-dismiss>Cancel</button>
   <button type="button" data-dlux-update-submit></button>
 </div>
@@ -791,8 +795,140 @@ describe('the application image row', () => {
     const ok = page.locator('[data-dlux-image-ok]');
     assert.equal(await ok.evaluate((el) => el.hidden), false, 'the row still says something');
     assert.match(await ok.getAttribute('title'), /Local build/);
-    assert.doesNotMatch(await ok.getAttribute('class'), /dlux-upd-ic--ok\b/, 'a local build is not "up to date" either');
+    assert.doesNotMatch(await ok.getAttribute('class'), /is-ok\b/, 'a local build is not "up to date" either');
     await closePage();
+  });
+
+  // The check button of those who may update, and the icon of those who only read.
+  const looks = () => page.evaluate(() => ['check', 'ok'].map((name) => {
+    const el = document.querySelector(`[data-dlux-image-${name}]`);
+    const glyph = el.querySelector('i') || el;
+    return el.hidden ? 'hidden' : {
+      glyph: [...glyph.classList].filter((c) => c.startsWith('bi-')).join(' '), green: el.classList.contains('is-ok'),
+      off: el.classList.contains('is-off') && el.getAttribute('aria-disabled') === 'true' && !el.disabled && el.tabIndex === 0,
+      says: el.dataset.dluxTooltip ?? el.title, title: el.title, name: el.getAttribute('aria-label'),
+    };
+  }));
+  const CHECKED = '2026-09-30T10:00:00Z';
+  const imageState = ({ paths = ['inline', 'image', 'composer'], policy = {}, image = {}, ...over } = {}) => {
+    const value = paths.length === 3 ? 'all' : (paths.join(',') || 'none');
+    return UPDATER_STATE({
+      last_checked_at: CHECKED, image_update_available: true, image_update_target: '0.9.1',
+      image: { image: 'example/shop:latest', running_digest: 'sha256:aaaaaaaaaaaaaaaa', checked_at: CHECKED, ...image },
+      update_policy: {
+        policy: value, configured: value, configured_valid: true, resident: value, mismatch: false,
+        allows_inline: paths.includes('inline'), allows_image: paths.includes('image'), allows_composer: paths.includes('composer'), ...policy,
+      }, ...over,
+    });
+  };
+  const BLOCKED = { image_update_blocked_code: 'stack_schema', image_update_blocked_params: { required: 7, deployed: 6 } };
+  const OFF = [
+    ['inline only', { paths: ['inline'] }, 'inline only'],
+    ['no updates', { paths: [] }, 'all off'],
+    ['Composer only', { paths: ['composer'] }, 'some only. image from server.'],
+    ['a mistyped policy', { paths: [], policy: { configured_valid: false } }, 'unknown value. all off'],
+    ['two different policies', { paths: ['inline'], policy: { configured: 'all', mismatch: true } }, 'inline only app all, pair inline.'],
+    ['newer stack files needed', BLOCKED, 'needs 7, has 6.'],
+    ['refused and newer stack files needed', { paths: ['inline'], ...BLOCKED }, 'inline only needs 7, has 6.'],
+    ['a block this card does not know', { image_update_blocked_code: 'another' }, 'image from server.'],
+    ['refused while another update runs', { paths: ['inline'], active_run_token: 'x' }, 'inline only'],
+  ];
+  for (const [name, over, reason] of OFF) {
+    test(`an update that cannot start here is grey and says why: ${name}`, async () => {
+      const errors = await open('/updater', UPDATER_SCRIPT, { state: imageState(over) });
+      for (const look of await looks()) {
+        assert.ok(look.says.startsWith(`Application update available. ${reason} Last check: `), look.says);
+        assert.deepEqual([look.glyph, look.green, look.off, look.title, look.name], ['bi-arrow-down-circle-fill', false, true, '', look.says]);
+      }
+      assert.equal(await page.locator('[data-dlux-update-image]').isVisible(), false);
+      assert.equal(await page.locator('[data-dlux-image-target]').textContent(), '→ v0.9.1');
+      await page.locator('[data-dlux-image-check]').click({ force: true });
+      assert.equal(await page.evaluate(() => window.__calls['/u/check'] || 0), 0);
+      assert.deepEqual(errors, []);
+      await closePage();
+    });
+  }
+
+  const none = { image_update_available: false, image_update_target: '' };
+  const OTHERS = [
+    ['up to date', none, 'bi-check-circle-fill', true, /^Check for an application update — Last check: /, /^The application image is up to date — Last check: /],
+    ['up to date where the policy refuses images', { ...none, paths: ['inline'] }, 'bi-check-circle-fill', true, /^Check for/, /^The application image is up to date/],
+    ['a registry nobody can read', { ...none, image: { remote_reason: 'unreachable' } }, 'bi-exclamation-triangle-fill', false, /^Registry unreadable/, /^Registry unreadable/],
+    ['a local build', { ...none, image: { local_build: true } }, 'bi-hdd', false, /^Local build/, /^Local build/],
+  ];
+  for (const [name, over, glyph, green, check, reader] of OTHERS) {
+    test(`without an update: ${name}`, async () => {
+      await open('/updater', UPDATER_SCRIPT, { state: imageState(over) });
+      const seen = await looks();
+      assert.deepEqual(seen.map((look) => [look.glyph, look.green, look.off]), [[glyph, green, false], [glyph, green, false]]);
+      assert.match(seen[0].says, check);
+      assert.match(seen[1].says, reader);
+      assert.equal(await page.locator('[data-dlux-image-ok]').getAttribute('tabindex'), null);
+      await closePage();
+    });
+  }
+
+  test('without Composer nothing claims to be up to date', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: imageState({ ...none, image: { checked_at: '' } }) });
+    const [check, reader] = await looks();
+    assert.deepEqual([check.glyph, check.green, check.says], ['bi-arrow-clockwise', false, 'Check for an application update']);
+    assert.deepEqual([reader.glyph, reader.green, reader.says], ['bi-box-seam', false, 'Not checked yet']);
+    await closePage();
+  });
+
+  test('an update that may start here has its button', async () => {
+    await open('/updater', UPDATER_SCRIPT, { state: imageState() });
+    assert.deepEqual(await looks(), ['hidden', 'hidden']);
+    assert.equal(await page.locator('[data-dlux-update-image]').isVisible(), true);
+    await closePage();
+  });
+
+  test('a check that finds a refused update ends grey, and the next one starts from the DjangoLux row', async () => {
+    const SCRIPT = UPDATER_SCRIPT.replace('last_checked_at: new Date().toISOString()', 'last_checked_at: new Date().toISOString(), ...s.after');
+    const errors = await open('/updater', SCRIPT, { state: imageState({ ...none, paths: ['inline'] }), after: { image_update_available: true, image_update_target: '0.9.1' } });
+    const idle = (name) => page.waitForFunction((of) => !document.querySelector(`[data-dlux-${of}]`).classList.contains('dlux-btn--loading'), name, { timeout: 12000 });
+    await page.locator('[data-dlux-image-check]').click();
+    await idle('image-check');
+    const [look] = await looks();
+    assert.deepEqual([look.glyph, look.green, look.off], ['bi-arrow-down-circle-fill', false, true]);
+    await page.locator('[data-dlux-update-check]').click();
+    assert.deepEqual((await looks())[0].off, true, 'the reason can be read while the other row checks');
+    await idle('update-check');
+    assert.equal(await page.evaluate(() => window.__calls['/u/check']), 2);
+    await page.evaluate(() => { window.__server.state.image_update_available = false; const now = Date.now; Date.now = () => now() + 60000; document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForFunction(() => document.querySelector('[data-dlux-image-check]').classList.contains('is-ok'));
+    const [after] = await looks();
+    assert.deepEqual([after.off, after.glyph, after.title.startsWith('Check for an application update — ')], [false, 'bi-check-circle-fill', true]);
+    assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('there is a way to check again in every case, and the DjangoLux row says why it offers nothing', async () => {
+    const wheel = { latest_version: '1.10.1', latest_compatible: true };
+    for (const [over, reason] of [
+      [{ paths: ['inline'] }, ''], [{ paths: [] }, 'all off'], [{ paths: ['image'] }, 'some only. dlux with image.'],
+      [{ paths: ['composer'] }, 'some only. dlux from server.'], [{ ...BLOCKED }, ''],
+    ]) {
+      for (const newer of [{}, wheel]) {
+        await open('/updater', UPDATER_SCRIPT, { state: imageState({ ...over, ...newer }) });
+        const row = page.locator('[data-dlux-update-check]');
+        const review = page.locator('[data-dlux-update-review]');
+        const target = await page.locator('[data-dlux-wheel-target]').evaluate((el) => (el.hidden ? '' : el.textContent));
+        assert.equal(target, reason && newer === wheel ? '→ v1.10.1' : '');
+        assert.equal(await row.isVisible(), !(await review.isVisible()));
+        if (await row.isVisible()) {
+          assert.equal(await row.isEnabled(), true);
+          const said = await row.getAttribute(reason ? 'data-dlux-tooltip' : 'title');
+          const news = newer === wheel ? 'DjangoLux v1.10.1 is available. ' : '';
+          assert.ok(said.startsWith(reason ? `Check for updates. ${news}${reason} Last check: ` : 'Check for updates — Last check: '), said);
+          assert.equal(await row.getAttribute('aria-label'), said);
+        } else {
+          await review.click();
+          assert.doesNotMatch(await page.locator('[data-dlux-update-recheck]').getAttribute('class'), /d-none/);
+        }
+        await closePage();
+      }
+    }
   });
 
   test('an available update names its own build, and DjangoLux is labelled as DjangoLux', async () => {

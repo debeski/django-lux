@@ -31,7 +31,7 @@ test('a long site name is cut at the side only', async () => {
 });
 
 test('the marks on the profile are round', async () => {
-  await open('/accounts/profile/');
+  await open('/accounts/profile/?section=security');
   const sizes = await page.evaluate(() => [...document.querySelectorAll('.dlux-profile-round-icon')].map((node) => [node.offsetWidth, node.offsetHeight]));
   assert.ok(sizes.length >= 2);
   sizes.forEach(([width, height]) => assert.equal(width, height));

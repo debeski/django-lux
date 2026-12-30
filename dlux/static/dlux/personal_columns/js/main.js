@@ -52,13 +52,26 @@
         paint();
         return window.DluxColumnStrip.sort(list, {onChange:commit});
     }
+    // What a table brings for the page's ribbon: Arrange columns, and Download. The server puts them there
+    // (dlux/utils/ribbon_tools.py); here are those of a table that arrives later, and of lists in windows.
+    const TOOLS = '[data-dlux-downloads], [data-personal-columns-launch]';
+    const nameOf = (tool) => tool.dataset.dluxDownloads || tool.dataset.personalColumnsLaunch;
+    const isDownload = (tool) => 'dluxDownloads' in tool.dataset;
     function place(button) {
         if (button.dataset.placed) return;
         const table = button.closest('.dlux-table-shell');
+        const tools = table?.querySelector(':scope > [data-dlux-table-tools]');
+        // A list in a window has no address of its own to download from.
+        if (isDownload(button) && button.closest('.modal')) {
+            button.remove();
+            if (tools && !tools.children.length) tools.remove();
+            return;
+        }
         if (!table) return;
-        const area = table.closest('.modal') || table.closest('main') || document;
+        const dialog = table.closest('.modal');
+        const area = dialog || table.closest('main') || document;
         const ribbon = [...area.querySelectorAll('.dlux-ribbon-header')]
-            .filter(node => node.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+            .filter(node => node.closest('.modal') === dialog && node.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
         button.dataset.placed = 'true';
         // Without a ribbon the button stays in the table's footer, where the template put it.
         if (!ribbon) return;
@@ -67,18 +80,25 @@
             host = document.createElement('div');host.className = 'dlux-ribbon-actions';ribbon.appendChild(host);
         }
         // A redrawn table brings a new button for the one placed before.
-        const placed = [...host.querySelectorAll('[data-personal-columns-launch]')]
-            .find(other => other.dataset.personalColumnsLaunch === button.dataset.personalColumnsLaunch);
+        const placed = [...host.querySelectorAll(TOOLS)]
+            .find(other => isDownload(other) === isDownload(button) && nameOf(other) === nameOf(button));
         if (placed) placed.replaceWith(button);
         else host.appendChild(button);
-        table.querySelector(':scope > [data-dlux-table-tools]')?.remove();
+        if (tools && !tools.children.length) tools.remove();
     }
     function boot(scope) {
-        (scope || document).querySelectorAll('[data-personal-columns-launch]').forEach(place);
+        (scope || document).querySelectorAll(TOOLS).forEach(place);
     }
+    // The file comes from the list's own address, which a click may otherwise open in place.
+    document.addEventListener('click', event => {
+        const link = event.target.closest?.('a[data-dlux-download]');
+        if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        window.location.assign(link.href);
+    });
     document.addEventListener('dlux:modal-content-loaded', event => boot(event.target));
     // Tables that arrive through other loaders (the groups manager, swapped list bodies) are placed too.
-    window.DluxDom?.onAdded('[data-personal-columns-launch]', place);
+    window.DluxDom?.onAdded(TOOLS, place);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot(document));
     else boot(document);
     window.DluxDom.component('[data-personal-columns]', start);

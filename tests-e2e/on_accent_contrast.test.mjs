@@ -22,7 +22,6 @@ const controls='<span class="badge bg-primary" data-probe>1</span><span class="b
  +'<input type="checkbox" class="btn-check" id="c1" checked><label class="btn btn-outline-primary" for="c1" data-probe>On</label>'
  +'<input type="checkbox" class="btn-check" id="c2" checked><label class="btn btn-outline-primary" for="c2" data-fill><i class="bi bi-table" data-probe>i</i></label>'
  +'<ul class="nav nav-pills"><li class="nav-item"><a class="nav-link active" data-probe href="#">All</a></li></ul>'
- +'<ul class="nav nav-pills dlux-translation-tabs"><li class="nav-item"><a class="nav-link active" data-probe href="#">AR</a></li></ul>'
  +'<div class="dlux-setup-step-nav__item is-active"><span class="dlux-setup-step-nav__bullet" data-probe>1</span></div>'
  +'<a class="dlux-ribbon-segment active" data-probe href="#">Day</a>'
  +'<a class="dlux-titlebar-btn dlux-login-round" data-fill data-hover href="#"><i class="bi bi-person-lock" data-probe>in</i></a><span class="badge badge-verified" data-probe>ok</span>'

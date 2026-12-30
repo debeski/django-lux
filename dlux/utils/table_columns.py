@@ -3,8 +3,6 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from .hidden_column_order import fold_column, sort_by_setting
-
 
 _discovering = ContextVar('dlux_table_column_discovery', default=False)
 
@@ -25,21 +23,29 @@ def configurable_table_columns(table):
     return [column for column in table.columns.itervisible() if column.name not in protected]
 
 
+def fold_column(table, name):
+    """Put a column away because the administrator or the person asked for it. That is a matter of
+    looks: unlike one that the code hides, it can still be sorted by."""
+    table.dlux_folded_columns = {*getattr(table, 'dlux_folded_columns', ()), name}
+    table.columns[name].column.visible = False
+
+
 def apply_table_column_overlay(table, config):
+    """Lay the administrator's columns over the table. Returns the sorting chosen for its model."""
     if _discovering.get() or not getattr(table, 'dlux_table_enabled', False):
-        return
+        return ()
     model = getattr(table._meta, 'model', None)
     if model is None or not isinstance(config, dict):
-        return
+        return ()
     raw_columns = config.get('columns')
     key = model._meta.label_lower
     if not isinstance(raw_columns, dict) or key not in raw_columns:
-        return
+        return ()
     from ..system.table_columns import normalize_tables_config
 
     overlay = normalize_tables_config({'columns': {key: raw_columns[key]}})['columns'].get(key)
     if not overlay:
-        return
+        return ()
     names = [column.name for column in configurable_table_columns(table)]
     from ..translations import get_current_language_code
     language = get_current_language_code(getattr(table, 'request', None))
@@ -68,8 +74,4 @@ def apply_table_column_overlay(table, config):
         ordered.extend(name for name in names if name not in ordered)
         replacements = iter(ordered)
         table.sequence = [next(replacements) if name in names else name for name in table.sequence]
-    visible = {column.name for column in configurable_table_columns(table)}
-    sorting = [alias for alias in overlay.get('sorting', ())
-               if alias.removeprefix('-') in visible and table.columns[alias.removeprefix('-')].orderable]
-    if sorting:
-        sort_by_setting(table, sorting)
+    return overlay.get('sorting', ())

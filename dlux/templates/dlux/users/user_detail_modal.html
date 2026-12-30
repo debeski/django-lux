@@ -10,7 +10,7 @@
 
 <div class="modal-body p-4">
     <!-- User Info Grid (Premium Style) -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 dlux-account-facts">
         <div class="col-md-6">
             <div class="mb-3">
                 <div class="info-label">{{ DLUX_STRINGS.form_username|default:"Username" }}</div>
@@ -18,7 +18,8 @@
             </div>
             <div class="mb-3">
                 <div class="info-label">{{ DLUX_STRINGS.tbl_full_name|default:"Full Name" }}</div>
-                <div class="info-value">{{ target_user.get_full_name|default:target_user.username }}</div>
+                <div class="info-value">{{ target_user|person_name }}</div>
+                {% if target_user.profile.tagline %}<div class="dlux-profile-tagline small text-muted" dir="auto">{{ target_user.profile|second:"tagline" }}</div>{% endif %}
             </div>
             <div class="mb-3">
                 <div class="info-label">{{ DLUX_STRINGS.form_email|default:"Email" }}</div>
@@ -28,14 +29,14 @@
         <div class="col-md-6 border-start ps-md-4">
             <div class="mb-3">
                 <div class="info-label">{{ DLUX_STRINGS.form_phone|default:"Phone" }}</div>
-                <div class="info-value">{{ target_user.profile.phone|default:"-" }}</div>
+                <div class="info-value"><bdi dir="ltr">{{ target_user.profile.phone|default:"-" }}</bdi></div>
             </div>
             {% if is_scopes_enabled %}
             <div class="mb-3">
                 <div class="info-label">{{ DLUX_STRINGS.tbl_scope|default:"Scope" }}</div>
                 <div class="info-value">
                     <span class="badge bg-light text-primary border px-2 py-1">
-                        <i class="bi bi-diagram-2 me-1"></i> {{ target_user.profile.scope.name|default:DLUX_STRINGS.tbl_scope_default }}
+                        <i class="bi bi-diagram-2 me-1"></i> {{ target_user.profile.scope|second:"name"|default:DLUX_STRINGS.tbl_scope_default }}
                     </span>
                 </div>
             </div>
@@ -68,7 +69,7 @@
     </div>
 
     <!-- Quick Stats Bar -->
-    <div class="row g-2 mb-4">
+    <div class="row g-2 mb-4 dlux-account-facts">
         <div class="col-6 col-md-3">
             <div class="p-2 border rounded bg-light text-center h-100">
                 <div class="small text-muted mb-1">{{ DLUX_STRINGS.tbl_is_active|default:"Active" }}</div>
@@ -161,7 +162,7 @@
                 class="btn btn-primary rounded-pill px-4"
                 data-dynamic-modal="{% url 'user_report_modal' target_user.pk %}"
                 data-modal-title="{{ DLUX_STRINGS.user_report_title }}">
-            <i class="bi bi-file-earmark-person me-1"></i>{{ DLUX_STRINGS.user_report_title }}
+            <i class="bi bi-file-earmark-person me-1"></i><span class="dlux-long-word">{{ DLUX_STRINGS.user_report_title }}</span><span class="dlux-short-word">{{ DLUX_STRINGS.user_report_short }}</span>
         </button>
     {% endif %}
     <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">{{ DLUX_STRINGS.btn_close|default:"Close" }}</button>

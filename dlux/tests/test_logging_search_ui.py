@@ -45,7 +45,7 @@ class LoggingStepSurfaceTests(TestCase):
 
 class GlobalSearchChoiceTranslationTests(TestCase):
     def test_arabic_form_renders_arabic_search_mode_choices(self):
-        with patch('dlux.forms.system_settings.get_strings', return_value=ARABIC_STRINGS):
+        with patch('dlux.forms.settings_steps.context.get_strings', return_value=ARABIC_STRINGS):
             form = SystemSettingsForm(
                 instance=SystemSettings(default_language='ar', is_configured=False),
                 mode='setup',

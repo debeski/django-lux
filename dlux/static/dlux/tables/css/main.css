@@ -299,8 +299,9 @@ body.dlux-table-resizing * {
            `top: 0` would pin the header to the content box — 1.5rem BELOW the
            scrollport top — leaving a transparent strip (the padding) above it
            where rows scroll through. Pull the stuck header up by that padding so
-           it pins flush at the top of `#mainContent`, just under the titlebar. */
-        top: -1.5rem;
+           it pins flush at the top of `#mainContent`, just under the titlebar or
+           the ribbon's row of tools (ribbon/js/ribbon_sticky.js). */
+        top: calc(var(--dlux-ribbon-over, 0px) - 1.5rem);
         z-index: 3;
         /* A stuck header has the scrolling rows passing directly behind it, so the
            glass/semi-transparent header surface lets them bleed through and reads
@@ -310,6 +311,63 @@ body.dlux-table-resizing * {
            own `!important` header-background rules. */
         background-color: var(--table-row, #ffffff) !important;
     }
+}
+
+/* Below 992px a table scrolls sideways in a box of its own, and `position: sticky` does not look out of
+   such a box. There the header goes with the scrolling page instead: the box is a view timeline, and once
+   its top is under the titlebar, each pixel of the page moves the header by one, up to the end of the
+   table (--dlux-table-run, tables/js/main.js). It is the one header the table has, so its columns, its
+   links and what a screen reader reads are as ever. It follows the finger, so it is no animation in the
+   sense of "no animations". A phone held sideways has no room for it. */
+@media screen and (max-width: 991.98px) and (min-height: 30rem) {
+    body[data-dlux-sticky-header="on"] :is(.dlux-table-shell, .dlux-table-card, .dlux-table-card > .card-body) {
+        overflow: clip;
+    }
+
+    .dlux-table-scroll {
+        view-timeline: --dlux-table block;
+        view-timeline-inset: calc(var(--dlux-titlebar-cover, 0px) + var(--dlux-ribbon-over, 0px)) auto;
+    }
+
+    [data-dlux-table-boxed] {
+        view-timeline-inset: 0px auto;
+    }
+
+    /* Bootstrap's box around a list has nothing to scroll here, as the list does so itself. */
+    [class*="table-responsive"]:has(> .dlux-table-shell:only-child) {
+        overflow: clip;
+    }
+
+    body[data-dlux-sticky-header="on"] .dlux-data-table.table > thead > tr > th {
+        background-color: var(--table-row, #ffffff) !important;
+    }
+
+    :root body[data-dlux-sticky-header="on"] .dlux-data-table.table > thead {
+        position: relative;
+        z-index: 3;
+        animation: dlux-table-header linear both !important;
+        animation-timeline: --dlux-table !important;
+        animation-range: exit-crossing 0% exit-crossing var(--dlux-table-run, 0px) !important;
+    }
+}
+
+/* In a window, or another box that scrolls or cuts, neither titlebar nor ribbon is above the header (tables/js/main.js). */
+[data-dlux-table-boxed] {
+    --dlux-ribbon-over: 0px;
+}
+
+@keyframes dlux-table-header {
+    to { transform: translateY(var(--dlux-table-run, 0px)); }
+}
+
+/* A column that stays while the others go past does so in the header too, over the handles that resize them. */
+body[data-dlux-sticky-header] .dlux-data-table.table > thead > tr > th.sticky-col {
+    z-index: 6;
+}
+
+/* What gets the focus or is jumped to does not end under the header. */
+body[data-dlux-sticky-header="on"] .dlux-data-table > tbody * {
+    scroll-margin-top: calc(var(--dlux-table-density-header-y) * 2 + 1.5rem);
 }
 
 /* Opt out of striping. The theme stylesheets stripe every bare `.table`
@@ -365,17 +423,77 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
 .dlux-table-sort-icon {
     font-size: 0.9rem;
     color: var(--dlux-table-sort-muted);
-    transition: transform 0.16s ease, color 0.16s ease, opacity 0.16s ease;
-    opacity: 0.7;
+    transition: color 0.16s ease, opacity 0.16s ease;
+    opacity: 0.8;
 }
 
 .dlux-table-sort-link.is-ordered .dlux-table-sort-icon {
-    color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #475569)));
+    color: inherit;
     opacity: 1;
 }
 
-.dlux-table-sort-link.is-ordered.is-desc .dlux-table-sort-icon {
-    transform: rotate(180deg);
+/* The dark themes give every icon one colour, so the weight tells it too. */
+.dlux-table-sort-link.is-first .dlux-table-sort-icon {
+    color: var(--dlux-accent-text, var(--bs-primary, var(--primal, #475569)));
+    -webkit-text-stroke: 0.06em currentColor;
+}
+
+/* After the records with every word of a search: those that miss one. */
+.dlux-data-table.table > tbody > .dlux-search-group-row > th {
+    padding: calc(var(--dlux-table-density-cell-y) * 0.6) var(--dlux-table-density-cell-x);
+    background: var(--dlux-table-header-surface) !important;
+    color: var(--dlux-table-header-text) !important;
+    font-size: var(--dlux-table-density-head-font);
+    font-weight: 700;
+    text-align: start;
+}
+
+/* Under a wide table the heading stays where it can be read. */
+.dlux-search-group-row .dlux-search-group {
+    position: sticky;
+    inset-inline-start: var(--dlux-table-density-cell-x);
+}
+
+/* Not clipped as the other cells of a resized table are: the heading would stick to its cell and not to the list. */
+.dlux-data-table.is-dlux-column-resized > tbody > tr.dlux-search-group-row > th {
+    overflow: visible;
+}
+
+div.dlux-search-group {
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    font-weight: 700;
+}
+
+.dlux-search-without {
+    display: block;
+    font-size: 0.85em;
+    font-weight: 400;
+}
+
+/* What a search found (tables/js/search_marks.js). */
+@media screen {
+    ::highlight(dlux-search) {
+        background-color: color-mix(in srgb, var(--primal, #0d6efd) 16%, transparent);
+    }
+
+    ::highlight(dlux-search-filled) {
+        text-decoration: underline 2px currentColor;
+    }
+
+    :root.accessibility-high-contrast ::highlight(dlux-search),
+    :root.accessibility-high-contrast ::highlight(dlux-search-filled) {
+        background-color: var(--dlux-contrast-ink);
+        color: var(--dlux-contrast-ground);
+    }
+}
+
+@media screen and (forced-colors: active) {
+    ::highlight(dlux-search),
+    ::highlight(dlux-search-filled) {
+        background-color: Mark;
+        color: MarkText;
+    }
 }
 
 .dlux-table-empty-row > td {
@@ -527,16 +645,64 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     border-radius: 0 0 max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px)) max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px));
 }
 
-/* Holds the Arrange columns launcher when the table shows no footer and no
-   ribbon takes it; it is not a footer, so footer opt-outs stay chrome-free. */
+/* Holds the Download and Arrange columns buttons when the table shows no footer and no
+   ribbon takes them; it is not a footer, so footer opt-outs stay chrome-free. */
 .dlux-table-tools {
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     background: var(--dlux-table-footer-surface);
     border-top: 1px solid var(--dlux-table-footer-border);
     border-radius: 0 0 max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px)) max(0px, calc(var(--dlux-table-edge-bottom-radius) - 1px));
+}
+
+.dlux-downloads .dlux-downloads__off {
+    cursor: not-allowed;
+}
+
+/* The reason under it stays readable. */
+.dlux-downloads .btn.dlux-downloads__off,
+.dlux-downloads__off :is(i, .dlux-downloads__label) {
+    opacity: 0.65;
+}
+
+.dlux-downloads .dropdown-menu {
+    width: max-content;
+    max-width: min(22rem, calc(var(--dlux-screen-width, 100vw) - 1.5rem));
+}
+
+.dlux-downloads .dropdown-item {
+    justify-content: flex-start !important;
+    white-space: normal;
+    text-align: start;
+}
+
+.dlux-downloads__note {
+    display: block;
+}
+
+/* Beside the buttons of the page it is one of them. */
+.dlux-ribbon-actions .dlux-downloads > .btn {
+    --bs-btn-font-size: 1rem;
+}
+
+/* Read out always; seen where one ribbon holds the buttons of two tables. */
+.dlux-downloads__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.dlux-ribbon-actions:has(.dlux-downloads ~ .dlux-downloads) .dlux-downloads__name {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
 }
 
 .dlux-table-footer-meta {
@@ -741,7 +907,7 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     background: var(--dlux-table-row-deleted-bg) !important;
 }
 
-.dlux-table-shell tr.row-deleted td {
+.dlux-table-shell tr.row-deleted td:not(.sticky-col) {
     position: relative;
 }
 
@@ -765,8 +931,39 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
-    background: inherit !important;
-    box-shadow: var(--dlux-table-sticky-shadow);
+    box-shadow: var(--dlux-table-sticky-shadow) !important;
+}
+
+/* The others pass under it: its row's colour on a ground that lets nothing through. */
+.dlux-table-shell .dlux-data-table > tbody > tr > .sticky-col {
+    --dlux-row: var(--dlux-table-row-even);
+    background: linear-gradient(var(--dlux-row), var(--dlux-row)), var(--table-row, var(--bs-body-bg, #fff)) !important;
+}
+
+.dlux-table-shell .dlux-data-table > tbody > tr:nth-child(odd) > .sticky-col {
+    --dlux-row: var(--dlux-table-row-odd);
+}
+
+.dlux-table-shell .dlux-data-table > tbody > tr.row-deleted > .sticky-col {
+    --dlux-row: var(--dlux-table-row-deleted-bg);
+}
+
+.dlux-table-shell .dlux-data-table > tbody > tr:hover > .sticky-col {
+    --dlux-row: var(--dlux-table-row-hover);
+}
+
+.dlux-table-shell .dlux-data-table > tbody > tr.table-danger > .sticky-col {
+    --dlux-row: var(--dlux-table-row-danger-bg);
+    background: linear-gradient(var(--dlux-row), var(--dlux-row)), var(--table-row, var(--bs-body-bg, #fff)) !important;
+}
+
+.dlux-table-shell .dlux-data-table > tbody > tr.table-danger:hover > .sticky-col {
+    --dlux-row: var(--dlux-table-row-danger-hover-bg);
+}
+
+/* These colours let the ground through, so it is the same one in the whole row. */
+.dlux-table-shell .dlux-data-table > tbody > tr:is(.row-deleted, .table-danger, :hover):has(> .sticky-col) {
+    background: var(--table-row, var(--bs-body-bg, #fff));
 }
 
 .dlux-table-density-picker {
@@ -861,6 +1058,7 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     .dlux-table-density-inline,
     .dlux-table-summary {
         width: 100%;
+        flex-wrap: wrap;
         justify-content: center;
         text-align: center;
     }
@@ -915,6 +1113,11 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
         flex-wrap: nowrap;
         gap: .4rem;
         width: auto;
+    }
+
+    /* Arrange columns and Download, on a page without a ribbon: beside the total, or below when the pages stand there. */
+    .dlux-table-footer:has(.dlux-table-pagination) :is(.dlux-downloads, [data-personal-columns-launch]) {
+        order: 5;
     }
 
     .dlux-table-footer .dlux-table-page-size__label,
@@ -992,4 +1195,36 @@ body[data-dlux-zebra="on"] .dlux-data-table > tbody > tr:nth-child(even) > th {
     .dlux-table-footer .page-link {
         min-width: 32px;
     }
+}
+
+/* Bootstrap works out a wrong place on a zoomed page: with Large Text the menu opens in the flow. So it
+   does under a table, whose edge would cut it off. */
+@media (max-width: 767.98px) {
+    :is(:root.accessibility-large-text, .dlux-table-shell) .dlux-downloads:has(.dropdown-menu.show) {
+        flex: 1 1 100%;
+    }
+
+    :is(:root.accessibility-large-text, .dlux-table-shell) .dlux-downloads .dropdown-menu {
+        position: static !important;
+        width: 100%;
+        min-width: 0 !important;
+        max-width: none;
+        margin-block-start: .25rem !important;
+        transform: none !important;
+    }
+}
+
+/* Behind a text whose place in the main language of its field is empty (docs/second-labels.md, "Which text shows"). */
+.dlux-label-missing::after {
+    content: attr(data-letter);
+    margin-inline-start: .4rem;
+    color: var(--dlux-warning-text);
+    font-size: .72em;
+    font-weight: 600;
+    vertical-align: .12em;
+    cursor: default;
+}
+
+@media print {
+    .dlux-label-missing { display: none; }
 }

@@ -1,6 +1,9 @@
 (function () {
     'use strict';
 
+    /** What `tables_config` holds by model. */
+    const PARTS = ['columns', 'downloads', 'file_names'];
+
     function object(value) {
         return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     }
@@ -31,8 +34,7 @@
         return node;
     }
 
-    function init(root) {
-        if (root.dataset.tableColumnsReady) return;
+    function start(root, {signal}) {
         const hidden = root.closest('form')?.querySelector('[name="tables_config"]');
         if (!hidden) return;
         let initialValue;
@@ -46,7 +48,7 @@
         const emptyMessage = empty.textContent;
         let showSystemItems = false;
         let writing = false;
-        let dragging = null;
+        const sections = new Map();
         let selected = null;
         const languages = object(parse(root.dataset.languages, {}));
         const language = root.dataset.language || document.documentElement.lang;
@@ -92,16 +94,91 @@
             write(value, refreshInspector);
         }
 
+        function tableChanged(model) {
+            const value = config();
+            return PARTS.some(part => Object.hasOwn(object(value[part]), model.key));
+        }
         function headerSettings(model, name) { return object(object(state(model).entry.headers)[name]); }
         function columnChanged(model, name) {
             const header = headerSettings(model, name);
             return Boolean(header.icon || Object.values(object(header.labels)).some(Boolean))
-                || !state(model).visible.includes(name)
-                || sortingOf(model).some(alias => alias.replace(/^-/, '') === name);
+                || !state(model).visible.includes(name);
         }
-        function sortingOf(model) {
-            const sorting = state(model).entry.sorting;
-            return Array.isArray(sorting) ? sorting.filter(alias => typeof alias === 'string') : [];
+        function sortingOf(model, columns = object(config().columns)) {
+            const names = object(columns[model.key]).sorting;
+            return Array.isArray(names) ? names.filter(alias => typeof alias === 'string') : [];
+        }
+
+        const openedConfig = config();
+        const opened = object(openedConfig.columns);
+        const sorting = window.DluxTableSorting.rules({
+            strings, read:sortingOf, label, isShown:(model, name) => state(model).visible.includes(name),
+        });
+        const sortingPanel = window.DluxTableSorting.panel({
+            strings, about:sorting, locked:() => hidden.disabled,
+            openedWith:model => sortingOf(model, opened), resized:() => inspector.reposition(),
+            write:(model, names, moved) => setSorting(model, names, {moved, refreshInspector:false}),
+        });
+
+        /** Store `entry` for the model `key` in a part of the setting, or take it out without one. */
+        function store(part, key, entry) {
+            const value = config();
+            const entries = {...object(value[part])};
+            if (entry) entries[key] = entry; else delete entries[key];
+            write({...value, [part]:entries}, false);
+        }
+
+        const downloadsPanel = window.DluxTableDownloads.panel({
+            strings:strings.downloads, address:root.dataset.fileNameUrl, label, locked:() => hidden.disabled,
+            read:(model, part) => object(config()[part])[model.key],
+            openedWith:(model, part) => object(openedConfig[part])[model.key],
+            resized:() => inspector.reposition(),
+            say:text => { root.querySelector('[data-table-columns-status]').textContent = text; },
+            write:(model, part, entry) => store(part, model.key, entry),
+        });
+
+        const labelWords = window.DluxAutomaticLabels.words({
+            box:root.querySelector('[data-label-words]'), strings:strings.second_labels.words, languages, locked:() => hidden.disabled,
+            read:() => config().label_words || '', write:text => write({...config(), label_words:text}, false),
+        });
+        // Asked several times for each of maybe hundreds of fields.
+        let asked = [null, {}];
+        const once = () => {
+            if (asked[0] !== hidden.value) asked = [hidden.value, config()];
+            return asked[1];
+        };
+        const labelFields = window.DluxTableSecondLabels.list({
+            box:root.querySelector('[data-label-fields]'), groups:parse(root.dataset.secondLabels, []),
+            strings:strings.second_labels, languages, signal, locked:() => hidden.disabled, address:root.dataset.labelRecordsUrl || '',
+            read:once, opened:openedConfig, write:part => write({...config(), ...part}, false),
+            words:labelWords, about:{languages, address:root.dataset.automaticLabelsUrl || '',
+                wordsSaved:() => (config().label_words || '') === (openedConfig.label_words || '')},
+        });
+
+        /** Which fields of `model` have a text in the other languages, in one line, and the way to the list of them. */
+        function labelsLine(model) {
+            const line = element('div', 'dlux-table-downloads dlux-label-fields__of-table');
+            const names = element('bdi', 'text-muted', labelFields.on(model).map(field => field.label).join(', ') || strings.second_labels.modes[0].label);
+            const change = button('btn btn-sm btn-outline-secondary', strings.second_labels.change);
+            const text = element('p', 'small mb-0', `${strings.second_labels.part}: `);
+            text.append(names);
+            line.dataset.tableSecondLabels = '';
+            change.addEventListener('click', () => {
+                selected = null;
+                render();
+                labelFields.find(model.label);
+            });
+            line.append(text, change);
+            return line;
+        }
+
+        function setSorting(model, names, {moved = false, refreshInspector = true} = {}) {
+            edit(model, entry => {
+                if (names.length) entry.sorting = names; else delete entry.sorting;
+            }, refreshInspector);
+            // A move is read out by DluxSortable.
+            if (!moved) root.querySelector('[data-table-columns-status]').textContent =
+                `${strings.sorting}, ${model.label}: ${sorting.source(model)}`;
         }
 
         function updateHeader(model, name, change, refreshInspector = true) {
@@ -117,14 +194,25 @@
         function label(model, name) {
             const column = model.columns.find(column => column.name === name);
             const labels = object(headerSettings(model, name).labels);
-            return labels[language] || labels[language.split('-')[0]] || column.label;
+            return labels[language] || labels[language.split('-')[0]] || column?.label || '';
         }
 
-        function commit(model, visible, reset) {
+        /** `all` with the shown ones in their new order: a removed one keeps its place. */
+        function settle(all, shown) {
+            const next = shown[Symbol.iterator]();
+            return all.map(one => shown.includes(one) ? next.next().value : one);
+        }
+
+        /** `visible` in its new order; a removed column keeps the place it had among them. */
+        function commit(model, visible, {reset = false, moved = false} = {}) {
             const value = config();
             const columns = {...object(value.columns)};
             const {entry, names} = state(model);
             if (reset) {
+                PARTS.filter(part => Object.hasOwn(object(value[part]), model.key)).forEach(part => {
+                    value[part] = {...value[part]};
+                    delete value[part][model.key];
+                });
                 delete columns[model.key];
             } else {
                 const next = {...entry};
@@ -134,8 +222,7 @@
                 const previousOrder = [...new Set([
                     ...(Array.isArray(entry.order) ? entry.order : []).filter(name => names.includes(name)), ...names,
                 ])];
-                const replacements = visible[Symbol.iterator]();
-                const fullOrder = previousOrder.map(name => visible.includes(name) ? replacements.next().value : name);
+                const fullOrder = settle(previousOrder, visible);
                 const order = JSON.stringify(names) === JSON.stringify(fullOrder) ? staleOrder : [...staleOrder, ...fullOrder];
                 if (hiddenNames.length) next.hidden = hiddenNames; else delete next.hidden;
                 if (order.length) next.order = order; else delete next.order;
@@ -143,50 +230,87 @@
             }
             value.columns = columns;
             write(value);
-            root.querySelector('[data-table-columns-status]').textContent = model.label + ': ' + visible.map(name =>
+            // A move is read out by DluxSortable.
+            if (!moved) root.querySelector('[data-table-columns-status]').textContent = model.label + ': ' + visible.map(name =>
                 model.columns.find(column => column.name === name)?.label || name).join(', ');
         }
 
         function focus(model, name, selector) {
-            const section = [...host.children].find(node => node.dataset.tableModel === model.key);
-            const node = [...section.querySelectorAll(selector)].find(node => node.dataset.columnName === name);
+            const node = [...sectionOf(model).section.querySelectorAll(selector)].find(node => node.dataset.columnName === name);
             node?.focus({preventScroll: true});
         }
 
-        function move(model, name, offset) {
-            const visible = state(model).visible;
-            const index = visible.indexOf(name);
-            const target = index + offset;
-            if (target < 0 || target >= visible.length) return;
-            visible.splice(index, 1);
-            visible.splice(target, 0, name);
-            commit(model, visible);
-            focus(model, name, '[data-column-handle]');
+        /** The section of a model. It stays; its headers are drawn anew after each change. */
+        function sectionOf(model) {
+            if (sections.has(model.key)) return sections.get(model.key);
+            const section = element('section', 'dlux-ribbon-builder__model');
+            section.dataset.tableModel = model.key;
+            const title = button('dlux-table-columns__title fw-semibold dlux-ribbon-builder__model-name', model.label);
+            title.dataset.tableSelect = '';
+            title.addEventListener('click', () => { selected = {modelKey:model.key}; render(); });
+            const head = element('header', 'dlux-ribbon-builder__model-head');
+            head.appendChild(title);
+            const sort = button('btn btn-sm dlux-table-columns__sort');
+            if (model.sorting) {
+                sort.dataset.tableSort = '';
+                sort.appendChild(element('i', 'bi bi-sort-down')).setAttribute('aria-hidden', 'true');
+                sort.addEventListener('click', () => {
+                    selected = {modelKey:model.key, bySorting:true};
+                    render();
+                    sortingPanel.focus();
+                });
+                head.appendChild(sort);
+            }
+            section.appendChild(head);
+            const strip = element('div', 'dlux-table-columns__headers');
+            strip.setAttribute('role', 'group');
+            strip.setAttribute('aria-label', strings.headers + ': ' + model.label);
+            section.appendChild(strip);
+            const isShown = cell => cell.dataset.columnEnabled === 'true';
+            const place = {section, strip, sort};
+            place.end = window.DluxColumnStrip.sort(strip, {
+                disabled: cell => hidden.disabled || !isShown(cell),
+                // Only where commit() puts it: beside a removed header it may land one place on.
+                canDrop: ({item, index}) => {
+                    const cells = [...strip.children];
+                    const next = cells.filter(cell => cell !== item);
+                    next.splice(index, 0, item);
+                    return settle(cells, next.filter(isShown)).indexOf(item) === index;
+                },
+                onChange: ({order}) => {
+                    const {visible} = state(model);
+                    commit(model, order.filter(name => visible.includes(name)), {moved:true});
+                },
+            });
+            sections.set(model.key, place);
+            return place;
         }
 
         function render(refreshInspector = true) {
-            host.replaceChildren();
             const visibleCatalog = catalog.filter(model => showSystemItems || !model.is_system);
             if (selected && !visibleCatalog.some(model => model.key === selected.modelKey)) selected = null;
             empty.hidden = visibleCatalog.length > 0;
             empty.textContent = catalog.length ? root.dataset.emptyProjectLabel : emptyMessage;
+            const wanted = visibleCatalog.map(model => sectionOf(model).section);
+            // Taking a strip out of the page would lose how far it is scrolled.
+            if (wanted.length !== host.children.length || wanted.some((section, index) => host.children[index] !== section)) {
+                host.replaceChildren(...wanted);
+            }
             visibleCatalog.forEach(model => {
                 const {names, visible} = state(model);
                 const labels = new Map(model.columns.map(column => [column.name, label(model, column.name)]));
-                const section = element('section', 'dlux-ribbon-builder__model');
-                section.dataset.tableModel = model.key;
-                const head = element('header', 'dlux-ribbon-builder__model-head');
-                const title = button('dlux-table-columns__title fw-semibold dlux-ribbon-builder__model-name', model.label);
-                title.dataset.tableSelect = '';
-                title.addEventListener('click', () => { selected = {modelKey:model.key}; render(); });
-                head.appendChild(title);
-                section.appendChild(head);
-                const strip = element('div', 'dlux-table-columns__headers');
-                strip.setAttribute('role', 'group');
-                strip.setAttribute('aria-label', strings.headers + ': ' + model.label);
                 const rawOrder = state(model).entry.order;
                 const ordered = Array.isArray(rawOrder) ? rawOrder : [];
-                [...new Set([...ordered.filter(name => names.includes(name)), ...names])].forEach(name => {
+                const all = [...new Set([...ordered.filter(name => names.includes(name)), ...names])];
+                const {strip, sort} = sectionOf(model);
+                if (model.sorting) {
+                    const chosen = sortingOf(model).length > 0 && !sorting.fixed(model);
+                    sort.classList.toggle('btn-primary', chosen);
+                    sort.classList.toggle('btn-outline-secondary', !chosen);
+                    sort.title = `${strings.sorting}: ${sorting.source(model)}`;
+                    sort.setAttribute('aria-label', `${strings.sorting}, ${model.label}: ${sorting.source(model)}`);
+                }
+                strip.replaceChildren(...all.map(name => {
                     const index = visible.indexOf(name);
                     const enabled = index !== -1;
                     const {cell, handle, arrows} = window.DluxColumnStrip.header({
@@ -195,62 +319,25 @@
                         icon:headerSettings(model, name).icon, previous:strings.previous, next:strings.next,
                     });
                     cell.dataset.columnEnabled = String(enabled);
-                    cell.draggable = !hidden.disabled && enabled;
                     handle.title = enabled ? strings.reorder : strings.removed;
-                    handle.dataset.columnHandle = '';
                     handle.dataset.columnName = name;
+                    // It cannot be moved, but it can be selected.
+                    if (!enabled) handle.setAttribute('aria-disabled', 'false');
                     handle.addEventListener('click', () => { selected = {modelKey:model.key,name}; render(); });
-                    handle.addEventListener('keydown', event => {
-                        if (!enabled || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-                        event.preventDefault();
-                        const rtl = getComputedStyle(root).direction === 'rtl';
-                        move(model, name, (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1));
-                    });
-                    [-1, 1].forEach((offset, arrowIndex) => {
-                        const arrow = arrows[arrowIndex];
-                        arrow.disabled = hidden.disabled || !enabled || (offset < 0 ? index === 0 : index === visible.length - 1);
-                        arrow.addEventListener('click', () => move(model, name, offset));
-                    });
-                    cell.addEventListener('dragstart', event => {
-                        dragging = {model: model.key, name};
-                        event.dataTransfer.setData('text/plain', name);
-                        event.dataTransfer.effectAllowed = 'move';
-                        cell.classList.add('is-dragging');
-                    });
-                    cell.addEventListener('dragend', () => {
-                        dragging = null;
-                        root.querySelectorAll('.is-dragging, .is-drop-target').forEach(node =>
-                            node.classList.remove('is-dragging', 'is-drop-target'));
-                    });
-                    cell.addEventListener('dragover', event => {
-                        if (!enabled || !dragging || dragging.model !== model.key || dragging.name === name) return;
-                        event.preventDefault();
-                        cell.classList.add('is-drop-target');
-                    });
-                    cell.addEventListener('dragleave', () => cell.classList.remove('is-drop-target'));
-                    cell.addEventListener('drop', event => {
-                        event.preventDefault();
-                        if (!enabled || !dragging || dragging.model !== model.key || dragging.name === name) return;
-                        const source = dragging.name;
-                        const ordered = state(model).visible;
-                        const from = ordered.indexOf(source);
-                        const to = ordered.indexOf(name);
-                        ordered.splice(from, 1);
-                        ordered.splice(to, 0, source);
-                        dragging = null;
-                        commit(model, ordered);
-                        focus(model, source, '[data-column-handle]');
-                    });
-                    strip.appendChild(cell);
-                });
-                section.appendChild(strip);
-                host.appendChild(section);
+                    arrows[0].disabled = hidden.disabled || !enabled || index === 0;
+                    arrows[1].disabled = hidden.disabled || !enabled || index === visible.length - 1;
+                    return cell;
+                }));
             });
+            labelFields.draw();
+            labelWords.show(labelFields.asksWords());
             if (refreshInspector) inspector.render(selected);
             else {
                 const found = selection();
                 const restore = root.querySelector('[data-inspector-action="reset-column"]');
                 if (restore && found?.column) restore.disabled = hidden.disabled || !columnChanged(found.model, found.column.name);
+                const forget = root.querySelector('[data-inspector-action="reset-table"]');
+                if (forget && found) forget.disabled = hidden.disabled || !tableChanged(found.model);
                 inspector.reposition();
             }
         }
@@ -275,19 +362,40 @@
                 const headers = {...object(entry.headers)};
                 delete headers[name];
                 if (Object.keys(headers).length) entry.headers = headers; else delete entry.headers;
-                ['hidden', 'sorting'].forEach(key => {
-                    const next = (Array.isArray(entry[key]) ? entry[key] : []).filter(item =>
-                        typeof item === 'string' && item.replace(/^-/, '') !== name);
-                    if (next.length) entry[key] = next; else delete entry[key];
-                });
+                const next = (Array.isArray(entry.hidden) ? entry.hidden : []).filter(item => item !== name);
+                if (next.length) entry.hidden = next; else delete entry.hidden;
             });
         }
 
-        iconValue.addEventListener('input', () => { if (iconTarget) iconTarget(iconValue.value.trim()); });
+        /** The short choice for one column. The list in the popover of the table holds the rest. */
+        function sortField(model, name) {
+            const {capital} = window.DluxTableSorting;
+            const chosen = sortingOf(model);
+            const works = sorting.works(model, name) && !sorting.fixed(model);
+            const alias = chosen.find(alias => alias.replace(/^-/, '') === name) || '';
+            const full = !sorting.has(model, name) && sorting.full(model);
+            const words = sorting.words(model, name);
+            return {
+                id:'sorting', type:'select', label:strings.sorting, value:works ? alias : '',
+                disabled:hidden.disabled || !works || full,
+                options:[{value:'', label:chosen.length ? strings.unused : strings.by_project},
+                    ...(works ? sorting.ways(model, name) : []).map(way => ({value:way, label:capital(words[Number(way.startsWith('-'))])}))],
+                helpText:!works ? (sorting.fixed(model) ? strings.fixed : '')
+                    : full ? strings.most.replace('{count}', sorting.most)
+                    : alias ? sorting.notes(model, alias, chosen).join(' ')
+                    : !chosen.length && object(model.sorting).project?.length ? sorting.source(model) : '',
+                onChange:context => {
+                    setSorting(model, context.value ? sorting.put(model, context.value) : sorting.without(model, name));
+                    root.querySelector('[data-inspector-field="sorting"] select')?.focus({preventScroll:true});
+                },
+            };
+        }
+
+        iconValue.addEventListener('input', () => { if (iconTarget) iconTarget(iconValue.value.trim()); }, {signal});
 
         const inspector = window.DluxInspectorShell.create(root.querySelector('[data-table-column-inspector]'), {
-            presentation: 'popover', actionsPlacement: 'panel', dismissOnOutsideClick: true,
-            dismissIgnoreSelector: '.dlux-table-columns__header, [data-table-select]',
+            presentation: 'popover', actionsPlacement: 'panel', dismissOnOutsideClick: true, staysInUse: true,
+            dismissIgnoreSelector: '.dlux-table-columns__header, [data-table-select], [data-table-sort]',
             strings: {empty: strings.empty_inspector, clearSelection: strings.clear},
             adapter: {
                 getTitle: () => {
@@ -303,8 +411,8 @@
                         onChange:context => edit(model, entry => {
                             if (context.value) delete entry.user_columns; else entry.user_columns = false;
                         })}, {id:'reset-table', label:strings.reset, icon:'bi bi-arrow-counterclockwise',
-                        disabled:hidden.disabled || !Object.hasOwn(object(config().columns), model.key),
-                        onClick:() => commit(model, state(model).names, true)}];
+                        disabled:hidden.disabled || !tableChanged(model),
+                        onClick:() => commit(model, state(model).names, {reset:true})}];
                     const shown = state(model).visible.includes(column.name);
                     const last = shown && state(model).visible.length === 1;
                     return [
@@ -320,12 +428,14 @@
                 },
                 getFields: () => {
                     const found = selection();
-                    if (!found?.column) return [];
+                    if (!found) return [];
                     const {model, column} = found;
+                    if (!column) return [
+                        model.sorting && {id:'sorting', type:'custom', fullWidth:true, render:() => sortingPanel.show(model)},
+                        model.downloads && {id:'downloads', type:'custom', fullWidth:true, render:() => downloadsPanel.show(model)},
+                        model.second_labels?.length && {id:'second-labels', type:'custom', fullWidth:true, render:() => labelsLine(model)},
+                    ].filter(Boolean);
                     const header = headerSettings(model, column.name);
-                    const sorting = sortingOf(model);
-                    const rank = sorting.findIndex(alias => alias.replace(/^-/, '') === column.name);
-                    const sortable = column.orderable && state(model).visible.includes(column.name) && !hidden.disabled;
                     return [
                         {id:'labels', type:'localized-text', label:strings.labels,
                             languages:Object.entries(languages).map(([code, info]) => ({code, label:info.name || info.label || code})),
@@ -348,59 +458,41 @@
                             }, false);
                             return {node:iconPicker, cleanup:() => { iconTarget = null; iconHolder.appendChild(iconPicker); }};
                         }},
-                        {id:'sort-priority', type:'select', label:strings.priority, disabled:!sortable,
-                            value:rank === -1 ? '' : String(rank), options:[
-                                {value:'',label:strings.none}, {value:'0',label:strings.primary},
-                                {value:'1',label:strings.secondary,disabled:!sorting.some(alias => alias.replace(/^-/, '') !== column.name)},
-                            ], onChange:context => edit(model, entry => {
-                                const existing = sortingOf(model);
-                                const alias = existing.find(alias => alias.replace(/^-/, '') === column.name) || column.name;
-                                let next = existing.filter(alias => alias.replace(/^-/, '') !== column.name);
-                                if (context.value === '0') next = [alias, ...next].slice(0,2);
-                                if (context.value === '1' && next.length) next = [next[0], alias];
-                                if (next.length) entry.sorting = next; else delete entry.sorting;
-                            })},
-                        {id:'sort-direction', type:'select', label:strings.direction, disabled:!sortable || rank === -1,
-                            value:sorting[rank]?.startsWith('-') ? 'desc' : 'asc',
-                            options:[{value:'asc',label:strings.ascending},{value:'desc',label:strings.descending}],
-                            onChange:context => edit(model, entry => {
-                                entry.sorting = sortingOf(model).map(alias => alias.replace(/^-/, '') === column.name
-                                    ? (context.value === 'desc' ? '-' : '') + column.name : alias);
-                            })},
+                        ...(model.sorting ? [sortField(model, column.name)] : []),
                     ];
                 },
                 getAnchor: () => {
                     if (!selected) return null;
-                    const section = [...host.children].find(node => node.dataset.tableModel === selected.modelKey);
+                    const section = sections.get(selected.modelKey)?.section;
                     return selected.name ? [...(section?.querySelectorAll('[data-column-header]') || [])]
                         .find(node => node.dataset.columnHeader === selected.name) : section?.querySelector('[data-table-select]');
                 },
                 clearSelection: () => {
                     const previous = selection();
+                    const bySorting = selected?.bySorting;
                     selected = null;
                     render(false);
                     if (previous?.column) focus(previous.model, previous.column.name, '[data-column-handle]');
-                    else if (previous) [...host.children].find(node => node.dataset.tableModel === previous.model.key)
-                        ?.querySelector('[data-table-select]')?.focus({preventScroll:true});
+                    else if (previous) sectionOf(previous.model).section
+                        .querySelector(bySorting ? '[data-table-sort]' : '[data-table-select]')?.focus({preventScroll:true});
                 },
             },
         });
 
-        hidden.addEventListener('change', () => { if (!writing) render(); });
+        hidden.addEventListener('change', () => { if (!writing) render(); }, {signal});
         systemToggle.checked = false;
         systemToggle.addEventListener('change', () => {
             showSystemItems = systemToggle.checked;
-            dragging = null;
             render();
-        });
+        }, {signal});
         render();
+        return () => {
+            sections.forEach(({end}) => end());
+            sortingPanel.end();
+            downloadsPanel.end();
+            inspector.destroy();
+        };
     }
 
-    function boot(scope) {
-        (scope || document).querySelectorAll('[data-table-column-builder]').forEach(init);
-    }
-    document.addEventListener('shown.bs.modal', event => boot(event.target));
-    document.addEventListener('dlux:modal-content-loaded', event => boot(event.target));
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot(document));
-    else boot(document);
+    window.DluxDom.component('[data-table-column-builder]', start);
 })();

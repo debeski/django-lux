@@ -130,10 +130,74 @@ class WorkedOutOnceTests(TestCase):
         self.assertLessEqual(build.call_count, 3)
 
     def test_the_fields_of_a_step_are_found_by_their_tags(self):
-        from dlux.forms.system_settings_groups.ownership import _NamedControls
+        from dlux.tests.settings_markup import NamedControls
 
         markup = '''<div data-x='<b name="no">'>name="no"<INPUT type="hidden" name="a" value="1 > 0">
             <select data-json='{"k": "a > b"}' name='b'><option value="c" name="no"></select>
             <textarea class="x"
                 name="c">&lt;input name="no"&gt;</textarea><input value="unnamed"><inputs name="no"></div>'''
-        self.assertEqual(_NamedControls(markup).names, {'a', 'b', 'c'})
+        self.assertEqual(NamedControls(markup).names, {'a', 'b', 'c'})
+
+
+class SettingsFormWorkTests(TestCase):
+    """What opening and saving a settings window must not work out for nothing."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.root = get_user_model().objects.create_superuser('root-work', 'root-work@example.com', 'pw-12345-x')
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.save()
+
+    def _form(self, step):
+        from django.test import RequestFactory
+
+        from dlux.forms import SystemSettingsForm
+
+        request = RequestFactory().get(f'/?step={step}')
+        request.user = self.root
+        request.session = {}
+        return SystemSettingsForm(instance=SystemSettings.load(), request=request)
+
+    def test_the_translation_table_is_worked_out_for_its_own_step_only(self):
+        from unittest.mock import patch
+
+        from crispy_forms.utils import render_crispy_form
+
+        from dlux.forms.settings_steps import languages
+        from dlux.system.constants import SETUP_STEP_LANGUAGES, SETUP_STEP_TABLES
+
+        build = languages.build_translation_matrix_groups
+        with patch.object(languages, 'build_translation_matrix_groups', side_effect=build) as called:
+            render_crispy_form(self._form(SETUP_STEP_TABLES))
+            form = self._form(SETUP_STEP_LANGUAGES)
+            called.assert_not_called()
+            self.assertIn('id="dlux-translation-table-data"', render_crispy_form(form))
+            called.assert_called_once()
+
+    def test_a_settings_save_keeps_the_list_of_routes(self):
+        from unittest.mock import patch
+
+        from dlux.context_processors import clear_sidebar_cache
+        from dlux.discovery import discover_routes, routes
+
+        discover_routes()
+        with patch.object(routes, '_discover_routes_uncached', side_effect=routes._discover_routes_uncached) as walked:
+            row = SystemSettings.load()
+            row.home_url = '/elsewhere/'
+            row.save()
+            discover_routes()
+            walked.assert_not_called()
+            # What a route is called comes from the settings: that does make a new list.
+            row.language_config = {**row.language_config, 'translations_override': {'en': {'manage_users': 'People here'}}}
+            row.save()
+            labels = {entry['url_name']: entry['label'] for entry in discover_routes(lang_code='en')}
+            self.assertEqual(labels['manage_users'], 'People here')
+            walked.assert_called_once()
+            clear_sidebar_cache()
+            discover_routes(lang_code='en')
+            self.assertEqual(walked.call_count, 2)

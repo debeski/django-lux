@@ -94,6 +94,8 @@
         form.children[0].value = token;
         form.children[1].value = ENDED_URL;
         document.body.appendChild(form);
+        // Nobody is there to answer a question about unsaved work.
+        if (window.dluxUnsavedGuard) { window.dluxUnsavedGuard.release(); }
         if (token) {
             form.submit();
         } else {
@@ -156,6 +158,9 @@
     }
 
     function renderCountdown(secondsLeft) {
+        if (!modal || !modal.classList.contains('dlux-idle-modal--open')) {
+            document.dispatchEvent(new CustomEvent('dlux:idle-warning'));
+        }
         if (!modal) { buildModal(); }
         modal.classList.add('dlux-idle-modal--open');
         if (countdownEl) {

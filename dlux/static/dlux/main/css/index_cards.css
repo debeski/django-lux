@@ -1,5 +1,5 @@
 /* Compatibility shim. The file moved to dlux/base/css/index_cards.css when the
    static tree was reorganised; downstream projects that still reference
    `dlux/main/css/index_cards.css` keep working through this import. Point your
-   templates at the new path — this shim is removed in the next major release. */
+   templates at the new path — this shim is removed in 1.26.0. */
 @import "../../base/css/index_cards.css";

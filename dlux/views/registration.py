@@ -23,6 +23,7 @@ from ..forms.registration import (
 from ..models import PublicRegistration
 from ..auth import captcha
 from ..notifications import notify
+from ..second_labels import read_ahead
 from ..auth.registration import (
     EMAIL_CODE_ACCOUNT_ACTIVE,
     EMAIL_CODE_ACCOUNT_NEW,
@@ -496,6 +497,7 @@ def pending_registrations_view(request):
     registrations = PublicRegistration.objects.filter(
         status=REGISTRATION_STATUS_PENDING_APPROVAL,
     ).select_related('user').order_by('created_at')
+    read_ahead(request.user, [registration.user for registration in registrations])
     return render(request, 'registration/pending.html', {'registrations': registrations})
 
 

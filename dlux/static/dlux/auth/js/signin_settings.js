@@ -63,7 +63,7 @@
         const centre = () => {
             const box = wrap.getBoundingClientRect();
             const field = input.getBoundingClientRect();
-            if (field.height) wrap.style.setProperty('--dlux-secret-remove-center', `${field.top - box.top + field.height / 2}px`);
+            if (field.height) wrap.style.setProperty('--dlux-secret-remove-center', `${(field.top - box.top + field.height / 2) / window.DluxDom.zoom()}px`);
         };
         centre();
         if (typeof ResizeObserver === 'function') new ResizeObserver(centre).observe(wrap);
@@ -82,7 +82,7 @@
         armedTimer = window.setTimeout(disarm, ARMED_MS);
         // The tooltip hides on every click; show the new text once this click is over.
         window.setTimeout(() => {
-            if (armed === button) button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            if (armed === button) button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
         }, 0);
     }
 

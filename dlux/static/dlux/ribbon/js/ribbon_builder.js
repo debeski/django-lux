@@ -2,19 +2,15 @@
 //
 // Each list is drawn the way its own page draws it — pills for a primary or a
 // nested strip, a segmented control for an axis — so an operator recognises the
-// page before reading a word. Reordering is dragging a tab; everything else
-// happens in one inspector, the same shape the sidebar builder uses.
+// page before reading a word. A tab or a button is put in order where it stands
+// (DluxSortable: mouse, a held finger, arrow keys); everything else happens in one
+// inspector, with the fields the other builders use (DluxInspectorFields).
 //
 // Editing a page's pre-defined tabs lays an overlay over what the code declares.
 // Admin-created strips are kept separately and can be added to any unlocked
 // ribbon page.
 (function () {
     const FIELD_NAME = 'ribbon_config';
-    // The same list the sidebar builder's inspector draws from, exposed by
-    // helpers/icon_picker. The grid is rendered here rather than through that
-    // helper's field component: an inspector's picker is always open and is not
-    // bound to a form field, which is exactly what the sidebar builder does.
-
     // Falling back keeps the builder usable when one payload is malformed, but a
     // silent fallback made an unparseable catalog look exactly like a project with
     // no ribbon hosts — nothing in the console, nothing in the server log. Say which
@@ -48,22 +44,21 @@
             : null;
     }
 
-    function init(root) {
-        if (root.dataset.ribbonBuilderReady === '1') return;
-        root.dataset.ribbonBuilderReady = '1';
-
+    function init(root, { signal }) {
         const catalog = parse(root.dataset.catalog, [], 'catalog');
         const destinations = parse(root.dataset.destinations, [], 'destinations');
         const strings = parse(root.dataset.strings, {}, 'strings');
         const languages = parse(root.dataset.languages, {}, 'languages');
-        const stored = parse(root.dataset.config, {}, 'config');
+        const field = hiddenField();
+        const given = parse(root.dataset.config, {}, 'config');
+        const stored = field && field.value ? parse(field.value, given, 'saved') : given;
         const byKey = Object.fromEntries(catalog.map(m => [m.key, m]));
         const destinationsById = Object.fromEntries(destinations.map(d => [d.id, d]));
         const languageCodes = Object.keys(languages).length ? Object.keys(languages) : ['en'];
-        function languageName(code) {
-            const payload = languages[code];
-            return (payload && (payload.name || payload.label)) || code;
-        }
+        // Names read in the language of the page first.
+        const pageLanguage = [document.documentElement.lang, document.documentElement.lang.split('-')[0]]
+            .find(code => languageCodes.includes(code)) || languageCodes[0];
+        const readingOrder = [pageLanguage].concat(languageCodes.filter(code => code !== pageLanguage));
         const state = { showSystemItems: false };
 
         const declaredState = {};
@@ -197,14 +192,14 @@
         // rename this?" — an overlay carrying only an icon would claim the name
         // "New button" and overwrite the developer's.
         function overrideLabel(labels) {
-            for (const code of languageCodes) {
+            for (const code of readingOrder) {
                 if (labels && labels[code]) return labels[code];
             }
             return '';
         }
 
         function firstLabel(labels, fallback) {
-            for (const code of languageCodes) {
+            for (const code of readingOrder) {
                 if (labels && labels[code]) return labels[code];
             }
             return fallback || t('new_button', 'New button');
@@ -285,10 +280,10 @@
             pill: document.querySelector('[data-ribbon-pill-template]'),
             action: document.querySelector('[data-ribbon-action-template]')
         };
-        if (!refs.models || !templates.model || !templates.pill) return;
+        if (!refs.models || !templates.model || !templates.pill) return null;
 
         let selected = null;   // {type, modelKey, origin, key, tabKey|actionId}
-        let dragging = null;   // {modelKey, origin, key, tabKey}
+        const sortables = [];
 
         function t(key, fallback) {
             return strings[key] || fallback;
@@ -521,7 +516,7 @@
             }
             const renamed = overlay.labels[tab.key];
             const shownLabel = (renamed && typeof renamed === 'object')
-                ? (renamed[languageCodes[0]] || Object.values(renamed).find(Boolean) || tab.label)
+                ? (renamed[pageLanguage] || Object.values(renamed).find(Boolean) || tab.label)
                 : (renamed || tab.label);
             node.querySelector('[data-pill-label]').textContent = shownLabel;
 
@@ -535,10 +530,10 @@
             }
 
             if (disabled) {
-                node.draggable = false;
                 host.appendChild(node);
                 return;
             }
+            node.dataset.pillKey = 'tab:' + tab.key;
 
             node.addEventListener('click', function () {
                 selected = {
@@ -552,42 +547,10 @@
                 renderAll();
             });
 
-            node.addEventListener('dragstart', function () {
-                dragging = { modelKey: modelKey, origin: strip.origin, key: key, tabKey: tab.key };
-                node.classList.add('is-dragging');
-            });
-            node.addEventListener('dragend', function () {
-                dragging = null;
-                node.classList.remove('is-dragging');
-            });
-            node.addEventListener('dragover', function (event) {
-                if (!dragging) return;
-                if (dragging.modelKey !== modelKey
-                    || dragging.origin !== strip.origin || dragging.key !== key) return;
-                event.preventDefault();
-                node.classList.add('is-drop-target');
-            });
-            node.addEventListener('dragleave', function () { node.classList.remove('is-drop-target'); });
-            node.addEventListener('drop', function (event) {
-                node.classList.remove('is-drop-target');
-                if (!dragging) return;
-                if (dragging.modelKey !== modelKey
-                    || dragging.origin !== strip.origin || dragging.key !== key) return;
-                event.preventDefault();
-                const keys = orderedTabs(modelKey, strip).map(function (one) { return one.key; });
-                const from = keys.indexOf(dragging.tabKey);
-                const to = keys.indexOf(tab.key);
-                if (from === -1 || to === -1 || from === to) return;
-                keys.splice(to, 0, keys.splice(from, 1)[0]);
-                overlay.order = keys;
-                commit();
-                renderAll();
-            });
-
             host.appendChild(node);
         }
 
-        function renderStripRow(modelKey, strip, host, locked) {
+        function renderStripRow(modelKey, strip, host, locked, lists) {
             const node = templates.stripRow.content.firstElementChild.cloneNode(true);
             const overlay = overlayForStrip(modelKey, strip);
             const disabled = strip.origin === 'declared' && overlay.enabled === false;
@@ -600,6 +563,13 @@
             orderedTabs(modelKey, strip).forEach(function (tab) {
                 renderPill(modelKey, strip, tab, pills, locked, disabled);
             });
+            if (!disabled) {
+                lists.push({
+                    list: pills,
+                    name: [modelKey, strip.origin, stripKey(strip)].join(':'),
+                    onOrder: function (keys) { overlay.order = keys; }
+                });
+            }
             if (!strip.tabs.length) {
                 const note = document.createElement('span');
                 note.className = 'text-muted small';
@@ -713,42 +683,7 @@
                     && selected.modelKey === modelKey && selected.actionId === action._id);
             if (matches) node.classList.add('is-active');
             const destinationKey = locked ? overlayKey : customActionDestinationKey(action);
-            node.dataset.actionKey = destinationKey;
-            node.draggable = Boolean(destinationKey);
-            node.addEventListener('dragstart', function (event) {
-                dragging = {type:'action', modelKey:modelKey, actionKey:destinationKey};
-                event.dataTransfer.setData('text/plain', destinationKey);
-                event.dataTransfer.effectAllowed = 'move';
-                node.classList.add('is-dragging');
-            });
-            node.addEventListener('dragend', function () {
-                dragging = null;
-                root.querySelectorAll('.is-dragging, .is-drop-target').forEach(item => item.classList.remove('is-dragging', 'is-drop-target'));
-            });
-            node.addEventListener('dragover', function (event) {
-                if (dragging?.type !== 'action' || dragging.modelKey !== modelKey || dragging.actionKey === destinationKey) return;
-                event.preventDefault();
-                node.classList.add('is-drop-target');
-            });
-            node.addEventListener('dragleave', () => node.classList.remove('is-drop-target'));
-            node.addEventListener('drop', function (event) {
-                node.classList.remove('is-drop-target');
-                if (dragging?.type !== 'action' || dragging.modelKey !== modelKey) return;
-                event.preventDefault();
-                const keys = [...host.querySelectorAll('[data-action-key]')].map(item => item.dataset.actionKey).filter(Boolean);
-                const from = keys.indexOf(dragging.actionKey);
-                const to = keys.indexOf(destinationKey);
-                if (from < 0 || to < 0 || from === to) return;
-                keys.splice(to, 0, keys.splice(from, 1)[0]);
-                const storageKey = modelStateKey(modelKey);
-                actionOrderState[storageKey] = actionOrderState[storageKey] || {};
-                const defaults = baselineActionKeys(modelKey);
-                if (JSON.stringify(keys) === JSON.stringify(defaults)) delete actionOrderState[storageKey][modelKey];
-                else actionOrderState[storageKey][modelKey] = keys;
-                dragging = null;
-                commit();
-                renderAll();
-            });
+            if (destinationKey) node.dataset.pillKey = destinationKey;
             node.addEventListener('click', function () {
                 selected = locked
                     ? { type: type, modelKey: modelKey, key: overlayKey, label: action.label,
@@ -797,7 +732,7 @@
             customActionState[storageKey][model.key] = customActionState[storageKey][model.key] || [];
             const action = hydrateAction({
                 id: 'custom-' + Date.now() + '-' + nextActionId,
-                labels: { [languageCodes[0]]: destination.label },
+                labels: { [pageLanguage]: destination.label },
                 icon: destination.icon || ''
             });
             applyDestination(action, destination);
@@ -807,8 +742,38 @@
             renderAll();
         }
 
+        function setActionOrder(modelKey, keys) {
+            const storageKey = modelStateKey(modelKey);
+            actionOrderState[storageKey] = actionOrderState[storageKey] || {};
+            if (JSON.stringify(keys) === JSON.stringify(baselineActionKeys(modelKey))) delete actionOrderState[storageKey][modelKey];
+            else actionOrderState[storageKey][modelKey] = keys;
+        }
+
+        /** Each row of pills is a list of its own: the same tab may stand in several. */
+        function startSorting(lists) {
+            lists.forEach(function (entry) {
+                sortables.push(window.DluxSortable.create(entry.list, {
+                    items: '[data-pill-key]',
+                    key: 'data-pill-key',
+                    axis: 'grid',
+                    group: 'ribbon:' + entry.name,
+                    onChange: function (change) {
+                        entry.onOrder(change.order.map(function (key) { return key.replace(/^tab:/, ''); }));
+                        commit();
+                        renderAll();
+                    }
+                }));
+            });
+        }
+
+        function stopSorting() {
+            sortables.splice(0).forEach(function (sortable) { sortable.destroy(); });
+        }
+
         function renderModels() {
+            stopSorting();
             refs.models.innerHTML = '';
+            const lists = [];
             let rendered = 0;
             visibleCatalog().forEach(function (model) {
                 const strips = stripsOf(model.key);
@@ -852,6 +817,11 @@
                     const item = entry.key ? sorted.next().value : entry;
                     renderActionPill(model.key, item.action, actionHost, item.locked);
                 });
+                lists.push({
+                    list: actionHost,
+                    name: model.key + ':actions',
+                    onOrder: function (keys) { setActionOrder(model.key, keys); }
+                });
                 if (actionSection) actionSection.hidden = !(devActions.length || customActions.length);
                 const addAction = node.querySelector('[data-model-add-action]');
                 if (addAction) {
@@ -870,10 +840,10 @@
                 if (extraSection) extraSection.hidden = !extra.length;
                 if (empty) empty.hidden = Boolean(declared.length || extra.length);
                 declared.forEach(function (strip) {
-                    renderStripRow(model.key, strip, declaredHost || extraHost, model.locked);
+                    renderStripRow(model.key, strip, declaredHost || extraHost, model.locked, lists);
                 });
                 extra.forEach(function (strip) {
-                    renderStripRow(model.key, strip, extraHost || declaredHost, model.locked);
+                    renderStripRow(model.key, strip, extraHost || declaredHost, model.locked, lists);
                 });
                 setupAddStripControls(model, node);
                 refs.models.appendChild(node);
@@ -885,6 +855,10 @@
                 empty.textContent = t('no_hosts', 'No ribbon pages match these settings.');
                 refs.models.appendChild(empty);
             }
+            if (window.DluxSortable) startSorting(lists);
+            else window.DluxAssets.load('sortable').then(function () {
+                if (!signal.aborted && lists[0] && lists[0].list.isConnected) startSorting(lists);
+            }, function () {});
         }
 
         // ---- the inspector --------------------------------------------------
@@ -1009,75 +983,18 @@
             return actions;
         }
 
-        // The shared Dlux icon picker, borrowed the way the Sidebar builder borrows
-        // it: server-rendered once into a hidden holder, moved into the inspector's
-        // custom field, handed back on the next render. It builds its ~600-button
-        // grid only while open, where the builder's own always-open grid rebuilt it
-        // on every single inspector render.
-        let iconTarget = null;
-
-        function setIconPickerValue(icon) {
-            // Empty stays empty: a tab with no override keeps whatever icon the page
-            // gives it, and clearing the box is how an override is dropped.
-            const value = String(icon || '').trim();
-            if (refs.iconValue) refs.iconValue.value = value;
-            const input = refs.iconPicker && refs.iconPicker.querySelector('[data-icon-input]');
-            const preview = refs.iconPicker && refs.iconPicker.querySelector('[data-icon-preview]');
-            if (input) input.value = value;
-            if (preview) {
-                preview.className = 'bi ' + (value || 'bi-tag');
-                preview.classList.toggle('dlux-icon-picker-preview--empty', !value);
-            }
-        }
-
-        if (refs.iconValue) {
-            refs.iconValue.addEventListener('input', function () {
-                if (!iconTarget) return;
-                iconTarget(String(refs.iconValue.value || '').trim());
-            });
-        }
-
-        function iconField(id, active, onChange) {
-            return {
-                id: id,
-                type: 'custom',
-                render: function () {
-                    if (!refs.iconPicker) return null;
-                    iconTarget = onChange;
-                    setIconPickerValue(active);
-                    return {
-                        node: refs.iconPicker,
-                        cleanup: function () {
-                            iconTarget = null;
-                            if (refs.iconPickerHolder
-                                && refs.iconPicker.parentNode !== refs.iconPickerHolder) {
-                                refs.iconPickerHolder.appendChild(refs.iconPicker);
-                            }
-                        },
-                    };
-                },
-            };
-        }
+        // Empty stays empty: a tab with no override keeps whatever icon the page gives it,
+        // and clearing the box is how an override is dropped.
+        const iconPicker = window.DluxInspectorFields.icon({
+            picker: refs.iconPicker,
+            holder: refs.iconPickerHolder,
+            value: refs.iconValue,
+            signal: signal
+        });
 
         function labelFields(labels, fallback, onChange) {
-            let current = Object.assign({}, labels);
-            return languageCodes.map(function (code) {
-                return {
-                    id: 'label-' + code,
-                    type: 'text',
-                    label: languageName(code) + ' (' + code + ')',
-                    value: current[code] || '',
-                    placeholder: fallback || '',
-                    commitOn: 'input',
-                    onInput: function (context) {
-                        const next = Object.assign({}, current);
-                        const value = String(context.value || '').trim();
-                        if (value) next[code] = value;
-                        else delete next[code];
-                        current = next;
-                        onChange(next);
-                    },
-                };
+            return window.DluxInspectorFields.names({
+                languages: languages, labels: labels, placeholder: fallback, onChange: onChange
             });
         }
 
@@ -1093,7 +1010,7 @@
                 if (Object.keys(next).length) overlay.labels[found.tab.key] = next;
                 else delete overlay.labels[found.tab.key];
             }).concat([
-                iconField('icon', icon, function (value) {
+                iconPicker.field('icon', icon, function (value) {
                     if (value) overlay.icons[found.tab.key] = value;
                     else delete overlay.icons[found.tab.key];
                     commit();
@@ -1106,7 +1023,7 @@
                 action.labels = next;
                 action.label = '';
             }).concat([
-                iconField('icon', action.icon || '', function (value) {
+                iconPicker.field('icon', action.icon || '', function (value) {
                     action.icon = value;
                     commit();
                 }),
@@ -1132,7 +1049,7 @@
                         if (!destination) return null;
                         applyDestination(action, destination);
                         if (!Object.keys(action.labels).length && !action.label) {
-                            action.labels[languageCodes[0]] = destination.label;
+                            action.labels[pageLanguage] = destination.label;
                         }
                         commit();
                         renderAll();
@@ -1279,7 +1196,7 @@
                                 overlay.labels = next;
                                 renderModels();
                             }).concat([
-                                iconField('icon', overlay.icon || found.action.icon || '', function (value) {
+                                iconPicker.field('icon', overlay.icon || found.action.icon || '', function (value) {
                                     overlay.icon = value;
                                     commit();
                                     renderAll();
@@ -1457,7 +1374,7 @@
                 state.showSystemItems = refs.systemToggle.checked;
                 if (selected && !hostVisible(selected.modelKey)) selected = null;
                 renderAll();
-            });
+            }, { signal: signal });
         }
 
         function renderAll() {
@@ -1471,19 +1388,12 @@
         // guard read an untouched form as dirty and prompt on every close.
         // Every edit below commits; opening the step is not an edit.
         renderAll();
+
+        return function () {
+            stopSorting();
+            if (ribbonInspectorShell) ribbonInspectorShell.destroy();
+        };
     }
 
-    function boot(scope) {
-        (scope || document).querySelectorAll('[data-ribbon-builder]').forEach(init);
-    }
-
-    document.addEventListener('shown.bs.modal', function (event) { boot(event.target); });
-    // The dialog opening and its content arriving are two different moments;
-    // the fetch that fills a dynamic modal usually lands after the first.
-    document.addEventListener('dlux:modal-content-loaded', function (event) { boot(event.target); });
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { boot(document); });
-    } else {
-        boot(document);
-    }
+    window.DluxDom.ready(function () { window.DluxDom.component('[data-ribbon-builder]', init); });
 })();

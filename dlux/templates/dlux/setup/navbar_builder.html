@@ -1,7 +1,8 @@
-<div class="dlux-navbar-builder dlux-settings-block" data-navbar-builder>
+<div class="dlux-navbar-builder dlux-settings-block" data-navbar-builder data-levels="{{ navbar_levels }}">
     <textarea class="d-none dlux-navbar-catalog-data">{{ navbar_catalog_json }}</textarea>
     <textarea class="d-none dlux-navbar-config-data">{{ navbar_config_json }}</textarea>
     <textarea class="d-none dlux-navbar-languages-data">{{ languages_json }}</textarea>
+    {% if mode == 'setup' %}<textarea class="d-none dlux-navbar-sidebar-data">{{ sidebar_config_json }}</textarea>{% endif %}
     <div class="dlux-navbar-builder__header">
         <div>
             <h6 class="fw-bold mb-1">{{ DLUX_STRINGS.navbar_hierarchy_title }}</h6>
@@ -23,36 +24,5 @@
         </select>
     </div>
 
-    <section class="dlux-navbar-builder__inspector-row mb-3" data-navbar-inspector-shell></section>
-
-    <div class="dlux-navbar-builder__grid">
-        <section class="dlux-navbar-builder__pane">
-            <h6 class="fw-semibold mb-2">{{ DLUX_STRINGS.navbar_selected_tree }}</h6>
-            <p class="text-muted small">{{ DLUX_STRINGS.navbar_selected_tree_desc }}</p>
-            <div class="dlux-navbar-tree" data-navbar-tree></div>
-        </section>
-        <section class="dlux-navbar-builder__pane">
-            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
-                <h6 class="fw-semibold mb-0">{{ DLUX_STRINGS.navbar_available_routes }}</h6>
-                <div class="d-flex flex-column gap-1">
-                    <div class="form-check form-switch small mb-0">
-                        <input class="form-check-input" type="checkbox" id="navbarSystemItemsToggle-{{ mode }}" data-navbar-system-toggle>
-                        <label class="form-check-label fw-semibold" for="navbarSystemItemsToggle-{{ mode }}">
-                            {{ DLUX_STRINGS.sidebar_show_system_items|default:"Show system items" }}
-                        </label>
-                    </div>
-                    <div class="form-check form-switch small mb-0">
-                        <input class="form-check-input" type="checkbox" id="navbarUnsureToggle-{{ mode }}" data-navbar-unsure-toggle>
-                        <label class="form-check-label fw-semibold" for="navbarUnsureToggle-{{ mode }}" data-dlux-tooltip="{{ DLUX_STRINGS.sidebar_show_unsure_help }}">
-                            {{ DLUX_STRINGS.sidebar_show_unsure|default:"Show uncertain entries" }}
-                        </label>
-                    </div>
-                </div>
-            </div>
-            <label class="visually-hidden" for="dlux-navbar-route-search-{{ mode }}">{{ DLUX_STRINGS.label_keyword }}</label>
-            <input id="dlux-navbar-route-search-{{ mode }}" type="search" class="form-control glass-input form-control-sm mb-3"
-                   placeholder="{{ DLUX_STRINGS.navbar_route_search }}" data-navbar-route-search>
-            <div class="dlux-navbar-route-list" data-navbar-route-list></div>
-        </section>
-    </div>
+    {% include 'dlux/helpers/tree_builder.html' with name='dlux-navbar-tree-'|add:mode tree_title=DLUX_STRINGS.navbar_selected_tree tree_text=DLUX_STRINGS.navbar_selected_tree_desc catalog_title=DLUX_STRINGS.navbar_available_routes search_label=DLUX_STRINGS.navbar_route_search empty_text=DLUX_STRINGS.navbar_empty_tree no_match_text=DLUX_STRINGS.navbar_no_routes add_group_label=DLUX_STRINGS.navbar_add_manual_node %}
 </div>

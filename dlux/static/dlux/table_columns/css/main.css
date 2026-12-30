@@ -49,8 +49,8 @@
     white-space: nowrap;
 }
 
-.dlux-table-columns__header.is-dragging { opacity: .5; }
-.dlux-table-columns__header.is-drop-target { outline: 2px solid var(--bs-primary); }
+/* A plain button turns to the main colour under the pointer and the focus, and keeps its dark ink. */
+.dlux-table-columns__header .btn:is(:hover, :focus-visible, :active) { background: var(--dlux-hover-bg); }
 .dlux-table-columns__arrow { display: inline-block; }
 .dlux-table-columns__header:dir(rtl) .dlux-table-columns__arrow { transform: rotate(180deg); }
 .dlux-table-columns [data-column-move] { min-inline-size: 2rem; min-block-size: 2rem; }
@@ -61,6 +61,290 @@
 .dlux-table-columns__header--eye.is-removed .dlux-table-columns__handle { text-decoration: none; }
 .dlux-table-columns__eye { min-inline-size: 2rem; min-block-size: 2rem; }
 .dlux-table-columns__header.is-active { outline: 2px solid var(--bs-primary); }
+
+.dlux-table-columns__sort {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    margin-inline-end: auto;
+}
+
+.dlux-table-sorting { display: grid; gap: .5rem; }
+
+.dlux-table-sorting__head,
+.dlux-table-sorting__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.dlux-table-sorting__head { justify-content: space-between; min-block-size: 2rem; }
+.dlux-table-sorting__head .btn,
+.dlux-table-sorting__tools .btn { display: inline-flex; align-items: center; gap: .35rem; }
+.dlux-table-sorting__add { flex: 0 1 14rem; min-inline-size: 9rem; }
+.dlux-table-sorting__choice { position: relative; display: block; }
+.dlux-table-sorting__choice .form-select { padding-inline-end: 2rem; }
+.dlux-table-sorting__choice .bi {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: .75rem;
+    translate: 0 -50%;
+    font-size: .75rem;
+    line-height: 1;
+    pointer-events: none;
+}
+.dlux-table-sorting__list { display: grid; gap: .35rem; }
+
+.dlux-table-sorting__row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(8rem, 13rem) auto;
+    align-items: center;
+    column-gap: .4rem;
+    padding: .2rem .35rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .4rem;
+}
+
+.dlux-table-sorting__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlux-table-sorting__grip,
+.dlux-table-sorting__out { min-inline-size: 2rem; min-block-size: 2rem; padding-inline: .25rem; }
+.dlux-table-sorting__row .btn:is(:hover, :focus-visible, :active) { background: var(--dlux-hover-bg); }
+.dlux-table-sorting__out { grid-column: 5; }
+.dlux-table-sorting__row-note { grid-column: 3 / -1; color: var(--bs-secondary-color); }
+.dlux-table-sorting [hidden] { display: none !important; }
+
+.dlux-table-downloads {
+    display: grid;
+    gap: .5rem;
+    padding-block-start: .75rem;
+    border-block-start: 1px solid var(--bs-border-color);
+}
+
+.dlux-table-downloads__kinds { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.dlux-table-downloads .form-check { display: flex; align-items: center; gap: .5rem; min-block-size: 2rem; margin: 0; padding: 0; }
+.dlux-table-downloads .form-check-input { flex: none; float: none; margin: 0; }
+
+.dlux-table-downloads__files { display: grid; justify-items: start; gap: .4rem; min-inline-size: 0; }
+
+.dlux-table-downloads__fold { min-inline-size: 0; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+.dlux-table-downloads__summary {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-block-size: 2.25rem;
+    padding: .25rem .65rem;
+    border-radius: inherit;
+    list-style: none;
+    cursor: pointer;
+}
+.dlux-table-downloads__summary::-webkit-details-marker { display: none; }
+.dlux-table-downloads__summary:hover { background: var(--dlux-hover-bg); }
+.dlux-table-downloads__summary:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+.dlux-table-downloads__what { flex: none; }
+.dlux-table-downloads__now {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-inline-size: 0;
+    font-size: .875em;
+}
+/* Cut at the end of its own direction: a Latin name on an Arabic page keeps its beginning. */
+.dlux-table-downloads__now bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlux-table-downloads__summary .bi { flex: none; font-size: .75rem; transition: rotate .15s; }
+.dlux-table-downloads__fold[open] > .dlux-table-downloads__summary .bi,
+.dlux-table-tiles__more[aria-expanded="true"] .bi { rotate: 180deg; }
+/* Open, the body says it. */
+.dlux-table-downloads__fold[open] .dlux-table-downloads__now { visibility: hidden; }
+.dlux-table-downloads__body { display: grid; justify-items: start; gap: .6rem; padding: .35rem .65rem .65rem; }
+.dlux-table-downloads .btn { display: inline-flex; align-items: center; gap: .35rem; }
+
+.dlux-table-downloads__line { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; inline-size: 100%; }
+.dlux-table-downloads__before { flex: 0 1 16rem; min-inline-size: 11rem; }
+.dlux-table-downloads__text { flex: 0 1 16rem; min-inline-size: 11rem; inline-size: auto; }
+.dlux-table-downloads__example { display: grid; justify-items: start; gap: .15rem; max-inline-size: 100%; }
+.dlux-table-downloads__name { overflow-wrap: anywhere; }
+
+.dlux-table-tiles { display: grid; justify-items: start; gap: .5rem; }
+.dlux-table-tiles__box { display: flex; flex-wrap: wrap; gap: .4rem; }
+.dlux-table-tile {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    max-inline-size: 100%;
+    min-block-size: 2.1rem;
+    padding-block: .2rem;
+    padding-inline: .35rem .7rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 2rem;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+}
+.dlux-table-tile:hover:not(:disabled, [aria-disabled="true"]) { background: var(--dlux-hover-bg); }
+.dlux-table-tile:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+.dlux-table-tile[aria-pressed="true"] { border-color: var(--bs-primary); }
+.dlux-table-tile:disabled { opacity: .55; }
+.dlux-table-tile[aria-disabled="true"] { cursor: default; }
+.dlux-table-tile.is-gone .dlux-table-tile__name { text-decoration: line-through; }
+.dlux-table-tile__name { min-inline-size: 0; overflow-wrap: anywhere; }
+.dlux-table-tile__place {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 50%;
+    font-size: .75rem;
+    line-height: 1;
+}
+
+/* --- The list of all fields with a text in the other languages --- */
+.dlux-label-fields__host { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.dlux-label-fields [hidden] { display: none !important; }
+.dlux-label-fields .btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+
+.dlux-label-fields__site,
+.dlux-label-fields__tools,
+.dlux-label-fields__bar,
+.dlux-label-fields__question,
+.dlux-label-fields__line { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.dlux-label-fields__site { padding: .6rem .75rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; }
+.dlux-label-fields__site .dlux-label-fields__help,
+.dlux-label-fields__question { flex: 1 0 100%; }
+.dlux-label-fields__question > p { flex: 1 1 20rem; }
+.dlux-label-fields__named { display: inline-flex; align-items: center; gap: .4rem; min-inline-size: 0; }
+.dlux-label-fields__named > :last-child { min-inline-size: 0; }
+.dlux-label-fields .dlux-label-fields__host :is(.form-select, input[type="search"]) { min-block-size: 2.2rem; margin: 0; padding-block: .2rem !important; }
+.dlux-label-fields .form-select { padding-inline-end: 2rem !important; text-overflow: ellipsis; }
+.dlux-label-fields__choice { flex: 0 1 10rem; inline-size: 10rem; }
+.dlux-label-fields__choice .form-select { inline-size: 100%; }
+.dlux-label-fields__tools input { flex: 1 1 12rem; min-inline-size: 0; inline-size: auto; }
+
+.dlux-label-fields__group { border: 1px solid var(--bs-border-color); border-radius: .5rem; }
+.dlux-label-fields__group + .dlux-label-fields__group { margin-block-start: .6rem; }
+.dlux-label-fields .form-check { display: flex; align-items: center; gap: .55rem; min-block-size: 2rem; margin: 0; padding: 0; }
+.dlux-label-fields .form-check-input { flex: none; float: none; margin: 0; }
+.dlux-label-fields .form-check-input:indeterminate { border-color: var(--primal); background-color: var(--primal); }
+.dlux-label-fields .form-check-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.dlux-label-fields .dlux-label-fields__head { padding: .2rem .75rem; border-block-end: 1px solid var(--bs-border-color); }
+.dlux-label-fields__row {
+    display: grid;
+    grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) minmax(0, auto) auto;
+    align-items: center;
+    gap: 0 .75rem;
+    min-block-size: 2.25rem;
+    padding: .1rem .75rem;
+}
+.dlux-label-fields__row:not(.is-open):hover { background: var(--dlux-hover-bg); }
+.dlux-label-fields__numbers { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .6rem; }
+.dlux-label-fields__numbers .btn { padding-block: .1rem; }
+.dlux-label-fields__more,
+.dlux-label-fields__clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-block-size: 1.9rem;
+    padding: 0 .5rem;
+    border: 0;
+    border-radius: .4rem;
+    background: none;
+    color: var(--bs-secondary-color);
+}
+:is(.dlux-label-fields__more, .dlux-label-fields__clear):is(:hover, :focus-visible) { background: var(--dlux-hover-bg); color: var(--title); }
+.dlux-label-fields__more { grid-column: 4; }
+.dlux-label-fields__clear { margin-inline-start: auto; }
+.dlux-label-fields__more .bi { font-size: .7rem; transition: rotate .15s; }
+.dlux-label-fields__more[aria-expanded="true"] .bi { rotate: 180deg; }
+.dlux-label-fields__warning { color: var(--dlux-warning-text); }
+.dlux-label-fields__records { display: grid; grid-template-columns: minmax(0, 1fr); grid-column: 1 / -1; gap: .5rem; padding-block: .25rem .6rem; padding-inline-start: 1.6rem; }
+.dlux-label-fields__missing { max-block-size: 14rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.dlux-label-fields__missing:empty { display: none; }
+.dlux-label-fields__missing li { padding-block: .1rem; overflow-wrap: anywhere; }
+.dlux-label-fields__nothing { padding: .5rem 0; }
+
+/* It covers what scrolls behind it, so it needs a ground of its own. */
+.dlux-label-fields__bar {
+    position: sticky;
+    /* The body that scrolls has a padding, and rows would show below the bar. */
+    inset-block-end: -1rem;
+    z-index: 5;
+    gap: .4rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background: var(--bs-body-bg);
+    box-shadow: 0 -4px 14px rgb(0 0 0 / .1);
+}
+.dlux-setup-scroll .dlux-label-fields__bar { inset-block-end: -.75rem; }
+.dlux-label-fields__many { margin-inline-end: .25rem; }
+.dlux-label-fields .dlux-label-fields__menus { display: none; }
+.dlux-label-fields__menu .form-select { inline-size: auto; max-inline-size: 16rem; }
+.dlux-label-fields__lists { position: relative; }
+.dlux-label-fields__lists summary { list-style: none; }
+.dlux-label-fields__lists summary::-webkit-details-marker { display: none; }
+.dlux-label-fields__lists-box {
+    position: absolute;
+    inset-block-end: calc(100% + .3rem);
+    inset-inline-start: 0;
+    inline-size: max-content;
+    max-inline-size: 16rem;
+    padding: .4rem .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .5rem;
+    background: var(--bs-body-bg);
+    box-shadow: 0 4px 14px rgb(0 0 0 / .15);
+}
+
+.dlux-label-fields__of-table { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+
+.dlux-automatic-labels { display: grid; gap: .35rem; min-inline-size: 0; }
+.dlux-automatic-labels__about { display: grid; gap: .35rem; }
+.dlux-automatic-labels__about:empty { display: none; }
+.dlux-automatic-labels__buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.dlux-automatic-labels__unknown { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .35rem .5rem; padding-block: .15rem; overflow-wrap: anywhere; }
+.dlux-automatic-labels__unknown input:nth-of-type(n + 2) { grid-column: 3; }
+.dlux-label-words [data-label-words-list], .dlux-label-words__list { display: grid; gap: .4rem; }
+.dlux-label-words__head { display: flex; flex-wrap: wrap; gap: .4rem; }
+.dlux-label-words__head input { flex: 1 1 12rem; min-inline-size: 0; inline-size: auto; }
+.dlux-label-words [data-words-more] { justify-self: start; }
+.dlux-label-words__line { display: grid; grid-template-columns: repeat(var(--dlux-languages, 2), minmax(0, 1fr)) auto; gap: .4rem; }
+
+.dlux-table-columns__below { margin-block-start: 1.5rem; }
+
+.dlux-table-downloads [hidden], .dlux-label-words [hidden] { display: none !important; }
+
+@media (pointer: coarse) {
+    .dlux-table-sorting__grip,
+    .dlux-table-sorting__out,
+    .dlux-table-columns__sort { min-inline-size: 44px; min-block-size: 44px; }
+    .dlux-table-downloads .form-check,
+    .dlux-table-downloads .form-check-label,
+    .dlux-table-downloads__summary,
+    .dlux-table-downloads .btn,
+    .dlux-label-fields .btn,
+    .dlux-label-fields .dlux-label-fields__host :is(.form-select, input[type="search"]),
+    .dlux-label-fields__more,
+    .dlux-label-fields__clear,
+    .dlux-label-fields .form-check,
+    .dlux-label-fields .form-check-label,
+    .dlux-label-words .btn,
+    .dlux-label-words input,
+    .dlux-automatic-labels summary,
+    .dlux-table-tile { min-block-size: 44px; }
+    :is(.dlux-table-downloads, .dlux-label-fields) .form-check-label { display: flex; align-items: center; }
+}
+
+@media (max-width: 400px) {
+    .dlux-table-sorting__row { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+    .dlux-table-sorting__out { grid-column: 4; grid-row: 1; }
+    .dlux-table-sorting__way { grid-column: 3 / -1; grid-row: 2; }
+}
 
 /* A plain button turns to the main colour under the pointer and the focus, and keeps its dark ink. */
 .dlux-table-columns__header .btn:is(:hover, :focus-visible, :active) { background: var(--dlux-hover-bg); }
@@ -94,4 +378,30 @@
         min-inline-size: 44px;
         min-block-size: 40px;
     }
+
+    /* The name first, and what holds for it below. */
+    .dlux-label-fields__row { grid-template-columns: minmax(0, 1fr) auto; padding-block: .25rem .4rem; }
+    .dlux-label-fields__row > .dlux-label-fields__name { grid-column: 1; }
+    .dlux-label-fields__more { grid-column: 2; grid-row: 1; }
+    .dlux-label-fields__state,
+    .dlux-label-fields__numbers { grid-column: 1 / -1; justify-content: flex-start; padding-inline-start: 1.6rem; }
+    .dlux-label-fields__records { padding-inline-start: 0; }
+    .dlux-label-fields__site .dlux-label-fields__named { justify-content: space-between; inline-size: 100%; }
+    /* It covers little of the list: the menus stand behind a button, and a question takes the place of all the rest.
+       Both menus say "As the site" too. */
+    .dlux-label-fields__bar { gap: .35rem; padding: .4rem .5rem; }
+    .dlux-label-fields .dlux-label-fields__menus { display: inline-flex; }
+    .dlux-label-fields__bar:not(.is-open) > :is(.dlux-label-fields__menu, .dlux-label-fields__lists, [data-bar="asProject"]),
+    .dlux-label-fields__bar.is-asking:has(.dlux-label-fields__question) > :not(.dlux-label-fields__question) { display: none; }
+    .dlux-label-fields__question > p { flex-basis: 100%; }
+    :root.accessibility-large-text .dlux-label-fields__menus > span { display: none; }
+    :root.accessibility-large-text .dlux-label-fields__clear { order: 0; }
+    :root.accessibility-large-text .dlux-label-fields__bar > :is([data-bar="turnOn"], [data-bar="turnOff"]) { flex: 1 1 40%; order: 1; padding-inline: .25rem; }
+    :root.accessibility-large-text .dlux-label-fields__question > .btn { flex: 1 1 40%; padding-inline: .25rem; }
+    :root.accessibility-large-text .dlux-label-fields__more { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+    .dlux-label-fields__clear { order: 1; }
+    .dlux-label-fields__menu { flex: 1 1 40%; min-inline-size: 8.75rem; order: 2; }
+    .dlux-label-fields__menu .form-select { inline-size: 100%; }
+    .dlux-label-fields__bar > :is([data-bar="asProject"], .dlux-label-fields__lists, .dlux-label-fields__question) { order: 3; }
+    .dlux-label-fields__bar [data-bar="asSite"] { display: none; }
 }

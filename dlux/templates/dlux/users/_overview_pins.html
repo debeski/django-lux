@@ -1,0 +1,32 @@
+{# What the person pinned, in their order (dlux/option_pins.py, js/option_pins.js). A project's #}
+{# card that cannot be drawn is left out, as on Preferences.                                    #}
+{% load dlux_tags %}{% dlux_drawn_units overview_pins look='row' as drawn_pins %}
+<section class="dlux-settings-section dlux-option-panel dlux-overview__pins" aria-labelledby="dlux-overview-pins" data-overview-part="pins" data-dlux-pins data-dlux-options>
+    <div class="dlux-overview__pins-head">
+        <h6 class="fw-bold" id="dlux-overview-pins">{{ DLUX_STRINGS.pins_title }}</h6>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-dlux-pins-clear data-confirm-text="{{ DLUX_STRINGS.pins_clear_confirm }}"{% if not drawn_pins %} hidden{% endif %}>{{ DLUX_STRINGS.pins_clear }}</button>
+    </div>
+    <p class="dlux-overview__line" data-dlux-pins-empty{% if drawn_pins %} hidden{% endif %}><i class="bi bi-pin-angle" aria-hidden="true"></i> {{ DLUX_STRINGS.pins_empty }} <a href="{% url 'options_view' %}">{{ DLUX_STRINGS.pins_open_preferences }}</a></p>
+    {% if drawn_pins %}
+    <div class="dlux-pins" role="list" data-dlux-sortable="grid" data-dlux-sortable-name="{{ DLUX_STRINGS.pins_title }}">
+        {% for entry in drawn_pins %}{% with unit=entry.unit drawn=entry.drawn %}
+        <div class="dlux-pin{% if unit.kind != 'option' and unit.kind != 'card' %} dlux-pin--action{% endif %}" data-dlux-sortable-item="{{ unit.id }}" data-dlux-sortable-label="{{ entry.title }}" role="listitem">
+            <button type="button" class="dlux-pin__grip no-print" data-dlux-sortable-handle aria-label="{{ DLUX_STRINGS.sidebar_reorder }}: {{ entry.title }}"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+            <div class="dlux-pin__body dlux-option-rows">
+                {% if unit.kind == 'card' %}
+                {% dlux_option_row slug=unit.card icon=unit.icon title=entry.title class='dlux-option-row--project' %}{{ drawn }}{% enddlux_option_row %}
+                {% elif unit.kind != 'option' or '.' in unit.id %}
+                {{ drawn }}
+                {% elif unit.id == 'option:scanlink' %}
+                <div class="dlux-option-row"><div class="dlux-option-row__title">{{ entry.title }}</div></div>
+                {{ drawn }}
+                {% else %}
+                {% dlux_option_row slug=unit.card title=entry.title desc=entry.description %}<div class="dlux-option-row__control">{{ drawn }}</div>{% enddlux_option_row %}
+                {% endif %}
+            </div>
+            {% dlux_option_pin unit.id entry.title %}
+        </div>
+        {% endwith %}{% endfor %}
+    </div>
+    {% endif %}
+</section>

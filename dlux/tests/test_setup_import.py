@@ -5,6 +5,7 @@ the wizard from them, so whatever the wizard can show, a file can fill. Everythi
 here goes through the page: choose a file, load the wizard again, send what it drew.
 """
 import json
+from contextlib import contextmanager
 from copy import deepcopy
 from html.parser import HTMLParser
 from unittest.mock import patch
@@ -21,7 +22,7 @@ from django.urls import reverse
 
 from dlux import options
 from dlux.models import SystemSettings
-from dlux.system.constants import SETUP_STEP_EXTRAS, SETUP_STEP_IDENTITY, SETUP_STEP_NOTIFICATIONS
+from dlux.system.constants import SETUP_STEP_EMAIL, SETUP_STEP_EXTRAS, SETUP_STEP_IDENTITY, SETUP_STEP_NOTIFICATIONS
 from dlux.tests import test_round2_ui
 from dlux.tests.test_settings_persistence import _leaves, _put
 from dlux.system.registry import iter_setting_groups
@@ -29,6 +30,13 @@ from dlux.utils.import_export import apply_system_settings_import, export_system
 from dlux.views.options import SETUP_IMPORT_KEY
 
 FORMAT = 'django-lux.system-settings'
+
+
+@contextmanager
+def no_mail():
+    status = {'available': False, 'reason': 'disabled'}
+    with patch('dlux.utils.get_email_service_status', return_value=status):
+        yield
 
 
 class _WizardFields(HTMLParser):
@@ -212,6 +220,19 @@ class RoundTripTests(SetupImportCase):
         self.assertEqual(saved.backup_config['schedule_interval_hours'], before['backup_config']['schedule_interval_hours'])
         self.assertEqual(saved.auth_config['login_lockout_threshold'], before['login_lockout_threshold'])
 
+    def test_a_file_with_older_names_beside_the_homepage_of_the_project(self):
+        with override_settings(DLUX_CONFIG={'homepage_config': {'default_url': '/mine/', 'public': {'title': 'Mine'}}}):
+            self.start()
+            saved = self.import_and_finish({
+                'home_url': '/brought/', 'public_root': True, 'backup_config': {'use_celery': False},
+                'sidebar_config': {'show_sections_manager': False}})
+        self.assertIs(saved.titlebar_config['show_sections_button'], False)
+        self.assertEqual(saved.homepage_config['default_url'], '/brought/')
+        self.assertEqual(saved.homepage_config['public']['title'], 'Mine')
+        self.assertIs(saved.homepage_config['public']['enabled'], True)
+        self.assertEqual(saved.home_url, '/brought/')
+        self.assertIs(saved.backup_config['run_in_background'], False)
+
     def test_what_is_changed_after_choosing_the_file_wins(self):
         saved = self.import_and_finish(
             {'default_theme': 'dark', 'backup_config': {'max_backups_to_keep': 9, 'retention_days': 99}},
@@ -300,7 +321,7 @@ class MailTests(SetupImportCase):
         refused = self.client.post(self.url, fields)
         self.assertEqual(refused.status_code, 200)
         self.assertEqual(set(refused.context['form'].errors), {'public_registration_enabled', 'email_2fa'})
-        self.assertContains(refused, "<div class='invalid-feedback d-block'>This needs working email.", count=2)
+        self.assertContains(refused, "<div class='invalid-feedback text-danger d-block'>This needs working email.", count=2)
         saved = self.finish(public_registration_enabled='', email_2fa='')
         self.assertFalse(saved.registration_config['public_registration_enabled'])
         self.assertFalse(saved.auth_config['email_2fa'])
@@ -312,8 +333,7 @@ class MailTests(SetupImportCase):
         self.assertTrue(form.fields['public_registration_enabled'].disabled)
 
     def test_what_the_project_turned_on_can_be_turned_off(self):
-        no_mail = patch('dlux.forms.system_settings.get_email_service_status', return_value={'available': False, 'reason': 'disabled'})
-        with no_mail, override_settings(DLUX_CONFIG={'public_registration_enabled': True, 'email_2fa': True}):
+        with no_mail(), override_settings(DLUX_CONFIG={'public_registration_enabled': True, 'email_2fa': True}):
             self.start()
             fields = self.fields()
             self.assertIn('public_registration_enabled', fields)
@@ -331,10 +351,11 @@ class MailTests(SetupImportCase):
 
 
     def test_mail_notifications_of_the_file_wait_for_mail(self):
-        with patch('dlux.forms.system_settings.get_email_service_status', return_value={'available': False, 'reason': 'disabled'}):
+        with no_mail():
             saved = self.import_and_finish({'notification_config': {'email': {'enabled': True, 'default': True}}})
             self.assertEqual(saved.notification_config['email'], {'enabled': True, 'default': True})
-            for step, kept in ((SETUP_STEP_IDENTITY, True), (SETUP_STEP_EXTRAS, True), (SETUP_STEP_NOTIFICATIONS, False)):
+            # Mail that does not work takes them away with its own step; they send nothing before.
+            for step, kept in ((SETUP_STEP_IDENTITY, True), (SETUP_STEP_NOTIFICATIONS, True), (SETUP_STEP_EMAIL, False)):
                 saved = self.save_step(step)
                 self.assertEqual(saved.notification_config['email'], {'enabled': kept, 'default': kept}, step)
             self.start()

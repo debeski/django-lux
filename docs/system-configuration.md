@@ -32,15 +32,15 @@ And their sign-in pages:
 
 ## The steps
 
-Nineteen steps, and one more when the project brings settings of its own. Each page
+Twenty steps, and one more when the project brings settings of its own. Each page
 explains every switch, field, selector and builder of its step.
 
 | For | Steps |
 |---|---|
 | **The site's identity** | [Branding](settings/branding.md) · [Languages](settings/languages.md) |
-| **Its look** | [Themes & Fonts](settings/themes-and-fonts.md) · [Titlebar](settings/titlebar.md) · [Sidebar](settings/sidebar.md) · [Navbar](settings/navbar.md) · [Components](settings/components.md) |
+| **Its look** | [Themes & Fonts](settings/themes-and-fonts.md) · [Titlebar](settings/titlebar.md) · [Sidebar](settings/sidebar.md) · [Bottom Bar](settings/bottom-bar.md) · [Navbar](settings/navbar.md) · [Components](settings/components.md) |
 | **Its pages** | [Home & Public Pages](settings/home-and-public-pages.md) · [Login Page](settings/login-page.md) · [Profile Page](settings/profile-page.md) |
-| **Working with lists** | [Ribbon](settings/ribbon.md) · [Tables](settings/tables.md) · [Global Search](settings/global-search.md) |
+| **Working with lists** | [Ribbon](settings/ribbon.md) · [Tables and data](settings/tables.md) · [Global Search](settings/global-search.md) |
 | **People and safety** | [Access & Security](settings/access-and-security.md) · [Logging](settings/logging.md) · [System Backup](settings/system-backup.md) |
 | **Messages** | [Email Service](settings/email.md) · [Notifications](settings/notifications.md) |
 | **Optional parts** | [Extra Features](settings/extra-features.md) |
@@ -93,11 +93,11 @@ Save validates settings on the server across all steps. A field hidden on the cu
 step cannot prevent the form from being submitted; validation errors return with the
 step that owns the field available for correction.
 
-![The first-run wizard, open on Branding, with its nineteen steps and the project's own step above it](images/setup-wizard.webp)
+![The first-run wizard, open on Branding, with its twenty steps and the project's own step above it](images/setup-wizard.webp)
 
-The wizard has nineteen steps, in the order of `SETUP_STEPS`
+The wizard has twenty steps, in the order of `SETUP_STEPS`
 (`dlux/system/constants.py`): Branding, Languages, Email Service, Access & Security,
-Themes & Fonts, Titlebar, Sidebar, Navbar, Ribbon, Tables, Components, Home & Public
+Themes & Fonts, Titlebar, Sidebar, Bottom Bar, Navbar, Ribbon, Tables, Components, Home & Public
 Pages, Login Page, Profile Page, Global Search, Notifications, Logging, System Backup and
 Extra Features. [The steps](#the-steps) links to the page of each.
 
@@ -113,7 +113,8 @@ only the selected category. Browser validation checks only that category, and th
 other categories keep their stored values on save; the first-run wizard checks every
 step before it saves. Setup export/import is intended for reusable development
 and staging configuration: it exports settings JSON, not uploaded logo/favicon
-binaries or host-specific email verification state. An imported file, in the wizard
+binaries or host-specific email verification state. The file is
+[named](backups.md#names-of-downloaded-files) after the project and the time. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file
 that is larger, is not JSON, holds `NaN`, an infinite number or a character no page
 can show (NUL, half of a surrogate pair), nests too deep to parse or is not a settings
@@ -149,7 +150,7 @@ hide the text around them in the titlebar and every page title.
 A preview is a real page rendered by the server with the unsaved form — never a page
 patched in the browser. **Preview** (and a section's eye) POSTs the form to
 `system_settings_preview_draft` (`/sys/settings/preview/draft/`), which validates it
-exactly as a save would (an Options step adds `?step=N`, as its own save does) and
+exactly as a save would (the form of one step adds `?step=N`) and
 answers with a short-lived token instead of saving.
 
 A frame then loads an ordinary page with `?_dlux_preview=<token>`. For that one
@@ -198,7 +199,7 @@ there.
 - Home and Public Pages: the configured home page, with a visitor/signed-in switch
   when a public page is enabled;
 - Login Page: the login page as a visitor sees it;
-- Profile Page: the profile page.
+- Profile Page: the Account page, with its three sections below each other.
 
 The popup offers the draft's languages and desktop/tablet/mobile widths.
 
@@ -218,7 +219,9 @@ representation; their Preview is disabled with an explanatory tooltip.
 
 ![The Options page of a superuser: system information, updates, and a tile for each settings step](images/options.webp)
 
-`/sys/options/` is the operational hub after setup. It provides personal display
+`/sys/options/` is the operational hub after setup, the **Preferences** tab of
+[the Options tabs](options-tabs.md). Its styles and personal settings are described in
+[The Preferences Page](options-page.md). It provides personal display
 preferences to ordinary users and superuser-only System Settings, setup export,
 backup, Extra Features, and update actions. The System Information card presents
 deployment facts and on-demand service diagnostics; the Tasks row reads the
@@ -262,14 +265,50 @@ invalid input uses the caller's explicit default. Derived credential and
 verification markers and mandatory immutable audit logging retain their own
 prerequisites.
 
-Single and grouped app-namespace writers merge into a row locked with
-`select_for_update()` inside a transaction and write only `extra_config`.
+### Saving settings
 
-An ordinary section save from the Options modal locks the row the same way. When
-another request has written it since the form was built, the submission is re-bound
-to the current row under that lock, so the other request's sections are kept and
-only the submitting section changes. The first-run setup wizard, which saves every
-step at once, keeps whole-form semantics.
+Everything DjangoLux writes to the settings row goes through
+`dlux.system.settings_save.save_settings()`: the settings windows, the first setup,
+"Apply email settings", a reviewed import and its undo, `dlux_settings import`, app
+namespaces, landing pages of groups, font uploads and removed sign-in secrets. It locks
+the row with `select_for_update()` inside a transaction, changes it as it is at that
+moment and saves with the usual signals, whose `update_fields` name the columns.
+
+- **A step saves what it owns.** `STEP_KEYS` in `dlux/system/settings_keys.py` lists the
+  columns and single keys of each step. They are replaced, so a step can empty a list;
+  every other setting stays as it is stored. Two people who save different steps at the
+  same time both keep their change. When both save the same step, the later one wins.
+- **Locked controls keep their values.** A switch the page greyed out, or a secret field
+  left blank, keeps what is stored.
+- **Keys of another version stay.** A key this version does not know is kept in every
+  column by a save, an import and an undo. It goes with `dlux_settings reset` and, inside
+  a list or mapping, with the list or mapping that a step replaces.
+- **Older copies follow.** `home_url`, `public_root_config` and
+  `profile_config.allow_user_home_url` are written from `homepage_config`, the search
+  keys of `titlebar_config` from `search_config`, and the table keys of `layout_config`
+  from `tables_config`. A step names the column that counts; for a plain
+  `SystemSettings.save()` the copy that was changed wins.
+- **The older homepage columns are never read by a page.** Code of a project that writes
+  them alone past `save()`, such as a migration or `queryset.update()`, is heard while
+  `homepage_config` holds nothing but defaults: the row takes them over when it is read,
+  and the next save of the homepage writes both. Beside a homepage that is set they
+  change nothing, so write `homepage_config`.
+
+A few rules reach over the steps (`dlux/system/settings_rules.py`), each for the steps it
+names. The first setup checks all of them.
+
+| Rule | Runs for | What it does |
+|:--|:--|:--|
+| Public registration and emailed two-factor codes need complete mail settings | Email Service, Access & Security | Refuses the save; Access & Security refuses only to turn one on |
+| Required consent needs a terms or privacy policy | Access & Security | Refuses the save |
+| The default theme is one of the allowed themes | Appearance | Refuses the save |
+| A language's font is one of the allowed fonts | Appearance | Takes the first allowed font |
+| The default language is one of the languages | Languages | Takes English, or the first one left |
+| Notifications go out by mail only while the mail settings are complete | Email Service, Notifications | Switches the two mail switches off; the Notifications step leaves one that was on |
+
+A change of the mail connection, "Forgot password?" or a sign-in secret needs the
+current password at every one of these addresses, and only superusers save from them.
+An import is not held to the rules between steps: it stores what was ticked.
 
 Stored settings override the project's `DLUX_CONFIG` per group by its
 `db_override_policy` (`configured_or_non_default`): after setup always, before setup

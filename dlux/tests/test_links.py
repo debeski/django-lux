@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from dlux.auth import linked_devices, typed_password
+from dlux.links import profile_address
 from dlux.models import ActivityLog, ClientApp, DluxNotification, LinkedDevice, SignedOutToken
 from dlux.tests.client_app_case import APP_ID, ClientAppCase, User
 from dlux.translations import get_strings
@@ -367,7 +368,7 @@ class ProfileTests(LinksCase):
         self.typed(user=self.user)
 
     def profile(self):
-        return self.client.get(reverse('user_profile')).content.decode()
+        return self.client.get(profile_address('devices')).content.decode()
 
     def test_people_see_their_own(self):
         self.assertIn(get_strings()['linked_devices_empty'], self.profile())

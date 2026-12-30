@@ -62,7 +62,7 @@ async function save(page, what) {
 }
 
 async function send(page, what) {
-  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/sys/modals/'));
+  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/sys/settings/step/'));
   await page.click(`${MODAL} .dlux-btn-submit`);
   const confirm = page.locator('[data-dlux-confirm-modal].show');
   if (what === 'ocr_enabled') {
@@ -120,7 +120,8 @@ describe('greyed settings keep their values', { concurrency: 1 }, () => {
   test('a first save only fills in what was never stored', async () => {
     const { page, ctx, errors } = await loggedInPage(browser);
     const lost = Object.values(await saveEveryStep(page)).flat();
-    assert.deepEqual(lost.filter((line) => !/: (undefined|null) -> /.test(line)), []);
+    // The first save of Components settles the style of the Options page.
+    assert.deepEqual(lost.filter((line) => !/: (undefined|null) -> /.test(line)), ['options_style_rev: 0 -> 1']);
     assert.deepEqual(unexpected(errors), []);
     await ctx.close();
   });

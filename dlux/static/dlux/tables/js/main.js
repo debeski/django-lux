@@ -445,7 +445,34 @@
         initResizableTables(document);
     }
 
+    // On a phone the menu of Download may open in the flow, and end below the edge (tables/css/main.css).
+    document.addEventListener('shown.bs.dropdown', (event) => {
+        const menu = event.target.closest('.dlux-downloads')?.querySelector('.dropdown-menu');
+        if (menu && getComputedStyle(menu).position === 'static') menu.scrollIntoView({ block: 'nearest' });
+    });
+
+    /** Whether something between a list and the page scrolls or cuts: then its header stays in there. */
+    function isBoxed(list) {
+        for (let box = list.parentElement; box && box !== document.body && box.id !== 'mainContent'; box = box.parentElement) {
+            if (/auto|scroll|hidden/.test(getComputedStyle(box).overflowY)) return true;
+        }
+        return false;
+    }
+
+    const LISTS = '.dlux-table-scroll, .dlux-data-table:not(.dlux-table-scroll > table)';
+    const mark = (list) => list.toggleAttribute('data-dlux-table-boxed', isBoxed(list));
+    // The boxes of the list itself are others on either side of this.
+    window.matchMedia('(max-width: 991.98px) and (min-height: 30rem)').addEventListener('change', () => document.querySelectorAll(LISTS).forEach(mark));
+    /** Which header goes with the page, and below 992px how far: to the end of its table (tables/css/main.css). */
+    const headerRuns = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+        mark(target);
+        const header = target.querySelector(':scope > table > thead');
+        if (header) target.style.setProperty('--dlux-table-run', `${Math.max(0, target.clientHeight - header.offsetHeight)}px`);
+    }));
+
     if (window.DluxDom) {
+        document.querySelectorAll(LISTS).forEach((box) => headerRuns.observe(box));
+        window.DluxDom.onAdded(LISTS, (box) => headerRuns.observe(box));
         window.DluxDom.onAdded('.dlux-table-shell[data-dlux-table-resizable="true"]', initResizableTable);
     } else {
         new MutationObserver((entries) => {

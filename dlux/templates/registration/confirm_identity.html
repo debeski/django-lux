@@ -1,4 +1,5 @@
 {% extends 'registration/public_auth_base.html' %}
+{% load dlux_tags %}
 {% block title %}{{ DLUX_STRINGS.identity_confirm_title }}{% endblock %}
 {% block public_auth_page_class %}dlux-public-auth-page--register{% endblock %}
 
@@ -49,7 +50,7 @@
     {% if next_page %}
     <a href="{{ next_page }}" class="login-register-link">{{ DLUX_STRINGS.btn_back|default:'Back' }}</a>
     {% else %}
-    <a href="{% url 'user_profile' %}" class="login-register-link">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
+    <a href="{% profile_address 'security' %}" class="login-register-link">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
     {% endif %}
 </div>
 {% endblock %}

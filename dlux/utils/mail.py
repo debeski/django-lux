@@ -537,14 +537,27 @@ def email_test_holds(config):
 
 def record_mail_environment():
     """Note the provider for a mark from before ``verified_environment``; True when it did."""
-    row = apps.get_model('dlux', 'SystemSettings').objects.filter(pk=1).first()
-    config = normalize_email_config(row.email_config) if row else {}
-    digest = '' if config.get('verified_environment') or not config.get('verified') else email_environment_digest(config)
-    if not digest:
+    from ..system.settings_save import save_settings
+
+    def digest_of(row):
+        config = normalize_email_config(row.email_config) if row else {}
+        noted = config.get('verified_environment') or not config.get('verified')
+        return '' if noted else email_environment_digest(config)
+
+    if not digest_of(apps.get_model('dlux', 'SystemSettings').objects.filter(pk=1).first()):
         return False
-    row.email_config = {**config, 'verified_environment': digest}
-    row.save(update_fields=['email_config'])
-    return True
+    done = False
+
+    def note(row):
+        nonlocal done
+        digest = digest_of(row)
+        if not digest:
+            return False
+        row.email_config = {**row.email_config, 'verified_environment': digest}
+        done = True
+
+    save_settings(note, update_fields=['email_config'])
+    return done
 
 
 def _relay_login_missing(stored, effective):

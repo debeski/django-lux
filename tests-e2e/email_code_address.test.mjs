@@ -24,7 +24,7 @@ after(async () => {
 });
 
 async function openSetup(page) {
-  await page.goto(`${BASE}/accounts/profile/`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/accounts/profile/?section=security`, { waitUntil: 'networkidle' });
   await page.click('.setup-2fa-btn[data-method="email"]');
   await page.waitForSelector('#email2faAddressInput', { state: 'visible' });
 }

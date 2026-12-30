@@ -26,6 +26,8 @@ class RibbonField:
     label: str = ''
     placeholder: str = ''
     col_class: str = ''
+    # On a search field with the switch "Words / Exact text": 'words' or 'exact'.
+    match: str = ''
 
     @property
     def name(self):
@@ -108,6 +110,11 @@ class Ribbon:
     # How many fields beside the search are filtering: the number on a phone's Filters button.
     filter_count: int = 0
     strings: dict = field(default_factory=dict)
+    # Whether DjangoLux worked `clear_url` out; one that a view names stays as it is.
+    derived_clear_url: bool = False
+    filterset: Any = None
+    # What stands under a search with several words, worked out when the ribbon is drawn.
+    search_line: str = ''
 
     @property
     def tabs(self):
@@ -135,9 +142,13 @@ class Ribbon:
 
     @property
     def main_action(self):
-        """The button a phone keeps in the row; the others are behind its three dots."""
-        buttons = [action for action in self.actions if not action.is_html]
-        return next((action for action in buttons if 'btn-primary' in action.css_class.split()), buttons[0] if buttons else None)
+        """The button a phone keeps in the row; the others are behind the three dots."""
+        def of(action, name):  # A view may put plain dicts on a ready ribbon.
+            return action.get(name) if isinstance(action, dict) else getattr(action, name, None)
+
+        buttons = [action for action in self.actions or () if not (of(action, 'is_html') or of(action, 'html'))]
+        return next((action for action in buttons if 'btn-primary' in (of(action, 'css_class') or '').split()),
+                    buttons[0] if buttons else None)
 
     @property
     def has_advanced(self):
@@ -153,7 +164,8 @@ class Ribbon:
 
     @property
     def skin_class(self):
-        """The skin class, plus any shared chrome class the skin piggybacks on.
+        """The skin class, plus any shared chrome class the skin piggybacks on, and the one
+        that the phone rules of a ribbon in the page go by.
 
 The panel skin also carries `glass-profile` — a dlux-wide class name,
         not this skin's label — because every theme already restyles it, so the

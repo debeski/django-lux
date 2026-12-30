@@ -1,4 +1,4 @@
-"""DjangoLux's task manager: a database queue and ``manage.py dlux_worker``.
+"""DjangoLux's task runner: a database queue and ``manage.py dlux_worker``.
 
 The public API for DjangoLux and for projects:
 

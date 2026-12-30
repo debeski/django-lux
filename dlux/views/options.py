@@ -16,7 +16,6 @@ import logging
 import uuid
 from collections import namedtuple
 from copy import deepcopy
-from pathlib import Path
 
 import django
 from crispy_forms.utils import render_crispy_form
@@ -27,22 +26,21 @@ from django.core.cache import caches
 from django.core.validators import validate_email
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db import connection, transaction
+from django.db import connection
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.context_processors import csrf
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST, require_http_methods
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
 from django.utils.module_loading import import_string
-from django.utils.text import slugify
 
-from dlux import __version__
-from dlux.forms.settings_password import password_question, settings_password_refusal
+from dlux import __version__, option_units
+from dlux.forms.settings_password import PasswordQuestion, password_question
 from dlux.guards import require_current_password
 from dlux.links import home_address
-from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT, SETUP_STEP_EMAIL
+from dlux.system.constants import DEFAULT_HOME_URL, SETUP_STEP_COUNT
 from dlux.notifications import notify
 from dlux.translations import get_current_language_code, get_strings
 from dlux.utils import (
@@ -53,13 +51,15 @@ from dlux.utils import (
     export_system_settings_payload,
     get_email_service_status,
     get_system_config,
+    homepage_settings,
     send_dlux_mail,
     is_global_staff,
     normalize_language_catalog,
-    normalize_homepage_config,
-    normalize_system_names,
 )
 from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
+from dlux.system.settings_keys import with_unknown_keys
+from dlux.system.settings_save import SettingsRefused, save_settings
+from dlux.utils.download_names import _resolve_project_export_slug, download_name  # noqa: F401 - the slug by its earlier address
 from dlux.utils.import_export import (
     SYSTEM_SETTINGS_IMPORT_MAX_BYTES,
     SettingsImportError,
@@ -173,7 +173,8 @@ def _keep_setup_import(request, upload, instance, strings):
     try:
         if upload.size > SYSTEM_SETTINGS_IMPORT_MAX_BYTES:
             raise SettingsImportError('too_large')
-        _payload, settings_found = read_system_settings_import(upload.read(SYSTEM_SETTINGS_IMPORT_MAX_BYTES + 1))
+        _payload, settings_found = read_system_settings_import(
+            upload.read(SYSTEM_SETTINGS_IMPORT_MAX_BYTES + 1), reviewed=False)
         if not settings_found:
             raise SettingsImportError('invalid_file')
         if len(settings_found.get('languages') or ()) > SETUP_IMPORT_MAX_LANGUAGES:
@@ -287,7 +288,7 @@ def _merge_project_sections(instance, sections):
 
 def _configured_home_url():
     config = get_system_config()
-    return home_address(normalize_homepage_config(config.get('homepage_config') or config)['default_url'])
+    return home_address(homepage_settings(config)['default_url'])
 
 try:
     import psutil
@@ -307,59 +308,6 @@ SERVICE_BADGE_CLASSES = {
     'unknown': 'bg-secondary',
 }
 
-
-def _system_settings_english_name(system_settings=None):
-    """The admin-configured English system name, only when one was actually set."""
-    try:
-        if system_settings is None:
-            SystemSettings = apps.get_model('dlux', 'SystemSettings')
-            system_settings = SystemSettings.load()
-        names = normalize_system_names(getattr(system_settings, 'system_names', None))
-        return str(names.get('en') or '').strip()
-    except Exception:
-        return ''
-
-
-# Generic container / work-dir names (e.g. Docker `WORKDIR /app`) that don't identify a
-# project, so the BASE_DIR slug is skipped for these and the configured name takes over.
-_GENERIC_PROJECT_DIR_SLUGS = frozenset({
-    'app', 'apps', 'src', 'source', 'code', 'project', 'projects',
-    'web', 'www', 'site', 'sites', 'backend', 'server', 'srv', 'service',
-    'usr', 'opt', 'home', 'workspace', 'root', 'tmp',
-})
-
-
-def _resolve_project_export_slug(system_settings=None):
-    """Resolve a stable, human-readable slug for the settings export filename.
-
-    Priority: project directory name (BASE_DIR, when not a generic work-dir name) → the
-    configured English system name → the literal ``project``. The first one that produces
-    a non-empty slug wins.
-    """
-    candidates = []
-
-    base_dir = getattr(settings, 'BASE_DIR', None)
-    if base_dir:
-        try:
-            base_name = Path(base_dir).resolve().name
-        except (OSError, RuntimeError, TypeError, ValueError):
-            base_name = str(base_dir).strip()
-        base_slug = slugify(base_name or '').strip('-_')
-        if base_slug and base_slug not in _GENERIC_PROJECT_DIR_SLUGS:
-            candidates.append(base_slug)
-
-    candidates.append(_system_settings_english_name(system_settings))
-
-    for candidate in candidates:
-        slug = slugify(candidate or '').strip('-_')
-        if slug:
-            return slug
-    return 'project'
-
-
-def _system_settings_export_filename(system_settings=None):
-    today = timezone.localdate().isoformat()
-    return f"dlux-{_resolve_project_export_slug(system_settings)}-{today}.json"
 
 SERVICE_STATE_LABEL_KEYS = {
     'online': 'status_online',
@@ -645,6 +593,16 @@ def _get_tasks_service():
     )
 
 
+def site_health(strings):
+    """``(name, status)`` of each service of System Info, for whoever sees that; probes them."""
+    services = (
+        ('database', _get_database_service), ('cache', _get_cache_service), ('tasks', _get_tasks_service),
+        ('email_label', _get_email_service), ('api_status', _get_api_service),
+    )
+    found = ((strings.get(key, ''), _localize_service_status(ask(), strings)) for key, ask in services)
+    return [(name, status) for name, status in found if status]
+
+
 def _get_system_backup_summary():
     try:
         SystemBackup = apps.get_model('dlux', 'SystemBackup')
@@ -671,6 +629,86 @@ def _get_system_backup_summary():
     }
 
 
+def _admin_panel_context(request):
+    """What ``dlux/system/_admin_panel.html`` and its update window read.
+
+    Probes every service, so call it only for a person who sees the panel. The
+    panel also shows ``server_time_backend_display``, which ``options_view``
+    gives every page.
+    """
+    from dlux.updater.service import get_ui_state
+
+    strings = get_strings(get_current_language_code(request))
+    db_service = _localize_service_status(_get_database_service(), strings)
+    cache_service = _localize_service_status(_get_cache_service(), strings)
+    api_service = _localize_service_status(_get_api_service(), strings)
+    tasks_service = _localize_service_status(_get_tasks_service(), strings)
+    email_service = _localize_service_status(_get_email_service(), strings)
+    drf_service = _get_drf_service()
+    os_info = f"{platform.system()} {platform.release()}"
+    python_version = sys.version.split()[0]
+    django_version = django.get_version()
+    decrypter_version = os.getenv('DECRYPTER_VERSION', '').strip()
+    # The Composer that deployed this stack. `COMPOSER_VERSION` is injected
+    # into every service by the Composer run that created it, so it is gone
+    # from web the moment anything else recreates that container — which is
+    # why this row kept vanishing. The agent publishes the same value, and
+    # the agent IS recreated by a deploy, so its copy outlives web's.
+    #
+    # The agent's own version is a different fact and lives on the
+    # deployment rows in Updates and maintenance, not here.
+    composer_version = os.getenv('COMPOSER_VERSION', '').strip()
+    if not composer_version:
+        try:
+            from ..updater import control_link as _control_link
+            from ..updater.service import runtime_store as _runtime_store
+            _agent_status = _control_link.read_agent_status(_runtime_store()) or {}
+            composer_version = str(_agent_status.get('deployer_version') or '').strip()
+        except Exception:
+            composer_version = ''
+
+    try:
+        if psutil is None:
+            raise RuntimeError("psutil is not installed")
+        mem = psutil.virtual_memory()
+        ram_total_gb = mem.total / (1024 ** 3)
+        ram_used_gb = mem.used / (1024 ** 3)
+        ram_percent = mem.percent
+
+        disk = psutil.disk_usage('/')
+        disk_total_gb = disk.total / (1024 ** 3)
+        disk_used_gb = disk.used / (1024 ** 3)
+        disk_percent = disk.percent
+    except Exception:
+        ram_total_gb = ram_used_gb = ram_percent = 0
+        disk_total_gb = disk_used_gb = disk_percent = 0
+
+    update_state = get_ui_state()
+    context = {
+        'os_info': os_info,
+        'python_version': python_version,
+        'django_version': django_version,
+        'decrypter_version': decrypter_version,
+        'composer_version': composer_version,
+        'drf_service': drf_service,
+        'api_service': api_service,
+        'db_service': db_service,
+        'cache_service': cache_service,
+        'tasks_service': tasks_service,
+        'email_service': email_service,
+        'version': __version__,
+        'ram_total': f"{ram_total_gb:.1f}",
+        'ram_used': f"{ram_used_gb:.1f}",
+        'ram_percent': ram_percent,
+        'disk_total': f"{disk_total_gb:.1f}",
+        'disk_used': f"{disk_used_gb:.1f}",
+        'disk_percent': disk_percent,
+        'dlux_update_state': update_state,
+        'can_manage_dlux_updates': bool(request.user.is_superuser and update_state['enabled']),
+    }
+    if request.user.is_superuser:
+        context['system_backup_summary'] = _get_system_backup_summary()
+    return context
 
 
 # Dashboard View removed as per UX enhancements
@@ -678,120 +716,49 @@ def _get_system_backup_summary():
 # def dashboard(request):
 #     ...
 
+# What dlux/system/options.html links itself.
+OPTIONS_PAGE_HAS = option_units.Needs((option_units.SETTINGS_CSS,), (option_units.OPTIONS_CSS,), (option_units.OPTIONS_JS,))
+# System Info and Updates, which are no units.
+ADMIN_PANEL_NEEDS = option_units.Needs(
+    scripts=(option_units.ADMIN_JS, option_units.NOTES_JS, 'dlux/system/js/updater.js', 'dlux/system/js/ops.js'),
+    windows=(option_units.NOTES_WINDOW,),
+)
+UPDATE_REVIEW_NEEDS = option_units.Needs(windows=('dlux/system/update_review_modal.html',))
+
+
 # System Options — Displays accessibility settings and live runtime health
 @login_required
 def options_view(request):
     """
     View for system options, accessibility settings, and live system info.
     """
-    strings = get_strings(get_current_language_code(request))
     show_system_diagnostics = bool(request.user.is_superuser or is_global_staff(request.user))
-
-    diagnostic_context = {}
-
-    if show_system_diagnostics:
-        system_config = get_system_config()
-        db_service = _localize_service_status(_get_database_service(), strings)
-        cache_service = _localize_service_status(_get_cache_service(), strings)
-        api_service = _localize_service_status(_get_api_service(), strings)
-        tasks_service = _localize_service_status(_get_tasks_service(), strings)
-        email_service = _localize_service_status(_get_email_service(), strings)
-        drf_service = _get_drf_service()
-        os_info = f"{platform.system()} {platform.release()}"
-        python_version = sys.version.split()[0]
-        django_version = django.get_version()
-        decrypter_version = os.getenv('DECRYPTER_VERSION', '').strip()
-        # The Composer that deployed this stack. `COMPOSER_VERSION` is injected
-        # into every service by the Composer run that created it, so it is gone
-        # from web the moment anything else recreates that container — which is
-        # why this row kept vanishing. The agent publishes the same value, and
-        # the agent IS recreated by a deploy, so its copy outlives web's.
-        #
-        # The agent's own version is a different fact and lives on the
-        # deployment rows in Updates and maintenance, not here.
-        composer_version = os.getenv('COMPOSER_VERSION', '').strip()
-        if not composer_version:
-            try:
-                from ..updater import control_link as _control_link
-                from ..updater.service import runtime_store as _runtime_store
-                _agent_status = _control_link.read_agent_status(_runtime_store()) or {}
-                composer_version = str(_agent_status.get('deployer_version') or '').strip()
-            except Exception:
-                composer_version = ''
-
-        try:
-            if psutil is None:
-                raise RuntimeError("psutil is not installed")
-            mem = psutil.virtual_memory()
-            ram_total_gb = mem.total / (1024 ** 3)
-            ram_used_gb = mem.used / (1024 ** 3)
-            ram_percent = mem.percent
-
-            disk = psutil.disk_usage('/')
-            disk_total_gb = disk.total / (1024 ** 3)
-            disk_used_gb = disk.used / (1024 ** 3)
-            disk_percent = disk.percent
-        except Exception:
-            ram_total_gb = ram_used_gb = ram_percent = 0
-            disk_total_gb = disk_used_gb = disk_percent = 0
-
-        diagnostic_context = {
-            'os_info': os_info,
-            'python_version': python_version,
-            'django_version': django_version,
-            'decrypter_version': decrypter_version,
-            'composer_version': composer_version,
-            'drf_service': drf_service,
-            'api_service': api_service,
-            'db_service': db_service,
-            'cache_service': cache_service,
-            'tasks_service': tasks_service,
-            'email_service': email_service,
-            'version': __version__,
-            'ram_total': f"{ram_total_gb:.1f}",
-            'ram_used': f"{ram_used_gb:.1f}",
-            'ram_percent': ram_percent,
-            'disk_total': f"{disk_total_gb:.1f}",
-            'disk_used': f"{disk_used_gb:.1f}",
-            'disk_percent': disk_percent,
-        }
 
     server_time = timezone.localtime(timezone.now())
     context = {
         'show_system_diagnostics': show_system_diagnostics,
         'current_time': server_time,
         'server_time_backend_display': server_time.strftime('%Y-%m-%d %H:%M:%S'),
-        'setup_steps': setup_step_cards(get_strings(get_current_language_code(request))),
     }
-    # Permission-filtered landing-page options (when the admin allows per-user landing pages).
-    profile_config = get_system_config().get('profile_config') or {}
-    if profile_config.get('allow_user_home_url'):
-        from dlux.discovery import build_user_home_url_options
-        from dlux.utils import resolve_assigned_home_url
-        context['user_home_url_options'] = build_user_home_url_options(
-            request.user, lang_code=get_current_language_code(request),
-        )
-        assigned = resolve_assigned_home_url(request.user)
-        context['assigned_home_url_option'] = next(
-            (o for o in context['user_home_url_options'] if o['value'] == assigned), None,
-        )
-    if request.user.is_superuser:
-        context['system_backup_summary'] = _get_system_backup_summary()
+    strings = get_strings(get_current_language_code(request))
+    cards = option_units.option_cards(request, strings)
+    needs = option_units.needs_of(unit for card in cards for unit in card['units'])
+    context['option_cards'] = cards
+    context['option_panels'] = option_units.option_panels(cards, strings)
     if show_system_diagnostics:
-        from dlux.updater.service import get_ui_state
-
-        context['dlux_update_state'] = get_ui_state()
-        context['can_manage_dlux_updates'] = bool(
-            request.user.is_superuser and context['dlux_update_state']['enabled']
-        )
+        context.update(_admin_panel_context(request))
+        commands = option_units.COMMAND_UNITS if request.user.is_superuser else ()
+        settings_tiles = option_units.settings_units(request)
+        context['option_commands'] = commands
+        context['option_settings'] = settings_tiles
+        needs += ADMIN_PANEL_NEEDS + option_units.needs_of([*commands, *settings_tiles])
+        if context['can_manage_dlux_updates']:
+            needs += UPDATE_REVIEW_NEEDS
+    context['option_needs'] = needs - OPTIONS_PAGE_HAS
     # App-contributed Options cards (registry-driven, permission-filtered and
     # sandbox-rendered — a failing card is dropped, never blanks the page).
-    from dlux.options import get_visible_app_settings, get_visible_app_settings_tiles, render_cards
+    from dlux.options import render_cards
     context['dlux_option_cards'] = render_cards(request)
-    context['dlux_app_settings'] = get_visible_app_settings(request)
-    context['dlux_app_settings_tiles'] = get_visible_app_settings_tiles(request)
-
-    context.update(diagnostic_context)
     return render(request, 'dlux/system/options.html', context)
 
 
@@ -1344,7 +1311,8 @@ def export_system_settings_view(request):
     payload = export_system_settings_payload(instance)
     content = json.dumps(payload, ensure_ascii=False, indent=2)
     response = HttpResponse(content, content_type='application/json; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="{_system_settings_export_filename(instance)}"'
+    response['Content-Disposition'] = content_disposition_header(
+        True, download_name('settings', extension='json', system_settings=instance))
     return response
 
 
@@ -1360,45 +1328,37 @@ def email_config_apply_view(request):
     edits, applies, and tests in one pass instead of saving the modal, reopening it
     and navigating back to the step.
 
-    Only ``email_config`` is written. The form is bound in single-step mode for the
-    Email step, so every other step's values pass through its preservation cleaners
-    untouched, and the same packing/normalizing path runs as a full save.
+    It is the Email step's own save: only what that step owns is written, and the mail
+    switches of notifications go off when the applied connection cannot send.
     """
     if not request.user.is_superuser:
         raise PermissionDenied
 
     strings = get_strings(get_current_language_code(request))
-    SystemSettingsForm = import_string('dlux.forms.SystemSettingsForm')
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    # Locked, so that the row it was checked against is the row it writes.
-    with transaction.atomic():
-        instance, _ = SystemSettings.objects.select_for_update().get_or_create(pk=1)
-        form = SystemSettingsForm(data=request.POST, instance=instance, request=request, step=SETUP_STEP_EMAIL)
-        if not form.is_valid():
-            if form.password_refusal:
-                return password_question(form.password_refusal)
-            errors = []
-            for field, field_errors in form.errors.items():
-                label = form.fields[field].label if field in form.fields else None
-                errors.extend(f"{label}: {error}" if label else str(error) for error in field_errors)
-            return JsonResponse(
-                {
-                    'ok': False,
-                    'message': '; '.join(errors)
-                    or strings.get('email_apply_failed', 'Could not apply the email settings.'),
-                },
-                status=400,
-            )
-
-        config = (form.cleaned_data or {}).get('email_config')
-        if not isinstance(config, dict):
-            return JsonResponse(
-                {'ok': False, 'message': strings.get('email_apply_failed', 'Could not apply the email settings.')},
-                status=400,
-            )
-
-        instance.email_config = config
-        instance.save(update_fields=['email_config'])
+    instance = apps.get_model('dlux', 'SystemSettings').objects.filter(pk=1).first()
+    form = import_string('dlux.forms.settings_steps.settings_step_form')('email')(
+        request.POST, instance=instance, request=request)
+    saved = form.is_valid()
+    if saved:
+        try:
+            config = form.save().email_config
+        except ValidationError:
+            saved = False
+    if not saved:
+        if form.password_refusal:
+            return password_question(form.password_refusal)
+        errors = []
+        for field, field_errors in form.errors.items():
+            label = form.fields[field].label if field in form.fields else None
+            errors.extend(f"{label}: {error}" if label else str(error) for error in field_errors)
+        return JsonResponse(
+            {
+                'ok': False,
+                'message': '; '.join(errors)
+                or strings.get('email_apply_failed', 'Could not apply the email settings.'),
+            },
+            status=400,
+        )
 
     ActivityLog = apps.get_model('dlux', 'ActivityLog')
     ActivityLog.safe_log(user=request.user, action='UPDATE', model_name='Dlux Email Settings')
@@ -1433,20 +1393,27 @@ def signin_secret_remove_view(request, provider):
     if provider not in PROVIDERS:
         raise Http404
 
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    instance = SystemSettings.load()
-    extra = dict(instance.extra_config or {})
-    config = normalize_signin_config(extra.get('signin'))
     name = SECRET_FIELDS[provider]
-    if config[provider][SECRET_KEYS[provider]]:
+    config = None
+
+    def remove(row):
+        nonlocal config
+        extra = dict(row.extra_config or {})
+        config = normalize_signin_config(extra.get('signin'))
+        if not config[provider][SECRET_KEYS[provider]]:
+            return False
         config[provider][SECRET_KEYS[provider]] = ''
-        extra['signin'] = normalize_signin_config(config)
-        instance.extra_config = extra
-        if refusal := settings_password_refusal(request, instance):
-            return password_question(refusal)
+        extra['signin'] = with_unknown_keys('extra_config', extra, {'signin': config})['signin']
+        row.extra_config = extra
         # Logged once below, by the field's name only.
-        instance.skip_signal_logging = True
-        instance.save(update_fields=['extra_config'])
+        row.skip_signal_logging = True
+
+    try:
+        instance = save_settings(
+            remove, update_fields=['extra_config'], person=request.user, password=PasswordQuestion(request))
+    except SettingsRefused as refused:
+        return password_question(refused.password)
+    if getattr(instance, 'skip_signal_logging', False):
         log_user_action(request, 'UPDATE', instance=instance,
                         details={name: {'old': SENSITIVE_ACTIVITY_MASK, 'new': ''}})
 
@@ -1460,30 +1427,38 @@ def signin_secret_remove_view(request, provider):
     })
 
 
-def _record_email_verification(verified):
+def _record_email_verification(verified, tested=None):
     """Persist the outcome of a test send onto email_config.
 
     The test result is what unlocks the mail-dependent settings, so it is stored
     against a fingerprint of the exact connection it was run over; editing any
     connection field later re-arms verification automatically (see
-    normalize_email_config). Returns the resulting verified flag.
+    normalize_email_config). ``tested`` is the configuration the test went over (the stored one
+    if left out): a row that holds another connection by now keeps its own result.
+    Returns the resulting flag.
     """
     from ..system.normalizers import email_config_fingerprint, normalize_email_config
 
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    instance = SystemSettings.load()
-    config = normalize_email_config(getattr(instance, 'email_config', {}) or {})
-    if verified:
-        config['verified'] = True
-        config['verified_at'] = timezone.now().isoformat()
-        config['verified_fingerprint'] = email_config_fingerprint(config)
-        config['verified_environment'] = email_environment_digest(config)
-    else:
-        _forget_snapshot_verification(email_config_fingerprint(config))
-        config.update(EMAIL_CONFIG_NO_RESULT)
-    instance.email_config = config
-    instance.save(update_fields=['email_config'])
-    return bool(config['verified'])
+    if tested is None:
+        tested = apps.get_model('dlux', 'SystemSettings').load().email_config
+    fingerprint = email_config_fingerprint(normalize_email_config(tested))
+    if not verified:
+        _forget_snapshot_verification(fingerprint)
+
+    def note(row):
+        config = normalize_email_config(row.email_config)
+        if email_config_fingerprint(config) != fingerprint:
+            return False
+        result = EMAIL_CONFIG_NO_RESULT if not verified else {
+            'verified': True,
+            'verified_at': timezone.now().isoformat(),
+            'verified_fingerprint': fingerprint,
+            'verified_environment': email_environment_digest(config),
+        }
+        row.email_config = with_unknown_keys('email_config', row.email_config, {**config, **result})
+
+    row = save_settings(note, update_fields=['email_config'])
+    return bool(normalize_email_config(row.email_config)['verified'])
 
 
 def _forget_snapshot_verification(fingerprint):
@@ -1498,10 +1473,10 @@ def _forget_snapshot_verification(fingerprint):
         snapshot.save(update_fields=['payload'])
 
 
-def _email_test_answer(ok, message, status=200, **extra):
+def _email_test_answer(ok, message, status=200, *, tested, **extra):
     """Record a test send's outcome and answer with the service status it left,
     which the step's status line shows."""
-    _record_email_verification(ok)
+    _record_email_verification(ok, tested)
     return JsonResponse(
         {
             'ok': ok,
@@ -1556,7 +1531,7 @@ def email_send_test_view(request):
                     'It was saved under a different key (DLUX_KEY or DJANGO_SECRET_KEY changed, or a '
                     'container started without it). Re-enter the password to store it again.',
                 ),
-                status=409,
+                status=409, tested=stored,
             )
 
     subject = strings.get('email_test_subject', 'DjangoLux test email')
@@ -1578,7 +1553,7 @@ def email_send_test_view(request):
             recipient, failure['hop'], failure['step'], failure['reason'], exc,
         )
         return _email_test_answer(
-            False, failure['message'], status=502,
+            False, failure['message'], status=502, tested=stored,
             hop=failure['hop'], step=failure['step'], reason=failure['reason'],
         )
 
@@ -1586,6 +1561,7 @@ def email_send_test_view(request):
         return _email_test_answer(
             False,
             strings.get('email_test_failed', 'Sending failed. Check the SMTP host, credentials, and from address.'),
-            status=502,
+            status=502, tested=stored,
         )
-    return _email_test_answer(True, strings.get('email_test_sent', 'Test email sent. Check the recipient inbox.'))
+    return _email_test_answer(
+        True, strings.get('email_test_sent', 'Test email sent. Check the recipient inbox.'), tested=stored)

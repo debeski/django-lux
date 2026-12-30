@@ -20,33 +20,55 @@ file), so formatting differences cannot show up as false changes.
 """
 from copy import deepcopy
 from functools import lru_cache
+import logging
 
-from .constants import SYSTEM_SETTINGS_EXPORT_FIELDS
+from django.utils.module_loading import import_string
 
-# A storage field no single form control renders, mapped to the step that edits it.
-UNOWNED_FIELD_STEPS = {'extra_config': 'extras', 'tables_config': 'tables'}
+from .constants import SETUP_STEP_SLUGS, SYSTEM_SETTINGS_EXPORT_FIELDS
+from .old_names import HOMEPAGE_NAMES, WITHOUT_EFFECT, homepage_by_old_names
+from .registry import get_flat_config_fields
+from .settings_keys import STEP_KEYS
+
+logger = logging.getLogger(__name__)
+
+# A column that several steps share, and the step whose part of it an export carries.
+SHARED_FIELD_STEPS = {'extra_config': 'extras'}
+
+
+def _steps():
+    """The settings steps, by slug. By name: forms may not be imported from here."""
+    return import_string('dlux.forms.settings_steps.STEP_CLASSES')
+
+
+@lru_cache(maxsize=None)
+def _field_steps():
+    """The step that saves each exported field: the one with a control of that name, else the owner
+    of the key it is stored under (``settings_keys.STEP_KEYS``)."""
+    owners = {name: slug for slug, step in _steps().items() for name in step.base_fields}
+    keys = {}
+    for slug, declared in STEP_KEYS.items():
+        for key in declared:
+            keys.setdefault(key, slug)
+            keys.setdefault(key[:1], slug)
+    stored = get_flat_config_fields()
+    found = {}
+    for field in SYSTEM_SETTINGS_EXPORT_FIELDS:
+        if field in WITHOUT_EFFECT:
+            continue
+        column, *key = stored.get(field, (field,))
+        found[field] = SHARED_FIELD_STEPS.get(field) or owners.get(field) or keys.get((column, *key)) or keys[(column,)]
+    return found
 
 
 @lru_cache(maxsize=1)
 def review_groups():
-    """Exported fields grouped by the setup step that edits them, in step order.
-
-    Ownership is the settings layout's own (`SystemSettingsForm.field_steps`, the
-    map single-step saves use), so the review reads in the steps the operator
-    knows, labelled with the step tiles' strings.
-    """
-    from ..forms import SystemSettingsForm
-    from .constants import SETUP_STEP_SLUGS
-
-    owners = SystemSettingsForm().field_steps
+    """Exported fields grouped by the settings step that saves them, in step order, under the names of
+    the step tiles: the review reads in the steps the operator knows."""
     by_step = {}
-    for field in SYSTEM_SETTINGS_EXPORT_FIELDS:
-        slug = SETUP_STEP_SLUGS[owners[field]] if field in owners else UNOWNED_FIELD_STEPS[field]
+    for field, slug in _field_steps().items():
         by_step.setdefault(slug, []).append(field)
     return tuple(
-        (slug, f'system_settings_{slug}', tuple(by_step[slug]))
-        for slug in SETUP_STEP_SLUGS if slug in by_step
-    )
+        (slug, f'system_settings_{slug}', tuple(by_step[slug])) for slug in SETUP_STEP_SLUGS if slug in by_step)
 
 
 def field_group(field):
@@ -56,7 +78,7 @@ def field_group(field):
 # Nested structures with their own builder UI. A two-column value diff of these
 # is unreadable, so they are all-or-nothing with a plain-language summary.
 ATOMIC_FIELDS = frozenset({
-    'sidebar_config', 'navbar_config', 'log_config', 'profile_config',
+    'sidebar_config', 'bottom_bar_config', 'navbar_config', 'log_config', 'profile_config',
     'languages', 'system_names', 'translations_override', 'default_fonts',
     'extra_config', 'allowed_themes', 'allowed_fonts', 'homepage_config',
 })
@@ -105,23 +127,28 @@ def summarize(current, incoming):
 
 
 def field_labels():
-    """Map export keys to the labels the System Settings form already uses.
-
-    The review must read in the operator's language. Rendering the raw export
-    key left every row in English while the group headings were translated —
-    the settings form has done this work already, so borrow it rather than
-    inventing a second set of strings that would drift.
-
-    Mapping fields are flattened by the form (`email_config.host` is the form's
-    `email_config_host`), so sub-keys are looked up under that name.
+    """The label each setting has in its settings window, in the operator's language, by the name of
+    its field. A mapping is several controls there (``email_config.host`` is ``email_config_host``);
+    a field without a control is named by a text of its own, or by its step.
     """
-    try:
-        from ..forms import SystemSettingsForm
-        form = SystemSettingsForm()
-    except Exception:
-        # A label is a nicety; never let it break the review.
-        return {}
-    return {name: str(field.label) for name, field in form.fields.items() if field.label}
+    from ..translations import get_strings
+
+    strings = get_strings()
+    labels = {
+        field: strings.get(f'form_sys_{field}') or strings.get(f'system_settings_{slug}', field)
+        for field, slug in _field_steps().items()
+    }
+    settings_step_form = import_string('dlux.forms.settings_steps.settings_step_form')
+    with import_string('dlux.middleware.worked_out_once')():
+        for slug in _steps():
+            try:
+                form = settings_step_form(slug)()
+            except Exception:
+                # A label is a nicety; the review goes on with the names above.
+                logger.warning('The settings step %s has no labels for the import review.', slug, exc_info=True)
+                continue
+            labels.update({name: str(field.label) for name, field in form.fields.items() if field.label})
+    return labels
 
 
 def _label_for(labels, field, sub_key=None):
@@ -144,12 +171,7 @@ def build_change_set(current_settings, incoming_settings, source=None):
         for field in fields:
             if field not in incoming_settings:
                 continue
-            if field in {
-                'home_url', 'public_root', 'public_root_split_enabled',
-                'public_root_url', 'public_root_theme', 'public_root_title',
-                'public_root_meta_description', 'public_root_modal_size', 'show_titlebar_on_public',
-                'show_sidebar_on_public',
-            } and 'homepage_config' in incoming_settings:
+            if field in HOMEPAGE_NAMES and 'homepage_config' in incoming_settings:
                 continue
             current = current_settings.get(field)
             incoming_patch = incoming_settings[field]
@@ -191,6 +213,11 @@ def build_change_set(current_settings, incoming_settings, source=None):
             }
             if kind == 'atomic':
                 entry['summary'] = summarize(current, incoming)
+            if field == 'tables_config':
+                sortings, was, now = import_string('dlux.utils.download_words.table_changes')(current, incoming)
+                entry['sortings'] = [{'label': label, 'current': old, 'incoming': new} for label, old, new in sortings]
+                # What the sentences above do not say; None where they say it all.
+                entry['shown'] = {'current': was, 'incoming': now} if was != now else None
             changes.append(entry)
 
         if changes:
@@ -205,7 +232,7 @@ def build_change_set(current_settings, incoming_settings, source=None):
         'unknown_keys': sorted(set(incoming_settings) - known),
         # Known here but absent from the file. Left alone, never reset; listed
         # so the operator can see the file did not cover them.
-        'absent_keys': sorted(known - set(incoming_settings)),
+        'absent_keys': sorted(known - set(incoming_settings) - WITHOUT_EFFECT),
     }
 
 
@@ -215,7 +242,7 @@ def unknown_pages(settings):
 
     homepage = settings.get('homepage_config')
     if not isinstance(homepage, dict):
-        homepage = {'default_url': settings.get('home_url'), 'public': {'url': settings.get('public_root_url')}}
+        homepage = homepage_by_old_names(settings)
     public = homepage.get('public') if isinstance(homepage.get('public'), dict) else {}
     named = [str(page).strip()[:200] for page in (homepage.get('default_url'), public.get('url')) if page]
     return sorted({page for page in named if page and not page_address(page)})

@@ -765,7 +765,7 @@ class BackupViewTests(TestCase):
         response = self.client.get(reverse('reports_overview_xlsx'), {'window': 'all'})
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('dlux-entries-', response['Content-Disposition'])
+        self.assertIn('-entries-', response['Content-Disposition'])
         workbook = _load_workbook(response.content)
         sheet = workbook[workbook.sheetnames[1]]
         headers = [str(cell.value).lower() for cell in sheet[1]]

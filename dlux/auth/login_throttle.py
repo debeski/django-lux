@@ -304,8 +304,7 @@ def _alert_account(username):
     account has an address. Nothing reaches the browser that made the attempt.
     """
     try:
-        from django.urls import reverse
-
+        from dlux.links import profile_address
         from dlux.notifications import notify
         for user in _accounts_for(username):
             if not getattr(user, 'is_active', True):
@@ -323,7 +322,7 @@ def _alert_account(username):
                 flash=False,
                 email=True,
                 include_actor=True,
-                target_url=reverse('user_profile'),
+                target_url=profile_address('security'),
                 # The text is the same for every account: without its own key the
                 # two-second duplicate guard drops the next account's alert.
                 event_key=f'login_lockout:{user.pk}:{int(time.time())}',

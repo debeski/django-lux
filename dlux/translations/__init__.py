@@ -17,6 +17,7 @@ from .runtime import (  # noqa: F401
     lazy_translator,
     resolve_model_label,
     resolve_translation_key_for_text,
+    translation_table_data,
     _build_translation_matrix_row,
     _discover_and_merge_translations,
     _discover_translation_source_layers,
@@ -37,4 +38,5 @@ __all__ = ['DLUX_STRINGS'] + [
     'lazy_translator',
     'resolve_model_label',
     'resolve_translation_key_for_text',
+    'translation_table_data',
 ]

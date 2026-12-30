@@ -113,14 +113,18 @@ register_document_file(Contract, 'attachment', ocr=False)  # this field never re
   `dlux.jobs`) runs on the [Task Runner](task-runner.md) at priority 0 (Run OCR),
   -6 (automatic) or -9 (backfill) in `django.tasks` terms, higher first. It is
   `requeue_lost`, so a run lost with a dead worker goes back to the queue, and
-  that run takes over the file's `running` claim the dead worker left; any other
+  that run takes over the file's `running` claim the dead worker left. A retry does so
+  too, for when the database was away too long to end the claim. Any other
   run leaves a `running` file alone until it counts as abandoned. A busy
   engine (`503` with `Retry-After`, or `429`) is reading another file: the run
   waits one to two `Retry-After` intervals and asks again, without using any of
   its retries, so a backlog larger than the engine never fails files. An
   unreachable or failing service is retried after 30 s, 1, 2, 5, 10, 15, 30 and 60
   minutes before the row is marked `failed`; a `422`-type refusal fails at once; a
-  file changed before the worker ran is `skipped`.
+  file changed before the worker ran is `skipped`. A text that was read but that the
+  database refuses is offered to it again for 21 seconds and then goes back to the
+  queue like an unavailable service; one that no database takes, such as a text with a
+  NUL character, is `failed`.
 - **Provider seam**: `dlux.ocr.client.call_service(content, mode=None)` is the
   only call to the engine. Replacing Indra means an adapter in
   `dlux/ocr/engine.py` that returns the same JSON, selected with `OCR_ENGINE`.
@@ -128,7 +132,21 @@ register_document_file(Contract, 'attachment', ocr=False)  # this field never re
   whose current OCR text matches (Arabic variants included); without `model` it
   is unchanged. Global search's data provider adds OCR matches for registered
   models automatically. `dlux.ocr.service.search_q(model, term)` is the
-  underlying `Q`.
+  underlying `Q`. From 2,000 texts on, PostgreSQL keeps a
+  [search index](text-search-index.md), and only the texts that can hold a word are
+  read. Without it, inside `with asked_together(terms):`
+  (`dlux.utils.arabic`) it answers each of the terms from one reading of the
+  texts on PostgreSQL, where most of the time of a search goes into unpacking
+  them; other databases are asked for each term. With `rows=`, a callable that
+  gives the records that are searched, only the texts of these are read when
+  they are no more than 5,000; texts of another model, such as those of linked records,
+  are always read in full. A [list's search](search.md) does this by itself
+  and reads the texts once for the count and the rows of a page, also for one
+  word or the exact text. It knows the rows that the view gives, and the filters
+  of `django-filter` with a value, as long as the rows have no annotation. A filter with `method=` that stands after the
+  search field in the FilterSet and has a value is not known: one word and the
+  exact text are then asked of the database, and several words read all texts.
+  Declared before the search field, it counts.
 - **Routes**: `GET/POST sys/files/<app>/<model>/<pk>/<field>/text/`
   (`dlux_document_file_text`). GET needs view access, POST (Run OCR) edit
   access; both go through `resolve_document`, so the field's

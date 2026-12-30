@@ -52,6 +52,7 @@ from dlux.system.media_folders import (  # noqa: F401  re-exported
     BACKUP_SUFFIX,
     PUBLIC_MEDIA,
     backup_folder_is_public,
+    is_app_only_media,
     is_public_media,
     listed as _listed,
 )
@@ -396,6 +397,79 @@ def media_decision(request, name):
         allowed = allowed and not _field_hidden(request.user, name)
     # Looked up only when the answer would be yes, so refusals stay query-free.
     return allowed and not _is_backup(name)
+
+
+def _spellings(name):
+    """``name`` as it is, and in capitals as a database writes them: PostgreSQL knows all letters, SQLite the English ones."""
+    return {name, name.upper(), name.encode().upper().decode()}
+
+
+def _held_anywhere(fields, names):
+    """Which of ``names`` a record holds in one of ``fields``, ``[(model, field name)]``; without regard to case, in few queries."""
+    from django.db.models import CharField, Q
+    from django.db.models.functions import Upper
+
+    names, found = sorted(names), set()
+    for start in range(0, len(names), 200):
+        part = {name: _spellings(name) for name in names[start:start + 200]}
+        asked = set().union(*part.values())
+        for model, field in fields:
+            rows = model._base_manager.annotate(dlux_media_name=Upper(field, output_field=CharField())).filter(
+                Q(dlux_media_name__in=asked) | Q(**{f'{field}__in': list(part)}))
+            held = set().union(*map(_spellings, rows.values_list(field, flat=True)))
+            found.update(name for name, spellings in part.items() if spellings & held)
+    return found
+
+
+def refused_media(request, model, names):
+    """Which of ``names``, the current files of records of ``model``, `media_decision` refuses to a signed-in person.
+
+    The same rules for a page of files, in few queries: only a name that belongs to a document is asked for by itself.
+    The files of a document model beside its document file count as open: whoever lists them asks for the record.
+    """
+    from django.db.models import FileField
+
+    from dlux.access import declaring_models
+    from dlux.models import FileVersion, ReportBackup, SystemBackup
+    from dlux.utils.authorization import hidden_fields
+
+    from .history import REMOVED
+    from .specs import file_field_names, registered_document_files
+
+    names, backups = {str(name) for name in names}, backup_folders()
+    if not model._meta.managed or model is FileVersion:
+        # Nothing tells `_held_by_a_record` of these.
+        return {name for name in names if not media_decision(request, name)}
+    refused = {name for name in names if is_app_only_media(name) or name.casefold().endswith(BACKUP_SUFFIX)
+               or _leaves_media_root(name) or _listed(name, backups)}
+    names -= refused
+    indexes = {name: f"{name.rpartition('.')[0]}{BACKUP_SUFFIX}" for name in names if name.casefold().endswith('.idx')}
+    archives = _held_anywhere(
+        [(SystemBackup, 'file_path'), (ReportBackup, 'file_path')], names | set(indexes.values()))
+    refused |= {name for name in names if name in archives or indexes.get(name) in archives}
+    names = {name for name in names - refused if not is_public_media(name)}
+
+    hidden = [(one, field.name) for one in declaring_models() for closed in (hidden_fields(request.user, one),) if closed
+              for field in one._meta.concrete_fields if field.name in closed and isinstance(field, FileField)]
+    refused |= _held_anywhere(hidden, names)
+    names -= refused
+
+    documents = [(spec.model, spec.field_name) for spec in registered_document_files()]
+    models = {one for one, _field in documents}
+    files = [(one, field) for one in models - {model} for field in file_field_names(one) if (one, field) not in documents]
+    of_a_document = _held_anywhere([*documents, *files], names)
+    refused |= {name for name in of_a_document if not media_decision(request, name)}
+    if model in models:
+        return refused
+    names -= of_a_document
+    for folder in {posixpath.dirname(name) for name in names}:
+        if any(_directly_in(_stored_under(*document, folder), document[1], folder) for document in documents):
+            refused |= {name for name in names if posixpath.dirname(name) == folder}
+    names = sorted(names - refused)
+    for column in ('active_name_before', 'archived_file'):
+        refused.update(FileVersion._base_manager.filter(**{f'{column}__in': names}).exclude(
+            field_name__startswith=REMOVED).values_list(column, flat=True))
+    return refused
 
 
 @require_safe

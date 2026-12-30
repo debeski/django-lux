@@ -303,13 +303,14 @@ def register_managed_font(asset, *, slug, family, label='', weight=400, style='n
             defaults={'asset': asset},
         )
 
-        SystemSettings = apps.get_model('dlux', 'SystemSettings')
-        system_settings = SystemSettings.load()
-        allowed_fonts = list(system_settings.allowed_fonts or [])
-        if normalized_slug not in allowed_fonts:
-            allowed_fonts.append(normalized_slug)
-            system_settings.allowed_fonts = allowed_fonts
-            system_settings.save(update_fields=['typography_config'])
+        def allow_font(row):
+            allowed_fonts = list(row.allowed_fonts or [])
+            if normalized_slug in allowed_fonts:
+                return False
+            row.allowed_fonts = [*allowed_fonts, normalized_slug]
+
+        from .system.settings_save import save_settings
+        save_settings(allow_font, update_fields=['typography_config'])
     return font, variant
 
 

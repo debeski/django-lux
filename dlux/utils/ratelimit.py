@@ -195,6 +195,19 @@ def count_public_form_post(
     return PublicFormLimitResult(True, None, retry_after)
 
 
+def within_limit(name, times, window=60):
+    """Count one use of ``name``, such as an action of one signed-in person, and say whether it is among the first ``times`` of this ``window``.
+
+    A cache that cannot be reached lets it through.
+    """
+    now = time.time()
+    try:
+        return _increment(caches[DEFAULT_CACHE_ALIAS], f'{CACHE_PREFIX}{name}:{int(now // window)}', window + KEY_GRACE_SECONDS) <= times
+    except Exception:
+        logger.exception('The limit of %s could not be counted.', name)
+        return True
+
+
 def rate_limited_response(request, result):
     """The default 429: the translated message as text, or JSON for script requests."""
     strings = get_strings(get_current_language_code(request))
@@ -257,4 +270,5 @@ __all__ = [
     'count_public_form_post',
     'public_form_limit',
     'rate_limited_response',
+    'within_limit',
 ]

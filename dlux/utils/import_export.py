@@ -18,7 +18,7 @@ from django import forms
 from django.apps import apps
 from django.conf import settings
 from django.contrib.messages import constants as messages
-from django.db import models as dj_models, transaction
+from django.db import models as dj_models
 from django.db.models import ManyToManyRel, Q
 from django.db.models.fields.files import FieldFile
 from django.db.models.fields.related import ManyToManyField
@@ -54,8 +54,12 @@ from ..system.constants import (
 from ..fonts import DEFAULT_FONT_SLUG, get_builtin_fonts
 from ..themes import is_valid_theme, normalize_allowed_themes
 from ..translations import get_current_language_code, get_strings
-from ..system.normalizers import email_config_fingerprint
-from ..system.registry import get_exportable_settings, get_import_aliases
+from ..system.normalizers import email_config_fingerprint, homepage_config_legacy_values
+from ..system.old_names import (
+    HOMEPAGE_NAMES, PUBLIC_PAGE_KEYS, WITHOUT_EFFECT, homepage_by_old_names, switches_in_place,
+)
+from ..system.options_style import CHOSEN, REV_KEY, options_style_in_force
+from ..system.registry import get_exportable_settings, get_import_aliases, normalize_config_group
 # try-except for django_filters as it might not be installed (though likely is)
 try:
     import django_filters
@@ -105,7 +109,7 @@ def _field_file_name(value):
 # System Import Export - Function serializes DB-backed settings for transport.
 def export_system_settings_payload(instance=None):
     """Return a portable JSON payload for DB-backed setup settings."""
-    from ..discovery import sanitize_navbar_config, sanitize_sidebar_config
+    from ..discovery import sanitize_bottom_bar_config, sanitize_navbar_config, sanitize_sidebar_config
 
     if instance is None:
         SystemSettings = apps.get_model('dlux', 'SystemSettings')
@@ -116,6 +120,8 @@ def export_system_settings_payload(instance=None):
     data = {}
     auth_export = normalize_auth_config(getattr(instance, 'auth_config', None) or {})
     layout_export = normalize_layout_config(getattr(instance, 'layout_config', None) or {})
+    homepage_copies = homepage_config_legacy_values(getattr(instance, 'homepage_config', None))
+    homepage_copies.update(homepage_copies.pop('public_root_config'))
     from ..system.constants import TABLE_CONFIG_KEYS
     asset_fields = {
         'logo': 'logo_asset',
@@ -146,8 +152,12 @@ def export_system_settings_payload(instance=None):
             # field; keep exporting them as flat keys for backward-compatible
             # import files.
             value = auth_export.get(field_name)
+        elif field_name in homepage_copies:
+            value = homepage_copies[field_name]
         elif field_name in TABLE_CONFIG_KEYS:
             value = getattr(instance, field_name)
+        elif field_name == 'options_style':
+            value = options_style_in_force(instance)
         elif field_name in JSON_ONLY_LAYOUT_KEYS:
             # No legacy column for these: export them from layout_config.
             value = layout_export.get(field_name)
@@ -166,6 +176,9 @@ def export_system_settings_payload(instance=None):
             data[field_name] = normalize_system_names(value)
         elif field_name == 'sidebar_config':
             data[field_name] = sanitize_sidebar_config(value, allow_system_items=True)
+        elif field_name == 'bottom_bar_config':
+            # Nothing stored stays nothing, so that an undo gives the project's own bar back.
+            data[field_name] = sanitize_bottom_bar_config(value) if value else {}
         elif field_name == 'navbar_config':
             data[field_name] = sanitize_navbar_config(value)
         elif field_name == 'log_config':
@@ -191,6 +204,8 @@ def export_system_settings_payload(instance=None):
             data[field_name] = normalize_notification_config(value)
         elif field_name == 'login_config':
             data[field_name] = normalize_login_config(value)
+        elif field_name in ('tables_config', 'ribbon_config'):
+            data[field_name] = normalize_config_group(field_name, value)
         elif field_name == 'allowed_themes':
             data[field_name] = list(normalize_allowed_themes(value))
         elif field_name == 'allowed_fonts':
@@ -204,6 +219,7 @@ def export_system_settings_payload(instance=None):
         'format': SYSTEM_SETTINGS_EXPORT_FORMAT,
         'version': SYSTEM_SETTINGS_EXPORT_VERSION,
         'dlux_version': __version__,
+        REV_KEY: CHOSEN,
         'settings': data,
     }
 
@@ -246,8 +262,11 @@ def _refuse_broken_text(payload):
             raise SettingsImportError('broken_text')
 
 
-def read_system_settings_import(raw):
+def read_system_settings_import(raw, *, reviewed=True):
     """Parse and normalize an uploaded settings file (bytes or text).
+
+    ``reviewed=False`` is for a file whose settings nobody ticks one by one: it brings its
+    Options style only when it says that somebody chose it.
 
     Raises ``SettingsImportError`` for every file it cannot import: too large,
     not UTF-8 JSON (a UTF-8 byte-order mark is allowed), NaN or infinite numbers,
@@ -269,9 +288,30 @@ def read_system_settings_import(raw):
         raise SettingsImportError('invalid_json') from exc
     _refuse_broken_text(payload)
     try:
-        return payload, normalize_system_settings_import_payload(payload)
+        return payload, normalize_system_settings_import_payload(payload if reviewed else without_unmarked_style(payload))
     except (ValueError, TypeError, OverflowError, RecursionError) as exc:
         raise SettingsImportError('invalid_file') from exc
+
+
+def without_unmarked_style(payload):
+    """The settings file without an Options style that it does not mark as chosen, for where nobody reviews it.
+
+    The mark (``dlux.system.options_style``) stands beside the settings, or among them in a file
+    that is only settings.
+    """
+    if not isinstance(payload, dict):
+        return payload
+    exported = payload.get('format') == SYSTEM_SETTINGS_EXPORT_FORMAT
+    settings = payload.get('settings') if exported else payload
+    if not isinstance(settings, dict) or payload.get(REV_KEY) or settings.get(REV_KEY):
+        return payload
+    layouts = {'layout_config', *(name for name, column in get_import_aliases().items() if column == 'layout_config')}
+    kept = {
+        name: {key: inner for key, inner in value.items() if key != 'options_style'}
+        if name in layouts and isinstance(value, dict) else value
+        for name, value in settings.items() if name != 'options_style'
+    }
+    return {**payload, 'settings': kept} if exported else kept
 
 
 def settings_import_error_message(error, strings):
@@ -289,6 +329,15 @@ def _setting_may_be_empty(field_name):
         return False
 
 
+def _with_public_page_by_its_name(settings):
+    """The older group of the public page under one name: its settings are looked for by that name."""
+    names = {name for name, column in get_import_aliases().items() if column == 'public_root_config'}
+    given = next((settings[name] for name in names if isinstance(settings.get(name), dict)), None)
+    if given is None:
+        return settings
+    return {'public_root_config': given, **{name: value for name, value in settings.items() if name not in names}}
+
+
 # System Import Export - Function validates exported or raw settings payloads.
 def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=True):
     """Validate and normalize an exported setup payload or a direct settings dict.
@@ -296,7 +345,7 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
     ``drop_unknown_routes=False`` is for this project's own settings (a form save, a
     revert): the menus keep entries they do not draw until somebody removes them.
     """
-    from ..discovery import sanitize_navbar_config, sanitize_sidebar_config
+    from ..discovery import sanitize_bottom_bar_config, sanitize_navbar_config, sanitize_sidebar_config
 
     if not isinstance(payload, dict):
         raise ValueError("Setup import must be a JSON object.")
@@ -304,6 +353,7 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
     raw_settings = payload.get('settings') if payload.get('format') == SYSTEM_SETTINGS_EXPORT_FORMAT else payload
     if not isinstance(raw_settings, dict):
         raise ValueError("Setup import is missing a valid settings object.")
+    raw_settings = switches_in_place(_with_public_page_by_its_name(raw_settings), get_import_aliases())
     original_keys = set(raw_settings)
     supplied_settings = deepcopy(raw_settings)
     explicit_homepage_config = any(
@@ -316,11 +366,7 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
     if not explicit_homepage_config:
         for key in ('homepage_config', 'homepage', 'public_homepage'):
             raw_settings.pop(key, None)
-        public_keys = {
-            'public_root', 'public_root_split_enabled', 'public_root_url',
-            'public_root_theme', 'public_root_title', 'public_root_meta_description',
-            'public_root_modal_size', 'show_titlebar_on_public', 'show_sidebar_on_public',
-        }
+        public_keys = {*PUBLIC_PAGE_KEYS, *WITHOUT_EFFECT}
         allowed_legacy_keys = set(original_keys)
         if 'public_root_config' in original_keys:
             allowed_legacy_keys.update(public_keys)
@@ -364,6 +410,11 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
         normalized['sidebar_config'] = sanitize_sidebar_config(
             normalized['sidebar_config'],
             allow_system_items=True,
+            drop_unknown_routes=drop_unknown_routes,
+        )
+    if 'bottom_bar_config' in normalized:
+        normalized['bottom_bar_config'] = sanitize_bottom_bar_config(
+            normalized['bottom_bar_config'],
             drop_unknown_routes=drop_unknown_routes,
         )
     if 'navbar_config' in normalized:
@@ -466,6 +517,8 @@ def apply_system_settings_import(
 ):
     """Apply supplied keys as a patch; complete forms/snapshot restores may replace groups.
 
+    Keys of the row that this version does not know stay. ``commit`` saves ``instance`` as it is; a
+    writer that may meet another one calls this from ``dlux.system.settings_save.save_settings``.
     ``clear_images`` (a revert) also takes away an image the settings had none of.
     """
     raw_settings = payload.get('settings') if isinstance(payload, dict) and payload.get('format') == SYSTEM_SETTINGS_EXPORT_FORMAT else payload
@@ -476,8 +529,17 @@ def apply_system_settings_import(
     if not instance:
         raise ValueError("A SystemSettings instance is required.")
     from ..system.registry import iter_setting_groups
+    from ..system.settings_keys import with_unknown_keys, write_mirrors
     from ..system.settings_patch import merge_settings_patch
     groups = {group.storage_field: group for group in iter_setting_groups()}
+    older_homepage = {} if 'homepage_config' in normalized else homepage_by_old_names(normalized)
+    normalized = {
+        name: value for name, value in normalized.items()
+        if name not in HOMEPAGE_NAMES and name not in WITHOUT_EFFECT
+    }
+    if older_homepage:
+        normalized['homepage_config'] = merge_settings_patch(
+            normalize_homepage_config(instance.homepage_config), older_homepage)
     from ..system.constants import TABLE_CONFIG_KEYS
 
     for field_name, value in normalized.items():
@@ -511,7 +573,7 @@ def apply_system_settings_import(
             if 'signin' in value:
                 from ..system.signin import with_secrets_of
                 value['signin'] = with_secrets_of(value['signin'], (instance.extra_config or {}).get('signin'))
-            instance.extra_config = value
+            instance.extra_config = with_unknown_keys('extra_config', instance.extra_config, value)
         elif field_name == 'email_config':
             existing = instance.email_config or {}
             source = value if replace_groups else merge_settings_patch(existing, value)
@@ -538,7 +600,7 @@ def apply_system_settings_import(
             email_config = normalize_email_config(source)
             if email_config.get('secret_storage') == 'encrypted_db' and not email_config.get('encrypted_password'):
                 email_config['password_configured'] = False
-            instance.email_config = email_config
+            instance.email_config = with_unknown_keys('email_config', existing, email_config)
         elif field_name == 'allowed_fonts':
             instance.allowed_fonts = list(normalize_allowed_fonts(value))
         elif field_name == 'default_fonts':
@@ -559,7 +621,7 @@ def apply_system_settings_import(
             # Flat auth toggles route into the consolidated auth_config JSON field.
             auth = dict(getattr(instance, 'auth_config', None) or {})
             auth[field_name] = _coerce_import_bool(value)
-            instance.auth_config = normalize_auth_config(auth)
+            instance.auth_config = with_unknown_keys('auth_config', auth, normalize_auth_config(auth))
         elif field_name in (
             'login_lockout_threshold',
             'login_lockout_window_minutes',
@@ -574,7 +636,7 @@ def apply_system_settings_import(
             # clamps out-of-range values back to the shipped defaults.
             auth = dict(getattr(instance, 'auth_config', None) or {})
             auth[field_name] = value
-            instance.auth_config = normalize_auth_config(auth)
+            instance.auth_config = with_unknown_keys('auth_config', auth, normalize_auth_config(auth))
         elif field_name in TABLE_CONFIG_KEYS:
             setattr(instance, field_name, value)
         elif field_name in JSON_ONLY_LAYOUT_KEYS:
@@ -582,15 +644,21 @@ def apply_system_settings_import(
             # normalizer validates the value.
             layout = dict(getattr(instance, 'layout_config', None) or {})
             layout[field_name] = value
-            instance.layout_config = normalize_layout_config(layout)
+            instance.layout_config = with_unknown_keys('layout_config', layout, normalize_layout_config(layout))
+            if field_name == 'options_style':
+                instance.options_style_rev = CHOSEN
         elif field_name in groups and isinstance(value, dict):
-            merged = value if replace_groups else merge_settings_patch(getattr(instance, field_name, None) or {}, value)
-            setattr(instance, field_name, groups[field_name].normalizer(merged))
+            stored = getattr(instance, field_name, None) or {}
+            merged = value if replace_groups else merge_settings_patch(stored, value)
+            kept = {} if field_name == 'bottom_bar_config' and not merged else groups[field_name].normalizer(merged)
+            setattr(instance, field_name, with_unknown_keys(field_name, stored, kept))
         elif isinstance(value, dict) and isinstance(getattr(instance, field_name, None), dict):
             setattr(instance, field_name, value if replace_groups else merge_settings_patch(getattr(instance, field_name), value))
         elif hasattr(instance, field_name):
             setattr(instance, field_name, value)
 
+    if 'homepage_config' in normalized:
+        write_mirrors(instance, 'homepage_config')
     if mark_configured:
         instance.is_configured = True
     if commit:
@@ -621,32 +689,31 @@ def load_system_settings_config_json(path=None):
         payload = json.loads(config_path.read_text(encoding='utf-8') or '{}')
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("config.json is not valid JSON.") from exc
-    return normalize_system_settings_import_payload(payload)
+    return normalize_system_settings_import_payload(without_unmarked_style(payload))
 
 
 def bootstrap_system_settings_config_json(path=None):
     """Apply first-launch config.json once against the authoritative singleton row."""
     config_path = resolve_system_settings_config_json_path(path)
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    cached_instance = SystemSettings.load()
+    from ..system.settings_save import save_settings
 
-    with transaction.atomic():
-        instance = (
-            SystemSettings._default_manager
-            .select_for_update()
-            .get(pk=cached_instance.pk)
-        )
-        if getattr(instance, 'is_configured', False):
-            return SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED, config_path, instance
+    status = SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_APPLIED
 
+    def bring_in(row):
+        nonlocal status
+        if getattr(row, 'is_configured', False):
+            status = SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED
+            return False
         if os.environ.get('DLUX_SKIP_CONFIG_IMPORT', '').strip().lower() in {'1', 'true', 'yes', 'on'}:
-            return SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_SKIPPED, config_path, instance
-
+            status = SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_SKIPPED
+            return False
         imported_settings = load_system_settings_config_json(config_path)
         if imported_settings is None:
-            return SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_MISSING, config_path, instance
+            status = SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_MISSING
+            return False
         if not imported_settings:
             raise ValueError("config.json contains no supported System Settings keys.")
+        return apply_system_settings_import(row, imported_settings, mark_configured=True, commit=False)
 
-        apply_system_settings_import(instance, imported_settings, mark_configured=True)
-        return SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_APPLIED, config_path, instance
+    instance = save_settings(bring_in)
+    return status, config_path, instance

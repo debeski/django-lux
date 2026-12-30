@@ -1,0 +1,36 @@
+{% extends 'dlux/base.html' %}
+{% load dlux_tags %}
+
+{% block title %}{{ DLUX_STRINGS.options_tab_overview }}{% endblock %}
+
+{% block settings_styles %}
+    <link rel="stylesheet" href="{% dlux_static 'dlux/setup/css/main.css' %}">
+    {% for file in option_needs.settings_styles %}<link rel="stylesheet" href="{% dlux_static file %}">
+    {% endfor %}
+{% endblock %}
+
+{% block extra_head %}
+    {{ block.super }}
+    {% include_once "dlux/forms/assets_head.html" %}
+    <link rel="stylesheet" href="{% dlux_static 'dlux/users/css/profile.css' %}">
+    <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/options.css' %}">
+    <link rel="stylesheet" href="{% dlux_static 'dlux/system/css/options_compact.css' %}">
+    {% for file in option_needs.styles %}<link rel="stylesheet" href="{% dlux_static file %}">
+    {% endfor %}
+    <link rel="stylesheet" href="{% dlux_static 'dlux/users/css/overview.css' %}">
+{% endblock %}
+
+{% block content %}
+<h1 class="visually-hidden">{{ DLUX_STRINGS.options_tab_overview }}</h1>
+{% include 'dlux/users/_overview.html' %}
+{% for window in option_needs.windows %}{% include window %}
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+    {{ block.super }}
+    {% for file in option_needs.scripts %}<script src="{% dlux_static file %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% endfor %}
+    <script src="{% dlux_static 'dlux/system/js/option_pins.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+    {% if pins_need_options_js %}<script src="{% dlux_static 'dlux/system/js/options.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+{% endblock %}

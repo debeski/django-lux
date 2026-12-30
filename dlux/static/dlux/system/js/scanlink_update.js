@@ -10,10 +10,7 @@
 (function () {
     'use strict';
 
-    function init(root) {
-        if (!root || root.dataset.scanlinkUpdateBound === 'true') return;
-        root.dataset.scanlinkUpdateBound = 'true';
-
+    function start(root, { signal }) {
         let origins = [];
         try {
             origins = JSON.parse(root.dataset.origins || '[]');
@@ -215,7 +212,8 @@
             if (els.latest) els.latest.textContent = latest || t('scanlink_none', '—');
             // The notes typed when that installer was uploaded.
             shownNotes = { version: latest || '', text: String((manifest && manifest.notes) || '').trim() };
-            if (els.notes) els.notes.hidden = !(latest && shownNotes.text && window.DluxReleaseNotes);
+            // By the window, not by its script: that may still be loading.
+            if (els.notes) els.notes.hidden = !(latest && shownNotes.text && document.getElementById('dluxReleaseNotesModal'));
             if (health && health.linkRequired) {
                 renderLinkRequired(manifest);
                 return;
@@ -272,21 +270,12 @@
             render(health, manifest);
             for (let attempt = 0; health && health.https_setup === 'preparing' && attempt < 20; attempt += 1) {
                 await new Promise((resolve) => setTimeout(resolve, 1500));
-                if (!root.isConnected) break;
+                if (signal.aborted) break;
                 health = await checkLocalHealth();
                 render(health, manifest);
             }
         });
     }
 
-    function scan() {
-        document.querySelectorAll('[data-scanlink-update-card]').forEach(init);
-    }
-
-    document.addEventListener('dlux:page-content-loaded', scan);
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', scan);
-    } else {
-        scan();
-    }
+    window.DluxDom.component('[data-scanlink-update-card]', start);
 })();

@@ -14,6 +14,7 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, openWizard, chromium } from './server.mjs';
+import { drag } from './drag.mjs';
 
 let server;
 let browser;
@@ -307,41 +308,23 @@ describe('wizard log + profile builders', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
-  test('sidebar selected items reorder inside their group by drag and drop', async () => {
+  test('the titlebar buttons are put in order by mouse and keys, also after another step', async () => {
     const { ctx, page, errors } = await wizard();
     try {
-      await stepContaining(page, '[data-builder-selected-tree]');
-      const order = await page.evaluate(() => {
-        const hidden = document.querySelector('.dlux-system-setup-form [name="sidebar_config"]');
-        const selectedTree = document.querySelector('[data-builder-selected-tree]');
-        if (!hidden || !selectedTree) return { error: 'sidebar builder missing' };
-        hidden.value = JSON.stringify({
-          enabled: true,
-          entries: [{
-            kind: 'group',
-            id: 'reports-group',
-            label: 'Reports',
-            icon: 'bi-folder2-open',
-            items: [
-              { kind: 'item', id: 'first-entry', url_name: 'first_route', label: 'First', icon: 'bi-1-circle' },
-              { kind: 'item', id: 'second-entry', url_name: 'second_route', label: 'Second', icon: 'bi-2-circle' },
-            ],
-          }],
-        });
-        hidden.dispatchEvent(new Event('change', { bubbles: true }));
-
-        const source = selectedTree.querySelector('.dlux-builder-node.is-group .dlux-builder-node[data-entry-id="first-entry"]');
-        const target = selectedTree.querySelector('.dlux-builder-node.is-group .dlux-builder-node[data-entry-id="second-entry"]');
-        if (!source || !target) return { error: 'group children did not render' };
-        const box = target.getBoundingClientRect();
-        source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true }));
-        target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientY: box.bottom - 1 }));
-        target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientY: box.bottom - 1 }));
-        source.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true }));
-        return JSON.parse(hidden.value).entries[0].items.map((item) => item.id);
-      });
-
-      assert.deepEqual(order, ['second-entry', 'first-entry']);
+      const list = '[data-titlebar-actions-order-list]';
+      const item = (key) => page.locator(`${list} [data-action-key="${key}"]`);
+      const handle = (key) => item(key).locator('[data-titlebar-action-order-handle]');
+      await stepContaining(page, list);
+      await page.waitForSelector(`${list} .dlux-sortable-handle`);
+      const [a, b, c, ...rest] = await configOf(page, 'titlebar_actions_order');
+      await handle(a).scrollIntoViewIfNeeded();
+      await drag(page, handle(a), item(b), [0.5, 0.8]);
+      assert.deepEqual(await configOf(page, 'titlebar_actions_order'), [b, a, c, ...rest]);
+      await stepContaining(page, '[data-profile-onboarding-options]');
+      await stepContaining(page, list);
+      await handle(c).focus();
+      await page.keyboard.press('Home');
+      assert.deepEqual(await configOf(page, 'titlebar_actions_order'), [c, b, a, ...rest]);
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   });

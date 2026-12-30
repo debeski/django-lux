@@ -1,0 +1,7 @@
+{# Options-page row of the Compact style: the label, the control beside it and the description #}
+{# below. Body is the tag's block content. Same arguments as dlux_option_card.                 #}
+{% load dlux_tags %}<div class="dlux-options-card dlux-option-row no-print{% if class %} {{ class }}{% endif %}" data-options-card="{{ slug }}"{% if attrs %} {{ attrs|safe }}{% endif %}>
+    <div class="dlux-option-row__title">{% if icon %}<i class="bi {{ icon }}" aria-hidden="true"></i> {% endif %}{{ title }}{% if pin_units %}{% dlux_option_pin pin_units title %}{% endif %}</div>
+    {% if desc %}<p class="dlux-option-row__help">{{ desc }}</p>{% endif %}
+    {{ content }}
+</div>

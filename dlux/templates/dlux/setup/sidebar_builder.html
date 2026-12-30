@@ -6,67 +6,9 @@
     <textarea class="d-none dlux-sidebar-languages-data">{{ languages_json }}</textarea>
     <input type="hidden" name="sidebar_builder_entry_icon" data-dlux-unsaved-ignore data-builder-icon-value value="bi-link-45deg">
 
-    <section class="dlux-sidebar-builder__action-row mb-3" data-builder-inspector-shell></section>
-
     <div class="d-none" data-builder-icon-picker-holder>
         {% include 'dlux/helpers/icon_picker.html' with field_name='sidebar_builder_entry_icon' label=DLUX_STRINGS.sidebar_icon_field help_text='' current_icon='bi-link-45deg' default_icon='bi-link-45deg' directional_icons='' inline=False %}
     </div>
 
-    <div class="row g-3">
-        <div class="col-xl-6">
-            <div class="card border-0 shadow-sm dlux-sidebar-builder__pane-card">
-                <div class="card-header bg-transparent border-0 pb-0">
-                    <div class="d-flex justify-content-between align-items-center gap-2">
-                        <div>
-                            <h6 class="fw-bold mb-1">{{ DLUX_STRINGS.sidebar_selected_title|default:"Selected Sidebar" }}</h6>
-                            <p class="text-muted small mb-0">{{ DLUX_STRINGS.sidebar_selected_desc|default:"Build your top-level items and accordion groups here." }}</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body dlux-sidebar-builder__pane-body">
-                    <div class="dlux-sidebar-tree" data-builder-selected-tree></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-6">
-            <div class="card border-0 shadow-sm dlux-sidebar-builder__pane-card">
-                <div class="card-header bg-transparent border-0 pb-0">
-                    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
-                        <div>
-                            <h6 class="fw-bold mb-1">{{ DLUX_STRINGS.sidebar_available_title|default:"Available Entries" }}</h6>
-                            <p class="text-muted small mb-0">{{ DLUX_STRINGS.sidebar_available_desc|default:"These routes were discovered automatically and can be added to the sidebar." }}</p>
-                        </div>
-                        <div class="d-flex flex-column gap-1">
-                            <div class="form-check form-switch small mb-0">
-                                <input class="form-check-input" type="checkbox" id="sidebarSystemItemsToggle-{{ mode }}" data-builder-system-toggle>
-                                <label class="form-check-label fw-semibold" for="sidebarSystemItemsToggle-{{ mode }}">
-                                    {{ DLUX_STRINGS.sidebar_show_system_items|default:"Show system items" }}
-                                </label>
-                            </div>
-                            <div class="form-check form-switch small mb-0">
-                                <input class="form-check-input" type="checkbox" id="sidebarFormPagesToggle-{{ mode }}" data-builder-form-toggle>
-                                <label class="form-check-label fw-semibold" for="sidebarFormPagesToggle-{{ mode }}">
-                                    {{ DLUX_STRINGS.sidebar_show_form_pages|default:"Show form pages" }}
-                                </label>
-                            </div>
-                            <div class="form-check form-switch small mb-0">
-                                <input class="form-check-input" type="checkbox" id="sidebarUnsureToggle-{{ mode }}" data-builder-unsure-toggle>
-                                <label class="form-check-label fw-semibold" for="sidebarUnsureToggle-{{ mode }}" data-dlux-tooltip="{{ DLUX_STRINGS.sidebar_show_unsure_help }}">
-                                    {{ DLUX_STRINGS.sidebar_show_unsure|default:"Show uncertain entries" }}
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body dlux-sidebar-builder__pane-body">
-                    <div class="mb-3">
-                        <label for="dlux-sidebar-builder-search-{{ mode }}" class="visually-hidden">{{ DLUX_STRINGS.label_keyword|default:'Search' }}</label>
-                        <input id="dlux-sidebar-builder-search-{{ mode }}" type="search" class="form-control glass-input" data-builder-search placeholder="{{ DLUX_STRINGS.label_keyword|default:'Search...' }}" aria-label="{{ DLUX_STRINGS.label_keyword|default:'Search' }}">
-                    </div>
-                    <div class="dlux-sidebar-available" data-builder-available-list></div>
-                </div>
-            </div>
-        </div>
-    </div>
+    {% include 'dlux/helpers/tree_builder.html' with name='dlux-sidebar-tree-'|add:mode tree_title=DLUX_STRINGS.sidebar_selected_title tree_text=DLUX_STRINGS.sidebar_selected_desc catalog_title=DLUX_STRINGS.sidebar_available_title catalog_text=DLUX_STRINGS.sidebar_available_desc search_label=DLUX_STRINGS.label_keyword empty_text=DLUX_STRINGS.sidebar_no_selected no_match_text=DLUX_STRINGS.sidebar_no_available add_group_label=DLUX_STRINGS.navbar_add_manual_node add_all=True form_pages=True %}
 </div>

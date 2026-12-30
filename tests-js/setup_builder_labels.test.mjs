@@ -23,6 +23,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // resolves to its hard-coded fallback, which is what the assertions expect.
 globalThis.window = globalThis;
 globalThis.DLUX_STRINGS = {};
+// dom.js also listens on the document while it loads; nothing here sends events.
+globalThis.document = { addEventListener() {} };
 
 // dom.js first: builder_model.js takes `t` from it, so requiring them the
 // other way round throws — which is exactly how a load-order mistake in
@@ -152,7 +154,7 @@ test('resolveBuilderItemLabel falls back to the identifier when nothing else exi
 
 test('cloneGroupEntry re-identifies the copy and detaches its items', () => {
   // Not a plain clone: duplicating a group must not reuse the original's id, or
-  // the two collide in findEntryLocation and edits land on the wrong one. It
+  // the sidebar would hold two folders under one id. It
   // also fills the label and icon defaults.
   const original = { kind: 'group', id: 'g', items: [{ kind: 'item', id: 'a' }] };
   const copy = M.cloneGroupEntry(original);

@@ -1,7 +1,7 @@
 # System Backup
 
 Backups that run by themselves, and how many are kept.
-Step 18 of [System Settings](../system-configuration.md).
+Step 19 of [System Settings](../system-configuration.md).
 
 ![The System Backup step of System Settings](../images/settings-system-backup.webp)
 

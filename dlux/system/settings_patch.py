@@ -29,6 +29,7 @@ def retain_import_presence(normalized, raw):
         if name not in canonical and alias in raw:
             canonical[name] = raw[alias]
     from .constants import TABLE_CONFIG_KEYS
+    from .old_names import RENAMED_SWITCHES, without_old_names
 
     legacy_layout = canonical.get('layout_config')
     if isinstance(legacy_layout, dict):
@@ -36,6 +37,10 @@ def retain_import_presence(normalized, raw):
         if legacy_tables:
             tables = canonical.get('tables_config')
             canonical['tables_config'] = {**legacy_tables, **(tables if isinstance(tables, dict) else {})}
+    for column in RENAMED_SWITCHES:
+        for settings in (canonical, normalized):
+            if column in settings:
+                settings[column] = without_old_names(column, settings[column])
     flat_fields = get_flat_config_fields()
     present = {}
     for name, value in normalized.items():

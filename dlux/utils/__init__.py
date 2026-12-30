@@ -105,6 +105,7 @@ from .config import (
     normalize_titlebar_config,
     normalize_typography_config,
     get_group_home_urls,
+    homepage_settings,
     resolve_assigned_home_url,
     set_group_home_url,
     resolve_system_name,
@@ -253,6 +254,8 @@ from .activity_log import (
     normalize_activity_log_model_key,
     translate_activity_log_model_name,
 )
+from .table_rows import shown_rows
+from .word_search import search_by_words
 from .import_export import (
     SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_APPLIED,
     SYSTEM_SETTINGS_CONFIG_BOOTSTRAP_CONFIGURED,
@@ -298,6 +301,8 @@ __all__ = [
     "LazyModelClasses",
     "SENSITIVE_ACTIVITY_MASK",
     "activity_log_value_text",
+    "shown_rows",
+    "search_by_words",
     "SYSTEM_SETTINGS_EXPORT_FIELDS",
     "SYSTEM_SETTINGS_EXPORT_FORMAT",
     "SYSTEM_SETTINGS_EXPORT_VERSION",
@@ -460,6 +465,7 @@ __all__ = [
     "resolve_sidebar_collapsed_preference",
     "resolve_sidebar_density_preference",
     "get_group_home_urls",
+    "homepage_settings",
     "resolve_assigned_home_url",
     "set_group_home_url",
     "resolve_system_name",

@@ -120,6 +120,15 @@ class EmailSwitchTests(SettingsCase):
         self.save_step(False)
         self.assertEqual(SystemSettings.objects.get(pk=1).notification_config['email'], {'enabled': True, 'default': True})
 
+    def test_what_needs_mail_is_not_switched_on_while_email_is_off(self):
+        from dlux.system.constants import SETUP_STEP_SECURITY
+
+        store_email(switched_off=True)
+        form = self.save_step(False, step=SETUP_STEP_SECURITY, email_2fa='on', forgot_password_enabled='on')
+        self.assertEqual(form.errors, {})
+        auth = SystemSettings.objects.get(pk=1).auth_config
+        self.assertFalse(auth.get('email_2fa') or auth.get('forgot_password_enabled'))
+
     def test_nobody_switches_off_their_own_only_way_in(self):
         profile = self.admin.profile
         profile.is_email_2fa_enabled, profile.backup_codes = True, []
@@ -139,8 +148,8 @@ class EmailSwitchTests(SettingsCase):
             profile.is_email_2fa_enabled, profile.backup_codes = True, codes
             profile.save()
         form = SystemSettingsForm(instance=SystemSettings.load(), step=SETUP_STEP_EMAIL, user=self.admin)
-        notice = form.email_off_notice_html(form_strings())
-        self.assertIn(escape(form.fields['forgot_password_enabled'].label), notice)
+        notice = form._off_notice()
+        self.assertIn(escape(form_strings()['form_sys_forgot_password']), notice)
         self.assertIn('only by email: 2', notice)
         self.assertIn('unable to sign in: 1', notice)
         self.assertIn('d-none', notice)

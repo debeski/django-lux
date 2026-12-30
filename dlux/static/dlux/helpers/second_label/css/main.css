@@ -1,0 +1,309 @@
+/* The pill below a field with a text in another language: docs/second-labels.md, "The pill".
+   form_fields.css keeps its line free before the script is there. */
+.dlux-second {
+    position: relative;
+    z-index: 1;
+    /* It never makes its field wider, and goes by the room that the field has. */
+    container-type: inline-size;
+    --dlux-second-ink: color-mix(in srgb, var(--title) 88%, transparent);
+    height: var(--dlux-second-line);
+}
+
+/* Bootstrap lifts the focused field of a group. */
+.dlux-second.is-grouped {
+    z-index: 6;
+}
+
+.dlux-second__line {
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+/* ---- The pill ---- */
+.dlux-second__pill {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    height: max(1.75rem, 28px);
+    padding-inline: 0.6rem 0.15rem;
+    border: 1px solid var(--dlux-line-hover);
+    border-radius: 999px;
+    background: var(--dlux-hover-bg);
+    color: var(--title);
+    font-size: 0.85rem;
+    animation: dlux-second-in 0.16s ease-out;
+}
+
+@keyframes dlux-second-in {
+    from { opacity: 0; translate: 0 -3px; }
+}
+
+.dlux-second__code {
+    flex: none;
+    margin-inline-end: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.dlux-second__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dlux-second__note {
+    flex: 0 1000 auto;
+    overflow: hidden;
+    margin-inline-start: 0.5rem;
+    color: var(--dlux-second-ink);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A text in the other direction begins where the line does, too. */
+.is-missing:not(:focus-within) .dlux-second__input:not(:placeholder-shown) {
+    text-align: left;
+}
+
+[dir="rtl"] .is-missing:not(:focus-within) .dlux-second__input:not(:placeholder-shown) {
+    text-align: right;
+}
+
+/* Why a text is not taken goes before the text. */
+.is-missing .dlux-second__note {
+    flex-shrink: 0;
+    max-width: 60%;
+}
+
+.dlux-second__pill .dlux-second__input {
+    flex: 0 1 11rem;
+    width: 11rem;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+}
+
+.dlux-second .dlux-second__pill .dlux-second__input::placeholder {
+    color: color-mix(in srgb, var(--title) 72%, transparent) !important;
+    opacity: 1;
+}
+
+.dlux-second__button {
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dlux-second-ink);
+    font-size: 0.85rem;
+    line-height: 1;
+}
+
+.dlux-second__button > svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.dlux-second__button:is(:hover, :focus-visible) {
+    color: var(--title);
+}
+
+/* On a touch screen it would stay after the finger. */
+@media (hover: hover) {
+    .dlux-second__line .dlux-second__button:hover {
+        background: var(--dlux-hover-bg);
+    }
+}
+
+.dlux-second__button:focus-visible {
+    outline: 2px solid var(--dlux-line-focus);
+    outline-offset: -1px;
+}
+
+.dlux-second__button.is-yes,
+.dlux-second__button.is-yes:is(:hover, :focus-visible) {
+    color: var(--dlux-success-text);
+}
+
+:is(.dlux-second__text, .dlux-second__note, .dlux-second__input) + .dlux-second__button {
+    margin-inline-start: 0.4rem;
+}
+
+/* Accepted: quiet, without an edge. */
+.dlux-second__pill.is-kept {
+    padding-inline-start: 0.1rem;
+    border-color: transparent;
+    background: none;
+    color: var(--dlux-second-ink);
+}
+
+/* A text in the main language that can go on top: quiet too. */
+.dlux-second__pill.is-turned {
+    padding-inline-start: 0.1rem;
+    border-color: transparent;
+    background: none;
+}
+
+/* "+ English": opens the field for a text. */
+.dlux-second__button.is-add {
+    width: auto;
+    padding-inline: 0.35rem;
+    font-size: 0.8rem;
+}
+
+/* "= Same in Arabic", in words where there is room. */
+.dlux-second__same {
+    display: none;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+@container (min-width: 16rem) {
+    .is-missing:not(:focus-within) .dlux-second__button:has(> .dlux-second__same) {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        width: auto;
+        padding-inline: 0.5rem;
+    }
+
+    .is-missing:not(:focus-within) .dlux-second__same {
+        display: inline;
+    }
+}
+
+.dlux-second__button.is-choice {
+    width: auto;
+    padding-inline: 0.5rem;
+    border-inline-start: 1px solid var(--dlux-line);
+    border-radius: 0;
+}
+
+/* The empty field of "By hand", until somebody is in it. */
+.dlux-second__pill.is-empty:not(:focus-within) {
+    border: 1px dashed var(--dlux-line);
+    background: none;
+}
+
+/* Its hint begins at the start of the page's line, and that of a missing text is in the page's language. */
+.dlux-second__pill:is(.is-empty, .is-missing):not(:focus-within) .dlux-second__input:placeholder-shown,
+.dlux-second__pill:is(.is-empty, .is-missing):not(:focus-within) .dlux-second__input::placeholder {
+    direction: inherit;
+    text-align: start;
+    unicode-bidi: normal;
+}
+
+.dlux-second__pill:is(.is-empty, .is-missing):not(:focus-within) :is(.is-yes, .is-no) {
+    display: none;
+}
+
+.dlux-second__pill:is(.is-edited, .is-empty):focus-within {
+    border-color: var(--dlux-line-focus);
+}
+
+@media (hover: hover) {
+    .dlux-second__pill.is-kept:not(:hover, :focus-within) .is-edit {
+        opacity: 0;
+    }
+}
+
+/* The original has changed since, or the text in the main language does not stand on top. */
+.dlux-second__pill:is(.is-old, .is-was, .is-missing) {
+    border-color: var(--dlux-warning-text);
+}
+
+:is(.is-old, .is-was) .dlux-second__code,
+.is-missing .dlux-second__note {
+    color: var(--dlux-warning-text);
+}
+
+.dlux-second__button.is-next {
+    margin-inline-start: 0.25rem;
+    font-size: 0.75rem;
+}
+
+/* The line is as high as a finger needs, the pill in it stays small. */
+@media (pointer: coarse) {
+    .dlux-second__line .dlux-second__button {
+        width: 44px;
+        height: 28px;
+    }
+
+    .dlux-second__line :is(.is-add, .is-choice) {
+        width: auto;
+        min-width: 44px;
+    }
+
+    .dlux-second__line .dlux-second__button::after {
+        content: "";
+        position: absolute;
+        inset: -8px 0;
+    }
+
+    /* 16px: see .glass-input in base/css/main.css. */
+    .dlux-second__pill .dlux-second__input {
+        font-size: max(1rem, 16px);
+    }
+
+    .dlux-second__pill {
+        padding-inline-end: 0;
+    }
+
+    :is(.dlux-second__text, .dlux-second__note, .dlux-second__input) + .dlux-second__button {
+        margin-inline-start: 0;
+    }
+}
+
+/* In the cell of a table: what is accepted can be edited. */
+@container (max-width: 12.5rem) {
+    .dlux-second__pill:is(.is-offered, .is-old, .is-was) .is-edit,
+    :is(.is-was, .is-missing:focus-within) .is-same,
+    .dlux-second__pill:not(.is-missing) .dlux-second__note,
+    .is-missing:focus-within .dlux-second__note {
+        display: none;
+    }
+
+    /* Why it is not taken, until somebody goes on in the field. */
+    .is-missing:not(:focus-within) .dlux-second__input:has(+ .dlux-second__note) {
+        flex: none;
+        width: 0;
+        opacity: 0;
+    }
+
+    .is-missing .dlux-second__note {
+        flex-shrink: 1;
+        max-width: none;
+        margin-inline-start: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dlux-second__pill {
+        animation: none;
+    }
+}
+
+@media print {
+    .dlux-second {
+        display: none;
+    }
+}

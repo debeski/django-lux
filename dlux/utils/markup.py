@@ -12,12 +12,14 @@ from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 
 ERRORS_SLOT = '<!-- field errors -->'
+INVALID_SLOT = ' data-field-errors-slot'
 
 
 class FinishedHTML(HTML):
     """Complete markup. With ``errors_of``, that field's errors take the place of ``ERRORS_SLOT``.
 
     The markup is built before the form is validated, so the errors are read when it is drawn.
+    A control that carries ``INVALID_SLOT`` among its attributes is tied to them for screen readers.
     """
 
     def __init__(self, html, errors_of=''):
@@ -27,10 +29,14 @@ class FinishedHTML(HTML):
     def render(self, form, context, template_pack=TEMPLATE_PACK, **kwargs):
         html = str(self.html)
         if self.errors_of:
-            html = html.replace(ERRORS_SLOT, ''.join(
-                f"<div class='invalid-feedback d-block'>{conditional_escape(error)}</div>"
-                for error in form.errors.get(self.errors_of, ())
-            ))
+            errors = form.errors.get(self.errors_of, ())
+            errors_id = conditional_escape(f'{form[self.errors_of].auto_id}_errors') if errors else ''
+            html = html.replace(ERRORS_SLOT, (
+                f"<div id='{errors_id}'>"
+                + ''.join(f"<div class='invalid-feedback text-danger d-block'>{conditional_escape(error)}</div>" for error in errors)
+                + "</div>"
+            ) if errors else '')
+            html = html.replace(INVALID_SLOT, f" aria-invalid='true' aria-describedby='{errors_id}'" if errors else '')
         return mark_safe(html)
 
 

@@ -11,9 +11,9 @@ from crispy_forms.layout import Div, Field, Row
 from django import forms
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils.crypto import constant_time_compare
 from django.utils.html import escape
 
-from ..system.constants import SETUP_STEP_SECURITY
 from ..system.signin import (
     ID_PATTERNS, PROVIDERS, SECRET_KEYS, environment_fallbacks, environment_names, normalize_signin_config,
 )
@@ -25,20 +25,27 @@ _TEXT_ATTRS = {
     'data-1p-ignore': '', 'data-lpignore': 'true', 'data-form-type': 'other',
 }
 
-FIELDS = {
-    'signin_google_enabled': forms.BooleanField(required=False),
-    'signin_google_client_id': forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs=_TEXT_ATTRS)),
-    'signin_google_client_secret': forms.CharField(
-        required=False, max_length=512, widget=forms.PasswordInput(attrs=_TEXT_ATTRS, render_value=False),
-    ),
-    'signin_apple_enabled': forms.BooleanField(required=False),
-    'signin_apple_client_id': forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs=_TEXT_ATTRS)),
-    'signin_apple_team_id': forms.CharField(required=False, max_length=10, widget=forms.TextInput(attrs=_TEXT_ATTRS)),
-    'signin_apple_key_id': forms.CharField(required=False, max_length=10, widget=forms.TextInput(attrs=_TEXT_ATTRS)),
-    'signin_apple_private_key': forms.CharField(
-        required=False, max_length=4096, widget=forms.Textarea(attrs={**_TEXT_ATTRS, 'rows': 3}),
-    ),
-}
+
+class SigninFields(forms.Form):
+    """The fields of this section, for the step that shows it."""
+
+    signin_google_enabled = forms.BooleanField(required=False)
+    signin_google_client_id = forms.CharField(
+        required=False, max_length=200, widget=forms.TextInput(attrs=_TEXT_ATTRS))
+    signin_google_client_secret = forms.CharField(
+        required=False, max_length=512, widget=forms.PasswordInput(attrs=_TEXT_ATTRS, render_value=False))
+    signin_apple_enabled = forms.BooleanField(required=False)
+    signin_apple_client_id = forms.CharField(
+        required=False, max_length=200, widget=forms.TextInput(attrs=_TEXT_ATTRS))
+    signin_apple_team_id = forms.CharField(
+        required=False, max_length=10, widget=forms.TextInput(attrs=_TEXT_ATTRS))
+    signin_apple_key_id = forms.CharField(
+        required=False, max_length=10, widget=forms.TextInput(attrs=_TEXT_ATTRS))
+    signin_apple_private_key = forms.CharField(
+        required=False, max_length=4096, widget=forms.Textarea(attrs={**_TEXT_ATTRS, 'rows': 3}))
+
+
+FIELDS = tuple(SigninFields.base_fields)
 SECRET_FIELDS = {'google': 'signin_google_client_secret', 'apple': 'signin_apple_private_key'}
 
 PROVIDER_FIELDS = {
@@ -87,22 +94,20 @@ def field_help(name, config, strings):
     return f'{text} {note}'.strip()
 
 
-def _active_step(form):
-    return not form.single_step_mode or form.single_step_index == SETUP_STEP_SECURITY
+def read_signin(row):
+    """The value each field starts from. A secret has none: the page only says that it is saved."""
+    config = normalize_signin_config((row.extra_config or {}).get('signin'))
+    return {
+        f'signin_{provider}_{name}': config[provider][name]
+        for provider in PROVIDERS for name in ('enabled', *ID_PATTERNS[provider])
+    }
 
 
 def configure_signin_fields(form, strings):
     config = _stored(form)
-    for provider in PROVIDERS:
-        form.initial[f'signin_{provider}_enabled'] = config[provider]['enabled']
-        for name in ID_PATTERNS[provider]:
-            form.initial[f'signin_{provider}_{name}'] = config[provider][name]
-    active = _active_step(form)
     for name in FIELDS:
-        field = form.fields[name]
         label_key = 'form_sys_' + name
-        field.label = strings.get(label_key, name)
-        field.disabled = not active
+        form.fields[name].label = strings.get(label_key, name)
     from ..auth.social import relay_offers
 
     unavailable = strings.get(
@@ -246,7 +251,7 @@ def signin_settings_layout(form, strings):
 
 
 def clean_signin(form, cleaned):
-    if not _active_step(form) or 'signin_google_enabled' not in cleaned:
+    if 'signin_google_enabled' not in cleaned:
         return
     from ..auth.social import load_apple_key
     from ..translations import get_strings
@@ -291,9 +296,9 @@ def clean_signin(form, cleaned):
 
 
 def apply_signin(form, instance):
-    if 'signin_google_enabled' not in form.cleaned_data or not _active_step(form):
+    if 'signin_google_enabled' not in form.cleaned_data:
         return
-    from ..auth.social import encrypt_secret
+    from ..auth.social import decrypt_secret, encrypt_secret
 
     data = form.cleaned_data
     extra = dict(instance.extra_config or {})
@@ -306,8 +311,9 @@ def apply_signin(form, instance):
             name = f'signin_{provider}_{key}'
             if form.add_prefix(name) in form.data and not form.fields[name].disabled:
                 config[provider][key] = data.get(name) or ''
-        secret = SECRET_FIELDS[provider]
-        if data.get(secret):
-            config[provider][SECRET_KEYS[provider]] = encrypt_secret(data[secret])
+        typed, stored = data.get(SECRET_FIELDS[provider]), config[provider][SECRET_KEYS[provider]]
+        # The same secret again is no change, though encrypting it gives another text.
+        if typed and not constant_time_compare(decrypt_secret(stored), typed):
+            config[provider][SECRET_KEYS[provider]] = encrypt_secret(typed)
     extra['signin'] = normalize_signin_config(config)
     instance.extra_config = extra

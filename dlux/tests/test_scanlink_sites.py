@@ -6,6 +6,7 @@ stored in ``extra_config['scanlink']['sites']`` as website origins, exactly as
 browsers send them, because ScanLink compares them that way.
 """
 
+from dlux.forms.settings_steps import settings_step_form
 from dlux.models import SystemSettings
 from dlux.system.normalizers import (
     SCANLINK_MAX_SITES,
@@ -94,10 +95,9 @@ class SettingsFormTests(ScanLinkTestCase):
         record = SystemSettings.load()
         record.extra_config = {'app': {'p': {'keep': 'me'}}, 'scanlink': {'enabled': False}}
         record.save()
-        form = self._form('https://crm.example.org')
-        form.single_step_mode = False
-        form.cleaned_data['scanlink_sites'] = form.clean_scanlink_sites()
-        form._apply_extra_features(record)
+        form = settings_step_form('extras')({'scanlink_enabled': 'on', 'scanlink_sites': 'https://crm.example.org'})
+        self.assertTrue(form.is_valid(), form.errors)
+        record = form.save()
         self.assertEqual(record.extra_config['scanlink'], {'enabled': True, 'sites': ['https://crm.example.org']})
         self.assertEqual(record.extra_config['app'], {'p': {'keep': 'me'}})
 

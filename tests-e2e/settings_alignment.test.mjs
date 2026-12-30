@@ -87,7 +87,7 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
       await page.goto(`${BASE}/sys/options/`, { waitUntil: 'load' });
       const steps = await page.$$eval('.dlux-system-settings-tile[data-dlux-settings-step]',
         (tiles) => tiles.map((tile) => tile.dataset.dluxSettingsStep));
-      assert.equal(steps.length, 19, steps.join(' '));
+      assert.equal(steps.length, 20, steps.join(' '));
       const found = {};
       for (const step of steps) {
         await openStep(page, step);
@@ -129,6 +129,10 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
     sidebar: [
       ['no toolbar', (page) => flip(page, 'sidebar_enable_toolbar')],
       ['off', (page) => flip(page, 'sidebar_enabled')],
+    ],
+    bottom_bar: [
+      ['on', (page) => flip(page, 'bottom_bar_enabled')],
+      ['a list of its own', (page) => pick(page, 'bottom_bar_source', 'own')],
     ],
     navbar: [['switched', (page) => flip(page, 'navbar_enabled')]],
     homepage: [
@@ -264,6 +268,8 @@ describe('System Settings steps are aligned', { concurrency: 1 }, () => {
       const systemItems = page.locator(`${FORM} .form-check-input[id*="SystemItemsToggle"]:visible`);
       if (await systemItems.count() && await systemItems.isEnabled()) {
         await systemItems.click();
+        // A button that rises under the resting pointer leaves it, falls back and rises again, without an end.
+        await page.mouse.move(2, 2);
         await page.waitForTimeout(250);
       }
       if (['ribbon', 'tables'].includes(step)) {
@@ -377,7 +383,7 @@ describe('Setup wizard steps are aligned', { concurrency: 1 }, () => {
       await page.setViewportSize({ width, height: 1600 });
       await openWizard(page);
       const count = await page.locator('.wizard-step').count();
-      assert.equal(count, 20, 'the nineteen steps and the project settings step');
+      assert.equal(count, 21, 'the twenty steps and the project settings step');
       const found = {};
       for (let index = 0; index < count; index += 1) {
         await page.click(`[data-dlux-wizard-step-target="${index}"]`);

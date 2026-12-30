@@ -8,6 +8,12 @@
  * `t` is the string lookup; the rest are the named-field accessors and the
  * dependent-field machinery implementing DSRP-1's rule that a disabled master
  * must lock its dependents.
+ *
+ * A control is always looked up by name inside its form: a page may hold more than
+ * one settings form. A form may hold one step or all of them, so a step that needs
+ * a switch of another one asks `readOtherStepSwitch()`.
+ *
+ * Projects load this file by itself, so nothing here may need another script.
  */
 (function (root) {
     'use strict';
@@ -25,6 +31,24 @@
 
     function getNamedFieldInputs(form, name) {
         return Array.from(form.querySelectorAll(namedFieldSelector(name)));
+    }
+
+    function getNamedField(form, name) {
+        return form.querySelector(namedFieldSelector(name));
+    }
+
+    /** The step `slug` of the form, or null where the form does not hold it. */
+    function getSettingsStep(form, slug) {
+        return form.querySelector(`[data-dlux-setup-step="${slug}"]`);
+    }
+
+    /** Whether a switch that belongs to another step is on: as it stands in the form, or,
+     *  where the form does not hold that step, as the server wrote it on `step`, the step
+     *  that asks (`data-<field-name>`, `_step_attrs()` in forms/settings_steps/base.py). */
+    function readOtherStepSwitch(form, name, step) {
+        const control = getNamedField(form, name);
+        if (control) return control.checked;
+        return Boolean(step) && step.getAttribute(`data-${name.replace(/_/g, '-')}`) === 'true';
     }
 
     function getNamedFieldValue(form, name) {
@@ -112,23 +136,6 @@
         selectorRoots.forEach((selectorRoot) => {
             selectorRoot.classList.toggle('is-disabled', !enabled);
             selectorRoot.setAttribute('aria-disabled', enabled ? 'false' : 'true');
-        });
-    }
-
-    // Greys out every `data-settings-needs-switch="<field>"` while that switch is off.
-    function initSwitchDependents(root) {
-        const forms = root.matches && root.matches('form.dlux-system-setup-form')
-            ? [root]
-            : Array.from(root.querySelectorAll('form.dlux-system-setup-form'));
-        forms.forEach((form) => {
-            const sync = () => form.querySelectorAll('[data-settings-needs-switch]').forEach((field) => {
-                const toggle = getNamedFieldInputs(form, field.dataset.settingsNeedsSwitch)[0];
-                if (toggle) setDependentFieldEnabled(field, toggle.checked, dependentReason(toggle));
-            });
-            sync();
-            if (form.dataset.switchDependentsBound === 'true') return;
-            form.dataset.switchDependentsBound = 'true';
-            form.addEventListener('change', sync);
         });
     }
 
@@ -315,11 +322,12 @@
         // is enabled, encrypted-DB secret storage is selected, and a username is set, with
         // no password present. A config that doesn't meet all of these is completable as-is
         // and must NOT block "Finish setup" just because an export redacted the secret.
+        // The page never gets a stored password; the step says whether there is one.
         if (!form) return false;
-        const emailFeaturesEnabled = Boolean(
-            getNamedFieldInputs(form, 'public_registration_enabled')[0]?.checked ||
-            getNamedFieldInputs(form, 'email_2fa')[0]?.checked
-        );
+        const emailStep = getSettingsStep(form, 'email');
+        if (emailStep && emailStep.dataset.dluxMailPasswordStored === 'true') return false;
+        const emailFeaturesEnabled = readOtherStepSwitch(form, 'public_registration_enabled', emailStep)
+            || readOtherStepSwitch(form, 'email_2fa', emailStep);
         if (!emailFeaturesEnabled) return false;
         if (getNamedFieldValue(form, 'email_config_secret_storage') !== 'encrypted_db') return false;
         if (!String(getNamedFieldValue(form, 'email_config_username') || '').trim()) return false;
@@ -365,9 +373,12 @@
         if (needsPassword) {
             passwordField.dataset.dluxSetupCustomInvalid = 'true';
             passwordField.classList.add('is-invalid');
-            passwordField.setCustomValidity(t(
+            passwordField.setCustomValidity(form.querySelector('[data-settings-import-loaded]') ? t(
                 'system_setup_import_needs_email_password',
                 'The SMTP password is never included in an exported setup file for security. Re-enter it below to finish setup.'
+            ) : t(
+                'email_password_missing',
+                'Enter the password for this username: none is saved, and public registration or emailed codes need working mail.'
             ));
         }
 
@@ -384,13 +395,11 @@
         syncSetupCustomValidation(form);
         const steps = Array.from(form.querySelectorAll('.wizard-step'));
         const navItems = Array.from(form.querySelectorAll('[data-dlux-wizard-step-target]'));
-        const singleStepIndex = form.dataset.dluxSingleStepIndex === undefined
-            ? null
-            : Number(form.dataset.dluxSingleStepIndex);
+        const singleStep = form.dataset.dluxSingleStepIndex;
         let firstInvalidStep = -1;
 
         steps.forEach((step, index) => {
-            const isActive = singleStepIndex === null || index === singleStepIndex;
+            const isActive = singleStep === undefined || step.dataset.dluxSetupStepIndex === singleStep;
             const hasError = isActive && stepHasValidationError(step);
             if (hasError && firstInvalidStep === -1) {
                 firstInvalidStep = index;
@@ -417,13 +426,15 @@
         LOCKED_FIELDS_KEY,
         t,
         namedFieldSelector,
+        getNamedField,
         getNamedFieldInputs,
         getNamedFieldValue,
+        getSettingsStep,
+        readOtherStepSwitch,
         setNamedFieldDisabled,
         applyDependentTooltip,
         dependentReason,
         setDependentFieldEnabled,
-        initSwitchDependents,
         getSetupStepControls,
         isElementHiddenInsideStep,
         restoreImportedEmailPasswordNotice,

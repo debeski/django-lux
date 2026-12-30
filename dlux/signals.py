@@ -2,8 +2,10 @@
 ######################################################
 from contextlib import contextmanager
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.dispatch import receiver
+from django.db.models.fields.files import FieldFile
 from django.db.models.signals import post_save, post_delete, pre_delete, pre_save
 from django.utils.timezone import now
 from django.apps import apps
@@ -11,9 +13,10 @@ from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import is_password_usable
-from .auth.identity_check import mark_signed_in
+from .auth.identity_check import SIGN_IN_ENTRY_KEY, mark_signed_in
 from .auth.signals import public_user_activated  # noqa: F401  (public API)
 from .middleware import get_current_user, get_current_request
+from .system.options_style import with_style_in_force
 from .utils import (
     SENSITIVE_ACTIVITY_MASK,
     get_client_ip,
@@ -23,6 +26,7 @@ from .utils import (
     log_user_action,
 )
 from .utils.common import forget_scope_settings, get_instance_scope, has_dlux_scope
+from .second_labels import note_changes, with_second_texts
 from .utils.activity_log import (
     LOG_FORCED_EXCLUDED_MODEL_KEYS,
     LOG_IDENTITY_MODEL_KEY,
@@ -30,8 +34,10 @@ from .utils.activity_log import (
     is_model_logging_enabled,
     loggable_id,
     logs_field_values,
+    masked_change,
     resolve_log_category,
     with_client_app,
+    without_second_texts,
 )
 
 # Sentinel action used for the action-independent "is this model fully enabled?" fast path
@@ -86,8 +92,10 @@ def _model_event_allowed_fast(model_cls, log_config):
 
 @receiver(user_logged_in)
 def log_login(sender, request, user, **kwargs):
-    """Log successful login as an audit event."""
-    log_audit_event(request, 'login_success', "LOGIN", model_name="auth")
+    """Log successful login as an audit event, and let the session know its own entry."""
+    entry = log_audit_event(request, 'login_success', "LOGIN", model_name="auth")
+    if getattr(request, 'session', None) is not None:
+        request.session[SIGN_IN_ENTRY_KEY] = getattr(entry, 'pk', None)
 
 
 @receiver(user_logged_in)
@@ -111,6 +119,7 @@ def capture_original_state(sender, instance, **kwargs):
     if sender._meta.label_lower in LOG_FORCED_EXCLUDED_MODEL_KEYS:
         return
 
+    note_changes(instance, kwargs.get('update_fields'))
     if instance.pk:
         try:
             old_instance = sender.objects.get(pk=instance.pk)
@@ -138,6 +147,15 @@ def _logged_reference(instance):
     except TypeError:
         # Fallback if __str__ returns non-string (e.g. int)
         return str(instance.pk)
+
+
+def _without_old_names(sender, field_name, value):
+    """A setting kept under its old name too is named once in the log."""
+    if sender._meta.label_lower != 'dlux.systemsettings':
+        return value
+    from .system.old_names import without_old_names
+
+    return without_old_names(field_name, value)
 
 
 @receiver(post_save)
@@ -169,9 +187,9 @@ def log_save(sender, instance, created, **kwargs):
     if update_fields and 'last_login' in update_fields and len(update_fields) == 1:
         return
 
-    # Ignore Profile preference updates alone (often automated)
+    # Ignore Profile preference and pin updates alone (often automated)
     if instance._meta.app_label == 'dlux' and instance._meta.object_name == 'Profile':
-        if update_fields and 'preferences' in update_fields and len(update_fields) == 1:
+        if update_fields and set(update_fields) in ({'preferences'}, {'pins'}):
             return
 
     action = "CREATE" if created else "UPDATE"
@@ -188,7 +206,8 @@ def log_save(sender, instance, created, **kwargs):
             field_name = field.name
             
             # Skip irrelevant fields
-            if field_name in ['last_login', 'date_joined', 'updated_at', 'modified_at', 'created_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by']:
+            if field_name in ['last_login', 'date_joined', 'updated_at', 'modified_at', 'created_at', 'created_by', 'updated_by', 'deleted_at', 'deleted_by',
+                              'tables_kept', 'cache_revision']:
                 continue
                 
             try:
@@ -203,6 +222,11 @@ def log_save(sender, instance, created, **kwargs):
                         }
                     continue
 
+                if isinstance(new_val, FieldFile) and not new_val and not old_val:
+                    continue  # No file is stored as NULL or as an empty name.
+
+                if new_val != old_val:
+                    old_val, new_val = (_without_old_names(sender, field_name, value) for value in (old_val, new_val))
                 if new_val != old_val:
                     # As text, with any secret inside a JSON setting masked.
                     details[field_name] = {
@@ -212,8 +236,12 @@ def log_save(sender, instance, created, **kwargs):
             except Exception:
                 pass
 
+        if sender._meta.label_lower == 'dlux.systemsettings':
+            details = with_style_in_force(details, SimpleNamespace(**original), instance)
+
+        details = with_second_texts(details, instance)
         if details and not logs_field_values(sender):
-            details = {name: {'old': SENSITIVE_ACTIVITY_MASK, 'new': SENSITIVE_ACTIVITY_MASK} for name in details}
+            details = {name: masked_change(change) for name, change in details.items()}
 
         # No-op update: we compared against the captured original and nothing the
         # diff tracks actually changed. Don't create a log entry — this is what
@@ -313,6 +341,10 @@ def log_save(sender, instance, created, **kwargs):
         scope=scope,
         category=LOG_IDENTITY_CATEGORY if is_user_entry else None,
     )
+    if any('second' in change for change in details.values() if isinstance(change, dict)):
+        details = without_second_texts(details)
+        if not details:
+            return
     if has_dlux_scope(sender) and hasattr(instance, 'created_at'):
         try:
             from .notifications import notify_model_event

@@ -186,6 +186,34 @@ describe('options config import', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
+  test('each change of the tables stands on a line of its own', async () => {
+    const { ctx, page, errors } = await optionsPage();
+    try {
+      const volume = 'document_files_app.volume';
+      await uploadConfig(page, JSON.stringify({ ...JSON.parse(CONFIG), settings: { tables_config: {
+        zebra_striping: false,
+        columns: { [volume]: { sorting: ['-published', 'number'] } },
+        downloads: { [volume]: { offer: ['excel_page'], columns: ['title', 'number'], files: ['scan'] } },
+        file_names: { [volume]: { prefix: 'model', fields: ['title'] } },
+      } } }));
+      await page.click('[data-settings-import-group="tables"] .permissions-card-header');
+      const lines = page.locator('.permission-item:has([value="tables_config"]) .dlux-settings-import__delta');
+      await lines.first().waitFor({ state: 'visible' });
+      await page.waitForFunction(() => !document.querySelector('[data-settings-import-group="tables"] .collapsing'));
+      const drawn = await lines.evaluateAll((all) => all.map((line) => {
+        const { left, top, bottom } = line.getBoundingClientRect();
+        const label = line.parentElement.getBoundingClientRect();
+        return { in: Math.round(left - label.left), top, bottom, text: line.textContent.replace(/\s+/g, ' ').trim() };
+      }));
+      assert.equal(drawn.length, 6, JSON.stringify(drawn));
+      drawn.forEach((line, at) => {
+        assert.equal(line.in, 0, `not at the start of its line: ${line.text}`);
+        if (at) assert.ok(line.top >= drawn[at - 1].bottom, `beside the one before: ${line.text}`);
+      });
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+
   test('a file that is not JSON is refused without opening a review', async () => {
     const { ctx, page, errors } = await optionsPage();
     try {

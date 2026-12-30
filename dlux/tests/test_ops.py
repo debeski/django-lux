@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from dlux.models.settings import SystemSettings
 from dlux.models.updater import DluxOpsRun, DluxUpdateState
+from dlux.tests.harness import options_page_source
 from dlux.updater import UpdaterError, ops
 from dlux.updater.runtime import RuntimeStore
 from dlux.updater.service import (
@@ -511,7 +512,7 @@ class ComposerBehindTests(SimpleTestCase):
         from pathlib import Path
 
         root = Path(ops.__file__).resolve().parents[1]
-        template = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        template = options_page_source()
         script = (root / "static/dlux/system/js/ops.js").read_text(encoding="utf-8")
         self.assertIn("data-dlux-ops-composer-notice", template)
         for key in ("dlux_ops_composer_behind_host", "dlux_ops_composer_behind_card"):
@@ -544,7 +545,7 @@ class ComposerFloorErrorTests(SimpleTestCase):
         from pathlib import Path
 
         root = Path(ops.__file__).resolve().parents[1]
-        template = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        template = options_page_source()
         script = (root / "static/dlux/system/js/updater.js").read_text(encoding="utf-8")
         self.assertIn("dlux_update_composer_floor_error", template)
         for name in ("labelComposerFloorError", "last_check_error_code", "checkErrorText(state)"):
@@ -740,7 +741,7 @@ class RowStateTests(TestCase):
     def test_the_card_has_the_states_a_check_can_end_in(self):
         from pathlib import Path
         root = Path(ops.__file__).resolve().parents[1]
-        card = (root / "templates/dlux/system/options.html").read_text(encoding="utf-8")
+        card = options_page_source()
         panel = (root / "templates/dlux/system/operations_panel.html").read_text(encoding="utf-8")
         card_script = (root / "static/dlux/system/js/ops.js").read_text(encoding="utf-8")
         panel_script = (root / "static/dlux/system/js/operations_panel.js").read_text(encoding="utf-8")
@@ -947,10 +948,10 @@ class OperationsPlacementTests(SimpleTestCase):
     """Checking and repairing the deployment moved from the Updates card to the panel."""
 
     def test_the_updates_card_keeps_only_the_composer_row(self):
-        from pathlib import Path
+        from dlux.option_units import COMMAND_UNITS
 
-        template = (Path(ops.__file__).resolve().parents[1] / "templates" / "dlux" / "system" / "options.html").read_text(encoding="utf-8")
+        template = options_page_source()
         self.assertNotIn('data-dlux-ops-check="check"', template)
         self.assertNotIn("dluxOpsResultModal", template)
         self.assertIn('data-dlux-ops-check="agent-check"', template)
-        self.assertIn("{% url 'dlux_operations_panel' %}", template)
+        self.assertIn("action:operations", [unit.id for unit in COMMAND_UNITS])

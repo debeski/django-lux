@@ -35,7 +35,7 @@ describe('Export entries', () => {
         page.waitForEvent('download', { timeout: 20000 }),
         page.locator(exportButton).first().click(),
       ]);
-      assert.match(download.suggestedFilename(), /^dlux-entries-.*\.xlsx$/);
+      assert.match(download.suggestedFilename(), /^[a-z0-9-]+-entries-.*\.xlsx$/);
       assert.equal(await page.locator(exportButton).first().isDisabled(), false);
       assert.deepEqual(errors, []);
     } finally {
@@ -68,7 +68,7 @@ describe('Export entries', () => {
       );
       assert.equal(await button.isDisabled(), true);
       const download = await downloadPromise;
-      assert.match(download.suggestedFilename(), /^dlux-entries-all-.*\.xlsx$/);
+      assert.match(download.suggestedFilename(), /^[a-z0-9-]+-entries-all-.*\.xlsx$/);
       assert.ok(started && started.get('window'), 'the builder form is posted to the start URL');
       await page.waitForFunction((selector) => !document.querySelector(selector).disabled, exportButton);
       assert.deepEqual(errors, []);

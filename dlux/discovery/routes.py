@@ -37,9 +37,9 @@ from ..system.constants import (
 )
 
 from .cache import SIDEBAR_CACHE_TIMEOUT, _route_catalog_cache_key
-from .callbacks import accepts_visit, declared_permissions, is_dialog, view_option
+from .callbacks import _as_list, accepts_visit, declared_permissions, is_dialog, view_option
 from .evidence import FILE, PART, what_opens
-from .inference import _group_label, _guess_group_icon, _guess_icon, _infer_group_key, _infer_label, _infer_model, _infer_permissions
+from .inference import _group_label, _guess_group_icon, _guess_icon, _infer_group_key, _infer_model, _infer_named_label, _infer_permissions
 from .meta import CONFIGURABLE_SYSTEM_ROUTE_NAMES, HIDDEN_SIDEBAR_GROUP_KEYS, _route_leaf, _route_name_tokens
 
 
@@ -214,11 +214,13 @@ def _profile_allows(entry, profile):
 def _discover_routes_uncached(lang_code=None, config=None):
     """Walk the URLconf and describe every named route, excluding nothing."""
     from ..translations import get_strings
+    from ..translations.runtime import own_string_keys
     from ..utils import get_system_config
 
     config = config if isinstance(config, dict) else get_system_config()
     lang_code = (lang_code or config.get('default_language', 'en')).split('-')[0]
     strings = get_strings(lang_code, overrides=config.get('translations'))
+    own_keys = own_string_keys(lang_code, config.get('translations'))
 
     catalog = []
     resolver = get_resolver()
@@ -238,12 +240,14 @@ def _discover_routes_uncached(lang_code=None, config=None):
         action = _classify_route(url_name, url, path_template, callback)
         excluded_from = _excluded_profiles(callback)
         included_in = _callback_profile_opt(callback, 'dlux_include')
+        label, label_source = _infer_named_label(url_name, strings, model=model, callback=callback)
         entry = {
             'kind': 'item',
             'id': url_name,
             'url_name': url_name,
             'url': url,
-            'label': _infer_label(url_name, strings, model=model, callback=callback),
+            'label': label,
+            'label_translated': label_source is True or label_source in own_keys,
             'icon': _guess_icon(url_name, model=model, callback=callback),
             'permissions': permissions,
             'permissions_explicit': permissions_explicit,
@@ -265,6 +269,8 @@ def _discover_routes_uncached(lang_code=None, config=None):
         }
         if model is not None:
             entry['notification_model_key'] = model._meta.label_lower
+        if active_for := _as_list(view_option(callback, 'menu_active_for')):
+            entry['menu_active_for'] = [str(name) for name in active_for]
         catalog.append(entry)
 
     catalog.sort(key=lambda entry: (entry['group_label'], entry['label']))
@@ -343,15 +349,15 @@ def _is_unlisted(entry, profile):
     )
 
 
-def undrawn_route_names(sidebar_config, lang_code=None):
-    """The routes a saved sidebar names and does not draw, for the builder to mark.
+def undrawn_route_names(sidebar_config, lang_code=None, profile=DISCOVERY_PROFILE_SIDEBAR):
+    """The routes a saved menu names and does not draw, for the builder to mark.
 
     Besides :func:`unlisted_route_names`, a route the project no longer has, or one
     that needs arguments.
     """
     drawable = {
         entry['url_name'] for entry in discover_routes(lang_code=lang_code)
-        if entry['url'] and not _is_unlisted(entry, DISCOVERY_PROFILE_SIDEBAR)
+        if entry['url'] and not _is_unlisted(entry, profile)
     }
     names, waiting = set(), [sidebar_config if isinstance(sidebar_config, dict) else {}]
     while waiting:

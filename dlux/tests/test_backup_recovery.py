@@ -442,8 +442,6 @@ class RecoveryPolicyPersistenceTests(BackupRecoveryTestCase):
         admin = User.objects.create_superuser(
             username='stepper', email='stepper@example.com', password='Str0ng-Pass!1',
         )
-        # A single-step save of an unrelated step must not read the absent backup
-        # fields as "operator turned everything back to the defaults".
         request = RequestFactory().post('/?step=0', {'system_name': 'Kept'})
         request.user = admin
         form = SystemSettingsForm(
@@ -452,10 +450,11 @@ class RecoveryPolicyPersistenceTests(BackupRecoveryTestCase):
             request=request,
             mode='modal',
         )
-        form.is_valid()
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
 
-        self.assertEqual(form.cleaned_data['backup_config']['stall_timeout_minutes'], 17)
-        self.assertEqual(form.cleaned_data['backup_config']['max_attempts'], 4)
+        stored = self.SystemSettings.objects.get().backup_config
+        self.assertEqual((stored['stall_timeout_minutes'], stored['max_attempts']), (17, 4))
 
 
 class ProgressReportingTests(BackupRecoveryTestCase):

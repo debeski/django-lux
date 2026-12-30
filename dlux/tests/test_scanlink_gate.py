@@ -182,28 +182,22 @@ class SettingsFormTests(ScanLinkTestCase):
         record.extra_config = {'app': {'myproject.settings': {'keep': 'me'}}}
         record.save()
 
-        from dlux.forms import SystemSettingsForm
-        form = SystemSettingsForm(instance=SystemSettings.load())
-        instance = form.instance
-        form.cleaned_data = {'scanlink_enabled': True}
-        form.single_step_mode = False
-        form._apply_extra_features(instance)
+        from dlux.forms.settings_steps import settings_step_form
+        form = settings_step_form('extras')({'scanlink_enabled': 'on'}, instance=SystemSettings.load())
+        self.assertTrue(form.is_valid(), form.errors)
+        instance = form.save()
 
         self.assertEqual(instance.extra_config['app'], {'myproject.settings': {'keep': 'me'}})
         self.assertTrue(instance.extra_config['scanlink']['enabled'])
 
     def test_a_save_of_another_step_leaves_the_toggle_alone(self):
         """Single-step modal saves post only their own step's fields."""
-        from dlux.forms import SystemSettingsForm
-        from dlux.system.constants import SETUP_STEP_BACKUPS
+        from dlux.forms.settings_steps import settings_step_form
 
         _set_enabled(True)
-        form = SystemSettingsForm(instance=SystemSettings.load())
-        instance = form.instance
-        form.cleaned_data = {'scanlink_enabled': False}
-        form.single_step_mode = True
-        form.single_step_index = SETUP_STEP_BACKUPS
-        form._apply_extra_features(instance)
+        form = settings_step_form('backups')({}, instance=SystemSettings.load())
+        self.assertTrue(form.is_valid(), form.errors)
+        instance = form.save()
 
         self.assertTrue(
             instance.extra_config['scanlink']['enabled'],

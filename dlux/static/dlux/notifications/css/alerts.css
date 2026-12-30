@@ -6,7 +6,7 @@
     position: fixed !important;
     left: 50% !important;
     right: auto !important;
-    width: min(560px, calc(100vw - 2rem)) !important;
+    width: min(560px, calc(var(--dlux-screen-width, 100vw) - 2rem)) !important;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -43,7 +43,7 @@
 .dlux-flash-container[data-dlux-flash-position="bottom_start"],
 .dlux-page-alert-container[data-dlux-flash-position="bottom_start"] {
     top: auto !important;
-    bottom: calc(1rem + var(--dlux-safe-bottom, 0px)) !important;
+    bottom: calc(1rem + var(--dlux-page-bottom, 0px)) !important;
     left: auto !important;
     right: auto !important;
     inset-inline-start: calc(1rem + var(--dlux-safe-start, 0px)) !important;
@@ -53,7 +53,7 @@
 .dlux-flash-container[data-dlux-flash-position="bottom_end"],
 .dlux-page-alert-container[data-dlux-flash-position="bottom_end"] {
     top: auto !important;
-    bottom: calc(1rem + var(--dlux-safe-bottom, 0px)) !important;
+    bottom: calc(1rem + var(--dlux-page-bottom, 0px)) !important;
     left: auto !important;
     right: auto !important;
     inset-inline-end: calc(1rem + var(--dlux-safe-end, 0px)) !important;
@@ -62,12 +62,12 @@
 
 .dlux-flash-container[data-dlux-flash-size="compact"],
 .dlux-page-alert-container[data-dlux-flash-size="compact"] {
-    width: min(420px, calc(100vw - 2rem)) !important;
+    width: min(420px, calc(var(--dlux-screen-width, 100vw) - 2rem)) !important;
 }
 
 .dlux-flash-container[data-dlux-flash-size="prominent"],
 .dlux-page-alert-container[data-dlux-flash-size="prominent"] {
-    width: min(720px, calc(100vw - 2rem)) !important;
+    width: min(720px, calc(var(--dlux-screen-width, 100vw) - 2rem)) !important;
 }
 
 .dlux-global-alert,
@@ -188,7 +188,7 @@
 @media (max-width: 575.98px) {
     .dlux-flash-container,
     .dlux-page-alert-container {
-        width: calc(100vw - 1rem) !important;
+        width: calc(var(--dlux-screen-width, 100vw) - 1rem) !important;
     }
 }
 

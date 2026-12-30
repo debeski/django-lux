@@ -85,18 +85,16 @@ class SystemBackupPolicyTests(TestCase):
 
     @override_settings(DLUX_PUBLIC_MEDIA=['exports/'])
     def test_the_settings_form_refuses_a_public_backup_folder(self):
-        from django.core.exceptions import ValidationError
+        from dlux.forms.settings_steps import settings_step_form
 
-        from dlux.forms.system_settings_groups.backup import BackupCleanMixin
+        def refused(folder):
+            form = settings_step_form('backups')({'backup_auto_export_target': folder}, instance=self.settings_obj)
+            return form.errors.get('backup_auto_export_target'), form.cleaned_data.get('backup_auto_export_target')
 
-        form = BackupCleanMixin()
-        form.instance = self.settings_obj
-        for folder in ('public/backups', 'dlux/branding', 'exports'):
-            form.cleaned_data = {'backup_auto_export_target': folder}
-            with self.subTest(folder=folder), self.assertRaises(ValidationError):
-                form.clean_backup_auto_export_target()
-        form.cleaned_data = {'backup_auto_export_target': '/backups/system/'}
-        self.assertEqual(form.clean_backup_auto_export_target(), 'backups/system')
+        for folder in ('public/backups', 'dlux/branding', 'exports', '../elsewhere', 'a//b'):
+            with self.subTest(folder=folder):
+                self.assertTrue(refused(folder)[0])
+        self.assertEqual(refused('/backups/system/'), (None, 'backups/system'))
 
     def test_count_retention_keeps_newest_completed_backups(self):
         self._save_config(max_backups_to_keep=2)

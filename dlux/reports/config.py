@@ -20,6 +20,12 @@ def _reports_config():
     return config if isinstance(config, dict) else {}
 
 
+def report_backups_run_in_background():
+    """``backup_run_in_background``, or the older ``backup_use_celery`` where only that is set."""
+    config = _reports_config()
+    return bool(config.get("backup_run_in_background", config.get("backup_use_celery", True)))
+
+
 def get_reports_overview_cache_seconds():
     """Optional read-through cache TTL for the expensive report overview stats.
 

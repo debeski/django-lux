@@ -1,6 +1,7 @@
 # Fundemental imports
 import logging
 from importlib import import_module
+from urllib.parse import urlencode
 
 from django.apps import apps
 from django.conf import settings
@@ -15,9 +16,11 @@ from django.views.decorators.http import require_POST
 # Project imports
 from django.utils.module_loading import import_string
 from ..guards import keep_session_after_rehash, require_current_password
+from ..links import profile_address
 from ..notifications import notify
 from ..auth.trust import (
     current_session_trusted_device,
+    device_label as _device_label,
     enforce_single_active_session,
     issue_trusted_device,
     revoke_linked_session_trust,
@@ -31,12 +34,6 @@ from ..auth.session_history import (
     indexed_session_rows,
     mark_presence_sessions_ended,
 )
-from ..reports import (
-    exclude_log_noise,
-    filter_report_eligible_activity,
-    is_report_eligible_activity_model_name,
-    log_report_key,
-)
 from ..utils import (
     get_system_config,
     get_user_scope,
@@ -44,7 +41,6 @@ from ..utils import (
     is_scope_enabled,
     log_audit_event,
     log_user_action,
-    normalize_activity_log_model_key,
     resolve_user_theme_preference,
 )
 from ..translations import get_strings
@@ -54,20 +50,10 @@ from .links import device_rows
 from ..auth.forced_change import must_change_password
 from ..auth.identity_check import confirmation_state
 from .connections import connected_accounts_context
+from .overview import overview_context
 from .twofa import get_2fa_config
 
 logger = logging.getLogger('dlux')
-
-_PROFILE_SYSTEM_ACTIONS = {"login", "logout"}
-_PROFILE_RECENT_ACTIVITY_LIMIT = 5
-_PROFILE_SYSTEM_INTERACTION_LIMIT = 5
-
-
-def _is_profile_system_interaction(log_entry):
-    action_key = normalize_activity_log_model_key(getattr(log_entry, "action", ""))
-    if action_key in _PROFILE_SYSTEM_ACTIONS:
-        return True
-    return not is_report_eligible_activity_model_name(log_report_key(log_entry))
 
 
 def _parse_session_datetime(value):
@@ -78,42 +64,6 @@ def _parse_session_datetime(value):
         return parsed
     except (TypeError, ValueError):
         return None
-
-
-def _device_label(user_agent):
-    from ..translations import get_strings
-    strings = get_strings()
-    user_agent = str(user_agent or '').strip()
-    lowered = user_agent.lower()
-    if not user_agent:
-        return strings.get('device_unknown', 'Unknown device')
-
-    if 'edg/' in lowered or 'edge/' in lowered:
-        browser = 'Edge'
-    elif 'firefox/' in lowered:
-        browser = 'Firefox'
-    elif 'chrome/' in lowered or 'chromium/' in lowered:
-        browser = 'Chrome'
-    elif 'safari/' in lowered:
-        browser = 'Safari'
-    else:
-        browser = strings.get('device_browser_generic', 'Browser')
-
-    if 'android' in lowered:
-        platform = 'Android'
-    elif 'iphone' in lowered or 'ipad' in lowered:
-        platform = 'iOS'
-    elif 'windows' in lowered:
-        platform = 'Windows'
-    elif 'mac os' in lowered or 'macintosh' in lowered:
-        platform = 'macOS'
-    elif 'linux' in lowered:
-        platform = 'Linux'
-    else:
-        platform = strings.get('device_platform_generic', 'device')
-
-    pattern = str(strings.get('device_label_pattern') or '{browser} on {platform}')
-    return pattern.replace('{browser}', browser).replace('{platform}', platform)
 
 
 def _session_device_metadata_from_request(request):
@@ -286,15 +236,45 @@ def _profile_sessions_for_user(user, current_session_key=None, current_session_d
     return sessions
 
 
-# Profile View — Displays user profile with stats, activity timeline, and password change
+def _profile_section(request, profile_config):
+    """What the section Profile shows: the person, and how complete the account is."""
+    user = request.user
+    profile = getattr(user, 'profile', None)
+    complete = [
+        user.first_name and user.last_name, user.email,
+        profile and profile.phone, profile and profile.profile_picture,
+    ]
+    if any(get_2fa_config().values()):
+        complete.append(profile and profile.is_2fa_enabled)
+    return {
+        'profile_show_completion': profile_config.get('show_completion_widget', True),
+        'completeness': 100 * sum(map(bool, complete)) // len(complete),
+        'current_user_management_tier': get_user_management_tier_state_for_user(user),
+    }
+
+
+#: The sections of the profile: name, text of its tab, icon.
+SECTIONS = (
+    ('profile', 'profile', 'bi-person'),
+    ('security', 'profile_section_security', 'bi-shield-lock'),
+    ('devices', 'profile_section_devices', 'bi-laptop'),
+)
+
+
+def devices_section(user, profile_config):
+    """What Devices holds for this person: browsers, linked devices, linking one. With none there is no section."""
+    can_link = may_link_device(user)
+    # Without a linked app there is nothing to say about devices.
+    return profile_config.get('show_session_device_cards', True), can_link or ClientApp.objects.exists(), can_link
+
+
+# Profile View — one address with the sections Profile, Security and Devices; takes the password form
 @login_required
 def user_profile(request):
     CustomPasswordChangeForm = import_string('dlux.forms.CustomPasswordChangeForm')
     user = request.user
-    
-    # Use dynamic form
-    password_form = CustomPasswordChangeForm(user)
-    
+    password_form = None
+
     if request.method == 'POST':
         password_form = CustomPasswordChangeForm(user, request.POST)
         previous_hash = user.password
@@ -355,127 +335,66 @@ def user_profile(request):
                     category='security',
                     metadata={'message_key': 'msg_devices_sign_in_again'},
                 )
-            return redirect('user_profile')
+            return redirect(profile_address('security'))
         else:
             logger.warning("Password change validation failed for user pk=%s", user.pk)
 
-    # --- Profile Stats & Activity ---
-    UserActivityLog = apps.get_model('dlux', 'ActivityLog')
-    # Drop operational tracking noise (presence/device churn) up front so it never
-    # surfaces in either Recent Activity or System Interactions.
-    user_activity_qs = exclude_log_noise(UserActivityLog.objects.filter(created_by=user))
-    project_activity_qs = filter_report_eligible_activity(user_activity_qs)
-    for system_action in _PROFILE_SYSTEM_ACTIONS:
-        project_activity_qs = project_activity_qs.exclude(action__iexact=system_action)
-    
-    # 1. Stats
-    total_actions = project_activity_qs.count()
-    docs_created = project_activity_qs.filter(action='CREATE').count()
-    total_edits = project_activity_qs.filter(action='UPDATE').count()
-    total_downloads = project_activity_qs.filter(action__in=['DOWNLOAD', 'EXPORT']).count()
-    
-    # 2. Activity Feeds
-    # Project/section activity stays in Recent Activity; Dlux operational logs
-    # stay in System Interactions.
-    recent_activity = []
-    system_interactions = []
-    all_user_logs = user_activity_qs.order_by('-created_at')[:200]
-
-    for log in all_user_logs:
-        if _is_profile_system_interaction(log):
-            if len(system_interactions) < _PROFILE_SYSTEM_INTERACTION_LIMIT:
-                system_interactions.append(log)
-        else:
-            if len(recent_activity) < _PROFILE_RECENT_ACTIVITY_LIMIT:
-                recent_activity.append(log)
-        if (
-            len(system_interactions) >= _PROFILE_SYSTEM_INTERACTION_LIMIT
-            and len(recent_activity) >= _PROFILE_RECENT_ACTIVITY_LIMIT
-        ):
-            break
-
-    # 3. Completeness & Health
-    completeness = 0
-    if user.first_name and user.last_name:
-        completeness += 25
-    if user.email:
-        completeness += 25
-        
-    # Check profile fields safely
-    user_phone = None
-    user_pic = None
-    if hasattr(user, 'profile'):
-        user_phone = user.profile.phone
-        user_pic = user.profile.profile_picture
-        if user.profile.is_2fa_enabled: # Count 2FA as one item (replacing Pic or adding as bonus?)
-             # Let's say we have 4 criteria: Name, Email, Phone, 2FA (Pic is optional/bonus or we restart scale)
-             # User requested "only one [2fa method] should count".
-             pass 
-
-    # Re-evaluating completeness based on user feedback to include 2FA appropriately
-    # Let's do 5 items x 20%: Name, Email, Phone, Picture, 2FA
-    completeness = 0
-    if user.first_name and user.last_name: completeness += 20
-    if user.email: completeness += 20
-    if hasattr(user, 'profile'):
-        if user.profile.phone: completeness += 20
-        if user.profile.profile_picture: completeness += 20
-        if user.profile.is_2fa_enabled: completeness += 20
-        
-    # 4. Health
-    account_health = 'good' if user.is_active and user.profile.is_2fa_enabled else 'attention'
-
-    # 5. Missing Definitions
-    profile = getattr(user, 'profile', None)
-    joined_date = user.date_joined
-    last_login_date = user.last_login
-
-    stats = {
-        'total_actions': total_actions,
-        'docs_created': docs_created,
-        'total_edits': total_edits,
-        'total_downloads': total_downloads,
-        'completeness': completeness, # Passed to template even if not used in cards, used in progress bar
-        'health': account_health,     # Used in Health section
-    }
+    strings = get_strings()
+    profile_config = get_system_config().get('profile_config') or {}
+    must_change = must_change_password(user)
+    show_browsers, show_linked_devices, can_link_device = devices_section(user, profile_config)
+    labels = {name: strings.get(text) for name, text, _icon in SECTIONS
+              if name != 'devices' or show_browsers or show_linked_devices}
+    section = request.GET.get('section')
+    if must_change or request.method == 'POST':
+        section = 'security'
+    elif section not in labels:
+        section = 'profile'
+    # A preview takes no clicks, so it shows every section at once, and the Overview above them.
+    preview = bool(getattr(request, 'dlux_preview', None))
+    shown = tuple(labels) if preview else (section,)
 
     _session_device_metadata_from_request(request)
 
-    profile_config = get_system_config().get('profile_config') or {}
-
-    can_link_device = may_link_device(user)
     context = {
+        'section': section,
+        'section_title': labels[section],
+        'shown_sections': shown,
+        'sections': [] if must_change else [
+            {'name': name, 'label': labels[name], 'icon': icon, 'current': name == section,
+             'url': profile_address('' if name == 'profile' else name)}
+            for name, _text, icon in SECTIONS if name in labels
+        ],
+        # Another section is another page to the in-place switch: it starts at its top.
+        'dlux_page_part': section,
         'profile_config': profile_config,
-        'profile_show_completion': profile_config.get('show_completion_widget', True),
-        'profile_show_devices': profile_config.get('show_session_device_cards', True),
-        'profile_show_activity': profile_config.get('show_activity_feed', True),
-        'profile_security_nudges': profile_config.get('security_nudges', 'subtle'),
-        'user': request.user, # Ensure user is passed if template uses it directly
-        'profile': profile,
-        'password_form': password_form,
-        'force_password_change_required': must_change_password(request.user),
-        'stats': stats,
-        'recent_activity': recent_activity,
-        'system_interactions': system_interactions,
-        'total_actions': total_actions, # If used
-        'joined_date': joined_date,     # If used
-        'last_login_date': last_login_date, # If used
-        'role': 'Admin' if request.user.is_staff else 'User',
-        'current_user_management_tier': get_user_management_tier_state_for_user(request.user),
-        'config_2fa': get_2fa_config(), # Inject 2FA availability
-        'active_sessions': _profile_sessions_for_user(
-            request.user,
-            request.session.session_key,
-            dict(request.session.items()),
-            request.session.get_expiry_date(),
-        ),
-        'connected_accounts': connected_accounts_context(user),
-        # Without a linked app there is nothing to say about devices.
-        'show_linked_devices': can_link_device or ClientApp.objects.exists(),
-        'can_link_device': can_link_device,
-        'linked_devices': device_rows(LinkedDevice.objects.filter(user=user)),
+        'user': user,
+        'profile': getattr(user, 'profile', None),
+        'force_password_change_required': must_change,
         'identity_state': confirmation_state(request),
+        'confirm_url': f"{reverse('confirm_identity')}?{urlencode({'next': profile_address(section)})}",
     }
+    if preview and not must_change:
+        context.update(overview_context(request, strings, profile_config), overview_preview=True)
+    if 'profile' in shown:
+        context.update(_profile_section(request, profile_config))
+    if 'security' in shown:
+        context.update(
+            password_form=CustomPasswordChangeForm(user) if password_form is None else password_form,
+            config_2fa=get_2fa_config(),
+            connected_accounts=connected_accounts_context(user),
+        )
+    if 'devices' in shown:
+        context.update(
+            profile_show_devices=show_browsers,
+            show_linked_devices=show_linked_devices,
+            can_link_device=can_link_device,
+        )
+        if show_browsers:
+            context['active_sessions'] = _profile_sessions_for_user(
+                user, request.session.session_key, dict(request.session.items()), request.session.get_expiry_date())
+        if show_linked_devices:
+            context['linked_devices'] = device_rows(LinkedDevice.objects.filter(user=user))
 
     return render(request, 'dlux/users/profile.html', context)
 
@@ -483,7 +402,8 @@ def user_profile(request):
 @login_required
 @require_POST
 def revoke_profile_session(request, session_key):
-    if failure_response := require_current_password(request, allow_confirmed=True, allow_recent=True):
+    if failure_response := require_current_password(
+            request, redirect_name=profile_address('devices'), allow_confirmed=True, allow_recent=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -505,7 +425,7 @@ def revoke_profile_session(request, session_key):
             category='security',
             metadata={'message_key': 'session_revoke_denied'},
         )
-        return redirect('user_profile')
+        return redirect(profile_address('devices'))
 
     is_current_session = session_key == request.session.session_key
     metadata = decoded.get('dlux_device') if isinstance(decoded.get('dlux_device'), dict) else {}
@@ -522,7 +442,7 @@ def revoke_profile_session(request, session_key):
             category='security',
             metadata={'message_key': 'session_revoke_trusted_denied'},
         )
-        return redirect('user_profile')
+        return redirect(profile_address('devices'))
 
     target_session.delete(session_key)
     mark_presence_sessions_ended([session_key], revoked=True)
@@ -540,13 +460,13 @@ def revoke_profile_session(request, session_key):
 
     success_message = get_strings().get('session_revoked_success', 'Session signed out.')
     if is_ajax:
-        redirect_name = 'login' if is_current_session else 'user_profile'
+        next_url = reverse('login') if is_current_session else profile_address('devices')
         if is_current_session:
             logout(request)
         return JsonResponse({
             'status': 'success',
             'message': success_message,
-            'redirect_url': reverse(redirect_name),
+            'redirect_url': next_url,
         })
 
     notify.success(
@@ -559,13 +479,14 @@ def revoke_profile_session(request, session_key):
     if is_current_session:
         logout(request)
         return redirect('login')
-    return redirect('user_profile')
+    return redirect(profile_address('devices'))
 
 
 @login_required
 @require_POST
 def trust_current_device(request):
-    if failure_response := require_current_password(request, allow_confirmed=True):
+    if failure_response := require_current_password(
+            request, redirect_name=profile_address('devices'), allow_confirmed=True):
         return failure_response
 
     is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -576,7 +497,7 @@ def trust_current_device(request):
         response = JsonResponse({
             'status': 'success',
             'message': success_message,
-            'redirect_url': reverse('user_profile'),
+            'redirect_url': profile_address('devices'),
         })
     else:
         notify.success(
@@ -586,7 +507,7 @@ def trust_current_device(request):
             category='security',
             metadata={'message_key': 'trusted_device_added_success'},
         )
-        response = redirect('user_profile')
+        response = redirect(profile_address('devices'))
 
     if trusted_device is None:
         trusted_device = issue_trusted_device(request, response, request.user)
@@ -609,7 +530,7 @@ def initial_user_setup(request):
     Which fields appear is governed by the admin's ``profile_config.onboarding_options`` and the
     matching ``allow_user_*_override`` flags.
     """
-    from ..utils import get_system_config, get_effective_allowed_themes
+    from ..utils import get_system_config, get_effective_allowed_themes, user_home_override_enabled
     from ..themes import get_theme_options
     from ..fonts import get_available_fonts
     from ..discovery import build_user_home_url_options
@@ -624,7 +545,7 @@ def initial_user_setup(request):
     allow_theme = bool(onboarding_options.get('theme') and config.get('allow_user_theme_override', True))
     allow_language = bool(onboarding_options.get('language') and config.get('allow_user_language_override', True))
     allow_fonts = bool(onboarding_options.get('fonts') and config.get('allow_user_font_override', True))
-    allow_home = bool(profile_config.get('allow_user_home_url'))
+    allow_home = user_home_override_enabled(config)
 
     if request.method == 'POST':
         if not request.POST.get('skip'):

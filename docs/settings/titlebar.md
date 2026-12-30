@@ -10,6 +10,7 @@ Step 6 of [System Settings](../system-configuration.md).
 | **Show Titlebar Logo** `titlebar_show_logo` | on | The logo beside the title. |
 | **Show Titlebar Title** `titlebar_show_title` | on | The system name in the bar. |
 | **Show Titlebar Home Button** `titlebar_show_home_button` | on | The house button that opens the home page. |
+| **Show Sections Button In The User Menu** `titlebar_show_sections_button` | on | A button to Section Management in [the user menu](../user-menu.md), or among the titlebar buttons. It shows to whoever may open that page, in a project that has section models, whether the sidebar is on or off. The page can also be put into the sidebar. |
 | **Show Titlebar Language Switcher** `titlebar_show_language_switcher` | off | One button that goes through the languages. Needs two languages, and people allowed to change theirs. |
 | **Titlebar accent edge** `titlebar_accent_edge` | off | A line in the theme's colour under the bar. |
 | **Titlebar Buttons Shape** `titlebar_home_shape` | Circle | The shape of every button in the bar: *Circle*, *Square* (slightly rounded) or *Squircle* (rounder). It can be changed only while the Home button is shown. |
@@ -19,9 +20,9 @@ Step 6 of [System Settings](../system-configuration.md).
 | **Titlebar Surface** `titlebar_surface` | Default | *Default*, *Muted* (less contrast) or *Glass* (the page shines through, blurred). |
 | **Logo Treatment** `titlebar_logo_treatment` | None | Helps a logo that is hard to see on some themes. *Plate* puts it on a plate, *Halo* gives it a soft glow, *Contrast* adds contrast and a shadow. Greyed out while the logo is hidden. |
 | **Logo Plate Shape** `titlebar_logo_treatment_shape` | Soft | *Soft*, *Pill* or *Square*. Shown when *Plate* is chosen. |
-| **Titlebar and user hub style** `titlebar_user_hub_style` | Dropdown | *Dropdown* keeps the personal shortcuts in the menu under the person's name. *Titlebar Actions* turns them into buttons on the bar. |
+| **Titlebar and user hub style** `titlebar_user_hub_style` | Dropdown | *Dropdown* keeps [a small menu](../user-menu.md) under the person's name. *Titlebar Actions* turns them into buttons on the bar. |
 | **Titlebar action layout** `titlebar_actions_layout` | Scattered | For Titlebar Actions, greyed out otherwise. *Scattered* keeps the buttons on the bar where there is room. *Grouped* collects them, except Home, behind one arrow. Narrow screens always group. |
-| **Titlebar action order** `titlebar_actions_order` | search, theme, language, notifications, weather, home, then the personal shortcuts | Drag the buttons into the order you want, or use the arrows. Buttons the current style does not offer are not listed; the round arrow brings the original order back. |
+| **Titlebar action order** `titlebar_actions_order` | search, theme, language, notifications, weather, home, then the personal shortcuts | Drag the buttons into the order you want by mouse or finger, move them with the arrow keys on their handle, or use the up and down buttons. Buttons the current style does not offer are not listed; the round arrow brings the original order back. |
 
 ## How the actions sit
 
@@ -32,15 +33,16 @@ titlebar's actions sit:
 | --- | --- | --- |
 | `user_hub_style` | `dropdown`, `titlebar_actions` | `dropdown` |
 | `actions_layout` | `scattered`, `grouped` | `scattered` |
-| `actions_order` | ordered action keys | `search`, `theme`, `language`, `notifications`, `weather`, `home`, `profile`, `help`, `users`, `activity`, `reports`, `settings`, `auth` |
+| `actions_order` | ordered action keys | `search`, `theme`, `language`, `notifications`, `weather`, `home`, `profile`, `help`, `users`, `activity`, `reports`, `sections`, `settings`, `auth` |
 
 `actions_order` drops unknown and repeated keys; a key it lacks is inserted at its
-default position rather than appended. The step lists
-only the actions the chosen style offers.
+default position rather than appended, `sections` always right before `settings`. The step puts the actions in order with their
+handles ([`DluxSortable`](../ui-integration.md#sortable-lists)) or their up and down buttons;
+the actions that the chosen style does not offer are hidden there and keep their place.
 
 ### User hub styles
 
-- **`dropdown`** keeps the user shortcuts in the `dlux/users/user_hub.html` dropdown
+- **`dropdown`** has [the user menu](../user-menu.md), the `dlux/users/user_hub.html`
   card. Only the search, theme, language, notification and Home actions sit on the
   bar. The card opens from the user hub trigger with a click, `Enter` or `Space`.
 - **`titlebar_actions`** suppresses the dropdown card and renders the available
@@ -51,7 +53,7 @@ Every available action is rendered, and its `data-titlebar-action-scope` says wh
 style shows it (`shared` under both styles); CSS hides the rest, so a style change
 previews without a round trip. Weather's scope follows its own placement setting.
 
-Users, activity and reports keep their permission gates in either style. A hidden
+Users, activity, reports and sections show only to people who may open them. A hidden
 Home button or a disabled notification drawer omits that action. Authenticated
 logout is always a POST form with CSRF.
 
@@ -88,11 +90,10 @@ project menu hidden with `opacity` alone needs the same.
 | Keys | Action |
 | --- | --- |
 | `Ctrl/Cmd+K` | Focuses the global search box, opening the rail that holds it when the actions are grouped. |
-| `Ctrl/Cmd+J` | Opens Options through the rendered Options link. |
+| `Ctrl/Cmd+J` | Opens the Overview through the rendered link of the gear. |
 | `Ctrl/Cmd+H` | Opens Home through the rendered titlebar Home link. |
 | `Ctrl/Cmd+U` | Opens User Management through the rendered Users link. |
 
 The navigation shortcuts follow links the server rendered (for Users,
-`[data-dlux-users-link]` in the hub or `[data-titlebar-action-key="users"]` in
-Titlebar Actions mode), so a reader without the directory permission has no link and
+`[data-titlebar-action-key="users"]`, which is in the page under both styles), so a reader without the directory permission has no link and
 the key does nothing.

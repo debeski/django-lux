@@ -1,5 +1,5 @@
 /* Compatibility shim. The file moved to dlux/base/css/buttons.css when the static
    tree was reorganised; projects that still link `dlux/main/css/buttons.css` keep
    working through this import. Point your templates at the new path — this shim
-   is removed in the next major release. */
+   is removed in 1.26.0. */
 @import "../../base/css/buttons.css";

@@ -1,0 +1,3 @@
+<div data-option-unit="{{ option_unit.id }}">
+    {% include 'dlux/system/previews/theme.html' with selected_theme=user_preferences.theme|default:APP_CONFIG.default_theme picker_mode='options' %}
+</div>

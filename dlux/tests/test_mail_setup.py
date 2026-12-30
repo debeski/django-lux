@@ -23,6 +23,7 @@ from django.urls import reverse
 
 from dlux import smtp_relay
 from dlux.forms import SystemSettingsForm
+from dlux.links import profile_address
 from dlux.models import SystemSettings
 from dlux.system.constants import EMAIL_CONFIG_PROVIDER_PRESETS
 from dlux.system.normalizers import email_config_fingerprint, normalize_email_config
@@ -464,7 +465,7 @@ class EnvStorageApplyTests(_IsolatedSettingsTestCase):
                 instance=SystemSettings.load(),
             )
             form.is_valid()
-        self.assertNotIn('email_config', form.errors)
+        self.assertFalse({'public_registration_enabled', 'email_config_enabled', 'email_config'} & set(form.errors))
 
 
 class LegacyRelayPresetTests(SimpleTestCase):
@@ -811,6 +812,7 @@ class RelayWithoutALoginTests(_IsolatedSettingsTestCase):
                     'default_language': 'en', 'default_theme': 'light', 'allowed_themes': ['light'],
                     'languages': '{}', 'translations_override': '{}', 'sidebar_config': '{"enabled":true,"entries":[]}',
                     'notifications_enabled': 'on', 'notification_email_enabled': 'on', 'notification_email_default': 'on',
+                    'public_registration_enabled': 'on', 'forgot_password_enabled': 'on', 'email_2fa': 'on',
                 },
                 instance=instance,
                 request=RequestFactory().get(f'/sys/modals/dlux/systemsettings/1/?step={SETUP_STEP_SECURITY}'),
@@ -827,10 +829,10 @@ class RelayWithoutALoginTests(_IsolatedSettingsTestCase):
         with patch.dict('os.environ', FRESH_RELAY_ENV, clear=False):
             _store(transport='relay', secret_storage='env')
             self._offers()
-            self.assertNotContains(client.get(reverse('user_profile')), 'data-method="email"')
+            self.assertNotContains(client.get(profile_address('security')), 'data-method="email"')
             user.profile.is_email_2fa_enabled = True
             user.profile.save(update_fields=['is_email_2fa_enabled'])
-            page = client.get(reverse('user_profile')).content.decode()
+            page = client.get(profile_address('security')).content.decode()
         self.assertRegex(page, r'disable-2fa-btn"\s+data-method="email"')
 
     def test_the_email_step_says_what_is_missing_in_both_languages(self):

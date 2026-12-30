@@ -78,12 +78,17 @@ everything else.
   the project's copy of that one entry.
 
 When replacing an already-shipped field/group, add the canonical representation
-first and keep explicit bidirectional mirrors for one major-version window.
+first and keep explicit bidirectional mirrors until the removal release that
+[Deprecation Countdown](deprecation-countdown.md) names.
 `homepage_config` and `search_config` are the reference implementations: their
-inline-safe migration provides database defaults, runtime resolution promotes
-pre-upgrade values without a data migration, `SystemSettings.save()` synchronizes
+inline-safe migration provides database defaults, `SystemSettings.from_db()` promotes
+pre-upgrade homepage values without a data migration, `SystemSettings.save()` synchronizes
 old and new storage, import/runtime expansion accepts grouped aliases, and every
-temporary path is listed in `docs/deprecation-countdown.md`.
+temporary path is listed in `docs/deprecation-countdown.md`. The old names of a
+renamed key, switch or group are declared in `dlux/system/old_names.py`, a switch that moves to
+another group in `MOVED_SWITCHES`. Translate each
+source by itself, before it is merged with another or with the defaults: after a merge
+the default stands under the new name and hides what the source says under the old one.
 
 ### The canonical module: `dlux/system/`
 
@@ -116,10 +121,15 @@ delegates to `dlux.system.defaults`; do not move canonical settings logic back i
 Trace one save so you know every function your key must pass through:
 
 ```
-SystemSettingsForm (POST)
-  → clean_<name>()                     validate/preserve per-step   (forms/system_settings.py)
-  → SystemSettingsForm.save()          packs group dict + normalizes (forms/system_settings.py)
-  → SystemSettings.<group>_config = …  persisted JSON
+The form of the step (POST)            settings_form(step)          (forms/settings_steps/__init__.py)
+  → clean_<name>()                     checks one field             (forms/settings_steps/<step>.py)
+  → clean()                            packs the groups, asks the rules between steps (system/settings_rules.py)
+                                       and the password question     (forms/settings_password.py)
+  → save()                             the same for every settings form (forms/settings_steps/base.py)
+      → save_settings()                locks the row                (system/settings_save.py)
+      → take_keys()                    puts the step's own keys on it, nothing else (system/settings_keys.py)
+      → run_rules()                    the same rules, on the row as it is now
+      → SystemSettings.save()          the columns of the step, with the usual signals
 
 Export / Import / config.json bootstrap
   → normalize_system_settings_import_payload(payload)               (utils/import_export.py)
@@ -139,21 +149,13 @@ Read (everywhere)
   → get_system_config()                merges defaults+DLUX_CONFIG+DB              (utils/config.py)
 ```
 
-`SystemSettingsForm` reads the registry schema to hydrate initials and pack cleaned
-split fields back into normalized groups for the scalar groups in
-`_SCHEMA_SIMPLE_CONFIG_GROUPS` (`auth_config`, `registration_config`, the legacy
-`public_root_config`, `layout_config`, `client_ip_config`, `backup_config`) and for
-`tables_config`. The builders for email secrets, notifications, login hero copy,
-titlebar, sidebar, navbar, logging, profile, language catalogs, theme, and font
-pickers are custom.
-
 The single most important line: **`normalize_system_settings_import_payload`
 whitelists the payload to `SYSTEM_SETTINGS_EXPORT_FIELDS` and silently discards
 every key not in that tuple.** Export, import, *and* first-launch `config.json`
 bootstrap all pass through it. If your key isn't listed, it evaporates on any of
 those paths.
 
-`sidebar_config` and `navbar_config` get a second check on the same path: they
+`sidebar_config`, `bottom_bar_config` and `navbar_config` get a second check on the same path: they
 name routes as strings, so an imported file routinely references routes this
 project never had or has since removed. `known_route_names()` reads the live
 URLconf and those entries are pruned, keeping the builders in step with what can
@@ -215,48 +217,126 @@ An alias that is also a flat setting name (`public_root`, `languages`) keeps its
 flat meaning on import. `SettingGroup` carries no step metadata: the step that
 owns a field is wherever the settings layout renders it.
 
-### Step 5 — Form field (`forms/system_settings.py`, `SystemSettingsForm`) — FIVE edits
-1. **Declare** the field near the other group fields:
-   ```python
-   show_audit_fields = forms.BooleanField(required=False, initial=False)
-   ```
-2. **Add to `Meta.fields`** and to the per-step
-   field partition list. Both. (Trap 6.)
-3. **Label + help** in `__init__` from `DLUX_STRINGS`:
-   ```python
-   self.fields['show_audit_fields'].label = s.get('form_sys_show_audit_fields', 'Show audit fields')
-   self.fields['show_audit_fields'].help_text = s.get('help_sys_show_audit_fields', '…')
-   ```
-4. **Render** it in the step layout via `build_settings_toggle_field(self, 'show_audit_fields', css_class='col-12 col-lg-6')`,
-   inside the section it belongs to. Each top-level `<h6 class='fw-bold my-3'>` heading of a
-   step starts a panel (`dlux/forms/settings_sections.py`); no `<hr>` goes between sections.
-   Inside a panel every switch, number, short list and choice selector of six options or fewer
-   is a row, label and description on the start side and control on the end side; the `Row`s
-   of a panel show two settings per line on wide screens, and a setting left alone in its line
-   takes the whole line. Keep the switches of one list in one `Row`, the choices after them in
-   another, each in a `col-lg-6` column so that the ones that fit share a line, and a number
-   right after its switch. A stitched line is drawn above each setting. Give an editor or a
-   notice the class `dlux-settings-block`
-   ([How a settings tile looks](ui-integration.md#how-a-settings-tile-looks)).
-   `tests-e2e/settings_alignment.test.mjs` opens every step and fails on uneven gaps, empty
-   columns, controls that are not level and a missing line between two settings.
-5. **`clean_<name>()`** using the preservation helper with the **correct step index**:
-   ```python
-   def clean_show_audit_fields(self):
-       return self._clean_preserved_toggle('show_audit_fields', SETUP_STEP_TABLES, False)
-   ```
-   Pass the step's named index (`SETUP_STEP_<slug>` from `dlux/system/constants.py`,
-   positions in `SETUP_STEPS`), never a literal. If it's wrong (or you skip the
-   helper), saving *any other* step reads the absent checkbox as `False` and wipes
-   your value (Trap 2). Choice/text fields have `_clean_preserved_choice` /
-   `_clean_preserved_text` equivalents.
-6. **Pack on save**: in the layout-group build block, add the key
-   to the dict that becomes `layout_config`, preferring an already-present grouped
-   value then the cleaned flat value:
-   ```python
-   'show_audit_fields': bool(layout_config.get(
-       'show_audit_fields', self.cleaned_data.get('show_audit_fields', False))),
-   ```
+### Step 5 — Form field
+
+A step is a class of its own in `dlux/forms/settings_steps/`, one file per step, listed in
+`STEPS` (`settings_steps/__init__.py`) in the order of `SETUP_STEPS`.
+
+The window of a step holds that step and nothing else (`settings_window_form()`);
+`SystemSettingsForm`, the form of the first setup, holds every step and calls the same
+functions. Both save through `save_settings()`, which checks for a superuser, locks the row
+and asks for the password. A step never does any of that itself.
+
+**Declare the owner** in `STEP_KEYS` (`system/settings_keys.py`): the step
+that saves the key. A new key of a column that one step owns whole (`tables_config`,
+`auth_config`, …) is covered; a key of a shared column (`layout_config`, `titlebar_config`,
+`profile_config`, `extra_config`) is named by itself. Without an owner the form shows the
+control and never stores it. `dlux.tests.test_settings_save` fails for a known key without
+exactly one owner, and its hand-written table `WRITES` takes the new key too.
+
+**How a step is laid out.** Each top-level `<h6 class='fw-bold my-3'>` heading of a
+step starts a panel (`dlux/forms/settings_sections.py`); no `<hr>` goes between sections.
+Inside a panel every switch, number, short list and choice selector of six options or fewer
+is a row, label and description on the start side and control on the end side; the `Row`s
+of a panel show two settings per line on wide screens, and a setting left alone in its line
+takes the whole line. Keep the switches of one list in one `Row`, the choices after them in
+another, each in a `col-lg-6` column so that the ones that fit share a line, and a number
+right after its switch. A stitched line is drawn above each setting. Give an editor or a
+notice the class `dlux-settings-block`
+([How a settings tile looks](ui-integration.md#how-a-settings-tile-looks)).
+`tests-e2e/settings_alignment.test.mjs` opens every step and fails on uneven gaps, empty
+columns, controls that are not level and a missing line between two settings.
+
+### Step 5a — The class of a step
+
+`SettingsStep` (`settings_steps/base.py`) is a class of Django fields with a `slug`, a
+`title` (the English name) and these functions. They run on the form that holds the step, so
+`self` is the form, `self.instance` the stored row and `self.context` the site's
+configuration, texts, languages and page lists (`settings_steps/context.py`), each worked out
+when it is first asked for.
+
+| Function | What it says |
+|:--|:--|
+| `read(row)` | The value each field starts from, as `row` holds it: `{field: value}`. It only reads, and runs again on a newer row when somebody saved the same step meanwhile |
+| `set_up()` | Labels, help and choices: `self.name_field(name, label, help)`, and `self.offer(name, (value, icon, label, description), …)` for a selector. Texts come from `self.text(key, default)` |
+| `draw()` | The layout items. Called only when the form is shown, so what an editor needs (page lists, catalogs) is worked out here and a save does not pay for it |
+| `step_data()` | More for the `Div` of the step: `reads` and `data_*` ([Step 7b4](#step-7b4--a-script-of-a-step-starts-and-ends-with-it)) |
+| `clean_<field>()` | A check of one field, as in any Django form |
+| `check(cleaned)` | A check of several fields together: `self.add_error()`, or a change of `cleaned` |
+| `pack(cleaned)` | What is saved: `{column: value}`. Of a shared column only the keys of the step are taken. A field that was refused is missing from `cleaned` |
+| `finish(values, row)` | What a save does beside storing `values`, such as taking in an uploaded image. `row` is `None` for a preview, which must leave nothing behind |
+
+For the worked example, in `settings_steps/tables.py`:
+
+```python
+class TablesStep(SettingsStep):
+    show_audit_fields = forms.BooleanField(required=False, initial=False)
+
+    def read(self, row):
+        ...                       # covered: every key of TABLE_CONFIG_KEYS is read and packed
+
+    def set_up(self):
+        self.name_field(
+            'show_audit_fields', self.text('form_sys_show_audit_fields', 'Show audit fields'),
+            self.text('help_sys_show_audit_fields', '…'))
+
+    def draw(self):
+        return [..., build_settings_toggle_field(self, 'show_audit_fields', css_class='col-12 col-lg-6')]
+```
+
+A class attribute beside the fields is read by the name of the class (`TablesStep.KEYS`), not
+through `self`: `SystemSettingsForm` inherits from every step. For the same reason a helper
+method of a step needs a name no other step has.
+
+A window has no field of another step. What a step needs from one is read from the row or the
+context: `theme_choice()` in `settings_steps/appearance.py` serves the Sidebar step too.
+
+A field that depends on the site, such as one for each language, is added in `set_up()` with
+`self.add_step_field(<Step>, name, field)`, and its value belongs in what `read()` returns.
+
+A switch that sends mail goes through `self.lock_without_mail('<field>')`: it can be turned on
+only after a test email has succeeded, and one that is on is never locked, so that it can be
+turned off while mail does not work. A rule that refuses it compares with the row before the save
+(`_was_on()` in `system/settings_rules.py`).
+
+`dlux.tests.test_settings_steps` checks that each field is drawn by its own step, that a window
+holds no control of another one and that labels exist in both languages.
+
+**A new step** is a file with its class, a line in `STEPS`, a row in `SETUP_STEPS` and an entry
+in `STEP_KEYS`. Its window opens at `/sys/settings/step/<slug>/`, so a project's own
+view on the modal manager's address does not see these windows.
+
+### Step 5b — The address of a step, and a step on a page
+
+`/sys/settings/step/<slug>/` (`settings_step`) opens and saves one step for a superuser: GET
+answers `{"html": …}` for the dialog, POST saves. Options, search and ScanLink link to it. It
+hands over to the view behind `modal_manager` for System Settings with `?step=<number>`, which
+opens the same window; a project that shadows that address with its own view or form keeps both.
+
+The window of a step says which fields it was drawn with (the hidden input `dlux_settings_window`). One that was
+opened before an update and has other fields saves nothing: the address answers 409 with a text that asks to open it again.
+A test or script that posts without a CSRF token and without this input is taken as it is.
+
+A step also stands on a page of its own, or several beside each other:
+
+```python
+from dlux.forms.settings_steps import settings_step_form
+
+forms = [settings_step_form(slug)(request=request) for slug in ('titlebar', 'sidebar')]
+```
+
+```django
+{% for form in forms %}{% include 'dlux/setup/step_form.html' %}{% endfor %}
+```
+
+The view that draws them checks for a superuser itself. Each form posts to the address of its
+step, saves without a page load and is drawn again; the others keep what was typed
+(`setup/js/step_page.js`, which announces a save as `dlux:settings-step-saved`). While it is
+saved nothing can be typed into it, and the focus returns to its Save button. The line under the
+form (`data-dlux-step-status`) says how the save went and stays in the page, for screen readers. Leaving
+the page with something unsaved asks: Save, Discard or Go back, once for each such form. No two steps use
+the same `id`, but the same step twice would. `tests-e2e/settings_step_page.test.mjs` has such a
+page.
 
 ### Step 6 — Runtime exposure (`utils/config.py`, `get_system_config()`)
 - **`legacy_flat` scalars** (density, footer_text…) are surfaced by the existing
@@ -298,14 +378,14 @@ free-text/number fields, then builders. Per section, not per step — a step who
 sections are split by subject (Layout, for instance) would read worse with every
 toggle hoisted to the top.
 
-**Put the field in the step it belongs to by subject, not by storage.** Record
-visibility is stored in `layout_config` but lives in *Access & Security*, because
-it answers who may see a record rather than how a page looks. The storage group
+**Put the field in the step it belongs to by subject, not by storage.** The footer
+is stored in `layout_config` but lives in *Branding*, because it says whose site
+this is rather than how a page is laid out. The storage group
 and the wizard step are independent. The import review groups fields by the step
-whose layout renders them (`settings_diff.review_groups()`, from
-`SystemSettingsForm.field_steps`), so moving the field in the layout moves it in the
-review too. Only a storage field that no single control renders needs an entry in
-`settings_diff.UNOWNED_FIELD_STEPS`.
+that has them (`settings_diff.review_groups()`), so a field that moves to another step
+moves in the review too. A field without a control of its name goes to the owner of its key in
+`STEP_KEYS`; only a column that several steps share needs an entry in
+`settings_diff.SHARED_FIELD_STEPS`.
 
 ### Step 7a2 — Dim a master toggle's dependents, don't hide them
 
@@ -316,9 +396,8 @@ also carries a `data-dlux-tooltip` naming the control that enables it
 
 For a field that needs one switch, build its `Div` as
 `Div(Field('<field>'), **self._needs_switch('<switch field>', '<css classes>'))`
-(`system_settings_groups/layout.py`). The server draws the first state and
-`initSwitchDependents()` in `setup/js/dom.js` follows the switch; no script of its own is
-needed. A field the server locks for another reason (`field.disabled`, such as a missing
+(`settings_steps/base.py`). The server draws the first state and
+`setup/js/shell.js` follows the switch; no script of its own is needed. A field the server locks for another reason (`field.disabled`, such as a missing
 relay) must not use it, or the script unlocks the field whenever the switch is on: draw it
 greyed with that reason as its `data-dlux-tooltip` (`signin_settings_layout()` in
 `forms/signin.py`).
@@ -331,13 +410,25 @@ injected into other steps, so they stay hidden when inapplicable.
 A dimmed setting keeps its stored value, whether the save is accepted or refused. In a
 POST a disabled control and an unchecked box look the same, so `setup/js/dom.js` adds
 `dlux_locked_fields`, the names of the controls that were disabled, and
-`SettingsBoundField` answers with the stored value for each of them. A name in the list
+`SettingsBoundField` answers with the stored value for each of them, also when that value is
+not on offer any more (a theme that is no longer allowed). A name in the list
 that was posted anyway counts as posted. A dependent needs nothing of its own for this,
 as long as it is disabled in the page and is a field of the form; read it from
 `cleaned_data` or with `form[name].value()`, not from `form.data`.
 
 Since the value stays, the code that uses it must check the master toggle too: a kept
 email default applies only while the email channel is on.
+
+A refused save of a step names the reasons twice: at the setting, and beside the Save
+button, which stays on screen however far the step is scrolled (`SaveRefusal` in
+`forms/builders.py`, announced with `role="alert"`; the first three reasons, then how many
+more). `build_settings_toggle_field()` ties the reason to its switch with `aria-invalid` and
+`aria-describedby`, and does not dim a locked switch that carries one. A new control needs
+nothing for this but a translated `label` and `form.add_error('<field>', ...)`.
+
+The page then scrolls to the first refused setting and puts the focus in it
+(`showFirstRefusedSetting()` in `setup/js/main.js`), in the first setup too. What was refused
+is still unsaved, so closing the window asks first (`dluxUnsavedGuard.submitRefused()`).
 
 What the admin typed survives a refused save through a copy the page keeps in
 `sessionStorage` (`setup/js/state.js`), because the server never sends a password back.
@@ -350,8 +441,7 @@ on the next signed-in page. Only the first-run wizard restores its copy after a 
 
 A choice field declared with `widget=forms.HiddenInput()` — the house pattern for
 `options_style`, `row_actions_style` and the ribbon keys — is **invisible** until
-`_bind_choice_selector_widget()` attaches a `DluxChoiceSelectorWidget` in
-`__init__`. Skip that and the setting still posts, still normalizes and still
+`self.offer()` in `set_up()` attaches a `DluxChoiceSelectorWidget`. Skip that and the setting still posts, still normalizes and still
 round-trips through import/export, so every pipeline test passes while the step
 shows nothing. Assert the bound widget type in a test, not just the stored value.
 
@@ -375,6 +465,40 @@ Two habits break the moment a dropdown becomes a `DluxChoiceSelectorWidget`:
   being re-enabled; a disabled radio does not. `disabled_values` therefore stamps
   `data-dlux-selector-locked="true"`, and `setNamedFieldDisabled()` leaves those
   inputs disabled when a dependent section switches back on.
+
+### Step 7b4 — A script of a step starts and ends with it
+
+A step gets its `Div` from the form (`step_div()`), which writes its slug and
+its number on it: `data-dlux-setup-step="sidebar"`, `data-dlux-setup-step-index="6"`. The
+page is the only list of the steps and their order in the browser.
+
+A step that needs a script gets a file in `setup/js/`, in the `settings` bundle of
+`dlux/lazy_assets.py` after what it uses and before `main.js`, and registers on its own
+markup:
+
+```javascript
+function startSidebarOptions(step, { signal }) {
+    const form = step.closest('form');
+    form.addEventListener('change', sync, { signal });
+    sync();
+}
+root.DluxDom.component('[data-dlux-setup-step="sidebar"]', startSidebarOptions);
+```
+
+- Every listener outside the step's own markup takes the `signal`; anything else that must
+  end (an inspector shell, a timer) goes into the function the start returns.
+- A page may hold more than one settings form, so a control is found by name inside its
+  form (`getNamedField(form, 'sidebar_enabled')`), never by id.
+- A form may hold one step or all of them. A script that needs a switch of another step
+  asks `readOtherStepSwitch(form, '<field>', step)`: the live control where the form holds
+  that step, else the stored value, which the step carries as `data-<field>` when
+  `step_data()` returns it in `reads` (`{'<field>': on_or_off}`). Any other value goes on the
+  step as a `data-*` attribute of its own.
+- Starting is no change: what a script writes into a hidden field when it starts is what
+  the server would store, or the unsaved-changes guard and the preview see an edit.
+
+`setup/js/state.js` comes before every step and puts back what was typed before a refused
+save; `main.js` comes after them and lets the running steps know.
 
 ### Step 7c — New static directories need collecting
 
@@ -416,7 +540,7 @@ updater's migration-safety gate.
 |:--|:--|:--|
 | Model access | `SystemSettings.<name>` property (auto) | `settings.<group>_config['<name>']` |
 | Import alias | auto (flat name accepted) | must add `elif` in `apply_system_settings_import` |
-| Form handling | flat field + `clean_<name>` | flat field, but pack + `get_system_config` need manual routing |
+| Form handling | the same: `read()` and `pack()` of its step | the same; `get_system_config` needs manual routing |
 | `get_system_config` exposure | via a gated `_should_apply_db_override` block | must read group dict and set flat key manually |
 | Use when | the wizard/form edits it as a top-level control (most cases) | new opt-in flags where you want to avoid a model property |
 
@@ -433,11 +557,17 @@ Both still **must** be in `SYSTEM_SETTINGS_EXPORT_FIELDS`.
 | Choices / **export whitelist** | `dlux/system/constants.py` · `*_CHOICES`, `SYSTEM_SETTINGS_EXPORT_FIELDS` |
 | Typed field | `dlux/system/schema.py` · `SYSTEM_SETTING_GROUPS` → `_field(...)` |
 | Flat property generation | `dlux/models/settings.py` · `get_flat_config_fields()` loop (auto) |
-| Form field / clean / save | `dlux/forms/system_settings.py` · `SystemSettingsForm`; per-step clean mixins in `dlux/forms/system_settings_groups/` |
-| Per-step preservation | `dlux/forms/system_settings_groups/shared.py` · `_clean_preserved_toggle/_choice/_text` |
+| A step: fields, texts, layout, packing | `dlux/forms/settings_steps/<step>.py` · a `SettingsStep` listed in `STEPS` |
+| What every settings form shares, and its save | `dlux/forms/settings_steps/base.py` · `SettingsFormBase`, `SettingsStepForm` |
+| The form of the first setup | `dlux/forms/system_settings.py` · `SystemSettingsForm` |
+| The address of a step, a step on a page | `dlux/views/settings_step.py`, `dlux/templates/dlux/setup/step_form.html` |
+| Which step saves which key, older copies | `dlux/system/settings_keys.py` · `STEP_KEYS`, `MIRRORS` |
+| Rules between steps | `dlux/system/settings_rules.py` · `RULES` |
+| The locked save of the row | `dlux/system/settings_save.py` · `save_settings` |
 | Import whitelist + apply | `dlux/utils/import_export.py` · `normalize_system_settings_import_payload`, `apply_system_settings_import` |
 | Flat⇄group reconcile | `dlux/utils/config.py` · `expand_system_config_groups` |
 | Runtime merge/expose | `dlux/utils/config.py` · `get_system_config` |
+| Scripts of the steps | `dlux/static/dlux/setup/js/` · Step 7b4 |
 | Strings | `dlux/translations/strings/en.py` + `ar.py` |
 | `config.json` bootstrap | `dlux/utils/import_export.py` · `bootstrap_system_settings_config_json` |
 
@@ -457,8 +587,8 @@ s = SystemSettings.load()
 apply_system_settings_import(s, {'show_audit_fields': True})
 assert SystemSettings.load().show_audit_fields is True          # survives reload
 
-# 2. Survives a save of a DIFFERENT settings step (exercises preservation).
-#    Bind the form in single-step mode for another step and save; the flag must hold.
+# 2. Survives a save of a DIFFERENT settings step.
+#    Bind settings_form(<another step>) and save; the flag must hold.
 
 # 3. Reaches runtime config.
 from dlux.utils.config import get_system_config
@@ -478,14 +608,10 @@ for the pattern that catches a whitelist drop.
 
 1. **Not in `SYSTEM_SETTINGS_EXPORT_FIELDS`** — the #1 bug. The import normalizer
    whitelists to this tuple, so an unlisted key is dropped on export, import, and
-   `config.json` bootstrap. Symptom: setting saves via the form but "turns itself
-   off on its own" whenever any settings step is saved. **Always add it.**
-2. **Wrong/missing step index in `clean_<name>`** — `_clean_preserved_toggle` needs
-   the correct 0-indexed step. A checkbox is absent from POST both when unchecked
-   *and* when another step is being saved; without preservation the second case
-   writes `False`. Use the helper, pass the right index: the step whose block in
-   `layout.py` renders the field. `dlux/tests/test_settings_step_anchors.py` fails
-   when a toggle, choice or text helper names any other step.
+   `config.json` bootstrap. The form's own values go through the same function, so the
+   setting is not saved at all. **Always add it.**
+2. **A setting of another step read from the form** — a window has no field of another step.
+   Read it from `self.instance` or `self.context`, and for a script return it from `step_data()`.
 3. **Tests that bypass the save path** — setting `layout_config` directly and
    asserting behavior tests nothing about persistence. It passes while the real
    feature is broken (it cannot see trap 1). Drive tests through
@@ -496,9 +622,8 @@ for the pattern that catches a whitelist drop.
 5. **JSON-only key with no explicit exposure** — a property alone does **not** put a
    key into the flat `get_system_config()` dict. Read the group dict and set the
    flat key (the `show_audit_fields` loop).
-6. **Adding to only one `Meta.fields` location** — `SystemSettingsForm` lists fields
-   in `Meta.fields` *and* in the per-step partition. Miss one and the field either
-   isn't saved or isn't rendered in its step.
+6. **A field in `read()` but not in `pack()`, or the other way round** — it is shown and never
+   saved, or saved from a blank. `dlux.tests.test_settings_save` saves each step on a filled row.
 7. **Model/form/view/translations imports in `defaults.py`/`normalizers.py`** —
    breaks migration callables and startup with circular imports. Keep them leaf.
 8. **Choice not validated in the normalizer** — always check membership in a
@@ -506,11 +631,12 @@ for the pattern that catches a whitelist drop.
 9. **Losing a value the page never posted** — a group pack that starts from the
    defaults drops every key without a control, and one that clears or reads a
    dependent outside `cleaned_data` wipes what the admin was only switching off.
-   Start the pack from the stored group (see `notification_config` in
-   `SystemSettingsForm`), and add the switch to
+   Start the pack from the stored group (see `NotificationsStep.pack()`), and add the switch to
    `tests-e2e/greyed_options_kept.test.mjs`, which switches its masters off and on
    again and compares the stored settings. See Step 7a2.
-10. **JSON-only key not routed in `apply_system_settings_import`** — `legacy_flat`
+10. **No owner in `STEP_KEYS`** — the control is drawn and validated, the save answers
+   "saved", and nothing is stored. See Step 5.
+11. **JSON-only key not routed in `apply_system_settings_import`** — `legacy_flat`
    keys route via the generic setter; JSON-only keys need an explicit `elif`
    (mirror the `options_style` branch) or import/bootstrap silently skips them.
 
@@ -520,19 +646,42 @@ for the pattern that catches a whitelist drop.
 
 ### Catalogue preservation guard
 
-The form derives section ownership from the crispy layout's field names
-and named HTML controls. Every editable field must have an owner; the file input
-for setup-file import is the only explicit exception in the catalogue
-regression. A builder that emits its transport input only in the active section
-declares that input in `forms/system_settings_groups/ownership.py`.
-
-Inactive fields are disabled and removed from bound data before validation;
-field-level cleaners must still preserve dependent controls and validate the
-active section. Do not trigger validation during form construction. Run
+The fields of a step class belong to that step, and `field_steps` of a form gives the number of
+the step for each. The file input for setup-file import is the only field without one.
+Run
 `dlux.tests.test_settings_persistence` when adding or moving settings; it is
 registered in `test_all.TEST_LABELS` and exercises every section, group boolean
 leaves, partial imports, credential retention, explicit clears and stale writes.
 The concurrent writer test additionally runs on PostgreSQL (skipped on SQLite).
+`dlux.tests.test_settings_save` saves each step on a row where nothing is the
+default and every column holds a key of another version, and compares the whole row.
+
+### A rule between two steps
+
+A condition that reads another step's settings, or changes them, goes into
+`dlux/system/settings_rules.py` and not into the form's `clean()`. A rule is a function
+that gets the row as it would be stored, the `RuleContext` and an `Outcome`:
+
+- It names the `steps` whose save it runs for. The first setup runs every rule.
+- To change a key it writes `outcome.changes[key]`, and the rule lists that key in
+  `changes`; any other change raises `ValueError`.
+- To refuse, it appends a `Refusal` with a field that the saved step shows, the key of
+  the text and its English default. An error on a field of another step is not shown
+  and stops nothing.
+
+Rules run twice, while the form validates and again on the locked row, so they must
+not write anything or depend on the request.
+
+### Writing the row from other code
+
+Use `save_settings(change)` from `dlux.system.settings_save`; never save what
+`SystemSettings.load()` returned, which can be an older, cached copy. `change(row)` gets
+the locked row, changes it and may run a second time after the password question; it
+returns `False` when there is nothing to save. Name the columns in `update_fields`. A
+settings page passes `person=request.user`, who has to be a superuser, and
+`password=PasswordQuestion(request)`, and answers `SettingsRefused.password` with
+`password_question()`. `test_settings_save` fails for a function that loads and saves the
+row by itself.
 
 - `ui-integration.md` — app-owned config namespace `extra_config['app']`
   ([Project-wide app config](ui-integration.md#project-wide-app-config)),

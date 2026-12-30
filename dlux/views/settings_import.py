@@ -12,12 +12,9 @@ runs against a populated, live system, so it inverts the defaults:
 Three views: preview (parse + diff), apply (snapshot + write), revert.
 """
 
-from copy import deepcopy
-
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -25,11 +22,13 @@ from django.utils import timezone
 from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
-from ..forms.settings_password import password_question, settings_password_refusal
+from ..forms.settings_password import PasswordQuestion, password_question
 from ..notifications import notify
 from ..system.constants import EMAIL_CONFIG_RESULT_FIELDS
-from ..system.normalizers import normalize_email_config
+from ..system.normalizers import normalize_email_config, normalize_layout_config
+from ..system.options_style import REV_KEY
 from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
+from ..system.settings_save import SettingsRefused, save_settings
 from ..translations import get_current_language_code, get_strings
 from ..utils import (
     apply_system_settings_import,
@@ -41,13 +40,13 @@ from ..utils.import_export import (
     SettingsImportError,
     read_system_settings_import,
     settings_import_error_message,
+    without_unmarked_style,
 )
 
 # Session key holding the pending change set. Keeping it server-side means the
 # diff the operator approved is the diff that applies — a client that re-posts
 # a doctored payload cannot smuggle in values that were never reviewed.
 PENDING_KEY = 'dlux_settings_import_pending'
-IMAGES = ('logo', 'favicon', 'login_logo', 'login_background')
 
 
 def _require_superuser(request):
@@ -55,30 +54,32 @@ def _require_superuser(request):
         raise PermissionDenied
 
 
-def _password_refusal(request, instance, payload, **options):
-    """Try the import on a copy, without the images: those are stored the moment they are applied."""
-    payload = payload.get('settings', payload)
-    values = {name: value for name, value in payload.items() if name not in IMAGES}
-    changed = apply_system_settings_import(
-        deepcopy(instance), values, mark_configured=False, preserve_email_secret=True, commit=False, **options)
-    return settings_password_refusal(request, changed)
+def _current_settings():
+    return export_system_settings_payload(apps.get_model('dlux', 'SystemSettings').load())
 
 
-def _current_settings(*, for_update=False):
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    if for_update:
-        instance, _ = SystemSettings.objects.select_for_update().get_or_create(pk=1)
-    else:
-        instance = SystemSettings.load()
-    return instance, export_system_settings_payload(instance)
-
-
-def _with_email_result(payload, instance):
-    """The export plus this host's mail test result, which an export leaves out."""
+def _snapshot_of(payload, instance):
+    """The export as this host brings it back: with its mail test result, and with the Options style
+    as it is stored, chosen or not."""
     config = normalize_email_config(instance.email_config)
     settings = payload['settings']
     result = {key: config[key] for key in EMAIL_CONFIG_RESULT_FIELDS}
-    return {**payload, 'settings': {**settings, 'email_config': {**settings['email_config'], **result}}}
+    return {**payload, REV_KEY: instance.options_style_rev, 'settings': {
+        **settings,
+        'email_config': {**settings['email_config'], **result},
+        'options_style': normalize_layout_config(instance.layout_config)['options_style'],
+    }}
+
+
+def _bring_back_snapshot(row, payload):
+    chosen = payload.get(REV_KEY)
+    apply_system_settings_import(
+        row, payload if chosen is not None else without_unmarked_style(payload),
+        mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
+        drop_unknown_routes=False, keep_email_verification=True, commit=False,
+    )
+    if chosen is not None:
+        row.options_style_rev = chosen
 
 
 @login_required
@@ -107,7 +108,7 @@ def settings_import_preview_view(request):
     except SettingsImportError as exc:
         return JsonResponse({'ok': False, 'message': settings_import_error_message(exc, strings)}, status=400)
 
-    _, current = _current_settings()
+    current = _current_settings()
     source = {
         'dlux_version': payload.get('dlux_version') if isinstance(payload, dict) else None,
         'format': payload.get('format') if isinstance(payload, dict) else None,
@@ -168,7 +169,6 @@ def settings_import_review_view(request):
 
 @login_required
 @require_POST
-@transaction.atomic
 def settings_import_apply_view(request):
     """Apply the ticked changes, after snapshotting what they replace."""
     _require_superuser(request)
@@ -183,33 +183,39 @@ def settings_import_apply_view(request):
         )
 
     selections = request.POST.getlist('apply')
-    instance, current = _current_settings(for_update=True)
-    chosen = selected_settings(change_set, selections, current['settings'])
+    chosen = {}
+
+    def bring_in(row):
+        nonlocal chosen
+        current = export_system_settings_payload(row)
+        chosen = selected_settings(change_set, selections, current['settings'])
+        if not chosen:
+            return False
+        # In the same transaction, so a refused or failed import leaves no snapshot
+        # claiming a change that never happened, and none of its images.
+        apps.get_model('dlux', 'SystemSettingsSnapshot').objects.create(
+            created_by=request.user if request.user.is_authenticated else None,
+            reason='config_import',
+            payload=_snapshot_of(current, row),
+            applied_keys=sorted(chosen),
+        )
+        return apply_system_settings_import(
+            row,
+            chosen,
+            mark_configured=False,      # already configured; this is an edit
+            preserve_email_secret=True,  # exports redact it; never blank it out
+            commit=False,
+        )
+
+    try:
+        save_settings(bring_in, person=request.user, password=PasswordQuestion(request))
+    except SettingsRefused as refused:
+        return password_question(refused.password)
     if not chosen:
         return JsonResponse(
             {'ok': False, 'message': strings.get(
                 'settings_import_nothing_selected', 'Select at least one change to apply.')},
             status=400,
-        )
-
-    if refusal := _password_refusal(request, instance, chosen):
-        return password_question(refusal)
-
-    Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
-    with transaction.atomic():
-        # Snapshot first: taken inside the transaction so a failed apply cannot
-        # leave a snapshot claiming a change that never happened.
-        Snapshot.objects.create(
-            created_by=request.user if request.user.is_authenticated else None,
-            reason='config_import',
-            payload=_with_email_result(current, instance),
-            applied_keys=sorted(chosen),
-        )
-        apply_system_settings_import(
-            instance,
-            chosen,
-            mark_configured=False,      # already configured; this is an edit
-            preserve_email_secret=True,  # exports redact it; never blank it out
         )
 
     request.session.pop(PENDING_KEY, None)
@@ -225,37 +231,33 @@ def settings_import_apply_view(request):
 
 @login_required
 @require_POST
-@transaction.atomic
 def settings_import_revert_view(request):
     """Restore the settings captured by a snapshot."""
     _require_superuser(request)
     strings = get_strings(get_current_language_code(request))
-
-    # The settings row before the snapshot, the order a re-lock of the secrets takes them in.
-    instance, _ = _current_settings(for_update=True)
     Snapshot = apps.get_model('dlux', 'SystemSettingsSnapshot')
-    snapshot = Snapshot.objects.select_for_update().filter(reverted_at__isnull=True).order_by('-created_at').first()
+    snapshot = None
+
+    def bring_back(row):
+        nonlocal snapshot
+        # The settings row before the snapshot, the order a re-lock of the secrets takes them in.
+        snapshot = Snapshot.objects.select_for_update().filter(reverted_at__isnull=True).order_by('-created_at').first()
+        if snapshot is None:
+            return False
+        _bring_back_snapshot(row, snapshot.payload)
+        snapshot.reverted_at = timezone.now()
+        snapshot.save(update_fields=['reverted_at'])
+
+    try:
+        save_settings(bring_back, person=request.user, password=PasswordQuestion(request))
+    except SettingsRefused as refused:
+        return password_question(refused.password)
     if snapshot is None:
         return JsonResponse(
             {'ok': False, 'message': strings.get(
                 'settings_import_nothing_to_revert', 'There is no import to revert.')},
             status=400,
         )
-
-    refusal = _password_refusal(
-        request, instance, snapshot.payload,
-        replace_groups=True, drop_unknown_routes=False, keep_email_verification=True)
-    if refusal:
-        return password_question(refusal)
-
-    with transaction.atomic():
-        apply_system_settings_import(
-            instance, snapshot.payload,
-            mark_configured=False, preserve_email_secret=True, replace_groups=True, clear_images=True,
-            drop_unknown_routes=False, keep_email_verification=True,
-        )
-        snapshot.reverted_at = timezone.now()
-        snapshot.save(update_fields=['reverted_at'])
 
     notify.success(
         strings.get('settings_import_reverted', 'Configuration restored from the snapshot.'),

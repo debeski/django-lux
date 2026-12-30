@@ -11,7 +11,8 @@ import { faintText } from './faint_text.mjs';
 import { whiteBoxes } from './white_boxes.mjs';
 
 const STAFF_PAGES = [
-  '/accounts/profile/', '/sys/options/', '/sys/users/', '/sys/logs/',
+  '/accounts/overview/', '/accounts/profile/', '/accounts/profile/?section=security', '/accounts/profile/?section=devices',
+  '/sys/options/', '/sys/users/', '/sys/logs/',
   '/sys/reports/', '/sys/backup/', '/sys/registrations/',
 ];
 
@@ -22,7 +23,7 @@ after(async () => { await browser?.close(); await server?.stop(); });
 
 // Status colours and badges the pages show only in some states.
 const STATES = [
-  'text-danger', 'text-success', 'dlux-warning-text', 'text-muted', 'text-primary', 'text-dark',
+  'text-danger', 'invalid-feedback d-block', 'text-success', 'dlux-warning-text', 'text-muted', 'text-primary', 'text-dark',
   'badge bg-light text-dark', 'badge bg-light text-primary', 'badge bg-warning text-dark', 'badge bg-info text-dark',
   'badge text-bg-light', 'badge bg-secondary-subtle text-secondary-emphasis',
   'badge dlux-staff-tier-badge dlux-staff-tier-badge--delegate',

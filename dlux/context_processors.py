@@ -6,9 +6,6 @@ from .system.constants import (
     DEFAULT_FORM_DENSITY,
     DEFAULT_MODAL_SIZE,
     DEFAULT_TABLE_DENSITY,
-    DEFAULT_THEME_PICKER_LOCATION,
-    THEME_PICKER_LOCATION_TITLEBAR,
-    THEME_PICKER_LOCATION_VALUES,
     FORM_DENSITY_VALUES,
     MODAL_SIZE_CHOICES,
     MODAL_SIZE_VALUES,
@@ -18,6 +15,7 @@ from .system.constants import (
     TITLEBAR_DROPDOWN_ACTION_KEYS,
     TITLEBAR_USER_HUB_STYLE_ACTIONS,
 )
+from .bottom_bar import pages_in_menu
 from .links import home_address, page_address
 from .navbar import resolve_navbar_mode, strip_navbar_mode_preference
 from .utils import (
@@ -25,9 +23,9 @@ from .utils import (
     get_user_scope,
     get_user_management_tier_state_for_user,
     has_section_models,
+    homepage_settings,
     is_scope_enabled,
     normalize_navbar_config,
-    normalize_homepage_config,
     normalize_sidebar_behavior,
     normalize_titlebar_actions_order,
     resolve_sidebar_collapsed_preference,
@@ -39,6 +37,8 @@ from .utils import (
     user_has_any_permission_tokens,
     user_has_section_view_permission,
 )
+from .utils.config import font_choice_offered, language_choice_offered, theme_picker_places
+from .utils.word_search import top_match
 from django.conf import settings
 import hashlib
 import json
@@ -70,7 +70,7 @@ def _is_public_index(request, final_config):
     Centralizes the detection previously embedded in the titlebar-hide check so
     titlebar, sidebar, public theme, and public SEO overrides all share one rule.
     """
-    homepage = normalize_homepage_config(final_config.get('homepage_config') or final_config)
+    homepage = homepage_settings(final_config)
     public = homepage['public']
     if not public['enabled']:
         return False
@@ -94,7 +94,7 @@ def _should_hide_titlebar_for_public_index(request, final_config):
     # Titlebar is hidden on the public page unless explicitly shown.
     if not _is_public_index(request, final_config):
         return False
-    homepage = normalize_homepage_config(final_config.get('homepage_config') or final_config)
+    homepage = homepage_settings(final_config)
     return not homepage['public']['show_titlebar']
 
 
@@ -148,6 +148,7 @@ def _dlux_client_urls():
     urls = {
         'preferencesUpdate': _reverse_or_empty('update_preferences'),
         'preferencesReset': _reverse_or_empty('reset_preferences'),
+        'pinsUpdate': _reverse_or_empty('update_pins'),
         'appPreference': _reverse_template_or_empty('update_app_preference', '__namespace__'),
         'notificationsList': _reverse_or_empty('notifications_list'),
         'globalSearch': _reverse_or_empty('global_search'),
@@ -156,6 +157,7 @@ def _dlux_client_urls():
         'sessionEnded': _reverse_or_empty('session_ended'),
         'lastEntry': _reverse_template_or_empty('api_get_last_entry', '__app__', '__model__'),
         'modelDetails': model_details,
+        'secondLabel': _reverse_or_empty('second_label_suggestion'),
         'settingsPreviewDraft': _reverse_or_empty('system_settings_preview_draft'),
     }
     return {key: value for key, value in urls.items() if value}
@@ -179,6 +181,7 @@ def _build_titlebar_actions(request, context, final_config, dlux_strings):
                 'kind': 'search',
                 'label': dlux_strings.get('global_search_placeholder', 'Search'),
                 'icon': 'bi-search',
+                'match': top_match(request),
             }
         if context.get('titlebar_theme_picker_enabled'):
             available_actions['theme'] = {
@@ -211,7 +214,7 @@ def _build_titlebar_actions(request, context, final_config, dlux_strings):
                 'label': dlux_strings.get('btn_home', 'Home'),
                 'icon': 'bi-house-fill',
                 'url': home_address(
-                    normalize_homepage_config(final_config.get('homepage_config') or final_config)['default_url']),
+                    homepage_settings(final_config)['default_url']),
             }
 
         profile_url = _reverse_or_empty('user_profile')
@@ -219,7 +222,7 @@ def _build_titlebar_actions(request, context, final_config, dlux_strings):
             available_actions['profile'] = {
                 'key': 'profile',
                 'kind': 'link',
-                'label': dlux_strings.get('profile', 'Profile'),
+                'label': dlux_strings.get('options_tab_account', 'Account'),
                 'icon': 'bi-person-bounding-box',
                 'url': profile_url,
             }
@@ -261,7 +264,16 @@ def _build_titlebar_actions(request, context, final_config, dlux_strings):
                 'url': reports_url,
             }
 
-        settings_url = _reverse_or_empty('options_view')
+        if context.get('user_menu_has_sections'):
+            available_actions['sections'] = {
+                'key': 'sections',
+                'kind': 'link',
+                'label': dlux_strings.get('manage_sections', 'Section Management'),
+                'icon': 'bi-diagram-3',
+                'url': reverse('manage_sections'),
+            }
+
+        settings_url = _reverse_or_empty('account_overview')
         if settings_url:
             available_actions['settings'] = {
                 'key': 'settings',
@@ -452,7 +464,7 @@ def dlux_context(request):
     # 1. Branding / App Config
     from .utils import build_config_groups, get_system_config, normalize_allowed_fonts
     final_config = get_system_config()
-    homepage_config = normalize_homepage_config(final_config.get('homepage_config') or final_config)
+    homepage_config = homepage_settings(final_config)
     public_homepage = homepage_config['public']
     current_route_name = getattr(getattr(request, 'resolver_match', None), 'url_name', '')
 
@@ -671,65 +683,31 @@ def dlux_context(request):
     context['sidebar_tree_state'] = navigation.get('entries', [])
     context['sidebar_auto_items'] = navigation.get('auto_items', [])
     context['sidebar_extra_groups'] = navigation.get('extra_groups', [])
+    # Before a project's own context processor takes entries out: the bottom bar leaves those out too.
+    context['dlux_sidebar_pages'] = pages_in_menu(context['sidebar_entries'])
     sidebar_runtime_config = normalize_sidebar_behavior(final_config.get('sidebar', {}))
     from .utils.authorization import sidebar_shown_to
     sidebar_enabled = sidebar_shown_to(getattr(request, 'user', None), sidebar_runtime_config)
     context['sidebar_enabled'] = sidebar_enabled
-    context['sidebar_notification_badges_enabled'] = bool(
-        sidebar_enabled
-        and sidebar_runtime_config.get('show_notification_badges', True)
+    context['menu_notification_badges_enabled'] = bool(
+        sidebar_runtime_config.get('show_notification_badges', True)
         and final_config.get('notifications', {}).get('enabled', True)
     )
-    theme_picker_allowed = bool(
-        final_config.get('allow_user_theme_override', True) and len(allowed_theme_names) > 1
-    )
-    # The stored location is intent; the sidebar toolbar can only host the picker
-    # while it exists, so an unhostable choice resolves to the titlebar rather
-    # than silently dropping the picker.
-    sidebar_toolbar_hostable = sidebar_enabled and bool(sidebar_runtime_config.get('show_toolbar', True))
-    theme_picker_location = final_config.get('theme_picker_location', DEFAULT_THEME_PICKER_LOCATION)
-    if theme_picker_location not in THEME_PICKER_LOCATION_VALUES:
-        theme_picker_location = DEFAULT_THEME_PICKER_LOCATION
-    if theme_picker_location == DEFAULT_THEME_PICKER_LOCATION and not sidebar_toolbar_hostable:
-        theme_picker_location = THEME_PICKER_LOCATION_TITLEBAR
-    context['theme_picker_location'] = theme_picker_location
-    context['sidebar_theme_picker_enabled'] = bool(
-        sidebar_enabled
-        and theme_picker_allowed
-        and theme_picker_location == DEFAULT_THEME_PICKER_LOCATION
-    )
-    context['sidebar_theme_toggle_enabled'] = bool(
-        context['sidebar_theme_picker_enabled'] and len(allowed_theme_names) == 2
-    )
-    context['titlebar_theme_picker_enabled'] = bool(
-        theme_picker_allowed and theme_picker_location == THEME_PICKER_LOCATION_TITLEBAR
-    )
-    context['titlebar_theme_toggle_enabled'] = bool(
-        context['titlebar_theme_picker_enabled'] and len(allowed_theme_names) == 2
-    )
-    # The Options themes card is redundant only when the chrome already offers a
-    # one-click switch between the two available themes.
-    context['options_theme_card_enabled'] = bool(
-        theme_picker_allowed
-        and not (len(allowed_theme_names) == 2 and context['sidebar_theme_toggle_enabled'])
-    )
-    context['language_picker_enabled'] = bool(
-        final_config.get('allow_user_language_override', True) and len(languages) > 1
-    )
+    context['sidebar_notification_badges_enabled'] = sidebar_enabled and context['menu_notification_badges_enabled']
+    theme_picker = theme_picker_places(final_config, sidebar_runtime_config, sidebar_enabled, allowed_theme_names)
+    context['theme_picker_location'] = theme_picker['location']
+    context['sidebar_theme_picker_enabled'] = theme_picker['sidebar']
+    context['sidebar_theme_toggle_enabled'] = theme_picker['sidebar_toggle']
+    context['titlebar_theme_picker_enabled'] = theme_picker['titlebar']
+    context['titlebar_theme_toggle_enabled'] = theme_picker['titlebar_toggle']
+    context['options_theme_card_enabled'] = theme_picker['options']
+    context['language_picker_enabled'] = language_choice_offered(final_config)
     context['sidebar_density_picker_enabled'] = bool(sidebar_enabled and sidebar_runtime_config.get('allow_user_density', True))
     context['sidebar_reorder_enabled'] = bool(sidebar_enabled and sidebar_runtime_config.get('enable_reorder', True))
-    context['sidebar_has_sections_manager'] = bool(
-        sidebar_enabled and
-        sidebar_runtime_config.get('show_sections_manager', True) and
-        request.user.is_authenticated and
-        has_section_models() and
-        context['can_view_sections']
-    )
     context['sidebar_toolbar_enabled'] = bool(sidebar_runtime_config.get('show_toolbar', True)) and any([
         context['sidebar_theme_picker_enabled'],
         context['sidebar_density_picker_enabled'],
         context['sidebar_reorder_enabled'],
-        context['sidebar_has_sections_manager'],
     ])
     navbar_enabled = bool(navbar_runtime_config.get('enabled', False)) and current_route_name != 'system_setup'
     context['navbar_enabled'] = navbar_enabled
@@ -764,6 +742,11 @@ def dlux_context(request):
         'extra_groups': context['sidebar_extra_groups'],
     }
     context['titlebar'] = final_config.get('appearance', {}).get('titlebar', final_config.get('titlebar', {}))
+    # A tool of staff: whoever may open Sections has the button, wherever the sidebar stands.
+    context['user_menu_has_sections'] = bool(
+        context['titlebar'].get('show_sections_button', True)
+        and request.user.is_authenticated and context['can_view_sections'] and has_section_models()
+    )
     context['search'] = final_config.get('search_config') or final_config.get('search') or {}
     try:
         from .notifications import get_notification_context, get_request_flash_notifications
@@ -774,10 +757,8 @@ def dlux_context(request):
         context['dlux_notifications_enabled'] = notification_context.get('enabled', False)
         context['dlux_unread_notifications_count'] = notification_context.get('unread_count', 0)
         context['dlux_unread_notifications_level'] = notification_context.get('unread_level', '')
-        annotate_sidebar_notification_counts(
-            context['sidebar_entries'],
-            notification_context.get('section_counts', {}),
-        )
+        context['dlux_section_counts'] = notification_context.get('section_counts', {})
+        annotate_sidebar_notification_counts(context['sidebar_entries'], context['dlux_section_counts'])
         context['dlux_flash_notifications'] = get_request_flash_notifications(request)
     except Exception:
         context['dlux_notification_config'] = final_config.get('notifications', {})
@@ -785,6 +766,7 @@ def dlux_context(request):
         context['dlux_notifications_enabled'] = False
         context['dlux_unread_notifications_count'] = 0
         context['dlux_unread_notifications_level'] = ''
+        context['dlux_section_counts'] = {}
         annotate_sidebar_notification_counts(context['sidebar_entries'], {})
         context['dlux_flash_notifications'] = []
     context['titlebar_actions'] = _build_titlebar_actions(request, context, final_config, dlux_strings)
@@ -793,17 +775,8 @@ def dlux_context(request):
     context['hide_titlebar_for_public_index'] = bool(
         is_public_index and not public_homepage['show_titlebar']
     )
-    # Sidebar visibility: always for authenticated users; for anonymous public page
-    # visitors only when explicitly enabled. Replaces the old base.html hardcode
-    # that hid the sidebar for every unauthenticated user.
-    _user = getattr(request, 'user', None)
-    _is_authenticated = bool(_user and getattr(_user, 'is_authenticated', False))
     context['dlux_show_sidebar'] = bool(
-        context.get('sidebar_enabled', True)
-        and (
-            _is_authenticated
-            or (is_public_index and public_homepage['show_sidebar'])
-        )
+        context['sidebar_enabled'] and getattr(getattr(request, 'user', None), 'is_authenticated', False)
     )
     # 8. Font Resolution
     from .fonts import (
@@ -844,15 +817,16 @@ def dlux_context(request):
         if active_font_config
         else get_default_font_family()
     )
-    context['font_picker_enabled'] = bool(allow_user_font_override and len(allowed_fonts) > 1)
+    context['font_picker_enabled'] = font_choice_offered(final_config, allowed_fonts)
     
     return context
 
 def clear_sidebar_cache():
     """
-    Clear the sidebar items cache.
+    Clear the sidebar items cache and the list of routes behind it.
     Call this when models or URLs change and sidebar needs refresh.
     """
-    from .discovery import bump_sidebar_cache_version
+    from .discovery import bump_route_catalog_version, bump_sidebar_cache_version
 
+    bump_route_catalog_version()
     bump_sidebar_cache_version()

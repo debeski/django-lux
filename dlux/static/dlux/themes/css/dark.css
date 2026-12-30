@@ -391,6 +391,14 @@
     color: #fca5a5 !important;
 }
 
+:root.theme-dark .dlux-table-shell .dlux-data-table > tbody > tr.table-danger > .sticky-col {
+    background: linear-gradient(rgba(127, 29, 29, 0.25), rgba(127, 29, 29, 0.25)), var(--table-row) !important;
+}
+
+:root.theme-dark .dlux-table-shell .dlux-data-table > tbody > tr.table-danger:hover > .sticky-col {
+    background: linear-gradient(rgba(127, 29, 29, 0.35), rgba(127, 29, 29, 0.35)), var(--table-row) !important;
+}
+
 /* --- Menus --- */
 /* --- Badges and alerts --- */
 :root.theme-dark .alert-success .alert-link {

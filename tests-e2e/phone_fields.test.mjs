@@ -11,7 +11,10 @@ import { smallFields } from './small_fields.mjs';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' };
 const PUBLIC = ['/accounts/login/', '/accounts/email-code/', '/accounts/password-reset/'];
-const PAGES = ['/sys/options/', '/sys/users/', '/accounts/profile/', '/sys/logs/', '/sys/reports/', '/sys/backup/', '/sys/registrations/'];
+const PAGES = [
+  '/sys/options/', '/sys/users/', '/accounts/overview/', '/accounts/profile/', '/accounts/profile/?section=security', '/accounts/profile/?section=devices',
+  '/sys/logs/', '/sys/reports/', '/sys/backup/', '/sys/registrations/',
+];
 // page, what to press, in order
 const DIALOGS = [
   ['/sys/options/', '.dlux-admin-command-toggle', '[data-dynamic-modal="/sys/assets/"]'],
@@ -97,7 +100,7 @@ describe('Fields on a phone are large enough not to zoom the page', { concurrenc
     const { page } = session;
     await open(page, '/sys/options/');
     const steps = await page.$$eval(STEP, (tiles) => tiles.map((el) => el.dataset.dluxSettingsStep));
-    assert.equal(steps.length, 19, steps.join(' '));
+    assert.equal(steps.length, 20, steps.join(' '));
     const found = {};
     for (const step of steps) {
       await openStep(page, step);

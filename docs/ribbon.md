@@ -51,9 +51,9 @@ button, or `justify-content-end ms-auto` to a group.
 
 | Rule | Result |
 |---|---|
-| A filter named `keyword`, `q` or `search` | Leads the primary row and takes the leftover width |
+| A filter named `keyword`, `q` or `search` | Leads the primary row and takes the leftover width, with the button [Words / Exact text](search.md#words-or-exact-text) after it |
 | A filter named `year` | Sits beside the search |
-| `<name>_gte` + `<name>_lte` (or `__gte`/`__lte`) | Collapse into one From/To range control |
+| `<name>_gte` + `<name>_lte` (or `__gte`/`__lte`) | Collapse into one From/To range control, for numbers Least/Most |
 | A `_gte` with no `_lte` sibling | Stays a plain field — a half-range is still a real filter |
 | Everything else | The advanced panel, in declaration order |
 
@@ -104,6 +104,11 @@ them in `ribbon_preserve_keys` — or better, derive them, as
 carried: applying or clearing a filter changes what the list holds, so the old
 page number is meaningless.
 
+The sorting and the page size of every table on the page are kept without being named, all
+values of `sort` and the names of a table with a `prefix` (`a-sort`, `a-per_page`) included.
+They are added when the ribbon is drawn. A Clear address from `get_ribbon_clear_url()` stays
+as the view wrote it.
+
 An action renders as a link when it has a `url` and as a `<button>` otherwise,
 because the commonest dlux list action opens a dynamic modal and has no href:
 
@@ -118,6 +123,16 @@ ribbon_actions = [
 `{'html': '...'}` passes markup through untouched for anything neither shape
 covers.
 
+A link that leads back to the list it stands on carries the page size in force
+(`per_page`, with the table's prefix), so that "download this page" holds the records of
+the page also where the person chose the size on an earlier visit. A link that names a
+size of its own keeps it, and so does one whose list shows two tables of different sizes
+under one name. The size is added when the ribbon is drawn; the actions in the view stay
+as they were built. See [Downloads](table-sorting.md#downloads).
+
+DjangoLux puts its own **Download** button behind the actions of the view where one is
+switched on for the list: see [List Downloads](list-downloads.md).
+
 A name that the FilterSet does not define is skipped rather than raising, so a
 filter renamed out from under a view degrades to a missing control instead of a
 500 on the list page.
@@ -130,12 +145,13 @@ For finer control, override `get_ribbon_actions()`, `get_ribbon_title()`,
 `build_ribbon` applies `set_field_attrs` to the filter form — the shared
 form-field normalisation — so widgets get their Bootstrap classes,
 their RTL `dir`, and the shared `dlux-datepicker` hook. It runs **after**
-derivation, not before: `set_field_attrs` folds a select's label into its empty
-choice and blanks `field.label`, so normalising first would destroy the labels
-the derivation reads.
+derivation, not before: `set_field_attrs` moves a label into its control and
+blanks `field.label`, so normalising first would destroy the labels the
+derivation reads. Where a filter shows its name is described in
+[UI Integration](ui-integration.md#the-name-of-a-filter).
 
 The Clear control reflects **filter** state, not table presentation state.
-`page`, `per_page`, `sort` and `export_type` never activate it, and a Clear
+`page`, `per_page`, `sort`, `export_type` and `dlux_match` never activate it, and a Clear
 preserves them — except `page`, which is dropped because page 7 of a different
 result set is meaningless.
 
@@ -448,7 +464,7 @@ per language, `icon` re-glyphs it, and dropping the entry restores it — the sa
 overlay model the declared tab strips use. A button that is raw `html` has no
 destination, so it can be neither deduped nor edited.
 
-Drag destination buttons within a host's Buttons row to reorder developer and
+Drag destination buttons within a host's Buttons row, or move them with the arrow keys, to reorder developer and
 administrator buttons together. The order is stored apart from the button
 overlays, as `ribbon_config[<storage key>].action_order[<host route>]`: one sparse
 list of `dest:<endpoint>` identities per host route, under the model label or
@@ -606,6 +622,7 @@ arrangement never has to restate a palette.
 | `ribbon_layout` | `default`, `stacked`, `compact` |
 | `ribbon_style` | `accent`, `panel`, `flat` |
 | `ribbon_title` | on (default) / off — **decided by** `compact` |
+| `ribbon_sticky` | on (default) / off: see [While the page scrolls](#while-the-page-scrolls) |
 | `ribbon_advanced_trigger` | `button` (default), `always`, `off` |
 
 Where the actions sit is the layout's decision alone — title row for `default`,
@@ -676,6 +693,85 @@ Adding a fourth is a block of CSS under a new `dlux-ribbon-skin-*` class plus a
 choice in `RIBBON_STYLE_CHOICES` and a matching `option_meta` entry — no
 template and no Python branch.
 
+## Buttons that a table brings
+
+[Arrange columns](table-columns.md#personal-column-layouts) and [Download](list-downloads.md#the-button)
+belong to a table and stand in the last ribbon above it, after the ribbon's own buttons. The page
+comes from the server with them there, so nothing moves while it loads.
+
+There is nothing to do for it in a project. The ribbon is drawn before the table, and only a table
+that is drawn knows its buttons, so both leave a mark and `DluxMiddleware` moves the buttons
+when the page is whole (`dlux/utils/ribbon_tools.py`). It does not matter what the view calls the
+table, how many there are, or whether the template builds it. No query is asked for it.
+
+The buttons stay with the table, and a script moves them once the page is there, where the server
+cannot tell: a list in a window or a `<template>`, a table that a script adds to the page, HTML inside JSON or a
+streamed answer, and a ribbon written by hand (`.dlux-ribbon-header` without `{% dlux_ribbon %}`).
+Without a ribbon they stand in the footer of the table.
+
+A script of yours that fetches the page and puts only its table into the one shown leaves the
+old buttons in the ribbon. Use `DluxInplace.refresh('.my-list')` or `DluxTables.refresh('app.model')`:
+they renew the buttons too.
+
+## While the page scrolls
+
+The row of tools stays under the titlebar: the search with the filters beside it, **Advanced** or
+**Filters**, and the buttons. Title, subtitle and tabs go with the page. The header of a table stays
+under the row, on phones and on wide screens alike. *System Settings → Ribbon → Tools stay in view*
+(`ribbon_sticky`) switches it off for the ribbon, **Sticky table headers** for the tables.
+
+The ribbon itself needs nothing in a project, also in boxes of its own (`.row > .col`) or written by
+hand. What a project keeps in view beside or under it does: see
+[Your own parts that stay](#your-own-parts-that-stay). The ribbon needs a parent that holds the list too and that has no `overflow: hidden`;
+`overflow: clip` cuts the same and lets the row stay. The header of a table in a box with `overflow: hidden`
+or `auto` stays at the top of its table, as such a box holds it. Bootstrap's `.table-responsive` and its
+sizes do so on a wide screen only; below 992px they let the header go when the list is all they hold.
+
+- **Nothing moves.** The ribbon keeps its room in the page, so the list stays where it is when the row
+  begins to stay and when it lets go.
+- **On a wide screen** the buttons beside the title, or below the filters in the `stacked` layout, join
+  the row. Where not all of them fit, the main one does, and three dots hold the others. On a
+  tablet the main one may show its short word, as on a phone. Where a long row of filters leaves no
+  room for that, the buttons go with the page. A ribbon without filters keeps its
+  title beside its buttons, without icon and subtitle.
+- **Filters that are open** close when the row begins to stay, and are open again at the top of the list.
+  Their button opens them over the list; higher than the screen, they scroll. Somebody who is filling
+  one in goes on. Opened over the list, they stay open when the window changes or the list is drawn anew.
+- **What was found** by a search, a filter or **Clear** in the row is shown from its beginning.
+- **On a low screen**, such as a phone held sideways, nothing stays: titlebar, row and table header
+  together take at most 30% of the height, 35% below 992px. With Large Text only the table header stays on
+  a laptop, and on a phone a main button that has a line of its own goes with the page.
+  Where the keyboard of a phone makes the page lower, the row stays while somebody types in it.
+- **With several ribbons** on a page the last one that was scrolled past stays. Ribbons in windows and
+  on paper do not.
+- **Focus and links.** A row that gets the focus, or that a link leads to, ends below what stays. The focus
+  on a tab that has gone with the page brings the ribbon back, and so does the guided tour.
+
+`DluxRibbonSticky.toStart(ribbon)` scrolls back to a ribbon that stays.
+
+### Your own parts that stay
+
+An element of the project with `position: sticky`, such as a bar, a preview or a list of chapters
+beside a table, goes under the row unless it keeps clear of it. `--dlux-scroll-top` is what the titlebar and the row
+cover: add it to the element's own distance, and take it off a height that fills the screen.
+
+```css
+.my-preview {
+    position: sticky;
+    top: calc(var(--dlux-scroll-top, 0px) + 1rem);
+    max-height: calc(100dvh - var(--header-height, 60px) - var(--dlux-ribbon-cover, 0px) - 2rem);
+}
+```
+
+With **Tools stay in view** off nothing has to change.
+
+How it works: CSS holds the whole ribbon (`position: sticky`), so far up that its row is the first thing
+under the titlebar (`--dlux-ribbon-above`). `ribbon_sticky.js` measures that when the page or the ribbon
+changes its size, and marks the ribbon `is-stuck` while it stays; nothing is read while the page scrolls.
+Below 992px a table scrolls sideways in a box of its own, out of which `position: sticky` does not see.
+There the box is a view timeline that moves the header with the page. A browser that does not know
+`animation-timeline` leaves the header at the top of its table.
+
 ## On a phone
 
 Below 768px every layout and style puts its tools on one line. There is nothing to
@@ -684,21 +780,29 @@ all phone rules in `ribbon.css`.
 
 | In the line | What it is |
 |---|---|
-| Search | The search field, with its buttons inside. |
-| **Filters** | Opens the other filters and the advanced ones below the line. Its number is how many of them filter now. Only drawn when there are any. They stay open when a choice in them draws the page again. |
-| **⋯** | A menu that names the other buttons, icon and text, and presses them. A button that a script adds is in it too. |
+| Search | The search field, with its buttons inside. [Words / Exact text](search.md#words-or-exact-text) is an icon there once the field has the focus or a text; beside Clear, only while the field has the focus, in the place of Clear. The line that says what a search found stands below. |
+| **Filters** | Opens the other filters and the advanced ones below the line. Its number is how many of them filter now. They stay open when a choice in them draws the page again, and what is typed before the answer arrives stays in its field. Only drawn when there are any. |
+| **⋯** | A menu that names the other buttons, icon and text, and presses them. A button that a script adds is in it too, and so are Arrange columns and each file of [Download](list-downloads.md). It is one of the [phone overlays](phone-overlays.md). |
 | The main button | The first one with `btn-primary`, else the first. A text whose first word DjangoLux knows shows that word: "Add New User" is "Add". The words are `short_button_words` in the texts of each language, so a project's language brings its own. |
 
 - The titlebar says the page's name there. A ribbon title that says the same is not drawn
   again; another title stays above the line, without its icon tile, and its subtitle takes
-  one line: what does not fit ends in "…". A screen reader reads all of it.
+  one line: what does not fit ends in "…". A screen reader reads all of it. With Large Text the
+  titlebar has no room for the name, so the ribbon draws its title.
 - Tabs stand on one line that slides under a finger, and the chosen one starts in sight.
   Categories (axes) go to the next line where they do not fit.
 - What a finger presses stays large: Filters and ⋯ answer on 44px, and no tab is narrower.
   Fields keep the text size at which an iPhone does not zoom in.
-- On a screen of 320px the main button goes below a search that can be cleared.
+- While somebody types in a narrow search field, it has the line to itself: the buttons beside it step aside
+  (`data-dlux-steps-aside`, set by `ribbon.js`) and are back when the focus leaves it. The line keeps its height. Enter on a phone sends the
+  search and closes the keyboard. After a search only Clear stands in the field
+  until it has the focus again, so the buttons keep their places.
+- A main button too long for the line goes below it, to the inline end.
+- A project's own copy of `ribbon/_primary.html` without the Filters button shows every filter below the
+  search all the time.
 
-What a project passes as `html` stays below the line, except a plain `.btn`, which goes into
+A `compact` or `stacked` ribbon without buttons of its own has no three dots; Download, as an icon,
+and Arrange columns stand in its line. What a project passes as `html` stays below the line, except a plain `.btn`, which goes into
 the menu. The ribbon draws nothing in the `::before` and `::after` of a project's buttons and
 tabs, so they are free for marks of your own.
 
@@ -710,8 +814,9 @@ sidebar can stand beside it there.
 
 ```
 dlux/ribbon/                       build.py (derivation), mixin.py, spec.py
+dlux/utils/ribbon_tools.py         the buttons of a table in the ribbon above it
 dlux/templates/dlux/ribbon/        ribbon.html + one template per style
-dlux/static/dlux/ribbon/{css,js}   layout, and autosubmit + panel-state memory
+dlux/static/dlux/ribbon/{css,js}   layout, autosubmit + panel-state memory; ribbon_sticky.*: the row of tools that stays in view
 ```
 
 Every style fills the same four regions — title, actions, primary filters,

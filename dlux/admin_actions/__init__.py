@@ -7,6 +7,6 @@ grep — `force_password_change` in particular was a private helper inside the
 system-options views, reachable only through its view.
 
 The views stay in :mod:`dlux.views.options`; this package holds the logic they
-call. Both are reached from the Admin panel command rail in
-`templates/dlux/system/options.html`.
+call. Both are reached from the Admin panel command rail (`COMMAND_UNITS` in
+`dlux/option_units.py`).
 """

@@ -1,0 +1,29 @@
+<div class="dlux-setup-builder dlux-settings-block" data-bottom-bar-builder data-most="{{ most }}">
+    <textarea class="d-none" data-bottom-bar-catalog>{{ catalog_json }}</textarea>
+    <textarea class="d-none" data-bottom-bar-undrawn>{{ undrawn_json }}</textarea>
+    <textarea class="d-none" data-bottom-bar-sidebar>{{ sidebar_json }}</textarea>
+    <textarea class="d-none" data-bottom-bar-languages>{{ languages_json }}</textarea>
+
+    <figure class="dlux-bottom-bar-sample">
+        <figcaption>
+            <span class="fw-bold d-block">{{ DLUX_STRINGS.bottom_bar_sample }}</span>
+            <span class="text-muted small">{{ DLUX_STRINGS.bottom_bar_sample_desc }}</span>
+        </figcaption>
+        <ul class="dlux-bottom-bar-sample__places" data-bottom-bar-sample></ul>
+        <p class="text-muted small mb-0" data-bottom-bar-sample-empty hidden>{{ DLUX_STRINGS.bottom_bar_sample_empty }}</p>
+    </figure>
+
+    <div data-bottom-bar-own{% if not own_list %} class="d-none"{% endif %}>
+        <input type="hidden" name="bottom_bar_entry_icon" data-dlux-unsaved-ignore data-builder-icon-value value="">
+        <div class="d-none" data-builder-icon-picker-holder>
+            {% include 'dlux/helpers/icon_picker.html' with field_name='bottom_bar_entry_icon' label=DLUX_STRINGS.sidebar_icon_field help_text='' current_icon='' default_icon='bi-link-45deg' allow_empty=True directional_icons='' inline=False %}
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bottom-bar-copy>
+                <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i> {{ DLUX_STRINGS.bottom_bar_copy_sidebar }}
+            </button>
+            <span class="text-muted small">{{ DLUX_STRINGS.bottom_bar_copy_sidebar_desc }}</span>
+        </div>
+        {% include 'dlux/helpers/tree_builder.html' with name='dlux-bottom-bar-tree-'|add:mode tree_title=DLUX_STRINGS.bottom_bar_entries tree_text=DLUX_STRINGS.bottom_bar_entries_desc catalog_title=DLUX_STRINGS.sidebar_available_title catalog_text=DLUX_STRINGS.bottom_bar_available_desc search_label=DLUX_STRINGS.label_keyword empty_text=DLUX_STRINGS.bottom_bar_no_entries no_match_text=DLUX_STRINGS.sidebar_no_available one_level=True full_text=full_text %}
+    </div>
+</div>

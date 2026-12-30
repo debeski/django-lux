@@ -1,0 +1,17 @@
+{# Drawn by the table; dlux/utils/ribbon_tools.py puts it into the ribbon above it. #}
+<div class="dlux-downloads no-print{% if offers|length > 1 %} dropdown{% endif %}" data-dlux-downloads="{{ key }}">
+    {% if offers|length == 1 %}{% with offer=offers.0 %}
+    {% if offer.url %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ offer.url }}" rel="nofollow" data-dlux-download="{{ offer.kind }}" data-dlux-tooltip="{{ offer.label }}: {{ name }}"><i class="bi bi-download me-1" aria-hidden="true"></i><span>{{ offer.label }}</span><span class="dlux-downloads__name"> · {{ name }}</span></a>
+    {% else %}
+    <button type="button" class="btn btn-sm btn-outline-secondary dlux-downloads__off" aria-disabled="true" data-dlux-tooltip="{{ offer.note }}"><i class="bi bi-download me-1" aria-hidden="true"></i><span>{{ offer.label }}</span><span class="dlux-downloads__name"> · {{ name }}</span><span class="visually-hidden">. {{ offer.note }}</span></button>
+    {% endif %}
+    {% endwith %}{% else %}
+    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" data-dlux-tooltip="{{ DLUX_STRINGS.download_title }}: {{ name }}"><i class="bi bi-download me-1" aria-hidden="true"></i><span>{{ DLUX_STRINGS.download_title }}</span><span class="dlux-downloads__name"> · {{ name }}</span></button>
+    <ul class="dropdown-menu dropdown-menu-end" aria-label="{{ DLUX_STRINGS.download_title }}: {{ name }}">
+        {% for offer in offers %}
+        <li>{% if offer.url %}<a class="dropdown-item" href="{{ offer.url }}" rel="nofollow" data-dlux-download="{{ offer.kind }}">{% else %}<button type="button" class="dropdown-item dlux-downloads__off" aria-disabled="true">{% endif %}<i class="bi {% if offer.kind == 'files_page' %}bi-file-earmark-zip{% else %}bi-file-earmark-spreadsheet{% endif %}" aria-hidden="true"></i><span><span class="dlux-downloads__label">{{ offer.label }}</span>{% if offer.note %} <small class="dlux-downloads__note">{{ offer.note }}</small>{% endif %}</span>{% if offer.url %}</a>{% else %}</button>{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

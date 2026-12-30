@@ -1,0 +1,50 @@
+{
+  "comment": "How a typed text stands to the main language of its field. Read by test_second_labels_main.py and by tests-e2e/second_label_main.test.mjs, so that the server and the pill say the same.",
+  "two": {
+    "languages": ["en", "ar"],
+    "cases": [
+      ["Lamp", "turned", "right"],
+      ["HEAD OFFICE", "turned", "right"],
+      ["HP LaserJet 400", "turned", "right"],
+      ["Toyota Corolla", "turned", "right"],
+      ["Lamp 60W", "turned", "right"],
+      ["Al-Noor Co.", "turned", "right"],
+      ["École", "turned", "right"],
+      ["iPhone", "turned", "right"],
+      ["مصباح", "right", "turned"],
+      ["مصباح 60W", "right", "turned"],
+      ["A4 ورق", "right", "turned"],
+      ["قسم A", "right", "turned"],
+      ["مُحَمَّد", "right", "turned"],
+      ["مـصـبـاح", "right", "turned"],
+      ["طابعة HP", "right", "turned"],
+      ["طابعة HP LaserJet Pro", "unsure", "unsure"],
+      ["شركة Toyota", "unsure", "unsure"],
+      ["Lamp / مصباح", "unsure", "unsure"],
+      ["HP", "unsure", "unsure"],
+      ["IBM", "unsure", "unsure"],
+      ["VISA", "unsure", "unsure"],
+      ["USB-C", "unsure", "unsure"],
+      ["A4", "unsure", "unsure"],
+      ["K-12", "unsure", "unsure"],
+      ["4471", "unsure", "unsure"],
+      ["12-05-2026", "unsure", "unsure"],
+      ["A", "unsure", "unsure"],
+      ["ب", "unsure", "unsure"],
+      ["Лампа", "unsure", "unsure"],
+      ["灯具商店", "unsure", "unsure"],
+      ["x²", "unsure", "unsure"],
+      ["—", "unsure", "unsure"],
+      ["", "unsure", "unsure"]
+    ]
+  },
+  "more": [
+    ["Lampe", "ar", ["en", "fr", "ar"], "turned", ["en", "fr"]],
+    ["Lampe", "en", ["en", "fr", "ar"], "right", ["en"]],
+    ["مصباح", "fr", ["en", "fr", "ar"], "turned", ["ar"]],
+    ["مدیر", "ar", ["ar", "fa", "en"], "right", ["ar"]],
+    ["Lamp", "ar", ["ar", "fa"], "unsure", []],
+    ["Lamp", "ar", ["en", "fr"], "unsure", []],
+    ["Lamp", "", ["en", "ar"], "unsure", []]
+  ]
+}

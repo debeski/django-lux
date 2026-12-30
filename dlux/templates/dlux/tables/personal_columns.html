@@ -10,7 +10,7 @@
         <div data-column-name="{{ column.name }}" data-column-label="{{ column.label }}" data-column-visible="{{ column.hidden|yesno:'false,true' }}">{{ column.label }}</div>
         {% endfor %}
     </div>
-    <div data-dlux-modal-footer>
+    <div class="d-flex flex-wrap justify-content-end gap-2" data-dlux-modal-footer>
         <button type="button" class="btn btn-outline-secondary" data-personal-columns-reset {% if not has_override %}disabled{% endif %}><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{ DLUX_STRINGS.personal_columns_restore }}</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ DLUX_STRINGS.btn_close }}</button>
         <button type="submit" class="btn btn-primary">{{ DLUX_STRINGS.btn_save }}</button>

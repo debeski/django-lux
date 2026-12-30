@@ -14,12 +14,14 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from crispy_forms.utils import render_crispy_form
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.http import HttpResponseRedirect
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
+from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
 from dlux.system import preview as settings_preview
 from dlux.tests.test_accent_edges import _form_data
@@ -32,14 +34,12 @@ FOOTER = 'Draft footer 7c1e'
 SAMPLE_KINDS = ('table', 'form', 'modal', 'components')
 
 
-class PreviewModuleTests(SimpleTestCase):
-    def test_frontend_step_order_matches_the_settings_registry(self):
-        from dlux.system.constants import SETUP_STEP_SLUGS
-
+class PreviewModuleTests(TestCase):
+    def test_the_step_order_comes_from_the_page(self):
         source = (SETUP_JS / 'previews.js').read_text()
-        block = re.search(r'const SYSTEM_SETTINGS_STEPS = \[(.*?)\];', source, re.S)
-        self.assertIsNotNone(block)
-        self.assertEqual(tuple(re.findall(r"'([^']+)'", block.group(1))), SETUP_STEP_SLUGS)
+        self.assertNotIn('SYSTEM_SETTINGS_STEPS', source)
+        self.assertIn('dataset.dluxSetupStep ', source)
+        self.assertIn('dataset.dluxSetupStepIndex', source)
 
     def test_preview_script_loads_after_its_dependencies_and_before_main(self):
         from dlux.lazy_assets import ASSET_BUNDLES
@@ -60,8 +60,7 @@ class PreviewModuleTests(SimpleTestCase):
             self.assertNotIn(retired, source)
 
     def test_every_preview_eye_names_a_target_the_endpoint_offers(self):
-        source = (PACKAGE_ROOT / 'forms' / 'system_settings_groups' / 'layout.py').read_text()
-        used = re.findall(r"_preview_eye\(s, '([a-z_]+)'\)", source)
+        used = re.findall(r"data-dlux-preview-target='([a-z_]+)'", render_crispy_form(SystemSettingsForm(mode='setup')))
         # Eyes only where the step's own Preview cannot show the subject: the
         # Options page has no tables, forms or modals to lift the modal off.
         self.assertEqual(sorted(used), ['sample_form', 'sample_modal', 'sample_table', 'sample_table'])
@@ -150,11 +149,26 @@ class DraftEndpointTests(_PreviewCase):
 
 
 class PreviewRenderTests(_PreviewCase):
+    def test_the_buttons_of_a_table_are_in_the_ribbon(self):
+        html = self.preview('/sys/users/', self.token()).content.decode()
+        self.assertIn(FOOTER, html)
+        self.assertLess(html.index('data-personal-columns-launch'), html.index('<table'))
+        self.assertNotIn('<!--dlux-', html)
+
     def test_the_page_renders_the_draft_and_only_with_its_token(self):
         token = self.token()
         self.assertIn(FOOTER, self.preview(self.sample('components'), token).content.decode())
         self.assertNotIn(FOOTER, self.client.get(reverse('user_profile')).content.decode())
         self.assertIn(FOOTER, self.preview(reverse('user_profile'), token).content.decode())
+
+    def test_the_profile_shows_all_its_sections_at_once(self):
+        # A preview takes no clicks, so nobody could go from one section to the next.
+        # The settings of the step count for the Overview as well, so that stands above them.
+        marks = ('class="completeness-container"', 'security-method-row', 'class="profile-session-list"', 'data-dlux-overview')
+        page = self.client.get(reverse('user_profile')).content.decode()
+        preview = self.preview(reverse('user_profile'), self.token()).content.decode()
+        self.assertEqual([mark in page for mark in marks], [True, False, False, False])
+        self.assertEqual([mark in preview for mark in marks], [True, True, True, True])
 
     def test_nothing_the_preview_renders_is_kept(self):
         token = self.token()

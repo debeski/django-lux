@@ -1,23 +1,15 @@
 """Personal column overlays constrained by the table actually rendered to a user."""
 
-import hashlib
-
 from django.core import signing
 from django.urls import reverse
 from django.utils.html import strip_tags
 
-from .hidden_column_order import fold_column
-from .table_columns import _discovering, configurable_table_columns
+from .page_tables import personal_table_key
+from .table_columns import _discovering, configurable_table_columns, fold_column
 
 PREFERENCE_KEY = 'table_columns'
 TOKEN_SALT = 'dlux.user-table-columns.v1'
 TOKEN_MAX_AGE = 3600
-
-
-def personal_table_key(table):
-    identity = '|'.join((type(table).__module__, type(table).__qualname__,
-                         table._meta.model._meta.label_lower, table.prefix or ''))
-    return hashlib.sha256(identity.encode()).hexdigest()[:24]
 
 
 def available_columns(model_key, columns, config):

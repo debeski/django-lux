@@ -1,6 +1,7 @@
-{% load crispy_forms_field %}{% load dlux_tags %}
+{% load dlux_tags %}
 {% for name in slot.names %}{% with bound=ribbon.form|dlux_ribbon_field:name %}{% if bound %}
-<div class="{{ col_class|default:'form-group col-auto' }}{% if slot.is_search %} flex-fill dlux-ribbon-search{% endif %}">
-    <div id="div_id_{{ name }}" class="mb-3 mb-0">{% crispy_field bound %}</div>
+<div class="{{ col_class|default:'form-group col-auto' }}{% if slot.is_search %} flex-fill dlux-ribbon-search{% endif %}{% if slot.match %} dlux-search-field{% endif %}">
+    {% include "dlux/forms/filter_field.html" with field=bound wrapper_class="mb-0" only %}
+    {% if slot.match %}{% include "dlux/ribbon/_match.html" with match=slot.match strings=ribbon.strings field=bound.auto_id keep=request.user.is_authenticated only %}{% endif %}
 </div>
 {% endif %}{% endwith %}{% endfor %}

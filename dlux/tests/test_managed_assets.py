@@ -12,6 +12,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 
 from dlux.forms.assets import AssetPickerField
+from dlux.forms.settings_steps.branding import chosen_image
 from dlux.assets import create_managed_asset, register_managed_font
 from dlux.fonts import generate_font_face_css, get_available_fonts
 from dlux.forms import SystemSettingsForm
@@ -85,7 +86,9 @@ class ManagedAssetTests(TestCase):
         form = SystemSettingsForm(instance=instance, request=request, user=self.user)
         form.cleaned_data = {'logo': AssetPickerField(kind='image').clean({'upload': image_upload()})}
 
-        asset = form._resolve_asset_selection('logo', None)
+        self.assertIsNone(chosen_image(form, 'logo', None, None), 'A preview takes nothing in.')
+        self.assertFalse(ManagedAsset.objects.exists())
+        asset = chosen_image(form, 'logo', None, instance)
 
         self.assertIsInstance(asset, ManagedAsset)
         self.assertEqual(asset.created_by, self.user)

@@ -1,0 +1,17 @@
+{% extends 'dlux/base.html' %}
+{% load dlux_tags %}
+{% block title %}Option units{% endblock %}
+{% block settings_styles %}{% for file in needs.settings_styles %}<link rel="stylesheet" href="{% dlux_static file %}">{% endfor %}{% endblock %}
+{% block extra_head %}{% for file in needs.styles %}<link rel="stylesheet" href="{% dlux_static file %}">{% endfor %}{% endblock %}
+{% block content %}
+<h1>Option units</h1>
+{{ seen|json_script:'seen-units' }}
+<div data-dlux-options>
+{% for unit in units %}{% dlux_option_card slug=unit.card|default:unit.id icon=unit.icon title=unit.id %}{% dlux_option_unit unit %}{% enddlux_option_card %}{% endfor %}
+</div>
+{% for window in needs.windows %}{% include window %}{% endfor %}
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% for file in needs.scripts %}<script src="{% dlux_static file %}" nonce="{{ request.csp_nonce }}" defer></script>{% endfor %}
+{% endblock %}

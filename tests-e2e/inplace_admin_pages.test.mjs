@@ -1,4 +1,4 @@
-// Users, the activity log, the profile, backups and sections reached in place
+// Users, the activity log, the Overview, the profile, backups and sections reached in place
 // (dlux/inplace.py): each must be the page a load shows, work, and leave nothing
 // running behind. `window.e2eKept` is lost with a page load.
 //
@@ -13,7 +13,10 @@ const OPTIONS = '/sys/options/';
 const PAGES = {
   '/sys/users/': '[data-dlux-users-page]',
   '/sys/logs/': '#activityLogDetailModal',
-  '/accounts/profile/': '.glass-profile',
+  '/accounts/overview/': '.dlux-overview .stats-card',
+  '/accounts/profile/': '.glass-profile .completeness-container',
+  '/accounts/profile/?section=security': '#resetPasswordModal',
+  '/accounts/profile/?section=devices': '.profile-session-list',
   '/sys/backup/': '.dlux-backup-page',
   '/sys/sections/': '#sectionData',
 };
@@ -59,7 +62,7 @@ async function follow(page, address) {
     document.getElementById('mainContent').append(zone);
     zone.firstChild.click();
   }, address);
-  await page.waitForURL((url) => url.pathname === address);
+  await page.waitForURL((url) => url.pathname + url.search === address);
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-dlux-inplace-busy'));
   await page.waitForLoadState('networkidle');
   assert.equal(await kept(page), true, `${address} was loaded`);
@@ -105,10 +108,11 @@ for (const [address, root] of Object.entries(PAGES)) {
 }
 
 test('the backups page stops asking for its lists once it is left', () => onPage(OPTIONS, async (page, errors) => {
-  // The page asks every four seconds while a backup runs; faster here.
+  // The page asks every four seconds while a backup runs; faster here, but not the time limit of a page switch.
   await page.evaluate(() => {
     const { setTimeout } = window;
-    window.setTimeout = (callback, delay, ...rest) => setTimeout(callback, delay >= 4000 ? 200 : delay, ...rest);
+    window.setTimeout = (callback, delay, ...rest) => setTimeout(
+      callback, delay >= 4000 && !/inplace\.js/.test(new Error().stack) ? 200 : delay, ...rest);
   });
   const asked = [];
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));
@@ -165,7 +169,7 @@ test('a log entry opens after the page was reached in place', () => onPage(OPTIO
 }));
 
 test('two-factor setup opens on a profile reached in place', () => onPage(OPTIONS, async (page, errors) => {
-  await follow(page, '/accounts/profile/');
+  await follow(page, '/accounts/profile/?section=security');
   await page.click('.setup-2fa-btn');
   await page.waitForSelector('#otpSetupModal.show #totp-qr-container img');
   assert.deepEqual(errors, []);
@@ -179,5 +183,55 @@ test('the sections form asks before unsaved changes are lost, on that page only'
   assert.equal(await page.evaluate(() => { window.confirm = () => false; return window.dluxConfirmSectionFormNavigation(); }), false);
   await page.fill('[data-dlux-section-form] [name="name"]', '');
   await page.evaluate(() => { window.confirm = () => true; });
+  assert.deepEqual(errors, []);
+}));
+
+test('pins still on their way when the page is switched show once they are saved', () => onPage(OPTIONS, async (page, errors) => {
+  const switches = ['invert', 'grayscale', 'high-contrast'].map((mode) => `option:accessibility.${mode}`);
+  const drawn = () => page.$$eval('.dlux-pin', (pins) => pins.map((pin) => pin.dataset.dluxSortableItem));
+  await page.route('**/preferences/pins/', async (route) => {
+    await new Promise((done) => { setTimeout(done, 900); });
+    await route.continue().catch(() => {});
+  });
+  for (const id of switches) await page.click(`[data-dlux-pin="${id}"]`);
+  await follow(page, '/accounts/overview/');
+  await page.waitForFunction(() => document.querySelectorAll('.dlux-pin').length === 3, null, { timeout: 10000 });
+  assert.deepEqual(await drawn(), switches);
+  // And the other way round: Options says what is pinned once it is known.
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => { window.e2eKept = true; });
+  await page.click(`[data-dlux-pin="${switches[0]}"]`);
+  await follow(page, OPTIONS);
+  await page.waitForFunction((id) => document.querySelector(`[data-dlux-pin="${id}"]`)?.getAttribute('aria-pressed') === 'false', switches[0]);
+  assert.equal(await page.getAttribute(`[data-dlux-pin="${switches[1]}"]`, 'aria-pressed'), 'true');
+  await page.unroute('**/preferences/pins/');
+  for (const id of switches.slice(1)) await page.click(`[data-dlux-pin="${id}"]`);
+  await page.waitForFunction(() => !document.querySelector('[data-dlux-pin][aria-busy]'));
+  assert.deepEqual(errors, []);
+}));
+
+test('a setting pinned on Options works on the Overview reached in place', () => onPage(OPTIONS, async (page, errors) => {
+  await page.click('[data-dlux-pin="option:table-density"]');
+  await page.hover('[data-option-unit="action:import-settings"]');
+  await page.click('[data-dlux-pin="action:import-settings"]');
+  await page.waitForFunction(() => !document.querySelector('[data-dlux-pin][aria-busy]'));
+  await follow(page, '/accounts/overview/');
+  await Promise.all([page.waitForEvent('filechooser'), page.click('.dlux-pin [data-settings-import-open]')]);
+  await page.locator('[data-dlux-sortable-item="action:import-settings"] .dlux-sortable-handle').focus();
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => document.querySelector('.dlux-pin').dataset.dluxSortableItem === 'action:import-settings');
+  await follow(page, OPTIONS);
+  assert.equal(await page.getAttribute('[data-dlux-pin="option:table-density"]', 'aria-pressed'), 'true');
+  await follow(page, '/accounts/overview/');
+  assert.deepEqual(await page.$$eval('.dlux-pin', (pins) => pins.map((pin) => pin.dataset.dluxSortableItem)),
+    ['action:import-settings', 'option:table-density']);
+  await page.click('[data-dlux-pin="action:import-settings"]');
+  await page.waitForFunction(() => document.querySelectorAll('.dlux-pin').length === 1);
+  const saved = page.waitForRequest((request) => request.method() === 'POST' && /preferences\/update/.test(request.url()));
+  await page.click('.dlux-pin [data-table-density="roomy"]');
+  assert.deepEqual((await saved).postDataJSON(), { table_density: 'roomy' });
+  await page.click('.dlux-pin [data-table-density="balanced"]');
+  await page.click('[data-dlux-pin="option:table-density"]');
+  await page.waitForSelector('[data-dlux-pins-empty]:not([hidden])');
   assert.deepEqual(errors, []);
 }));

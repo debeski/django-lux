@@ -11,6 +11,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from dlux.forms import EMAIL_DEPENDENT_SETTING_FIELDS, SystemSettingsForm
+from dlux.forms.settings_steps import settings_step_form
 from dlux.models import SystemSettings
 from dlux.system.constants import (
     SETUP_STEP_APPEARANCE,
@@ -92,22 +93,15 @@ class EmailStepPlacementTests(TestCase):
         self.assertLess(SETUP_STEP_APPEARANCE, SETUP_STEP_HOMEPAGE)
 
     def test_options_panel_exposes_one_tile_per_wizard_step(self):
-        import re
-        from pathlib import Path
-
+        from dlux.option_units import STEP_UNITS
+        from dlux.system.constants import SETUP_STEPS
         from dlux.translations import get_strings
         from dlux.views.options import setup_step_cards
 
-        template = (
-            Path(__file__).resolve().parents[1]
-            / 'templates' / 'dlux' / 'system' / 'options.html'
-        ).read_text(encoding='utf-8')
-
-        # One loop rather than one hand-written tile per step, which is how the
+        # Made from the steps rather than written by hand, which is how the
         # Ribbon step came to have no tile and the wizard nav came to be a step
         # short of the panels it addresses.
-        self.assertIn('{% for step in setup_steps %}', template)
-        self.assertIn('?step={{ step.index }}', template)
+        self.assertEqual([unit.id for unit in STEP_UNITS], [f'step:{slug}' for slug, *_rest in SETUP_STEPS])
 
         cards = setup_step_cards(get_strings('en'))
         self.assertEqual([card['index'] for card in cards], list(range(SETUP_STEP_COUNT)))
@@ -236,21 +230,23 @@ class EmailDependentLockTests(_IsolatedSettingsTestCase):
         self.assertIn('data-dlux-tooltip=', html)
         self.assertIn('Email is off. Turn it on under Email Service', html)
 
-    def test_locking_preserves_a_stored_value_instead_of_clearing_it(self):
-        """A locked toggle must never silently turn off live 2FA or password recovery."""
+    def test_a_switch_that_is_on_can_be_turned_off_without_mail_and_not_on_again(self):
+        """Locked in the on position, a site whose mail does not work could never get rid of it."""
         instance = SystemSettings.load()
         apply_system_settings_import(instance, {'email_2fa': True, 'forgot_password_enabled': True})
         _store_email_config(enabled=False)
         self.assertTrue(SystemSettings.load().email_2fa)
 
-        form = SystemSettingsForm(
-            data={'email_2fa': '', 'forgot_password_enabled': ''},
-            instance=SystemSettings.load(),
-        )
-        form.is_valid()
-
-        self.assertTrue(form.cleaned_data['email_2fa'])
-        self.assertTrue(form.cleaned_data['forgot_password_enabled'])
+        security = settings_step_form('security')
+        for sent, stays in (({'email_2fa': 'on', 'forgot_password_enabled': 'on'}, True), ({}, False), (
+            {'email_2fa': 'on', 'forgot_password_enabled': 'on'}, False,
+        )):
+            with self.subTest(sent=sent, stays=stays):
+                form = security(sent, instance=SystemSettings.load())
+                self.assertIs(form.fields['email_2fa'].disabled, not SystemSettings.load().email_2fa)
+                self.assertTrue(form.is_valid(), form.errors)
+                saved = form.save()
+                self.assertEqual((saved.email_2fa, saved.forgot_password_enabled), (stays, stays))
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', DEBUG=True)
     def test_local_debug_backend_unlocks_without_a_test_send(self):
@@ -273,7 +269,7 @@ class ToggleErrorTests(_IsolatedSettingsTestCase):
         html = Template('{% load crispy_forms_tags %}{% crispy form %}').render(Context({'form': form}))
         start = html.index("data-dlux-settings-toggle-field='registration_require_consent'")
         toggle = html[start:html.index("name='registration_require_consent'", start)]
-        self.assertIn('invalid-feedback d-block', toggle)
+        self.assertIn('invalid-feedback text-danger d-block', toggle)
         self.assertIn('before requiring agreement', toggle)
 
 
@@ -671,10 +667,10 @@ class EmailApplyEndpointTests(_IsolatedSettingsTestCase):
         self.assertIn('SMTP timeout (seconds):', response.json()['message'])
 
     def test_form_wide_error_is_reported_without_a_label(self):
-        def add_form_error(form):
+        def add_form_error(form, cleaned):
             form.add_error(None, 'Whole-form problem.')
 
-        with patch.object(SystemSettingsForm, '_post_clean', add_form_error):
+        with patch('dlux.forms.settings_steps.email.EmailStep.check', add_form_error):
             response = self._post()
 
         self.assertEqual(response.status_code, 400)
@@ -766,12 +762,13 @@ class TimeoutSettingPersistenceTests(_IsolatedSettingsTestCase):
             data={'zebra_striping': 'on'}, instance=SystemSettings.load(),
             request=req, mode='modal',
         )
-        form.is_valid()
+        self.assertTrue(form.is_valid(), form.errors)
 
         # Drive the real save path — asserting on the cleaner in isolation proves
         # nothing, since form construction has already run a full_clean.
-        self.assertEqual(form.cleaned_data['email_config']['timeout'], 120)
-        self.assertTrue(form.cleaned_data['email_config']['enabled'])
+        saved = form.save()
+        self.assertEqual(saved.email_config['timeout'], 120)
+        self.assertTrue(saved.email_config['enabled'])
 
     def test_it_survives_import_and_reaches_runtime_config(self):
         from dlux.utils.import_export import apply_system_settings_import

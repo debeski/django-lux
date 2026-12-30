@@ -9,6 +9,7 @@ from django.core.exceptions import SuspiciousOperation
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, Resolver404, get_script_prefix, resolve, reverse
+from django.utils.module_loading import import_string
 
 from .system.constants import APP_METADATA_URI, DEFAULT_HOME_URL, MEDIA_ACCESS_URI
 from .system.request_kind import wants_json
@@ -194,6 +195,7 @@ class DluxMiddleware:
                 # The wizard previews its unsaved values before anything is configured.
                 reverse('system_settings_preview_draft'),
                 reverse('weather_locations'),
+                reverse('file_name_example'),
                 # Pickers upload instantly to the general endpoint (1.8.4+); the
                 # wizard's own logo and font pickers use it before setup is done.
                 # The view authorizes each upload against the field's declaration.
@@ -308,9 +310,9 @@ class DluxMiddleware:
     @staticmethod
     def _resolve_root_targets(config):
         from .links import home_address, page_address
-        from .utils import normalize_homepage_config
+        from .utils import homepage_settings
 
-        homepage = normalize_homepage_config(config.get('homepage_config') or config)
+        homepage = homepage_settings(config)
         public = homepage['public']
         home_url = home_address(homepage['default_url'])
         public_root_url = (page_address(public['url']) or reverse('login')) if public['url'] else home_url
@@ -478,6 +480,8 @@ class DluxMiddleware:
             session.pop('dlux_expire_on_close', None)
 
     def _force_password_change_response(self, request):
+        from .auth.forced_change import must_change_password
+
         user = getattr(request, 'user', None)
         if not (user and getattr(user, 'is_authenticated', False)):
             return None
@@ -486,8 +490,6 @@ class DluxMiddleware:
             prefix = str(prefix or '').strip()
             if prefix and prefix != '/' and request.path.startswith(prefix):
                 return None
-
-        from .auth.forced_change import must_change_password
 
         if not must_change_password(user):
             return None
@@ -587,7 +589,7 @@ class DluxMiddleware:
             override = getattr(settings, 'DLUX_LOGOUT_REDIRECT_URL', None)
             if override is not None:
                 settings.LOGOUT_REDIRECT_URL = override
-            elif config.get('public_root', False):
+            elif targets['public_enabled']:
                 settings.LOGOUT_REDIRECT_URL = targets['anonymous_public_target']
             else:
                 settings.LOGOUT_REDIRECT_URL = self._login_url()
@@ -676,6 +678,12 @@ class DluxMiddleware:
         _thread_locals.request = request
         clear_font_cache()
 
+        from .utils.page_tables import take_from_address
+        from .utils.ribbon_tools import expect_tools, fill_ribbons
+
+        take_from_address(request)
+        expect_tools(request)
+
         from .system import preview as settings_preview
 
         end_preview = settings_preview.begin(request)
@@ -727,6 +735,9 @@ class DluxMiddleware:
             _read_scope(request)
             try:
                 response = self.get_response(request)
+                if hasattr(request, 'dlux_download'):
+                    response = import_string('dlux.utils.table_downloads.answer')(request, response)
+                response = fill_ribbons(request, response)
             except SuspiciousOperation as exc:
                 if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                     return JsonResponse({
@@ -767,10 +778,12 @@ class DluxMiddleware:
         """
         from django.db import transaction
 
+        from .utils.ribbon_tools import fill_ribbons
+
         self._activate_display_language(request)
         with transaction.atomic():
             try:
-                response = self.get_response(request)
+                response = fill_ribbons(request, self.get_response(request))
             finally:
                 transaction.set_rollback(True)
         root_redirect = self._root_redirect(request, response)

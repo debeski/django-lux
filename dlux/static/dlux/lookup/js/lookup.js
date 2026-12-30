@@ -75,6 +75,14 @@
         return words.length ? words.join(' ') : normalize(name);
     }
 
+    function plain(value) { return (value || '').trim().replace(/\s+/g, ' '); }
+
+    // The record that was on the form or was picked, with the name it had.
+    function keep(root, text, id) {
+        root.dataset.lookupKeptText = text;
+        root.dataset.lookupKeptId = id;
+    }
+
     function bind(root) {
         if (root.dataset.lookupBound === '1') return;
         root.dataset.lookupBound = '1';
@@ -86,7 +94,7 @@
         if (!input) return;
 
         const entries = source.map(function (option) {
-            return { id: option.dataset.id || '', name: option.value };
+            return { id: option.dataset.id || '', name: option.value, hint: option.dataset.hint || '' };
         });
         const common = boilerplate(entries.map(function (entry) { return entry.name; }));
 
@@ -104,6 +112,7 @@
         function choose(entry) {
             input.value = entry.name;
             if (hidden) hidden.value = entry.id;
+            keep(root, entry.name, entry.id);
             if (typed) typed.value = entry.name;
             close();
             input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -133,17 +142,29 @@
                 .slice(0, MAX_SUGGESTIONS);
         }
 
-        function render() {
+        // The key for the text as it stands. Two records may have one name, or
+        // names that differ only in what `normalize` folds, so the name alone
+        // decides only where it leaves one record. Otherwise the record that
+        // was on the form, or picked, stays with its own name, and without one
+        // the key is empty: an id that nobody chose must not be saved.
+        function keyFor(text) {
+            const wanted = normalize(text);
+            const alike = entries.filter(function (entry) { return wanted && normalize(entry.name) === wanted; });
+            const same = alike.filter(function (entry) { return plain(entry.name) === plain(text); });
+            if (same.length === 1) return same[0].id;
+            if (root.dataset.lookupKeptId && normalize(root.dataset.lookupKeptText) === wanted) return root.dataset.lookupKeptId;
+            return alike.length === 1 ? alike[0].id : '';
+        }
+
+        function settle() {
             if (typed) typed.value = input.value;
-            if (hidden) {
-                const exact = entries.find(function (entry) {
-                    return normalize(entry.name) === normalize(input.value);
-                });
-                // Cleared when it no longer matches: an id left behind is the
-                // one way this could save a party nobody chose.
-                hidden.value = exact ? exact.id : '';
-            }
-            if (!normalize(input.value)) { close(); return; }
+            if (hidden) hidden.value = keyFor(input.value);
+        }
+
+        function offer() {
+            // Only for somebody who is in the field: a script that fills it,
+            // or a form that opens with it, must not lay a list over the rest.
+            if (!normalize(input.value) || document.activeElement !== input) { close(); return; }
             const rows = rank(input.value);
             menu.innerHTML = '';
             rows.forEach(function (row) {
@@ -152,6 +173,12 @@
                 item.className = 'dropdown-item text-truncate';
                 item.setAttribute('role', 'option');
                 item.textContent = row.entry.name;
+                if (row.entry.hint) {
+                    const hint = document.createElement('small');
+                    hint.className = 'text-muted ms-2';
+                    hint.textContent = row.entry.hint;
+                    item.appendChild(hint);
+                }
                 if (!row.contains) {
                     // Not what they typed, but what they may have meant.
                     item.classList.add('fst-italic');
@@ -165,13 +192,16 @@
             menu.classList.toggle('show', rows.length > 0);
         }
 
-        input.addEventListener('input', render);
-        input.addEventListener('focus', render);
+        root.dluxLookupEnter = function () { if (!hidden || !hidden.value) offer(); };
+        input.addEventListener('input', function () { settle(); offer(); });
+        input.addEventListener('focus', root.dluxLookupEnter);
         input.addEventListener('blur', function () { window.setTimeout(close, 120); });
         input.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') close();
         });
-        render();
+        keep(root, input.defaultValue, hidden ? hidden.value : '');
+        // A key that came with the form stays as it is until the text is edited.
+        if (input.value !== input.defaultValue || (hidden && !hidden.value)) settle();
     }
 
     function closest(node, attr) {
@@ -191,7 +221,9 @@
     document.addEventListener('focusin', function (event) {
         const field = closest(event.target, 'lookupText');
         const root = field && closest(field, 'dluxLookup');
-        if (root) bind(root);
+        if (!root || root.dataset.lookupBound === '1') return;
+        bind(root);
+        if (root.dluxLookupEnter) root.dluxLookupEnter();
     });
 
     document.addEventListener('click', function (event) {
@@ -209,9 +241,10 @@
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }
         if (typed) typed.value = pick.textContent.trim();
-        // Set from the panel rather than left to `render()`, which only finds a
+        // Set from the panel rather than left to `settle()`, which only finds a
         // key for a name the rows carry — true today, and not worth depending on.
         if (hidden) hidden.value = pick.dataset.lookupPickId || '';
+        keep(root, pick.textContent.trim(), pick.dataset.lookupPickId || '');
         // Taking the suggestion answers the question, so the consent goes back.
         if (consentField) consentField.value = '';
         if (consentBox) consentBox.checked = false;

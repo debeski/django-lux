@@ -171,7 +171,8 @@ async function usable(resp, route) {
   if (resp.status() >= 400) { problems.push(`${route.name}: HTTP ${resp.status()}`); return false; }
   const ct = (resp.headers()['content-type'] || '');
   if (!ct.includes('text/html')) { problems.push(`${route.name}: not HTML (${ct.split(';')[0]})`); return false; }
-  const landed = new URL(resp.url()).pathname;
+  const { pathname, search } = new URL(resp.url());
+  const landed = pathname + search;
   if (landed !== route.path) { problems.push(`${route.name}: redirected to ${landed}`); return false; }
   return true;
 }

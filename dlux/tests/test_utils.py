@@ -665,10 +665,28 @@ class UtilsTests(TestCase):
             {'fr': {'app_dlux': 'Systeme personnalise'}},
         )
         app_row = next(row for row in rows if row['key'] == 'app_dlux')
-        fr_cell = next(cell for cell in app_row['cells'] if cell['language'] == 'fr')
 
-        self.assertEqual(fr_cell['value'], 'Systeme personnalise')
-        self.assertEqual(fr_cell['source'], 'override')
+        self.assertEqual(app_row['values']['fr'], 'Systeme personnalise')
+        self.assertEqual(app_row['sources']['fr'], 'override')
+        self.assertEqual(app_row['base_sources']['fr'], 'missing')
+
+    def test_translation_table_data_carries_base_texts_and_their_sources(self):
+        from dlux.translations import build_translation_matrix_groups, translation_table_data
+
+        languages = {'en': {'name': 'English', 'dir': 'ltr'}, 'pt-br': {'name': 'Brasil', 'dir': 'ltr'}}
+        with self.settings(DLUX_CONFIG={'translations': {'en': {'project_only_key': 'Project only'}}}):
+            groups = build_translation_matrix_groups(languages, {
+                'en': {'project_only_key': 'Own text'}, 'pt': {'runtime_only_key': 'Só aqui'},
+            })
+        data = translation_table_data(languages, groups)
+
+        self.assertEqual([language['code'] for language in data['languages']], ['en', 'pt-br'])
+        self.assertEqual(data['texts'], ['en', 'pt'])
+        rows = {group['id']: {row[0]: row[1:] for row in group['rows']} for group in data['groups']}
+        source = data['sources'].index
+        self.assertEqual(rows['project']['project_only_key'],
+                         [['Project only', ''], [source('project'), source('missing')]])
+        self.assertEqual(rows['runtime']['runtime_only_key'], [['', ''], [source('missing')] * 2])
 
     def test_lazy_translator_renders_current_language_but_serializes_stably(self):
         from django.db.migrations.serializer import serializer_factory
@@ -737,11 +755,10 @@ class UtilsTests(TestCase):
             )
 
         group_ids = [group['id'] for group in groups]
-        self.assertIn('dlux', group_ids)
         self.assertIn('project', group_ids)
         self.assertIn('runtime', group_ids)
-        dlux_group = next(group for group in groups if group['id'] == 'dlux')
-        self.assertTrue(any(row['key'] == 'app_dlux' for row in dlux_group['rows']))
+        core_keys = [row['key'] for group in groups if group['type'] == 'core' for row in group['rows']]
+        self.assertEqual(core_keys.count('app_dlux'), 1)
 
     def test_translation_matrix_keeps_discovered_app_keys_in_app_source_group(self):
         from dlux.translations import (
@@ -772,8 +789,8 @@ class UtilsTests(TestCase):
         self.assertIn('demo_matrix_app', group_ids)
         app_group = next(group for group in groups if group['id'] == 'demo_matrix_app')
         self.assertTrue(any(row['key'] == 'demo_matrix_only_key' for row in app_group['rows']))
-        dlux_group = next(group for group in groups if group['id'] == 'dlux')
-        self.assertFalse(any(row['key'] == 'demo_matrix_only_key' for row in dlux_group['rows']))
+        core_keys = [row['key'] for group in groups if group['type'] == 'core' for row in group['rows']]
+        self.assertNotIn('demo_matrix_only_key', core_keys)
 
     @override_settings(DLUX_CONFIG={
         'default_language': 'en',

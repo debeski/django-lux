@@ -92,14 +92,19 @@
     function orient(widget) {
         const rect = widget.getBoundingClientRect();
         widget.dataset.weatherDock = rect.left + rect.width / 2 < window.innerWidth / 2 ? 'left' : 'right';
-        widget.dataset.weatherRise = rect.top + rect.height / 2 > window.innerHeight / 2 ? 'up' : 'down';
+        const above = rect.top - Math.max(0, document.querySelector('.titlebar')?.getBoundingClientRect().bottom || 0);
+        const below = window.innerHeight - rect.bottom;
+        widget.dataset.weatherRise = above > below ? 'up' : 'down';
+        widget.style.setProperty('--dlux-weather-room', `${Math.max(above, below) / window.DluxDom.zoom()}px`);
     }
 
     function place(widget, left, top) {
-        const size = widget.offsetWidth;
+        const zoom = window.DluxDom.zoom();
+        const size = widget.offsetWidth * zoom;
+        const bar = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0) * zoom;
         widget.classList.add('is-placed');
-        widget.style.left = clamp(left, FLOAT_MARGIN, window.innerWidth - size - FLOAT_MARGIN) + 'px';
-        widget.style.top = clamp(top, FLOAT_MARGIN, window.innerHeight - size - FLOAT_MARGIN) + 'px';
+        widget.style.left = clamp(left, FLOAT_MARGIN, window.innerWidth - size - FLOAT_MARGIN) / zoom + 'px';
+        widget.style.top = clamp(top, FLOAT_MARGIN, window.innerHeight - bar - size - FLOAT_MARGIN) / zoom + 'px';
         orient(widget);
     }
 
@@ -109,7 +114,7 @@
             orient(widget);
             return;
         }
-        const size = widget.offsetWidth;
+        const size = widget.offsetWidth * window.DluxDom.zoom();
         const left = saved.side === 'left' ? FLOAT_MARGIN : window.innerWidth - size - FLOAT_MARGIN;
         place(widget, left, clamp(saved.y, 0, 1) * (window.innerHeight - size));
     }

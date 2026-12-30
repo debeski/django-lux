@@ -365,8 +365,7 @@ class ContextProcessorsTests(TestCase):
         request = self.factory.get('/')
         request.user = self.user
 
-        with patch('dlux.context_processors.has_section_models', return_value=False):
-            context = dlux_context(request)
+        context = dlux_context(request)
 
         self.assertFalse(context['sidebar_theme_picker_enabled'])
         self.assertFalse(context['sidebar_density_picker_enabled'])
@@ -391,38 +390,51 @@ class ContextProcessorsTests(TestCase):
         request = self.factory.get('/')
         request.user = self.user
 
-        with patch('dlux.context_processors.has_section_models', return_value=False):
-            context = dlux_context(request)
+        context = dlux_context(request)
 
         self.assertTrue(context['sidebar_density_picker_enabled'])
         self.assertTrue(context['sidebar_toolbar_enabled'])
 
-    def test_dlux_context_hides_sections_manager_when_sidebar_shortcut_is_disabled(self):
+    def sections_button(self, titlebar=None, sidebar=None, models=True, allowed=True, user=None):
+        """Whether the user menu has the button, and the keys of the titlebar's actions."""
         from dlux.models import SystemSettings
 
         settings_obj = SystemSettings.load()
-        settings_obj.default_theme = 'dark'
-        settings_obj.allowed_themes = ['dark']
-        settings_obj.allow_user_theme_override = False
-        settings_obj.sidebar_config = {
-            'entries': [],
-            'show_toolbar': True,
-            'show_sections_manager': False,
-            'enable_reorder': False,
-            'allow_user_density': False,
-        }
+        settings_obj.titlebar_config = {**settings_obj.titlebar_config, **(titlebar or {})}
+        settings_obj.sidebar_config = {'entries': [], **(sidebar or {})}
         settings_obj.save()
-
         request = self.factory.get('/')
-        request.user = self.user
-
-        with patch('dlux.context_processors.has_section_models', return_value=True), patch(
-            'dlux.context_processors.user_has_section_view_permission',
-            return_value=True,
+        request.user = user or self.user
+        with patch('dlux.context_processors.has_section_models', return_value=models), patch(
+            'dlux.context_processors.user_has_section_view_permission', return_value=allowed,
         ):
             context = dlux_context(request)
+        keys = [action['key'] for action in context['titlebar_actions']]
+        self.assertEqual('sections' in keys, context['user_menu_has_sections'])
+        return context['user_menu_has_sections'], keys, context
 
-        self.assertFalse(context['sidebar_has_sections_manager'])
+    def test_whoever_may_open_sections_has_their_button(self):
+        shown, keys, _context = self.sections_button()
+        self.assertTrue(shown)
+        self.assertEqual(keys[keys.index('sections') + 1], 'settings')
+        self.assertFalse(self.sections_button(allowed=False)[0])
+        self.assertFalse(self.sections_button(models=False)[0])
+        self.assertFalse(self.sections_button(titlebar={'show_sections_button': False})[0])
+
+    def test_the_sections_button_does_not_ask_the_sidebar(self):
+        for sidebar in ({'enabled': False}, {'show_toolbar': False}, {'audience': 'staff'}):
+            with self.subTest(sidebar):
+                self.assertTrue(self.sections_button(sidebar=sidebar)[0])
+
+    def test_the_sections_button_keeps_no_toolbar_alive(self):
+        from dlux.models import SystemSettings
+
+        settings_obj = SystemSettings.load()
+        settings_obj.allow_user_theme_override = False
+        settings_obj.save()
+        shown, _keys, context = self.sections_button(
+            sidebar={'show_toolbar': True, 'enable_reorder': False, 'allow_user_density': False})
+        self.assertTrue(shown)
         self.assertFalse(context['sidebar_toolbar_enabled'])
 
     def test_dlux_context_disables_sidebar_runtime_surfaces(self):

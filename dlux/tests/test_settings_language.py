@@ -6,7 +6,7 @@ from unittest import mock
 from django.test import TestCase
 
 from dlux.forms import SystemSettingsForm
-from dlux.forms import system_settings
+from dlux.forms.settings_steps import context
 from dlux.models.settings import SystemSettings
 from dlux.translations import get_strings
 
@@ -26,7 +26,7 @@ class ArabicSettingsFormTests(TestCase):
         record = SystemSettings.load()
         record.default_language = "ar"
         record.save()
-        with mock.patch.object(system_settings, "get_strings", lambda *a, **k: get_strings("ar")):
+        with mock.patch.object(context, "get_strings", lambda *a, **k: get_strings("ar")):
             return SystemSettingsForm(instance=record)
 
     def test_every_choice_is_in_arabic(self):

@@ -20,6 +20,7 @@ import secrets
 from datetime import timedelta
 
 from ..auth.signals import public_user_activated
+from ..text import one_line
 from ._shared import logger
 from .base import ScopedModel
 from .scopes import GroupProfile, Scope, ScopeSettings
@@ -36,7 +37,11 @@ class Profile(ScopedModel):
     preferences = models.JSONField(default=dict, blank=True, verbose_name="User Preferences")
     # Per-user onboarding flag: set once the user completes/skips the Initial User Setup modal.
     is_configured = models.BooleanField(default=False, verbose_name="Completed Initial User Setup")
-    
+    # A line of the person's own under their name; the interface calls it "Signature".
+    tagline = models.CharField(max_length=60, blank=True, default='', db_default='', verbose_name="Signature")
+    # What the person pinned to their Overview, in order. Not in `preferences`: a reset empties those.
+    pins = models.JSONField(blank=True, null=True, verbose_name="Pins")
+
     # 2FA Fields
     is_email_2fa_enabled = models.BooleanField(default=False, verbose_name="2FA via Email")
     is_phone_2fa_enabled = models.BooleanField(default=False, verbose_name="2FA via Phone")
@@ -71,6 +76,8 @@ class Profile(ScopedModel):
             self.totp_secret = encrypt_totp_secret(self.totp_secret)
 
         update_fields = kwargs.get('update_fields')
+        if update_fields is None or 'tagline' in update_fields:
+            self.tagline = one_line(self.tagline)
         if update_fields is None or 'profile_picture' in update_fields:
             self._redraw_profile_picture()
 

@@ -95,6 +95,13 @@ authorization decision.
 - Fields that need a permission of their own: `dlux_field_permissions` on the model is asked
   by every general reader of records, through `dlux.utils.hidden_fields()`
   ([Developer Guide](developer-guide.md#fields-that-need-a-permission)). A new reader asks it too.
+- Global search follows links only as far as the person sees: visible link, visible field, a row they
+  may read, and without the view permission nothing but the record's shown name
+  ([Links](search.md#links-that-the-search-at-the-top-follows)).
+- The order of a model's records (`dlux_save_order`) is POST-only, exists only for models that
+  declare `dlux_order_field`, and asks for the change permission, the order field's own
+  permission, the scope and the row filters
+  ([Save order](ui-integration.md#save-order)).
 - Built-in system sidebar entries use internal permission tokens:
   `__dlux_user_directory__`, `__dlux_activity_log__`, `__dlux_sections_view__`,
   `__dlux_sections_manage__`, and `__dlux_authenticated__`.
@@ -275,7 +282,7 @@ fallbacks when runtime configuration cannot be resolved.
   username therefore cannot lock its owner out. A device cookie known to another
   account, or one whose signature does not verify, gets no exemption.
   When strangers' failures lock a username that belongs to an account, the account
-  gets a security notification (warning, linked to its profile) at most once every
+  gets a security notification (warning, linked to Security on its profile) at most once every
   24 hours: in-app, and by email when notification email is on and the account has
   an address. Accounts locked at the same moment are each notified. The browser
   making the attempts is told nothing more than the 429.

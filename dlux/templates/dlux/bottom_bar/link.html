@@ -1,0 +1,5 @@
+{% load dlux_tags %}<a href="{{ link.url }}" class="{{ place_class }}{% if link.active %} active{% endif %}" data-url-name="{{ link.url_name }}"{% if link.active %} aria-current="page"{% endif %}{% if link.notification_model_keys %} data-dlux-sidebar-notification-keys="{{ link.notification_model_keys|join:' ' }}"{% endif %}>
+    <span class="dlux-bottom-bar__icon"><i class="bi {{ link.icon|default:'bi-link-45deg' }}" aria-hidden="true"></i></span>
+    <span class="dlux-bottom-bar__label">{{ link.label }}</span>
+    {% if link.notification_model_keys %}<span class="dlux-sidebar-notification-badge{% if not menu_notification_badges_enabled or not link.notification_count %} d-none{% endif %}" data-dlux-sidebar-notification-badge aria-label="{{ link.notification_count }} {{ DLUX_STRINGS.sidebar_unread_notifications }}">{{ link.notification_display_count }}</span>{% endif %}{% dlux_menu_badge link 'bottom-bar' %}
+</a>

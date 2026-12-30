@@ -22,6 +22,7 @@ from django.urls import reverse
 
 from dlux.auth import identity_check, typed_password
 from dlux.guards import own_password_refusal, require_current_password
+from dlux.links import profile_address
 from dlux.models import ActivityLog, SocialIdentity, SystemSettings
 from dlux.tests.test_social_signin import configure
 from dlux.updater.service import UpdaterError
@@ -419,9 +420,9 @@ class AuthenticatorAppTests(Base):
 
     def test_the_profile_button_says_so(self):
         says = 'data-confirm-msg="Codes from the authenticator app will open your account'
-        self.assertNotContains(self.client.get(reverse('user_profile')), says)
+        self.assertNotContains(self.client.get(profile_address('security')), says)
         self.email_codes()
-        self.assertContains(self.client.get(reverse('user_profile')), says)
+        self.assertContains(self.client.get(profile_address('security')), says)
 
 
 @override_settings(SESSION_ENGINE='dlux.cache_sessions')

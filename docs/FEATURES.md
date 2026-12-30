@@ -14,6 +14,14 @@ tags and helpers are in the [Reference](reference.md).
 - **Layered configuration:** database-backed `SystemSettings` over the `DLUX_CONFIG`
   fallback, portable settings import/export and `config.json` bootstrap, with user
   preferences kept per profile. See [Project Configuration](project-configuration.md).
+- **User menu and signature:** the person's account, Overview, help and signing out in one small
+  card, with a line they write themselves. See [The User Menu](user-menu.md).
+- **The Options tabs:** a person's overview, profile and preferences, and the user
+  directory, reports and activity log for whoever may open them, under one strip of tabs.
+  See [The Options Tabs](options-tabs.md) and [The Account Page](account-page.md).
+- **Overview and pins:** what needs attention, sign-ins, site health and own activity, with
+  the settings and actions a person pinned in their own order. See
+  [The Overview Page](overview-page.md) and [Pins](pins.md).
 - **App-owned settings:** projects register their own preference and system-setting
   namespaces, Options tiles, grouped tiles and previews. See
   [UI Integration](ui-integration.md#app-preferences-and-app-owned-settings).
@@ -79,16 +87,34 @@ tags and helpers are in the [Reference](reference.md).
 
 - **Tables:** `DluxTable`, filters, row actions, density and edge styles, and
   administrator and personal column layouts. See [Table Columns](table-columns.md).
-- **Ribbon:** the list-page band carrying a page's title, filters and actions. See
-  [Ribbon](ribbon.md).
+- **Default sorting:** one order per table by any field, up to five in order of
+  importance, with equal records in one place and empty values last. See
+  [Table Sorting](table-sorting.md).
+- **Search with several words:** a list's search box and the search at the top of the page find
+  what holds every word, in any order and field, and name what misses one, without project code. A
+  switch goes to the exact text. See [Searching A List](search.md).
+- **List downloads:** a Download button with the page or the filtered results as Excel and
+  the files of the page as a ZIP, switched on for each kind of record, with the columns, the
+  file fields and the names of the files chosen as tiles. See [List Downloads](list-downloads.md).
+- **Second labels:** a name, a title or another short field with its text in the site's other
+  languages, for every model and without a migration: lists, windows and Excel show the
+  language of the page, and a small pill below the field suggests the text, or known texts are added with the save. With a main
+  language the text in it always stands on top. The search
+  finds a record in every language, and people have their name and signature in each. See [Second Labels](second-labels.md).
+- **Ribbon:** the list-page band carrying a page's title, filters and actions. On a
+  phone its tools stand on one line. While a list scrolls, the tools and the header of the
+  table stay in view. See [Ribbon](ribbon.md).
 - **Sections and modals:** generic CRUD through sections, dynamic modals, context-menu
   actions, downloads and exports. See [UI Integration](ui-integration.md).
 - **Assisted entry:** sticky forms and the optional entry clipboard. See
   [Template Customization](template-customization.md#assisted-entry) and
   [Entry Clipboard](entry-clipboard.md).
 - **UI primitives:** Dlux-owned inputs, choice selectors, toggles, loading buttons,
-  the Dlux icon picker and the Dlux inspector shell. See
+  the Dlux icon picker, the Dlux inspector shell, sortable lists and the
+  [Tree Builder](tree-builder.md). See
   [Developer Guide](developer-guide.md#dlux-owned-ui-primitives).
+- **Bottom bar on phones:** four to six links at the bottom of the screen and More, beside the
+  sidebar or in its place, with badges of a project's own. See [The Bottom Bar](bottom-bar.md).
 - **Page entrance animation** for index pages (`data-dlux-reveal`), used by
   Options. See [Template Customization](template-customization.md#entrance-animation).
 - **Global search, tutorials and dialogs:** shared search, guided tours, the
@@ -104,7 +130,8 @@ tags and helpers are in the [Reference](reference.md).
 - **Scanning:** workstation scanning through the ScanLink helper. See
   [ScanLink](scanlink.md).
 - **OCR:** text extraction for document files through the optional `ocr` service,
-  searchable from global search. See [OCR](ocr.md).
+  searchable from global search. See [OCR](ocr.md). Searches in many texts are fast
+  through an [index](text-search-index.md) that the worker keeps on PostgreSQL.
 - **PDF toolkit:** the optional `pdf` extra's viewer, editor and history. See
   [PDF Toolkit](pdf-toolkit.md).
 

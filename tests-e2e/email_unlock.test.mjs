@@ -41,7 +41,7 @@ async function choose(page, name, value) {
 
 async function save(page) {
   const answer = page.waitForResponse((response) =>
-    response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/modals/manager/'));
+    response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/settings/step/'));
   await page.locator('#universalDynamicModal .dlux-btn-submit').click();
   assert.equal((await answer).status(), 200);
   await page.waitForSelector('#universalDynamicModal:not(.show)', { state: 'hidden' });

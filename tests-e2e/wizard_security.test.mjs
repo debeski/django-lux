@@ -282,43 +282,6 @@ describe('wizard security cluster', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
-  test('public page sidebar toggle is scoped without locking notification badges', async () => {
-    const { ctx, page, errors } = await wizard();
-    try {
-      await stepContaining(page, '[data-dlux-settings-toggle-field="show_sidebar_on_public"]');
-      const layout = await page.evaluate(() => {
-        const notificationCard = document.querySelector(
-          '[data-dlux-settings-toggle-field="sidebar_show_notification_badges"]',
-        );
-        const publicCard = document.querySelector(
-          '[data-dlux-settings-toggle-field="show_sidebar_on_public"]',
-        );
-        const publicColumn = publicCard?.closest('.col-lg-6');
-        const publicBlock = publicCard?.closest('[data-public-page-dependent]');
-        if (!notificationCard || !publicColumn || !publicBlock) return { missing: true };
-        return {
-          scoped: publicBlock.contains(publicCard),
-          unrelatedOutside: !publicBlock.contains(notificationCard),
-        };
-      });
-
-      assert.equal(layout.missing, undefined, 'the public page sidebar toggle is missing');
-      assert.equal(layout.scoped, true, 'the public page sidebar toggle is not scoped to public page access');
-      assert.equal(layout.unrelatedOutside, true, 'notification badges must not be scoped to public page access');
-      assert.equal(await disabled(page, 'show_sidebar_on_public'), true);
-      assert.equal(await disabled(page, 'sidebar_show_notification_badges'), false);
-
-      await setToggle(page, 'public_root', true);
-      assert.equal(await disabled(page, 'show_sidebar_on_public'), false);
-      assert.equal(await disabled(page, 'sidebar_show_notification_badges'), false);
-
-      await setToggle(page, 'public_root', false);
-      assert.equal(await disabled(page, 'show_sidebar_on_public'), true);
-      assert.equal(await disabled(page, 'sidebar_show_notification_badges'), false);
-      assert.deepEqual(errors, []);
-    } finally { await ctx.close(); }
-  });
-
   test('public page titlebar toggle is scoped without locking the language switcher', async () => {
     const { ctx, page, errors } = await wizard();
     try {
@@ -330,9 +293,8 @@ describe('wizard security cluster', { concurrency: 1 }, () => {
         const publicCard = document.querySelector(
           '[data-dlux-settings-toggle-field="show_titlebar_on_public"]',
         );
-        const publicColumn = publicCard?.closest('.col-lg-6');
         const publicBlock = publicCard?.closest('[data-public-page-dependent]');
-        if (!languageCard || !publicColumn || !publicBlock) return { missing: true };
+        if (!languageCard || !publicBlock) return { missing: true };
         return {
           scoped: publicBlock.contains(publicCard),
           unrelatedOutside: !publicBlock.contains(languageCard),

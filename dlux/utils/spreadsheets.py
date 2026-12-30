@@ -13,7 +13,7 @@ def append_text_safe_row(worksheet, values):
     def text_safe(value):
         if not isinstance(value, (str, bytes)):
             return value
-        cell = Cell(worksheet, value=value)
+        cell = Cell(worksheet, row=1, column=1, value=value)
         if cell.data_type == 'f':
             cell.data_type = 's'
         return cell

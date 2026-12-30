@@ -16,6 +16,15 @@ each version brought, the [changelog](../CHANGELOG.md) has every change in detai
 - [System Configuration](system-configuration.md): how different one site can look, a page
   for each of the 19 System Settings steps, the setup wizard at
   `/sys/setup/`, System Settings and the Options view at `/sys/options/`.
+- [The User Menu](user-menu.md): the card under a person's name, and the signature they write.
+- [The Options Tabs](options-tabs.md): the strip over the overview, the profile, the
+  preferences, user management, reports and the activity log, and who sees which tab.
+- [The Overview Page](overview-page.md): what needs a person's attention, their sign-ins,
+  the state of the site and their own activity.
+- [Pins](pins.md): settings and actions a person puts on their Overview.
+- [The Preferences Page](options-page.md): a person's own settings, its three styles, and
+  which one a site has.
+- [The Account Page](account-page.md): a person's profile, security and devices.
 - [Operations](operations.md): users, staff tiers, permissions, activity logs,
   reports, data reset and the Operations panel.
 - [Backups](backups.md): full, data-only, portable and incremental backups,
@@ -65,12 +74,31 @@ Rules for operators:
   and fonts, and integration settings.
 - [UI Integration](ui-integration.md): sections, modals, tables, filters, downloads,
   activity logging, app-owned settings, global search and dialogs.
+- [The Bottom Bar](bottom-bar.md): links at the bottom of a phone's screen, beside the sidebar or
+  in its place: More, badges of a project's own, and moving a project's bar over.
+- [Phone Overlays](phone-overlays.md): what lies over the page on a phone, one at a time
+  and closed by Back, and how a project's own panel takes part.
+- [Tree Builder](tree-builder.md): entries in levels beside a list of what can be added,
+  as in the sidebar and navbar steps.
 - [Table Columns](table-columns.md): administrator and personal column layouts.
+- [List Downloads](list-downloads.md): a list as an Excel file, the files of its records,
+  and what they are called.
+- [Searching A List](search.md): several words in one search, there and at the top of the page,
+  the exact text, limits, and what a project can choose.
+- [The Search Index Of File Texts](text-search-index.md): fast searches in the text of
+  documents and in the second labels, what PostgreSQL needs for it, and how a site gets it by itself.
+- [Second Labels](second-labels.md): the text of a short field in the site's other languages,
+  for the records of every model, without a migration in the project: where it shows, the pill in
+  forms, suggestions and word lists, the log and a project's own templates.
+- [Table Sorting](table-sorting.md): the default order of a table, clicks, equal and empty
+  values, hidden fields and large tables.
 - [Ribbon](ribbon.md): the list-page band carrying a page's title, filters and
   actions.
 - [Template Customization](template-customization.md): extension partials, page
   bases, form footers and assisted entry.
 - [Translations](translation-guide.md): `DLUX_STRINGS`, overrides and RTL checks.
+- [The File Field](file-field.md): the card on which a form takes a file, on a wide screen and on
+  a phone.
 - [Document Files](document-files.md): `register_document_file()`, the file card,
   viewer, page editor and file history.
 - [PDF Toolkit](pdf-toolkit.md): the optional `pdf` extra.

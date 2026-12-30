@@ -116,6 +116,32 @@ class FieldTests(TestCase):
         field = self._field()
         self.assertEqual(self._clean(field, {'scope': 'acme trading'}), self.acme)
 
+    def test_a_name_that_two_records_have_is_not_decided_by_their_order(self):
+        twin = Scope.objects.create(name='Acme  trading')
+        for field in (self._field(), self._field(create={})):
+            with self.assertRaises(forms.ValidationError) as caught:
+                self._clean(field, {'scope': '', 'scope__typed': 'ACME TRADING', 'scope__confirm': 'on'})
+            self.assertEqual(caught.exception.code, 'several_records')
+            self.assertEqual(self._clean(field, {'scope': twin.pk, 'scope__typed': 'Acme Trading'}), twin)
+            self.assertEqual(self._clean(field, {'scope': '', 'scope__typed': 'Acme  Trading'}), self.acme, 'Spelled as the first.')
+
+    def test_records_of_one_name_say_what_tells_them_apart(self):
+        twin = Scope.objects.create(name='acme trading')
+        rows = {row['value']: row.get('hint') for row in self._field()._rows()}
+        self.assertEqual((rows[self.acme.pk], rows[twin.pk]), (f'#{self.acme.pk}', f'#{twin.pk}'))
+        self.assertEqual([hint for hint in rows.values() if hint], [f'#{self.acme.pk}', f'#{twin.pk}'])
+
+        class WithWords(DluxLookupField):
+            def label_from_instance(self, record):
+                return f'{record.name}, number {record.pk}'
+
+        rows = {row['value']: row.get('hint') for row in WithWords(queryset=Scope.objects.all())._rows()}
+        self.assertEqual(rows[twin.pk], f'acme trading, number {twin.pk}')
+
+    def test_a_typed_number_is_a_name_and_not_a_key(self):
+        value = self._clean(self._field(create={}), {'scope': '', 'scope__typed': str(self.acme.pk)})
+        self.assertEqual((value.pk, value.name), (None, str(self.acme.pk)))
+
     def test_a_typo_is_refused(self):
         field = self._field(create={})
         with self.assertRaises(forms.ValidationError) as caught:

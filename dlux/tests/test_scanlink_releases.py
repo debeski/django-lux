@@ -311,10 +311,9 @@ class ReleasesModalTests(ScanLinkTestCase):
         )
 
     def test_the_modal_offers_a_way_back_to_the_settings_step(self):
-        from dlux.system.constants import SETUP_STEP_EXTRAS
         self.client.force_login(self.admin)
         html = self.client.get(reverse('scanlink_releases_modal')).json()['html']
-        self.assertIn(f'?step={SETUP_STEP_EXTRAS}', html, 'no Back navigation to the step')
+        self.assertIn(reverse('settings_step', args=['extras']), html, 'no Back navigation to the step')
 
     def test_the_modal_renders_the_dlux_switch_for_active(self):
         self.client.force_login(self.admin)

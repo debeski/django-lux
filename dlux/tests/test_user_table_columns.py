@@ -242,25 +242,23 @@ class UserTableColumnTests(_TableColumnTestSupport, TestCase):
         self.assertNotIn('data-personal-columns-launch', html)
         self.assertNotIn('data-dlux-table-tools', html)
 
-    def test_without_a_ribbon_the_launcher_never_moves_into_a_column_header(self):
-        from pathlib import Path
-
-        js = (Path(__file__).resolve().parents[1] / 'static/dlux/personal_columns/js/main.js').read_text(encoding='utf-8')
-        self.assertNotIn('dlux-table-head-content', js)
-        self.assertIn('if (!ribbon) return;', js)
-
-    def test_launchers_from_any_loader_are_placed(self):
-        from pathlib import Path
-
-        js = (Path(__file__).resolve().parents[1] / 'static/dlux/personal_columns/js/main.js').read_text(encoding='utf-8')
-        self.assertIn("window.DluxDom?.onAdded('[data-personal-columns-launch]', place);", js)
-
     def test_dialog_toggles_visibility_with_eyes_not_an_inspector(self):
         html = json.loads(self.send(method='GET').content)['html']
         self.assertIn('data-show="Show column"', html)
         self.assertIn('data-hide="Hide column"', html)
         self.assertNotIn('data-personal-column-inspector', html)
         self.assertNotIn('data-select=', html)
+
+
+    def test_a_column_without_text_over_it_has_a_name_in_the_dialog(self):
+        from dlux.tables import UserTable
+
+        request = self.factory.get('/')
+        request.user = self.user
+        request.session = {}
+        html = json.loads(self.send(token=self.token(UserTable([], request=request)), method='GET').content)['html']
+        self.assertIn('data-column-name="online_status" data-column-label="Online status"', html)
+        self.assertNotIn('data-column-label=""', html)
 
 
 class DateCellTests(TestCase):

@@ -23,6 +23,15 @@ def password_typed(client):
     session.save()
 
 
+def options_page_source():
+    """The Options template and the two parts of it that only administrators load, as one text."""
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parents[1] / 'templates' / 'dlux' / 'system'
+    names = ('options.html', '_admin_panel.html', 'update_review_modal.html')
+    return '\n'.join((folder / name).read_text(encoding='utf-8') for name in names)
+
+
 def expect_logs(*loggers):
     """Decorate a test that triggers a failure on purpose.
 

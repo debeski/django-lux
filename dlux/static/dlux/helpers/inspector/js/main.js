@@ -61,6 +61,7 @@
             defaultCommitOn: 'change',
             dismissIgnoreSelector: '',
             dismissOnOutsideClick: false,
+            staysInUse: false,
             includeClearAction: true,
             presentation: 'inline',
             showEmpty: false,
@@ -506,24 +507,21 @@
         // where it permanently covered the first entries in the list below.
         shell.positionPanel = function () {
             if (shell.options.presentation !== 'popover') return;
-            panel.style.top = '';
-            delete panel.dataset.inspectorPlacement;
-            if (!shell.selection || panel.hidden) return;
-
             const adapter = shell.options.adapter || {};
-            const anchor = callMaybe(adapter.getAnchor, {
+            const anchor = shell.selection && !panel.hidden && callMaybe(adapter.getAnchor, {
                 selection: shell.selection,
                 shell: shell.api,
             }, null);
-            if (!anchor || typeof anchor.getBoundingClientRect !== 'function') return;
+            if (!anchor || typeof anchor.getBoundingClientRect !== 'function') {
+                panel.style.top = '';
+                delete panel.dataset.inspectorPlacement;
+                return;
+            }
 
-            const anchorRect = anchor.getBoundingClientRect();
-            const containerRect = container.getBoundingClientRect();
-            // Scrolled out of the box that clips it, the anchor is no longer on
-            // screen and a panel still pinned to it would hover over unrelated rows.
-            // Keep the panel laid out (so it can come back) but out of sight.
-            const anchorBounds = visibleBounds(anchor);
-            panel.classList.toggle('is-anchor-offscreen', isAnchorClipped(anchorRect, anchorBounds));
+            // The old place stays until the new one is known: without it the content may be
+            // shorter for a moment, and what was scrolled to is lost.
+            let anchorRect = anchor.getBoundingClientRect();
+            let containerRect = container.getBoundingClientRect();
 
             // The panel's own bounds, not the anchor's: the panel hangs off the shell
             // host, so what may clip it is that element's ancestry (the modal body),
@@ -539,7 +537,39 @@
             // neither measured into the panel's placement nor clipped to it. Never
             // `scrollHeight`, which an out-of-flow layer inflates without being part
             // of the box.
-            const naturalHeight = panel.offsetHeight;
+            const zoom = (root.DluxDom && root.DluxDom.zoom()) || 1;
+            const naturalHeight = panel.offsetHeight * zoom;
+            // Higher than what can be seen: pinned to the band, its end could never be reached.
+            // It keeps its place under the anchor instead and is scrolled with the content.
+            if (naturalHeight > bounds.bottom - bounds.top) {
+                panel.classList.remove('is-anchor-offscreen');
+                panel.style.top = `${Math.round((anchorRect.bottom + POPOVER_GAP - containerRect.top) / zoom)}px`;
+                panel.dataset.inspectorPlacement = 'below';
+                if (!shell.scrolls && typeof anchor.scrollIntoView === 'function') {
+                    shell.scrolls = true;
+                    anchor.scrollIntoView({ block: 'start' });
+                }
+                return;
+            }
+            const anchorBounds = visibleBounds(anchor);
+            // It fits again, and the anchor was scrolled away while it did not: the reader is
+            // still in the panel, so the anchor comes back instead of the panel going with it.
+            if (shell.scrolls && isAnchorClipped(anchorRect, anchorBounds)) {
+                anchor.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                anchorRect = anchor.getBoundingClientRect();
+                containerRect = container.getBoundingClientRect();
+            }
+            shell.scrolls = false;
+            // Somebody works in it and scrolled its anchor out of sight: it stays where it is
+            // and goes along with the content, instead of vanishing under the hand.
+            if (shell.options.staysInUse && shell.inUse && isAnchorClipped(anchorRect, anchorBounds)) {
+                panel.classList.remove('is-anchor-offscreen');
+                return;
+            }
+            // Scrolled out of the box that clips it, the anchor is no longer on
+            // screen and a panel still pinned to it would hover over unrelated rows.
+            // Keep the panel laid out (so it can come back) but out of sight.
+            panel.classList.toggle('is-anchor-offscreen', isAnchorClipped(anchorRect, anchorBounds));
             const spaceBelow = bounds.bottom - anchorRect.bottom - POPOVER_GAP;
             const spaceAbove = anchorRect.top - bounds.top - POPOVER_GAP;
 
@@ -557,7 +587,7 @@
                 : anchorRect.bottom + POPOVER_GAP;
             top = Math.max(bounds.top, Math.min(top, bounds.bottom - height));
 
-            panel.style.top = `${Math.round(top - containerRect.top)}px`;
+            panel.style.top = `${Math.round((top - containerRect.top) / zoom)}px`;
             panel.dataset.inspectorPlacement = above ? 'above' : 'below';
         };
 
@@ -594,6 +624,8 @@
             if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(run);
             else run();
         }
+
+        ['pointerdown', 'focusin'].forEach((name) => panel.addEventListener(name, () => { shell.inUse = true; }));
 
         const ownerDocument = container.ownerDocument || (root.document || null);
         if (ownerDocument && typeof ownerDocument.addEventListener === 'function') {
@@ -635,6 +667,7 @@
             const selection = arguments.length
                 ? nextSelection
                 : callMaybe(adapter.getSelection, { shell: shell.api, selection: shell.selection }, shell.selection);
+            if (selection !== shell.selection) shell.scrolls = shell.inUse = false;
             shell.selection = selection || null;
             const context = { selection: shell.selection, shell: shell.api };
             const adapterActions = asArray(callMaybe(adapter.getActions, context, []))

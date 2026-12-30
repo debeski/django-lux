@@ -5,12 +5,15 @@
  * as it is and puts its #mainContent and [data-dlux-inplace-region] parts into this one.
  * The parts' scripts start and stop with their markup (DluxDom.component). Tabs, sorting,
  * paging and filter forms (method="get") lead to the page itself: then the place on the
- * page and the focus stay.
+ * page and the focus stay. A page that names its `part` (dlux/inplace.py) starts at the top
+ * when another part is shown.
  *
  * Anything that is not certain is a full load of the same address: a redirect, an
  * error, a page without the mark, inline script, another version, language, user,
  * menu or setting than this page was made with, an open window, or a listener that
- * refuses `dlux:page-leave`. Nothing on the page has changed at that point.
+ * refuses `dlux:page-leave`. Nothing on the page has changed at that point. A listener that
+ * asks the person itself calls `detail.hold()` instead, and then `leave()` or `stay()`, which
+ * `dlux:page-stays` follows.
  *
  * `dlux:page-content-loaded` follows on the document once the new page is in, with
  * the parts that were filled in `detail.parts`. Shared scripts that prepare markup
@@ -45,6 +48,7 @@
     let bodyMark = attributesOf(document.body);
     let shown = addressOf(window.location);
     let visit = null;
+    let chosen = null; // The select whose choice asked for another page last.
     let entryCount = 0;
     let entry = (window.history.state && window.history.state.dluxInplace) || newEntry();
     // Where each history entry was left. Kept for the tab, as a reload ends this page.
@@ -103,10 +107,12 @@
         return `${Date.now().toString(36)}-${entryCount}`;
     }
 
-    /** The pages worth asking for in place: DjangoLux's by address, a project's by pattern. */
+    /** The pages worth asking for in place: DjangoLux's by address, a project's by pattern.
+     *  And the part of its address that this page shows. */
     function addressesIn(data) {
-        const { paths = [], patterns = [] } = window.dluxParseJson(data.textContent, {});
+        const { paths = [], patterns = [], part = '' } = window.dluxParseJson(data.textContent, {});
         return {
+            part,
             paths,
             patterns: patterns.flatMap((pattern) => {
                 try {
@@ -189,6 +195,10 @@
             // The last one is a stand-in that base_head.js adds for old project scripts.
             copy.querySelectorAll(`#mainContent, [${REGION}], #${PAGE_DATA}, ${TOKEN}, meta[name="csrf-token"], title, noscript, #dlux-strings-data:empty`)
                 .forEach((element) => element.remove());
+            // The files of a list or a tool on the page, which may have been fetched already.
+            copy.querySelectorAll('link[rel="stylesheet"][href], script[src]').forEach((element) => {
+                if (window.DluxAssets.bundled(element.getAttribute('href') || element.getAttribute('src'))) element.remove();
+            });
             copy.querySelectorAll('[nonce]').forEach((element) => element.removeAttribute('nonce'));
             copy.querySelectorAll(`[${LABEL}]`).forEach((label) => {
                 if (addressIn(label)) label.removeAttribute(addressIn(label));
@@ -219,11 +229,11 @@
     }
 
     /** The menu saves its open folders and its width as they are changed, and shows
-     *  them already. The number of rows only matters to the server. What a project's own
-     *  controls saved is in USER_PREFS at once. Any other difference in the settings needs a load. */
+     *  them already. The number of rows and the kind of search only matter to the server. What a
+     *  project's own controls saved is in USER_PREFS at once. Any other difference in the settings needs a load. */
     function settingsIn(data) {
         if (data.id !== 'user-prefs-data') return data.textContent;
-        const { open_accordions: _open, sidebar_collapsed: _collapsed, table_page_size: _rows, app, ...rest } = window.dluxParseJson(data.textContent, {});
+        const { open_accordions: _open, sidebar_collapsed: _collapsed, table_page_size: _rows, search_match: _match, app, ...rest } = window.dluxParseJson(data.textContent, {});
         const own = data.ownerDocument === document && window.USER_PREFS ? window.USER_PREFS.app : app;
         return JSON.stringify([rest, inOrder(own || {})]);
     }
@@ -303,9 +313,11 @@
     }
 
     function showCurrentLink(next) {
-        const nextLinks = new Map(shellLinks(next).map((link) => [link.getAttribute('href'), link]));
+        // Two menus may mark another link each for the same page, so a named one is read by itself.
+        const nameOf = (link) => `${link.closest(LINKS).getAttribute('data-dlux-inplace-links')} ${link.getAttribute('href')}`;
+        const nextLinks = new Map(shellLinks(next).flatMap((link) => [[link.getAttribute('href'), link], [nameOf(link), link]]));
         shellLinks(document).forEach((link) => {
-            const source = nextLinks.get(link.getAttribute('href'));
+            const source = nextLinks.get(nameOf(link)) || nextLinks.get(link.getAttribute('href'));
             link.classList.toggle('active', source.classList.contains('active'));
             const current = source.getAttribute('aria-current');
             if (current) link.setAttribute('aria-current', current);
@@ -392,16 +404,29 @@
         status.textContent = document.title;
     }
 
+    /** Where to look for the new rows, after a control whose own place says nothing about it: the buttons
+     *  under a long table, and a ribbon that has stayed in view far down the list. */
+    function startOf(from) {
+        const kind = from && ['.dlux-table-footer', '.dlux-ribbon-header.is-stuck'].find((one) => from.closest(one));
+        if (!kind) return null;
+        if (kind === '.dlux-table-footer') return { selector: '.dlux-table-shell', index: 0 };
+        const selector = '.dlux-ribbon-header';
+        return { selector, index: Array.from(mainOf(document).querySelectorAll(selector)).indexOf(from.closest(selector)) };
+    }
+
     /** What stays when a page is shown again with other rows: the place, and the focus on
      *  the control that was used, or on its like. */
-    function keepPlace(fromFooter) {
+    function keepPlace(from) {
         const main = mainOf(document);
         const element = document.activeElement;
-        const kept = { top: window.DluxDom.scroller().scrollTop, fromFooter, selector: '', caret: null };
+        const kept = { top: window.DluxDom.scroller().scrollTop, start: startOf(from), selector: '', caret: null };
         if (!element || element === main || !main.contains(element)) return kept;
         const column = element.matches('.dlux-table-sort-link') && element.closest('[data-dlux-table-col]');
         const step = element.closest('.dlux-page-prev, .dlux-page-next');
         if (column) {
+            // The next press is on the same header, which a phone may have scrolled to.
+            const box = element.closest('.dlux-table-scroll');
+            if (box) kept.table = { index: Array.from(main.querySelectorAll('.dlux-table-scroll')).indexOf(box), left: box.scrollLeft };
             kept.selector = `[data-dlux-table-col="${CSS.escape(column.dataset.dluxTableCol)}"] .dlux-table-sort-link`;
         } else if (step) {
             kept.selector = `.${step.classList.contains('dlux-page-next') ? 'dlux-page-next' : 'dlux-page-prev'} a`;
@@ -419,19 +444,18 @@
     /** Where the rows start to show: under the titlebar when the page itself scrolls. */
     function topEdge() {
         const scroller = window.DluxDom.scroller();
-        return scroller === document.scrollingElement
-            ? parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0
-            : scroller.getBoundingClientRect().top;
+        return (scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top)
+            + (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0) * window.DluxDom.zoom();
     }
 
     function returnTo(kept) {
         const main = mainOf(document);
-        // From the buttons under a long table, the new rows start above.
-        const table = kept.fromFooter && main.querySelector('.dlux-table-shell');
-        if (table && table.getBoundingClientRect().top < topEdge()) {
-            table.scrollIntoView({ block: 'start' });
-        }
-        const element = kept.selector && main.querySelector(kept.selector);
+        const start = kept.start && main.querySelectorAll(kept.start.selector)[kept.start.index];
+        if (start && start.matches('.dlux-ribbon-header')) window.DluxRibbonSticky.toStart(start);
+        else if (start && start.getBoundingClientRect().top < topEdge()) start.scrollIntoView({ block: 'start' });
+        const box = kept.table && main.querySelectorAll('.dlux-table-scroll')[kept.table.index];
+        if (box) box.scrollLeft = kept.table.left;
+        const element = kept.selector && (box || main).querySelector(kept.selector);
         if (!element) return;
         element.focus({ preventScroll: true });
         if (kept.caret && typeof element.setSelectionRange === 'function') {
@@ -497,19 +521,60 @@
     }
 
     function fullLoad(url, moved) {
+        const overlays = window.DluxPhoneOverlays;
         if (moved) window.location.reload();
+        else if (overlays) overlays.leaveTo(url.href);
         else window.location.assign(url.href);
+    }
+
+    /** Back and Forward have changed the address already: the page that stays gets its own again. */
+    function keepAddress() {
+        if (visit || addressOf(window.location) === shown) return;
+        entry = newEntry();
+        window.history.pushState({ dluxInplace: entry }, '', shown);
     }
 
     /** Show `url`. `moved` names the history entry to go to when the address is
      *  already the right one (Back, Forward, a refresh). `whole` asks for everything
-     *  around the parts to be as it was too, not only what the next page relies on. */
-    async function go(url, moved, whole, fromFooter) {
+     *  around the parts to be as it was too, not only what the next page relies on.
+     *  `from` is the link or the form that asks. */
+    async function go(url, moved, whole, from) {
         if (visit) visit.abort();
         const controller = new AbortController();
         visit = controller;
-        const event = new CustomEvent('dlux:page-leave', { cancelable: true, detail: { url: url.href } });
-        if (!document.dispatchEvent(event) || document.querySelector('.modal.show, .offcanvas.show')) {
+        let held = false;
+        const event = new CustomEvent('dlux:page-leave', {
+            cancelable: true,
+            detail: {
+                url: url.href,
+                // The page itself, as the server has it now.
+                again: addressOf(url) === shown,
+                /** For a listener that asks the person: nothing happens until it calls one of these. */
+                hold() {
+                    held = true;
+                    visit = null;
+                    return {
+                        leave() {
+                            // Back or Forward again meanwhile: the address is another one by now.
+                            const there = addressOf(window.location) === addressOf(url);
+                            return go(url, there ? moved : null, whole, from);
+                        },
+                        stay() {
+                            keepAddress();
+                            if (chosen) Array.from(chosen.options).forEach((option) => { option.selected = option.defaultSelected; });
+                            chosen = null;
+                            document.dispatchEvent(new Event('dlux:page-stays'));
+                        },
+                    };
+                },
+            },
+        });
+        const allowed = document.dispatchEvent(event);
+        if (held) {
+            if (!visit) root.removeAttribute('data-dlux-inplace-busy');
+            return;
+        }
+        if (!allowed || document.querySelector('.modal.show, .offcanvas.show')) {
             fullLoad(url, moved);
             return;
         }
@@ -541,16 +606,21 @@
             keepPlaces(true);
             if (window.DluxTables) window.DluxTables.remember(next);
             const parts = Array.from(regionsOf(document).values());
-            const samePage = url.pathname === shown.split('?')[0];
-            const kept = !moved && !url.hash && samePage ? keepPlace(fromFooter) : null;
+            const nextAddresses = addressesIn(next.getElementById(PAGE_DATA));
+            const samePage = url.pathname === shown.split('?')[0] && nextAddresses.part === addresses.part;
+            const kept = !moved && !url.hash && samePage ? keepPlace(from) : null;
             const open = samePage ? unfolded() : [];
             putIn(next);
             styles.apply();
             frame = nextFrame;
             entry = moved || newEntry();
-            if (!moved) window.history.pushState({ dluxInplace: entry }, '', url.href);
+            if (!moved) {
+                const step = window.DluxPhoneOverlays?.onEntry() ? 'replaceState' : 'pushState';
+                window.history[step]({ dluxInplace: entry }, '', url.href);
+            }
             shown = addressOf(url);
-            addresses = addressesIn(next.getElementById(PAGE_DATA));
+            chosen = null;
+            addresses = nextAddresses;
             bodyMark = attributesOf(next.body);
             const place = moved ? scrolled.get(moved) || 0 : kept && kept.top;
             settle(url, place);
@@ -614,7 +684,10 @@
             });
             styles.apply();
             renewToken(next);
-            if (window.DluxTables) window.DluxTables.remember(next);
+            if (window.DluxTables) {
+                window.DluxTables.renewTools(next, parts);
+                window.DluxTables.remember(next);
+            }
             window.DluxAssets.ensure(document).catch(() => {});
             document.dispatchEvent(new CustomEvent('dlux:page-part-loaded', { detail: { parts } }));
             return true;
@@ -639,8 +712,9 @@
             && (new Map(stored(LOADS)).get(kindOf(url)) || 0) < 2;
     }
 
-    /** Send a filter form (method="get") in place. False when it has to be sent as usual. */
-    function submit(form, submitter) {
+    /** Send a filter form (method="get") in place. False when it has to be sent as usual. `select` is the one
+     *  whose choice sends it: it says again what the page shows if the person stays with unsaved work. */
+    function submit(form, submitter, select) {
         const own = (name) => (submitter && submitter.getAttribute(`form${name}`)) || form.getAttribute(name) || '';
         if ((own('method') || 'get').toLowerCase() !== 'get' || (own('target') || '_self') !== '_self'
             || !mainOf(document).contains(form)) return false;
@@ -649,13 +723,19 @@
         if (!leadsHere(url) || values.some(([, value]) => typeof value !== 'string')) return false;
         url.search = new URLSearchParams(values).toString();
         url.hash = '';
-        go(url, null);
+        if (select) chosen = select;
+        go(url, null, false, form);
         return true;
     }
 
     window.DluxInplace = {
         refresh: (selector) => (selector ? redraw(selector) : go(new URL(window.location.href), entry, true)),
         submit,
+        /** The page that is shown has another address by now, without being asked for again. */
+        renamed(url) {
+            window.history.replaceState(window.history.state, '', url);
+            shown = addressOf(window.location);
+        },
     };
 
     // On the window: every script of the page that wants the click has had it.
@@ -673,7 +753,7 @@
         const url = new URL(link.href, window.location.href);
         if (!leadsHere(url) || addressOf(url) === shown) return;
         event.preventDefault();
-        go(url, null, false, !!link.closest('.dlux-table-footer'));
+        go(url, null, false, link);
     });
 
     // A page that is loaded again is the browser's to restore.

@@ -1,0 +1,20 @@
+{% extends 'dlux/base.html' %}
+{% load static %}
+{% block title %}Cards {{ part }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'e2e/css/cards.css' %}">{% endblock %}
+{% block content %}
+<h1 data-e2e-cards="{{ part }}">Cards {{ part }}</h1>
+<p><a href="/cards/">Cards</a> <a href="/cards/?only=odd">Odd</a> <a href="/cards/other/">Other</a> <a href="/cards/plain/">Plain</a>
+  <a href="#end">End</a> <a href="/cards/other/" target="_blank">New tab</a>
+  <button type="button" class="btn btn-link" data-dynamic-modal="/cards/window/" data-modal-title="Cards">Window</button></p>
+<form method="get" action="/cards/"><input type="hidden" name="only" value="odd"><button class="btn btn-link">Filter</button></form>
+{% if part != 'other' %}
+<div class="card e2e-cut"><div class="d-flex">
+  <div class="e2e-cards" id="cards" data-dlux-sortable="grid" data-dlux-sortable-save="{% url 'dlux_save_order' 'document_files_app' 'volume' %}">
+    {% include 'e2e/_cards_list.html' %}
+  </div>
+</div></div>
+{% endif %}
+<p id="end">End</p>
+{% endblock %}
+{% block scripts %}{{ block.super }}{% if part == 'plain' %}<script src="{% static 'e2e/js/late.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}{% endblock %}

@@ -1,4 +1,5 @@
 {% extends 'dlux/base.html' %}
+{% load dlux_translation %}
 {% block title %}{{ DLUX_STRINGS.pending_registrations|default:'Pending Registrations' }}{% endblock %}
 
 {% block content %}
@@ -18,7 +19,7 @@
                 {% for registration in registrations %}
                     <tr>
                         <td>{{ registration.email }}</td>
-                        <td>{{ registration.user.get_full_name|default:registration.user.username }}</td>
+                        <td>{{ registration.user|person_name }}</td>
                         <td>{{ registration.created_at }}</td>
                         <td class="text-end">
                             <form method="post" action="{% url 'approve_registration' registration.pk %}" class="d-inline">

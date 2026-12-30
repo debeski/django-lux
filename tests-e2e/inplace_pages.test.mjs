@@ -11,7 +11,12 @@ import { content, countWhatRuns, difference } from './inplace_tools.mjs';
 
 const OPTIONS = '/sys/options/';
 const REPORTS = '/sys/reports/';
-const ROOTS = { [OPTIONS]: '#dluxOptionsGrid', [REPORTS]: '.dlux-reports-page' };
+const OVERVIEW = '/accounts/overview/';
+const PROFILE = '/accounts/profile/';
+const ROOTS = {
+  [OPTIONS]: '#dluxOptionsGrid', [REPORTS]: '.dlux-reports-page', [OVERVIEW]: '.dlux-overview', [PROFILE]: '.glass-profile',
+  '/sys/users/': '#btn-manage-groups',
+};
 
 let server;
 let browser;
@@ -180,15 +185,19 @@ const HUB = '#dlux-user-dropdown-card';
 test('the user menu stays open from page to page, and closes on the page', () => onPage(REPORTS, async (page, errors) => {
   await page.click('#dlux-user-dropdown-trigger');
   await page.click(`${HUB} a[data-dlux-options-link]`);
-  await arrived(page, OPTIONS);
-  await page.click(`${HUB}.show a[href="${REPORTS}"]`);
-  await arrived(page, REPORTS);
+  await arrived(page, OVERVIEW);
+  await page.click(`${HUB}.show a[data-dlux-account-link]`);
+  await arrived(page, PROFILE);
   assert.equal(await page.locator(`${HUB}.show`).count(), 1);
-  await page.locator('.dlux-reports-page').click({ position: { x: 5, y: 5 } });
+  await page.click(`${HUB}.show a[data-dlux-options-link]`);
+  await arrived(page, OVERVIEW);
+  await page.locator('.dlux-overview').click({ position: { x: 5, y: 5 } });
   await page.waitForSelector(`${HUB}:not(.show)`, { state: 'attached' });
-  // The shortcut to Options switches in place too, and opens nothing.
+  // The shortcuts switch in place too, and open nothing.
+  await page.keyboard.press('Control+u');
+  await arrived(page, '/sys/users/');
   await page.keyboard.press('Control+j');
-  await arrived(page, OPTIONS);
+  await arrived(page, OVERVIEW);
   assert.equal(await page.locator(`${HUB}.show`).count(), 0);
   assert.equal(await kept(page), true);
   assert.deepEqual(errors, []);
@@ -213,7 +222,7 @@ test('what was unfolded stays unfolded when the page is drawn again', () => onPa
 test('on a phone the user menu closes, the current page is marked and Back returns', () => onPage(REPORTS, async (page) => {
   await page.click('#dlux-user-dropdown-trigger');
   await page.click('#dlux-user-dropdown-card a[data-dlux-options-link]');
-  await arrived(page, OPTIONS);
+  await arrived(page, OVERVIEW);
   assert.equal(await kept(page), true);
   await page.waitForSelector('#dlux-user-dropdown-card:not(.show)', { state: 'attached' });
   assert.equal(await page.evaluate(() => document.activeElement.id), 'mainContent');
@@ -242,8 +251,8 @@ test('Back and Forward keep the place while the page fills in', () => onPage(REP
     await arrived(page, OPTIONS);
     await page.waitForTimeout(500);
     const [top, held] = await place();
-    // The last few pixels at the very bottom arrive with a later request.
-    assert.ok(Math.abs(top - wanted) <= (wanted === bottom ? 10 : 0), `${top} for ${wanted}`);
+    // The last pixels at the very bottom arrive with later requests, the ones of the ScanLink panel too.
+    assert.ok(Math.abs(top - wanted) <= (wanted === bottom ? 60 : 0), `${top} for ${wanted}`);
     assert.equal(held, true);
   }
   await page.mouse.move(200, 400);
@@ -291,8 +300,9 @@ test('a new name, logo, icon and footer show without a load', () => onPage(OPTIO
   });
   await page.click('.dlux-system-settings-tile[data-dlux-settings-step="branding"]');
   const form = page.locator('#universalDynamicModal.show');
-  const name = form.locator('[data-language-code="en"][data-bound="true"] [data-system-name-input]');
+  const name = form.locator('[data-language-code="en"] [data-system-name-input]');
   await name.waitFor();
+  await page.waitForFunction(() => window.DluxAssets.missing(document).length === 0);
   await name.fill('A <b>new</b> & much longer system name for this place');
   await form.locator('[name="footer_text"]').fill('Changed footer');
   await form.locator('[name="footer_link_url"]').fill('https://example.com/about');

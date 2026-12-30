@@ -1,18 +1,10 @@
-// Functional tests for the wizard's language and translation editing:
-// createLanguageRow, createSystemNameRow, ensureTranslationLanguageColumn,
-// removeTranslationLanguageColumn, readSystemNames, syncTranslationOverrides,
-// initLanguageFontsEditor and friends.
-//
-// Written BEFORE they move to setup/js/language.js.
+// Functional tests for the wizard's language and translation editing
+// (setup/js/language.js, setup/js/language_catalog.js and setup/js/translations.js).
 //
 // Adding a language is a fan-out: one action must produce a catalog row, a
 // per-language system-name input, and a column in the translation matrix. Miss
 // any one and the language exists but cannot be named or translated — with no
 // error anywhere. So each test follows the fan-out rather than the click.
-//
-// The entry points (initLanguageCatalogEditor, initSystemNamesEditor,
-// initTranslationMatrixEditor) stay in main.js: they sit inside its
-// mutually-recursive core. Only the helpers they call move.
 //
 // Run:  node --test --test-concurrency=1 'tests-e2e/*.test.mjs'
 
@@ -75,6 +67,7 @@ describe('wizard language + translation editing', { concurrency: 1 }, () => {
     const { ctx, page, errors } = await wizard();
     try {
       await stepContaining(page, '[data-translation-matrix]');
+      await page.selectOption('[data-translation-part]', 'all');
       const selector = '.dlux-translation-table-wrap';
       const scrollable = await page.$eval(selector, (wrap) => wrap.scrollHeight > wrap.clientHeight);
       assert.equal(scrollable, true, 'translation matrix is not tall enough to exercise its sticky header');

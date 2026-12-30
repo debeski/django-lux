@@ -7,13 +7,14 @@
     {% if help_text %}
     <p class="text-muted small mb-3">{{ help_text }}</p>
     {% endif %}
-    <div class="dlux-density-options" role="group" aria-label="{{ label|default:'Language' }}">
+    <div class="dlux-density-options" role="group" aria-label="{{ label|default:DLUX_STRINGS.language }}">
         {% for code, lang in languages.items %}
         <button
             type="button"
             class="dlux-density-option{% if code == selected_language %} is-active{% endif %}"
             {% if picker_mode == 'options' %}data-lang="{{ code }}"{% endif %}
             data-dir="{{ lang.dir|default:'ltr' }}"
+            aria-pressed="{% if code == selected_language %}true{% else %}false{% endif %}"
         >
             <span class="dlux-density-option__icon" aria-hidden="true">
                 <span class="dlux-language-flag">{{ lang.flag|default:"🌐" }}</span>

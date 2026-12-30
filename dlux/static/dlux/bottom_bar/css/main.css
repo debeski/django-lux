@@ -1,0 +1,341 @@
+/* The bar at the bottom of a phone's screen and its More sheet (docs/bottom-bar.md).
+   Linked only for somebody who has a bar. The room a page keeps for it is in base/css/main.css. */
+
+.dlux-bottom-bar {
+    display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+    /* Without the attribute that its script sets while a keyboard has pushed it up. */
+    :root:not([data-dlux-keyboard]):has(.dlux-bottom-bar) {
+        --dlux-bottom-bar: 3.5rem;
+    }
+
+    :root:not([data-dlux-keyboard]) .dlux-bottom-bar {
+        display: block;
+    }
+
+    /* Below the sidebar, the titlebar and every dialog. */
+    .dlux-bottom-bar__places {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 990;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        height: calc(var(--dlux-bottom-bar) + var(--dlux-safe-bottom, 0px));
+        padding: 0 var(--dlux-safe-right, 0px) var(--dlux-safe-bottom, 0px) var(--dlux-safe-left, 0px);
+        border-top: 1px solid color-mix(in srgb, var(--title) 16%, transparent);
+        /* Some themes' --hbody is translucent, and the page behind would show through. */
+        background: linear-gradient(var(--hbody), var(--hbody)), #fff;
+    }
+
+    /* The sidebar and its toggle give way to it. */
+    :root:has(.dlux-bottom-bar[data-dlux-replaces-sidebar]) :is(#sidebar, #sidebarToggle):not(#_) {
+        display: none !important;
+    }
+
+    :root:has(.dlux-bottom-bar[data-dlux-replaces-sidebar]) .titlebar .titlebar__side--start {
+        min-width: 0;
+    }
+
+    /* The strip of the footer goes to the end of the page. A page that does not scroll itself has no end to put it at. */
+    :root:has(.dlux-bottom-bar) .dlux-footer {
+        display: none;
+    }
+
+    :root[data-dlux-page-scroll]:has(.dlux-bottom-bar) .dlux-footer:not(:empty) {
+        position: static;
+        display: flex;
+        margin-bottom: var(--dlux-page-bottom);
+        padding-bottom: 0.12rem;
+    }
+
+    :root[data-dlux-page-scroll]:has(.dlux-bottom-bar):has(.dlux-footer:not(:empty)) #mainContent {
+        min-height: calc(var(--dlux-screen-height, 100vh) - var(--dlux-titlebar-cover) - var(--dlux-page-bottom) - 1.4rem);
+        margin-bottom: 0;
+    }
+
+    :root:has(.dlux-bottom-more[open]) {
+        overflow: hidden;
+    }
+}
+
+.dlux-bottom-bar :is(.dlux-bottom-bar__place, .dlux-bottom-more__link) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    color: var(--title);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.dlux-bottom-bar .dlux-bottom-bar__place {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    min-height: 2.75rem;
+    padding: 0 0.15rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.dlux-bottom-bar__icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.dlux-bottom-bar__place .dlux-bottom-bar__icon {
+    width: 3rem;
+    max-width: 100%;
+    height: 1.6rem;
+    border-radius: 999px;
+}
+
+.dlux-bottom-bar__place .dlux-bottom-bar__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dlux-bottom-bar :is(.dlux-bottom-bar__place, .dlux-bottom-more__link).active,
+.dlux-bottom-bar:has(.dlux-bottom-more__link.active) .dlux-bottom-bar__more {
+    color: var(--dlux-accent-text);
+}
+
+/* A finger leaves the hover of what it pressed behind. */
+@media (hover: hover) {
+    .dlux-bottom-bar :is(.dlux-bottom-bar__place, .dlux-bottom-more__link):hover {
+        color: var(--dlux-accent-text);
+    }
+}
+
+.dlux-bottom-bar__place.active,
+.dlux-bottom-bar:has(.dlux-bottom-more__link.active) .dlux-bottom-bar__more {
+    font-weight: 800;
+}
+
+.dlux-bottom-bar__place.active .dlux-bottom-bar__icon,
+.dlux-bottom-bar:has(.dlux-bottom-more__link.active) .dlux-bottom-bar__more .dlux-bottom-bar__icon,
+.dlux-bottom-more__link.active {
+    background: rgba(var(--primal-rgb), 0.12);
+}
+
+.dlux-bottom-bar :is(a, button):focus {
+    outline: none;
+}
+
+.dlux-bottom-bar :is(a, button):focus-visible {
+    outline: 2px solid var(--dlux-accent-text);
+    outline-offset: -3px;
+}
+
+/* ── Badges ─────────────────────────────────────────────────────────────── */
+
+.dlux-bottom-bar .dlux-sidebar-notification-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding-inline: 0.28rem;
+    border-radius: 999px;
+    background: var(--primal);
+    color: var(--on-primal);
+    font-size: 0.625rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.dlux-bottom-bar .dlux-sidebar-notification-badge--dot {
+    min-width: 0.6rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    padding: 0;
+}
+
+.dlux-bottom-bar__place .dlux-sidebar-notification-badge {
+    position: absolute;
+    top: 0.2rem;
+    inset-inline-start: calc(50% + 0.35rem);
+    box-shadow: 0 0 0 2px var(--hbody);
+}
+
+.dlux-bottom-bar__more .dlux-sidebar-notification-badge {
+    top: 0;
+}
+
+.dlux-bottom-more__link .dlux-sidebar-notification-badge {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    font-size: 0.7rem;
+}
+
+.dlux-bottom-more__link .dlux-sidebar-notification-badge--dot {
+    min-width: 0.7rem;
+    height: 0.7rem;
+}
+
+.dlux-bottom-bar .dlux-menu-badge:empty {
+    display: none;
+}
+
+/* More has a dot while something in it has a badge. */
+.dlux-bottom-bar__mark {
+    display: none;
+}
+
+.dlux-bottom-bar:has(.dlux-bottom-more :is(.dlux-menu-badge:not(:empty), [data-dlux-sidebar-notification-badge]:not(.d-none))) .dlux-bottom-bar__mark {
+    display: inline;
+}
+
+/* ── More ───────────────────────────────────────────────────────────────── */
+
+.dlux-bottom-more {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 36rem;
+    height: fit-content;
+    max-height: 85%;
+    margin: 0 auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--title) 16%, transparent);
+    border-bottom: 0;
+    border-radius: 1.1rem 1.1rem 0 0;
+    background: linear-gradient(var(--hbody), var(--hbody)), #fff;
+    color: var(--title);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.28);
+}
+
+.dlux-bottom-more[open] {
+    display: flex;
+}
+
+.dlux-bottom-more::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.dlux-bottom-more__sheet {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.dlux-bottom-more__head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem 0.25rem;
+    padding-inline-start: 1.25rem;
+}
+
+.dlux-bottom-more .dlux-bottom-more__title {
+    margin: 0;
+    color: var(--title);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.dlux-bottom-bar .dlux-bottom-more__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    box-shadow: none;
+    color: var(--title);
+}
+
+.dlux-bottom-more__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 0.75rem calc(0.75rem + var(--dlux-safe-bottom, 0px));
+    padding-left: calc(0.75rem + var(--dlux-safe-left, 0px));
+    padding-right: calc(0.75rem + var(--dlux-safe-right, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.dlux-bottom-bar .dlux-bottom-more__link {
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.5rem;
+    border-radius: 0.7rem;
+    font-size: 1rem;
+}
+
+.dlux-bottom-bar .dlux-bottom-more__link.active {
+    font-weight: 700;
+}
+
+.dlux-bottom-more__link .dlux-bottom-bar__icon {
+    flex: 0 0 1.75rem;
+}
+
+.dlux-bottom-more__link .dlux-bottom-bar__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dlux-bottom-more__folder {
+    margin-block: 0.5rem;
+    padding-block: 0.5rem;
+    border-block: 1px solid color-mix(in srgb, var(--title) 12%, transparent);
+}
+
+.dlux-bottom-more__folder + .dlux-bottom-more__folder {
+    margin-top: -0.5rem;
+    border-top: 0;
+}
+
+.dlux-bottom-more__folder:first-child {
+    margin-top: 0;
+    border-top: 0;
+}
+
+.dlux-bottom-more__folder:last-child {
+    margin-bottom: 0;
+    border-bottom: 0;
+}
+
+.dlux-bottom-more .dlux-bottom-more__folder-name {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    color: var(--title);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .dlux-bottom-more[open] {
+        animation: dlux-bottom-more-in 0.18s ease-out;
+    }
+}
+
+@keyframes dlux-bottom-more-in {
+    from { transform: translateY(2rem); opacity: 0; }
+}

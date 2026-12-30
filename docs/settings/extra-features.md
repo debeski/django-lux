@@ -1,7 +1,7 @@
 # Extra Features
 
 Optional parts, each with a switch. What this server cannot run is greyed out and says why.
-Step 19 of [System Settings](../system-configuration.md).
+Step 20 of [System Settings](../system-configuration.md).
 
 ![The Extra Features step of System Settings](../images/settings-extra-features.webp)
 

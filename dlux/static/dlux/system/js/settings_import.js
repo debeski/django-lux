@@ -128,51 +128,42 @@
         }));
     }
 
-    function init(root) {
-        (root.querySelectorAll ? root.querySelectorAll('[data-settings-import-open]') : []).forEach((button) => {
-            if (button.dataset.settingsImportBound === 'true') return;
-            button.dataset.settingsImportBound = 'true';
+    function start(button) {
+        // Created here rather than in the template: dlux templates must not
+        // hand-render generic file inputs (guarded by
+        // test_dlux_owned_templates_do_not_hand_render_generic_file_inputs),
+        // and this is a programmatic trigger, not a form field.
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'application/json,.json';
+        file.className = 'd-none';
+        file.setAttribute('data-settings-import-file', '');
+        button.insertAdjacentElement('afterend', file);
+        const previewUrl = button.getAttribute('data-settings-import-preview-url');
 
-            // Created here rather than in the template: dlux templates must not
-            // hand-render generic file inputs (guarded by
-            // test_dlux_owned_templates_do_not_hand_render_generic_file_inputs),
-            // and this is a programmatic trigger, not a form field.
-            const file = document.createElement('input');
-            file.type = 'file';
-            file.accept = 'application/json,.json';
-            file.className = 'd-none';
-            file.setAttribute('data-settings-import-file', '');
-            button.insertAdjacentElement('afterend', file);
-            const previewUrl = button.getAttribute('data-settings-import-preview-url');
+        button.addEventListener('click', () => file.click());
 
-            button.addEventListener('click', () => file.click());
+        file.addEventListener('change', () => {
+            if (!file.files || !file.files.length) return;
+            const body = new FormData();
+            body.append('csrfmiddlewaretoken', csrfToken());
+            body.append('config_file', file.files[0]);
+            // Clear immediately so picking the same file twice still fires.
+            file.value = '';
 
-            file.addEventListener('change', () => {
-                if (!file.files || !file.files.length) return;
-                const body = new FormData();
-                body.append('csrfmiddlewaretoken', csrfToken());
-                body.append('config_file', file.files[0]);
-                // Clear immediately so picking the same file twice still fires.
-                file.value = '';
-
-                fetch(previewUrl, { method: 'POST', body, credentials: 'same-origin' })
-                    .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
-                    .then(({ ok, data }) => {
-                        if (!ok || !data.ok) {
-                            notify('error', data.message || t('settings_import_failed', 'Import failed.'));
-                            return;
-                        }
-                        openReview(data.review_url);
-                    })
-                    .catch(() => notify('error', t('settings_import_failed', 'Import failed.')));
-            });
+            fetch(previewUrl, { method: 'POST', body, credentials: 'same-origin' })
+                .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok || !data.ok) {
+                        notify('error', data.message || t('settings_import_failed', 'Import failed.'));
+                        return;
+                    }
+                    openReview(data.review_url);
+                })
+                .catch(() => notify('error', t('settings_import_failed', 'Import failed.')));
         });
     }
 
-    document.addEventListener('dlux:page-content-loaded', () => init(document));
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => init(document));
-    } else {
-        init(document);
-    }
+    // The first setup marks buttons of its own with the first attribute alone.
+    window.DluxDom.component('[data-settings-import-open][data-settings-import-preview-url]', start);
 })();

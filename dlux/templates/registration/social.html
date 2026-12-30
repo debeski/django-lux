@@ -9,8 +9,10 @@
         <div class="dlux-public-auth-status__icon dlux-public-auth-status__icon--danger"><i class="bi bi-shield-x"></i></div>
         <h1>{% if on_account %}{{ DLUX_STRINGS.social_error_title_account|default:'Nothing was changed' }}{% else %}{{ DLUX_STRINGS.social_error_title|default:'Sign-in did not complete' }}{% endif %}</h1>
         <p>{{ error_message }}</p>
-        {% if on_account %}
-        <a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'user_profile' %}">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
+        {% if on_account and back_to %}
+        <a class="w-100 btn btn-lg mt-3" id="submit" href="{{ back_to }}">{{ DLUX_STRINGS.btn_back|default:'Back' }}</a>
+        {% elif on_account %}
+        <a class="w-100 btn btn-lg mt-3" id="submit" href="{% profile_address 'security' %}">{{ DLUX_STRINGS.back_to_profile|default:'Back to your profile' }}</a>
         {% else %}
         <a class="w-100 btn btn-lg mt-3" id="submit" href="{% url 'login' %}">{{ DLUX_STRINGS.back_to_login|default:'Back to login' }}</a>
         {% endif %}

@@ -19,6 +19,7 @@ to see every single version. These words say what a version is:
 
 | Line | Released | What it is about |
 |---|---|---|
+| [1.22](#122-in-testing-not-released-yet) | In testing, not released yet | One place for everything that is yours, records in two languages, a better search and lists you can download. |
 | [1.21](#121-december-2026) | December 2026 | Better use on phones, and moving between pages without the whole page loading again. |
 | [1.20](#120-december-2026) | December 2026 | Linking phone and desktop apps, faster and lighter pages, and tighter control over who sees what. |
 | [1.19](#119-december-2026) | December 2026 | Safer stored secrets and sign-ins, connected Google and Apple accounts, and downloads that no longer hold up the site. |
@@ -41,6 +42,19 @@ to see every single version. These words say what a version is:
 | [1.2](#12-june-2026) | June 2026 | Updates from inside the site, safer and more flexible backups, and many new appearance and settings choices. |
 | [1.1](#11-june-2026) | June 2026 | Adds notifications, stronger sign-in protection, a clearer activity log and a first-time setup for new users. |
 | [1.0](#10-june-2026) | June 2026 | The first release under the DjangoLux name, carrying over everything from django-microsys. |
+
+## 1.22: in testing, not released yet
+
+One place for everything that is yours, records in two languages, a better search and lists you can download.
+
+- **Your own place:** Options now has your overview with pins, your account and your preferences beside each other.
+- **Records in two languages:** A name or title can have its other language beside it. The site can suggest it or fill it in.
+- **Search with several words:** The words can be in any order, records that miss one come after, and what was found is marked.
+- **Downloads of lists:** Save a list as an Excel file, or its files together, with clear file names. An administrator chooses for each table.
+- **Tools stay in view:** The search, the buttons and the table header stay on the screen while you scroll.
+- **Bottom bar for phones:** The pages you use most are at the bottom of the screen, if the site switches it on.
+- **Put things in order by dragging:** Cards, columns, menus and buttons move with the mouse, a finger or the keyboard.
+- **Default order for tables:** Each table can start in the order you choose, and the column shows it.
 
 ## 1.21: December 2026
 

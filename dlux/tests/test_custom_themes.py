@@ -6,6 +6,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from dlux.forms import SystemSettingsForm
 from dlux.system.defaults import default_theme_config
+from dlux.tests.settings_markup import markup_by_step
 from dlux.system.normalizers import normalize_public_root_config, normalize_theme_config
 from dlux.themes import (
     generate_theme_preview_css,
@@ -96,5 +97,6 @@ class CustomThemeFormTests(TestCase):
             ('project_ocean', 'project_ocean'),
             list(form.fields['default_theme'].choices),
         )
-        self.assertIn('data-theme-option="project_ocean"', form.theme_picker_html)
-        self.assertIn('project/themes/ocean.css', form.theme_picker_html)
+        html = markup_by_step(form)['appearance']
+        self.assertIn('data-theme-option="project_ocean"', html)
+        self.assertIn('project/themes/ocean.css', html)

@@ -19,6 +19,12 @@
     --dlux-search-titlebar-height: calc(var(--header-height, 60px) + 8px);
 }
 
+@media screen and (max-width: 767.98px) {
+    .titlebar[data-titlebar-height] .dlux-global-search {
+        --dlux-search-titlebar-height: var(--header-height, 60px);
+    }
+}
+
 /* Icon toggle — also used by always-visible mode on mobile. */
 .dlux-global-search__toggle {
     display: none;
@@ -108,16 +114,54 @@
     inset-inline-start: 0;
     inset-block-start: calc(100% + 0.4rem);
     z-index: 15000;
-    width: min(24rem, 92vw);
-    max-height: min(70vh, 30rem);
-    overflow-y: auto;
-    padding: 0.4rem;
-    background: var(--hbody, #fff);
+    width: min(24rem, calc(var(--dlux-screen-width, 100vw) * 0.92));
+    max-height: min(calc(var(--dlux-screen-height, 100vh) * 0.7), 30rem);
+    flex-direction: column;
+    /* It scrolls as a whole only where a very low window leaves no room for the list above the last line. */
+    overflow: hidden auto;
+    /* Some themes have a see-through --hbody. */
+    background: linear-gradient(var(--hbody, #fff), var(--hbody, #fff)) var(--table-row, #fff);
     color: var(--title, #212529);
     border: 1px solid rgba(var(--primal-rgb, 71, 85, 105), 0.22);
     border-radius: 0.85rem;
     box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.5);
 }
+.dlux-global-search__results:not([hidden]) {
+    display: flex;
+}
+.dlux-global-search__list {
+    flex: 0 1 auto;
+    min-height: 4rem;
+    overflow-y: auto;
+    padding: 0.4rem;
+}
+
+/* The last line: "Words / Exact text", and a limit that was applied. */
+.dlux-global-search__foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.2rem 0.4rem;
+    border-block-start: 1px solid rgba(var(--primal-rgb, 71, 85, 105), 0.18);
+}
+.dlux-global-search__note {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline-start: 0.6rem;
+    font-size: 0.75rem;
+}
+.dlux-global-search__foot .dlux-search-match {
+    min-height: 2.25rem;
+    border-radius: 0.55rem;
+}
+@media (pointer: coarse), (max-width: 767.98px) {
+    .dlux-global-search__foot .dlux-search-match {
+        min-height: 44px;
+    }
+}
+
 /* Anchor to the end edge in icon mode so it doesn't overflow the viewport. */
 .dlux-global-search[data-global-search-mode="icon"] .dlux-global-search__results {
     inset-inline-start: auto;
@@ -149,7 +193,7 @@
         width: auto;
         min-width: 0;
         max-width: none;
-        background: var(--hbody, #fff);
+        background: linear-gradient(var(--hbody, #fff), var(--hbody, #fff)) var(--table-row, #fff);
         box-shadow: 0 18px 45px -24px rgba(0, 0, 0, 0.55);
     }
 
@@ -163,7 +207,7 @@
         inset-block-start: calc(var(--dlux-search-titlebar-height) + 3.15rem);
         inset-inline: 0.5rem;
         width: auto;
-        max-height: calc(100dvh - var(--dlux-search-titlebar-height) - 3.65rem);
+        max-height: calc(var(--dlux-screen-height, 100vh) - var(--dlux-search-titlebar-height) - 3.65rem);
     }
 }
 
@@ -172,7 +216,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    opacity: 0.6;
+    opacity: 0.9;
     padding: 0.5rem 0.6rem 0.25rem;
 }
 
@@ -190,7 +234,8 @@
 .dlux-global-search__item:hover {
     background: rgba(var(--primal-rgb, 71, 85, 105), 0.12);
 }
-.dlux-global-search__item.is-inert { cursor: default; opacity: 0.75; }
+.dlux-global-search__item.is-inert { cursor: default; }
+.dlux-global-search__item.is-inert .dlux-global-search__item-icon { opacity: 0.55; }
 .dlux-global-search__item.is-inert.is-active,
 .dlux-global-search__item.is-inert:hover { background: transparent; }
 
@@ -215,15 +260,19 @@
 }
 .dlux-global-search__item-sub {
     font-size: 0.75rem;
-    opacity: 0.6;
+    opacity: 0.88;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.dlux-global-search__item-near {
+    opacity: 1;
 }
 
 .dlux-global-search__empty {
     padding: 0.9rem 0.6rem;
     text-align: center;
     font-size: 0.88rem;
-    opacity: 0.7;
+    opacity: 0.9;
 }

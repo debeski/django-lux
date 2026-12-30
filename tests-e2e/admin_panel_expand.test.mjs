@@ -43,7 +43,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
   </section>
 </div>
 <script src="/dlux/base/js/lazy.js"></script>
-<script src="/dlux/system/js/options.js"></script>
+<script src="/dlux/system/js/admin_panel.js"></script>
 </body></html>`;
 
 let server;

@@ -1,7 +1,7 @@
 # Logging
 
 What the activity log writes down and how long it keeps it.
-Step 17 of [System Settings](../system-configuration.md).
+Step 18 of [System Settings](../system-configuration.md).
 
 ![The Logging step of System Settings](../images/settings-logging.webp)
 

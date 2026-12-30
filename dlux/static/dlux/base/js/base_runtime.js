@@ -81,6 +81,21 @@
         return options;
     }
 
+    /** The library works out a wrong place on a zoomed page (Large Text): the calendar goes below its field, or above. */
+    function placeCalendar(input) {
+        const calendar = input.datepicker.picker.element;
+        calendar.style.translate = '';
+        if (window.DluxDom.zoom() === 1) return;
+        const field = input.getBoundingClientRect();
+        const box = calendar.getBoundingClientRect();
+        const scale = box.width / calendar.offsetWidth;
+        const around = input.closest('dialog')?.getBoundingClientRect() || { left: 0, right: window.innerWidth };
+        const left = Math.max(around.left + 4, Math.min(field.left, around.right - box.width - 4));
+        const below = field.bottom + box.height <= window.innerHeight;
+        const top = below ? field.bottom : Math.max(4, field.top - box.height);
+        calendar.style.translate = `${(left - box.left) / scale}px ${(top - box.top) / scale}px`;
+    }
+
     const DATE_FIELDS = '.dlux-datepicker, .flatpickr';
 
     window.initDluxDatepickers = function (scope) {
@@ -105,6 +120,7 @@
             input.setAttribute('autocomplete', 'off');
             input.dataset.dluxDatepickerReady = 'true';
             new Datepicker(input, dluxDatepickerOptions());
+            input.addEventListener('show', function () { placeCalendar(input); });
         });
     };
 

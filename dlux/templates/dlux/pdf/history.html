@@ -1,4 +1,4 @@
-<div class="dlux-pdf-history-shell">
+{% load dlux_translation %}<div class="dlux-pdf-history-shell">
     <div class="d-flex align-items-center justify-content-between gap-3 mb-3 flex-wrap">
         <h1 class="h3 mb-0">
             <i class="bi bi-clock-history me-2"></i>
@@ -51,7 +51,7 @@
                             {{ version.file_name }}
                         </a>
                     </td>
-                    <td>{% if version.created_by %}{{ version.created_by.get_full_name|default:version.created_by.username }}{% else %}—{% endif %}</td>
+                    <td>{% if version.created_by %}{{ version.created_by|person_name }}{% else %}—{% endif %}</td>
                     <td>{{ version.created_at|date:"Y-m-d H:i" }}</td>
                 </tr>
                 {% empty %}

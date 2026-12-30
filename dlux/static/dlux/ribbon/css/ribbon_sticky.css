@@ -1,0 +1,127 @@
+/* The row of tools of a ribbon stays under the titlebar while the page scrolls (docs/ribbon.md, "While
+   the page scrolls"). The whole ribbon sticks, so far up that its row of tools is the first thing under
+   the titlebar: title and tabs go with the page, and nothing moves. ribbon_sticky.js measures how far. */
+@media screen {
+    [data-dlux-ribbon-holds] {
+        position: sticky;
+        top: calc(var(--dlux-titlebar-cover, 0px) - var(--dlux-ribbon-above, 0px));
+        z-index: 840;
+    }
+
+    /* A calendar works out its place from the next positioned box around it, and is off by the padding of the ribbon. */
+    .dlux-ribbon-filter {
+        position: relative;
+    }
+
+    /* A field in the row is in sight, although the row covers that part of the page. */
+    [data-dlux-ribbon-holds] * {
+        scroll-margin-top: calc(-1 * var(--dlux-ribbon-cover, 0px));
+    }
+
+    /* Nor does the page follow each letter that is typed there. */
+    :root[data-dlux-page-scroll]:has(.dlux-ribbon-header.is-stuck :focus),
+    #mainContent:has(.dlux-ribbon-header.is-stuck :focus) {
+        scroll-padding-top: var(--dlux-titlebar-cover);
+    }
+
+    .dlux-ribbon-header.is-stuck {
+        position: relative;
+        margin-block-end: var(--dlux-ribbon-room, 0px) !important;
+        padding-block-end: 7px !important;
+        border-color: transparent !important;
+        border-radius: 0 !important;
+        border-image: linear-gradient(to top, color-mix(in srgb, var(--bs-body-color, #212529) 18%, var(--bs-body-bg, #fff)) 1px, var(--bs-body-bg, #fff) 0) fill 0 / 0 / 0 var(--dlux-screen-width, 100vw) !important;
+        background: none !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+    }
+
+    .dlux-ribbon-header.is-stuck[data-dlux-ribbon-holds] {
+        position: sticky;
+    }
+
+    .dlux-ribbon-header.is-stuck::before,
+    .dlux-ribbon-header.is-stuck::after {
+        display: none;
+    }
+
+    .dlux-ribbon-header.is-stuck .dlux-ribbon-header-row {
+        min-height: var(--dlux-ribbon-heading, 0px);
+    }
+
+    .is-stuck [data-dlux-ribbon-part="above"] {
+        opacity: 0 !important;
+        pointer-events: none;
+    }
+
+    .is-stuck [data-dlux-ribbon-part="below"] {
+        display: none !important;
+    }
+
+    /* Another ribbon further down the page has taken its place. */
+    .dlux-ribbon-header.is-stuck.is-under {
+        visibility: hidden;
+    }
+
+    /* The open filters lie over the list. Higher than the screen, the ribbon scrolls. */
+    .dlux-ribbon-header.is-stuck.is-tall {
+        max-height: var(--dlux-ribbon-most, none);
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+    }
+
+    /* On a wide screen the buttons of the title join the row. */
+    .is-stuck.is-joined .dlux-ribbon-actions {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: var(--dlux-ribbon-tools, 0px);
+        inset-inline-end: var(--dlux-ribbon-end, 0px);
+        flex-wrap: nowrap;
+        height: var(--dlux-ribbon-tools-height, auto);
+        max-width: none;
+        margin: 0;
+    }
+
+    .is-stuck.is-titled :is(.dlux-ribbon-icon, .dlux-ribbon-heading p) {
+        display: none;
+    }
+
+    .is-stuck.is-titled .dlux-ribbon-header-row,
+    .is-stuck .dlux-filter > .row:first-of-type {
+        margin-block-end: calc(-1 * var(--dlux-ribbon-spare, 0px)) !important;
+    }
+
+    .is-stuck.is-joined .dlux-filter > .row:first-of-type {
+        padding-inline-end: calc(var(--dlux-ribbon-buttons, 0px) + .75rem);
+    }
+
+    /* Too many for it: the main one, and the others behind the three dots. */
+    .is-stuck.is-folded .dlux-ribbon-actions > :not(.dlux-ribbon-main, .dlux-ribbon-more) {
+        display: none;
+    }
+
+    .is-stuck.is-folded .dlux-ribbon-more {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .is-stuck.is-short .dlux-ribbon-filter .dlux-filter > .row:first-of-type > .dlux-ribbon-search {
+        flex-basis: 7.5rem !important;
+        min-width: 0;
+    }
+
+    .is-stuck.is-short .dlux-ribbon-main {
+        max-width: 8rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .is-stuck.is-short .dlux-ribbon-main:has(.dlux-short-word) .dlux-long-word {
+        display: none;
+    }
+
+    .is-stuck.is-short .dlux-short-word {
+        display: inline;
+    }
+}

@@ -111,11 +111,8 @@ def _log_system_action(username, action, details):
 
 
 def system_backup_worker_available():
-    """Background builds are on and a ``dlux_worker`` is alive.
-
-    ``use_celery`` is the stored name of the "build in the background" switch.
-    """
-    if not _backup_config().get("use_celery", True):
+    """Background builds are on (``run_in_background``) and a ``dlux_worker`` is alive."""
+    if not _backup_config()["run_in_background"]:
         return False
     from ..taskrunner import worker_alive
 

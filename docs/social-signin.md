@@ -190,12 +190,12 @@ whether it was an Apple relay address, last use).
 
 ## Connected accounts
 
-The profile lists the Google and Apple accounts that sign in to the account, each with
-its email, since when, and when it was last used. Anybody can connect their own there,
-staff and superusers included, once Google or Apple sign-in is switched on. A provider that
-was switched off later still shows and can be disconnected. The user's details in the user
-manager show the same list, and a superuser can disconnect one there with their own
-password.
+**Security** on the [Account page](account-page.md) lists the Google and Apple accounts that
+sign in to the account, each with its email, since when, and when it was last used.
+Anybody can connect their own there, staff and superusers included, once Google or Apple
+sign-in is switched on. A provider that was switched off later still shows and can be
+disconnected. The user's details in the user manager show the same list, and a superuser
+can disconnect one there with their own password.
 
 | Action | What it asks for |
 | --- | --- |

@@ -159,6 +159,11 @@ def register_sealed_field(model_label, field, *, purpose=EMAIL, prefix=""):
     _SEALED_FIELDS[(str(model_label), str(field))] = (purpose, str(prefix))
 
 
+def is_sealed_field(model, field):
+    """Does ``register_sealed_field()`` name this column?"""
+    return any(name == field and label.lower() == model._meta.label_lower for label, name in _SEALED_FIELDS)
+
+
 def _column_secrets(model, field, purpose, prefix="", cleared=None):
     """``(label, purpose, token, write)`` for each locked value in one column.
 

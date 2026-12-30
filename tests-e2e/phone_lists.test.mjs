@@ -14,7 +14,7 @@ let page;
 
 before(async () => {
   browser = await chromium.launch();
-  server = await startServer({ configured: true, everyOption: true });
+  server = await startServer({ everyOption: true, optionsStyle: 'tabs' });
   const desktop = await loggedInPage(browser);
   const storageState = await desktop.ctx.storageState();
   await desktop.ctx.close();

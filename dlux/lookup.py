@@ -104,19 +104,26 @@ def similarity(left, right, common=frozenset()):
     return max(whole, stripped)
 
 
-def find_exact(records, name, *, attr='name'):
-    """The record this name *is*, ignoring case and repeated spaces.
+def exact_matches(records, name, *, attr='name'):
+    """The records this name *is*: more than one where records share a name.
+
+    A record spelled exactly like it goes before those that differ in what
+    `normalize` folds, so "شركة النور" and "شركه النور" can both be meant.
 
     A plain `iexact` lookup would miss "Acme  Trading" with two spaces, which is
     among the most common ways one record gets entered twice.
     """
     wanted = normalize(name)
     if not wanted:
-        return None
-    for record in records:
-        if normalize(getattr(record, attr, '')) == wanted:
-            return record
-    return None
+        return []
+    alike = [record for record in records if normalize(getattr(record, attr, '')) == wanted]
+    spelled = ' '.join(name.split())
+    return [record for record in alike if ' '.join(getattr(record, attr).split()) == spelled] or alike
+
+
+def find_exact(records, name, *, attr='name'):
+    """The first record this name *is*, ignoring case and repeated spaces."""
+    return next(iter(exact_matches(records, name, attr=attr)), None)
 
 
 def find_near(records, name, *, attr='name', ratio=DEFAULT_NEAR_RATIO, share=DEFAULT_BOILERPLATE_SHARE):

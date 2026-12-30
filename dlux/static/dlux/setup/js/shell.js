@@ -1,7 +1,7 @@
 /* Setup wizard: shell interactions.
  *
- * Step validation marking, the Enter-key policy, the home-URL fields and the
- * global-search options.
+ * Step validation marking, the Enter-key policy, the home-URL fields, the
+ * global-search options and the fields that wait for a switch.
  *
  * The Enter policy is the load-bearing part. In a 14-step form, Enter must not
  * submit: it advances the wizard instead — except inside a textarea, where it
@@ -14,6 +14,8 @@
     'use strict';
 
     const {
+        dependentReason,
+        getNamedField,
         getNamedFieldInputs,
         getNamedFieldValue,
         getSetupStepControls,
@@ -33,215 +35,161 @@
         }) || null;
     }
 
-    function getSetupAllowedThemeCount(form) {
-        const checkboxes = Array.from(form.querySelectorAll('[data-setup-theme-allowed]'));
-        if (checkboxes.length) {
-            return checkboxes.filter((checkbox) => checkbox.checked).length;
+    // The "include data in search" toggle is open only while global search is enabled
+    // (mode !== 'disabled'). The mode is a toggle choice-selector, so its value is the
+    // checked radio named titlebar_global_search_mode.
+    function startGlobalSearchOptions(dataRow, { signal }) {
+        const form = dataRow.closest('form');
+
+        function sync() {
+            const mode = getNamedFieldValue(form, 'titlebar_global_search_mode') || 'icon';
+            setDependentFieldEnabled(
+                dataRow,
+                mode !== 'disabled',
+                t('global_search_disabled_reason', 'Enable global search to include record data in results.'),
+            );
         }
-        const preservedCount = Number(form.dataset.dluxAllowedThemeCount);
-        return Number.isFinite(preservedCount) && preservedCount >= 0 ? preservedCount : 0;
+
+        form.addEventListener('change', (event) => {
+            if (event.target && event.target.name === 'titlebar_global_search_mode') sync();
+        }, { signal });
+        sync();
     }
 
-    function initGlobalSearchOptions(root) {
-        // Reveal the "include data in search" toggle only while global search is
-        // enabled (mode !== 'disabled'). The mode is a toggle choice-selector, so
-        // its value is the checked radio named titlebar_global_search_mode.
-        root.querySelectorAll('form.dlux-system-setup-form').forEach((form) => {
-            if (form.dataset.globalSearchBound === 'true') return;
-            const dataRow = form.querySelector('[data-global-search-data-field]');
-            if (!dataRow) return;
-            form.dataset.globalSearchBound = 'true';
-
-            function sync() {
-                const checked = form.querySelector('input[name="titlebar_global_search_mode"]:checked');
-                const mode = checked ? checked.value : 'icon';
-                setDependentFieldEnabled(
-                    dataRow,
-                    mode !== 'disabled',
-                    t('global_search_disabled_reason', 'Enable global search to include record data in results.'),
-                );
-            }
-
-            form.addEventListener('change', (event) => {
-                if (event.target && event.target.name === 'titlebar_global_search_mode') sync();
-            });
-            sync();
-        });
-    }
-
-    function initSetupHomeFields(root) {
-        root.querySelectorAll('form').forEach((form) => {
-            if (form.dataset.setupHomeFieldsBound === 'true') {
+    function startHomeFields(step, { signal }) {
+        const form = step.closest('form');
+        const fieldPairs = [
+            { discoveredName: 'home_url_discovered', inputName: 'home_url' },
+            { discoveredName: 'public_root_url_discovered', inputName: 'public_root_url' },
+        ];
+        fieldPairs.forEach(({ discoveredName, inputName }) => {
+            const routeFields = getNamedFieldInputs(form, discoveredName);
+            const urlInput = getNamedField(form, inputName);
+            if (!routeFields.length || !urlInput) {
                 return;
             }
 
-            const fieldPairs = [
-                { discoveredName: 'home_url_discovered', inputName: 'home_url' },
-                { discoveredName: 'public_root_url_discovered', inputName: 'public_root_url' },
-            ];
-            if (!fieldPairs.some(({ discoveredName, inputName }) => (
-                getNamedFieldInputs(form, discoveredName).length && form.querySelector(`[name="${inputName}"]`)
-            ))) {
-                return;
+            const routeSelect = routeFields.find((field) => field.tagName === 'SELECT');
+            const routeRadios = routeFields.filter((field) => field.type === 'radio');
+
+            function selectableValues() {
+                if (routeSelect) {
+                    return new Set(
+                        Array.from(routeSelect.options || [])
+                            .map((option) => option.value)
+                            .filter(Boolean)
+                    );
+                }
+                return new Set(routeRadios.map((field) => field.value).filter(Boolean));
             }
 
-            form.dataset.setupHomeFieldsBound = 'true';
-
-            fieldPairs.forEach(({ discoveredName, inputName }) => {
-                const routeFields = getNamedFieldInputs(form, discoveredName);
-                const urlInput = form.querySelector(`[name="${inputName}"]`);
-                if (!routeFields.length || !urlInput) {
+            function syncSelectFromInput() {
+                const currentValue = (urlInput.value || '').trim();
+                const values = selectableValues();
+                if (routeSelect) {
+                    routeSelect.value = values.has(currentValue) ? currentValue : '';
                     return;
                 }
-
-                const routeSelect = routeFields.find((field) => field.tagName === 'SELECT');
-                const routeRadios = routeFields.filter((field) => field.type === 'radio');
-
-                function selectableValues() {
-                    if (routeSelect) {
-                        return new Set(
-                            Array.from(routeSelect.options || [])
-                                .map((option) => option.value)
-                                .filter(Boolean)
-                        );
-                    }
-                    return new Set(routeRadios.map((field) => field.value).filter(Boolean));
-                }
-
-                function syncSelectFromInput() {
-                    const currentValue = (urlInput.value || '').trim();
-                    const values = selectableValues();
-                    if (routeSelect) {
-                        routeSelect.value = values.has(currentValue) ? currentValue : '';
+                routeRadios.forEach((field) => {
+                    if (!currentValue && !field.value) {
+                        field.checked = true;
                         return;
                     }
-                    routeRadios.forEach((field) => {
-                        if (!currentValue && !field.value) {
-                            field.checked = true;
-                            return;
-                        }
-                        field.checked = values.has(currentValue) && field.value === currentValue;
-                    });
-                }
-
-                if (routeSelect) {
-                    routeSelect.addEventListener('change', () => {
-                        if (!routeSelect.value) {
-                            return;
-                        }
-                        urlInput.value = routeSelect.value;
-                        urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        urlInput.dispatchEvent(new Event('change', { bubbles: true }));
-                    });
-                }
-
-                routeRadios.forEach((field) => {
-                    field.addEventListener('change', () => {
-                        if (!field.checked || !field.value) {
-                            return;
-                        }
-                        urlInput.value = field.value;
-                        urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-                        urlInput.dispatchEvent(new Event('change', { bubbles: true }));
-                    });
+                    field.checked = values.has(currentValue) && field.value === currentValue;
                 });
+            }
 
-                urlInput.addEventListener('input', syncSelectFromInput);
-                urlInput.addEventListener('change', syncSelectFromInput);
-                syncSelectFromInput();
-            });
-        });
-    }
-
-    function initSystemSetupEnterBehavior(root) {
-        root.querySelectorAll('form.dlux-system-setup-form').forEach((form) => {
-            if (form.dataset.enterBehaviorBound === 'true') return;
-            form.dataset.enterBehaviorBound = 'true';
-
-            form.addEventListener('keydown', (event) => {
-                if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) {
-                    return;
-                }
-                const target = event.target;
-                const tagName = target && target.tagName ? target.tagName.toLowerCase() : '';
-                if (tagName === 'textarea' || (target && target.closest && target.closest('button, a[href], summary'))) {
-                    return;
-                }
-
-                const languageEditor = target && target.closest && target.closest('[data-language-catalog-editor]');
-                if (languageEditor && target.matches('input, select')) {
-                    const addButton = languageEditor.querySelector('[data-language-add]');
-                    if (addButton) {
-                        event.preventDefault();
-                        addButton.click();
+            if (routeSelect) {
+                routeSelect.addEventListener('change', () => {
+                    if (!routeSelect.value) {
+                        return;
                     }
-                    return;
-                }
+                    urlInput.value = routeSelect.value;
+                    urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    urlInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }, { signal });
+            }
 
-                const steps = Array.from(form.querySelectorAll('.wizard-step'));
-                if (steps.length < 2) {
-                    return;
-                }
-                const visibleStepIndex = steps.findIndex((step) => isElementVisible(step));
-                const nextButton = form.querySelector('.dlux-btn-next');
-                if (visibleStepIndex >= 0 && visibleStepIndex < steps.length - 1 && nextButton && isElementVisible(nextButton)) {
-                    event.preventDefault();
-                    nextButton.click();
-                }
+            routeRadios.forEach((field) => {
+                field.addEventListener('change', () => {
+                    if (!field.checked || !field.value) {
+                        return;
+                    }
+                    urlInput.value = field.value;
+                    urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    urlInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }, { signal });
             });
+
+            urlInput.addEventListener('input', syncSelectFromInput, { signal });
+            urlInput.addEventListener('change', syncSelectFromInput, { signal });
+            syncSelectFromInput();
         });
     }
 
-    function initSystemSetupStepValidation(root) {
-        root.querySelectorAll('form.dlux-system-setup-form').forEach((form) => {
-            if (form.dataset.stepValidationBound === 'true') return;
-            form.dataset.stepValidationBound = 'true';
+    function startEnterBehavior(form, { signal }) {
+        form.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) {
+                return;
+            }
+            const target = event.target;
+            const tagName = target && target.tagName ? target.tagName.toLowerCase() : '';
+            if (tagName === 'textarea' || (target && target.closest && target.closest('button, a[href], summary'))) {
+                return;
+            }
 
-            let pendingFrame = null;
-            const syncSoon = () => {
-                if (pendingFrame) return;
-                pendingFrame = window.requestAnimationFrame(() => {
-                    pendingFrame = null;
-                    updateSetupStepValidationState(form);
-                });
-            };
-
-            form.addEventListener('input', (event) => {
-                const step = event.target && event.target.closest ? event.target.closest('.wizard-step') : null;
-                if (step) step.dataset.dluxStepUserEdited = 'true';
-                syncSoon();
-            });
-            form.addEventListener('change', (event) => {
-                const step = event.target && event.target.closest ? event.target.closest('.wizard-step') : null;
-                if (step) step.dataset.dluxStepUserEdited = 'true';
-                syncSoon();
-            });
-            form.addEventListener('invalid', syncSoon, true);
-            form.addEventListener('dlux:wizard-step-change', (event) => {
-                rememberSetupWizardStep(form, event.detail && event.detail.currentStep);
-                syncSoon();
-            });
-            form.querySelectorAll('.dlux-btn-submit').forEach((button) => {
-                button.addEventListener('click', (event) => {
-                    persistSetupFormState(form);
-                    const firstInvalidStep = updateSetupStepValidationState(form);
-                    if (firstInvalidStep < 0) return;
-                    const firstInvalidControl = firstInvalidControlInStep(form.querySelectorAll('.wizard-step')[firstInvalidStep]);
-                    if (!firstInvalidControl) return;
+            const languageEditor = target && target.closest && target.closest('[data-language-catalog-editor]');
+            if (languageEditor && target.matches('input, select')) {
+                const addButton = languageEditor.querySelector('[data-language-add]');
+                if (addButton) {
                     event.preventDefault();
-                    const navItem = form.querySelector(`[data-dlux-wizard-step-target="${firstInvalidStep}"]`);
-                    if (navItem) navItem.click();
-                    window.setTimeout(() => {
-                        if (typeof firstInvalidControl.reportValidity === 'function') {
-                            firstInvalidControl.reportValidity();
-                        }
-                        if (typeof firstInvalidControl.focus === 'function') {
-                            firstInvalidControl.focus({ preventScroll: false });
-                        }
-                    }, 0);
-                });
+                    addButton.click();
+                }
+                return;
+            }
+
+            const steps = Array.from(form.querySelectorAll('.wizard-step'));
+            if (steps.length < 2) {
+                return;
+            }
+            const visibleStepIndex = steps.findIndex((step) => isElementVisible(step));
+            const nextButton = form.querySelector('.dlux-btn-next');
+            if (visibleStepIndex >= 0 && visibleStepIndex < steps.length - 1 && nextButton && isElementVisible(nextButton)) {
+                event.preventDefault();
+                nextButton.click();
+            }
+        }, { signal });
+    }
+
+    // Started by main.js, the last module: what the others write while they start is no
+    // edit, and a step counts as edited from its first input on.
+    function startStepValidation(form, { signal }) {
+        let pendingFrame = null;
+        const syncSoon = () => {
+            if (pendingFrame) return;
+            pendingFrame = window.requestAnimationFrame(() => {
+                pendingFrame = null;
+                updateSetupStepValidationState(form);
             });
-            form.addEventListener('submit', (event) => {
+        };
+
+        form.addEventListener('input', (event) => {
+            const step = event.target && event.target.closest ? event.target.closest('.wizard-step') : null;
+            if (step) step.dataset.dluxStepUserEdited = 'true';
+            syncSoon();
+        }, { signal });
+        form.addEventListener('change', (event) => {
+            const step = event.target && event.target.closest ? event.target.closest('.wizard-step') : null;
+            if (step) step.dataset.dluxStepUserEdited = 'true';
+            syncSoon();
+        }, { signal });
+        form.addEventListener('invalid', syncSoon, { capture: true, signal });
+        form.addEventListener('dlux:wizard-step-change', (event) => {
+            rememberSetupWizardStep(form, event.detail && event.detail.currentStep);
+            syncSoon();
+        }, { signal });
+        form.querySelectorAll('.dlux-btn-submit').forEach((button) => {
+            button.addEventListener('click', (event) => {
                 persistSetupFormState(form);
                 const firstInvalidStep = updateSetupStepValidationState(form);
                 if (firstInvalidStep < 0) return;
@@ -258,15 +206,43 @@
                         firstInvalidControl.focus({ preventScroll: false });
                     }
                 }, 0);
-            });
-
-            updateSetupStepValidationState(form);
+            }, { signal });
         });
+        form.addEventListener('submit', (event) => {
+            persistSetupFormState(form);
+            const firstInvalidStep = updateSetupStepValidationState(form);
+            if (firstInvalidStep < 0) return;
+            const firstInvalidControl = firstInvalidControlInStep(form.querySelectorAll('.wizard-step')[firstInvalidStep]);
+            if (!firstInvalidControl) return;
+            event.preventDefault();
+            const navItem = form.querySelector(`[data-dlux-wizard-step-target="${firstInvalidStep}"]`);
+            if (navItem) navItem.click();
+            window.setTimeout(() => {
+                if (typeof firstInvalidControl.reportValidity === 'function') {
+                    firstInvalidControl.reportValidity();
+                }
+                if (typeof firstInvalidControl.focus === 'function') {
+                    firstInvalidControl.focus({ preventScroll: false });
+                }
+            }, 0);
+        }, { signal });
+
+        updateSetupStepValidationState(form);
     }
 
     function isElementVisible(element) {
         if (!element) return false;
         return window.getComputedStyle(element).display !== 'none' && window.getComputedStyle(element).visibility !== 'hidden';
+    }
+
+    // Greys out a `data-settings-needs-switch="<field>"` while that switch is off.
+    function startSwitchDependent(field, { signal }) {
+        const form = field.closest('form');
+        const toggle = form && getNamedField(form, field.dataset.settingsNeedsSwitch);
+        if (!toggle) return;
+        const sync = () => setDependentFieldEnabled(field, toggle.checked, dependentReason(toggle));
+        toggle.addEventListener('change', sync, { signal });
+        sync();
     }
 
     function setNamedFieldReadonly(form, name, isReadonly) {
@@ -294,7 +270,7 @@
     // Both layouts order their titlebar actions now; the Dropdown layout simply
     // offers fewer of them, because its user shortcuts stay in the hub card.
     const TITLEBAR_ACTIONS_ONLY_KEYS = [
-        'profile', 'help', 'users', 'activity', 'reports', 'settings', 'auth',
+        'profile', 'help', 'users', 'activity', 'reports', 'sections', 'settings', 'auth',
     ];
 
     function syncTitlebarActionsBuilderVisibility(form) {
@@ -313,15 +289,15 @@
         });
     }
 
+    root.DluxDom.component('[data-dlux-setup-step="homepage"]', startHomeFields);
+    root.DluxDom.component('form.dlux-system-setup-form', startEnterBehavior);
+    root.DluxDom.component('[data-global-search-data-field]', startGlobalSearchOptions);
+    root.DluxDom.component('form.dlux-system-setup-form [data-settings-needs-switch]', startSwitchDependent);
+
     root.DluxSetup = Object.assign(root.DluxSetup || {}, {
         firstInvalidControlInStep,
-        getSetupAllowedThemeCount,
-        initGlobalSearchOptions,
-        initSetupHomeFields,
-        initSystemSetupEnterBehavior,
-        initSystemSetupStepValidation,
-        isElementVisible,
         setNamedFieldReadonly,
+        startStepValidation,
         syncTitlebarActionsBuilderVisibility
     });
 })(typeof window !== 'undefined' ? window : globalThis);

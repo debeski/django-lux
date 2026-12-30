@@ -76,12 +76,6 @@
     max-width: 56ch;
 }
 
-.dlux-options-card-handle,
-.dlux-options-card-handle:not(:disabled),
-.dlux-options-card-handle .bi {
-    cursor: grab;
-}
-
 .dlux-options-card-handle {
     position: relative;
     float: inline-end;
@@ -113,49 +107,6 @@
     transform: translateY(-1px);
 }
 
-.dlux-options-card-handle:active,
-.dlux-options-card-handle:not(:disabled):active,
-.dlux-options-card-handle:active .bi {
-    cursor: grabbing;
-}
-
-.dlux-options-card.is-dragging {
-    opacity: 0.55;
-}
-
-.dlux-options-card.is-dragging .dlux-options-panel {
-    transform: scale(0.985);
-}
-
-.dlux-options-card.is-drag-over-before .dlux-options-panel,
-.dlux-options-card.is-drag-over-after .dlux-options-panel {
-    border-color: rgba(var(--primal-rgb), 0.34);
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.45),
-        0 0 0 0.16rem rgba(var(--primal-rgb), 0.08),
-        0 18px 34px -28px rgba(15, 23, 42, 0.3);
-}
-
-.dlux-options-card.is-drag-over-before::after,
-.dlux-options-card.is-drag-over-after::after {
-    content: "";
-    position: absolute;
-    inset-block: 1rem;
-    width: 3px;
-    border-radius: 999px;
-    background: rgba(var(--primal-rgb), 0.78);
-    z-index: 3;
-    pointer-events: none;
-}
-
-.dlux-options-card.is-drag-over-before::after {
-    inset-inline-start: calc((var(--dlux-options-grid-gap) / -2) - 1.5px);
-}
-
-.dlux-options-card.is-drag-over-after::after {
-    inset-inline-end: calc((var(--dlux-options-grid-gap) / -2) - 1.5px);
-}
-
 .dlux-options-switch-list {
     gap: 0.85rem !important;
 }
@@ -172,6 +123,11 @@
     border-radius: 1rem;
     border: 1px solid rgba(var(--primal-rgb), 0.12);
     background: rgba(var(--primal-rgb), 0.045);
+}
+
+.dlux-options-switch-row > label {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .dlux-options-switch-row span:first-child,
@@ -306,6 +262,21 @@
     grid-column: 1 / -1;
 }
 
+/* Around one tile or chip (units/action.html). It takes the shape of what it holds, and
+   its second class gives a tile its look wherever it stands. */
+.dlux-option-action {
+    position: relative;
+    display: flex;
+}
+
+.dlux-option-action.dlux-system-settings-actions {
+    min-width: 0;
+}
+
+.dlux-option-action > .dlux-system-settings-tile {
+    flex: 1 1 auto;
+}
+
 .dlux-system-settings-actions .dlux-system-settings-tile {
     appearance: none;
     -webkit-appearance: none;
@@ -373,6 +344,24 @@
 .dlux-system-settings-action--secondary .dlux-system-settings-tile-icon {
     background: rgba(var(--primal-rgb), 0.055);
     color: color-mix(in srgb, var(--title) 70%, var(--dlux-accent-text, var(--primal)));
+}
+
+.dlux-system-settings-actions .dlux-system-settings-action--danger,
+.dlux-system-settings-actions .dlux-system-settings-action--danger:is(:hover, :focus-visible) {
+    border-color: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.3);
+    background: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.07);
+    color: color-mix(in srgb, var(--bs-danger, #dc3545) 80%, #000);
+}
+
+.dlux-system-settings-actions .dlux-system-settings-action--danger:is(:hover, :focus-visible) {
+    border-color: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.5);
+    background: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.12);
+}
+
+.dlux-system-settings-action--danger .dlux-system-settings-tile-icon {
+    background: rgba(var(--bs-danger-rgb, 220, 53, 69), 0.1);
+    color: inherit;
+    box-shadow: inset 0 0 0 1px rgba(var(--bs-danger-rgb, 220, 53, 69), 0.18);
 }
 
 @media (max-width: 900px) {
@@ -484,10 +473,12 @@
 }
 a.dlux-upd-ic:hover, button.dlux-upd-ic:hover { background: color-mix(in srgb, var(--primal) 20%, transparent); transform: translateY(-1px); }
 .dlux-upd-ic--static { background: transparent; cursor: default; }
-.dlux-upd-ic.is-ok, .dlux-upd-ic--ok { color: #16a34a; background: transparent; }
+.dlux-upd-ic.is-ok { color: #16a34a; background: transparent; }
 .dlux-upd-ic.dlux-upd-ic--warn { color: #d97706; background: transparent; }
 .dlux-upd-ic.is-warn { color: #d97706; background: transparent; }
 .dlux-upd-ic.is-fail { color: #dc2626; background: transparent; }
+/* An update that cannot be started from here; what it says is in its tooltip. */
+.dlux-upd-ic.is-off, button.dlux-upd-ic.is-off:hover { color: var(--title); background: transparent; opacity: 0.65; cursor: not-allowed; transform: none; }
 .dlux-upd-ic--avail { color: #d97706; background: color-mix(in srgb, #d97706 15%, transparent); }
 button.dlux-upd-ic--avail:hover { background: color-mix(in srgb, #d97706 26%, transparent); }
 .dlux-upd-ic--rollback { color: var(--title); background: transparent; font-size: 0.92rem; opacity: 0.65; }
@@ -785,6 +776,7 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
     .dlux-admin-panel-heading-row > h4 {
         flex: 0 0 auto;
         min-width: 0;
+        max-width: 100%;
     }
 
     .dlux-admin-command-launcher {
@@ -915,7 +907,7 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
    `space-between` is what spreads them. */
 .dlux-admin-stat-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
     gap: 0.7rem 0.9rem;
     flex: 1 1 auto;
     align-content: space-between;
@@ -945,7 +937,11 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
     overflow-wrap: anywhere;
 }
 
-.dlux-admin-stat--wide .dlux-options-storage-row { width: 100%; }
+.dlux-admin-stat--wide .dlux-options-storage-row {
+    flex-wrap: wrap;
+    width: 100%;
+    white-space: normal;
+}
 
 .dlux-admin-stat--wide .dlux-options-storage-progress {
     flex: 1 1 auto;
@@ -1126,6 +1122,10 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
         align-items: stretch;
     }
 
+    .dlux-options-reset-bar-text {
+        flex: 0 1 auto;
+    }
+
     .dlux-options-reset-bar-actions {
         justify-content: flex-end;
     }
@@ -1232,36 +1232,8 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
 
 /* ==========================================================================
    Options page layout styles (layout_config.options_style)
-   'cards' = default grid above. 'compact' and 'tabs' reuse the same card DOM.
+   'cards' is the grid above and 'tabs' reuses its cards; 'compact' is options_compact.css.
    ========================================================================== */
-
-/* ---- Compact: dense single-page "desktop app" view -------------------- */
-.dlux-options-grid[data-options-style="compact"] {
-    display: block;
-}
-.dlux-options-grid[data-options-style="compact"] .dlux-options-card {
-    grid-column: auto;
-    border-block-end: 1px solid rgba(var(--primal-rgb), 0.16);
-}
-.dlux-options-grid[data-options-style="compact"] .dlux-options-card:last-child {
-    border-block-end: none;
-}
-.dlux-options-grid[data-options-style="compact"] .dlux-options-panel {
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    padding: 1rem 0.25rem;
-    min-height: 0;
-    overflow: visible;
-}
-.dlux-options-grid[data-options-style="compact"] .dlux-options-card-handle {
-    display: none;
-}
-.dlux-options-grid[data-options-style="compact"] .dlux-options-panel h4 {
-    font-size: 1.02rem;
-    margin-bottom: 0.75rem !important;
-}
 
 /* ---- Tabs: one section at a time behind a generated tab strip --------- */
 .dlux-options-tabs {
@@ -1448,4 +1420,155 @@ button.dlux-upd-target:not(:disabled):hover { background: color-mix(in srgb, #d9
     :root .dlux-options-grid[data-options-style="tabs"].dlux-options-tabs-ready .dlux-options-card.dlux-options-card--tab-active.dlux-options-card--tab-switched {
         animation: none;
     }
+}
+
+/* ==========================================================================
+   Pins (js/option_pins.js): the icon beside a card, row, tile or chip
+   ========================================================================== */
+.dlux-pin-toggle {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font-size: 0.95rem;
+    line-height: 1;
+    opacity: 0.5;
+    transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.dlux-pin-toggle:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    opacity: 1;
+}
+
+.dlux-pin-toggle:focus-visible {
+    outline: 2px solid var(--dlux-accent-text, var(--primal));
+    outline-offset: 1px;
+    opacity: 1;
+}
+
+.dlux-pin-toggle:not([aria-pressed="false"]) {
+    color: var(--dlux-accent-text, var(--primal));
+    opacity: 1;
+}
+
+.dlux-pin-toggle[aria-pressed="true"] > .bi-pin-angle,
+.dlux-pin-toggle:not([aria-pressed="true"]) > .bi-pin-angle-fill {
+    display: none;
+}
+
+/* Room for a finger around the small icon. */
+.dlux-pin-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -0.4rem;
+}
+
+/* On a card, beside the grip; the only one there in the Tabs style. */
+.dlux-options-panel > .dlux-pin-toggle {
+    float: inline-end;
+    z-index: 2;
+    width: 2.15rem;
+    height: 2.15rem;
+    margin-block-start: -0.15rem;
+}
+
+.dlux-options-card[data-options-card="landing-page"] .dlux-options-panel > .dlux-pin-toggle {
+    position: absolute;
+    top: 1.35rem;
+    inset-inline-end: 4.3rem;
+    float: none;
+    margin: 0;
+}
+
+.dlux-options-card[data-options-card="landing-page"]:has(> .dlux-options-panel > .dlux-pin-toggle) .dlux-options-panel > h4 {
+    padding-inline-end: 5.6rem;
+}
+
+.dlux-options-grid[data-options-style="tabs"] .dlux-options-card[data-options-card="landing-page"] .dlux-options-panel > .dlux-pin-toggle {
+    inset-inline-end: 1.35rem;
+}
+
+/* On a tile, in the corner of its icon, clear of the title at every width: shown when the
+   tile is pointed at, or pinned. */
+.dlux-option-action > .dlux-pin-toggle {
+    position: absolute;
+    top: 0.05rem;
+    inset-inline-start: 0.05rem;
+    z-index: 1;
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.72rem;
+}
+
+.dlux-option-action > .dlux-pin-toggle::after {
+    inset: -0.2rem;
+}
+
+@media (hover: hover) {
+    .dlux-option-action:not(:hover, :focus-within) > .dlux-pin-toggle[aria-pressed="false"] {
+        opacity: 0;
+    }
+}
+
+/* On a chip, in the corner its label leaves free, so the rail is no wider for it. */
+.dlux-option-action > .dlux-admin-command-chip + .dlux-pin-toggle {
+    top: 0;
+    inset-inline: auto 0.15rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--dlux-accent-text, var(--primal));
+    font-size: 0.65rem;
+}
+
+.dlux-option-action > .dlux-admin-command-chip--danger + .dlux-pin-toggle {
+    color: var(--bs-danger, #dc3545);
+}
+
+.dlux-option-action > .dlux-admin-command-chip:is(:hover, :focus-visible) + .dlux-pin-toggle {
+    color: var(--inverted, #fff);
+}
+
+/* Without a mouse it always shows, so the chip has room for it behind the label. */
+@media (hover: none) {
+    .dlux-option-action > .dlux-admin-command-chip:not(:last-child) {
+        max-width: 13.3rem;
+        padding-inline-end: 1.95rem;
+    }
+
+    .dlux-option-action > .dlux-admin-command-chip + .dlux-pin-toggle {
+        inset-block: 0;
+        inset-inline: auto 0.3rem;
+        width: 1.6rem;
+        height: auto;
+        font-size: 0.75rem;
+    }
+
+    .dlux-option-action > .dlux-admin-command-chip + .dlux-pin-toggle::after {
+        inset: 0;
+    }
+}
+
+/* A change that was not saved. */
+.dlux-pin-note {
+    position: fixed;
+    z-index: 1090;
+    inset-block-end: calc(1.25rem + var(--dlux-page-bottom, 0px));
+    inset-inline: 1rem;
+    width: fit-content;
+    max-width: min(32rem, calc(var(--dlux-screen-width, 100vw) - 2rem));
+    margin-inline: auto;
+    padding: 0.65rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--bs-danger, #dc3545);
+    color: #fff;
+    font-weight: 600;
 }

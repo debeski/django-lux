@@ -6,6 +6,7 @@
             type="button"
             class="dlux-density-option dlux-font-option{% if selected_font == font.slug %} is-active{% endif %}"
             data-font="{{ font.slug }}"
+            aria-pressed="{% if selected_font == font.slug %}true{% else %}false{% endif %}"
         >
             <span class="dlux-density-option__icon dlux-font-option__icon" aria-hidden="true">
                 <span class="font-preview-sample">Aa</span>

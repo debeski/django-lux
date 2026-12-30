@@ -267,7 +267,11 @@
         const clearButton = widget.querySelector("[data-dlux-file-clear]");
 
         if (icon) icon.className = state.icon;
-        if (name) name.textContent = state.name;
+        if (name) {
+            name.textContent = state.name;
+            // On a phone a long name is cut.
+            name.title = state.mode === "empty" ? "" : state.name;
+        }
         if (meta) meta.textContent = state.meta;
         if (link) {
             if (state.url) {

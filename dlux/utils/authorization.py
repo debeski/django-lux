@@ -26,6 +26,7 @@ from django.http import JsonResponse
 from django.core.mail import EmailMessage, get_connection, send_mail
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.module_loading import import_string
+from .arabic import follow_field_rule
 from .row_order import in_visible_order as _in_visible_order
 from .row_order import order_tells as _order_tells
 from .row_order import without_hidden_order as _without_hidden_order
@@ -234,6 +235,13 @@ def user_has_model_permission(user, model, action):
     permission = f'{model._meta.app_label}.{action}_{model._meta.model_name}'
     return user.has_perm(permission)
 
+# Authorization - Function checks one of several actions on the records of a model, a section too.
+def may_with_records(user, model, *actions):
+    """May ``user`` do one of ``actions`` with records of ``model``? For a section: view them, or manage the sections."""
+    if getattr(model, 'is_section', False):
+        return (user_has_section_view_permission if actions == ('view',) else user_has_section_manage_permission)(user)
+    return any(user_has_model_permission(user, model, action) for action in actions)
+
 # Authorization - Function resolves Dlux permission tokens and Django permissions.
 def sidebar_shown_to(user, sidebar_config):
     """Whether the sidebar is drawn for this user: switched on, and for the ``staff``
@@ -354,6 +362,13 @@ def _step_hidden(user, model, field, step):
 def hides_path(user, model, path):
     """Does ``path``, a table accessor or a lookup that starts at ``model``, pass a field hidden from ``user``?"""
     return bool(declaring_models()) and any(_step_hidden(user, *step) for step in _path_steps(model, path))
+
+
+@follow_field_rule
+def _hidden_from_the_reader(model, path):
+    from ..middleware import get_current_user
+
+    return hides_path(get_current_user(), model, path)
 
 
 def default_order_names(model):

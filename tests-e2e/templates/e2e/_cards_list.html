@@ -1,0 +1,6 @@
+{% for row in rows %}
+<div class="e2e-card" data-dlux-sortable-item="{{ row.pk }}" data-dlux-sortable-label="{{ row.title }}" data-number="{{ row.number }}">
+  <button type="button" class="btn btn-light" data-dlux-sortable-handle aria-label="{{ DLUX_STRINGS.sidebar_reorder }}: {{ row.title }}"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+  <span>{{ row.title }}</span>
+</div>
+{% endfor %}

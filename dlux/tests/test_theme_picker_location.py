@@ -88,9 +88,8 @@ class ThemePickerLocationPersistenceTests(TestCase):
             mode='options',
             request=request,
         )
-        form.is_valid()
-
-        self.assertEqual(form.cleaned_data.get('theme_picker_location'), 'disabled')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save(commit=False).theme_picker_location, 'disabled')
 
 
 class ThemePickerLocationFormTests(TestCase):
@@ -156,6 +155,7 @@ class ThemePickerSurfaceTests(TestCase):
         row.allowed_themes = ['light', 'dark']
         row.allow_user_theme_override = True
         row.layout_config = {**(row.layout_config or {}), 'options_style': 'tabs'}
+        row.options_style_rev = 1
         row.save()
         cache.clear()
         self.client = Client()
@@ -228,9 +228,9 @@ class ThemeCycleAssetTests(SimpleTestCase):
         self.assertIn("dlux/titlebar/js/theme_cycle.js", base)
 
     def test_the_settings_form_moves_the_choice_live(self):
-        js = (_STATIC / 'setup' / 'js' / 'main.js').read_text(encoding='utf-8')
+        js = (_STATIC / 'setup' / 'js' / 'theme_picker_place.js').read_text(encoding='utf-8')
 
-        self.assertIn('function syncThemePickerLocationAvailability(form)', js)
-        self.assertIn('syncThemePickerLocationAvailability(form);', js)
+        self.assertIn("root.DluxDom.component('[data-theme-picker-location]', startThemePickerPlace);", js)
+        self.assertIn("if (SIDEBAR_SWITCHES.includes(target.name)) sync();", js)
         self.assertIn(".dlux-choice-option__input[value=\"sidebar_toolbar\"]", js)
         self.assertIn("titlebarInput.checked = true;", js)

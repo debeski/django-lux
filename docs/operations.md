@@ -30,15 +30,15 @@ presets; DjangoLux applies them after registration activation.
 
 ![A profile page with completeness, account health, two-factor sign-in and signed-in devices](images/profile.webp)
 
-Users can configure TOTP, recover backup codes, manage trusted devices, and end
-recorded sessions from Profile. Trusted sessions take precedence over untrusted
+On their [Account page](account-page.md), people set up two-factor sign-in and backup codes
+under Security, and manage trusted devices and end recorded sessions under Devices. Trusted sessions take precedence over untrusted
 sessions. When single-session enforcement is enabled, a successful login or
 completed 2FA login ends the user's other sessions. Otherwise, password change can
 optionally end other signed-in devices while retaining the current browser.
 
 Administrators set a new password for anyone they manage from **Reset Password** in the
 users table; the person needs no email address for that. Nobody resets their own
-password there: it changes on the profile, which asks for the current one. A superuser
+password there: it changes under Security on the Account page, which asks for the current one. A superuser
 cannot be reset by anyone else, so a superuser who forgot the password uses **Forgot
 password?** on the login page, or sets one on the server with
 `./start.sh run -m web changepassword <username>`.
@@ -142,16 +142,22 @@ General Reports produce three outputs:
   one sheet per model filtered by period and scope, plus an Export Info index sheet.
   Credential-named fields (password, passphrase, secret, token, API key) are always
   dropped. `DLUX_CONFIG['reports']['entries_exclude_fields'] = {'app.model': ['field']}`
-  drops more, and `entries_row_limit` (default `20000`) caps each sheet. Every
+  drops more, and `entries_row_limit` (default `20000`) caps each sheet. A file
+  field holds the file's name by [the naming rule](list-downloads.md#file-names). Every
   workbook here, the user report's included, writes strings as text cells, so a
   stored value or user agent that starts with `=` is never a formula. The button
   posts the builder to `/sys/reports/export/start/`: with a live task worker the
   workbook is built there as a background job, the button shows its progress, and
   the file downloads when it is ready; without a worker the page downloads the
   synchronous `/sys/reports/export.xlsx` instead.
-- **Archive ZIP**: `entries.xlsx` (the Export Entries workbook), the referenced media
-  under `files/`, and `manifest.json`, whose `selection` records the exact
-  normalized criteria. Downloading it needs `dlux.download_backup`.
+- **Archive ZIP**: `entries.xlsx` (the Export Entries workbook, with the stored
+  names, by which a row's file is found), the referenced media under `files/`, and
+  `manifest.json`, whose `selection` records the exact normalized criteria.
+  Downloading it needs `dlux.download_backup`. A live task worker builds it in the background; without one, or with
+  `DLUX_CONFIG['reports']['backup_run_in_background'] = False`, the request builds it.
+
+Each file is [named](backups.md#names-of-downloaded-files) after the project, the period
+and the time.
 
 ![The printable report with totals and a chart of entries per day](images/reports-print.webp)
 

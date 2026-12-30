@@ -3,9 +3,8 @@
 // Run:  node --test 'tests-e2e/*.test.mjs'
 //
 // These drive a real Django server and a real browser, because the wizard's
-// value is almost entirely DOM-bound: of 147 top-level functions in
-// setup/js/main.js only 25 are transitively free of the DOM, and those already
-// have unit tests in tests-js/. Everything else — step navigation, dependent
+// value is almost entirely DOM-bound: the few functions of setup/js/ that are free
+// of the DOM have unit tests in tests-js/. Everything else — step navigation, dependent
 // field gating, state persistence — can only be observed end to end.
 //
 // The wizard writes system configuration and stays reachable after first boot,
@@ -43,8 +42,7 @@ async function wizard() {
 
 // Dlux renders switches as a styled control with the real <input> sized 0x0, so
 // Playwright cannot click it. Setting `checked` and dispatching a bubbling
-// `change` is what a real click produces, and it is what the wizard listens for
-// (main.js binds a single delegated `document` change handler).
+// `change` is what a real click produces, and it is what the wizard listens for.
 async function setToggle(page, name, on) {
   await page.evaluate(([n, v]) => {
     const el = document.querySelector(`.dlux-system-setup-form [name="${n}"]`);
@@ -115,10 +113,10 @@ describe('setup wizard', { concurrency: 1 }, () => {
       assert.equal(await page.isVisible('.wizard-step:not(.d-none) .dlux-setup-step-badge'), true,
         'first-launch setup must retain its numbered step badge');
       // The wizard's JS builds on window.DluxSetupModel; if that namespace were
-      // missing the destructuring at the top of main.js would throw and the
+      // missing the destructuring at the top of its modules would throw and the
       // whole wizard would be inert while still rendering fine.
       assert.equal(await page.evaluate(() => typeof window.DluxSetupModel), 'object');
-      assert.equal(await page.evaluate(() => typeof window.__dluxPrepareWizardContainer), 'function');
+      assert.equal(await page.evaluate(() => typeof window.__dluxGetWizardInitialStep), 'function');
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   });
@@ -316,7 +314,7 @@ describe('setup wizard', { concurrency: 1 }, () => {
         'configured systems must be redirected away from the setup wizard');
       assert.ok(resp.ok());
 
-      await page.click('.dlux-system-settings-tile[data-dynamic-modal*="?step=0"]');
+      await page.click('.dlux-system-settings-tile[data-dlux-settings-step="branding"]');
       await page.waitForSelector('#universalDynamicModalBody .dlux-system-setup-form');
       assert.equal(
         await page.$('#universalDynamicModalBody .dlux-system-settings-intro'),

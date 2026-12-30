@@ -86,11 +86,13 @@
             }
             select.addEventListener('change', () => { selection = null; });
             const position = () => {
+                const zoom = window.DluxDom?.zoom() || 1;
+                const [wide, high] = [window.innerWidth / zoom, window.innerHeight / zoom];
                 const rect = trigger.getBoundingClientRect();
-                const width = Math.min(360, window.innerWidth - 24);
-                tray.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))}px`;
-                tray.style.top = `${Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - tray.offsetHeight - 12))}px`;
-                tray.style.maxHeight = `${window.innerHeight - parseFloat(tray.style.top) - 12}px`;
+                const width = Math.min(360, wide - 24);
+                tray.style.left = `${Math.max(12, Math.min(rect.left / zoom, wide - width - 12))}px`;
+                tray.style.top = `${Math.max(12, Math.min(rect.bottom / zoom + 6, high - tray.offsetHeight - 12))}px`;
+                tray.style.maxHeight = `${high - parseFloat(tray.style.top) - 12}px`;
             };
             const open = () => {
                 if (!tray.matches(':popover-open')) tray.showPopover();

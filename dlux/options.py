@@ -765,19 +765,16 @@ def write_app_system_configs(values, *, request=None):
     write of the settings row — one ``write_app_system_config()`` per section
     would load and save the row once each.
     """
-    from django.apps import apps
+    from .system.settings_save import save_settings
 
-    SystemSettings = apps.get_model('dlux', 'SystemSettings')
-    from django.db import transaction
-
-    with transaction.atomic():
-        sys_settings, _ = SystemSettings.objects.select_for_update().get_or_create(pk=1)
-        extra = sys_settings.extra_config
+    def store(row):
+        extra = row.extra_config
         for namespace, value in values.items():
             extra = merge_app_system_config(extra, namespace, value)
-        app_bag = (extra.get(SYSTEM_APP_CONFIG_NAMESPACE) if isinstance(extra, dict) else None) or {}
-        sys_settings.extra_config = extra
-        sys_settings.save(update_fields=['extra_config'])
+        row.extra_config = extra
+
+    sys_settings = save_settings(store, update_fields=['extra_config'])
+    app_bag = (sys_settings.extra_config or {}).get(SYSTEM_APP_CONFIG_NAMESPACE) or {}
 
     if request is not None:
         try:
@@ -798,36 +795,45 @@ def write_app_system_configs(values, *, request=None):
     return {namespace: app_bag.get(namespace) for namespace in values}
 
 
+def card_title(request, card):
+    """The card's title for this request, or None when it fails (logged)."""
+    try:
+        return _resolve_registered_text(card['title'], request)
+    except Exception:
+        logger.exception("Options card '%s' title raised; skipping it.", card['id'])
+        return None
+
+
+def render_card(request, card, strings):
+    """One card as ``{id, title, icon, html}``, or None when it fails (logged)."""
+    from django.template.loader import render_to_string
+
+    try:
+        context = {'request': request, 'user': request.user, 'DLUX_STRINGS': strings}
+        builder = card['context_builder']
+        if builder is not None:
+            extra = builder(request)
+            if isinstance(extra, dict):
+                context.update(extra)
+        return {
+            'id': card['id'],
+            'title': _resolve_registered_text(card['title'], request),
+            'icon': card['icon'],
+            'html': render_to_string(card['template_name'], context, request=request),
+        }
+    except Exception:
+        logger.exception("Options card '%s' failed to render; skipping it.", card['id'])
+        return None
+
+
 def render_cards(request):
     """Render visible cards to a list of ``{id, title, icon, html}``.
 
     Every card is rendered inside its own ``try/except`` — a failing card is
     logged and dropped, never propagated, so the Options page always renders.
     """
-    from django.template.loader import render_to_string
     from .translations import get_current_language_code, get_strings
 
     strings = get_strings(get_current_language_code(request))
-    rendered = []
-    for card in get_visible_cards(request):
-        try:
-            context = {'request': request, 'user': request.user, 'DLUX_STRINGS': strings}
-            builder = card['context_builder']
-            if builder is not None:
-                extra = builder(request)
-                if isinstance(extra, dict):
-                    context.update(extra)
-            title = card['title']
-            if callable(title):
-                title = title(request)
-            html = render_to_string(card['template_name'], context, request=request)
-        except Exception:
-            logger.exception("Options card '%s' failed to render; skipping it.", card['id'])
-            continue
-        rendered.append({
-            'id': card['id'],
-            'title': title,
-            'icon': card['icon'],
-            'html': html,
-        })
-    return rendered
+    rendered = [render_card(request, card, strings) for card in get_visible_cards(request)]
+    return [card for card in rendered if card is not None]

@@ -1,0 +1,8 @@
+{# One accessibility switch: `mode` and `mode_name` of dlux/option_units.py. #}
+{% load dlux_tags %}<div class="dlux-options-switch-row" data-option-unit="{{ option_unit.id }}">
+    <label for="options-accessibility-{{ mode }}">{{ option_title }}</label>
+    {% if with_pin %}{% dlux_option_pin option_unit.id option_title %}{% endif %}
+    <div class="form-check form-switch">
+        <input id="options-accessibility-{{ mode }}" name="accessibility_{{ mode_name }}" class="form-check-input accessibility-switch" type="checkbox" data-accessibility="{{ mode }}">
+    </div>
+</div>

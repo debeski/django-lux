@@ -10,11 +10,12 @@ from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
-from django.urls import reverse
+from django.urls import include, path, reverse
 from django.utils import timezone
 
 from dlux.system.constants import REGISTRATION_ACTIVATION_PENDING_APPROVAL
 from dlux.signals import public_user_activated
+from dlux.utils.config import policy_link
 from dlux.models import GroupProfile, PublicRegistration, Scope, ScopeSettings, SystemSettings
 
 
@@ -573,6 +574,21 @@ class PolicyTextTests(TestCase):
         self.assertIn(f'href="{reverse("policy_page", args=["terms"])}"', html)
         self.assertNotIn('https://example.com/terms', html)
         self.assertIn('href="https://example.com/privacy"', html)
+
+    def test_the_link_is_there_when_the_settings_are_read_while_the_addresses_load(self):
+        """The first page of a server that just started may do that, for a superuser."""
+        links = []
+
+        class Loading:
+            @property
+            def urlpatterns(self):
+                links.append(policy_link('terms', {'terms_text': {'en': 'Terms'}}))
+                return [path('', include('dlux.urls'))]
+
+        with override_settings(ROOT_URLCONF=Loading()):
+            address = reverse('policy_page', args=['terms'])
+            self.assertEqual([str(link) for link in links], [address] * len(links))
+        self.assertTrue(links)
 
     def test_policy_page_shows_the_text_escaped_in_the_current_language(self):
         response = self.client.get(reverse('policy_page', args=['terms']))

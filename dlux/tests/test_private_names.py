@@ -11,6 +11,8 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+#: Everyday words in two languages: one of them may also be somebody's name.
+WORD_LISTS = {'dlux/translations/labels.py'}
 
 
 def _git(*args):
@@ -30,7 +32,7 @@ class PrivateNamesTests(SimpleTestCase):
         hits = []
         for name in _git('ls-files', '-z').split('\0'):
             path = REPO_ROOT / name
-            if not name or '/vendor/' in name or not path.is_file():
+            if not name or name in WORD_LISTS or '/vendor/' in name or not path.is_file():
                 continue
             if pattern.search(name):
                 hits.append(name)

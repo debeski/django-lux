@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -23,6 +24,7 @@ from dlux.discovery import (
     sanitize_navbar_config,
     sanitize_sidebar_config,
 )
+from dlux.translations import get_strings
 from dlux.system.constants import (
     DISCOVERY_PROFILE_LANDING,
     DISCOVERY_PROFILE_NAVBAR,
@@ -35,6 +37,7 @@ from dlux.system.constants import (
     ROUTE_ACTION_FORM,
     ROUTE_ACTION_MACHINERY,
     ROUTE_ACTION_PAGE,
+    NAVBAR_LEVELS,
 )
 
 
@@ -304,7 +307,6 @@ class SidebarDiscoveryTests(SimpleTestCase):
             "entries": [],
             "enable_reorder": False,
             "show_toolbar": False,
-            "show_sections_manager": False,
             "show_icons": False,
             "density": "roomy",
             "allow_user_density": False,
@@ -316,7 +318,6 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertFalse(sanitized["enabled"])
         self.assertFalse(sanitized["enable_reorder"])
         self.assertFalse(sanitized["show_toolbar"])
-        self.assertFalse(sanitized["show_sections_manager"])
         self.assertFalse(sanitized["show_icons"])
         self.assertEqual(sanitized["density"], "roomy")
         self.assertFalse(sanitized["allow_user_density"])
@@ -426,9 +427,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         })
         self.assertIn('dlux-sidebar-notification-badge d-none', disabled_html)
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_renders_saved_system_sidebar_items(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_renders_saved_system_sidebar_items(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -445,7 +446,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "options_view",
@@ -470,9 +471,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertEqual([entry["url_name"] for entry in navigation["entries"]], ["options_view"])
         self.assertTrue(navigation["entries"][0]["active"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_applies_per_language_label_override(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_applies_per_language_label_override(self, mock_get_system_config, mock_discover_routes_for):
         # Item overrides EN + AR explicitly; leaves FR unset to test fall-through.
         mock_get_system_config.return_value = {
             "default_language": "en",
@@ -491,7 +492,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
             },
         }
 
-        def _catalog(lang_code=None, include_system_items=False):
+        def _catalog(profile, lang_code=None, include_system_items=False):
             # The auto-discovered label itself follows the requested language.
             auto = "الخيارات" if str(lang_code or "").startswith("ar") else "Options"
             return [{
@@ -500,7 +501,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 "permissions": ["__dlux_authenticated__"], "permissions_explicit": True,
                 "group_key": "dlux", "group_label": "System", "group_icon": "bi-sliders",
             }]
-        mock_discover_sidebar_catalog.side_effect = _catalog
+        mock_discover_routes_for.side_effect = _catalog
 
         en_nav = build_sidebar_navigation(lang_code="en", user=_StubUser(), request_path="/x/")
         self.assertEqual(en_nav["entries"][0]["label"], "My Options")
@@ -530,9 +531,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         # Codes normalized/lowercased, values trimmed, empty labels dropped.
         self.assertEqual(labels, {"en": "My Options", "ar": "خياراتي"})
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_hides_manage_users_without_directory_access(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_hides_manage_users_without_directory_access(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -549,7 +550,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "manage_users",
@@ -573,9 +574,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
 
         self.assertEqual(navigation["entries"], [])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_shows_manage_users_for_staff_with_view_permission(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_shows_manage_users_for_staff_with_view_permission(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -592,7 +593,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "manage_users",
@@ -617,9 +618,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertEqual([entry["url_name"] for entry in navigation["entries"]], ["manage_users"])
         self.assertTrue(navigation["entries"][0]["active"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_reuses_cached_render_base_without_stale_active_state(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_reuses_cached_render_base_without_stale_active_state(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -630,7 +631,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "options_view",
@@ -662,15 +663,15 @@ class SidebarDiscoveryTests(SimpleTestCase):
         first = build_sidebar_navigation(lang_code="en", user=_StubUser(is_superuser=True), request_path="/sys/options/")
         second = build_sidebar_navigation(lang_code="en", user=_StubUser(is_superuser=True), request_path="/sys/users/")
 
-        self.assertEqual(mock_discover_sidebar_catalog.call_count, 1)
+        self.assertEqual(mock_discover_routes_for.call_count, 1)
         self.assertTrue(first["entries"][0]["active"])
         self.assertFalse(first["entries"][1]["active"])
         self.assertFalse(second["entries"][0]["active"])
         self.assertTrue(second["entries"][1]["active"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_cache_keeps_user_permissions_separate(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_cache_keeps_user_permissions_separate(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -680,7 +681,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "manage_users",
@@ -710,9 +711,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertEqual(denied["entries"], [])
         self.assertEqual([entry["url_name"] for entry in allowed["entries"]], ["manage_users"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_renders_saved_grouped_sidebar_items(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_renders_saved_grouped_sidebar_items(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -737,7 +738,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "options_view",
@@ -776,7 +777,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
             "permissions_explicit": True, "group_key": "dlux", "group_label": "System", "group_icon": "bi-sliders",
         }]
         config = {"default_language": "en", "translations": {}, "sidebar": {"entries": [folder]}}
-        with patch("dlux.discovery.render.discover_sidebar_catalog", return_value=catalog), \
+        with patch("dlux.discovery.render.discover_routes_for", return_value=catalog), \
                 patch("dlux.utils.get_system_config", return_value=config):
             return build_sidebar_navigation(lang_code="en", user=_StubUser(), sidebar_override=override)["entries"][0]
 
@@ -846,9 +847,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
                     shown.extend(entry[1] if isinstance(entry, tuple) else [entry])
                 self.assertCountEqual(shown, everything)
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_exact_match_wins_over_parent_prefix(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_exact_match_wins_over_parent_prefix(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -876,7 +877,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = []
+        mock_discover_routes_for.return_value = []
 
         navigation = build_sidebar_navigation(
             lang_code="en",
@@ -888,9 +889,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
         self.assertTrue(navigation["entries"][1]["items"][0]["active"])
         self.assertTrue(navigation["entries"][1]["has_active"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_falls_back_to_system_sidebar_for_stale_override(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_falls_back_to_system_sidebar_for_stale_override(self, mock_get_system_config, mock_discover_routes_for):
         mock_get_system_config.return_value = {
             "default_language": "en",
             "translations": {},
@@ -907,7 +908,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "options_view",
@@ -941,9 +942,9 @@ class SidebarDiscoveryTests(SimpleTestCase):
 
         self.assertEqual([entry["url_name"] for entry in navigation["entries"]], ["options_view"])
 
-    @patch("dlux.discovery.render.discover_sidebar_catalog")
+    @patch("dlux.discovery.render.discover_routes_for")
     @patch("dlux.utils.get_system_config")
-    def test_build_sidebar_navigation_hides_explicit_empty_permission_items_from_staff(self, mock_get_system_config, mock_discover_sidebar_catalog):
+    def test_build_sidebar_navigation_hides_explicit_empty_permission_items_from_staff(self, mock_get_system_config, mock_discover_routes_for):
         """Items with explicitly empty permissions are hidden from non-superusers."""
         mock_get_system_config.return_value = {
             "default_language": "en",
@@ -961,7 +962,7 @@ class SidebarDiscoveryTests(SimpleTestCase):
                 ],
             },
         }
-        mock_discover_sidebar_catalog.return_value = [
+        mock_discover_routes_for.return_value = [
             {
                 "kind": "item",
                 "id": "no_perms_view",
@@ -1096,154 +1097,43 @@ class DiscoveryBuilderAssetTests(SimpleTestCase):
         contents = self._setup_js
 
         self.assertIn('(state.showFormPages || !item.is_form_page)', contents)
-        self.assertIn("formToggle: builder.querySelector('[data-builder-form-toggle]')", contents)
+        self.assertIn('showFormPages: shown.switches.form,', contents)
         # The flag has to survive catalog normalization or the filter is inert.
         self.assertIn('is_form_page: Boolean(entry.is_form_page),', contents)
-
-    def test_sidebar_builder_uses_icon_picker_field_events(self):
-        contents = self._setup_js
-
-        self.assertIn("iconValue: builder.querySelector('[data-builder-icon-value]')", contents)
-        self.assertIn('function syncSelectedIconFromPicker()', contents)
-        self.assertIn('function commitAndRender()', contents)
-        self.assertIn('function renderAll() {\n            renderSelected();', contents)
-        self.assertNotIn('function renderAll() {\n            serialize();', contents)
-        self.assertNotIn('ICON_SUGGESTIONS.filter(icon => icon.includes(iconFilter))', contents)
-        self.assertNotIn("iconSearch: builder.querySelector('[data-builder-icon-search]')", contents)
 
     def test_navbar_root_picker_rejects_routes_that_need_context(self):
         contents = self._setup_js
 
         self.assertIn('if (entry.requires_args || entry.is_form_page) {', contents)
 
-    def test_navbar_builder_uses_inspector_shell_action_row_and_aligned_editor(self):
-        strings = {
-            'navbar_hierarchy_title': 'Navbar Hierarchy',
-            'navbar_hierarchy_desc': 'Arrange route crumbs.',
-            'navbar_root_selector': 'Navigation Root',
-            'navbar_root_selector_help': 'Choose root.',
-            'navbar_root_default_option': 'Default Root',
-            'navbar_root_home_option': 'Configured Homepage',
-            'navbar_add_manual_node': 'Add Group',
-            'move_up': 'Up',
-            'move_down': 'Down',
-            'sidebar_remove_entry': 'Remove',
-            'sidebar_move_root': 'Move To Root',
-            'navbar_node_inspector_empty': 'Select a node.',
-            'navbar_node_url': 'Optional URL',
-            'navbar_node_url_help': 'Leave blank.',
-            'navbar_selected_tree': 'Hierarchy Tree',
-            'navbar_selected_tree_desc': 'Select a node.',
-            'navbar_available_routes': 'Available Routes',
-            'sidebar_show_system_items': 'Show system items',
-            'label_keyword': 'Search',
-            'navbar_route_search': 'Search Route Labels',
-        }
-        contents = render_to_string('dlux/setup/navbar_builder.html', {
+    def _builder(self, name, **context):
+        return render_to_string(f'dlux/setup/{name}_builder.html', {
             'mode': 'setup',
-            'navbar_catalog_json': '[]',
-            'navbar_config_json': '{}',
             'languages_json': '{}',
-            'DLUX_STRINGS': strings,
+            'DLUX_STRINGS': get_strings('en'),
+            **context,
         })
 
-        self.assertIn('data-navbar-inspector-shell', contents)
-        self.assertNotIn('data-navbar-add-manual', contents)
-        self.assertNotIn('data-navbar-inspector-actions', contents)
-        self.assertNotIn('data-navbar-clear-selection', contents)
-        self.assertNotIn('data-navbar-label-inputs', contents)
-        self.assertNotIn('data-navbar-node-url', contents)
+    def test_both_builders_stand_on_the_shared_tree(self):
+        """One markup and one script (tests-e2e/tree_builder.test.mjs covers what they do)."""
+        parts = {'data-tree-list', 'data-tree-catalog', 'data-tree-inspector', 'data-tree-search', 'data-tree-into', 'data-tree-add-group'}
+        for name, own in (('navbar', f'data-levels="{NAVBAR_LEVELS}"'), ('sidebar', 'data-tree-switch="form"')):
+            with self.subTest(builder=name):
+                html = self._builder(name, navbar_levels=NAVBAR_LEVELS)
+                self.assertIn(own, html)
+                self.assertEqual(html.count('data-tree-builder'), 1)
+                self.assertLessEqual(parts, set(re.findall(r'data-tree-[a-z-]+', html)))
+                script = (
+                    Path(__file__).resolve().parents[1]
+                    / 'static' / 'dlux' / 'setup' / 'js' / f'{name}_editor.js'
+                ).read_text(encoding='utf-8')
+                self.assertIn('DluxTreeBuilder.create(', script)
+                self.assertIn('DluxInspectorFields.names(', script)
 
-        css = (Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'css' / 'main.css').read_text(encoding='utf-8')
-        self.assertNotIn('.dlux-navbar-builder__clear-action', css)
-        self.assertNotIn('.dlux-navbar-builder__editor-grid', css)
-        self.assertNotIn('.dlux-navbar-builder__label-fields', css)
-        self.assertIn('.dlux-navbar-builder__pane {\n  display: flex;', css)
-        self.assertIn('height: 560px;', css)
-        self.assertIn('max-height: 70vh;', css)
-        self.assertIn('.dlux-navbar-tree,\n.dlux-navbar-route-list {\n  flex: 1 1 auto;', css)
-        self.assertNotIn('.dlux-navbar-tree,\n.dlux-navbar-route-list {\n  min-height: 16rem;', css)
-
-        js = self._setup_js
-        self.assertIn("inspectorShell: builder.querySelector('[data-navbar-inspector-shell]')", js)
-        self.assertIn('window.DluxInspectorShell.create(refs.inspectorShell', js)
-        self.assertLess(js.index("id: 'add-group'"), js.index("id: 'move-up'"))
-        self.assertLess(js.index("id: 'move-up'"), js.index("id: 'move-down'"))
-        self.assertLess(js.index("id: 'move-down'"), js.index("id: 'remove'"))
-        self.assertLess(js.index("id: 'remove'"), js.index("id: 'move-root'"))
-        self.assertIn('const labelFields = languageRows().map', js)
-        self.assertIn("id: `label-${langCode}`", js)
-        self.assertIn("type: 'url'", js)
-        self.assertLess(js.index('const labelFields = languageRows().map'), js.index("id: 'url'"))
-        self.assertIn("presentation: 'popover'", js)
-        self.assertIn("getAnchor: () => refs.tree.querySelector('.dlux-navbar-node__surface.is-active')", js)
-        self.assertIn('dismissOnOutsideClick: true', js)
-        self.assertIn("dismissIgnoreSelector: '.dlux-navbar-node__surface'", js)
-        # The popover names the node it is editing, so the selection is legible
-        # even while the panel floats over the tree.
-        self.assertIn('getTitle: ({ selection }) => (selection ? nodeLabel(selection.node) : \'\')', js)
-        self.assertIn('function commitAndRender()', js)
-        render_block = js[js.index('function renderAll()'):js.index('function commitAndRender()')]
-        self.assertNotIn('serialize();', render_block)
-        self.assertNotIn("querySelector('[data-navbar-clear-selection]')", js)
-        self.assertNotIn("querySelector('[data-navbar-label-inputs]')", js)
-
-    def test_sidebar_builder_template_renders_the_form_pages_toggle(self):
-        contents = render_to_string('dlux/setup/sidebar_builder.html', {
-            'mode': 'setup',
-            'sidebar_catalog_json': '[]',
-            'sidebar_catalog_fallback_json': '[]',
-            'sidebar_config_json': '{}',
-            'languages_json': '{}',
-            'DLUX_STRINGS': {},
-        })
-
-        self.assertIn('data-builder-form-toggle', contents)
-        self.assertIn('Show form pages', contents)
-
-    def test_sidebar_builder_drives_its_actions_and_editor_through_the_shell(self):
-        js = self._setup_js
-
-        self.assertIn("inspectorShell: builder.querySelector('[data-builder-inspector-shell]')", js)
-        self.assertIn('window.DluxInspectorShell.create(refs.inspectorShell', js)
-
-        adapter = js[js.index('const sidebarInspectorShell'):js.index('function syncSelectedIconFromPicker()')]
-        # Action row order, previously fixed by the template's markup.
-        for earlier, later in (
-            ("id: 'add-group'", "id: 'add-selected'"),
-            ("id: 'add-selected'", "id: 'remove-selected'"),
-            ("id: 'remove-selected'", "id: 'add-all'"),
-            ("id: 'add-all'", "id: 'remove-all'"),
-            ("id: 'remove-all'", "id: 'move-root'"),
-            ("id: 'move-root'", "id: 'duplicate-entry'"),
-        ):
-            self.assertLess(adapter.index(earlier), adapter.index(later), f'{earlier} must precede {later}')
-        # Move To Root and Duplicate are selection-only; the rest are always offered.
-        self.assertIn('if (!selection) {\n                            return actions;\n                        }', adapter)
-
-        # One peer text field per language plus the icon, so all three share a row.
-        self.assertIn('const labelFields = languageRows().map', adapter)
-        self.assertIn("id: `label-${langCode}`", adapter)
-        self.assertIn("id: 'icon'", adapter)
-        self.assertIn("type: 'custom'", adapter)
-        self.assertLess(adapter.index('const labelFields'), adapter.index("id: 'icon'"))
-
-        self.assertIn("presentation: 'popover'", adapter)
-        self.assertIn('dismissOnOutsideClick: true', adapter)
-        self.assertIn("dismissIgnoreSelector: '.dlux-builder-node, .dlux-builder-item'", adapter)
-        self.assertIn(".dlux-builder-node.is-active, .dlux-builder-item.is-active", adapter)
-
-        # The old template-driven editor is gone from the builder entirely.
-        self.assertNotIn('function renderEditor()', js)
-        self.assertNotIn('function renderLabelInputs(', js)
-        self.assertNotIn('function setActionAvailability()', js)
-        self.assertNotIn("querySelectorAll('[data-builder-action]')", js)
-        self.assertNotIn("querySelector('[data-builder-label-inputs]')", js)
-
-        # Selecting an entry must not serialize; only a real edit commits.
-        render_block = js[js.index('function renderAll() {\n            renderSelected();'):]
-        render_block = render_block[:render_block.index('function commitAndRender()')]
-        self.assertNotIn('serialize();', render_block)
+    def test_the_ids_of_the_two_builders_differ(self):
+        ids = [re.findall(r'\bid="([^"]+)"', self._builder(name)) for name in ('navbar', 'sidebar')]
+        self.assertEqual(len(ids[0]), len(set(ids[0])))
+        self.assertFalse(set(ids[0]) & set(ids[1]))
 
     def test_sidebar_builder_keeps_per_language_label_overrides_on_load(self):
         """A stored override must survive normalization, or reopening the step drops it.
@@ -1264,81 +1154,18 @@ class DiscoveryBuilderAssetTests(SimpleTestCase):
         self.assertIn('group.labels = labels;', normalize)
         self.assertIn('item.labels = labels;', normalize)
 
-    def test_sidebar_builder_hosts_the_inspector_shell_and_parks_the_icon_picker(self):
-        contents = render_to_string('dlux/setup/sidebar_builder.html', {
-            'mode': 'setup',
-            'sidebar_catalog_json': '[]',
-            'sidebar_catalog_fallback_json': '[]',
-            'sidebar_config_json': '{}',
-            'languages_json': '{}',
-            'DLUX_STRINGS': {},
-        })
+    def test_sidebar_builder_parks_the_icon_picker(self):
+        contents = self._builder('sidebar')
 
-        # The action row and the editor are the shell's now; the template supplies a
-        # single host and nothing else.
-        self.assertIn('data-builder-inspector-shell', contents)
-        self.assertNotIn('data-builder-action=', contents)
-        self.assertNotIn('data-builder-selection-actions', contents)
-        self.assertNotIn('data-builder-clear-action', contents)
-        self.assertNotIn('data-builder-editor', contents)
-        self.assertNotIn('data-builder-label-inputs', contents)
-        # A leftover class from the pre-shell Navbar inspector, styled by nothing.
-        self.assertNotIn('dlux-navbar-inspector-actions', contents)
         # The shared picker reports a pick by writing to the form field its
-        # `field_name` names — with no such field the pick went nowhere, so the
-        # builder's scratch input carries that name.
+        # `field_name` names; the builder's scratch input carries that name.
         self.assertIn(
             'name="sidebar_builder_entry_icon" data-dlux-unsaved-ignore data-builder-icon-value',
             contents,
         )
         self.assertEqual(contents.count('name="sidebar_builder_entry_icon"'), 1)
-        # The picker is server-rendered once and parked; the inspector borrows the node.
         self.assertIn('data-builder-icon-picker-holder', contents)
-        self.assertIn('data-dlux-icon-picker', contents)
         self.assertIn('data-icon-field="sidebar_builder_entry_icon"', contents)
-        self.assertIn('dlux-sidebar-builder__pane-card', contents)
-        self.assertNotIn('h-100 dlux-sidebar-builder__pane-card', contents)
-        self.assertNotIn('data-builder-empty-inspector', contents)
-        self.assertNotIn('data-builder-icon-search', contents)
-        self.assertNotIn('col-xl-2', contents)
-
-        css = (Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'setup' / 'css' / 'main.css').read_text(encoding='utf-8')
-        # The shell owns the pinned Clear action and the field grid, so the builder's
-        # own inspector rules are gone.
-        self.assertNotIn('.dlux-sidebar-builder__clear-action', css)
-        self.assertNotIn('[data-builder-label-inputs]', css)
-        self.assertNotIn('.dlux-builder-label-field', css)
-        self.assertIn('.dlux-sidebar-builder__pane-card', css)
-        sidebar_pane_card_rules = css[
-            css.index('.dlux-sidebar-builder__pane-card'):
-            css.index('.dlux-sidebar-builder__pane-body')
-        ]
-        self.assertIn('height: 560px;', sidebar_pane_card_rules)
-        self.assertIn('max-height: 70vh;', sidebar_pane_card_rules)
-        self.assertIn('min-height: 380px;', sidebar_pane_card_rules)
-        self.assertIn('.dlux-sidebar-builder__pane-body', css)
-        sidebar_pane_body_rules = css[
-            css.index('.dlux-sidebar-builder__pane-body'):
-            css.index('.dlux-setup-builder .card')
-        ]
-        self.assertNotIn('\n  height:', sidebar_pane_body_rules)
-        self.assertNotIn('max-height:', sidebar_pane_body_rules)
-        self.assertIn('min-height: 0;', sidebar_pane_body_rules)
-        self.assertIn('overflow: hidden;', sidebar_pane_body_rules)
-        sidebar_list_rules = css[
-            css.index('.dlux-sidebar-tree,'):
-            css.index('.dlux-builder-available-group + .dlux-builder-available-group')
-        ]
-        self.assertIn('min-height: 0;', sidebar_list_rules)
-        self.assertIn('overflow: auto;', sidebar_list_rules)
-
-        js = self._setup_js
-        # Duplicate is an inspector action now; it stays disabled without a stored
-        # entry to copy.
-        self.assertIn("id: 'duplicate-entry'", js)
-        self.assertIn('disabled: !selectedStored,', js)
-        self.assertIn('const duplicateLabel = `${entryLabelForDisplay(location.entry)} ${copySuffix}`;', js)
-        self.assertIn('state.selected = { pane: \'selected\', id: duplicate.id, kind: duplicate.kind };', js)
 
 
 @override_settings(ROOT_URLCONF='dlux.tests.urls_with_crud_app')
@@ -1356,6 +1183,43 @@ class NavbarRouteLabelMapTests(SimpleTestCase):
         self.assertEqual(labels.get('/chapters'), 'Chapter List')
         self.assertNotIn('Chapter Edit', labels.values())
         self.assertNotIn('Chapter Detail', labels.values())
+
+    def test_a_name_made_from_the_route_comes_after_a_typed_one(self):
+        from dlux.navbar import build_navbar_hierarchy_crumbs
+
+        request = SimpleNamespace(
+            path='/chapters/', resolver_match=SimpleNamespace(view_name='chapter_list', url_name='chapter_list'))
+
+        def shown(lang_code, labels, **config):
+            navbar = {'enabled': True, 'hierarchy': {'nodes': [
+                {'kind': 'route', 'id': 'chapter_list', 'url_name': 'chapter_list', 'labels': labels, 'children': []}]}}
+            cache.clear()
+            with patch('dlux.utils.get_system_config', return_value={'default_language': 'en', **config}):
+                return build_navbar_hierarchy_crumbs(request, navbar, lang_code, {})[-1]['label']
+
+        self.assertEqual(shown('en', {}), 'Chapter List')
+        self.assertEqual(shown('en', {'ar': 'الفصول'}), 'الفصول')
+        self.assertEqual(shown('ar', {'ar': 'الفصول'}), 'الفصول')
+        # Named in the reader's language, the page has a translation of its own.
+        named = {'translations': {'en': {'chapter_list': 'Our chapters'}}}
+        self.assertEqual(shown('en', {'ar': 'الفصول'}, **named), 'Our chapters')
+        # A text borrowed from the default language is none.
+        tables = {'en': {'chapter_list': 'Our chapters'}, 'ar': {'other': 'آخر'}}
+        with patch('dlux.translations.runtime._discover_and_merge_translations', return_value=tables):
+            self.assertEqual(shown('ar', {'fr': 'Chapitres'}), 'Chapitres')
+            self.assertEqual(shown('ar', {}), 'Our chapters')
+
+    def test_a_label_the_view_declares_is_translated_when_it_is_lazy(self):
+        from django.utils.translation import gettext_lazy
+
+        from dlux.discovery import discover_routes
+        from dlux.tests.urls_with_crud_app import _view
+
+        for label, translated in (('Chapters', False), (gettext_lazy('Chapters'), True)):
+            with self.subTest(translated=translated), patch.object(_view, 'sidebar_label', label, create=True):
+                cache.clear()
+                entry = next(item for item in discover_routes(lang_code='en') if item['id'] == 'chapter_list')
+                self.assertEqual((entry['label'], entry['label_translated']), ('Chapters', translated))
 
 
 class HalfBuiltUrlconfTests(SimpleTestCase):

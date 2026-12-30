@@ -19,6 +19,7 @@ from django.core.cache import cache
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
+from dlux.links import profile_address
 from dlux.models import Scope, SystemSettings
 
 User = get_user_model()
@@ -504,7 +505,7 @@ class KnownDeviceLockoutTests(TestCase):
         notification = alerts.get().notification
         self.assertEqual(notification.level, 'warning')
         self.assertEqual(notification.metadata.get('message_key'), 'login_lockout_alert_message')
-        self.assertEqual(notification.target_url, reverse('user_profile'))
+        self.assertEqual(notification.target_url, profile_address('security'))
         session = attacker.session
         self.assertFalse(session.get('_dlux_notification_flash_queue'), 'the attempt was told about the alert')
 

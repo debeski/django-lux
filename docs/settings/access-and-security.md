@@ -7,7 +7,7 @@ Step 4 of [System Settings](../system-configuration.md).
 
 ## Sign-in and sessions
 
-What needs mail (email 2FA, the forgotten password and public registration) is locked, with its value kept, until [email](email.md) is on and a test email was sent.
+What needs mail (email 2FA, the forgotten password and public registration) can be turned on only when [email](email.md) is on and a test email was sent. One that is on stays on while mail does not work, and can always be turned off.
 
 | Setting | Default | What it does |
 |---|---|---|

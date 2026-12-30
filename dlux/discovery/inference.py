@@ -2,9 +2,11 @@
 
 from django.apps import apps
 from django.utils.encoding import force_str
+from django.utils.functional import Promise
 
 from .callbacks import declared_permissions, view_option
 from .meta import SYSTEM_ROUTE_META, _route_leaf
+from ..system.menu_entries import clean_menu_labels
 
 
 GROUP_ICON_DEFAULTS = {
@@ -160,9 +162,15 @@ def _group_label(group_key, strings, lang_code=None):
 
 
 def _infer_label(url_name, strings, model=None, callback=None):
+    return _infer_named_label(url_name, strings, model=model, callback=callback)[0]
+
+
+def _infer_named_label(url_name, strings, model=None, callback=None):
+    """``(label, source)``: the text key the label was read from, True for a lazy
+    translation, '' for one that reads the same in every language."""
     explicit = view_option(callback, 'sidebar_label')
     if explicit:
-        return _plain_text(explicit)
+        return _plain_text(explicit), isinstance(explicit, Promise) or ''
 
     leaf = _route_leaf(url_name)
     namespace = url_name.split(':')[0] if ':' in url_name else ''
@@ -170,7 +178,8 @@ def _infer_label(url_name, strings, model=None, callback=None):
     group_label = _group_label(group_key, strings)
 
     if leaf in SYSTEM_ROUTE_META:
-        return _plain_text(strings.get(SYSTEM_ROUTE_META[leaf]['label_key'], _humanize(leaf)))
+        key = SYSTEM_ROUTE_META[leaf]['label_key']
+        return _plain_text(strings.get(key, _humanize(leaf))), key
 
     candidates = [
         f'view_{leaf}',
@@ -181,20 +190,31 @@ def _infer_label(url_name, strings, model=None, callback=None):
     ]
     for key in candidates:
         if key and key in strings:
-            return _plain_text(strings[key])
+            return _plain_text(strings[key]), key
 
     if model is not None:
         from ..translations import resolve_model_label
         if leaf in ['dashboard', 'index', 'home']:
-            return _plain_text(strings.get(f'{model._meta.app_label}_{leaf}', _humanize(f'{model._meta.app_label} {leaf}')))
+            key = f'{model._meta.app_label}_{leaf}'
+            return _plain_text(strings.get(key, _humanize(f'{model._meta.app_label} {leaf}'))), key
         # Every model-name label (list pages and generic model routes alike)
         # resolves through the shared plural→singular→raw entry point.
-        return _plain_text(resolve_model_label(model, strings))
+        return _plain_text(resolve_model_label(model, strings)), _model_label_source(model, strings)
 
     if leaf in ['dashboard', 'index', 'home'] and namespace:
-        return _plain_text(f"{group_label} {_humanize(leaf)}")
+        return _plain_text(f"{group_label} {_humanize(leaf)}"), ''
 
-    return _plain_text(_humanize(leaf))
+    return _plain_text(_humanize(leaf)), ''
+
+
+def _model_label_source(model, strings):
+    name = model._meta.model_name
+    for key in (f'models_{name}', f'model_{name}'):
+        if strings.get(key):
+            return key
+    # Django builds a lazy plural for a model that names none, so ask what Meta says.
+    meta = model._meta.original_attrs
+    return isinstance(meta.get('verbose_name_plural', meta.get('verbose_name')), Promise) or ''
 
 
 def _infer_permissions(url_name, model, callback):
@@ -264,15 +284,11 @@ def _normalize_sidebar_labels(value):
     sidebar entry per display language. Values are plain-text sanitized; empty
     codes/labels are dropped. Returns ``{}`` when nothing usable is present.
     """
-    if not isinstance(value, dict):
-        return {}
-    labels = {}
-    for raw_code, raw_label in value.items():
-        code = str(raw_code or '').strip().lower()
-        label = str(_plain_text(raw_label) or '').strip()
-        if code and label:
-            labels[code] = label
-    return labels
+    return clean_menu_labels(
+        value,
+        lambda code: str(code or '').strip().lower(),
+        lambda label: _plain_text(label).strip(),
+    )
 
 
 def _pick_sidebar_label(labels, lang_code):

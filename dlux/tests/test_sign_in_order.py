@@ -21,7 +21,7 @@ from dlux.auth.trust import enforce_single_active_session, sync_session_device_m
 from dlux.models import ActivityLog, Profile, SocialIdentity
 from dlux.tests.client_app_case import ClientAppCase
 from dlux.tests.test_connected_accounts import NEW, PASSWORD, Base, claims
-from dlux.views import twofa
+from dlux.views import profile, twofa
 
 User = get_user_model()
 
@@ -223,7 +223,7 @@ class ApprovalInTwoTabsTests(ClientAppCase):
         self.assertNotIn(approval_session.SESSION_KEY, self.client.session)
 
     def test_the_answer_is_given_while_the_other_tab_waits_for_its_page(self):
-        real, answered = twofa.get_2fa_config, []
+        real, answered = profile.may_link_device, []
 
         def slow(*args):
             if not answered:
@@ -231,6 +231,6 @@ class ApprovalInTwoTabsTests(ClientAppCase):
                 answered[0] = self.client.post(self.ask(), {'decision': 'allow'}).status_code
             return real(*args)
 
-        with patch('dlux.views.profile.get_2fa_config', slow):
+        with patch.object(profile, 'may_link_device', slow):
             self.assertEqual(self.opens_a_page(), 200)
         self.assertEqual((answered, self.opens_a_page()), ([200], 200))

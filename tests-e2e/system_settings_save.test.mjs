@@ -24,26 +24,30 @@ test('unchanged settings save from every Options category with a display-name se
     await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
     const categories = await page.locator('.dlux-system-settings-tile[data-dlux-settings-step]')
       .evaluateAll((tiles) => tiles.map((tile) => tile.dataset.dluxSettingsStep));
-    assert.equal(categories.length, 19);
+    assert.equal(categories.length, 20);
 
     for (const category of categories) {
       // The window keeps the last form until the next one is there.
       await page.evaluate(() => document.querySelectorAll('#universalDynamicModal form').forEach((form) => form.classList.add('e2e-last')));
       await page.click(`.dlux-system-settings-tile[data-dlux-settings-step="${category}"]`);
-      const sender = page.locator('#universalDynamicModal form:not(.e2e-last) [name="email_config_default_from_email"]');
-      await sender.waitFor({ state: 'attached' });
-      assert.equal(await sender.inputValue(), 'Office <info@example.com>');
-      assert.equal(await sender.getAttribute('type'), 'text');
-      if (category !== 'email') {
-        await sender.evaluate((input) => {
-          input.type = 'email';
-          input.value = 'Office <info@example.com>';
-        });
-        assert.equal(await sender.evaluate((input) => input.checkValidity()), false);
-      }
+      const form = page.locator('#universalDynamicModal form:not(.e2e-last)');
+      await form.waitFor({ state: 'attached' });
+      const sender = form.locator('[name="email_config_default_from_email"]');
+      // The window of a step with a form of its own carries nothing of the Email step.
+      if (await sender.count()) {
+        assert.equal(await sender.inputValue(), 'Office <info@example.com>');
+        assert.equal(await sender.getAttribute('type'), 'text');
+        if (category !== 'email') {
+          await sender.evaluate((input) => {
+            input.type = 'email';
+            input.value = 'Office <info@example.com>';
+          });
+          assert.equal(await sender.evaluate((input) => input.checkValidity()), false);
+        }
+      } else assert.notEqual(category, 'email');
 
       const saveResponse = page.waitForResponse((response) =>
-        response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/modals/manager/')
+        response.request().method() === 'POST' && new URL(response.url()).pathname.includes('/sys/settings/step/')
       );
       await shownAgain(page, async () => {
         await page.locator('#universalDynamicModal .dlux-btn-submit').click();

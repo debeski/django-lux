@@ -26,7 +26,9 @@ export function faintText(within) {
   const distinct = (colours) => [...new Map(colours.map((colour) => [colour.map(Math.round).join(), colour])).values()];
   const surfaces = (element) => {
     const chain = [];
-    for (let node = element; node; node = node.parentElement) chain.unshift(node);
+    // The name of a filter lies over its field, not in it.
+    const field = element.closest('.dlux-filter-name')?.parentElement.querySelector('input, select, textarea');
+    for (let node = field || element; node; node = node.parentElement) chain.unshift(node);
     let current = [[255, 255, 255]];
     for (const node of chain) {
       const style = getComputedStyle(node);

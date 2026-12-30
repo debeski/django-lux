@@ -1,0 +1,9 @@
+{% extends 'dlux/base.html' %}
+{% load django_tables2 dlux_tags static %}
+{% block content %}
+{% if ribbon %}{% dlux_ribbon %}{% endif %}
+{% if window %}<div class="modal" id="e2eWindow" tabindex="-1"><div class="modal-dialog"><div class="modal-content">{% render_table table %}</div></div></div>
+{% else %}{% render_table table %}{% endif %}
+{% if other %}{% render_table other %}{% endif %}
+{% endblock %}
+{% block scripts %}{{ block.super }}{% if request.e2e_late %}<script src="{% static 'e2e/js/late.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}{% endblock %}

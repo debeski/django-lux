@@ -1,7 +1,9 @@
+from urllib.parse import urlencode
+
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, resolve_url
 from django.urls import reverse
 
 from .notifications import notify
@@ -84,6 +86,9 @@ def require_current_password(request, redirect_name='user_profile', field_name='
     """
     Enforce current-password confirmation for a POST action.
 
+    ``redirect_name`` is the page a refused plain form post goes to, by URL name or address;
+    confirming another way (below) leads there too.
+
     ``allow_recent`` lets a script's request through without a password when the person
     typed it in this session within the last ten minutes. Leave it out for an action that
     gives lasting access or cannot be undone. The page still asks "are you sure"
@@ -108,11 +113,10 @@ def require_current_password(request, redirect_name='user_profile', field_name='
         if recently_confirmed(request):
             return None
         message = s.get('identity_confirm_needed', 'Confirm that it is you first.')
+        confirm_url = f"{reverse('confirm_identity')}?{urlencode({'next': resolve_url(redirect_name)})}"
         if is_ajax:
-            return JsonResponse({
-                'status': 'error', 'message': message, 'confirm_url': reverse('confirm_identity'),
-            }, status=400)
-        return redirect('confirm_identity')
+            return JsonResponse({'status': 'error', 'message': message, 'confirm_url': confirm_url}, status=400)
+        return redirect(confirm_url)
 
     refusal = own_password_refusal(request, current_password, allow_recent=allow_recent and is_ajax)
     if not refusal:

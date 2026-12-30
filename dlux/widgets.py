@@ -53,7 +53,9 @@ class DluxFileInput(forms.ClearableFileInput):
         data['clear_action'] = string('clear_action', 'Clear file')
         if value and hasattr(value, 'url'):
             data['file_url'] = value.url
-            data['display_name'] = getattr(value, 'name', '').split('/')[-1] or str(value)
+            from .middleware import get_current_user
+            from .utils.file_names import name_beside_form
+            data['display_name'] = name_beside_form(value, get_current_user()) or str(value)
             display_name = data['display_name'].lower()
             if display_name.endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico')):
                 data['icon_class'] = 'bi bi-file-earmark-image-fill'
@@ -405,6 +407,8 @@ class DluxLookupInput(forms.Widget):
         self.allow_create = False
         self.confirm = False
         self.typed = ''
+        #: False when only a text was posted: "12" is then a name, not a key.
+        self.picked = True
         self.rows = []
         super().__init__(attrs=attrs)
 
@@ -425,6 +429,7 @@ class DluxLookupInput(forms.Widget):
             # The field's own name carrying a name rather than a key: what a
             # test or an API client posts, and it resolves the same way.
             self.typed = self.typed or picked
+        self.picked = bool(picked)
         return picked or self.typed
 
     def get_context(self, name, value, attrs):
