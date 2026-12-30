@@ -50,6 +50,7 @@ class WaitTests(SimpleTestCase):
             own_migrations.logger.warning('begin')
             own_migrations._wait()
         used.close.assert_called_once_with()
+        used.close_pool.assert_called_once_with()
         return pauses, logs.output[1:]
 
     def test_nothing_missing_costs_no_pause(self):

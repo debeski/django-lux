@@ -57,6 +57,9 @@ def _wait():
         logger.warning('The migrations of this DjangoLux release cannot be compared with the database.', exc_info=True)
     finally:
         connection.close()
+        # Django keeps a pool (PostgreSQL, ``OPTIONS['pool']``) for the whole process, so a fork would share its connections.
+        if close_pool := getattr(connection, 'close_pool', None):
+            close_pool()
 
 
 def wait_for_own_migrations():
