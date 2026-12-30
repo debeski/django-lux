@@ -238,6 +238,15 @@ inline update and rollback, it restarts the command:
 4. After `--grace-seconds` (default 30) it sends SIGKILL to the group.
 5. Only then does it start the command again, under the new release.
 
+That happens before the new release's migrations are applied: Composer recreates
+`worker`, whose steps apply them, only then, and the entrypoint's boot gate runs only when a
+container starts. So the release waits by itself. When DjangoLux runs from the runtime
+volume, a web process (while it loads the site, before gunicorn or `runserver` listens) and
+`dlux_worker` compare DjangoLux's own migrations with the database every half second and go on
+once none is missing (`dlux.updater.own_migrations`). Visitors keep the maintenance page until then.
+After ten minutes without them the site opens as it is and the log names what is missing. A database
+that does not answer is not waited for. A copy from the image, on a laptop or in a test never waits.
+
 A SIGTERM or SIGINT sent to the supervisor (`docker stop`) is passed on and waited
 on the same way, and the supervisor exits with the command's exit code.
 

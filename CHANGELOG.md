@@ -6,6 +6,10 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
+## Unreleased
+
+- **An Update Opens The Site After Its Migrations**: the supervisor restarts `web` and `worker` as soon as an update moves the runtime pointer, some seconds before Composer's migration step, and a signed-in page that read a new column ended in a 500 until then. A release that runs from the runtime volume now waits for its own migrations before it serves (`dlux.updater.own_migrations`), for ten minutes at most; visitors keep the maintenance page. It is part of the release, so it needs no new image.
+
 ## v1.22.0b1
 
 - **Bottom Bar For Phones, What It Stores And Holds**: `SystemSettings.bottom_bar_config` (migration `0040`, additive, with a database default; off by default) holds a bar beside the sidebar or in its place, from the sidebar's entries or an own list, with four to six places, and goes through export, import, undo and the activity log. `{% dlux_bottom_bar as bar %}` works out the entries for one person on the server, after the project's own context processors: a page they may not open is in no part of it. Pages of the sidebar that find no place are under More, one entry is active, a view's `menu_active_for` and `dlux_exclude = ('bottom_bar',)` and the context's `dlux_hidden_routes` have a say. See `docs/bottom-bar.md`.
