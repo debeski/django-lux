@@ -191,7 +191,10 @@ def fill(request, model, name, progress=None):
 
 def take_away(request, model, name):
     """Delete the automatic texts of the field ``name`` of ``model``, and none of a person; what ``_logged()`` says."""
-    taken = _table().objects.filter(content_type=_type(model), field_name=name, by_person=False).delete()[0]
+    using = router.db_for_write(_table())
+    rows = _table().objects.filter(content_type=_type(model), field_name=name, by_person=False)
+    # Without a signal for each row, which nobody waits for: nothing hangs on a text, and the log gets one entry.
+    taken = rows._raw_delete(using)
     forget_read()
     return _logged(request, 'SECOND_LABELS_TAKEN', model, name, taken)
 
