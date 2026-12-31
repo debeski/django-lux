@@ -1336,6 +1336,82 @@ class InterruptedPreparationTests(TestCase):
         row.refresh_from_db()
         self.assertEqual((row.status, row.is_active), ("awaiting_recreate", True))
 
+    def killed_in_its_backup(self, build, row):
+        """``build`` starts the backup of ``row`` and dies in it, as a killed worker does."""
+        from unittest import mock
+
+        from django.apps import apps
+
+        with mock.patch("dlux.backup.create.write_system_backup", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            build(row)
+        row.refresh_from_db()
+        backup = apps.get_model("dlux", "SystemBackup").objects.get(trigger="update")
+        self.assertEqual((backup.status, row.backup_token), ("running", backup.token))
+        return backup
+
+    @expect_logs(("dlux", "WARNING"))
+    def test_the_unfinished_backup_ends_with_its_update_and_is_not_tried_again(self):
+        from unittest import mock
+
+        from dlux.models import DluxImageUpdate
+
+        for build, start in (
+            (self.service._create_backup, lambda: self.package_run("backing_up")),
+            (self.service._begin_image_update, lambda: DluxImageUpdate.objects.create(target_version="2.0.0")),
+        ):
+            with self.subTest(build.__name__):
+                backup = self.killed_in_its_backup(build, start())
+                with mock.patch("dlux.backup.retry.system_backup_worker_available", return_value=True):
+                    self.service.recover_lost_operation()
+                backup.refresh_from_db()
+                self.assertEqual((backup.status, backup.next_attempt_at), ("failed", None))
+                self.assertIn("task worker stopped", backup.error)
+                backup.delete()
+
+    @expect_logs(("dlux", "WARNING"))
+    def test_a_backup_that_a_living_process_still_builds_is_never_ended(self):
+        import subprocess
+        import sys
+
+        run = self.package_run("backing_up")
+        backup = self.killed_in_its_backup(self.service._create_backup, run)
+        builder = subprocess.Popen(
+            [sys.executable, "-c",
+             "import fcntl, sys, time\n"
+             "held = open(sys.argv[1], 'r+')\n"
+             "fcntl.flock(held, fcntl.LOCK_SH)\n"
+             "print('held', flush=True)\n"
+             "time.sleep(60)\n", str(self.store.backup_lock_file)],
+            stdout=subprocess.PIPE,
+        )
+        self.addCleanup(builder.stdout.close)
+        self.addCleanup(builder.wait)
+        self.addCleanup(builder.kill)
+        self.assertEqual(builder.stdout.readline().strip(), b"held")
+        self.service.recover_lost_operation()
+        run.refresh_from_db()
+        backup.refresh_from_db()
+        self.assertEqual((run.status, backup.status), ("failed", "running"))
+
+        builder.kill()
+        builder.wait()
+        self.service._fail_orphaned_backup(run)
+        backup.refresh_from_db()
+        self.assertEqual(backup.status, "failed")
+
+    def test_a_finished_backup_or_a_retry_at_work_stays_as_it_is(self):
+        from django.apps import apps
+
+        for status, attempts in (("completed", 1), ("running", 2)):
+            run = self.package_run("backing_up")
+            backup = apps.get_model("dlux", "SystemBackup").objects.create(
+                status=status, trigger="update", attempt_count=attempts)
+            type(run).objects.filter(pk=run.pk).update(backup_token=backup.token)
+            self.service.recover_lost_operation()
+            backup.refresh_from_db()
+            self.assertEqual(backup.status, status)
+
     def test_every_tick_looks_for_one(self):
         from unittest import mock
 

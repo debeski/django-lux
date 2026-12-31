@@ -321,6 +321,12 @@ backups built outside the worker, such as `dlux_backup` from the command line.
 Retries started from the web tier go to a worker or wait. The page never builds a
 backup inside a status request.
 
+The backup of an update or a rollback ends with it: when the worker dies before the
+hand-off, the next one fails the update and its unfinished backup together, and that
+backup gets no retry. A lock on the runtime volume, `state/update-backup.lock`, which
+the building process holds, tells a dead one from one that is still at work; a backup
+that is still being built is left alone.
+
 ### Retries
 
 A failed or stalled attempt is retried automatically when all of these hold:
@@ -489,6 +495,11 @@ it. There are two ways back to that backup:
   table that the older release does not know, such as a linked device. Use the first way
   then.
 
+A backup made on the newer release, before the rollback, matches the database but not the
+code. When its rows have fields that the older release does not know, the restore stops
+without changing anything and names both versions: update to the backup's version, then
+restore. **Ignore version mismatch** does not help there.
+
 ### Restoring a chain
 
 Restoring an increment resolves the chain from base to member using the cleartext
@@ -497,11 +508,6 @@ follows `parent_root` → `root` links and refuses a missing, foreign or swapped
 before anything is wiped. Every member must share the base's migration state.
 
 The base loads as a normal restore. Then each increment, in order and in the same
-A backup made on the newer release, before the rollback, matches the database but not the
-code. When its rows have fields that the older release does not know, the restore stops
-without changing anything and names both versions: update to the backup's version, then
-restore. **Ignore version mismatch** does not help there.
-
 transaction, raw-deletes its `deleted/` keys and their implicit many-to-many links in
 every model, then upserts its rows (deserialized saves update by primary key), so that a
 new row may carry the unique value of a deleted one. The chain commits as a whole or not

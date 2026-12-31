@@ -1881,6 +1881,7 @@ class UpdateService:
         report = {**(run.report or {}), "interrupted": True}
         if preparing:
             report["failed_stage"] = run.status
+            self._fail_orphaned_backup(run)
         run.report = report
         run.append_log(_log_line(
             "dlux_update_log_worker_restarted",
@@ -1926,6 +1927,27 @@ class UpdateService:
         self._complete(run, status=status, report=report, error=error)
         return run
 
+    def _fail_orphaned_backup(self, run):
+        """Fail the backup that ``run``'s dead worker left unfinished, without a retry: its update is over.
+
+        One that a living process still builds is left alone.
+        """
+        from dlux.backup import fail_lost_system_backup
+
+        if not run.backup_token:
+            return
+        try:
+            with self.store.backup_lock(exclusive=True) as nobody_builds, transaction.atomic():
+                # Only the first attempt is built under the lock; a retry is a task of its own,
+                # which waits for the row here and then finds it ended.
+                backup = apps.get_model("dlux", "SystemBackup").objects.select_for_update().filter(
+                    token=run.backup_token, attempt_count__lte=1,
+                ).first()
+                if nobody_builds and backup is not None:
+                    fail_lost_system_backup(backup.pk, retryable=False)
+        except Exception:
+            logger.warning("Could not end the backup of an interrupted update.", exc_info=True)
+
     def recover_lost_operation(self):
         """End an update whose worker died while it was still this side's work.
 
@@ -1961,6 +1983,7 @@ class UpdateService:
                 self.store.set_maintenance(False)
             except Exception:
                 logger.warning("Could not clear maintenance after an interrupted update.", exc_info=True)
+            self._fail_orphaned_backup(row)
             self._fail_image_update(row, UpdaterError(INTERRUPTED_BACKUP))
 
     def _restore_interrupted_source(self, state, run):
@@ -2484,12 +2507,17 @@ class UpdateService:
         if mode == Run.BACKUP_SKIP:
             return None
         SystemBackup = apps.get_model("dlux", "SystemBackup")
-        backup = SystemBackup.objects.create(
-            requested_by_username=run.requested_by_username,
-            trigger=SystemBackup.TRIGGER_UPDATE,
-            media_included=(mode == Run.BACKUP_FULL),
-        )
-        run_system_backup(backup.pk)
+        with self.store.backup_lock() as locked:
+            backup = SystemBackup.objects.create(
+                requested_by_username=run.requested_by_username,
+                trigger=SystemBackup.TRIGGER_UPDATE,
+                media_included=(mode == Run.BACKUP_FULL),
+            )
+            if locked:
+                # Named before it is built, for whoever finds this update without its worker.
+                run.backup_token = backup.token
+                run.save(update_fields=["backup_token"])
+            run_system_backup(backup.pk)
         backup.refresh_from_db()
         if backup.status != SystemBackup.STATUS_COMPLETED:
             raise UpdaterError("The required pre-update system backup failed.")
