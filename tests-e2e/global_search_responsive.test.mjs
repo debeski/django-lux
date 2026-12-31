@@ -156,7 +156,10 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       await found('north press volume two');
       assert.equal(most, 1);
       assert.ok(asked.length <= 8, String(asked));
-      assert.equal(asked.at(-1), 'north press volume two words');
+      // The choice is remembered, and another test may have left either.
+      const kind = asked.at(-1).split(' ').at(-1);
+      const other = { words: 'exact', exact: 'words' }[kind];
+      assert.equal(asked.at(-1), `north press volume two ${kind}`);
       assert.deepEqual(await page.evaluate(() => window.e2eShown), ['Found north press volume two']);
 
       // Back to the text under way: it is asked once.
@@ -168,7 +171,7 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       await input.fill('tide');
       await found('tide');
       await page.waitForTimeout(1200);
-      assert.deepEqual(asked, ['tide words']);
+      assert.deepEqual(asked, [`tide ${kind}`]);
 
       // The other kind of search for the same text is another search.
       asked.length = 0;
@@ -176,7 +179,7 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       await page.waitForTimeout(300);
       await page.click('[data-global-search-match]');
       await found('wind');
-      assert.deepEqual(asked, ['wind words', 'wind exact']);
+      assert.deepEqual(asked, [`wind ${kind}`, `wind ${other}`]);
 
       // Closed meanwhile: nothing comes back, and nothing more is asked.
       asked.length = 0;
@@ -186,7 +189,7 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
       await page.waitForTimeout(300);
       await page.mouse.click(600, 700);
       await page.waitForTimeout(1500);
-      assert.deepEqual(asked, ['harbour exact']);
+      assert.deepEqual(asked, [`harbour ${other}`]);
       assert.equal(await page.locator('[data-global-search-results]').isVisible(), false);
 
       // Enter opens what the arrows chose.
