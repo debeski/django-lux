@@ -2,13 +2,19 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
+from dlux.system.constants import SETUP_STEP_SLUGS
 from dlux.system.normalizers import normalize_language_catalog
 from dlux.tests.settings_markup import markup_by_step
-from dlux.translations import discover_translation_languages
+from dlux.translations import discover_translation_languages, get_strings, runtime
 
 
 CUSTOM_CATALOG = {
@@ -85,3 +91,87 @@ class CustomLanguageFormTests(TestCase):
         self.assertEqual(cleaned['sw']['name'], 'Kiswahili')
         self.assertEqual(cleaned['ckb']['dir'], 'rtl')
         self.assertIn('en', cleaned)
+
+
+class DefaultLanguageWithoutTextsTests(TestCase):
+    """A default language that DjangoLux has no texts in: what it lacks is in English, on every page."""
+
+    PAGES = (
+        'account_overview', 'user_profile', 'initial_user_setup', 'link_device', 'options_view', 'manage_users', 'pending_registrations',
+        'user_activity_log', 'reports_overview', 'reports_overview_xlsx', 'reports_print', 'system_backup_page', 'manage_sections',
+        'manage_scopes', 'get_scope_form', 'manage_groups', 'get_group_form', 'modal_user', 'manage_assets', 'manage_assets_prune',
+        'manage_links', 'client_app_add', 'control_panel', 'dlux_operations_panel', 'global_search', 'confirm_identity',
+        'setup_totp', 'scanlink_releases_modal', 'system_settings_export', 'notifications_list', 'user_table_columns',
+    )
+    PUBLIC_PAGES = ('login', 'register', 'password_reset', 'password_reset_done', 'email_code_start', 'session_ended')
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.people = {
+            'administrator': get_user_model().objects.create_superuser('root', 'root@example.com', 'pw'),
+            'clerk': get_user_model().objects.create_user('clerk', password='pw'), 'visitor': None}
+
+    def answers(self, default_language):
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.languages = normalize_language_catalog({'fr': 'Français'})
+        row.default_language = default_language
+        row.save()
+        cache.clear()
+        found = {}
+        for person, user in self.people.items():
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            addresses = [reverse(name) for name in (self.PAGES if user else self.PUBLIC_PAGES)]
+            if person == 'administrator':
+                addresses += [reverse('settings_step', args=[slug]) for slug in SETUP_STEP_SLUGS]
+            for address in addresses:
+                found[person, address] = self.client.get(address).status_code
+        return found
+
+    def test_every_page_opens(self):
+        english = self.answers('en')
+        self.assertGreater(list(english.values()).count(200), 50)
+        self.assertEqual(self.answers('fr'), english)
+        self.client.logout()
+        self.assertIn(get_strings('en')['login_submit'], self.client.get(reverse('login')).content.decode())
+
+    def tables(self, default_language, catalog, owned=frozenset({'shop_go', 'shop_keep'}), **overrides):
+        config = {'default_language': default_language, 'translations': overrides}
+        with mock.patch.object(runtime, '_discover_and_merge_translations', return_value=catalog), \
+                mock.patch.object(runtime, '_dlux_owned_keys', return_value=owned or runtime._dlux_owned_keys()), \
+                mock.patch.object(runtime, '_language_config', return_value=config):
+            return {code: get_strings(code) for code in ('en', 'ar', 'fr')}
+
+    def test_english_fills_only_what_the_default_language_lacks(self):
+        english, arabic = {'shop_go': 'Cancel', 'shop_keep': 'Save'}, {'shop_go': 'إلغاء', 'shop_keep': 'حفظ'}
+        french = {'shop_go': 'Annuler', 'shop_keep': 'Enregistrer'}
+
+        none = self.tables('fr', {'en': english, 'ar': arabic}, fr={'shop_keep': 'Garder'})
+        self.assertEqual(none['fr'], {'shop_go': 'Cancel', 'shop_keep': 'Garder'})
+        self.assertEqual((none['en'], none['ar']), (english, arabic))
+        part = self.tables('fr', {'en': english, 'ar': arabic, 'fr': {'shop_go': 'Annuler'}})
+        self.assertEqual(part['fr'], {'shop_go': 'Annuler', 'shop_keep': 'Save'})
+        whole = self.tables('fr', {'en': english, 'ar': arabic, 'fr': french})
+        self.assertEqual((whole['fr'], whole['en'], whole['ar']), (french, english, arabic))
+        # A default language comes before English for a language that lacks a text.
+        self.assertEqual(self.tables('ar', {'en': english, 'ar': arabic, 'fr': {'shop_go': 'Annuler'}})['fr'],
+                         {'shop_go': 'Annuler', 'shop_keep': 'حفظ'})
+
+    def test_a_text_the_project_has_in_english_alone_stays_out_of_arabic(self):
+        """Its Arabic is the wording in the project's code, which only a missing text brings up."""
+        catalog = {'en': {'shop_go': 'Cancel', 'shop_lamp': 'Lamp'}, 'ar': {'shop_go': 'إلغاء'}}
+        self.assertEqual(self.tables('ar', catalog)['ar'], {'shop_go': 'إلغاء'})
+        self.assertEqual(self.tables('fr', catalog)['fr'], {'shop_go': 'Cancel', 'shop_lamp': 'Lamp'})
+
+    def test_the_bundled_languages_are_what_they_were(self):
+        catalog = runtime._discover_and_merge_translations()
+        for default in ('en', 'ar'):
+            tables = self.tables(default, catalog, owned=None)
+            other = 'ar' if default == 'en' else 'en'
+            aliased = set(runtime._STRING_ALIASES)
+            for code, expected in ((default, catalog[default]), (other, {**catalog[default], **catalog[other]})):
+                self.assertEqual({k: v for k, v in tables[code].items() if k not in aliased},
+                                 {k: v for k, v in expected.items() if k not in aliased})
