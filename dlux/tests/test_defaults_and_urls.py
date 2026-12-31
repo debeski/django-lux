@@ -2719,6 +2719,12 @@ class DluxDefaultRouteTests4(_DluxDefaultRouteBase):
         self.assertIn("u: '[data-dlux-users-link], [data-titlebar-action-key=\"users\"]'", contents)
         self.assertIn('link.click();', contents)
 
+    def test_shortcuts_share_one_reading_of_the_key(self):
+        static = Path(__file__).resolve().parents[1] / 'static' / 'dlux'
+        self.assertIn('window.dluxShortcutKey = function (event)', (static / 'base' / 'js' / 'base_head.js').read_text(encoding='utf-8'))
+        for name in ('titlebar/js/user_hub.js', 'search/js/main.js'):
+            self.assertIn('window.dluxShortcutKey(e)', (static / name).read_text(encoding='utf-8'), name)
+
     def test_tutorial_uses_modal_user_trigger_on_manage_users(self):
         script = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'tutorial' / 'js' / 'main.js'
         contents = script.read_text(encoding='utf-8')

@@ -90,8 +90,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     document.addEventListener('keydown', function(e) {
-        if (!e.ctrlKey && !e.metaKey) return;
-        const selector = NAVIGATION_KEYS[(e.key || '').toLowerCase()];
+        const selector = NAVIGATION_KEYS[window.dluxShortcutKey(e)];
         if (!selector) return;
         const link = findFirstLink(selector);
         if (!link) return;

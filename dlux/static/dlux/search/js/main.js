@@ -323,7 +323,7 @@
 
         // Ctrl/Cmd-K focuses the search from anywhere.
         document.addEventListener('keydown', function (e) {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+            if (window.dluxShortcutKey(e) === 'k') {
                 e.preventDefault();
                 // Grouped titlebar actions hold the search box in a closed rail.
                 const rail = window.__dluxTitlebarRail;

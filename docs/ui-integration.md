@@ -1816,6 +1816,7 @@ and DjangoLux's event conventions.
 | `window.dluxUrl(path)` | Rewrites a root-relative path onto that prefix; absolute and already-prefixed URLs pass through. |
 | `window.dluxEndpoint(name, params, fallbackPath)` | Fills the `__param__` placeholders of a named template from `DLUX_URLS` (or `fallbackPath`), then prefixes it. |
 | `window.dluxParseJson(text, fallback)` | Parses a JSON string, returning `fallback` when it is empty or invalid. |
+| `window.dluxShortcutKey(event)` | The Latin letter of a `Ctrl/Cmd` shortcut in a `keydown` event, whatever the keyboard layout, or `''` for no shortcut and with Shift or Alt held. |
 
 Built-in preference, theme, language and table-density writes use the reversed
 `preferencesUpdate` endpoint, and app-preference writes use the reversed
