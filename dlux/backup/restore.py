@@ -44,6 +44,8 @@ MAX_EXPANSION = 500
 MAX_EXPANSION_FROM = 256 * 1024 * 1024
 #: Names of files a restore could not put back that its report keeps.
 KEPT_FILE_NAMES = 50
+#: Rows between two progress reports of one model, and in one batch of the activity log.
+ROWS_AT_ONCE = 500
 #: A restore without a sign of life for this long no longer blocks another one.
 RESTORE_STALE_AFTER = timedelta(hours=1)
 #: What reading an archive with damaged contents raises.
@@ -78,8 +80,6 @@ def _read_manifest(zf):
     return manifest
 
 
-def _rows(zf, member, model):
-    """The rows in ``member``; one of another model is not a backup's."""
 def _is_newer(version, other):
     try:
         return Version(version) > Version(other)
@@ -87,6 +87,8 @@ def _is_newer(version, other):
         return False
 
 
+def _rows(zf, member, model):
+    """The rows in ``member``; one of another model is not a backup's."""
     try:
         with zf.open(member) as raw:
             text = io.TextIOWrapper(raw, encoding="utf-8")
@@ -96,8 +98,6 @@ def _is_newer(version, other):
                 yield item
     except DAMAGED_CONTENTS as exc:
         if isinstance(exc.__cause__, FieldDoesNotExist):
-            raise  # another schema, restored on purpose: the field's name is the answer
-        logger.exception("The backup member %s cannot be read", member)
             made_on = str(_read_manifest(zf).get("dlux_version") or "")
             if model._meta.app_label == "dlux" and _is_newer(made_on, _dlux_version()):
                 raise BackupError(
@@ -106,6 +106,8 @@ def _is_newer(version, other):
                     "{current_version} this system runs. Update this system to {backup_version}, then restore again",
                     backup_version=made_on, current_version=_dlux_version(),
                 ) from exc
+            raise  # another schema, restored on purpose: the field's name is the answer
+        logger.exception("The backup member %s cannot be read", member)
         raise _damaged_contents() from None
 
 
@@ -393,6 +395,29 @@ def _adopt_restored_secrets(models, *, old_key, clear_secrets):
     return {"moved": len(result["moved"]), "cleared": dict(Counter(result["unreadable"]))}
 
 
+def _insert_rows(model, rows):
+    """Store deserialized ``rows``, whose keys are known, as they are.
+
+    Not with ``bulk_create()``, which sets ``auto_now`` times anew. A row whose key
+    is there already, written by something else since the wipe, is replaced.
+    """
+    there = set(model._base_manager.using(connection.alias).filter(
+        pk__in=[row.object.pk for row in rows],
+    ).values_list("pk", flat=True))
+    for row in rows:
+        if row.object.pk in there:
+            row.save()
+    objects = [row.object for row in rows if row.object.pk not in there]
+    if not objects:
+        return
+    fields = [field for field in model._meta.local_concrete_fields if not field.generated]
+    at_once = max(connection.ops.bulk_batch_size(fields, objects), 1)
+    for start in range(0, len(objects), at_once):
+        model._base_manager._insert(
+            objects[start:start + at_once], fields=fields, using=connection.alias, raw=True,
+        )
+
+
 def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), partial=False, increments=(), after_load=None):
     """Replace every restorable model's rows with the backup contents.
 
@@ -422,6 +447,7 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
     total_models = max(len(models_to_restore), 1)
     counts = {}
     current_superuser_passwords = _current_superuser_passwords()
+    ActivityLog = apps.get_model("dlux", "ActivityLog")
     with suspend_dlux_signals():
         with transaction.atomic():
             if connection.vendor == "postgresql":
@@ -464,19 +490,31 @@ def _wipe_and_load(zf, models_to_restore, reporter=None, *, span=(35, 70), parti
                         counts[model._meta.label_lower] = 0
                         continue
                     loaded = 0
+                    # A signal handler of the project may have made rows since the wipe. Only without
+                    # any is the UPDATE that a save tries first sure to find nothing.
+                    emptied = not model._base_manager.using(connection.alias).exists()
+                    waiting = []
                     for obj in _rows(zf, member, model):
                         _apply_superuser_password_policy(obj, current_superuser_passwords)
-                        obj.save()
+                        if model is ActivityLog:
+                            waiting.append(obj)
+                        else:
+                            obj.save(force_insert=emptied)
                         if getattr(obj, "deferred_fields", None):
                             deferred.append(obj)
                         loaded += 1
-                        if loaded % 500 == 0:
+                        if loaded % ROWS_AT_ONCE == 0:
+                            if waiting:
+                                _insert_rows(model, waiting)
+                                waiting = []
                             reporter.tick(
                                 load_start + int((index / total_models) * load_span),
                                 f"{loading_label} {model._meta.verbose_name} "
                                 f"({_format_count(loaded)})",
                                 stage=stage,
                             )
+                    if waiting:
+                        _insert_rows(model, waiting)
                     counts[model._meta.label_lower] = loaded
                 reporter.checkpoint(
                     span_end - 1,

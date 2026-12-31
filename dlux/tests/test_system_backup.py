@@ -985,6 +985,142 @@ class RestoreSpaceTests(TestCase):
         self.assertEqual(self.check([('dlux_backups/x.dlb', 1), ('a', 1), ('b', 1)], refused=['dlux_backups/x.dlb']), 2)
 
 
+class RestoredRowsTests(TestCase):
+    """The rows a restore stores are the rows that were backed up, column by column."""
+
+    def setUp(self):
+        from datetime import datetime, timezone as utc
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+        batches = mock.patch('dlux.backup.restore.ROWS_AT_ONCE', 4)
+        batches.start()
+        self.addCleanup(batches.stop)
+        self.ActivityLog = apps.get_model('dlux', 'ActivityLog')
+        self.SystemRestore = apps.get_model('dlux', 'SystemRestore')
+        root = User.objects.create_superuser('root', 'root@example.com', 'rootpass123')
+        clerk = User.objects.create_user('clerk', 'c@example.com', 'clerkpass1')
+        scope = apps.get_model('dlux', 'Scope').objects.create(name='North')
+        self.ActivityLog._base_manager.all().delete()
+        details = [{}, None, {'title': ['أ', "it's %s"], 'deep': {'n': 1.5, 'none': None, 'yes': True}}, [1, 'two'], 'text']
+        for number in range(15):
+            self.ActivityLog._base_manager.create(
+                action=f'STEP{number}', category=('user', 'system', 'audit')[number % 3],
+                model_name='Thing' if number % 2 else None, model_key='docs.thing' if number % 2 else '',
+                object_id=number if number % 4 else None, number=str(number) if number % 3 else None,
+                ip_address=(None, '10.1.2.3', '2001:db8::7')[number % 3], user_agent='Browser\n1' if number % 2 else None,
+                details=details[number % 5], scope=scope if number % 2 else None,
+                created_by=(root, clerk, None)[number % 3], updated_by=(None, root)[number % 2],
+                deleted_by=clerk if number == 7 else None)
+        for number, row in enumerate(self.ActivityLog._base_manager.order_by('pk')):
+            stamp = datetime(2020, 1, 1 + number, 4, 5, 6, 123456 + number, tzinfo=utc.utc)
+            self.ActivityLog._base_manager.filter(pk=row.pk).update(
+                created_at=stamp, updated_at=stamp + timedelta(microseconds=7), deleted_at=stamp if number == 7 else None)
+        self.ActivityLog._base_manager.filter(action='STEP5').delete()
+        SystemBackup = apps.get_model('dlux', 'SystemBackup')
+        # Before the backup, which logs itself.
+        self.stored = self.columns()
+        self.top = max(row[0] for row in self.stored)
+        backup = SystemBackup.objects.create(requested_by_username='root')
+        run_system_backup(backup.pk)
+        backup.refresh_from_db()
+        self.assertEqual(backup.status, 'completed', backup.error)
+        self.path = backup.file_path
+
+    def columns(self):
+        """Every column of the log as the database holds it, the key first."""
+        from django.db import connection
+
+        names = ', '.join(connection.ops.quote_name(field.column) for field in self.ActivityLog._meta.concrete_fields)
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT {names} FROM dlux_activitylog WHERE action LIKE 'STEP%' ORDER BY id")
+            return cursor.fetchall()
+
+    def restore(self):
+        row = self.SystemRestore.objects.create(requested_by_username='root', backup_file_path=self.path)
+        run_system_restore(row.pk)
+        row.refresh_from_db()
+        return row
+
+    def forget_the_sequence(self):
+        """As on a new server, where the restored keys are ahead of it."""
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            if connection.vendor == 'postgresql':
+                cursor.execute("SELECT setval(pg_get_serial_sequence('dlux_activitylog', 'id'), 1, false)")
+            else:
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name = 'dlux_activitylog'")
+
+    def test_every_column_of_the_activity_log_comes_back_as_it_was(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.assertEqual(self.ActivityLog._meta.concrete_fields[0].name, 'id')
+        self.assertEqual(len(self.stored), 14)
+        self.ActivityLog._base_manager.all().update(action='CHANGED', details={})
+        self.forget_the_sequence()
+        with CaptureQueriesContext(connection) as queries:
+            row = self.restore()
+        self.assertEqual(row.status, 'completed', row.error)
+        self.assertEqual(self.columns(), self.stored)
+        self.assertFalse(self.ActivityLog._base_manager.filter(action='CHANGED').exists())
+        sent = [query['sql'] for query in queries]
+        inserts = [sql for sql in sent if sql.startswith('INSERT INTO "dlux_activitylog"')]
+        self.assertEqual(len(inserts), 4 + 1, 'four batches of the rows, and the restore logs itself')
+        self.assertFalse([sql for sql in sent if sql.startswith(('UPDATE "dlux_activitylog"', 'UPDATE "auth_user"'))])
+        self.assertEqual(self.ActivityLog.objects.get(action='RESTORE').pk, self.top + 1)
+
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_failure_between_two_batches_leaves_everything_as_it_was(self):
+        from dlux.backup import restore
+
+        real, calls = restore._insert_rows, []
+
+        def fails(model, rows):
+            calls.append(len(rows))
+            if len(calls) == 3:
+                raise RuntimeError('the disk is full')
+            real(model, rows)
+
+        self.ActivityLog._base_manager.filter(action='STEP1').update(details={'since': 'the backup'})
+        User.objects.create_user('later')
+        stored = self.columns()
+        with mock.patch('dlux.backup.restore._insert_rows', side_effect=fails):
+            row = self.restore()
+        self.assertEqual((row.status, calls), ('failed', [4, 4, 4]))
+        self.assertIn('the disk is full', row.error)
+        self.assertEqual(self.columns(), stored)
+        self.assertTrue(User.objects.filter(username='later').exists())
+
+    def test_a_row_that_a_handler_of_the_project_makes_first_gives_way_to_the_stored_one(self):
+        from django.contrib.auth.models import Group
+        from django.db.models.signals import post_save
+
+        Scope = apps.get_model('dlux', 'Scope')
+        group, first = Group.objects.create(name='Clerks'), self.stored[0][0]
+        SystemBackup = apps.get_model('dlux', 'SystemBackup')
+        backup = SystemBackup.objects.create(requested_by_username='root')
+        run_system_backup(backup.pk)
+        backup.refresh_from_db()
+        self.path = backup.file_path
+
+        def eager(sender, instance, **kwargs):
+            Group.objects.get_or_create(pk=group.pk, defaults={'name': 'made by a handler'})
+            self.ActivityLog._base_manager.get_or_create(pk=first, defaults={'action': 'made by a handler'})
+
+        post_save.connect(eager, sender=Scope)
+        self.addCleanup(post_save.disconnect, eager, sender=Scope)
+        self.ActivityLog._base_manager.all().delete()
+        row = self.restore()
+        self.assertEqual(row.status, 'completed', row.error)
+        self.assertEqual(Group.objects.get(pk=group.pk).name, 'Clerks')
+        self.assertEqual(self.columns(), self.stored)
+
+
 class DamagedRestoreTests(TestCase):
     """A restore says what it could not do, and loses nothing it cannot replace."""
 
@@ -1163,6 +1299,32 @@ class DamagedRestoreTests(TestCase):
                 self.assertEqual(row.error, 'Nothing was restored: the contents of this backup file are damaged')
                 self.assertTrue(User.objects.filter(username='worker').exists())
 
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_backup_of_a_newer_release_names_both_versions(self):
+        import dlux
+        from dlux.translations import get_strings
+
+        def newer(members, model='dlux.systemsettings', version='999.1.0'):
+            member = 'data/{}/{}.json'.format(*model.split('.'))
+            rows = json.loads(members[member])
+            rows[0]['fields']['a_field_of_tomorrow'] = 1
+            members[member] = json.dumps(rows).encode()
+            self.change_manifest(members, lambda manifest: manifest.update(dlux_version=version))
+
+        row = self.restore(self.backup(newer))
+        self.assertEqual(row.status, 'failed')
+        self.assertIn('made on DjangoLux 999.1.0', row.error)
+        self.assertIn(f'the {dlux.__version__} this system runs', row.error)
+        self.assertTrue(User.objects.filter(username='worker').exists())
+        with mock.patch('dlux.translations.get_strings', return_value=get_strings('ar')):
+            row = self.restore(self.backup(newer))
+        self.assertIn('حدّث هذا النظام إلى الإصدار 999.1.0', row.error)
+        self.assertIn(dlux.__version__, row.error)
+        # An update of DjangoLux is no answer to these.
+        for change in (lambda members: newer(members, model='auth.user'),
+                       lambda members: newer(members, version='1.0.0')):
+            self.assertIn('a_field_of_tomorrow', self.restore(self.backup(change)).error)
+
     def test_one_restore_at_a_time(self):
         path = self.backup()
         self.SystemRestore.objects.create(
@@ -1276,29 +1438,3 @@ class ProgressCellLayoutTests(TestCase):
         self.assertIn('display: flex', block)
         self.assertIn('.dlux-backup-progress-percent', block)
         self.assertIn('flex: 0 0 auto', block)
-    @expect_logs(('dlux', 'ERROR'))
-    def test_a_backup_of_a_newer_release_names_both_versions(self):
-        import dlux
-        from dlux.translations import get_strings
-
-        def newer(members, model='dlux.systemsettings', version='999.1.0'):
-            member = 'data/{}/{}.json'.format(*model.split('.'))
-            rows = json.loads(members[member])
-            rows[0]['fields']['a_field_of_tomorrow'] = 1
-            members[member] = json.dumps(rows).encode()
-            self.change_manifest(members, lambda manifest: manifest.update(dlux_version=version))
-
-        row = self.restore(self.backup(newer))
-        self.assertEqual(row.status, 'failed')
-        self.assertIn('made on DjangoLux 999.1.0', row.error)
-        self.assertIn(f'the {dlux.__version__} this system runs', row.error)
-        self.assertTrue(User.objects.filter(username='worker').exists())
-        with mock.patch('dlux.translations.get_strings', return_value=get_strings('ar')):
-            row = self.restore(self.backup(newer))
-        self.assertIn('حدّث هذا النظام إلى الإصدار 999.1.0', row.error)
-        self.assertIn(dlux.__version__, row.error)
-        # An update of DjangoLux is no answer to these.
-        for change in (lambda members: newer(members, model='auth.user'),
-                       lambda members: newer(members, version='1.0.0')):
-            self.assertIn('a_field_of_tomorrow', self.restore(self.backup(change)).error)
-
