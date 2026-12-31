@@ -20,6 +20,7 @@ from django.core.files.storage import default_storage
 from django.core.management.color import no_style
 from django.db import connection, transaction
 from django.utils import timezone
+from packaging.version import InvalidVersion, Version
 
 from ._shared import _dlux_version, _log_system_action, _storage_free_bytes, get_current_migration_state, logger
 from .config import _is_user_model, get_system_backup_models, get_system_backup_storage_prefix, models_about_devices
@@ -79,6 +80,13 @@ def _read_manifest(zf):
 
 def _rows(zf, member, model):
     """The rows in ``member``; one of another model is not a backup's."""
+def _is_newer(version, other):
+    try:
+        return Version(version) > Version(other)
+    except InvalidVersion:
+        return False
+
+
     try:
         with zf.open(member) as raw:
             text = io.TextIOWrapper(raw, encoding="utf-8")
@@ -90,6 +98,14 @@ def _rows(zf, member, model):
         if isinstance(exc.__cause__, FieldDoesNotExist):
             raise  # another schema, restored on purpose: the field's name is the answer
         logger.exception("The backup member %s cannot be read", member)
+            made_on = str(_read_manifest(zf).get("dlux_version") or "")
+            if model._meta.app_label == "dlux" and _is_newer(made_on, _dlux_version()):
+                raise BackupError(
+                    "sysrestore_error_newer_version",
+                    "Nothing was restored: this backup was made on DjangoLux {backup_version}, which is newer than the "
+                    "{current_version} this system runs. Update this system to {backup_version}, then restore again",
+                    backup_version=made_on, current_version=_dlux_version(),
+                ) from exc
         raise _damaged_contents() from None
 
 

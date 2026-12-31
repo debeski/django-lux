@@ -495,6 +495,11 @@ follows `parent_root` → `root` links and refuses a missing, foreign or swapped
 before anything is wiped. Every member must share the base's migration state.
 
 The base loads as a normal restore. Then each increment, in order and in the same
+A backup made on the newer release, before the rollback, matches the database but not the
+code. When its rows have fields that the older release does not know, the restore stops
+without changing anything and names both versions: update to the backup's version, then
+restore. **Ignore version mismatch** does not help there.
+
 transaction, raw-deletes its `deleted/` keys and their implicit many-to-many links in
 every model, then upserts its rows (deserialized saves update by primary key), so that a
 new row may carry the unique value of a deleted one. The chain commits as a whole or not

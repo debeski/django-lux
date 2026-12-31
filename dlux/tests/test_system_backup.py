@@ -1276,3 +1276,29 @@ class ProgressCellLayoutTests(TestCase):
         self.assertIn('display: flex', block)
         self.assertIn('.dlux-backup-progress-percent', block)
         self.assertIn('flex: 0 0 auto', block)
+    @expect_logs(('dlux', 'ERROR'))
+    def test_a_backup_of_a_newer_release_names_both_versions(self):
+        import dlux
+        from dlux.translations import get_strings
+
+        def newer(members, model='dlux.systemsettings', version='999.1.0'):
+            member = 'data/{}/{}.json'.format(*model.split('.'))
+            rows = json.loads(members[member])
+            rows[0]['fields']['a_field_of_tomorrow'] = 1
+            members[member] = json.dumps(rows).encode()
+            self.change_manifest(members, lambda manifest: manifest.update(dlux_version=version))
+
+        row = self.restore(self.backup(newer))
+        self.assertEqual(row.status, 'failed')
+        self.assertIn('made on DjangoLux 999.1.0', row.error)
+        self.assertIn(f'the {dlux.__version__} this system runs', row.error)
+        self.assertTrue(User.objects.filter(username='worker').exists())
+        with mock.patch('dlux.translations.get_strings', return_value=get_strings('ar')):
+            row = self.restore(self.backup(newer))
+        self.assertIn('حدّث هذا النظام إلى الإصدار 999.1.0', row.error)
+        self.assertIn(dlux.__version__, row.error)
+        # An update of DjangoLux is no answer to these.
+        for change in (lambda members: newer(members, model='auth.user'),
+                       lambda members: newer(members, version='1.0.0')):
+            self.assertIn('a_field_of_tomorrow', self.restore(self.backup(change)).error)
+

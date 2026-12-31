@@ -3104,6 +3104,7 @@ STRINGS = {
     'sysrestore_confirm_label': 'I understand that all current data will be replaced.',
     'sysrestore_ignore_mismatch': 'Ignore database version mismatch (dangerous).',
     'sysrestore_migration_mismatch_error': "The backup's database schema does not match this system's (backup taken on DjangoLux {backup_version}, this system runs {current_version}): {missing} migration(s) only in the backup and {extra} only here, such as {examples}. Rolling back an update changes code only and never reverses migrations. Either update this system to the backup's version and restore again, or restore with “{override}”.",
+    'sysrestore_error_newer_version': 'Nothing was restored: this backup was made on DjangoLux {backup_version}, which is newer than the {current_version} this system runs. Update this system to {backup_version}, then restore again',
     'sysrestore_error_unexpected': 'The restore stopped with an unexpected error: {error}',
     'sysrestore_error_file_missing': 'Backup file not found in storage',
     'sysrestore_error_chain_schema_change': 'The backup chain spans a schema change and cannot be restored as one',
