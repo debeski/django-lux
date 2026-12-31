@@ -47,6 +47,89 @@
         return notice;
     };
 
+    const tokenOf = (page) => page.querySelector('meta[name="csrf-token"]');
+    const userOf = (page) => page.querySelector('script[data-clipboard-user]')?.getAttribute('data-clipboard-user');
+
+    const read = (html) => new DOMParser().parseFromString(html, 'text/html');
+
+    /** Whether `page` was drawn for nobody, or for another person than this one. */
+    function drawnForOthers(page) {
+        const user = userOf(page);
+        return tokenOf(page) && user !== userOf(document) ? { signedOut: true, someoneElse: Boolean(user) } : null;
+    }
+
+    /**
+     * Take over the form token that this page has now, which a new sign-in replaces. Resolves to
+     * `{ renewed }`, or to `{ signedOut, someoneElse }` when it is no longer the person of this page.
+     */
+    window.dluxRenewToken = async function (signal) {
+        const own = tokenOf(document);
+        if (!own) return { renewed: false };
+        const response = await window.fetch(window.location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin', cache: 'no-store', signal });
+        const page = read(await response.text());
+        const token = tokenOf(page);
+        const others = drawnForOthers(page);
+        if (others) return others;
+        if (response.redirected && !userOf(page)) return { signedOut: true, someoneElse: false };
+        if (!response.ok || !token) return { renewed: false };
+        own.content = token.content;
+        // The server has handed over the notices of that page.
+        if (window.DluxTables) window.DluxTables.keepNotices(page);
+        return { renewed: true };
+    };
+
+    /**
+     * POST `values` of a form that stays on the page until they are stored. Refused for its form
+     * token, it is sent once more with the token that this page has now. Resolves to
+     * `{ response, data }`: the JSON of the answer, or `{ success: false }`, with the reason in
+     * `error`; `signedOut` is that reason without what to do about it. Rejects without an answer.
+     */
+    window.dluxSendForm = async function (form, address, values) {
+        const say = window.dluxString;
+        const send = async function () {
+            const response = await window.fetch(address, {
+                method: 'POST',
+                mode: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: values,
+            });
+            const text = await response.text();
+            const data = window.dluxParseJson(text, null);
+            return { response, text, data: data && typeof data === 'object' ? data : null };
+        };
+        let answer = await send();
+        const refused = answer.response.status === 403;
+        if (!answer.data && (refused || answer.response.ok)) {
+            const person = (!refused && drawnForOthers(read(answer.text)))
+                || await window.dluxRenewToken(AbortSignal.timeout(15000)).catch(() => ({}));
+            if (person.signedOut) {
+                const reason = person.someoneElse
+                    ? say('save_other_person', 'Someone else is signed in now, so this was not saved.')
+                    : say('save_signed_out', 'You are signed out, so this was not saved.');
+                const next = say('save_sign_in_again', 'Sign in with your own account in another tab, then press Save here again.');
+                return { response: answer.response, data: { success: false, signedOut: reason, error: `${reason} ${next}` } };
+            }
+            if (refused && person.renewed) {
+                const token = tokenOf(document).content;
+                form.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach((input) => { input.value = token; });
+                values.set('csrfmiddlewaretoken', token);
+                answer = await send();
+            }
+        }
+        const { response } = answer;
+        const data = answer.data || { success: false };
+        if (!response.ok && !data.error) {
+            // What stands before the server gave up waiting: it may have stored them all the same.
+            data.error = !answer.data && [502, 504].includes(response.status) ? window.dluxNoAnswer()
+                : `${say('settings_not_saved', 'Not saved')} (HTTP ${response.status})`;
+        }
+        return { response, data };
+    };
+
+    /** What to say about a save that brought no answer. */
+    window.dluxNoAnswer = () => window.dluxString(
+        'save_no_answer', 'The server did not answer, so this may already be saved. Check before you save again.');
+
     function ensureArabicDatepickerLocale() {
         if (!window.Datepicker || !window.Datepicker.locales) {
             return;

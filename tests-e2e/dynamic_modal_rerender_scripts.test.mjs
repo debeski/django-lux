@@ -35,6 +35,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
   </div></div>
 </div>
 <script src="/static/bootstrap/bootstrap.bundle.min.js" nonce="${PAGE_NONCE}"></script>
+<script src="/static/dlux/base/js/base_runtime.js" nonce="${PAGE_NONCE}" defer></script>
 <script src="/static/dlux/helpers/dynamic_modal/js/main.js" nonce="${PAGE_NONCE}" defer></script>
 </body></html>`;
 

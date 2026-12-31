@@ -741,28 +741,11 @@
         let submitResponse = null;
         const send = password => {
             if (password) formData.set('current_password', password);
-            return fetch(fetchUrl, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            }).then(readAnswer);
+            return window.dluxSendForm(form, fetchUrl, formData).then(({ response, data }) => {
+                submitResponse = response;
+                return data;
+            });
         };
-        const readAnswer = res => res.text().then(text => {
-            submitResponse = res;
-            let data = null;
-            try {
-                data = text ? JSON.parse(text) : {};
-            } catch (err) {
-                data = { success: false };
-            }
-            if (!res.ok && data && !data.error) {
-                data.error = `${window.dluxString('settings_not_saved', 'Not saved')} (HTTP ${res.status})`;
-            }
-            return data;
-        });
         // Some saves need the current password; the form stays as it was typed meanwhile.
         const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
         (whenAsked ? whenAsked(send) : send(''))
@@ -834,7 +817,8 @@
         })
         .catch(err => {
             console.error('Error saving form:', err);
-            notSaved(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
+            // It may have been stored before the connection broke.
+            notSaved(window.dluxNoAnswer());
         });
     }
     

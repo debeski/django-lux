@@ -85,6 +85,8 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
     });
   };
 </script>
+<script src="/dlux/base/js/base_head.js"></script>
+<script src="/dlux/base/js/base_runtime.js"></script>
 <script src="/dlux/helpers/dynamic_modal/js/main.js"></script>
 <script src="/dlux/assets/js/main.js"></script>
 </body></html>`;
