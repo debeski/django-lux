@@ -289,6 +289,30 @@ test('what is not saved goes back, and the page says so', () => inPage(async (pa
   assert.equal(await page.locator('.dlux-pin-note').getAttribute('role'), 'alert');
 }, { failing: true }));
 
+test('a pin whose request gets no answer goes back, and the next one is sent', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await ctx.addInitScript(() => {
+      const limit = AbortSignal.timeout.bind(AbortSignal);
+      AbortSignal.timeout = (ms) => { window.e2eLimit = ms; return limit(ms / 20); };
+    });
+    await pinned(page);
+    await options(page);
+    let asked = 0;
+    await page.route('**/preferences/pins/', (route) => { asked += 1; return asked > 1 ? route.continue() : null; });
+    await page.click(toggle('option:theme'));
+    await page.click(toggle('option:language'));
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-pin][aria-busy]'), null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => window.e2eLimit), 20000);
+    assert.equal(await page.textContent('.dlux-pin-note'), 'The change was not saved. Try again.');
+    assert.deepEqual([await pressed(page, 'option:theme'), await pressed(page, 'option:language'), asked], ['false', 'true', 2]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await options(page);
+    assert.deepEqual([await pressed(page, 'option:theme'), await pressed(page, 'option:language')], ['false', 'true']);
+    await change(page, 'clear');
+  } finally { await ctx.close(); }
+});
+
 const PINS = '**/preferences/pins/';
 const SWITCHES = ['invert', 'grayscale', 'high-contrast', 'large-text'].map((mode) => `option:accessibility.${mode}`);
 
