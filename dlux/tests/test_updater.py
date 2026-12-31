@@ -2369,6 +2369,42 @@ class UpdaterApiTests(TestCase):
         self.assertEqual(good.status_code, 200)
         self.assertEqual(good.json()["run"]["target_version"], "1.2.3")
 
+    def test_the_answers_say_when_no_task_worker_runs(self):
+        from dlux.models import DluxTaskWorker
+
+        run = DluxUpdateRun.objects.create(action=DluxUpdateRun.ACTION_APPLY, status=DluxUpdateRun.STATUS_BACKING_UP)
+
+        def said():
+            return {
+                self.client.get(reverse("dlux_update_state")).json()["state"]["worker_stopped"],
+                self.client.get(reverse("dlux_update_run", args=[run.token])).json()["worker_stopped"],
+            }
+
+        now = timezone.now()
+        DluxUpdateState.load()
+        DluxUpdateState.objects.update(worker_seen_at=now)
+        self.assertEqual(said(), {False}, "Composer restarts the worker during an update")
+        DluxUpdateState.objects.update(worker_seen_at=now - timedelta(hours=1))
+        self.assertEqual(said(), {True})
+        DluxTaskWorker.objects.create(id="busy", heartbeat_at=now)
+        self.assertEqual(said(), {False}, "a long backup keeps the worker from reporting, not from running")
+
+    def test_a_refusal_beside_a_running_operation_is_in_the_language_of_the_page(self):
+        from dlux.translations.strings import DLUX_STRINGS
+
+        DluxUpdateState.load()
+        DluxUpdateState.objects.update(latest_version="1.2.3", latest_compatible=True, previous_version="1.2.1")
+        queue_run(DluxUpdateRun.ACTION_APPLY, "somebody")
+        for language in ("en", "ar"):
+            self.user.profile.preferences = {"language": language}
+            self.user.profile.save()
+            for name in ("dlux_update_apply", "dlux_update_rollback", "dlux_update_check"):
+                with self.subTest(language=language, name=name):
+                    answer = self.client.post(reverse(name), {"current_password": self.password},
+                                              HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+                    self.assertEqual((answer.status_code, answer.json()["error"]),
+                                     (409, DLUX_STRINGS[language]["dlux_update_already_running"]))
+
     def test_singleton_lock_serializes_operations(self):
         queue_run(DluxUpdateRun.ACTION_CHECK, self.user.username)
         with self.assertRaises(UpdaterError):

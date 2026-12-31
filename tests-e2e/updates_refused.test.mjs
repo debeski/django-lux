@@ -153,6 +153,43 @@ for (const lang of ['en', 'ar']) {
   });
 }
 
+for (const [lang, says, close] of [['en', 'the task worker is not running', 'Close'], ['ar', 'عامل المهام لا يعمل', 'إغلاق']]) {
+  test(`an update without a worker says what to do, and its window closes (${lang})`, async () => {
+    const { ctx, page, errors } = await open({ lang });
+    const run = { token: 'r1', action: 'apply', status: 'backing_up', active: true, error: '', report: {}, progress_log: '' };
+    let stopped = true;
+    await page.route('**/dlux-update/state/', async (route) => {
+      const answer = await (await route.fetch()).json();
+      Object.assign(answer, { run });
+      Object.assign(answer.state, { can_manage: true, worker_stopped: stopped });
+      await route.fulfill({ json: answer });
+    });
+    await page.route('**/dlux-update/runs/r1/', (route) => route.fulfill({ json: { ok: true, run, worker_stopped: stopped } }));
+    await page.reload({ waitUntil: 'load' });
+    const dialog = page.locator('#dluxUpdateReviewModal.show');
+    await dialog.waitFor();
+    const line = dialog.locator('[data-dlux-update-error]');
+    const text = await line.textContent();
+    assert.ok(text.includes(says) && text.includes('./start.sh'), text);
+    assert.equal(await dialog.locator('[data-dlux-update-dismiss]').textContent(), close);
+    await page.waitForTimeout(500);
+    await shoot(page, `no_worker_${lang}`);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.waitForTimeout(3500);
+    assert.equal(await dialog.count(), 0, 'it does not open again while nothing changed');
+    stopped = false;
+    await dialog.waitFor();
+    assert.equal(await line.isVisible(), false);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    assert.equal(await dialog.count(), 1, 'a running update keeps its window');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
 test('Tab gives the reason where it has to scroll the page to the icon', async () => {
   for (const [width, height] of [[1280, 500], [390, 420], [320, 256]]) {
     const { ctx, page } = await open({ width, height });
