@@ -306,7 +306,7 @@ test('a pin whose request gets no answer goes back, and the next one is sent', a
     assert.equal(await page.evaluate(() => window.e2eLimit), 20000);
     assert.equal(await page.textContent('.dlux-pin-note'), 'The change was not saved. Try again.');
     assert.deepEqual([await pressed(page, 'option:theme'), await pressed(page, 'option:language'), asked], ['false', 'true', 2]);
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    // The route stays: without it the browser would let the held request go to the server.
     await options(page);
     assert.deepEqual([await pressed(page, 'option:theme'), await pressed(page, 'option:language')], ['false', 'true']);
     await change(page, 'clear');
