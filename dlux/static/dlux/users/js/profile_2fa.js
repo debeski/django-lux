@@ -164,6 +164,7 @@ function initiate2FASetup(btn) {
             })
             .then(parseJsonResponse)
             .then(data => {
+                if (!btn.isConnected) return true; // Another page took the place of this one.
                 if (data.status !== 'success') {
                     throw new Error(data.message || 'Error generating QR');
                 }
@@ -190,6 +191,7 @@ function initiate2FASetup(btn) {
             return;
         }
         start('').catch(err => {
+            if (!btn.isConnected) return;
             if (err.status === 400) {
                 // Another method came on after this page was drawn, so the password is needed.
                 showConfirmation({ message: err.message, requirePassword: true, onConfirm: start });
@@ -236,6 +238,7 @@ function initiate2FASetup(btn) {
         })
         .then(parseJsonResponse)
         .then(data => {
+            if (!btn.isConnected) return;
             if (data.status === 'success') {
                 // Hide QR, Show plain text
                 document.getElementById('totp-qr-container').classList.add('d-none');
@@ -249,6 +252,7 @@ function initiate2FASetup(btn) {
             }
         })
         .catch(err => {
+            if (!btn.isConnected) return;
             console.error("Error initiating 2FA:", err);
             alert(err.message || 'Error sending code');
         })
