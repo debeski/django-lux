@@ -3453,7 +3453,7 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn("Node.ELEMENT_NODE", script)
         self.assertIn("skeletonBlock", script)
         self.assertIn("hasPreviousFallback", script)
-        self.assertIn("Request failed with HTTP ${res.status}", script)
+        self.assertIn("(HTTP ${res.status})", script)
         self.assertIn("modal-dialog-scrollable", contents)
         self.assertIn("normalizeModalChrome", script)
         self.assertIn("directModalChild('modal-header')", script)

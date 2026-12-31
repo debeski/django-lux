@@ -6,7 +6,7 @@ That is how ~40 strings went unnoticed; this guard fails the build instead.
 """
 import ast
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from dlux.tests.harness import setup_test_environment
@@ -110,6 +110,12 @@ class TranslationCoverageTests(SimpleTestCase):
             'Referenced translation keys that do not resolve — they render the '
             'hardcoded English default in every language:\n' + '\n'.join(broken),
         )
+
+    def test_no_table_has_a_key_twice(self):
+        """The later one wins without a word, so a change to the first one does nothing."""
+        for path in sorted((_ROOT / 'translations' / 'strings').glob('[!_]*.py')):
+            keys = Counter(key.value for key in _dict_literal(path, 'STRINGS').keys)
+            self.assertEqual([key for key, times in keys.items() if times > 1], [], path.name)
 
     def test_no_arabic_text_outside_the_language_files(self):
         """A text written into the code shows on every site, whatever its language."""

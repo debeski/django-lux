@@ -12,7 +12,7 @@ account's verified email, and checks every `id_token` itself.
 > `signin.google.keys`, `signin.apple.token`, `signin.apple.keys`), which needs
 > Composer 1.12.4 or later. Without those operations the buttons stay hidden, and
 > the provider's switch and fields in System Settings are disabled, keeping their
-> stored values, with a tooltip on each saying why.
+> stored values, with a bubble on each saying why.
 
 ## Setting it up
 
@@ -22,7 +22,7 @@ blank field keeps the stored one. Exports leave secrets out; after an import, en
 them again. Settings live in `extra_config['signin']`.
 
 Turn a provider's switch on first: its fields, and the trash icon of a saved secret, are
-greyed out while the switch is off, with a tooltip that names it. Turning the switch off
+greyed out while the switch is off, with a bubble that names it. Turning the switch off
 and saving keeps everything stored under it. A provider is saved as on only when it has
 all its values, so have them ready first; a stored ID can be replaced, and emptied only
 where the server's environment also sets it. The redirect URI can always be copied, since

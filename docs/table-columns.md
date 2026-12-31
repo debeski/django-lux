@@ -259,8 +259,8 @@ template, so builder header overrides apply to them. Their page size is fixed by
 Signed-in viewers can open **Arrange columns** for a Dlux table and change, for
 themselves, which columns show and in what order.
 
-- The [ribbon](ribbon.md#buttons-that-a-table-brings) carries an icon-only Arrange columns action with a Dlux tooltip,
-  including a ribbon inside a dialog. Without a ribbon, the icon stays in the
+- The [ribbon](ribbon.md#buttons-that-a-table-brings) carries an icon-only Arrange columns action with a bubble,
+  including a ribbon inside a dialog. With several tables under one ribbon the name of the table stands beside the icon. Without a ribbon, the icon stays in the
   table's footer, at the end of its controls; a table that shows no footer
   (unpaginated, empty, or opted out) gets a slim bar under it that holds only
   the icon.

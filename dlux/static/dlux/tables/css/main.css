@@ -684,12 +684,14 @@ div.dlux-search-group {
 }
 
 /* Beside the buttons of the page it is one of them. */
-.dlux-ribbon-actions .dlux-downloads > .btn {
+.dlux-ribbon-actions .dlux-downloads > .btn,
+.dlux-ribbon-actions:has([data-personal-columns-launch] ~ [data-personal-columns-launch]) [data-personal-columns-launch] {
     --bs-btn-font-size: 1rem;
 }
 
 /* Read out always; seen where one ribbon holds the buttons of two tables. */
-.dlux-downloads__name {
+.dlux-downloads__name,
+.dlux-columns-launch__name {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -698,7 +700,8 @@ div.dlux-search-group {
     white-space: nowrap;
 }
 
-.dlux-ribbon-actions:has(.dlux-downloads ~ .dlux-downloads) .dlux-downloads__name {
+.dlux-ribbon-actions:has(.dlux-downloads ~ .dlux-downloads) .dlux-downloads__name,
+.dlux-ribbon-actions:has([data-personal-columns-launch] ~ [data-personal-columns-launch]) .dlux-columns-launch__name {
     position: static;
     width: auto;
     height: auto;

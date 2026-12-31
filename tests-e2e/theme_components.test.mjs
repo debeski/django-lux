@@ -106,3 +106,23 @@ test('the shared sheet leaves a light theme alone', async () => {
   await wear('light');
   assert.deepEqual(await look(), before);
 });
+
+test('a main button is painted once: its words have no box of their own, and what turns in it can be seen', async () => {
+  await page.goto(`${BASE}/accounts/profile/?section=security`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => {
+    const turns = Object.assign(document.createElement('span'), { className: 'spinner-border spinner-border-sm' });
+    document.querySelector('.setup-2fa-btn').append(turns);
+  });
+  for (const theme of ['light', 'mono', 'dark', 'gothic', 'retro', 'neon', 'aether', 'prism']) {
+    await wear(theme);
+    const seen = await page.evaluate(() => {
+      const button = document.querySelector('.setup-2fa-btn');
+      const word = getComputedStyle(button.querySelector('.btn-label'));
+      const turns = getComputedStyle(button.querySelector('.spinner-border'));
+      return { word: [word.borderTopWidth, word.boxShadow, word.backgroundImage, word.backgroundColor], ring: turns.borderTopColor, open: turns.borderRightColor };
+    });
+    const clear = 'rgba(0, 0, 0, 0)';
+    assert.deepEqual(seen.word, ['0px', 'none', 'none', clear], theme);
+    assert.ok(seen.ring !== clear && seen.open === clear, `${theme}: ${JSON.stringify(seen)}`);
+  }
+});

@@ -9,7 +9,7 @@ Step 13 of [System Settings](../system-configuration.md).
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Global Home URL** `home_url` | the profile page | Where people land after signing in and where the Home button goes. An address of this site or the name of a page. |
+| **Global Home URL** `home_url` | the [Account page](../account-page.md) | Where people land after signing in and where the Home button goes. An address of this site or the name of a page. |
 | **Choose From Discovered Pages** `home_url_discovered` | none | A list of the project's pages that fills in the field above. |
 | **Allow users to set their landing page** `allow_user_home_url` | off | Each person can choose another page in Preferences, and administrators can assign one to a person or a group. |
 

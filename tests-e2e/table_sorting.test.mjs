@@ -7,8 +7,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
-import { centre, CLEAN, drag, finger, nothingLeft, prefer, said } from './drag.mjs';
+import { centre, CLEAN, drag, finger, nothingLeft, phoneOf, prefer, said } from './drag.mjs';
 import { faintText } from './faint_text.mjs';
+import { listArrows } from './list_arrows.mjs';
 import { THEMES } from './routes.mjs';
 
 const KEY = 'document_files_app.volume';
@@ -370,6 +371,26 @@ for (const [language, theme, width, height, isMobile] of [['en', 'light', 390, 8
       }
     } finally { await low.close(); }
     assert.equal(await prefer(page, { language: 'en', theme: 'light' }), 200);
+  });
+}
+
+for (const language of ['en', 'ar']) {
+  test(`with Large Display at 320 px no text of a list lies under its arrow (${language})`, async () => {
+    assert.equal(await prefer(page, { language }), 200);
+    const phone = await phoneOf(browser, ctx);
+    await phone.addInitScript(() => localStorage.setItem('accessibilityMode', '["large-text"]'));
+    try {
+      const screen = await phone.newPage();
+      await screen.setViewportSize({ width: 320, height: 780 });
+      await openStep(screen);
+      await icon(screen).tap();
+      await pick('published', screen);
+      await row('published', screen).waitFor();
+      const lists = await listArrows(screen, `${MODAL} [data-table-sorting]`);
+      assert.equal(lists.length, 2);
+      assert.deepEqual(lists.filter((list) => !list.clear || !list.whole), []);
+    } finally { await phone.close(); }
+    assert.equal(await prefer(page, { language: 'en' }), 200);
   });
 }
 

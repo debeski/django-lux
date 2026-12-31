@@ -704,6 +704,11 @@ that is drawn knows its buttons, so both leave a mark and `DluxMiddleware` moves
 when the page is whole (`dlux/utils/ribbon_tools.py`). It does not matter what the view calls the
 table, how many there are, or whether the template builds it. No query is asked for it.
 
+Where one ribbon holds the buttons of several tables, each names its table: on the button, in its hint, for
+screen readers and in the menu of the three dots. Two tables of the same records are numbered, such as
+"Orders 1" and "Orders 2". Tables of one class and prefix share their personal columns, so one Arrange
+columns button serves them all; it has no number where the page has no other table of these records.
+
 The buttons stay with the table, and a script moves them once the page is there, where the server
 cannot tell: a list in a window or a `<template>`, a table that a script adds to the page, HTML inside JSON or a
 streamed answer, and a ribbon written by hand (`.dlux-ribbon-header` without `{% dlux_ribbon %}`).

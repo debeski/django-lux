@@ -86,7 +86,8 @@
 .dlux-table-sorting__tools .btn { display: inline-flex; align-items: center; gap: .35rem; }
 .dlux-table-sorting__add { flex: 0 1 14rem; min-inline-size: 9rem; }
 .dlux-table-sorting__choice { position: relative; display: block; }
-.dlux-table-sorting__choice .form-select { padding-inline-end: 2rem; }
+/* .glass-input keeps no room for an arrow, and this one has its own. */
+.dlux-table-sorting__choice .form-select { padding-inline-end: 2rem !important; text-overflow: ellipsis; }
 .dlux-table-sorting__choice .bi {
     position: absolute;
     inset-block-start: 50%;
@@ -220,7 +221,6 @@
 .dlux-label-fields__named { display: inline-flex; align-items: center; gap: .4rem; min-inline-size: 0; }
 .dlux-label-fields__named > :last-child { min-inline-size: 0; }
 .dlux-label-fields .dlux-label-fields__host :is(.form-select, input[type="search"]) { min-block-size: 2.2rem; margin: 0; padding-block: .2rem !important; }
-.dlux-label-fields .form-select { padding-inline-end: 2rem !important; text-overflow: ellipsis; }
 .dlux-label-fields__choice { flex: 0 1 10rem; inline-size: 10rem; }
 .dlux-label-fields__choice .form-select { inline-size: 100%; }
 .dlux-label-fields__tools input { flex: 1 1 12rem; min-inline-size: 0; inline-size: auto; }
@@ -344,6 +344,7 @@
     .dlux-table-sorting__row { grid-template-columns: auto auto minmax(0, 1fr) auto; }
     .dlux-table-sorting__out { grid-column: 4; grid-row: 1; }
     .dlux-table-sorting__way { grid-column: 3 / -1; grid-row: 2; }
+    :root.accessibility-large-text .dlux-table-sorting__way { grid-column: 1 / -1; }
 }
 
 /* A plain button turns to the main colour under the pointer and the focus, and keeps its dark ink. */
@@ -394,6 +395,11 @@
     .dlux-label-fields__bar:not(.is-open) > :is(.dlux-label-fields__menu, .dlux-label-fields__lists, [data-bar="asProject"]),
     .dlux-label-fields__bar.is-asking:has(.dlux-label-fields__question) > :not(.dlux-label-fields__question) { display: none; }
     .dlux-label-fields__question > p { flex-basis: 100%; }
+    :root.accessibility-large-text .dlux-table-sorting__choice .form-select { padding-inline: .4rem 1.6rem !important; }
+    :root.accessibility-large-text .dlux-table-sorting__choice .bi { inset-inline-end: .5rem; }
+    :root.accessibility-large-text .dlux-label-fields__bar { padding-inline: .3rem; }
+    :root.accessibility-large-text .dlux-label-fields__named { flex-wrap: wrap; }
+    :root.accessibility-large-text .dlux-label-fields__named > .dlux-label-fields__choice { flex-grow: 1; }
     :root.accessibility-large-text .dlux-label-fields__menus > span { display: none; }
     :root.accessibility-large-text .dlux-label-fields__clear { order: 0; }
     :root.accessibility-large-text .dlux-label-fields__bar > :is([data-bar="turnOn"], [data-bar="turnOff"]) { flex: 1 1 40%; order: 1; padding-inline: .25rem; }

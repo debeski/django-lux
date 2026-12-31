@@ -58,7 +58,7 @@ test('the tutorial follows the active Arabic display language and current Option
       })(),
     }));
 
-    assert.equal(tutorial.title, 'التحكم بالقائمة الجانبية');
+    assert.equal(tutorial.title, 'التحكم بالشريط الجانبي');
     assert.match(tutorial.description, /قائمة/);
     assert.equal(tutorial.previous, 'السابق');
     assert.equal(tutorial.next, 'التالي');

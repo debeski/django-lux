@@ -547,7 +547,7 @@ def dlux_table_downloads(context, table):
 @register.simple_tag(takes_context=True)
 def dlux_table_tools(context, table, bar=False):
     """What a table brings for the ribbon above it: Download, and Arrange columns. ``bar`` puts them into a row of their own."""
-    from ..utils.page_tables import table_key
+    from ..utils.page_tables import columns_name, table_key
 
     request = context.get('request') or getattr(table, 'request', None)
     tools = {}
@@ -555,7 +555,7 @@ def dlux_table_tools(context, table, bar=False):
     if downloads:
         tools[f'download {table_key(request, table)}'] = downloads
     if getattr(table, 'dlux_user_columns_url', ''):
-        with context.push(table=table):
+        with context.push(table=table, table_name=columns_name(request, table)):
             tools[f'columns {table.dlux_user_columns_key}'] = get_template('dlux/tables/_columns_launch.html').template.render(context)
     if not tools:
         return ''

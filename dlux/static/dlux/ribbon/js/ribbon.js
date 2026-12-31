@@ -280,6 +280,8 @@ window.DluxRibbonTyped = (function () {
     }
 
     function nameOf(button) {
+        // What it shows is the name of its table only.
+        if ('personalColumnsLaunch' in button.dataset && button.hasAttribute('aria-label')) return button.getAttribute('aria-label');
         const long = button.querySelector('.dlux-long-word, .dlux-downloads__label');
         return (long || button).textContent.trim() || button.getAttribute('aria-label') || button.title || '';
     }

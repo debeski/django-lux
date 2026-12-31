@@ -1,5 +1,5 @@
 {# Drawn by the table; dlux/utils/ribbon_tools.py puts it into the ribbon above it. #}
 <button type="button" class="btn btn-sm btn-outline-secondary" data-personal-columns-launch="{{ table.dlux_user_columns_key }}" data-dynamic-modal="{{ table.dlux_user_columns_url }}" data-modal-title="{{ DLUX_STRINGS.personal_columns_title }}"
-        aria-label="{{ DLUX_STRINGS.personal_columns_title }}: {{ table.dlux_user_columns_label }}" data-dlux-tooltip="{{ DLUX_STRINGS.personal_columns_title }}: {{ table.dlux_user_columns_label }}">
-    <i class="bi bi-layout-three-columns" aria-hidden="true"></i>
+        aria-label="{{ DLUX_STRINGS.personal_columns_title }}: {{ table_name }}" data-dlux-tooltip="{{ DLUX_STRINGS.personal_columns_title }}: {{ table_name }}">
+    <i class="bi bi-layout-three-columns" aria-hidden="true"></i><span class="dlux-columns-launch__name ms-1">{{ table_name }}</span>
 </button>

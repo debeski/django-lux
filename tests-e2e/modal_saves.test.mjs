@@ -296,6 +296,31 @@ test('a control a script may listen to in the table means the whole page again',
   } finally { await ctx.close(); }
 });
 
+test('a save without an answer keeps the form and what was typed, says why, and can be sent again', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const notice = page.locator(`${MODAL} [data-dlux-not-saved]`);
+  try {
+    await open(page, '/modal-saves/');
+    await form(page, '#add');
+    const answers = [(route) => route.abort(), (route) => route.fulfill({ status: 500, body: '<h1>Server Error</h1>' }),
+      (route) => route.fulfill({ json: { success: false, error: 'The shelf is locked.' } })];
+    let left = [...answers];
+    await page.route('**/*', (route) => (route.request().method() === 'POST' && left.length ? left.shift()(route) : route.fallback()));
+    for (const words of ['The server could not be reached. Try again.', 'Not saved (HTTP 500)', 'The shelf is locked.']) {
+      await save(page, 'Kept words');
+      await notice.filter({ hasText: words }).waitFor();
+      assert.equal(await notice.count(), 1);
+      const state = await page.evaluate((modal) => {
+        const held = document.querySelector(`${modal} form`);
+        return { typed: new FormData(held).get('name'), inert: held.inert, off: document.querySelectorAll(`${modal} [type="submit"]:disabled`).length };
+      }, MODAL);
+      assert.deepEqual(state, { typed: 'Kept words', inert: false, off: 0 });
+    }
+    await save(page, 'Kept words');
+    await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Kept words' }).waitFor();
+  } finally { await ctx.close(); }
+});
+
 test('a page that could not be asked for is shown at the second try', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {

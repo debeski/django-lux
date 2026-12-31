@@ -129,7 +129,7 @@ It measures every kind of button under the pointer and after a click too.
 High Contrast (Options, Accessibility) prints black on white, and white on black in a theme
 that sets `color-scheme: dark` on `:root.theme-<slug>`. A dark custom theme sets it, or its
 dark surfaces get black text there. Buttons and badges keep the theme's colours, and the
-open or chosen entry (`.active`) and the tooltips are turned round. The `high_contrast` browser test measures
+open or chosen entry (`.active`) and the bubbles are turned round. The `high_contrast` browser test measures
 texts and icons in every shipped theme.
 
 A page links only the active theme's stylesheet, and `components.css` before it for the

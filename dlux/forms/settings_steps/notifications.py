@@ -193,8 +193,9 @@ class NotificationsStep(SettingsStep):
         names = ('notification_email_enabled', 'notification_email_default')
         mail = self.context.mail_status
         if not mail.get('available'):
-            off = mail.get('reason') == 'switched_off'
-            reason = '' if off else str(mail.get('reason') or '').replace('_', ' ')
+            reason = str(mail.get('reason') or '')
+            off = reason == 'switched_off'
+            reason = self.text(f'email_status_{reason}', reason.replace('_', ' ')) if reason and not off else ''
             for name in names:
                 # One that is on can be turned off.
                 locked = not self.initial[name]

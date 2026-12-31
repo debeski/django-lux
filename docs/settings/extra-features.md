@@ -30,7 +30,7 @@ Step 20 of [System Settings](../system-configuration.md).
 | **Temperature units** `weather_units` | Celsius | *Celsius* or *Fahrenheit*. |
 | **Display** `weather_display` | Icon + temperature | *Icon only*, *Temperature only*, *Icon + temperature* or *Full*. |
 | **Placement** `weather_placement` | Titlebar | *Titlebar*, *User hub*, *Floating* over the page, or *Project embeds only*: just where the project puts it. |
-| **Floating corner** `weather_corner` | Bottom end | Where the floating bubble starts: *Bottom end*, *Bottom start*, *Top end* or *Top start*. People can drag it. Greyed out unless the placement is *Floating*. |
+| **Floating corner** `weather_corner` | Bottom end | Where the floating button starts: *Bottom end*, *Bottom start*, *Top end* or *Top start*. People can drag it. Greyed out unless the placement is *Floating*. |
 
 ## OCR text extraction
 

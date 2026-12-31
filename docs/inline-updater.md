@@ -115,10 +115,10 @@ the policy turns off and where those updates come from, and names any mismatch.
 
 An application update that the policy refuses, or that
 [needs newer stack files](#when-the-image-needs-newer-stack-files), turns the icon of
-its row grey and off (`aria-disabled`): a press does nothing, and its tooltip gives the
+its row grey and off (`aria-disabled`): a press does nothing, and its bubble gives the
 reason to a mouse, a finger, the keyboard and a screen reader. The icon is green only
 when a check found nothing newer. Where the policy refuses DjangoLux updates, the
-DjangoLux row still names a newer release at its end. The tooltip of its check icon gives
+DjangoLux row still names a newer release at its end. The bubble of its check icon gives
 the reason to a mouse, the keyboard and a screen reader; a tap checks, so on a phone the
 note under the rows gives it. A check covers both rows, so while the application's icon
 is off a new one starts from the DjangoLux row, or from the review window when that row
@@ -770,7 +770,7 @@ and the name. The DjangoLux row also offers the installed release's own notes,
 which reconcile reads from that release's package (see
 [What the card offers after an update](#what-the-card-offers-after-an-update)); a
 release without notes offers no icon. Each row's icons carry that component's own
-last check in their tooltip; there is no shared "last check" line.
+last check in their bubble; there is no shared "last check" line.
 
 While the update state is degraded (`degraded` and `degraded_reason` in
 `/sys/api/dlux-update/state/`), the DjangoLux row's status icon is a warning instead

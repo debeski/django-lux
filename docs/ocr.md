@@ -39,7 +39,7 @@ invalid); built-in defaults fill the rest. The section shows whether the service
 answers.
 
 While Enable OCR is off, every other option in the section is greyed out, with a
-tooltip naming the switch, and keeps its saved value; turning the switch on makes
+bubble naming the switch, and keeps its saved value; turning the switch on makes
 them editable at once. The Operations panel button stays available. Saving a changed
 switch asks for the current password, unless it was
 [typed in the last ten minutes](security-dsrp-1.md#when-the-current-password-is-asked-for).

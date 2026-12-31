@@ -72,7 +72,6 @@
     --dlux-modal-header-border-bottom: 1px solid var(--prism-line);
     --dlux-list-group-item-active-line: var(--prism-line);
     --dlux-current-theme-indicator-line: rgba(255, 255, 255, 0.2);
-    --dlux-btn-primary-any-line: rgba(255, 255, 255, 0.35);
 
     /* Surfaces and fills */
     --dlux-panel-bg: linear-gradient(180deg, rgba(42, 47, 56, 0.98), rgba(24, 27, 34, 0.98));
@@ -136,7 +135,6 @@
     --dlux-theme-popup-shadow: inset 0 1px 0 var(--prism-line-soft), 0 16px 36px -10px rgba(0, 0, 0, 0.5);
     --dlux-theme-option-circle-shadow: inset 0 1px 0 var(--prism-line-soft);
     --dlux-titlebar-sidebar-toggle-hover-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-    --dlux-btn-primary-any-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
 
     /* Form fields */
     --dlux-form-surface: linear-gradient(180deg, rgba(42, 47, 56, 0.98), rgba(34, 38, 47, 0.96));
@@ -243,11 +241,6 @@
 /* --- Buttons --- */
 :root.theme-prism :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light) {
     font-weight: 600 !important;
-}
-
-:root.theme-prism .btn-primary * {
-    border-width: 1px !important;
-    border-style: solid !important;
 }
 
 /* --- Forms and fields --- */

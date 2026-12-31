@@ -90,6 +90,11 @@ default; validation failures always replace the modal body with the bound form a
 its errors, and the scripts that markup carries run again as they did on first load
 (see `DluxDom.runScripts()` below).
 
+While a form is saved, the modal takes no typing into it and no second submit: the form is `inert`, and
+its fields and submit buttons in the pinned footer are disabled, as the answer takes the place of the
+form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
+does when the server cannot be reached or answers with an `error` and no form: the reason stands above it.
+
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
 submitter in the POST, recognizes that key as succession mode, shows the new row in
