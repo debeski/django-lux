@@ -292,6 +292,9 @@ fallbacks when runtime configuration cannot be resolved.
   `U_NOPERM`) and the email share one counter. Each attempt reserves its slot with
   an atomic `cache.incr` before the password is checked, so a parallel burst gets
   at most the threshold of password checks; attempts past it are refused with 429.
+  While no lock is armed, such an attempt is told to try again in a few seconds and
+  not after the lock duration: people who sign in at the same moment from one address
+  have not failed.
   The attempt that brings a counter to the threshold arms that counter's lock once
   its password check fails, or at once when the other counter refuses it (a burst
   fills the address and username counters in different orders), so every lock is

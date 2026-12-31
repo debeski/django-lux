@@ -386,6 +386,49 @@ class LoginLockoutTests(TestCase):
                     self.assertEqual(alerts, ['u_noperm'])
                     self.assertLessEqual(len(checked), 5)
 
+    def test_many_right_passwords_at_once_from_one_address_are_told_to_try_again_soon(self):
+        """The guard against guessing stays as it is: no more passwords are checked, and a real lock takes its whole time."""
+        from dlux.auth import login_throttle
+
+        requests = [RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.1') for _ in range(7)]
+        answers = [login_throttle.reserve_login_attempt(request, f'person{n}') for n, request in enumerate(requests)]
+        self.assertEqual(answers, [0] * 5 + [login_throttle.IN_FLIGHT_SECONDS] * 2)
+        login_throttle.clear_failed_logins(requests[0], 'person0')
+        self.assertEqual(login_throttle.reserve_login_attempt(requests[5], 'person5'), 0)
+
+        cache.clear()
+        guesses = [RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.2') for _ in range(20)]
+        checked = [request for request in guesses if not login_throttle.reserve_login_attempt(request, 'u_noperm')]
+        self.assertEqual(len(checked), 5)
+        for request in checked:
+            login_throttle.register_failed_login(request, 'u_noperm')
+        self.assertGreater(login_throttle.login_lockout_remaining(guesses[0], 'u_noperm'), 14 * 60)
+        self.assertGreater(login_throttle.reserve_login_attempt(guesses[0], 'u_noperm'), 14 * 60)
+
+    def test_an_attempt_that_takes_the_last_place_of_a_counter_is_told_the_lock_it_armed(self):
+        from dlux.auth import login_throttle
+
+        cache.set(login_throttle.CACHE_PREFIX + 'ip:10.5.1.1', 5, 900)
+        cache.set(login_throttle.CACHE_PREFIX + 'user:u_noperm', 4, 900)
+        request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.1.1')
+        self.assertGreater(login_throttle.reserve_login_attempt(request, 'u_noperm'), 14 * 60)
+
+    def test_a_counter_cleared_while_an_attempt_is_counted(self):
+        from dlux.auth import login_throttle
+
+        key = login_throttle.CACHE_PREFIX + 'ip:10.5.2.1'
+
+        def cleared(name, *args, **kwargs):
+            cache.delete(name)
+            raise ValueError('Key not found')
+
+        cache.set(key, 3, 900)
+        with patch.object(cache, 'incr', cleared):
+            self.assertEqual(login_throttle._increment(key, 900), 1)
+        self.assertEqual(cache.get(key), 1, 'it is the first of the new count')
+        with patch.object(cache, 'incr', cleared), patch.object(cache, 'add', return_value=False):
+            self.assertGreater(login_throttle._increment(key, 900), 1000, 'what cannot be counted is refused')
+
     def test_failed_sign_in_writes_an_audit_row(self):
         self._post('u_noperm', 'wrong')
         row = _activity_log().objects.get(action='LOGIN_FAILED')
