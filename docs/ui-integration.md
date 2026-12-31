@@ -881,7 +881,9 @@ The titlebar control is served by the `login_required` JSON endpoint
 results grouped by type. Result labels follow the viewer's language (resolved
 with Dlux's own `get_current_language_code`: session preview → profile preference
 → session → config; the index is cached per language), so an Arabic UI returns
-Arabic results and an Arabic query matches:
+Arabic results and an Arabic query matches. The titlebar sends one search at a time: what is
+typed while it runs is sent after its answer, the newest text alone.
+The results are:
 
 - **Pages** come from the global route discovery through the `search` profile,
   filtered by each route's inferred permissions. That profile accepts form pages,
