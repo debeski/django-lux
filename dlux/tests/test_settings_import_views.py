@@ -177,6 +177,19 @@ class SettingsImportViewTests(TestCase):
             'the snapshot must hold the value that was replaced',
         )
 
+    def test_the_same_import_applied_in_two_tabs_leaves_one_way_back(self):
+        self.client.force_login(self.admin)
+        self.client.post(self.preview_url, {'config_file': _upload({'home_url': '/from-file/'})})
+        pending = self.client.session['dlux_settings_import_pending']
+        for _tab in range(2):
+            session = self.client.session
+            session['dlux_settings_import_pending'] = pending
+            session.save()
+            self.assertTrue(self.client.post(self.apply_url, {'apply': ['home_url']}).json()['ok'])
+        self.assertEqual(SystemSettingsSnapshot.objects.count(), 1)
+        self.client.post(self.revert_url)
+        self.assertEqual(SystemSettings.load().home_url, '/current/')
+
     # --- revert ----------------------------------------------------------
     def test_revert_restores_the_previous_value(self):
         self.client.force_login(self.admin)

@@ -28,6 +28,7 @@ from ..system.constants import EMAIL_CONFIG_RESULT_FIELDS
 from ..system.normalizers import normalize_email_config, normalize_layout_config
 from ..system.options_style import REV_KEY
 from ..system.settings_diff import build_change_set, selected_settings, unknown_pages
+from ..system.settings_patch import merge_settings_patch
 from ..system.settings_save import SettingsRefused, save_settings
 from ..translations import get_current_language_code, get_strings
 from ..utils import (
@@ -189,8 +190,9 @@ def settings_import_apply_view(request):
         nonlocal chosen
         current = export_system_settings_payload(row)
         chosen = selected_settings(change_set, selections, current['settings'])
-        if not chosen:
-            return False
+        in_force = current['settings']
+        if all(merge_settings_patch(in_force.get(field), value) == in_force.get(field) for field, value in chosen.items()):
+            return False  # Nothing is chosen, or another tab has brought it in already: no second way back to the same settings.
         # In the same transaction, so a refused or failed import leaves no snapshot
         # claiming a change that never happened, and none of its images.
         apps.get_model('dlux', 'SystemSettingsSnapshot').objects.create(
