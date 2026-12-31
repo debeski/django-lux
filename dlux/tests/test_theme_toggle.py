@@ -78,4 +78,4 @@ class SidebarThemeToggleTests(TestCase):
         self.assertIn("indicator?.hasAttribute('data-sidebar-theme-toggle')", source)
         self.assertIn('if (themeNames.length !== 2) return;', source)
         self.assertIn('const next = themeNames[index === 0 ? 1 : 0];', source)
-        self.assertIn('window.updatePreferences({ theme: theme });', source)
+        self.assertIn('window.updatePreferences({ theme: theme })', source)
