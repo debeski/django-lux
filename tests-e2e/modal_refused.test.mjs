@@ -25,6 +25,8 @@ import django, json; django.setup()
 from crispy_forms.helper import FormHelper
 from crispy_forms.utils import render_crispy_form
 from django import forms
+from dlux.forms import DluxLookupField
+from dlux.models import Scope
 from dlux.widgets import DluxChoiceSelectorWidget, DluxFileInput
 CHOICES = [('1', 'One'), ('2', 'Two')]
 TARGETS = {
@@ -33,6 +35,7 @@ TARGETS = {
     'selector': lambda: forms.ChoiceField(choices=CHOICES, widget=DluxChoiceSelectorWidget()),
     'radio': lambda: forms.ChoiceField(choices=CHOICES, widget=forms.RadioSelect()),
     'file': lambda: forms.FileField(widget=DluxFileInput()),
+    'lookup': lambda: DluxLookupField(queryset=Scope.objects.all()),
     'whole': lambda: forms.CharField(required=False),
 }
 def pair(name, field):
@@ -100,7 +103,7 @@ const FIELD = { text: 'This field is required.', inView: true, onTop: true, focu
 const NOTICE = '<p class="alert alert-danger">This letter was cancelled.</p>';
 
 for (const width of [390, 1280]) {
-  for (const name of ['date', 'text', 'selector', 'radio', 'file']) {
+  for (const name of ['date', 'text', 'selector', 'radio', 'file', 'lookup']) {
     test(`the error under a refused ${name} field can be read, with the focus in it (${width})`, async () => assert.deepEqual(await refused(width, name), FIELD));
   }
 

@@ -45,6 +45,9 @@ class Command(BaseCommand):
                 raise CommandError("No dlux_worker on this host has a fresh heartbeat.")
             self.stdout.write("ok")
             return
+        from dlux.updater.own_migrations import wait_for_own_migrations
+
+        wait_for_own_migrations()
         worker = Worker(threads=options["threads"], queues=options["queues"], schedule=not options["no_schedule"])
         if options["burst"]:
             done = worker.run_burst()

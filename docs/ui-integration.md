@@ -90,6 +90,11 @@ default; validation failures always replace the modal body with the bound form a
 its errors, and the scripts that markup carries run again as they did on first load
 (see `DluxDom.runScripts()` below).
 
+While a form is saved, the modal takes no typing into it and no second submit: the form is `inert`, and
+its fields and submit buttons in the pinned footer are disabled, as the answer takes the place of the
+form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
+does when the server cannot be reached or answers with an `error` and no form: the reason stands above it.
+
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
 submitter in the POST, recognizes that key as succession mode, shows the new row in
@@ -1816,6 +1821,7 @@ and DjangoLux's event conventions.
 | `window.dluxUrl(path)` | Rewrites a root-relative path onto that prefix; absolute and already-prefixed URLs pass through. |
 | `window.dluxEndpoint(name, params, fallbackPath)` | Fills the `__param__` placeholders of a named template from `DLUX_URLS` (or `fallbackPath`), then prefixes it. |
 | `window.dluxParseJson(text, fallback)` | Parses a JSON string, returning `fallback` when it is empty or invalid. |
+| `window.dluxShortcutKey(event)` | The Latin letter of a `Ctrl/Cmd` shortcut in a `keydown` event, whatever the keyboard layout, or `''` for no shortcut and with Shift or Alt held. |
 
 Built-in preference, theme, language and table-density writes use the reversed
 `preferencesUpdate` endpoint, and app-preference writes use the reversed

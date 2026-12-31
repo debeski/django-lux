@@ -35,6 +35,7 @@ const FORM = `<form method="post" class="dlux-form" action="/app-modals/storage/
     </div>
     <div class="dlux-form-action-buttons">
       <button type="submit" class="dlux-form-action-primary">Add</button>
+      <button type="submit" name="save_add_more" value="1">Add and add more</button>
     </div>
   </div>
 </form>`;
@@ -144,6 +145,44 @@ describe('dynamic modal footer fields', () => {
     await setActive(false);
     const posted = await submit();
     assert.equal(posted.some(([name]) => name === 'is_active'), false);
+  });
+
+  test('the footer toggle takes no change while the form is saved', async () => {
+    await openForm();
+    const during = await page.evaluate(async () => {
+      const box = document.getElementById('id_is_active');
+      document.querySelector('#universalDynamicModalFooter [type="submit"]').click();
+      box.click();
+      return { checked: box.checked, held: document.querySelector('#universalDynamicModalBody form').inert };
+    });
+    assert.deepEqual(during, { checked: true, held: true });
+    await page.waitForFunction(() => !document.getElementById('id_is_active').disabled);
+    assert.deepEqual((await page.evaluate(() => window.__posted[0])).filter(([name]) => name === 'is_active'), [['is_active', 'on']]);
+  });
+
+  test('a second submit button sends nothing while the form is saved, and works again when the save is called off', async () => {
+    const pressBoth = () => page.evaluate(() => {
+      const form = document.querySelector('#universalDynamicModalBody form');
+      const [save, more] = document.querySelectorAll('#universalDynamicModalFooter [type="submit"]');
+      save.click();
+      const held = more.disabled;
+      more.click();
+      form.requestSubmit();
+      return { held, posts: window.__posted.map((fields) => fields.map(([name]) => name)) };
+    });
+    const once = { held: true, posts: [['csrfmiddlewaretoken', 'name', 'is_active']] };
+    await openForm();
+    assert.deepEqual(await pressBoth(), once);
+
+    await openForm();
+    await page.evaluate(() => {
+      window.dluxConfirmPassword = { whenAsked: (send) => send('').then(() => null) };
+    });
+    assert.deepEqual(await pressBoth(), once);
+    await page.waitForFunction(() => !document.querySelector('#universalDynamicModalFooter [disabled]'));
+    await page.click('#universalDynamicModalFooter [name="save_add_more"]');
+    const again = await page.evaluate(() => window.__posted[1].map(([name]) => name));
+    assert.deepEqual(again, ['csrfmiddlewaretoken', 'name', 'is_active', 'save_add_more']);
   });
 
   test('the unsaved guard sees a change to the footer toggle', async () => {

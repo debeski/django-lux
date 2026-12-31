@@ -537,10 +537,11 @@
         }
     }
 
-    &:where(.theme-mono, .theme-gothic, .theme-retro, .theme-neon, .theme-prism) {
+    /* The button is painted, not what stands in it: a word would show as a box of its own. */
+    &:where(.theme-mono, .theme-gothic, .theme-retro, .theme-neon, .theme-aether, .theme-prism) {
         .btn-primary * {
-            border-color: var(--dlux-btn-primary-any-line, var(--primal)) !important;
-            background: var(--dlux-btn-primary-any-bg, var(--dlux-fill-accent)) !important;
+            background: transparent !important;
+            box-shadow: none !important;
         }
     }
 
@@ -575,12 +576,6 @@
     &:where(.theme-gothic, .theme-retro, .theme-neon, .theme-prism) {
         .btn-primary * {
             font-weight: 600 !important;
-        }
-    }
-
-    &:where(.theme-mono, .theme-gothic, .theme-neon, .theme-prism) {
-        .btn-primary * {
-            box-shadow: var(--dlux-btn-primary-any-shadow, 0 0 20px rgba(var(--primal-rgb), 0.4)) !important;
         }
     }
 
@@ -630,13 +625,6 @@
             padding: 10px 20px;
             font-size: 0.95rem;
             line-height: 1.2;
-        }
-    }
-
-    &:where(.theme-neon, .theme-aether) {
-        .btn-primary > * {
-            background: transparent !important;
-            box-shadow: none !important;
         }
     }
 

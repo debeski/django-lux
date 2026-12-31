@@ -8,6 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
 import { phoneOf, prefer } from './drag.mjs';
+import { listArrows } from './list_arrows.mjs';
 import { smallFields } from './small_fields.mjs';
 import { countWhatRuns } from './inplace_tools.mjs';
 
@@ -87,6 +88,10 @@ for (const [language, width, large] of [['en', 390, false], ['ar', 320, false], 
     await signature.locator('input').first().tap();
     await on.locator('[data-bar="more"]').tap();
     await on.locator('[data-bar="mode"]').selectOption('auto');
+    await on.locator('[data-site-choice="mode"]').selectOption('auto');
+    const lists = await listArrows(on, '[data-label-fields]');
+    assert.equal(lists.length, 5);
+    assert.deepEqual(lists.filter((list) => !list.clear || (large && !list.whole)), []);
     await signature.locator('[data-records]').tap();
     await on.locator('[data-label-words]').scrollIntoViewIfNeeded();
     assert.deepEqual(await faults(on, `[data-label-fields] :is(select, summary, button, input[type="search"]),

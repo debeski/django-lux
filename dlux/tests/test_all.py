@@ -176,6 +176,7 @@ TEST_LABELS = [
     'dlux.tests.test_runtime_contract',
     'dlux.tests.test_mount_access',
     'dlux.tests.test_runtime_supervisor',
+    'dlux.tests.test_own_migrations',
     'dlux.tests.test_scaffold',
     'dlux.tests.test_scaffold_guards',
     'dlux.tests.test_scanlink_connection',

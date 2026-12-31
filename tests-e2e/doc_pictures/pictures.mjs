@@ -23,7 +23,7 @@ export const SIZES = {
   wide: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 },
   widest: { viewport: { width: 1640, height: 960 }, deviceScaleFactor: 1.25 },
   tall: { viewport: { width: 1280, height: 1080 }, deviceScaleFactor: 1.5 },
-  narrow: { viewport: { width: 760, height: 1300 }, deviceScaleFactor: 1.5 },
+  narrow: { viewport: { width: 620, height: 1300 }, deviceScaleFactor: 1.5 },
   phone: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
 
@@ -97,8 +97,8 @@ export const PICTURES = [
   { name: 'clinic-home-arabic', site: 'clinic', path: '/overview/' },
   { name: 'studio-contracts-dark', site: 'studio', path: '/contracts/', preferences: { theme: 'dark' } },
   { name: 'school-courses', site: 'school', path: '/courses/', preferences: { theme: 'neon' } },
-  { name: 'phone-shop', site: 'shop', path: '/orders/', size: 'phone', retake: 'before 1.22.0' },
-  { name: 'phone-clinic-arabic', site: 'clinic', path: '/overview/', size: 'phone', retake: 'before 1.22.0' },
+  { name: 'phone-shop', site: 'shop', path: '/orders/', size: 'phone' },
+  { name: 'phone-clinic-arabic', site: 'clinic', path: '/overview/', size: 'phone' },
   { name: 'row-menu', site: 'shop', path: '/orders/', do: async (page) => { await page.locator('table tbody tr').nth(2).click({ button: 'right', position: { x: 420, y: 20 } }); } },
   { name: 'record-form', site: 'shop', path: '/orders/', do: openWindow('/sys/modals/manager/shop/Order/12/', 'Edit SO-4111') },
   { name: 'ribbon', site: 'library', path: '/books/', do: click('.dlux-ribbon-header button:has-text("Advanced")'), part: '.dlux-ribbon-header' },
@@ -121,7 +121,7 @@ export const PICTURES = [
     await open();
   }) },
   // Documents
-  { name: 'document-window', retake: 'after 1.21.1', site: 'studio', path: '/contracts/', size: 'wide', do: both(openWindow('/contracts/1/window/', 'CB-2026-118 · Design and site supervision'), drawn) },
+  { name: 'document-window', site: 'studio', path: '/contracts/', size: 'wide', do: both(openWindow('/contracts/1/window/', 'CB-2026-118 · Design and site supervision'), drawn) },
   { name: 'document-editor', site: 'studio', path: '/contracts/', size: 'wide', do: both(openWindow(`${FILE}edit/`, 'Edit pages'), drawn) },
   { name: 'document-file-card', site: 'studio', path: '/contracts/', size: 'tall', do: both(openWindow('/contracts/1/form/', 'Edit CB-2026-118'), toEnd), part: DIALOG },
   { name: 'document-history', site: 'studio', path: '/contracts/', do: openWindow(`${FILE}history/`, 'File history'), part: DIALOG },
@@ -134,7 +134,7 @@ export const PICTURES = [
   { name: 'links', site: 'library', path: '/sys/options/', do: openWindow('/sys/links/', 'Links'), part: DIALOG },
   // The showcase of docs/system-settings: one page, then other projects, changed only in System Settings
   { name: 'look-library-default', site: 'library', path: '/loans/' },
-  { name: 'look-library-restyled', retake: 'after 1.21.1', site: 'library-restyled', path: '/loans/' },
+  { name: 'look-library-restyled', site: 'library-restyled', path: '/loans/' },
   { name: 'look-shop', site: 'shop-look', path: '/products/' },
   { name: 'look-studio', site: 'studio-look', path: '/jobs/' },
   { name: 'look-school', site: 'school-look', path: '/students/' },
@@ -142,13 +142,13 @@ export const PICTURES = [
   { name: 'look-sign-in-fullpage', site: 'library-restyled', path: '/accounts/login/', signedIn: false },
   { name: 'look-sign-in-floating', site: 'school-look', path: '/accounts/login/', signedIn: false },
   // Running a site
-  { name: 'setup-wizard', site: 'setup', path: '/sys/setup/', size: 'widest', retake: 'before 1.22.0', do: async (page) => {
+  { name: 'setup-wizard', site: 'setup', path: '/sys/setup/', size: 'widest', do: async (page) => {
     await page.locator('.dlux-setup-language-form [data-setup-language-start]').first().click();
     await page.locator('.dlux-system-setup-form').waitFor();
     await quiet(page);
   } },
   ...Object.entries(STEPS).map(([name, step]) => ({
-    name: `settings-${name}`, site: 'library', path: '/sys/options/', size: 'tall', do: settings(step, SWITCHED_ON[step]), part: DIALOG, retake: 'before 1.22.0',
+    name: `settings-${name}`, site: 'library', path: '/sys/options/', size: 'tall', do: settings(step, SWITCHED_ON[step]), part: DIALOG,
   })),
   { name: 'table-downloads', site: 'studio', path: '/sys/options/', size: 'tall', part: `${MODAL} .dlux-inspector-shell__panel`, do: settings('tables', async (page) => {
     await page.locator('[data-table-model="studio.contract"] [data-table-select]').click();
@@ -158,11 +158,11 @@ export const PICTURES = [
     await page.waitForTimeout(900);
     await page.evaluate(() => document.activeElement.blur());
   }) },
-  { name: 'settings-project-settings', site: 'library', path: '/sys/options/', retake: 'before 1.22.0', part: DIALOG,
+  { name: 'settings-project-settings', site: 'library', path: '/sys/options/', part: DIALOG,
     do: openWindow('/sys/options/app-settings/library.loans/', 'Loan Rules') },
-  { name: 'options', site: 'library', path: '/sys/options/', size: 'wide', retake: 'before 1.22.0' },
-  { name: 'updates-card', site: 'library', path: '/sys/options/', do: click('[data-dlux-expand][aria-controls~="dlux-admin-more-updates"]'), part: '.dlux-admin-tile--update', size: 'narrow', retake: 'before 1.22.0' },
-  { name: 'operations-window', retake: 'after 1.21.1', site: 'library', path: '/sys/options/', do: openWindow('/sys/operations/', 'Operations'), part: DIALOG },
+  { name: 'options', site: 'library', path: '/sys/options/', size: 'wide', retake: 'at 1.22.0' },
+  { name: 'updates-card', site: 'library', path: '/sys/options/', do: click('[data-dlux-expand][aria-controls~="dlux-admin-more-updates"]'), part: '.dlux-admin-tile--update', size: 'narrow', retake: 'at 1.22.0' },
+  { name: 'operations-window', site: 'library', path: '/sys/options/', do: openWindow('/sys/operations/', 'Operations'), part: DIALOG },
   { name: 'users', site: 'library', path: '/sys/users/', size: 'widest' },
   { name: 'user-permissions', site: 'library', path: '/sys/users/', do: openWindow('/sys/modals/users/4/permissions/', 'Noor Haddad'), part: DIALOG },
   { name: 'activity-log', site: 'library', path: '/sys/logs/', size: 'wide' },

@@ -222,7 +222,7 @@ timeout.
 
 Email 2FA, password reset, public registration, and notification-email controls are
 locked until delivery is enabled and verified, unless they are on, so that they can still be turned off: saving the Email step is not enough,
-a test email has to succeed. The tooltip of a locked control says whether email is
+a test email has to succeed. The bubble of a locked control says whether email is
 off or only untested. A passed **Send test email** verifies the connection it ran
 over; saving any settings step keeps that, the Email step with the same password
 still in its box included, and only changing a connection field, the password or the

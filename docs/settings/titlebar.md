@@ -94,6 +94,9 @@ project menu hidden with `opacity` alone needs the same.
 | `Ctrl/Cmd+H` | Opens Home through the rendered titlebar Home link. |
 | `Ctrl/Cmd+U` | Opens User Management through the rendered Users link. |
 
+They work in every keyboard layout: with Arabic letters, press the same keys. With Shift or Alt
+held they do nothing, so the browser keeps its own shortcuts such as `Ctrl+Shift+J`.
+
 The navigation shortcuts follow links the server rendered (for Users,
 `[data-titlebar-action-key="users"]`, which is in the page under both styles), so a reader without the directory permission has no link and
 the key does nothing.

@@ -1424,7 +1424,7 @@
     }
 
     /* Arrange columns and Download, which a script adds, have no three dots beside them in a
-       ribbon without buttons: there both stay in the line, Download as an icon. */
+       ribbon without buttons: there both stay in the line, Download as an icon where it is the only one. */
     .dlux-ribbon-header .dlux-ribbon-actions:has(> .dlux-ribbon-more) > :is(.btn:not(.dlux-ribbon-main, .dlux-ribbon-more), .dlux-downloads) {
         display: none;
     }
@@ -1434,7 +1434,7 @@
         min-height: 2.75rem;
     }
 
-    .dlux-ribbon-header .dlux-ribbon-actions:not(:has(> .dlux-ribbon-more)) > .dlux-downloads > .btn > span {
+    .dlux-ribbon-header .dlux-ribbon-actions:not(:has(> .dlux-ribbon-more, > .dlux-downloads ~ .dlux-downloads)) > .dlux-downloads > .btn > span {
         position: absolute;
         width: 1px;
         height: 1px;

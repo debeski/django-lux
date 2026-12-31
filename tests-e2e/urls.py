@@ -677,6 +677,7 @@ def downloads(request, shape):
     from dlux.ribbon import build_ribbon
     from dlux.tests.document_files_app.models import Volume
     from dlux.tests.document_files_app.tables import VolumeTable
+    from dlux.utils import get_system_config
 
     class VolumeFilter(django_filters.FilterSet):
         title = django_filters.CharFilter(lookup_expr='icontains')
@@ -693,7 +694,9 @@ def downloads(request, shape):
         VolumeTable.Meta.dlux_download_columns = ('number', 'press__rank') if shape == 'declare' else ()
     found = VolumeFilter(request.GET, queryset=Volume.objects.order_by('number'), request=request)
     table = VolumeTable(found.qs, request=request)
-    ribbon = None if shape == 'bare' else build_ribbon(found, request=request, title='Volumes', actions=[
+    # `?quiet`: a stacked ribbon without buttons, so without the three dots of a phone.
+    layout = {**get_system_config(), 'ribbon_layout': 'stacked'} if 'quiet' in request.GET else None
+    ribbon = None if shape == 'bare' else build_ribbon(found, request=request, title='Volumes', layout=layout, actions=[] if layout else [
         {'url': '?own=1', 'label': 'Own export', 'icon': 'bi bi-file-earmark-arrow-down', 'css_class': 'btn btn-outline-success'},
         {'url': '?add=1', 'label': 'Add', 'icon': 'bi bi-plus-lg'}])
     other = VolumeTable(Volume.objects.order_by('title'), request=request, prefix='b-') if shape == 'two' else None

@@ -144,6 +144,36 @@ test('two tables of one page: two buttons that say which is which', async () => 
   assert.equal(names, 2);
 });
 
+test('two lists of the same records: Arrange columns and Download name theirs, wide, in the menu and on a phone', async () => {
+  const COLUMNS = '[data-personal-columns-launch]';
+  const seen = (selector) => page.$$eval(`.dlux-ribbon-actions ${selector}`, (all) => all.map((one) => {
+    const { width, right } = one.getBoundingClientRect();
+    return { text: one.innerText.trim(), shown: width > 20 && right <= document.documentElement.clientWidth };
+  }));
+  const twoNames = async (selector) => assert.deepEqual((await seen(selector)).map(({ text, shown }) => [text.match(/[12]$/)?.[0], shown]),
+    [['1', true], ['2', true]], selector);
+  try {
+    await open(`${BASE}/e2e-downloads/two/`);
+    await twoNames('.dlux-columns-launch__name');
+    for (const wanted of ['aria-label', 'data-dlux-tooltip']) {
+      assert.deepEqual(await page.$$eval(COLUMNS, (all, name) => all.map((one) => one.getAttribute(name)), wanted),
+        ['Arrange columns: volumes 1', 'Arrange columns: volumes 2']);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('[data-dlux-ribbon-more]');
+    const entries = await page.locator('.dlux-ribbon-menu [role="menuitem"]').allInnerTexts();
+    assert.equal(new Set(entries).size, entries.length, entries.join('|'));
+    assert.deepEqual(entries.filter((entry) => /columns/.test(entry)), ['Arrange columns: volumes 1', 'Arrange columns: volumes 2']);
+    // A ribbon without buttons of its own has no three dots there.
+    await open(`${BASE}/e2e-downloads/two/?quiet`);
+    await twoNames('.dlux-columns-launch__name');
+    await twoNames('.dlux-downloads__name');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(`${BASE}/e2e-downloads/list/`);
+    assert.equal((await seen('.dlux-columns-launch__name'))[0].shown, false, 'one alone is an icon');
+  } finally { await page.setViewportSize({ width: 1280, height: 900 }); }
+});
+
 test('a refused download brings the list back with the reason', async () => {
   await open(`${LIST}?title=a&dlux_download=files_page`).catch(() => {});  // A file: no page opens.
   await open(LIST);

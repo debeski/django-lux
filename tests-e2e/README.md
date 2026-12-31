@@ -120,6 +120,7 @@ a window, 320 pixels and all 12 themes. `second_label_main.test.mjs` does it for
 each way they change, with the table of cases that the Python tests read too (`dlux/tests/second_label_main_cases.json`).
 `second_labels_phone.test.mjs` measures the pill and the settings of the fields in the layout
 of phones, with Large Display too, and counts what stays behind on pages that are switched in place.
+Both it and `table_sorting.test.mjs` ask `list_arrows.mjs` whether the text of a list ends before its arrow.
 
 `shown_file_names.test.mjs` opens the window and the form of records with files, in English and
 Arabic, light and dark, saves the file under the name of the naming rule, and opens it at its address.

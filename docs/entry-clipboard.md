@@ -33,7 +33,7 @@ off.
 
 ![The entry clipboard open over a product form with three saved snippets](images/entry-clipboard.webp)
 
-The icon-only Bootstrap `bi-clipboard` button has a translated tooltip and
+The icon-only Bootstrap `bi-clipboard` button has a translated bubble and
 accessible label. It sits in the same assisted-entry header row as **Reuse my
 last entry** on forms that support sticky reuse; other eligible forms receive a
 compact header row with the translated **Assisted entry** legend and the button.
@@ -44,7 +44,7 @@ The popover has two compact rows, and needs no close button:
 - snippet search beside a **Clear clipboard** (X) icon that removes saved
   snippets.
 
-Every icon has a translated tooltip and accessible label.
+Every icon has a translated bubble and accessible label.
 
 - **Copy** keeps the selection from the active field. Focusing a field updates
   the target selector.

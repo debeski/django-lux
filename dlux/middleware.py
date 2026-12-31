@@ -142,7 +142,11 @@ def _read_scope(request):
 class DluxMiddleware:
     """Knows who asks and for what, for the code that is handed neither, and holds the site's gates."""
     def __init__(self, get_response):
+        from dlux.updater.own_migrations import wait_for_own_migrations
+
         self.get_response = get_response
+        # Here, so web processes only, and before the server listens.
+        wait_for_own_migrations()
 
     @staticmethod
     def _path_directory(path):

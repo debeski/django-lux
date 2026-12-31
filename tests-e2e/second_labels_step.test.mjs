@@ -164,7 +164,7 @@ test('a choice of its own, and back to that of the site', async () => {
     one.value = JSON.stringify(value);
     one.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  assert.match(await state(VOLUME), /^Own choice · Suggest · French French is no language of the site any more/);
+  assert.match(await state(VOLUME), /^Own choice · Suggest · French French is no longer a language of the site/);
   await row(VOLUME).locator('[data-records]').click();
   assert.equal(await row(VOLUME).locator('[data-count]').isVisible(), false);
   await leave();

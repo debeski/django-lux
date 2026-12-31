@@ -1,19 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.22.0b1",
+  "version": "1.22.0b2",
   "display": {
-    "summary": "One place for everything that is yours, records in two languages, a search that understands several words, and lists you can download. On a phone: a bar at the bottom of the screen and tools that stay in view.",
+    "summary": "Repairs after the first beta of 1.22: updates, keyboard shortcuts and saving in a window. 1.22 brings one place for everything that is yours, records in two languages, a search that understands several words, and lists you can download.",
     "highlights": [
+      "During an update people see the maintenance page until the site is ready, with no error pages in between.",
+      "The keyboard shortcuts with Ctrl and J, H, U or K work while the keyboard is set to Arabic.",
+      "When a save in a window does not get through, what you typed stays there and the reason stands above it.",
+      "With two lists on one page, each Arrange columns button names its list.",
       "Options is now your own place: Overview with your pins, Account and Preferences. A new Compact style shows every preference on one page.",
       "A text can have its other language beside it, typed, suggested or filled in by itself. System Settings > Tables and data chooses the fields.",
       "Search finds several words in any order, then records that miss one, and marks what it found. The button in the box switches to the exact text.",
-      "Lists can be downloaded as Excel with their files, with clear file names. You choose per table in System Settings.",
-      "Every table has a default order, and the arrow in a column shows it.",
-      "The search, the buttons and the table header stay in view while you scroll.",
-      "Phones: a bar at the bottom for the pages you use most, if it is switched on. The search box grows while you type.",
-      "Cards, columns, menus and buttons are put in order by dragging, with a finger or with the keyboard."
+      "Lists can be downloaded as Excel with their files, with clear file names. You choose per table in System Settings."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.22.0b1"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.22.0b2"
   },
   "requires": {
     "updater_schema": ">=1",

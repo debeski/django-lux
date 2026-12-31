@@ -64,6 +64,17 @@
         }
     };
 
+    // The Latin letter of a Ctrl/Cmd shortcut, or ''. A layout with other letters (Arabic)
+    // reports its own in `key`, so there the place on the keyboard counts. AltGr arrives
+    // as Ctrl+Alt on Windows, and Ctrl+Shift belongs to the browser.
+    window.dluxShortcutKey = function (event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) return '';
+        const key = event.key || '';
+        if (/^[a-z]$/i.test(key)) return key.toLowerCase();
+        const place = /[^\x00-\x7f]/.test(key) && /^Key([A-Z])$/.exec(event.code || '');
+        return place ? place[1].toLowerCase() : '';
+    };
+
     function parseJsonScript(id, fallback) {
         const element = document.getElementById(id);
         if (!element) {

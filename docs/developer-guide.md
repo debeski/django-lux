@@ -444,8 +444,8 @@ Django widget or generic Bootstrap structure:
 - `build_settings_toggle_field()` and `build_email_toggle_field()` from `dlux.forms`
   for settings switches; do not hand-build Bootstrap switch markup. For a
   server-locked toggle, set `field.disabled = True` and `field.dlux_lock_reason`: the
-  builder applies the shared dimmed dependent state, `aria-disabled`, and a Dlux
-  tooltip to the whole card.
+  builder applies the shared dimmed dependent state, `aria-disabled`, and a
+  bubble with the reason to the whole card.
 - `DluxTable` from `dlux.tables`, or the `dlux-table-shell` / `dlux-table-scroll` /
   `dlux-data-table` structure, for Dlux-owned data grids.
 - Compact auxiliary tables inside System Settings that do not need the full
@@ -466,12 +466,13 @@ Django widget or generic Bootstrap structure:
   `DOMContentLoaded`, such as opening a modal from a `?modal=` link) is kept by
   `base_head.js` and opened once the modal's script has started.
 - `data-dlux-context` plus the Dlux row-action schema for context menus, and
-  `data-dlux-tooltip` for themed accessible tooltips instead of one-off menu/tooltip
-  implementations. A control that is switched off with a reason uses `aria-disabled="true"`,
-  not `disabled`: it keeps the hover and the focus, and a press or tap on it opens the
-  tooltip and leaves it open. Its own script has to do nothing on that press. A tooltip
-  that opened by keyboard focus moves with its control when the page scrolls; any other
-  closes.
+  `data-dlux-tooltip` for a bubble, instead of one-off menus and tooltips. A **bubble**
+  is DjangoLux's own small hint, in the colours of the theme. It opens beside a control
+  under the mouse or with the keyboard focus. A control that is switched off with a
+  reason uses `aria-disabled="true"`, not `disabled`: it keeps the hover and the focus,
+  and a press or tap on it opens the bubble and leaves it open. Its own script has to do
+  nothing on that press. A bubble that opened by keyboard focus moves with its control
+  when the page scrolls; any other closes.
 - `from dlux.notifications import notify` for user-facing success, warning, and error
   feedback so drawer/history behavior remains consistent. Supply a stable `event_key`
   for retryable background events; automatic CRUD already keys durable delivery to its
@@ -681,7 +682,7 @@ in place of the site's name and logo.
 
 ### In-place navigation
 
-A click from one page to another changes only the page: the sidebar, the titlebar and what is open in
+A click from one page to another changes only the content: the sidebar, the titlebar and what is open in
 them stay. An administrator chooses in [System Settings > Components](settings/components.md); a project
 has nothing to add.
 

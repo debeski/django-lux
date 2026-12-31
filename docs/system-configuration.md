@@ -213,7 +213,7 @@ dynamic modal opened with a form). Sample pages live at
 **The first-run wizard** is a page of its own with nothing behind it, so its Preview
 always opens the popup, on the step's page. Email, Access and Security, Global
 Search, Notifications, Logging, System Backup and Extra Features have no page
-representation; their Preview is disabled with an explanatory tooltip.
+representation; their Preview is disabled with a bubble that says why.
 
 ## Day-to-day Options
 

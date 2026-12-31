@@ -121,6 +121,13 @@ def table_name(request, table):
     return f'{model._meta.verbose_name_plural} {place}' if len(alike) > 1 else str(model._meta.verbose_name_plural)
 
 
+def columns_name(request, table):
+    """What Arrange columns of ``table`` says it is for: no number where all lists of these records share their columns."""
+    model = table._meta.model
+    keys = {personal_table_key(one) for one in getattr(request, 'dlux_tables', ()) if one._meta.model is model}
+    return table_name(request, table) if len(keys) > 1 else str(model._meta.verbose_name_plural)
+
+
 def asked_page_size(request, table):
     """The page size of the page from which a download of ``table`` was asked for."""
     asked = getattr(request, 'dlux_download', None)

@@ -8,6 +8,7 @@ import { startServer, chromium, BASE, shownAgain } from './server.mjs';
 import { CREDENTIALS } from './routes.mjs';
 
 const MODAL = '#universalDynamicModal';
+const STEP_ADDRESS = /\/sys\/settings\/step\/branding\//;
 
 let server, browser;
 before(async () => {
@@ -109,6 +110,50 @@ async function fillMail(page, sender) {
   await field(page, 'email_config_password').fill('typed-once');
   await field(page, 'email_config_default_from_email').fill(sender);
 }
+
+test('nothing typed while a step is saved is lost: the window takes nothing meanwhile', async () => {
+  const { ctx, page, errors } = await admin();
+  const footer = field(page, 'footer_text');
+  const held = () => page.evaluate((modal) => document.querySelector(`${modal} form`).inert, MODAL);
+  // Answers late, so somebody can go on typing; returns once the save is under way.
+  const typeWhileSaving = async (first, typed) => {
+    await footer.fill(first);
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/sys/settings/step/'));
+    await footer.press('Enter');
+    await sent;
+    await page.keyboard.type(typed);
+    assert.equal(await footer.inputValue(), first);
+    assert.equal(await held(), true);
+    assert.equal(await page.evaluate((modal) => document.activeElement.closest(modal) !== null, MODAL), true, 'the keyboard left the window');
+  };
+  try {
+    await page.route(STEP_ADDRESS, async (route) => {
+      if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await openStep(page, 'branding');
+    await shownAgain(page, () => typeWhileSaving('One footer', 'lost'));
+    await openStep(page, 'branding');
+    assert.equal(await footer.inputValue(), 'One footer');
+
+    // Called off at the password question, it goes on where it was, and is still unsaved.
+    await page.unroute(STEP_ADDRESS);
+    await page.route(STEP_ADDRESS, (route) => (route.request().method() === 'POST'
+      ? route.fulfill({ json: { success: false, confirm_password: { title: 'Password', description: 'Again' } } }) : route.continue()));
+    await typeWhileSaving('Two footers', '');
+    const question = page.locator('[data-dlux-confirm-modal].show');
+    await question.locator('[data-dlux-confirm-password]').waitFor();
+    await page.waitForTimeout(400);
+    await question.locator('[data-bs-dismiss="modal"]').first().click();
+    await page.waitForFunction((modal) => !document.querySelector(`${modal} form`).inert, MODAL);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    assert.equal(await footer.inputValue(), 'Two footers!');
+    assert.equal(await page.evaluate((modal) => window.dluxUnsavedGuard.isDirty(document.querySelector(`${modal} form`)), MODAL), true);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
 
 test('a refused save keeps everything typed, then an accepted one drops the password', async () => {
   const { ctx, page, errors } = await admin();

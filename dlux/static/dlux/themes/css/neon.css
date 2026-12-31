@@ -138,7 +138,6 @@
     --dlux-filter-submit-bg: linear-gradient(180deg, rgba(0, 40, 50, 0.98), rgba(0, 25, 35, 0.96));
     --dlux-model-header-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 0.1) 0%, transparent 100%);
     --dlux-driver-popover-next-btn-hover-bg: linear-gradient(90deg, rgba(var(--primal-rgb), 1), rgba(255, 0, 255, 0.9));
-    --dlux-btn-primary-any-bg: linear-gradient(135deg, var(--primal) 0%, #00cccc 100%);
     --dlux-badge-bg-success-bg: linear-gradient(135deg, var(--neon-lime) 0%, #2de010 100%);
     --dlux-badge-bg-warning-bg: linear-gradient(135deg, var(--neon-yellow) 0%, #e6e600 100%);
 

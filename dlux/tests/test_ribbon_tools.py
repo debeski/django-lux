@@ -34,9 +34,9 @@ def page_view(request):
     text = '{% load django_tables2 dlux_tags %}<html><body><main id="mainContent">' + page_view.page + '</main></body></html>'
     html = engines['django'].from_string(text).render({
         'table': VolumeTable(found.qs, request=request), 'ribbon': ribbon('Volumes'), 'second': ribbon('More'),
-        'other': VolumeTable(Volume.objects.order_by('title'), request=request, prefix='b-'),
+        'other': VolumeTable(Volume.objects.order_by('title'), request=request, prefix='' if 'shared' in request.GET else 'b-'),
         'whole': VolumeTable(found.qs, request=request, dlux_show_footer=False),
-        'hiding': HidingTable(Volume.objects.all(), request=request)}, request)
+        **({} if 'shared' in request.GET else {'hiding': HidingTable(Volume.objects.all(), request=request)})}, request)
     kind = request.GET.get('kind')
     if kind == 'json':
         return JsonResponse({'html': html})
@@ -89,6 +89,21 @@ class RibbonToolsTests(DownloadsTestCase):
         self.assertEqual(self.parts('{% render_table table %}{% dlux_ribbon %}'), ['table', 'download', 'columns', 'ribbon'])
         # Drawn twice, it has its buttons once.
         self.assertEqual(self.parts(LIST + '{% render_table table %}'), ['ribbon', 'download', 'columns', 'table', 'table'])
+
+    def test_the_buttons_of_two_lists_of_the_same_records_say_which_is_which(self):
+        html = self.drawn(LIST + '{% render_table other %}').content.decode()
+        buttons = re.findall(r'<button[^>]*data-personal-columns-launch.*?</button>', html, re.S)
+        names = [re.search(r'__name[^>]*>([^<]+)<', button)[1] for button in buttons]
+        self.assertEqual(len(set(names)), 2, names)
+        for button, name in zip(buttons, names):
+            self.assertIn(f'aria-label="Arrange columns: {name}"', button)
+            self.assertIn(f'data-dlux-tooltip="Arrange columns: {name}"', button)
+
+    def test_one_button_for_the_columns_of_every_list_names_no_single_one(self):
+        for drawn, page in (('two', LIST + '{% render_table other %}'), ('one of several', LIST)):
+            with self.subTest(drawn=drawn):
+                html = self.drawn(page, query='shared=1').content.decode()
+                self.assertEqual(re.findall(r'aria-label="(Arrange columns[^"]*)"', html), ['Arrange columns: volumes'])
 
     def test_a_table_that_the_page_leaves_out_brings_nothing(self):
         self.assertEqual(self.parts('{% dlux_ribbon %}{% if nobody %}{% render_table table %}{% endif %}'), ['ribbon'])

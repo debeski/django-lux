@@ -21,13 +21,13 @@ and **full** (icon, temperature and condition text); a stored legacy `text`
 display value is read as full. Placements are **titlebar**, **user hub**,
 **floating**, and **project embeds only**.
 
-**Floating** is a round bubble, like an assistant's launcher: the icon, with the
+**Floating** is a round floating button, like an assistant's launcher: the icon, with the
 temperature as a badge (the condition text is in its panel). It starts in the
 chosen corner (start/end follow the UI's LTR/RTL direction); each user can drag
 it anywhere, it snaps to the nearer side, and the position is kept as that
 user's preference (`weather_float_position`), so it follows them across devices.
 Its panel opens away from the edges it sits against. The corner selector stays
-disabled, with a tooltip, unless Floating is selected.
+disabled, with a bubble that says why, unless Floating is selected.
 
 **Preview**: Extra Features lifts the Options modal off the live page like the
 visual steps, so placement, display, units and corner can be tried before
@@ -55,7 +55,7 @@ The location selector changes only that widget; it does not change the system
 default or other users' settings. English and Arabic interface text is included;
 weather descriptions use the active interface language supported by OpenWeather.
 
-Turning weather off disables its settings with explanatory tooltips, preserves
+Turning weather off disables its settings with bubbles that say why, preserves
 the key and locations, and renders no weather widgets. Authenticated users may
 read weather for configured locations only. Location searches require a
 superuser and an enabled settings draft, so a new key/location can be tested

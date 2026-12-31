@@ -88,7 +88,7 @@ class ComponentsStep(SettingsStep):
         self.name_field(
             'inplace_navigation', text('form_sys_inplace_navigation', 'Switch pages without a reload'),
             text('help_sys_inplace_navigation',
-                 'Moving between pages keeps the menu and the bars where they are and changes only the page.'))
+                 'The menu and the bars stay where they are, and only the content changes.'))
         self.offer(
             'inplace_navigation',
             (DEFAULT_INPLACE_NAVIGATION, 'bi-magic', text('inplace_navigation_auto', 'Automatic'),

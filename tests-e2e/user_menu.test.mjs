@@ -303,6 +303,41 @@ test('a site with the shortcuts as titlebar buttons keeps them, and the tour say
   }
 });
 
+test('the shortcuts work in every keyboard layout, and leave the browser its own', () => withPage({}, async (page) => {
+  await open(page, OVERVIEW);
+  // Playwright's keyboard has no Arabic layout; the browser itself takes any letter for a key.
+  const devtools = await page.context().newCDPSession(page);
+  await page.evaluate(() => {
+    window.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.followed = event.target.closest('a')?.pathname;
+    }, true);
+    window.addEventListener('keydown', (event) => { window.stopped = event.defaultPrevented; });
+  });
+  const press = async (key, code, modifiers) => {
+    await page.evaluate(() => { document.activeElement?.blur(); window.followed = null; window.stopped = null; });
+    const event = { key, code, modifiers, windowsVirtualKeyCode: code.charCodeAt(3) };
+    await devtools.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event });
+    await devtools.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+    return page.evaluate(() => ({ followed: window.followed, stopped: window.stopped, search: !!document.activeElement?.closest('[data-global-search]') }));
+  };
+  const [ALT, CTRL, META, SHIFT] = [1, 2, 4, 8];
+  const home = await page.$eval('[data-titlebar-home]', (link) => link.pathname);
+  const went = (followed) => ({ followed, stopped: true, search: false });
+  const nothing = { followed: null, stopped: false, search: false };
+  for (const [key, code, modifiers, expected] of [
+    ['j', 'KeyJ', CTRL, went(OVERVIEW)], ['J', 'KeyJ', CTRL, went(OVERVIEW)],
+    ['ت', 'KeyJ', CTRL, went(OVERVIEW)], ['ت', 'KeyJ', META, went(OVERVIEW)],
+    ['ا', 'KeyH', CTRL, went(home)], ['ع', 'KeyU', CTRL, went('/sys/users/')],
+    ['ن', 'KeyK', CTRL, { followed: null, stopped: true, search: true }],
+    // Dvorak: the letter counts, not the place.
+    ['h', 'KeyJ', CTRL, went(home)], [',', 'KeyW', CTRL, nothing],
+    ['J', 'KeyJ', CTRL | SHIFT, nothing], ['ت', 'KeyJ', CTRL | ALT, nothing], ['ت', 'KeyJ', 0, nothing],
+    ['ن', 'KeyK', CTRL | SHIFT, nothing],
+  ]) assert.deepEqual(await press(key, code, modifiers), expected, `${key} on ${code} with ${modifiers}`);
+}));
+
 test('sign out is posted, and signs out', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {

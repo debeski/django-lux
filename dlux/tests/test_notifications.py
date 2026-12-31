@@ -658,6 +658,20 @@ class NotificationSettingsFormTests(TestCase):
                         'Nothing is sent until email works.' if on else 'Disabled until'), form.fields[name].help_text)
             settings_obj.notification_config = {'email': {'enabled': False, 'default': False}}
 
+    def test_why_email_is_locked_is_said_in_the_language_of_the_page(self):
+        from dlux.translations import get_strings
+
+        for language in ('en', 'ar'):
+            strings = get_strings(language)
+            for reason in ('relay_missing_password', 'relay_missing_upstream_host_port_or_from_email', 'encrypted_db_missing_password',
+                           'smtp_missing_host_port_or_from_email', 'missing_default_from_email'):
+                with (self.subTest(language=language, reason=reason),
+                      patch('dlux.forms.settings_steps.context.get_strings', return_value=strings),
+                      patch('dlux.utils.get_email_service_status', return_value={'available': False, 'reason': reason})):
+                    form = SystemSettingsForm(instance=SystemSettings.load())
+                    self.assertTrue(form.fields['notification_email_enabled'].help_text.endswith(
+                        f"({strings[f'email_status_{reason}']})"), form.fields['notification_email_enabled'].help_text)
+
     @override_settings(
         EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
         EMAIL_HOST='smtp.example.com',

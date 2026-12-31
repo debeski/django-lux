@@ -522,7 +522,7 @@
         .catch(err => {
             if (loadToken !== activeLoadToken) return;
             console.error('Error loading modal content:', err);
-            showError('Failed to load content. Please try again.');
+            showError(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
         });
     }
 
@@ -670,8 +670,26 @@
         }, { once: true });
     }
 
+    // Nothing can be typed into `form`, nor sent again, while it is saved: the answer takes its place, and what was
+    // typed until then would be lost. Returns what lets it go again.
+    function holdForm(form) {
+        const focused = form.contains(document.activeElement) ? document.activeElement : null;
+        const pinned = Array.from(form.elements).filter(field => (
+            !form.contains(field) && !field.disabled && (field.type === 'submit' || field.matches('input, select, textarea'))));
+        form.inert = true;
+        pinned.forEach(field => { field.disabled = true; });
+        // Outside the window, Tab and Escape would answer the page behind it.
+        if (focused) modalEl.focus({ preventScroll: true });
+        return () => {
+            form.inert = false;
+            pinned.forEach(field => { field.disabled = false; });
+            if (focused && [modalEl, document.body].includes(document.activeElement)) focused.focus({ preventScroll: true });
+        };
+    }
+
     // 4. Form Submission Logic
     function submitForm(form, submitter) {
+        if (form.inert) return; // Held by a save that is under way.
         const submittedAction = submitter && submitter.name && !submitter.disabled
             ? { name: submitter.name, value: submitter.value || '' } : null;
         // The submit button may have been relocated into the sticky footer
@@ -695,10 +713,30 @@
         if (submittedAction) {
             formData.append(submittedAction.name, submittedAction.value);
         }
+        const letGo = holdForm(form);
         const actionUrl = form.getAttribute('action') || currentBaseUrl;
 
         // Resolve absolute URL for action
         const fetchUrl = new URL(actionUrl, window.location.origin);
+
+        // No form came back: this one stays with what was typed, and says why above it.
+        const notSaved = message => {
+            releaseSubmit();
+            letGo();
+            if (window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+            if (!form.isConnected || !modalEl.classList.contains('show')) {
+                if (window.showToast) window.showToast(message, 'error');
+                return;
+            }
+            const notice = document.createElement('div');
+            notice.className = 'alert alert-danger';
+            notice.setAttribute('role', 'alert');
+            notice.dataset.dluxNotSaved = '';
+            notice.textContent = message;
+            modalBody.prepend(notice);
+            notice.scrollIntoView({ block: 'nearest' });
+        };
+        modalBody.querySelectorAll('[data-dlux-not-saved]').forEach(notice => notice.remove());
 
         let submitResponse = null;
         const send = password => {
@@ -718,13 +756,10 @@
             try {
                 data = text ? JSON.parse(text) : {};
             } catch (err) {
-                data = {
-                    success: false,
-                    error: res.ok ? 'Invalid server response.' : `Request failed with HTTP ${res.status}.`
-                };
+                data = { success: false };
             }
             if (!res.ok && data && !data.error) {
-                data.error = `Request failed with HTTP ${res.status}.`;
+                data.error = `${window.dluxString('settings_not_saved', 'Not saved')} (HTTP ${res.status})`;
             }
             return data;
         });
@@ -732,7 +767,10 @@
         const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
         (whenAsked ? whenAsked(send) : send(''))
         .then(data => {
-            if (!data && window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+            if (!data) {
+                letGo();
+                if (window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+            }
             if (!data || submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
             if (data.success) {
                 // A save that goes on elsewhere on this site.
@@ -791,14 +829,12 @@
                 // Once the scripts of the fields have put them in their places.
                 requestAnimationFrame(showFirstRefused);
             } else {
-                releaseSubmit();
-                showError(data.error || 'Failed to save record.');
+                notSaved(data.error || window.dluxString('settings_not_saved', 'Not saved'));
             }
         })
         .catch(err => {
-            releaseSubmit();
             console.error('Error saving form:', err);
-            showError('A network error occurred.');
+            notSaved(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
         });
     }
     
