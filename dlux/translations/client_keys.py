@@ -133,6 +133,7 @@ SCRIPT_KEYS = frozenset({
     'request_failed',
     'reset',
     'save',
+    'save_form_left',
     'save_no_answer',
     'save_other_person',
     'save_sign_in_again',

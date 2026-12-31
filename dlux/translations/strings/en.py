@@ -1726,6 +1726,7 @@ STRINGS = {
     'save_other_person': 'Someone else is signed in now, so this was not saved.',
     'save_sign_in_again': 'Sign in with your own account in another tab, then press Save here again.',
     'save_no_answer': 'The server did not answer, so this may already be saved. Check before you save again.',
+    'save_form_left': 'What you entered in the form you left was not saved. Open it again and enter it once more.',
     'settings_not_saved_more': 'More reasons: {count}, each shown at its setting.',
     'settings_dependent_disabled': 'Turn on “{name}” to change these settings.',
     'settings_dependent_disabled_generic': 'Turn on the setting above to change these.',
