@@ -6,7 +6,7 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.22.0b2
 
 - **An Update Opens The Site After Its Migrations**: the supervisor restarts `web` and `worker` as soon as an update moves the runtime pointer, some seconds before Composer's migration step, and a signed-in page that read a new column ended in a 500 until then. A release that runs from the runtime volume now waits for its own migrations before it serves (`dlux.updater.own_migrations`), for ten minutes at most; visitors keep the maintenance page. It is part of the release, so it needs no new image.
 - **Keyboard Shortcuts In Every Layout**: `Ctrl/Cmd+J`, `H`, `U` and `K` compared the typed letter, so with an Arabic layout nothing matched and the browser opened its downloads, history or page source. `window.dluxShortcutKey(event)` in `base_head.js` reads the place of the key where the layout has no Latin letters. With Shift or Alt held the shortcuts do nothing, so `Ctrl+Shift+J` and AltGr stay with the browser.
