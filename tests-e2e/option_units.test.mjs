@@ -132,6 +132,26 @@ test('the theme and the language change at once', () => inPage(async (page) => {
   await preferences(page, () => page.click(`${root('option:theme')} [data-theme="light"]`));
 }));
 
+test('a choice the server did not keep says so', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    for (const fail of [(route) => route.fulfill({ status: 500, body: 'x' }), (route) => route.abort()]) {
+      for (const [id, choice] of [['option:theme', '[data-theme="dark"]'], ['option:table-density', '[data-table-density]:not(.is-active)']]) {
+        await alone(page, id);
+        await page.route('**/preferences/update/', fail);
+        await page.locator(`${root(id)} ${choice}`).first().click();
+        await page.waitForSelector('.alert-danger[role="alert"]');
+        assert.match(await page.textContent('.alert-danger[role="alert"]'), /The change was not saved\. Try again\./);
+        await page.unroute('**/preferences/update/');
+      }
+    }
+    await alone(page, 'option:theme');
+    await page.click(`${root('option:theme')} [data-theme="light"]`);
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.alert-danger[role="alert"]').count(), 0);
+  } finally { await ctx.close(); }
+});
+
 test('a switch works alone and beside the others of its card', () => inPage(async (page) => {
   await alone(page, 'option:accessibility.grayscale');
   assert.equal(await page.locator('.accessibility-switch').count(), 1);

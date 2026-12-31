@@ -17,7 +17,7 @@ style** (`options_style`).
 | **Cards** | A grid of cards that each person puts in order by mouse, finger or keyboard. The order stays in the browser. |
 
 The settings, who sees them and the admin panel are the same in every style. A choice is saved
-as it is made. The pin icon beside a setting puts it on the person's
+as it is made, and a message says so when it could not be saved. The pin icon beside a setting puts it on the person's
 [Overview](overview-page.md) too, see [Pins](pins.md).
 
 In Compact the panels are:

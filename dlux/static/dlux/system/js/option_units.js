@@ -10,12 +10,15 @@
 
     function save(preferences, { remember = true } = {}) {
         if (remember && window.USER_PREFS) Object.assign(window.USER_PREFS, preferences);
-        return window.updatePreferences?.(preferences);
+        return Promise.resolve(window.updatePreferences?.(preferences)).then((saved) => {
+            if (!saved) window.showToast?.(window.dluxString('pins_not_saved', 'The change was not saved. Try again.'), 'error');
+            return saved;
+        });
     }
 
     /** Says so only once the server has kept the choice. */
     function saveAndSay(preferences, message, options) {
-        Promise.resolve(save(preferences, options)).then((saved) => { if (saved) window.showToast?.(message, 'success'); });
+        save(preferences, options).then((saved) => { if (saved) window.showToast?.(message, 'success'); });
     }
 
     /* A list of choices, one of them on. `apply(value)` shows the choice on the page;

@@ -82,7 +82,7 @@
                         <button type="button"
                                 class="dlux-titlebar-btn dlux-titlebar-action dlux-titlebar-theme-cycle no-print"
                                 data-titlebar-action-key="{{ action.key }}" data-titlebar-action-scope="{{ action.scope|default:'shared' }}"
-                                data-dlux-theme-cycle
+                                data-dlux-theme-cycle{% if request.user.is_authenticated %} data-dlux-theme-stored{% endif %}
                                 data-theme-codes="{{ DLUX_THEME_NAMES|join:',' }}"
                                 data-dlux-tooltip="{{ action.label }}"
                                 aria-label="{{ action.label }}">
