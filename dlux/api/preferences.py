@@ -1,20 +1,20 @@
 """Per-user preference endpoints.
 
 These write ``Profile.preferences`` for the calling user only, under a total
-size ceiling (:func:`_max_preferences_bytes`). App-owned namespaces are merged
-rather than replaced, so two tabs writing different namespaces cannot clobber
-each other.
+size ceiling (:func:`_max_preferences_bytes`). Each goes through
+:func:`dlux.utils.preferences.change_preferences`, so two tabs writing different
+preferences or different app-owned namespaces cannot clobber each other.
 """
 import json
 
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from ._shared import logger
+from ..auth.forced_change import MARK
 from ..system.constants import (
     ADMIN_HOME_URL_PREFERENCE,
     DEFAULT_MAX_PREFERENCES_BYTES,
@@ -36,6 +36,7 @@ from ..utils import (
     normalize_sidebar_behavior,
     user_home_override_enabled,
 )
+from ..utils.preferences import _coerce_prefs_dict, change_preferences
 from ..utils.word_search import EXACT, PREFERENCE as SEARCH_MATCH, WORDS
 
 # Far above any real sidebar; the ceiling of the whole blob applies as well.
@@ -79,18 +80,6 @@ def _clean_sidebar_tree(value):
 
     return {'entries': clean_menu_entries(listed(value.get('entries') if isinstance(value, dict) else None), clean)}
 
-def _coerce_prefs_dict(value):
-    """Return a plain dict for a stored preferences value (tolerating legacy str)."""
-    if isinstance(value, dict):
-        return value
-    if isinstance(value, str) and value.strip():
-        try:
-            parsed = json.loads(value)
-            return parsed if isinstance(parsed, dict) else {}
-        except (TypeError, ValueError):
-            return {}
-    return {}
-
 def _merge_app_namespace(current_app, incoming_app):
     """Shallow-merge an incoming ``app`` namespace dict into the stored one.
 
@@ -118,6 +107,162 @@ def _prefs_within_cap(prefs):
         # Non-serializable payloads are rejected as if oversized.
         return False
 
+class _Refused(Exception):
+    """The preferences stay as they are: ``args`` are the message and the status of the answer."""
+
+
+def _refused(refusal):
+    message, status = refusal.args
+    return JsonResponse({'status': 'error', 'message': message}, status=status)
+
+
+def _require_cap(prefs):
+    # The blob is inlined into every page as window.USER_PREFS.
+    if not _prefs_within_cap(prefs):
+        raise _Refused('Preferences payload too large.', 413)
+
+
+def _put_preferences(request, data, prefs, system_config):
+    """Take what ``data`` gives over into ``prefs``, as far as the site allows it."""
+    allowed_themes = set(get_effective_allowed_themes(system_config))
+    sidebar_config = normalize_sidebar_behavior(system_config.get('sidebar', {}))
+    navbar_config = normalize_navbar_config(system_config.get('navbar', {}))
+
+    language_preview_requested = bool(data.get('__language_preview'))
+
+    for key, value in data.items():
+        if key != 'csrfmiddlewaretoken':
+            if key in ('__language_preview', ADMIN_HOME_URL_PREFERENCE, MARK):
+                continue
+            if key == PREFERENCES_APP_NAMESPACE:
+                # App-owned namespace: opaque pass-through, merged at the
+                # namespace level so different namespaces don't clobber.
+                merged_app = _merge_app_namespace(prefs.get(PREFERENCES_APP_NAMESPACE), value)
+                if merged_app:
+                    prefs[PREFERENCES_APP_NAMESPACE] = merged_app
+                else:
+                    prefs.pop(PREFERENCES_APP_NAMESPACE, None)
+                continue
+            if key == 'theme':
+                if not system_config.get('allow_user_theme_override', True):
+                    prefs.pop('theme', None)
+                    continue
+                if value not in allowed_themes:
+                    prefs.pop('theme', None)
+                    continue
+            if key == 'language':
+                available_languages = system_config.get('languages', {}) or {}
+                if value not in available_languages:
+                    prefs.pop('language', None)
+                    request.session.pop('lang', None)
+                    request.session.pop('django_language', None)
+                    request.session.pop('dlux_force_language_preview', None)
+                    continue
+                if language_preview_requested and request.user.is_superuser:
+                    request.session['lang'] = value
+                    request.session['django_language'] = value
+                    request.session['dlux_force_language_preview'] = True
+                    continue
+                if not system_config.get('allow_user_language_override', True):
+                    prefs.pop('language', None)
+                    request.session.pop('lang', None)
+                    request.session.pop('django_language', None)
+                    request.session.pop('dlux_force_language_preview', None)
+                    continue
+                request.session['lang'] = value
+                request.session['django_language'] = value
+                request.session.pop('dlux_force_language_preview', None)
+            if key == 'table_density':
+                if value not in TABLE_DENSITY_VALUES:
+                    prefs.pop('table_density', None)
+                    continue
+            if key == 'form_density':
+                if value not in FORM_DENSITY_VALUES:
+                    prefs.pop('form_density', None)
+                    continue
+            if key == 'modal_size':
+                if value not in MODAL_SIZE_VALUES:
+                    prefs.pop('modal_size', None)
+                    continue
+            if key == 'sidebar_density':
+                if not sidebar_config.get('allow_user_density', True):
+                    prefs.pop('sidebar_density', None)
+                    continue
+                if value not in SIDEBAR_DENSITY_VALUES:
+                    prefs.pop('sidebar_density', None)
+                    continue
+            if key == 'sidebar_tree':
+                if not value:
+                    prefs.pop('sidebar_tree', None)
+                    continue
+                try:
+                    value = _clean_sidebar_tree(value)
+                except ValueError:
+                    raise _Refused('Invalid sidebar order.', 400) from None
+            if key == 'navbar_mode':
+                if (
+                    not navbar_config.get('enabled', False)
+                    or not navbar_config.get('allow_user_mode_override', True)
+                    or value not in NAVBAR_MODE_VALUES
+                ):
+                    prefs.pop('navbar_mode', None)
+                    continue
+            if key == SEARCH_MATCH and value not in (WORDS, EXACT):
+                prefs.pop(SEARCH_MATCH, None)
+                continue
+            if key == 'table_page_size':
+                try:
+                    coerced_value = int(value)
+                except (TypeError, ValueError):
+                    prefs.pop('table_page_size', None)
+                    continue
+                if coerced_value not in TABLE_PAGE_SIZE_VALUES:
+                    prefs.pop('table_page_size', None)
+                    continue
+                value = coerced_value
+            if key in ('autofill_from_related', 'sticky_forms', 'second_label_suggestions'):
+                # Assisted-entry switches. Stored as strict bools; the
+                # features are independent, so neither implies the
+                # other.
+                coerced = value
+                if isinstance(coerced, str):
+                    coerced = coerced.strip().lower() in {'1', 'true', 'yes', 'on'}
+                value = bool(coerced)
+            if key == 'skip_unsaved_settings_prompt':
+                # Opt-out for the unsaved-changes prompt. Stored as a
+                # strict bool, and dropped entirely when off so the
+                # preferences blob does not carry dead keys.
+                coerced = value
+                if isinstance(coerced, str):
+                    coerced = coerced.strip().lower() in {'1', 'true', 'yes', 'on'}
+                if not bool(coerced):
+                    prefs.pop('skip_unsaved_settings_prompt', None)
+                    continue
+                value = True
+            if key == 'sidebar_collapsed' and sidebar_config.get('collapse_mode') == 'locked_expanded':
+                prefs.pop('sidebar_collapsed', None)
+                request.session['sidebarCollapsed'] = False
+                continue
+            if key == 'user_home_url':
+                cleaned_home = str(value or '').strip()
+                if not user_home_override_enabled(system_config) or not cleaned_home:
+                    prefs.pop('user_home_url', None)
+                    continue
+                # Only accept a page the user may actually access (discovered + perm-filtered).
+                from dlux.discovery import build_user_home_url_options
+                if cleaned_home not in {o['value'] for o in build_user_home_url_options(request.user)}:
+                    prefs.pop('user_home_url', None)
+                    continue
+                value = cleaned_home
+            prefs[key] = value
+
+            # Sync sidebar state to session for server-side consistency
+            if key == 'sidebar_collapsed':
+                 val = value
+                 if isinstance(val, str):
+                     val = val.lower() == 'true'
+                 request.session['sidebarCollapsed'] = val
+
 @login_required
 def update_preferences(request):
     if request.method == "POST":
@@ -128,182 +273,19 @@ def update_preferences(request):
             else:
                 data = request.POST
 
-            # 1. Get or create profile
-            Profile = apps.get_model('dlux', 'Profile')
-            profile, created = Profile.all_objects.get_or_create(user=request.user)
-
-            # 2. Get existing prefs safely
-            current_prefs = profile.preferences
-            if not isinstance(current_prefs, dict):
-                if isinstance(current_prefs, str) and current_prefs.strip():
-                    try:
-                        current_prefs = json.loads(current_prefs)
-                    except:
-                        current_prefs = {}
-                else:
-                    current_prefs = {}
-            
-            # Start with a clean dict for merging
-            prefs = dict(current_prefs)
-            
-            # 3. Update with new data
             system_config = get_system_config()
-            allowed_themes = set(get_effective_allowed_themes(system_config))
-            sidebar_config = normalize_sidebar_behavior(system_config.get('sidebar', {}))
-            navbar_config = normalize_navbar_config(system_config.get('navbar', {}))
-            
-            language_preview_requested = bool(data.get('__language_preview'))
 
-            for key, value in data.items():
-                if key != 'csrfmiddlewaretoken':
-                    if key in ('__language_preview', ADMIN_HOME_URL_PREFERENCE):
-                        continue
-                    if key == PREFERENCES_APP_NAMESPACE:
-                        # App-owned namespace: opaque pass-through, merged at the
-                        # namespace level so different namespaces don't clobber.
-                        merged_app = _merge_app_namespace(prefs.get(PREFERENCES_APP_NAMESPACE), value)
-                        if merged_app:
-                            prefs[PREFERENCES_APP_NAMESPACE] = merged_app
-                        else:
-                            prefs.pop(PREFERENCES_APP_NAMESPACE, None)
-                        continue
-                    if key == 'theme':
-                        if not system_config.get('allow_user_theme_override', True):
-                            prefs.pop('theme', None)
-                            continue
-                        if value not in allowed_themes:
-                            prefs.pop('theme', None)
-                            continue
-                    if key == 'language':
-                        available_languages = system_config.get('languages', {}) or {}
-                        if value not in available_languages:
-                            prefs.pop('language', None)
-                            request.session.pop('lang', None)
-                            request.session.pop('django_language', None)
-                            request.session.pop('dlux_force_language_preview', None)
-                            continue
-                        if language_preview_requested and request.user.is_superuser:
-                            request.session['lang'] = value
-                            request.session['django_language'] = value
-                            request.session['dlux_force_language_preview'] = True
-                            continue
-                        if not system_config.get('allow_user_language_override', True):
-                            prefs.pop('language', None)
-                            request.session.pop('lang', None)
-                            request.session.pop('django_language', None)
-                            request.session.pop('dlux_force_language_preview', None)
-                            continue
-                        request.session['lang'] = value
-                        request.session['django_language'] = value
-                        request.session.pop('dlux_force_language_preview', None)
-                    if key == 'table_density':
-                        if value not in TABLE_DENSITY_VALUES:
-                            prefs.pop('table_density', None)
-                            continue
-                    if key == 'form_density':
-                        if value not in FORM_DENSITY_VALUES:
-                            prefs.pop('form_density', None)
-                            continue
-                    if key == 'modal_size':
-                        if value not in MODAL_SIZE_VALUES:
-                            prefs.pop('modal_size', None)
-                            continue
-                    if key == 'sidebar_density':
-                        if not sidebar_config.get('allow_user_density', True):
-                            prefs.pop('sidebar_density', None)
-                            continue
-                        if value not in SIDEBAR_DENSITY_VALUES:
-                            prefs.pop('sidebar_density', None)
-                            continue
-                    if key == 'sidebar_tree':
-                        if not value:
-                            prefs.pop('sidebar_tree', None)
-                            continue
-                        try:
-                            value = _clean_sidebar_tree(value)
-                        except ValueError:
-                            return JsonResponse(
-                                {'status': 'error', 'message': 'Invalid sidebar order.'}, status=400,
-                            )
-                    if key == 'navbar_mode':
-                        if (
-                            not navbar_config.get('enabled', False)
-                            or not navbar_config.get('allow_user_mode_override', True)
-                            or value not in NAVBAR_MODE_VALUES
-                        ):
-                            prefs.pop('navbar_mode', None)
-                            continue
-                    if key == SEARCH_MATCH and value not in (WORDS, EXACT):
-                        prefs.pop(SEARCH_MATCH, None)
-                        continue
-                    if key == 'table_page_size':
-                        try:
-                            coerced_value = int(value)
-                        except (TypeError, ValueError):
-                            prefs.pop('table_page_size', None)
-                            continue
-                        if coerced_value not in TABLE_PAGE_SIZE_VALUES:
-                            prefs.pop('table_page_size', None)
-                            continue
-                        value = coerced_value
-                    if key in ('autofill_from_related', 'sticky_forms', 'second_label_suggestions'):
-                        # Assisted-entry switches. Stored as strict bools; the
-                        # features are independent, so neither implies the
-                        # other.
-                        coerced = value
-                        if isinstance(coerced, str):
-                            coerced = coerced.strip().lower() in {'1', 'true', 'yes', 'on'}
-                        value = bool(coerced)
-                    if key == 'skip_unsaved_settings_prompt':
-                        # Opt-out for the unsaved-changes prompt. Stored as a
-                        # strict bool, and dropped entirely when off so the
-                        # preferences blob does not carry dead keys.
-                        coerced = value
-                        if isinstance(coerced, str):
-                            coerced = coerced.strip().lower() in {'1', 'true', 'yes', 'on'}
-                        if not bool(coerced):
-                            prefs.pop('skip_unsaved_settings_prompt', None)
-                            continue
-                        value = True
-                    if key == 'sidebar_collapsed' and sidebar_config.get('collapse_mode') == 'locked_expanded':
-                        prefs.pop('sidebar_collapsed', None)
-                        request.session['sidebarCollapsed'] = False
-                        continue
-                    if key == 'user_home_url':
-                        cleaned_home = str(value or '').strip()
-                        if not user_home_override_enabled(system_config) or not cleaned_home:
-                            prefs.pop('user_home_url', None)
-                            continue
-                        # Only accept a page the user may actually access (discovered + perm-filtered).
-                        from dlux.discovery import build_user_home_url_options
-                        if cleaned_home not in {o['value'] for o in build_user_home_url_options(request.user)}:
-                            prefs.pop('user_home_url', None)
-                            continue
-                        value = cleaned_home
-                    prefs[key] = value
-                    
-                    # Sync sidebar state to session for server-side consistency
-                    if key == 'sidebar_collapsed':
-                         val = value
-                         if isinstance(val, str):
-                             val = val.lower() == 'true'
-                         request.session['sidebarCollapsed'] = val
+            def put(prefs, _profile):
+                _put_preferences(request, data, prefs, system_config)
+                _require_cap(prefs)
 
-            # 4. Enforce the overall size ceiling before persisting (the blob is
-            # inlined into every page as window.USER_PREFS).
-            if not _prefs_within_cap(prefs):
-                return JsonResponse(
-                    {'status': 'error', 'message': 'Preferences payload too large.'},
-                    status=413,
-                )
-
-            # 5. Save
-            profile.preferences = prefs
-            profile.save(update_fields=['preferences'])
+            profile = change_preferences(request.user.pk, put)
             request.session.modified = True
             
             logger.debug("Preferences updated for user pk=%s", request.user.pk)
             return JsonResponse({'status': 'success', 'preferences': profile.preferences})
+        except _Refused as refusal:
+            return _refused(refusal)
         except Exception:
             logger.exception("Failed to update preferences for user pk=%s", request.user.pk)
             return JsonResponse({'status': 'error', 'message': 'Unable to update preferences.'}, status=400)
@@ -313,21 +295,17 @@ def update_preferences(request):
 def reset_preferences(request):
     """
     Reset all user preferences to default.
-    Clears Profile.preferences (keeping the administrator's landing page) and session keys.
+    Clears Profile.preferences (keeping what an administrator set in them) and session keys.
     """
     if request.method == "POST":
         try:
             # 1. Clear Profile preferences
-            Profile = apps.get_model('dlux', 'Profile')
-            with transaction.atomic():
-                profile, created = Profile.all_objects.get_or_create(user=request.user)
-                profile = Profile.all_objects.select_for_update().get(pk=profile.pk)
-                prefs = profile.preferences if isinstance(profile.preferences, dict) else {}
-                profile.preferences = (
-                    {ADMIN_HOME_URL_PREFERENCE: prefs[ADMIN_HOME_URL_PREFERENCE]}
-                    if prefs.get(ADMIN_HOME_URL_PREFERENCE) else {}
-                )
-                profile.save(update_fields=['preferences'])
+            def reset(prefs, _profile):
+                kept = {key: prefs[key] for key in (ADMIN_HOME_URL_PREFERENCE, MARK) if prefs.get(key)}
+                prefs.clear()
+                prefs.update(kept)
+
+            change_preferences(request.user.pk, reset)
 
             # 2. Clear Session keys related to preferences
             session_keys_to_clear = ['django_language', 'sidebarCollapsed', 'enable_prefill']
@@ -400,34 +378,24 @@ def update_app_preference(request, namespace):
         return JsonResponse({'status': 'error', 'message': 'Invalid JSON body.'}, status=400)
 
     try:
-        Profile = apps.get_model('dlux', 'Profile')
-        profile, _created = Profile.all_objects.get_or_create(user=request.user)
-        prefs = dict(_coerce_prefs_dict(profile.preferences))
+        def put(prefs, _profile):
+            app_prefs = _coerce_prefs_dict(prefs.pop(PREFERENCES_APP_NAMESPACE, None))
+            if body is None:
+                app_prefs.pop(namespace, None)
+            else:
+                app_prefs[namespace] = body
+            if app_prefs:
+                prefs[PREFERENCES_APP_NAMESPACE] = app_prefs
+            _require_cap(prefs)
 
-        app_prefs = dict(_coerce_prefs_dict(prefs.get(PREFERENCES_APP_NAMESPACE)))
-        if body is None:
-            app_prefs.pop(namespace, None)
-        else:
-            app_prefs[namespace] = body
-
-        if app_prefs:
-            prefs[PREFERENCES_APP_NAMESPACE] = app_prefs
-        else:
-            prefs.pop(PREFERENCES_APP_NAMESPACE, None)
-
-        if not _prefs_within_cap(prefs):
-            return JsonResponse(
-                {'status': 'error', 'message': 'Preferences payload too large.'},
-                status=413,
-            )
-
-        profile.preferences = prefs
-        profile.save(update_fields=['preferences'])
+        change_preferences(request.user.pk, put)
         return JsonResponse({
             'status': 'success',
             'namespace': namespace,
-            'value': app_prefs.get(namespace),
+            'value': body,
         })
+    except _Refused as refusal:
+        return _refused(refusal)
     except Exception:
         logger.exception("Failed to update app preference '%s' for user pk=%s", namespace, request.user.pk)
         return JsonResponse({'status': 'error', 'message': 'Unable to update preference.'}, status=400)

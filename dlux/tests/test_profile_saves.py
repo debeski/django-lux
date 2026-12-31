@@ -3,8 +3,12 @@
 Each test changes other fields of the profile between the moment the form or view
 reads it and the moment it writes it, as another request would.
 """
+import json
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from io import BytesIO
+from threading import Barrier, Event
+from unittest.mock import patch
 
 from dlux.tests.harness import setup_test_environment
 
@@ -13,15 +17,21 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection, transaction
 from django.db.models.signals import pre_save
-from django.test import TestCase
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase, skipUnlessDBFeature
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
+from dlux.admin_actions.force_password_change import force_password_change_for_all_non_superusers
 from dlux.forms import CustomUserChangeForm, CustomUserCreationForm, UserProfileEditForm
 from dlux.middleware import _thread_locals
 from dlux.models import Profile, SystemSettings
+from dlux.patches import _persist_table_page_size_preference
 from dlux.utils.config import normalize_profile_config
+from dlux.utils.preferences import change_preferences
+from dlux.views.sidebar import toggle_sidebar
 
 User = get_user_model()
 MEANWHILE = {'backup_codes': ['left'], 'is_totp_2fa_enabled': True, 'is_configured': True}
@@ -146,3 +156,117 @@ class ProfileSaveTests(TestCase):
         self.assertEqual(response.json(), {'success': True})
         self.assertEqual(self.stored().preferences, {'admin_home_url': '/sys/options/'})
         self.assert_kept()
+
+    def request(self, data=None):
+        """A request whose person was read before anybody else changed the profile."""
+        request = RequestFactory().post('/', data or {})
+        request.user, request.session = User.objects.select_related('profile').get(pk=self.user.pk), {}
+        return request
+
+    def test_a_page_that_was_open_does_not_take_away_what_was_stored_since(self):
+        def page_size(request):
+            _persist_table_page_size_preference(request, 50)
+            self.assertEqual(request.user.profile.preferences['table_page_size'], 50)
+
+        for write, key, value in ((page_size, 'table_page_size', 50), (toggle_sidebar, 'sidebar_collapsed', True)):
+            with self.subTest(key):
+                request = self.request({'collapsed': 'true'})
+                force_password_change_for_all_non_superusers()
+                change_preferences(self.user.pk, lambda prefs, _profile: prefs.update(theme='light'))
+                write(request)
+                self.assertEqual(self.stored().preferences, {
+                    'admin_home_url': '/sys/options/', 'theme': 'light', 'force_password_change': True, key: value})
+                Profile.all_objects.filter(user=self.user).update(preferences={'theme': 'dark', 'admin_home_url': '/sys/options/'})
+
+    def test_a_page_size_that_is_stored_already_costs_no_query_and_no_lock(self):
+        change_preferences(self.user.pk, lambda prefs, _profile: prefs.update(table_page_size=50))
+        request = self.request()
+        with self.assertNumQueries(0):
+            _persist_table_page_size_preference(request, 50)
+        with CaptureQueriesContext(connection) as queries:
+            _persist_table_page_size_preference(request, 20)
+        # The row that is locked, and the three of every save of a profile; in a test also the savepoint.
+        self.assertEqual(len([query for query in queries if 'SAVEPOINT' not in query['sql']]), 4)
+
+    def test_the_mark_for_a_new_password_is_not_the_persons_to_take_off(self):
+        force_password_change_for_all_non_superusers()
+        client = Client()
+        client.force_login(self.user)
+        for name, data in (('update_preferences', {'force_password_change': False}), ('reset_preferences', {})):
+            # As a request that came in just before the mark was set.
+            with self.subTest(name), patch('dlux.auth.forced_change.must_change_password', return_value=False):
+                self.assertEqual(client.post(reverse(name), json.dumps(data), content_type='application/json').status_code, 200)
+                self.assertIs(self.stored().preferences['force_password_change'], True)
+
+    def test_a_refused_change_leaves_everything_as_it_was(self):
+        client = Client()
+        client.force_login(self.user)
+        before = self.stored().preferences
+        for data, status in (({'theme': 'light', 'sidebar_tree': 'x'}, 400), ({'language': 'en', 'note': 'x' * 70000}, 413)):
+            answer = client.post(reverse('update_preferences'), json.dumps(data), content_type='application/json')
+            self.assertEqual((answer.status_code, self.stored().preferences), (status, before))
+
+
+@skipUnlessDBFeature('has_select_for_update')
+class PreferencesAtOnceTests(TransactionTestCase):
+    """Real connections: what one person's tabs and an administrator store at the same moment all stays."""
+
+    def setUp(self):
+        self.user = User.objects.create_user('tabs', password='pw12345678')
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.save()
+
+    def at_once(self, *jobs):
+        together = Barrier(len(jobs), timeout=60)
+
+        def run(job):
+            try:
+                together.wait()
+                return job()
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(len(jobs)) as pool:
+            return list(pool.map(run, jobs))
+
+    def test_the_tabs_of_one_person(self):
+        clients = [Client() for _tab in range(8)]
+        for client in clients:
+            client.force_login(self.user)
+
+        def update(client, data):
+            return lambda: client.post(reverse('update_preferences'), json.dumps(data), content_type='application/json').status_code
+
+        def of_app(client, name):
+            address = reverse('update_app_preference', args=[name])
+            return lambda: client.post(address, json.dumps(name), content_type='application/json').status_code
+
+        jobs = [update(clients[0], {'table_density': 'dense'}), update(clients[1], {'table_page_size': 50}),
+                update(clients[2], {'sticky_forms': True}), update(clients[3], {'app': {'shop.a': 1}}),
+                of_app(clients[4], 'shop.b'), of_app(clients[5], 'shop.c'),
+                lambda: clients[6].post(reverse('toggle_sidebar'), {'collapsed': 'true'}).status_code,
+                lambda: change_preferences(self.user.pk, lambda prefs, _profile: prefs.update(admin_home_url='/sys/users/')) and 200]
+        for _round in range(5):
+            Profile.all_objects.filter(user=self.user).update(preferences={})
+            self.assertEqual(set(self.at_once(*jobs)), {200})
+            self.assertEqual(Profile.all_objects.get(user=self.user).preferences, {
+                'table_density': 'dense', 'table_page_size': 50, 'sticky_forms': True, 'sidebar_collapsed': True,
+                'admin_home_url': '/sys/users/', 'app': {'shop.a': 1, 'shop.b': 'shop.b', 'shop.c': 'shop.c'}})
+
+    def test_the_mark_for_everybody_waits_for_a_change_under_way(self):
+        changed, marking = Event(), Event()
+
+        def change():
+            with transaction.atomic():
+                change_preferences(self.user.pk, lambda prefs, _profile: prefs.update(theme='light'))
+                changed.set()
+                marking.wait(1)
+
+        def mark():
+            changed.wait(30)
+            force_password_change_for_all_non_superusers()
+            marking.set()
+
+        self.at_once(change, mark)
+        self.assertEqual(Profile.all_objects.get(user=self.user).preferences, {'theme': 'light', 'force_password_change': True})
