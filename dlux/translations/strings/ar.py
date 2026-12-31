@@ -638,7 +638,7 @@ STRINGS = {
     'ribbon_settings_title': 'شريط الصفحة',
     'inplace_navigation_title': 'الانتقال بين الصفحات',
     'form_sys_inplace_navigation': 'التنقل بين الصفحات دون إعادة تحميل',
-    'help_sys_inplace_navigation': 'يبقى الشريط والقائمة في مكانهما عند الانتقال، وتتغير الصفحة وحدها.',
+    'help_sys_inplace_navigation': 'تبقى القائمة والأشرطة في مكانها، ويتغير المحتوى وحده.',
     'inplace_navigation_auto': 'تلقائي',
     'inplace_navigation_on': 'مفعّل',
     'inplace_navigation_off': 'متوقف',

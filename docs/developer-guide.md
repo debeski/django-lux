@@ -682,7 +682,7 @@ in place of the site's name and logo.
 
 ### In-place navigation
 
-A click from one page to another changes only the page: the sidebar, the titlebar and what is open in
+A click from one page to another changes only the content: the sidebar, the titlebar and what is open in
 them stay. An administrator chooses in [System Settings > Components](settings/components.md); a project
 has nothing to add.
 

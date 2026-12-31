@@ -642,7 +642,7 @@ STRINGS = {
     'ribbon_settings_title': 'List Page Ribbon',
     'inplace_navigation_title': 'Moving Between Pages',
     'form_sys_inplace_navigation': 'Switch pages without a reload',
-    'help_sys_inplace_navigation': 'Moving between pages keeps the menu and the bars where they are and changes only the page.',
+    'help_sys_inplace_navigation': 'The menu and the bars stay where they are, and only the content changes.',
     'inplace_navigation_auto': 'Automatic',
     'inplace_navigation_on': 'On',
     'inplace_navigation_off': 'Off',
