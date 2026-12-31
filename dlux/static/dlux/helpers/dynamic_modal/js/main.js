@@ -19,6 +19,7 @@
     window.__dluxDynamicModalsInitialized = true;
 
     const MODAL_STATE_KEY = 'dlux.dynamicModalState';
+    const FOCUS_KEY = 'dlux.dynamicModalFocus';
     const modalEl = document.getElementById('universalDynamicModal');
     if (!modalEl) return;
 
@@ -330,6 +331,43 @@
         }
     });
 
+    // The control of the page that opened the window, with the address it opens, and the model
+    // whose save closed the window.
+    let opener = null;
+    let openerUrl = '';
+    let savedModel = '';
+
+    function openedBy(control) {
+        opener = control;
+        openerUrl = (control && control.getAttribute('data-dynamic-modal')) || '';
+    }
+
+    /** The focus goes back to that control, or to its like on a page that was drawn anew. */
+    function giveFocusBack() {
+        const active = document.activeElement;
+        if (active && !active.matches('body, #mainContent')) return;
+        const usable = (control) => control.isConnected && control.checkVisibility() && !modalEl.contains(control);
+        const control = opener && usable(opener) ? opener
+            : openerUrl && Array.from(document.querySelectorAll(`[data-dynamic-modal="${CSS.escape(openerUrl)}"]`)).find(usable);
+        const above = document.querySelector('.modal.show');
+        if (control && (!above || above.contains(control))) control.focus({ preventScroll: true });
+    }
+
+    /** For a load of this page that may follow at once. */
+    function keepFocusPlace() {
+        try {
+            sessionStorage.setItem(FOCUS_KEY, JSON.stringify([window.location.href, openerUrl, Date.now()]));
+        } catch (_error) {
+            // Without storage the page starts at its top.
+        }
+    }
+
+    async function showPageInPlace() {
+        keepFocusPlace();
+        await window.DluxInplace.refresh();
+        giveFocusBack();
+    }
+
     modalEl.addEventListener('hidden.bs.modal', function () {
         activeLoadToken += 1;
         // Remove any lingering backdrops
@@ -343,6 +381,15 @@
         if (headerBack) headerBack.hidden = true;
         resetModalFooter();
         clearModalState();
+        const table = savedModel && Array.from(document.querySelectorAll('[data-dlux-table-model]'))
+            .find(shell => shell.dataset.dluxTableModel === savedModel);
+        savedModel = '';
+        if (!table) {
+            giveFocusBack();
+        } else if (!document.activeElement || document.activeElement === document.body) {
+            table.tabIndex = -1;
+            table.focus({ preventScroll: true });
+        }
     });
 
     if (headerBack) {
@@ -375,6 +422,7 @@
         }
 
         currentBaseUrl = url;
+        openedBy(trigger);
         if (titleText) titleText.textContent = trigger.getAttribute('data-modal-title') || 'Manage Records';
         openModalAndLoad(url, trigger);
     }, true);
@@ -402,6 +450,9 @@
         }
 
         currentBaseUrl = url;
+        const row = detail.originalTarget instanceof Element ? detail.originalTarget : null;
+        openedBy([detail.trigger, row && row.querySelector('.dlux-row-actions-trigger'), document.activeElement]
+            .find(control => control instanceof Element && control.matches('button, a[href]')) || null);
         if (titleText) titleText.textContent = title;
         openModalAndLoad(url, detail.trigger || null);
     }
@@ -635,11 +686,12 @@
             if (!current && modalEl.classList.contains('show')) return;
             // Closing the first setup of a profile records it as skipped.
             if (current && !beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
-                modalEl.addEventListener('hidden.bs.modal', () => window.DluxInplace.refresh(), { once: true });
+                modalEl.addEventListener('hidden.bs.modal', showPageInPlace, { once: true });
                 stay();
                 return;
             }
             if (current && beforeReload) beforeReload();
+            else keepFocusPlace();
             window.location.reload();
         });
     }
@@ -649,6 +701,7 @@
     function closeSaved(model) {
         let asked = false;
         const onHide = () => { asked = true; };
+        savedModel = model || '';
         modalEl.addEventListener('hide.bs.modal', onHide, { capture: true, once: true });
         modalEl.dataset.dluxUnsavedRelease = 'true';
         dynamicModal.hide();
@@ -659,21 +712,13 @@
             if (modalEl.classList.contains('show')) {
                 modalEl.addEventListener('shown.bs.modal', () => closeSaved(model), { once: true });
             }
-            return;
         }
-        modalEl.addEventListener('hidden.bs.modal', () => {
-            const table = Array.from(document.querySelectorAll('[data-dlux-table-model]'))
-                .find(shell => shell.dataset.dluxTableModel === model);
-            if (!table || (document.activeElement && document.activeElement !== document.body)) return;
-            table.tabIndex = -1;
-            table.focus({ preventScroll: true });
-        }, { once: true });
     }
 
     // Nothing can be typed into `form`, nor sent again, while it is saved: the answer takes its place, and what was
     // typed until then would be lost. Returns what lets it go again.
-    function holdForm(form) {
-        const focused = form.contains(document.activeElement) ? document.activeElement : null;
+    function holdForm(form, active) {
+        const focused = form.contains(active) || Array.from(form.elements).includes(active) ? active : null;
         const pinned = Array.from(form.elements).filter(field => (
             !form.contains(field) && !field.disabled && (field.type === 'submit' || field.matches('input, select, textarea'))));
         form.inert = true;
@@ -699,6 +744,8 @@
         // Shared loading-button spinner for the lifetime of the POST. Falls back
         // to a plain disable if the helper somehow isn't loaded.
         const loadingButton = window.DluxLoadingButton;
+        // Before the button is switched off, which takes the focus from it.
+        const active = document.activeElement;
         const submitHandle = (submitBtn && loadingButton)
             ? loadingButton.start(submitBtn, { keepText: true })
             : null;
@@ -713,7 +760,7 @@
         if (submittedAction) {
             formData.append(submittedAction.name, submittedAction.value);
         }
-        const letGo = holdForm(form);
+        const letGo = holdForm(form, active);
         const actionUrl = form.getAttribute('action') || currentBaseUrl;
 
         // Resolve absolute URL for action
@@ -750,11 +797,12 @@
         const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
         (whenAsked ? whenAsked(send) : send(''))
         .then(data => {
+            if (!data || submitLoadToken !== activeLoadToken) releaseSubmit();
             if (!data) {
                 letGo();
                 if (window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
             }
-            if (!data || submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
+            if (!data || submitLoadToken !== activeLoadToken) return;
             if (data.success) {
                 // A save that goes on elsewhere on this site.
                 const next = typeof data.redirect_url === 'string' ? new URL(data.redirect_url, window.location.href) : null;
@@ -946,6 +994,17 @@
         }
     } catch (error) {
         clearModalState();
+    }
+
+    try {
+        const [page, url, at] = JSON.parse(sessionStorage.getItem(FOCUS_KEY)) || [];
+        sessionStorage.removeItem(FOCUS_KEY);
+        if (url && page === window.location.href && Date.now() - at < 20000) {
+            openerUrl = url;
+            giveFocusBack();
+        }
+    } catch (_error) {
+        // Nothing was kept.
     }
 
     // First-login Initial User Setup: auto-open its dynamic modal once (unless another

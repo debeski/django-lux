@@ -101,6 +101,10 @@ press Save: after a `403` that is no JSON the page's CSRF token is fetched again
 more. When another person has signed in meanwhile, nothing is sent under that name and the form says so. A
 form is sent to an address of the site only. A settings step on a page of its own behaves the same.
 
+Closing the window gives the focus back to the control that opened it: the `[data-dynamic-modal]` element,
+or for `dlux:dynamic_modal:open` the element in `detail.trigger`, else the button or link that had the
+focus. After a save that redraws a table it goes to that table.
+
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
 submitter in the POST, recognizes that key as succession mode, shows the new row in

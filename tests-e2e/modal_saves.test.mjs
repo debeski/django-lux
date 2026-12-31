@@ -406,6 +406,67 @@ test('a save refused again for its form token is sent twice and no more, and nev
   } finally { await ctx.close(); }
 });
 
+test('the focus goes back to what opened the window, also on a page shown anew', async () => {
+  const { ctx, page, errors } = await loggedInPage(browser);
+  const focused = (selector) => page.waitForFunction((wanted) => document.activeElement.matches(wanted), selector, { timeout: 5000 });
+  const byKey = async (selector) => {
+    await page.focus(selector);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`${MODAL}.show form`);
+    await page.waitForTimeout(500);
+  };
+  try {
+    await open(page, '/modal-saves/');
+    await byKey('#add');
+    await page.keyboard.press('Escape');
+    await closed(page);
+    await focused('#add');
+    await byKey('#edit');
+    await page.focus(`${MODAL} .btn-close`);
+    await page.keyboard.press('Enter');
+    await closed(page);
+    await focused('#edit');
+
+    await open(page, '/sys/options/');
+    const tile = '[data-dlux-settings-step="search"]';
+    await byKey(tile);
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().focus();
+    await page.evaluate((selector) => document.querySelector(selector).setAttribute('data-e2e-before', ''), tile);
+    await page.keyboard.press('Enter');
+    await closed(page);
+    await page.waitForSelector(`${tile}:not([data-e2e-before])`);
+    await focused(tile);
+    assert.equal(await kept(page), true);
+    // What the bars around the page show changes with this one, so the page is loaded.
+    await byKey(tile);
+    await page.locator(`${MODAL} form input[type="checkbox"]:visible`).first().click();
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !window.__sameDocument && document.readyState === 'complete');
+    await focused(tile);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('a save that fails gives the focus back to Save', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await open(page, '/modal-saves/');
+    await form(page, '#add');
+    await page.fill(`${MODAL} form [name="name"]`, 'By keys');
+    await page.route('**/modal-saves/scope/', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return route.fulfill({ status: 500, body: 'x' });
+    });
+    await page.focus(`${MODAL} [type="submit"]`);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate((modal) => document.querySelector(modal).contains(document.activeElement), MODAL), true, 'in the window meanwhile');
+    await page.locator(`${MODAL} [data-dlux-not-saved]`).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'submit');
+  } finally { await ctx.close(); }
+});
+
 test('a page that could not be asked for is shown at the second try', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {
