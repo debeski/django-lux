@@ -483,15 +483,13 @@ def _kept_tables(config):
 
 
 def _english_for(own, english):
-    """The English texts that stand in for those ``own``, the table of the default language, may lack.
+    """The English texts for those that ``own``, the table of the default language, lacks.
 
     A project's English text stays out where the language has texts of its own: the project's
     wording in that language is then the one in its code, which only a missing text brings up.
     """
-    if not own:
-        return dict(english)
-    owned = _dlux_owned_keys()
-    return {key: text for key, text in english.items() if key in owned}
+    lacking = _dlux_owned_keys().difference(own).intersection(english) if own else english
+    return {key: english[key] for key in lacking}
 
 
 def _string_table(lang_code=None, overrides=None):
