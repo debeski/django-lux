@@ -1879,6 +1879,8 @@ class UpdateService:
 
         preparing = run.status in (run.STATUS_DOWNLOADING, run.STATUS_BACKING_UP)
         report = {**(run.report or {}), "interrupted": True}
+        if preparing:
+            report["failed_stage"] = run.status
         run.report = report
         run.append_log(_log_line(
             "dlux_update_log_worker_restarted",

@@ -540,9 +540,9 @@ then: Composer can write neither its status nor its acknowledgement, and the
 message says to free space on the volume.
 
 A run that stopped before Composer tried the release (the space check, the
-pre-update backup) does not mark that release as failed: the card's "already
-failed to install" warning and its acknowledgement appear only after a hand-off
-to Composer failed or was rolled back. The release may
+pre-update backup, a worker that died before the hand-off) does not mark that release
+as failed: the card's "already failed to install" warning and its acknowledgement
+appear only after a hand-off to Composer failed or was rolled back. The release may
 still be active in that case; check the `composer-executor` logs, and trust the
 Options card for what is actually installed.
 
