@@ -185,8 +185,9 @@ class ProfileSaveTests(TestCase):
             _persist_table_page_size_preference(request, 50)
         with CaptureQueriesContext(connection) as queries:
             _persist_table_page_size_preference(request, 20)
-        # The row that is locked, and the three of every save of a profile; in a test also the savepoint.
-        self.assertEqual(len([query for query in queries if 'SAVEPOINT' not in query['sql']]), 4)
+        # The row that is locked, and the three of every save of a profile. SQLite has its lock from a write.
+        own_lock = not connection.features.has_select_for_update
+        self.assertEqual(len([query for query in queries if 'SAVEPOINT' not in query['sql']]), 4 + own_lock)
 
     def test_the_mark_for_a_new_password_is_not_the_persons_to_take_off(self):
         force_password_change_for_all_non_superusers()

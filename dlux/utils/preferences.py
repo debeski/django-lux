@@ -10,6 +10,8 @@ from copy import deepcopy
 from django.apps import apps
 from django.db import transaction
 
+from .row_lock import locked
+
 
 def _coerce_prefs_dict(value):
     """Return a plain dict for a stored preferences value (tolerating legacy str)."""
@@ -34,11 +36,11 @@ def change_preferences(user_id, change):
     """
     Profile = apps.get_model('dlux', 'Profile')
     with transaction.atomic():
-        rows = Profile.all_objects.select_for_update()
-        profile = rows.filter(user_id=user_id).first()
+        rows = Profile.all_objects.filter(user_id=user_id)
+        profile = locked(rows).first()
         if profile is None:
             Profile.all_objects.get_or_create(user_id=user_id)
-            profile = rows.get(user_id=user_id)
+            profile = locked(rows).get()
         preferences = deepcopy(_coerce_prefs_dict(profile.preferences))
         fields = list(change(preferences, profile) or ())
         if preferences != profile.preferences:
