@@ -80,15 +80,16 @@ def put_in_order(user, model, order, before):
         shown_to = visible_rows(user, model, model._default_manager.using(using)).order_by().values('pk')
         rows = everything.filter(pk__in=shown_to)
         shown = rows.filter(pk__in=order)
+        numbers = dict(shown.order_by().values_list('pk', field.name))
+        if numbers.keys() != chosen:
+            raise Gone
+        if None in numbers.values() or len(set(numbers.values())) < len(numbers):
+            # The records around them change too. Two people who each lock their own page first would wait for each other.
+            _locked(_one_list(rows, shown, parent), field)
         numbers = _locked(shown, field)
         if numbers.keys() != chosen:
             raise Gone
-        if parent:
-            parents = set(shown.order_by().values_list(parent, flat=True))
-            if len(parents) > 1:
-                raise Mixed
-            of_parent, = parents
-            rows = rows.filter(**({f'{parent}__isnull': True} if of_parent is None else {parent: of_parent}))
+        rows = _one_list(rows, shown, parent)
         held = [numbers[pk] for pk in order]
         if _rising(held, strictly=True):
             return 0
@@ -106,6 +107,17 @@ def put_in_order(user, model, order, before):
             changed = _renumbered(sequence, numbers, order)
         _store(model, field, changed, using)
     return len(changed)
+
+
+def _one_list(rows, shown, parent):
+    """Those of ``rows`` that belong to the parent of the ``shown`` ones; all without a ``parent`` column."""
+    if not parent:
+        return rows
+    parents = set(shown.order_by().values_list(parent, flat=True))
+    if len(parents) > 1:
+        raise Mixed
+    of_parent, = parents
+    return rows.filter(**({f'{parent}__isnull': True} if of_parent is None else {parent: of_parent}))
 
 
 def _locked(rows, field):
