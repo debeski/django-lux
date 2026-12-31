@@ -3,8 +3,10 @@ import json
 import re
 import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest import mock
 
@@ -21,7 +23,7 @@ from django.core.cache import cache
 from django.db import DatabaseError, connection, models, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import ProjectState
-from django.test import RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext, isolate_apps
 from django.urls import reverse
 
@@ -548,6 +550,40 @@ class WriteTests(SecondLabelTests, TestCase):
             press.save()
         self.assertTrue(Press.objects.filter(name='North Press').exists())  # And the transaction is whole.
         self.assertIn('could not be stored', request.session[FLASH_SESSION_KEY][0]['message'])
+
+
+@skipUnlessDBFeature('has_select_for_update')
+class TwoPeopleTests(SecondLabelTests, TransactionTestCase):
+    def test_the_text_belongs_to_the_original_that_is_stored(self):
+        """Two people save one record: whoever is last leaves both the original and its text."""
+        press = Press.objects.create(name='North Press')
+        writing, stored_by_other = Event(), Event()
+        real = second_labels.write
+
+        def slow_for_the_first(*args, **kwargs):
+            if not writing.is_set():
+                writing.set()
+                stored_by_other.wait(1)
+            return real(*args, **kwargs)
+
+        def save(name, text, first):
+            try:
+                client = Client()
+                client.force_login(self.admin)
+                if not first:
+                    writing.wait(30)
+                answer = client.post(reverse('modal_manager', args=['document_files_app', 'Press', press.pk]),
+                                     {'name': name, 'rank': 0, 'name--second-ar': text, 'name--second-ar-of': name})
+                return answer.json()['success']
+            finally:
+                if not first:
+                    stored_by_other.set()
+                connection.close()
+
+        with mock.patch.object(second_labels, 'write', slow_for_the_first), ThreadPoolExecutor(2) as pool:
+            self.assertEqual(list(pool.map(save, ('Green', 'Blue'), ('خضراء', 'زرقاء'), (True, False))), [True, True])
+        press.refresh_from_db()
+        self.assertEqual((press.name, self.text(press)), ('Blue', 'زرقاء'))
 
 
 class PartingTests(SecondLabelTests, TransactionTestCase):
