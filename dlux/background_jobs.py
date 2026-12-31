@@ -20,6 +20,8 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from .taskrunner.reconnect import while_database_returns
+
 logger = logging.getLogger('dlux')
 
 TASK_NAME = 'dlux.tasks.run_job'
@@ -202,17 +204,19 @@ def run_job(job_pk):
         result = runner(job, lambda percent, message='': set_progress(job, percent, message))
     except Exception as exc:
         logger.exception('Background job %s (%s) failed.', job.pk, job.kind)
-        _fail(job, str(exc))
+        error = str(exc)
+        # Nobody else would end the job where the database dropped its connection.
+        while_database_returns(lambda: _fail(job, error))
         return job
     job.result = result or {}
     job.status = DluxJob.STATUS_COMPLETED
     job.progress_percent = 100
     job.completed_at = timezone.now()
     job.error = ''
-    job.save(update_fields=[
+    while_database_returns(lambda: job.save(update_fields=[
         'result', 'status', 'progress_percent', 'completed_at', 'error',
         'file_path', 'file_name', 'file_size',
-    ])
+    ]))
     return job
 
 
