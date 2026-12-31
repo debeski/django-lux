@@ -8,7 +8,12 @@ from dlux.models import SystemSettings
 from dlux.system.normalizers import normalize_homepage_config
 from dlux.system.settings_save import save_settings
 from dlux.utils import apply_system_settings_import, export_system_settings_payload
-from dlux.utils.import_export import without_unmarked_style
+from dlux.utils.import_export import (
+    SettingsImportError,
+    read_system_settings_import,
+    settings_import_error_message,
+    without_unmarked_style,
+)
 
 
 class Command(BaseCommand):
@@ -109,9 +114,11 @@ class Command(BaseCommand):
         if not path.exists() or not path.is_file():
             raise CommandError(f"Import file not found: {path}")
         try:
-            payload = json.loads(path.read_text(encoding="utf-8") or "{}")
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise CommandError(f"Invalid import JSON: {exc}") from exc
+            payload, _found = read_system_settings_import(path.read_bytes(), reviewed=False, max_bytes=None)
+        except OSError as exc:
+            raise CommandError(f"Import file cannot be read: {exc}") from exc
+        except SettingsImportError as exc:
+            raise CommandError(f"Import file refused: {settings_import_error_message(exc, {})}") from exc
 
         save_settings(lambda row: apply_system_settings_import(
             row,

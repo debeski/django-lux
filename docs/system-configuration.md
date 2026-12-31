@@ -117,8 +117,12 @@ binaries or host-specific email verification state. The file is
 [named](backups.md#names-of-downloaded-files) after the project and the time. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file
 that is larger, is not JSON, holds `NaN`, an infinite number or a character no page
-can show (NUL, half of a surrogate pair), nests too deep to parse or is not a settings
-payload is refused with a translated message, and nothing changes.
+can show (NUL, half of a surrogate pair), nests too deep to parse, holds a text longer
+than its column or is not a settings payload is refused with a translated message, and
+nothing changes. `config.json` and the file of `dlux_settings import` are checked the
+same way, but may be of any size: a refused `config.json` leaves the setup to the wizard,
+and the command names the reason. A logo or site icon path that is absolute or leaves
+the media folder is left out.
 
 A file chosen in the wizard fills in every step, a project's own settings step
 included, and replaces what was entered before it, so choose it first. Settings the

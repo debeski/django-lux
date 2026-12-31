@@ -26,7 +26,7 @@ from ...translations import get_strings
 from ...utils.markup import FinishedHTML
 from .._shared import _json_dump
 from ..builders import build_settings_toggle_field
-from .base import SettingsStep
+from .base import SettingsStep, showable
 from .context import is_new
 
 
@@ -237,7 +237,7 @@ class TablesStep(SettingsStep):
         value = self.cleaned_data.get('tables_config')
         if value is None:
             return normalize_tables_config(self.instance.tables_config)
-        return refuse_new(normalize_tables_config(value), self.instance.tables_config)
+        return refuse_new(normalize_tables_config(showable(value)), self.instance.tables_config)
 
     def pack(self, cleaned):
         return {'tables_config': with_main_language(normalize_tables_config({

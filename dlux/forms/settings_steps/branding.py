@@ -9,7 +9,7 @@ from pathlib import Path
 
 from crispy_forms.layout import HTML, Div, Field, Row
 from django import forms
-from django.core.exceptions import ValidationError
+from django.core.exceptions import SuspiciousFileOperation, ValidationError
 from django.template.loader import render_to_string
 from django.utils.html import conditional_escape
 
@@ -22,7 +22,7 @@ from .._shared import _json_dump
 from ..asset_fields import resolve_asset_selection
 from ..assets import AssetPickerField, AssetSelection
 from ..builders import build_file_field, build_settings_toggle_field
-from .base import SettingsStep, json_value
+from .base import SettingsStep, json_value, showable
 
 
 def chosen_image(form, name, current, row, *, legacy_file=None):
@@ -30,6 +30,14 @@ def chosen_image(form, name, current, row, *, legacy_file=None):
     return resolve_asset_selection(
         form.cleaned_data.get(name), current, kind='image', namespace=DEFAULT_ASSET_NAMESPACE, legacy_file=legacy_file,
         user=form._user or getattr(form.request, 'user', None), commit=row is not None)
+
+
+def _is_stored(file):
+    try:
+        return file.storage.exists(file.name)
+    except SuspiciousFileOperation:
+        # A path outside the media folder, from a settings file.
+        return False
 
 
 def offer_images(form, *names):
@@ -87,7 +95,7 @@ class BrandingStep(SettingsStep):
         for name in ('logo', 'favicon'):
             # A file from before the image library; the first save takes it in.
             file = getattr(self.instance, name)
-            if not self.initial[name] and file and file.storage.exists(file.name):
+            if not self.initial[name] and file and _is_stored(file):
                 self.fields[name].widget.legacy_url = file.url
                 self.fields[name].widget.legacy_name = Path(file.name).name
         self.name_field(
@@ -160,7 +168,7 @@ class BrandingStep(SettingsStep):
         names = json_value(data)
         if not isinstance(names, dict):
             raise ValidationError("System names must be a valid JSON object.")
-        return normalize_system_names(names)
+        return normalize_system_names(showable(names))
 
     def pack(self, cleaned):
         layout = normalize_layout_config(cleaned)

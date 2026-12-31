@@ -5,9 +5,12 @@ the wizard from them, so whatever the wizard can show, a file can fill. Everythi
 here goes through the page: choose a file, load the wizard again, send what it drew.
 """
 import json
+import tempfile
 from contextlib import contextmanager
 from copy import deepcopy
 from html.parser import HTMLParser
+from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from dlux.tests.harness import setup_test_environment
@@ -17,10 +20,12 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from dlux import options
+from dlux.management.commands.migrator import Command as Migrator
 from dlux.models import SystemSettings
 from dlux.system.constants import SETUP_STEP_EMAIL, SETUP_STEP_EXTRAS, SETUP_STEP_IDENTITY, SETUP_STEP_NOTIFICATIONS
 from dlux.tests import test_round2_ui
@@ -570,6 +575,54 @@ class MessagesTests(SetupImportCase):
                     self.assertLogs('dlux.views.options', 'WARNING'):
                 page = self.client.get(self.url).content.decode()
             self.assertRegex(page, r'(?s)dlux-flash-container.*config\.json could not be loaded', chosen)
+
+
+class ConfigJsonTests(SetupImportCase):
+    """The first-launch ``config.json``, the start command and ``dlux_settings import`` read a file as an upload is read."""
+
+    WRONG = (
+        '{"titlebar": {"height": ["dense"]}}', '{"tables_config": {"default_table_density": ["dense"]}}', '{"allowed_themes": [{"name": "light"}]}',
+        '{"client_ip_config": {"trusted_proxy_hops": 1e999}}', '[' * 100000, '{"titlebar": ', '[1]', 'null',
+        '{"system_names": {"en": "Office \\u0000"}}', '{"system_names": {"en": "Office \\ud83d"}}', '{"logo": "%s"}' % ('x' * 101),
+    )
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / 'config.json'
+
+    def test_a_wrong_file_leaves_the_setup_to_the_wizard(self):
+        for text in self.WRONG:
+            with self.subTest(text[:60]):
+                self.start()
+                self.file.write_text(text, encoding='utf-8')
+                with override_settings(BASE_DIR=self.file.parent):
+                    with self.assertLogs('dlux.views.options', 'WARNING'):
+                        self.assertEqual(self.client.get(self.url).status_code, 200)
+                    migrator = Migrator(stdout=StringIO())
+                    self.assertEqual(migrator.bootstrap_system_settings(), 'invalid')
+                with self.assertRaises(CommandError):
+                    call_command('dlux_settings', 'import', '--input', str(self.file), stdout=StringIO())
+                self.assertFalse(self.settings_row().is_configured)
+
+    def test_a_right_file_is_brought_in(self):
+        settings = {'titlebar': {'height': 'dense'}, 'system_names': {'en': 'Lamps \U0001f600', 'ar': 'مصابيح'}, 'default_theme': 'dark'}
+        words = {'translations_override': {'en': {f'shop_{index}': 'x' * 1000 for index in range(2200)}}}
+        for given in (settings, {'format': FORMAT, 'settings': settings}, {**settings, **words}):
+            for way in ('page', 'command'):
+                with self.subTest(way, size=len(given)):
+                    self.start()
+                    self.file.write_text('\ufeff' + json.dumps(given, ensure_ascii=False), encoding='utf-8')
+                    if way == 'page':
+                        with override_settings(BASE_DIR=self.file.parent):
+                            self.assertEqual(self.client.get(self.url).status_code, 302)
+                    else:
+                        call_command('dlux_settings', 'import', '--input', str(self.file), stdout=StringIO())
+                    row = self.settings_row()
+                    self.assertTrue(row.is_configured)
+                    self.assertEqual((row.system_names, row.default_theme), (settings['system_names'], 'dark'))
+                    self.assertEqual(row.titlebar_config['height'], 'dense')
 
 
 class TwoTabsTests(SetupImportCase):
