@@ -67,7 +67,7 @@ def suggestion(user, model, name, language, text):
     # Everybody may write their own name and signature.
     of_a_person = model._meta.label_lower == 'dlux.profile' or second_labels.is_person_name(model, name)
     may_ask = setting and (of_a_person or may_with_records(user, model, 'add', 'change')) and name not in hidden_fields(user, model)
-    if not may_ask or language not in languages or len(text) > MAX_LENGTH or not (sources := _sources(text, language, setting['main'], languages)):
+    if not may_ask or language not in languages or len(text) > MAX_LENGTH or '\0' in text or not (sources := _sources(text, language, setting['main'], languages)):
         return ''
     sure = sure_answer(text, sources, language, setting.get('lists'), second_labels.site_words())
     if setting['mode'] == second_labels.AUTOMATIC:

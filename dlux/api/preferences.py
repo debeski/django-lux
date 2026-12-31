@@ -36,6 +36,7 @@ from ..utils import (
     normalize_sidebar_behavior,
     user_home_override_enabled,
 )
+from ..utils.common import read_json
 from ..utils.word_search import EXACT, PREFERENCE as SEARCH_MATCH, WORDS
 
 # Far above any real sidebar; the ceiling of the whole blob applies as well.
@@ -392,10 +393,10 @@ def update_app_preference(request, namespace):
 
     try:
         if request.content_type == 'application/json':
-            body = json.loads(request.body or b'null')
+            body = read_json(request.body or b'null')
         else:
             raw = request.POST.get('value')
-            body = json.loads(raw) if raw not in (None, '') else None
+            body = read_json(raw) if raw not in (None, '') else None
     except (TypeError, ValueError):
         return JsonResponse({'status': 'error', 'message': 'Invalid JSON body.'}, status=400)
 

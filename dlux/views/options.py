@@ -59,6 +59,7 @@ from dlux.utils import (
 from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
 from dlux.system.settings_keys import with_unknown_keys
 from dlux.system.settings_save import SettingsRefused, save_settings
+from dlux.utils.common import read_json
 from dlux.utils.download_names import _resolve_project_export_slug, download_name  # noqa: F401 - the slug by its earlier address
 from dlux.utils.import_export import (
     SYSTEM_SETTINGS_IMPORT_MAX_BYTES,
@@ -96,7 +97,7 @@ def ribbon_tabs_preview_view(request):
     from ..system.normalizers import normalize_ribbon_preview
 
     try:
-        payload = json.loads(request.body or '{}')
+        payload = read_json(request.body or '{}')
     except ValueError:
         return JsonResponse({'error': 'invalid payload'}, status=400)
 

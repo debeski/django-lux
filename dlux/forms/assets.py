@@ -207,6 +207,10 @@ class AssetPickerField(forms.Field):
         asset_id = str(value.get('asset_id') or '').strip()
         if asset_id:
             Asset = apps.get_model('dlux', 'ManagedAsset')
+            try:
+                asset_id = int(asset_id)
+            except ValueError:
+                raise ValidationError("Choose an available compatible asset.") from None
             queryset = Asset.objects.filter(pk=asset_id, kind=self.kind, is_active=True)
             # Re-checked here and not only in the picker: the id arrives in the
             # POST body, so a namespace the field cannot read must be refused

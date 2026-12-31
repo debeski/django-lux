@@ -331,7 +331,7 @@ class RequestTests(_OrderBase):
         client = Client()
         client.force_login(self.ann)
         address = reverse('dlux_save_order', args=['document_files_app', 'volume'])
-        for before in ('', 'no json', '{"a": 1}', '[null]', '[[1]]', '7', '[{}]'):
+        for before in ('', 'no json', '{"a": 1}', '[null]', '[[1]]', '7', '[{}]', '[' * 100000):
             with self.subTest(before=before):
                 self.assertRefused(client.post(address, {'order': [a.pk], 'before': before}), 400, 'sortable_not_saved')
         self.assertEqual(self.sequence(), ['V0', 'V1', 'V2'])
