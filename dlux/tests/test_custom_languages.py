@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
@@ -108,6 +109,8 @@ class DefaultLanguageWithoutTextsTests(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        # A request leaves its language switched on, here French, for the tests that follow.
+        self.addCleanup(translation.deactivate)
         self.people = {
             'administrator': get_user_model().objects.create_superuser('root', 'root@example.com', 'pw'),
             'clerk': get_user_model().objects.create_user('clerk', password='pw'), 'visitor': None}

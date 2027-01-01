@@ -22,6 +22,7 @@ from django.core.management import call_command
 from django.db.models.signals import post_save, pre_save
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from dlux.assets import create_managed_asset, register_managed_font
 from dlux.forms.settings_steps import SettingsFormBase, settings_form
@@ -195,6 +196,8 @@ class SettingsSaveBase(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        # A request leaves its language switched on, here French, for the tests that follow.
+        self.addCleanup(translation.deactivate)
         self.admin = get_user_model().objects.create_superuser('save-admin', 'admin@example.com', PASSWORD)
         self.client.force_login(self.admin)
         password_typed(self.client)
