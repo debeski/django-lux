@@ -237,13 +237,25 @@ def _place_and_deletion(record):
     return {'pk': record.pk, **{name: getattr(record, name) for name in columns}}
 
 
+class RecordGone(Http404):
+    """Somebody has deleted the record that is being saved."""
+
+
+def _record_gone(request, json_response=False):
+    """Tells that the record to save is gone; to a person at the page, with the sections as they are by now."""
+    if json_response:
+        return _section_error('save_record_gone', 404)
+    _notify_section_error(request, 'save_record_gone', 'section_gone')
+    return redirect('manage_sections')
+
+
 @contextmanager
 def _one_save(record, read):
     """One transaction for a save of ``record`` and all that belongs to it, such as its texts in the other languages.
 
     ``read`` is what ``_place_and_deletion()`` said before the form changed the record, None for a new one, which
     nobody else can save. The row is locked until everything is stored. The save writes every column, so those of
-    ``read`` get what they hold by now, unless this request changed them. Raises ``Http404`` when somebody has
+    ``read`` get what they hold by now, unless this request changed them. Raises ``RecordGone`` when somebody has
     deleted the row meanwhile.
     """
     if read is None:
@@ -253,7 +265,7 @@ def _one_save(record, read):
     with transaction.atomic(using=using):
         now = locked(type(record)._base_manager.using(using).filter(pk=read['pk'])).values(*read).first()
         if now is None or (now.get('deleted_at') and not read['deleted_at']):
-            raise Http404
+            raise RecordGone
         for name in read.keys() - {'pk'}:
             if getattr(record, name) == read[name]:
                 setattr(record, name, now[name])
@@ -418,6 +430,9 @@ def core_models_view(request):
         try:
             instance = _section_rows(selected_model, request.user).get(pk=instance_id)
         except selected_model.DoesNotExist:
+            if request.method == 'POST':
+                # Saved without its record, the form would make a new one.
+                return _record_gone(request)
             instance = None
 
     add_url = _section_form_add_url(request, model_param)
@@ -598,10 +613,13 @@ def core_models_view(request):
             saved_instance._dlux_notify_source = 'generic_crud'
             saved_instance._dlux_notify_surface = 'sections'
             saved_instance._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
-            with _one_save(saved_instance, read):
-                saved_instance.save()
-                if hasattr(form, 'save_m2m'):
-                    form.save_m2m()
+            try:
+                with _one_save(saved_instance, read):
+                    saved_instance.save()
+                    if hasattr(form, 'save_m2m'):
+                        form.save_m2m()
+            except RecordGone:
+                return _record_gone(request)
             # Manually set M2M subsection relations (with through_defaults for scoped through tables)
             for field_name in subsection_field_names:
                 if field_name in form.cleaned_data:
@@ -877,6 +895,8 @@ def edit_subsection(request, pk):
     try:
         instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
+        if request.method == 'POST':
+            return _record_gone(request, json_response=is_ajax)
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
     
@@ -893,8 +913,11 @@ def edit_subsection(request, pk):
             saved._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
             saved._dlux_notify_flash = False
             # created_by/updated_by auto-populated by ScopedModel.save()
-            with _one_save(saved, read):
-                saved.save()
+            try:
+                with _one_save(saved, read):
+                    saved.save()
+            except RecordGone:
+                return _record_gone(request, json_response=is_ajax)
             
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'id': saved.pk, 'name': str(saved)})
@@ -1546,7 +1569,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         if not model:
             return JsonResponse({'error': 'Model not found'}, status=404)
 
-        instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
+        try:
+            instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
+        except Http404:
+            return _section_error('save_record_gone', 404)
 
         if not self._guard_model_access(model, instance=instance, show_form=True):
             return JsonResponse({'error': 'Permission denied'}, status=403)
@@ -1600,6 +1626,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 if not form.errors:
                     raise
                 # Refused on the row as it is by now: the form names the reason below.
+            except RecordGone:
+                return _section_error('save_record_gone', 404)
             except ValueError as exc:
                 if not previous_files:
                     raise
