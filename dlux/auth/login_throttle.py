@@ -35,6 +35,7 @@ The legacy Django-settings knobs (``DLUX_LOGIN_LOCKOUT_MAX_ATTEMPTS`` /
 cannot be resolved at all — the admin-configurable values supersede them.
 """
 
+import sys
 import time
 import unicodedata
 
@@ -49,6 +50,9 @@ RESERVATION_ATTR = '_dlux_login_reservation'
 KNOWN_DEVICE_ATTR = '_dlux_login_known_device'
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_LOCKOUT_SECONDS = 15 * 60
+INCREMENT_ATTEMPTS = 5
+# What a refused attempt is told while the ones that filled the counter are still being checked.
+IN_FLIGHT_SECONDS = 5
 
 
 def _settings_fallback_attempts():
@@ -221,15 +225,18 @@ def _lock_remaining(counter_key, now):
 
 def _increment(key, window):
     """Atomically add one to ``key`` and return the new count."""
-    cache.add(key, 0, timeout=window)
-    try:
-        count = cache.incr(key)
-    except ValueError:
-        # Expired between add and incr.
-        cache.add(key, 0, timeout=window)
-        count = cache.incr(key)
-    cache.touch(key, window)
-    return int(count)
+    for _attempt in range(INCREMENT_ATTEMPTS):
+        if cache.add(key, 1, timeout=window):
+            return 1
+        try:
+            count = cache.incr(key)
+        except ValueError:
+            # Expired in between, or cleared by somebody else's sign-in from this address.
+            continue
+        cache.touch(key, window)
+        return int(count)
+    # Over every threshold: an attempt that could not be counted is not let through.
+    return sys.maxsize
 
 
 def login_lockout_remaining(request, username):
@@ -266,7 +273,9 @@ def reserve_login_attempt(request, username):
     armed = _arm_locks([key for key, count in counts.items() if count == threshold], threshold, window)
     if armed:
         _record_lock(request, username, armed, failed=False)
-    return max(held[key] or (_lockout_seconds() if count > threshold else 0) for key, count in counts.items())
+        return max(_lockout_seconds(), *held.values())
+    # No lock: the attempts that filled the counter are not refused yet, and may all have the right password.
+    return max(*held.values(), IN_FLIGHT_SECONDS)
 
 
 def _arm_locks(keys, threshold, window):

@@ -31,6 +31,7 @@ Dismissal state lives in one of three places:
 import re
 
 from .system.constants import PREFERENCES_APP_NAMESPACE
+from .utils.preferences import change_preferences
 
 _ID_RE = re.compile(r'^[A-Za-z0-9._-]{1,128}$')
 
@@ -121,45 +122,32 @@ def reset_dismissible_dialogs(profile):
     if profile is None:
         return 0
 
-    preferences = profile.preferences
-    if not isinstance(preferences, dict):
-        preferences = {}
-    else:
-        preferences = dict(preferences)
-        app_bag = preferences.get(PREFERENCES_APP_NAMESPACE)
-        if isinstance(app_bag, dict):
-            preferences[PREFERENCES_APP_NAMESPACE] = {
-                namespace: dict(value) if isinstance(value, dict) else value
-                for namespace, value in app_bag.items()
-            }
-
     reset_count = 0
-    profile_fields_changed = False
 
-    for spec in _REGISTRY.values():
-        cleared = False
-        if spec['preference_key']:
-            cleared = _clear_preference(preferences, spec['preference_key']) or cleared
-        if spec['app_namespace']:
-            cleared = _clear_app_preference(
-                preferences, spec['app_namespace'], spec['app_preference_key'],
-            ) or cleared
-        field = spec['profile_field']
-        if field and hasattr(profile, field) and bool(getattr(profile, field)):
-            setattr(profile, field, False)
-            profile_fields_changed = True
-            cleared = True
-        if cleared:
-            reset_count += 1
+    def clear(preferences, stored):
+        nonlocal reset_count
+        changed = []
+        for spec in _REGISTRY.values():
+            cleared = False
+            if spec['preference_key']:
+                cleared = _clear_preference(preferences, spec['preference_key']) or cleared
+            if spec['app_namespace']:
+                cleared = _clear_app_preference(
+                    preferences, spec['app_namespace'], spec['app_preference_key'],
+                ) or cleared
+            field = spec['profile_field']
+            if field and hasattr(stored, field) and bool(getattr(stored, field)):
+                setattr(stored, field, False)
+                changed.append(field)
+                cleared = True
+            if cleared:
+                reset_count += 1
+        return changed
 
-    if reset_count:
-        profile.preferences = preferences
-        update_fields = ['preferences']
-        if profile_fields_changed:
-            update_fields.extend(
-                spec['profile_field'] for spec in _REGISTRY.values() if spec['profile_field']
-            )
-        profile.save(update_fields=sorted(set(update_fields)))
+    stored = change_preferences(profile.user_id, clear)
+    for name in ['preferences', *(spec['profile_field'] for spec in _REGISTRY.values() if spec['profile_field'])]:
+        if hasattr(stored, name):
+            setattr(profile, name, getattr(stored, name))
 
     return reset_count
 

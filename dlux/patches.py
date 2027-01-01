@@ -206,9 +206,10 @@ def _persist_table_page_size_preference(request, page_size):
     if preferences.get('table_page_size') == page_size:
         return
 
-    preferences = {**preferences, 'table_page_size': page_size}
-    user.profile.preferences = preferences
-    user.profile.save(update_fields=['preferences'])
+    from dlux.utils.preferences import change_preferences
+
+    change_preferences(user.pk, lambda stored, _profile: stored.update(table_page_size=page_size))
+    user.profile.preferences = {**preferences, 'table_page_size': page_size}
 
 
 def _remember_page_size_once_drawn(request, table, size):

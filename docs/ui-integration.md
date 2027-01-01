@@ -1476,6 +1476,10 @@ column of the model (`dlux.E602`).
 If somebody else saved another order of these records meanwhile, nothing is written and the bar says so.
 Cancel then shows the other order, and Save order puts one's own in its place.
 
+A window that saves one of the records at that moment leaves it where the new order put it, unless the
+place itself was changed in the window
+([what one save holds](developer-guide.md#saves-at-the-same-moment)).
+
 A save that changed something is one `UPDATE` entry of the model in the activity log, with the keys
 in their new order. It writes the numbers alone: no `save()`, no `post_save` and no new
 `updated_at`. Django accepts 1,000 fields in one request, so a list of more than 999 entries needs a

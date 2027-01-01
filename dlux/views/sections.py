@@ -1,6 +1,7 @@
 import json
 import inspect
 import logging
+from contextlib import contextmanager, nullcontext
 
 from django import forms
 from django.apps import apps
@@ -9,9 +10,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import router, transaction
 from django.db.models import ProtectedError, RestrictedError
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -53,6 +54,8 @@ from ..utils import (
 from ..utils.common import has_dlux_scope
 from ..utils.discovery import hide_form_fields
 from ..utils.markup import PlainSubmit
+from ..utils.row_lock import locked
+from ..utils.save_order import order_field
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
 
@@ -226,6 +229,36 @@ def _scope_filtered_modal_queryset(model, user):
 
     queryset = restrict_log_rows(user, model, _scope_only_modal_queryset(model, user))
     return apply_modal_queryset_filters(queryset, user)
+
+
+def _place_and_deletion(record):
+    """What "Save order" and a deletion write in ``record`` while others have its window open, as this request read it."""
+    names = {'deleted_at', 'deleted_by_id', getattr(order_field(type(record))[0], 'attname', None)}
+    columns = [field.attname for field in record._meta.concrete_fields if field.attname in names]
+    return {'pk': record.pk, **{name: getattr(record, name) for name in columns}}
+
+
+@contextmanager
+def _one_save(record, read):
+    """One transaction for a save of ``record`` and all that belongs to it, such as its texts in the other languages.
+
+    ``read`` is what ``_place_and_deletion()`` said before the form changed the record, None for a new one, which
+    nobody else can save. The row is locked until everything is stored. The save writes every column, so those of
+    ``read`` get what they hold by now, unless this request changed them. Raises ``Http404`` when somebody has
+    deleted the row meanwhile.
+    """
+    if read is None:
+        yield
+        return
+    using = router.db_for_write(type(record), instance=record)
+    with transaction.atomic(using=using):
+        now = locked(type(record)._base_manager.using(using).filter(pk=read['pk'])).values(*read).first()
+        if now is None or (now.get('deleted_at') and not read['deleted_at']):
+            raise Http404
+        for name in read.keys() - {'pk'}:
+            if getattr(record, name) == read[name]:
+                setattr(record, name, now[name])
+        yield
 
 
 def _section_rows(model, user):
@@ -402,6 +435,7 @@ def core_models_view(request):
     
     subsection_field_names = set()
 
+    read = _place_and_deletion(instance) if instance else None
     form = FormClass(request.POST or None, instance=instance)
     set_field_attrs(form, request)
     _compact_section_form_fields(form)
@@ -565,9 +599,10 @@ def core_models_view(request):
             saved_instance._dlux_notify_source = 'generic_crud'
             saved_instance._dlux_notify_surface = 'sections'
             saved_instance._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
-            saved_instance.save()
-            if hasattr(form, 'save_m2m'):
-                form.save_m2m()
+            with _one_save(saved_instance, read):
+                saved_instance.save()
+                if hasattr(form, 'save_m2m'):
+                    form.save_m2m()
             # Manually set M2M subsection relations (with through_defaults for scoped through tables)
             for field_name in subsection_field_names:
                 if field_name in form.cleaned_data:
@@ -850,6 +885,7 @@ def edit_subsection(request, pk):
     form_class = resolve_form_class_for_model(model)
     
     if request.method == 'POST':
+        read = _place_and_deletion(instance)
         form = form_class(request.POST, instance=instance)
         if form.is_valid():
             saved = form.save(commit=False)
@@ -858,7 +894,8 @@ def edit_subsection(request, pk):
             saved._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
             saved._dlux_notify_flash = False
             # created_by/updated_by auto-populated by ScopedModel.save()
-            saved.save()
+            with _one_save(saved, read):
+                saved.save()
             
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'id': saved.pk, 'name': str(saved)})
@@ -1519,6 +1556,7 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         previous_files = document_file_names(instance) if instance else {
             spec.field_name: '' for spec in document_file_fields(model)
         }
+        read = _place_and_deletion(instance) if instance else None
         form = self._build_form(form_class, request.POST, request.FILES, instance=instance)
         if self._is_system_settings_model(model) and getattr(form, 'is_outdated', False):
             return JsonResponse({'success': False, 'error': get_strings().get(
@@ -1527,10 +1565,6 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 'Reload the page and make the change again.')}, status=409)
 
         if form.is_valid():
-            from contextlib import nullcontext
-
-            from django.db import transaction
-
             from ..files.forms import record_document_file_uploads
 
             try:
@@ -1552,8 +1586,9 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                             if user_scope and not request.user.is_superuser:
                                 obj.scope = user_scope
 
-                        obj.save()
-                        form.save_m2m()
+                        with _one_save(obj, read):
+                            obj.save()
+                            form.save_m2m()
                     if previous_files:
                         record_document_file_uploads(obj, previous_files, user=request.user)
             except ValidationError:

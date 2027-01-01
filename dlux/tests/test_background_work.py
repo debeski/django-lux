@@ -1,8 +1,9 @@
 """Long or unbounded work kept off web's request threads."""
-from unittest import mock
+from unittest import mock, skipUnless
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.db import InterfaceError, OperationalError, connection
+from django.test import TestCase, TransactionTestCase, override_settings
 from dlux.tests.harness import expect_logs
 
 
@@ -399,6 +400,58 @@ class DataResetJobTests(BackgroundJobTestCase):
         self.run_queued()
         job.refresh_from_db()
         self.assertEqual(job.status, "failed", "a failed job is never claimed again")
+
+
+class LostConnectionTests(TransactionTestCase):
+    """A job whose database connection breaks says how it ended, on another connection."""
+
+    def run_with(self, runner):
+        from django.contrib.auth import get_user_model
+
+        from dlux import background_jobs
+        from dlux.models import DluxJob
+
+        user = get_user_model().objects.create_superuser("jobs", "jobs@example.com", "x")
+        job = DluxJob.objects.create(kind="cut", user=user, params={})
+        kinds = {"cut": (runner, lambda user: True, "")}
+        with mock.patch.dict(background_jobs.KINDS, kinds), mock.patch("dlux.taskrunner.reconnect.time.sleep"):
+            background_jobs.run_job(job.pk)
+        job.refresh_from_db()
+        return job
+
+    @expect_logs(("dlux", "WARNING"))
+    def test_the_end_is_written_again_when_the_database_is_back(self):
+        from dlux.models import DluxJob
+
+        def fail(job, progress):
+            raise OperationalError("server closed the connection")
+
+        save = DluxJob.save
+
+        def broken_twice(job, *args, **kwargs):
+            if "completed_at" in (kwargs.get("update_fields") or ()):
+                for error in broken:
+                    raise error
+            return save(job, *args, **kwargs)
+
+        for runner, status in ((fail, DluxJob.STATUS_FAILED), (lambda job, progress: {"rows": 1}, DluxJob.STATUS_COMPLETED)):
+            broken = iter([InterfaceError("connection already closed"), OperationalError("starting up")])
+            with self.subTest(status), mock.patch.object(DluxJob, "save", broken_twice):
+                job = self.run_with(runner)
+                self.assertEqual(job.status, status)
+                self.assertIsNotNone(job.completed_at)
+                job.user.delete()
+
+    @skipUnless(connection.vendor == "postgresql", "ends its own connection")
+    @expect_logs(("dlux", "WARNING"))
+    def test_a_connection_that_postgresql_ends(self):
+        def cut(job, progress):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_terminate_backend(pg_backend_pid())")
+
+        job = self.run_with(cut)
+        self.assertEqual(job.status, "failed")
+        self.assertTrue(job.error)
 
 
 class DluxJobBookkeepingTests(TestCase):
