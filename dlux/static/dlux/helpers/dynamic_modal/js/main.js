@@ -490,14 +490,16 @@
     /** Show in the tables of the page what became of a save without an answer. Which model it was is
      *  not known. */
     async function showWhatIsStored() {
+        const active = document.activeElement;
         const models = new Set(Array.from(document.querySelectorAll('[data-dlux-table-model]'), shell => shell.dataset.dluxTableModel));
         for (const model of window.DluxTables ? models : []) {
             if (await window.DluxTables.refresh(model)) {
                 tellAgain();
-                giveFocusBack();
+                if (active && !active.isConnected) giveFocusBack();
                 return;
             }
         }
+        tellThatPageStays(say('save_check_reload', 'This page may be out of date. Reload it to check.'), 'warning');
     }
 
     modalEl.addEventListener('hidden.bs.modal', function () {
@@ -809,10 +811,8 @@
                 if (current) stay();
                 return;
             }
-            // Meanwhile the viewer opened something else in the modal: leave it be.
-            if (!current && modalEl.classList.contains('show')) return;
             if (!current) {
-                tell(say('settings_step_saved', 'Saved.'), 'success');
+                tellSavedElsewhere();
                 return;
             }
             // Closing the first setup of a profile records it as skipped.
@@ -863,6 +863,18 @@
         told = told.filter(unread).concat({ message, kind, notice });
     }
 
+    /** For a page that stays as it is, though the server sends another one by now. A notice that was fetched
+     *  with that one is shown here: no load follows that would show it. */
+    function tellThatPageStays(message, kind) {
+        window.DluxTables?.showKeptNotices?.();
+        tellAgain();
+        tell(message, kind);
+    }
+
+    function tellSavedElsewhere() {
+        tellThatPageStays(say('save_late_reload', 'Saved. Reload the page to see the change.'), 'success');
+    }
+
     /** The notices that went with the part of the page they stood in. */
     function tellAgain() {
         const gone = told.filter(one => unread(one) && !one.notice.isConnected);
@@ -890,12 +902,18 @@
         const active = document.activeElement;
         if (onList) openModalAndLoad(currentLoadedUrl);
         const redrawn = Boolean(onPage && data.saved_model && window.DluxTables) && await window.DluxTables.refresh(data.saved_model);
+        // One that goes on elsewhere may have stored nothing yet, and says so.
+        if (data.stored === false) return;
+        if (onPage && !redrawn) {
+            tellSavedElsewhere();
+            return;
+        }
         if (redrawn) tellAgain();
-        // One that goes on elsewhere may have stored nothing yet.
-        if (!data.redirect_url) tell(say('settings_step_saved', 'Saved.'), 'success');
-        if (!redrawn) return;
-        giveFocusBack();
-        if (active && !active.isConnected) focusTable(data.saved_model);
+        tell(say('settings_step_saved', 'Saved.'), 'success');
+        if (redrawn && active && !active.isConnected) {
+            giveFocusBack();
+            focusTable(data.saved_model);
+        }
     }
 
     // Nothing can be typed into `form`, nor sent again, while it is saved: the answer takes its place, and what was

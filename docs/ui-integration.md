@@ -95,7 +95,8 @@ its fields and submit buttons in the pinned footer are disabled, as the answer t
 form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
 does when the server does not answer or answers with an `error` and no form: the reason stands above it.
 Without an answer the record may be stored all the same, and the reason says so. Closing the window then
-redraws a table of the page, which shows what the server has.
+redraws the tables of the page. Where more than they has changed, such as a count beside them, the page
+stays and a notice says to reload it.
 
 Whoever was signed out while the form was open is told, and can sign in again in another tab and then
 press Save: after a `403` that is no JSON the page's CSRF token is fetched again and the form is sent once
@@ -110,7 +111,9 @@ refused for its token is not sent again.
 
 The window can be closed, or show another view, while its form is saved. A notice then says that it is
 saved, and the tables of the saved model are redrawn. The rest of the page stays as it is, for the person
-may be busy on it already. If the save is refused or fails, a notice that stays until it is closed says
+may be busy on it already; where more than the tables has changed, the notice says to reload the page. A
+`redirect_url` is not followed then. An answer that has stored nothing yet, because the page it goes on to
+does, adds `"stored": false`, and no notice says "Saved.". If the save is refused or fails, a notice that stays until it is closed says
 that what was entered is not saved. A notice that is still shown when the page is replaced or loaded
 again is shown there too.
 

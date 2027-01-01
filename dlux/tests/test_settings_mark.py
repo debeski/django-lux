@@ -271,6 +271,22 @@ class WindowThatGoesOnTests(WindowBase):
         window[HELD_KEY] = answer['settings_mark']
         self.assert_saved(self.save('email', window, email_config_timeout='46', email_config_port='2526'))
 
+    def test_apply_in_the_window_with_every_step(self):
+        address, apply = reverse('modal_manager', args=['dlux', 'SystemSettings', 1]), reverse('email_config_apply')
+
+        def opened():
+            return {**WhatABrowserSends(self.client.get(address, **AJAX).json()['html']).data, 'csrfmiddlewaretoken': 'x'}
+
+        window, other = opened(), opened()
+        answer = self.client.post(apply, {**window, 'email_config_timeout': '46'}, **AJAX).json()
+        self.assertTrue(answer['ok'], answer)
+        self.assertEqual(SystemSettings.objects.get().email_config['timeout'], 46)
+        refused = self.client.post(apply, {**other, 'email_config_port': '2526'}, **AJAX)
+        self.assertEqual((refused.status_code, refused.json()), (409, {'ok': False, 'message': CHANGED}))
+        window = {**window, HELD_KEY: answer['settings_mark'], 'email_config_timeout': '46', 'footer_text': 'Afterwards'}
+        self.assert_saved(self.client.post(address, window, **AJAX))
+        self.assertIn('Afterwards', str(stored()))
+
     def test_a_mail_test_is_no_change(self):
         window = self.window('email')
         for verified in (True, False):

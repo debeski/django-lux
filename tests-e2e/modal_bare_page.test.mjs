@@ -178,7 +178,7 @@ test('a window closed while it saves tells of the save or the loss, and the page
     await closeWhileSaving(page);
     await until(() => dialogs.length);
     await page.waitForTimeout(300);
-    assert.deepEqual(dialogs, ['Saved.']);
+    assert.deepEqual(dialogs, ['Saved. Reload the page to see the change.']);
     assert.equal(loads, 1);
   });
   for (const [answer, end] of [
@@ -210,13 +210,15 @@ test('a window closed while it saves leaves the page alone when the person went 
   assert.equal(await focused(page), 'other');
 }));
 
-test('a window closed after a lost answer leaves the page as it is', () => onPage(async (page) => {
+test('a window closed after a lost answer leaves the page as it is', () => onPage(async (page, dialogs) => {
   respond = (_res, req) => req.socket.destroy();
   await save(page);
   assert.match(await reason(page), /may already be saved/);
   await page.click('#universalDynamicModal .btn-close');
   await closed(page);
-  await page.waitForTimeout(500);
+  await until(() => dialogs.length);
+  await page.waitForTimeout(300);
+  assert.deepEqual(dialogs, ['This page may be out of date. Reload it to check.']);
   assert.equal(loads, 1);
   assert.equal(await focused(page), 'open');
 }));

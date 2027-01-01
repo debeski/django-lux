@@ -359,6 +359,9 @@ class SettingsFormBase:
         drawn_for = self.data.get(DRAWN_FOR_KEY)
         return 'csrfmiddlewaretoken' in self.data if drawn_for is None else drawn_for != self.drawn_for
 
+    # The steps that the mark was made for, where they are not the ones this form saves.
+    _held_steps = None
+
     @property
     def held_mark(self):
         """The mark of what the steps held when the window was drawn.
@@ -375,7 +378,7 @@ class SettingsFormBase:
     @property
     def stored_mark(self):
         """The mark of what the steps hold now: after a save, for a window that stays open."""
-        return settings_mark(self.instance, self.saved_steps)
+        return settings_mark(self.instance, self._held_steps or self.saved_steps)
 
     def refuse_window(self):
         """Why nothing of this submission can be stored, as a text; ``''`` when it can.
@@ -395,6 +398,12 @@ class SettingsFormBase:
         if self.mode == 'setup' or not self.is_bound or HELD_KEY not in self.data:
             return None
         changed = changed_since(self.data[HELD_KEY], row, self.saved_steps)
+        if changed is None and self.saved_steps != tuple(STEP_KEYS):
+            # Apply, in the window with every step, sends the mark of that window.
+            of_all = changed_since(self.data[HELD_KEY], row, tuple(STEP_KEYS))
+            if of_all is not None:
+                self._held_steps = tuple(STEP_KEYS)
+                return CHANGED_MEANWHILE if of_all else None
         if changed is None:
             return None if self._leaves(row) else WINDOW_OUTDATED
         return CHANGED_MEANWHILE if changed and not self._leaves(row, changed) else None

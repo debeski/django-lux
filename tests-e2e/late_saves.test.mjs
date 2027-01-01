@@ -189,6 +189,66 @@ for (const [language, words, width] of [['en', 'Saved.', 1280], ['ar', 'تم ا�
   });
 }
 
+test('a list with a count beside it says to reload, and keeps no notice for another page', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await page.goto(`${BASE}${LIST}`, { waitUntil: 'networkidle' });
+    await openForm(page, '#add');
+    await page.fill(`${MODAL} form [name="name"]`, 'Counted');
+    (await closeWhileSaving(page))();
+    await notice(page, 'Saved. Reload the page to see the change.').waitFor();
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('dlux.keptNotices')), null);
+    assert.equal(await kept(page), true);
+  } finally { await ctx.close(); }
+});
+
+test('closed while the list is redrawn, with another window open by then, it still says that it is saved', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await page.goto(`${BASE}${LIST}`, { waitUntil: 'networkidle' });
+    await openForm(page, '#add');
+    await page.fill(`${MODAL} form [name="name"]`, 'Between');
+    await page.route(/with=count/, async (route) => { await new Promise((done) => { setTimeout(done, 2500); }); return route.fallback(); });
+    const answered = page.waitForResponse((response) => response.request().method() === 'POST' && /scope/.test(response.url()));
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().click();
+    await answered;
+    await page.click(`${MODAL} .btn-close`);
+    await closed(page);
+    await openForm(page, '#edit');
+    await notice(page, 'Saved. Reload').waitFor();
+    assert.equal(await page.locator(`${MODAL}.show`).count(), 1);
+  } finally { await ctx.close(); }
+});
+
+for (const [stored, told] of [[undefined, 1], [false, 0]]) {
+  test(`an answer that goes on elsewhere, ${stored === false ? 'with nothing stored yet' : 'after storing'}`, async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    try {
+      await openWithoutTable(page);
+      await openForm(page, '#edit');
+      (await closeWhileSaving(page, (route) => route.fulfill({ json: { success: true, stored, redirect_url: '/accounts/profile/' } })))();
+      await page.waitForTimeout(1200);
+      assert.equal(await notice(page, 'Saved.').count(), told);
+      assert.equal(pathOf(page), '/modal-saves/');
+    } finally { await ctx.close(); }
+  });
+}
+
+test('the focus stays where the person took it before the answer', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await page.goto(`${BASE}/modal-saves/`, { waitUntil: 'networkidle' });
+    await openForm(page, '#edit');
+    await page.fill(`${MODAL} form [name="name"]`, 'Unfocused');
+    const send = await closeWhileSaving(page);
+    await page.evaluate(() => document.activeElement.blur());
+    send();
+    await row(page, 'Unfocused').waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => document.activeElement.localName), 'body');
+  } finally { await ctx.close(); }
+});
+
 /** The server stores it, and the browser never hears of it. */
 const lost = async (route) => {
   await route.fetch();
@@ -228,6 +288,20 @@ for (const [name, answer] of [['a table', lost], ['a table, after a proxy gave u
     } finally { await ctx.close(); }
   });
 }
+
+test('after a lost answer a list with a count beside it says to reload', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await page.goto(`${BASE}${LIST}`, { waitUntil: 'networkidle' });
+    await openForm(page, '#add');
+    await page.route('**/modal-saves/scope/', (route) => (route.request().method() === 'POST' ? lost(route) : route.fallback()));
+    await page.fill(`${MODAL} form [name="name"]`, 'Lost beside a count');
+    await page.click(`${MODAL} [type="submit"]`);
+    await page.locator(`${MODAL} [data-dlux-not-saved]`, { hasText: NO_ANSWER }).waitFor();
+    await page.click(`${MODAL} .btn-close`);
+    await notice(page, 'This page may be out of date. Reload it to check.').waitFor();
+  } finally { await ctx.close(); }
+});
 
 test('with the server out of reach a lost answer leaves the page where it is', async () => {
   const { ctx, page } = await loggedInPage(browser);

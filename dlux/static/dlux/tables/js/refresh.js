@@ -9,7 +9,8 @@
  * table, a control inside one that a script may have been bound to, a chart, or
  * anything else the server sends differently after the save (a total, a filter's
  * choices, an attribute, another table, data for a script). The caller then
- * shows the page again, and notices already taken from the server are kept for that.
+ * shows the page again, and notices already taken from the server are kept for that;
+ * one that leaves the page as it is calls DluxTables.showKeptNotices() instead.
  *
  * base.html loads this file straight after the page's content and not deferred: it
  * notes that content as the server sent it, before other scripts change it.
@@ -243,6 +244,7 @@
         refresh,
         remember,
         renewTools,
+        showKeptNotices,
         /** Show the notices of a fetched page after the load that follows. */
         keepNotices(doc) {
             const main = mainOf(doc);

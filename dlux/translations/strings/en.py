@@ -1731,6 +1731,8 @@ STRINGS = {
     'save_sign_in_again': 'Sign in with your own account in another tab, then press Save here again.',
     'save_record_gone': 'Not saved: this record is no longer there. Somebody may have deleted it meanwhile.',
     'save_no_answer': 'The server did not answer, so this may already be saved. Check before you save again.',
+    'save_late_reload': 'Saved. Reload the page to see the change.',
+    'save_check_reload': 'This page may be out of date. Reload it to check.',
     'save_form_left': 'What you entered in the form you left was not saved. Open it again and enter it once more.',
     'settings_not_saved_more': 'More reasons: {count}, each shown at its setting.',
     'settings_dependent_disabled': 'Turn on “{name}” to change these settings.',
