@@ -90,7 +90,7 @@ def still_the_same_account(user):
     the new code; saved before it, it shows here. ``no_key``: an exchange that inserts a
     token for the account does not wait for this lock, and so cannot deadlock with it.
     """
-    account = get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).first()
+    account = get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).order_by().first()
     return account is not None and all(
         getattr(account, name) == getattr(user, name) for name in ('password', 'is_active', 'is_staff', 'is_superuser'))
 

@@ -881,6 +881,8 @@ languages. What two people save at once therefore never mixes. The later save wi
   unless the form changed it;
 - a record that somebody has deleted meanwhile is not brought back. The save answers `404`.
 
+Only the row itself is locked, not the records it links to, whatever the model's `ordering` names.
+
 `transaction.on_commit()` runs when all of this is stored. A `save()` or a receiver that catches a
 database error and goes on needs a `transaction.atomic()` of its own around the statement that may
 fail, as in any transaction. A form with `handles_save = True` keeps its own transaction.

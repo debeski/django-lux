@@ -382,7 +382,7 @@ def reports_backup_start_view(request):
     criteria = overview["criteria"]
     ReportBackup = apps.get_model("dlux", "ReportBackup")
     with transaction.atomic():
-        get_user_model()._default_manager.select_for_update().get(pk=request.user.pk)
+        get_user_model()._base_manager.select_for_update().get(pk=request.user.pk)
         active, _latest = _report_backup_page_state(request.user)
         if active is not None:
             return JsonResponse({
