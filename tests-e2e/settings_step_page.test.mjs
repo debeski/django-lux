@@ -174,6 +174,30 @@ test('nothing can be typed into a step while it is saved', () => inPage(async (p
   assert.equal(await isDirty(page, 'branding'), true);
 }));
 
+test('signed out meanwhile: the step says so, and is saved after signing in again', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const press = () => page.locator(`${form('branding')} .dlux-btn-submit`).click();
+  try {
+    await open(page, ['branding', 'titlebar']);
+    await page.fill(`${form('branding')} [name="footer_text"]`, 'Kept footer');
+    await ctx.clearCookies({ name: 'sessionid' });
+    await press();
+    await says(page, 'branding', 'You are signed out, so this was not saved. Sign in with your own account in another tab, then press Save here again.');
+    assert.equal(await isDirty(page, 'branding'), true);
+    const tab = await ctx.newPage();
+    await tab.goto(`${BASE}/accounts/login/`, { waitUntil: 'load' });
+    await tab.fill('input[name="username"]', CREDENTIALS.username);
+    await tab.fill('input[name="password"]', CREDENTIALS.password);
+    await Promise.all([tab.waitForURL((url) => !url.pathname.includes('/login/')), tab.click('button[type="submit"]')]);
+    await press();
+    await says(page, 'branding', 'Saved.');
+    assert.equal(JSON.parse(storedSettings()['layout_config.footer_text']), 'Kept footer');
+    await page.route('**/sys/settings/step/branding/', (route) => route.abort());
+    await press();
+    await says(page, 'branding', 'The server did not answer, so this may already be saved. Check before you save again.');
+  } finally { await ctx.close(); }
+});
+
 test('leaving with something unsaved asks, by a link and by Back, one step after the other', () => inPage(async (page) => {
   const asked = '#dluxUnsavedModal';
   const answer = async (choice) => {

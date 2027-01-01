@@ -3453,7 +3453,9 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn("Node.ELEMENT_NODE", script)
         self.assertIn("skeletonBlock", script)
         self.assertIn("hasPreviousFallback", script)
-        self.assertIn("(HTTP ${res.status})", script)
+        self.assertIn('window.dluxSendForm(form, fetchUrl, formData)', script)
+        shared = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'base' / 'js' / 'base_runtime.js'
+        self.assertIn("(HTTP ${response.status})", shared.read_text(encoding='utf-8'))
         self.assertIn("modal-dialog-scrollable", contents)
         self.assertIn("normalizeModalChrome", script)
         self.assertIn("directModalChild('modal-header')", script)

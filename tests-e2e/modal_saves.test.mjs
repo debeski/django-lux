@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, loggedInPage, chromium, BASE } from './server.mjs';
+import { CREDENTIALS } from './routes.mjs';
 
 let server;
 let browser;
@@ -16,6 +17,7 @@ after(async () => {
 });
 
 const MODAL = '#universalDynamicModal';
+const NO_ANSWER = 'The server did not answer, so this may already be saved. Check before you save again.';
 const rows = (page) => page.locator('#mainContent .dlux-data-table tbody tr td:first-child').allInnerTexts();
 
 /** Open `path` and mark the document, so a page load is noticed. */
@@ -303,10 +305,10 @@ test('a save without an answer keeps the form and what was typed, says why, and 
     await open(page, '/modal-saves/');
     await form(page, '#add');
     const answers = [(route) => route.abort(), (route) => route.fulfill({ status: 500, body: '<h1>Server Error</h1>' }),
-      (route) => route.fulfill({ json: { success: false, error: 'The shelf is locked.' } })];
+      (route) => route.fulfill({ status: 504, body: '<h1>Gateway Timeout</h1>' }), (route) => route.fulfill({ json: { success: false, error: 'The shelf is locked.' } })];
     let left = [...answers];
     await page.route('**/*', (route) => (route.request().method() === 'POST' && left.length ? left.shift()(route) : route.fallback()));
-    for (const words of ['The server could not be reached. Try again.', 'Not saved (HTTP 500)', 'The shelf is locked.']) {
+    for (const words of [NO_ANSWER, 'Not saved (HTTP 500)', NO_ANSWER, 'The shelf is locked.']) {
       await save(page, 'Kept words');
       await notice.filter({ hasText: words }).waitFor();
       assert.equal(await notice.count(), 1);
@@ -318,6 +320,261 @@ test('a save without an answer keeps the form and what was typed, says why, and 
     }
     await save(page, 'Kept words');
     await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Kept words' }).waitFor();
+  } finally { await ctx.close(); }
+});
+
+async function signIn(ctx, { username, password }) {
+  const tab = await ctx.newPage();
+  await tab.goto(`${BASE}/accounts/login/`, { waitUntil: 'load' });
+  await tab.fill('input[name="username"]', username);
+  await tab.fill('input[name="password"]', password);
+  await Promise.all([tab.waitForURL((url) => !url.pathname.includes('/login/')), tab.click('button[type="submit"]')]);
+  await tab.close();
+}
+const OTHER = { username: 'somebody', password: 'S0me-long-pass-phrase' };
+
+for (const [name, path, opens] of [['a window', '/modal-saves/', '#add'], ['a settings step', '/sys/options/', '[data-dlux-settings-step="search"]']]) {
+  test(`signed out meanwhile, ${name} says so and can be saved after signing in again`, async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    const notice = page.locator(`${MODAL} [data-dlux-not-saved]`);
+    const press = () => page.locator(`${MODAL} [type="submit"]:visible`).last().click();
+    try {
+      await open(page, path);
+      await page.evaluate(async ({ username, password }) => {
+        const body = new FormData();
+        Object.entries({ username, password1: password, password2: password, is_active: 'on' }).forEach(([field, value]) => body.append(field, value));
+        const token = document.querySelector('meta[name="csrf-token"]').content;
+        await fetch('/sys/modals/users/', { method: 'POST', headers: { 'X-CSRFToken': token }, body });
+      }, OTHER);
+      await page.click(opens);
+      const typed = path === '/modal-saves/' ? `${MODAL}.show [name="name"]` : `${MODAL}.show form input[type="checkbox"]:visible`;
+      await page.locator(typed).first().waitFor();
+      await page.waitForTimeout(500);
+      const field = page.locator(typed).first();
+      if (path === '/modal-saves/') await field.fill('Kept while signed out');
+      else await field.click();
+      const value = await field.evaluate((element) => `${element.checked} ${element.value}`);
+      const isKept = async () => assert.equal(await field.evaluate((element) => `${element.checked} ${element.value}`), value);
+      const posts = [];
+      page.on('request', (request) => { if (request.method() === 'POST' && !/preferences/.test(request.url())) posts.push(request.url()); });
+
+      await ctx.clearCookies({ name: 'sessionid' });
+      await press();
+      await notice.filter({ hasText: 'You are signed out, so this was not saved. Sign in with your own account in another tab' }).waitFor();
+      assert.equal(posts.length, 1);
+      await isKept();
+
+      await signIn(ctx, OTHER);
+      posts.length = 0;
+      await press();
+      await notice.filter({ hasText: 'Someone else is signed in now, so this was not saved.' }).waitFor();
+      assert.equal(posts.length, 1, 'nothing is saved in the name of another person');
+      await isKept();
+
+      await ctx.clearCookies({ name: 'sessionid' });
+      await signIn(ctx, CREDENTIALS);
+      posts.length = 0;
+      await press();
+      await page.waitForSelector(MODAL, { state: 'hidden' });
+      assert.equal(posts.length, 2, 'once more, with the form token of the new sign-in');
+      if (path === '/modal-saves/') await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Kept while signed out' }).waitFor();
+    } finally { await ctx.close(); }
+  });
+}
+
+test('a save refused again for its form token is sent twice and no more, and never to another site', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const notice = page.locator(`${MODAL} [data-dlux-not-saved]`);
+  try {
+    await open(page, '/modal-saves/');
+    await form(page, '#add');
+    let asked = 0;
+    await page.route('**/modal-saves/scope/', (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      asked += 1;
+      return route.fulfill({ status: 403, contentType: 'text/html', body: '<h1>Forbidden</h1>' });
+    });
+    await save(page, 'Forbidden');
+    await notice.filter({ hasText: 'Not saved (HTTP 403)' }).waitFor();
+    assert.equal(asked, 2);
+    const elsewhere = [];
+    page.on('request', (request) => { if (!request.url().startsWith(BASE)) elsewhere.push(request.url()); });
+    await page.evaluate((modal) => { document.querySelector(`${modal} form`).setAttribute('action', 'http://127.0.0.1:9/'); }, MODAL);
+    await save(page, 'Elsewhere');
+    await notice.filter({ hasText: 'did not answer' }).waitFor();
+    assert.deepEqual(elsewhere, []);
+  } finally { await ctx.close(); }
+});
+
+test('the focus goes back to what opened the window, also on a page shown anew', async () => {
+  const { ctx, page, errors } = await loggedInPage(browser);
+  const focused = (selector) => page.waitForFunction((wanted) => document.activeElement.matches(wanted), selector, { timeout: 5000 });
+  const byKey = async (selector) => {
+    await page.focus(selector);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`${MODAL}.show form`);
+    await page.waitForTimeout(500);
+  };
+  try {
+    await open(page, '/modal-saves/');
+    await byKey('#add');
+    await page.keyboard.press('Escape');
+    await closed(page);
+    await focused('#add');
+    await byKey('#edit');
+    await page.focus(`${MODAL} .btn-close`);
+    await page.keyboard.press('Enter');
+    await closed(page);
+    await focused('#edit');
+
+    await open(page, '/sys/options/');
+    const tile = '[data-dlux-settings-step="search"]';
+    await byKey(tile);
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().focus();
+    await page.evaluate((selector) => document.querySelector(selector).setAttribute('data-e2e-before', ''), tile);
+    await page.keyboard.press('Enter');
+    await closed(page);
+    await page.waitForSelector(`${tile}:not([data-e2e-before])`);
+    await focused(tile);
+    assert.equal(await kept(page), true);
+    // What the bars around the page show changes with this one, so the page is loaded.
+    await byKey(tile);
+    await page.locator(`${MODAL} form input[type="checkbox"]:visible`).first().click();
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !window.__sameDocument && document.readyState === 'complete');
+    await focused(tile);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test('a save that fails gives the focus back to Save', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await open(page, '/modal-saves/');
+    await form(page, '#add');
+    await page.fill(`${MODAL} form [name="name"]`, 'By keys');
+    await page.route('**/modal-saves/scope/', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return route.fulfill({ status: 500, body: 'x' });
+    });
+    await page.focus(`${MODAL} [type="submit"]`);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate((modal) => document.querySelector(modal).contains(document.activeElement), MODAL), true, 'in the window meanwhile');
+    await page.locator(`${MODAL} [data-dlux-not-saved]`).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'submit');
+  } finally { await ctx.close(); }
+});
+
+// Bootstrap ignores a close while the window is still opening.
+const still = (page) => page.waitForFunction((modal) => !window.bootstrap.Modal.getInstance(document.querySelector(modal))._isTransitioning, MODAL);
+const WAYS = {
+  X: (page) => page.click(`${MODAL} .btn-close`),
+  Escape: (page) => page.keyboard.press('Escape'),
+  backdrop: (page) => page.mouse.click(5, 400),
+};
+const LOST = 'What you entered in the form you left was not saved. Open it again and enter it once more.';
+const ANSWERS = [
+  ['stored', null, 'Saved.'],
+  ['refused', { json: { success: false, html: '<form method="post"><input name="name" class="is-invalid"></form>' } }, LOST],
+  ['failed', { status: 500, body: 'x' }, `${LOST} Not saved (HTTP 500)`],
+  ['unanswered', 'none', NO_ANSWER],
+];
+for (const [index, [answer, reply, words]] of ANSWERS.entries()) {
+  test(`closed while it saves, and ${answer}: the page says what became of it`, async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    try {
+      await open(page, '/modal-saves/');
+      const ways = index ? Object.keys(WAYS).slice(index - 1, index) : Object.keys(WAYS);
+      for (const way of ways) {
+        await form(page, '#edit');
+        await still(page);
+        let send;
+        const held = new Promise((resolve) => { send = resolve; });
+        await page.route('**/modal-saves/scope/1/', async (route) => {
+          if (route.request().method() !== 'POST') return route.fallback();
+          await held;
+          if (reply === 'none') return route.abort();
+          return reply ? route.fulfill(reply) : route.fallback();
+        });
+        const name = `Closed by ${way} ${answer}`;
+        await save(page, name);
+        await page.waitForSelector(`${MODAL} form[inert]`, { state: 'attached' });
+        await WAYS[way](page);
+        await closed(page);
+        send();
+        if (answer === 'stored') await page.locator('#mainContent .dlux-data-table tbody tr', { hasText: name }).waitFor();
+        await page.locator('.alert:visible', { hasText: words }).first().waitFor();
+        assert.equal((await rows(page)).includes(name), answer === 'stored');
+        assert.equal(await page.locator(`${MODAL}.show`).count(), 0);
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'edit');
+        assert.equal(await kept(page), true);
+        if (answer !== 'stored' && answer !== 'unanswered') {
+          await page.waitForTimeout(4000);
+          assert.equal(await page.locator('.alert:visible', { hasText: words }).count(), 1, 'it stays until it is read');
+        }
+        await page.unroute('**/modal-saves/scope/1/');
+        await form(page, '#edit');
+        await still(page);
+        await page.click(`${MODAL} .btn-close`);
+        await closed(page);
+      }
+    } finally { await ctx.close(); }
+  });
+}
+
+test('a settings step closed while it saves asks nothing afterwards about what was lost', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  const step = async () => {
+    await page.click('[data-dlux-settings-step="search"]');
+    await page.waitForSelector(`${MODAL}.show form[data-dlux-unsaved-baseline]`);
+    await still(page);
+  };
+  try {
+    await open(page, '/sys/options/');
+    await step();
+    await page.locator(`${MODAL} form input[type="checkbox"]:visible`).first().click();
+    let send;
+    const held = new Promise((resolve) => { send = resolve; });
+    await page.route(/\/sys\/settings\/step\/search\//, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await held;
+      return route.fulfill({ status: 500, body: 'x' });
+    });
+    await page.locator(`${MODAL} [type="submit"]:visible`).last().click();
+    await page.click(`${MODAL} .btn-close`);
+    await closed(page);
+    send();
+    await page.locator('.alert:visible', { hasText: LOST }).waitFor();
+    await step();
+    await page.click(`${MODAL} .btn-close`);
+    await closed(page);
+  } finally { await ctx.close(); }
+});
+
+test('another window opened while the first one saves is left alone', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await open(page, '/modal-saves/?with=count');
+    await form(page, '#edit');
+    await still(page);
+    let send;
+    const held = new Promise((resolve) => { send = resolve; });
+    await page.route('**/modal-saves/scope/1/', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      return route.fallback();
+    });
+    await save(page, 'First of two');
+    await page.click(`${MODAL} .btn-close`);
+    await closed(page);
+    await form(page, '#add');
+    await page.fill(`${MODAL} form [name="name"]`, 'Second of two');
+    send();
+    await page.locator('.alert:visible', { hasText: 'Saved.' }).waitFor();
+    assert.equal(await page.inputValue(`${MODAL} form [name="name"]`), 'Second of two');
+    assert.equal(await kept(page), true);
+    assert.ok((await rows(page)).includes('First of two'));
   } finally { await ctx.close(); }
 });
 

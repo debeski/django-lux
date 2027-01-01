@@ -93,7 +93,21 @@ its errors, and the scripts that markup carries run again as they did on first l
 While a form is saved, the modal takes no typing into it and no second submit: the form is `inert`, and
 its fields and submit buttons in the pinned footer are disabled, as the answer takes the place of the
 form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
-does when the server cannot be reached or answers with an `error` and no form: the reason stands above it.
+does when the server does not answer or answers with an `error` and no form: the reason stands above it.
+Without an answer the record may be stored all the same, and the reason says so.
+
+Whoever was signed out while the form was open is told, and can sign in again in another tab and then
+press Save: after a `403` that is no JSON the page's CSRF token is fetched again and the form is sent once
+more. When another person has signed in meanwhile, nothing is sent under that name and the form says so. A
+form is sent to an address of the site only. A settings step on a page of its own behaves the same.
+
+The window can be closed, or show another view, while its form is saved. The page then shows the saved
+record as usual and a notice says that it is saved. If the save is refused or fails, a notice that stays
+until it is closed says that what was entered is not saved.
+
+Closing the window gives the focus back to the control that opened it: the `[data-dynamic-modal]` element,
+or for `dlux:dynamic_modal:open` the element in `detail.trigger`, else the button or link that had the
+focus. After a save that redraws a table it goes to that table.
 
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked

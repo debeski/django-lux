@@ -63,7 +63,7 @@
             try {
                 const answer = await root.dluxConfirmPassword.whenAsked((password) => {
                     if (password) body.set('current_password', password);
-                    return fetch(address, { method: 'POST', body, headers }).then(read);
+                    return root.dluxSendForm(form, address, body).then(({ data }) => data);
                 });
                 if (signal.aborted) return false;
                 if (answer && answer.success) {
@@ -82,7 +82,7 @@
                 else if (answer) say(step, answer.error || t('settings_not_saved', 'Not saved'), true);
             } catch (error) {
                 guard.submitCalledOff(form);
-                say(step, t('settings_not_saved', 'Not saved'), true);
+                say(step, root.dluxNoAnswer(), true);
             } finally {
                 submitter.disabled = false;
                 form.inert = false;
