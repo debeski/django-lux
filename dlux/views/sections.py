@@ -1417,6 +1417,11 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         return password_question(form.password_refusal, status=200)
 
+    @staticmethod
+    def _window_refused(form):
+        """Not the form again: what was typed stays in the window, to be taken over by hand."""
+        return JsonResponse({'success': False, 'error': form.window_refusal}, status=409)
+
     def _get_record(self, model, pk):
         """The record the window is about; System Settings has one row, whatever the address says."""
         rows = _scope_filtered_modal_queryset(model, self.request.user)
@@ -1557,11 +1562,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         }
         read = _place_and_deletion(instance) if instance else None
         form = self._build_form(form_class, request.POST, request.FILES, instance=instance)
-        if self._is_system_settings_model(model) and getattr(form, 'is_outdated', False):
-            return JsonResponse({'success': False, 'error': get_strings().get(
-                'error_sys_window_outdated',
-                'Nothing was saved: this window was opened before the system was updated. '
-                'Reload the page and make the change again.')}, status=409)
+        if hasattr(form, 'refuse_window') and form.refuse_window():
+            return self._window_refused(form)
 
         if form.is_valid():
             from ..files.forms import record_document_file_uploads
@@ -1593,6 +1595,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             except ValidationError:
                 if getattr(form, 'password_refusal', ''):
                     return self._ask_for_password(form)
+                if getattr(form, 'window_refusal', ''):
+                    return self._window_refused(form)
                 if not form.errors:
                     raise
                 # Refused on the row as it is by now: the form names the reason below.
@@ -1602,12 +1606,15 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                 logger.warning('Document file save failed; database changes rolled back.', exc_info=True)
                 return JsonResponse({'success': False, 'error': str(exc)}, status=400)
             else:
-                return JsonResponse({
+                answer = {
                     'success': True,
                     'refresh_parent': self._should_refresh_parent_after_save(model, form),
                     'add_more': self._should_add_more_after_save(form),
                     'saved_model': self._saved_model_key(model, obj, form),
-                })
+                }
+                if hasattr(form, 'refuse_window'):
+                    answer['settings_mark'] = form.stored_mark
+                return JsonResponse(answer)
         
         if getattr(form, 'password_refusal', ''):
             return self._ask_for_password(form)

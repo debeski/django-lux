@@ -13,7 +13,7 @@
     'use strict';
 
     const { t } = root.DluxSetupDom;
-    const { forgetSetupFormState } = root.DluxSetup;
+    const { forgetSetupFormState, takeSettingsMark } = root.DluxSetup;
 
     const read = (response) => response.json().catch(() => ({}));
 
@@ -69,6 +69,7 @@
                 if (signal.aborted) return false;
                 if (answer && answer.success) {
                     forgetSetupFormState(form);
+                    takeSettingsMark(form, answer.settings_mark);
                     // It is saved, also when the stored values do not arrive.
                     shown = replaceForm(form, await fetch(address, { headers }).then(read).catch(() => ({}))) || form;
                     say(step, t('settings_step_saved', 'Saved.'));

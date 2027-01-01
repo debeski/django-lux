@@ -281,7 +281,12 @@ moment and saves with the usual signals, whose `update_fields` name the columns.
 - **A step saves what it owns.** `STEP_KEYS` in `dlux/system/settings_keys.py` lists the
   columns and single keys of each step. They are replaced, so a step can empty a list;
   every other setting stays as it is stored. Two people who save different steps at the
-  same time both keep their change. When both save the same step, the later one wins.
+  same time both keep their change.
+- **The same step, opened twice, is saved once.** When somebody else, or another tab, saved a
+  change in the step after a window was opened, Save in that window stores nothing and says
+  that these settings were changed meanwhile. What was typed stays there; open the step again
+  and make the change in it. A save that leaves every setting as it is stored is never refused.
+  The result of a mail test counts as no change.
 - **Locked controls keep their values.** A switch the page greyed out, or a secret field
   left blank, keeps what is stored.
 - **Keys of another version stay.** A key this version does not know is kept in every

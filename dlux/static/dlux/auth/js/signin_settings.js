@@ -108,6 +108,8 @@
         const token = (csrf && csrf.value) || (meta && meta.getAttribute('content')) || '';
         const wrap = button.closest('.dlux-secret-remove-wrap');
         const input = wrap && wrap.querySelector('input, textarea');
+        const held = form && form.querySelector('[name="dlux_settings_held"]');
+        const sent = held ? { dlux_settings_held: held.value } : {};
         button.disabled = true;
         button.dataset.removing = 'true';
         // The provider's switch may have greyed the field in the meantime.
@@ -119,7 +121,7 @@
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest' },
-            body: new URLSearchParams(password ? { current_password: password } : {}),
+            body: new URLSearchParams(password ? { ...sent, current_password: password } : sent),
         }).then((response) => response.json()))
             .then((data) => {
                 if (!data) {
@@ -127,6 +129,7 @@
                     return;
                 }
                 if (!data.ok) throw new Error(data.message);
+                if (form) window.DluxSetup.takeSettingsMark(form, data.settings_mark);
                 const help = input && document.getElementById(input.getAttribute('aria-describedby') || '');
                 if (help) help.textContent = data.help || '';
                 button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));

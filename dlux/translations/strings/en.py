@@ -319,6 +319,7 @@ STRINGS = {
     'error_sys_broken_text': 'A text here holds a character that cannot be shown, such as half of an emoji. Type that text again.',
     'error_sys_editor_unreadable': 'These settings arrived unreadable. Reload the page and try again.',
     'error_sys_window_outdated': 'Nothing was saved: this window was opened before the system was updated. Reload the page and make the change again.',
+    'error_sys_settings_changed': 'Nothing was saved: these settings were changed after you opened them. Open them again and make your change there.',
     'error_sys_backup_target_public': 'This folder is served to anyone. Choose a folder outside the public media folders.',
     'profile_settings_title': 'Profile Page & Onboarding',
     'form_sys_profile': 'Profile page configuration',

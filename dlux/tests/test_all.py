@@ -40,6 +40,7 @@ TEST_LABELS = [
     'dlux.tests.test_linked_devices',
     'dlux.tests.test_linked_search',
     'dlux.tests.test_page_language',
+    'dlux.tests.test_settings_mark',
     'dlux.tests.test_settings_mean_it',
     'dlux.tests.test_sign_in_order',
     'dlux.tests.test_links',

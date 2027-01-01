@@ -317,6 +317,20 @@ The window of a step says which fields it was drawn with (the hidden input `dlux
 opened before an update and has other fields saves nothing: the address answers 409 with a text that asks to open it again.
 A test or script that posts without a CSRF token and without this input is taken as it is.
 
+It also carries a mark of what the step held when it was drawn (the hidden input `dlux_settings_held`,
+`system/settings_mark.py`): an HMAC with `SECRET_KEY` over the normalized values, so nothing can be read from it, a
+secret included. `SettingsFormBase.refuse_window()` compares it before anything else is checked, and `save()` once
+more on the locked row. If the step holds something else by then and this save would change it, nothing is stored and
+the answer is 409 with the reason in `error`; `form.save()` of your own code raises `ValidationError` with the same text.
+
+- A post without the input is taken as it is, and the first setup carries none.
+- A refused form that is drawn again keeps its first mark.
+- Whatever stores a part of the step while its window stays open has to hand over the new mark: answer with
+  `settings_mark` (`form.stored_mark`, or `settings_mark(row, steps)`) and give it to
+  `DluxSetup.takeSettingsMark(form, mark)`, as "Apply email settings" and the trash icon of a sign-in secret do.
+- A value that the server writes by itself into a column of a step must not count as somebody's change: leave it out in
+  `held_values()`, as the result of a mail test is. What a rule of another step changes is compared alone.
+
 A step also stands on a page of its own, or several beside each other:
 
 ```python
@@ -434,7 +448,7 @@ What the admin typed survives a refused save through a copy the page keeps in
 `sessionStorage` (`setup/js/state.js`), because the server never sends a password back.
 A step opened in the dialog takes that copy only when the server marked the form
 `data-dlux-refused`; any other opening drops it and shows what is stored, so one admin
-cannot save old values over another's change. `base/js/base_head.js` drops what is left
+cannot save old values over another's change; the refused form keeps its mark (Step 5b). `base/js/base_head.js` drops what is left
 on the next signed-in page. Only the first-run wizard restores its copy after a reload.
 
 ### Step 7b — Bind a visible widget (choice fields)
@@ -564,6 +578,7 @@ Both still **must** be in `SYSTEM_SETTINGS_EXPORT_FIELDS`.
 | Which step saves which key, older copies | `dlux/system/settings_keys.py` · `STEP_KEYS`, `MIRRORS` |
 | Rules between steps | `dlux/system/settings_rules.py` · `RULES` |
 | The locked save of the row | `dlux/system/settings_save.py` · `save_settings` |
+| The mark of a window, two people in one step | `dlux/system/settings_mark.py` · `settings_mark`, `changed_since` |
 | Import whitelist + apply | `dlux/utils/import_export.py` · `normalize_system_settings_import_payload`, `apply_system_settings_import` |
 | Flat⇄group reconcile | `dlux/utils/config.py` · `expand_system_config_groups` |
 | Runtime merge/expose | `dlux/utils/config.py` · `get_system_config` |

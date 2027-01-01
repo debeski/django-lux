@@ -1,6 +1,6 @@
 /* Setup wizard: the mail settings, and the email apply and send-test actions.
  *
- * Depends on setup/js/dom.js.
+ * Depends on setup/js/dom.js and setup/js/state.js.
  */
 (function (root) {
     'use strict';
@@ -18,6 +18,7 @@
         t,
         updateSetupStepValidationState
     } = root.DluxSetupDom;
+    const { takeSettingsMark } = root.DluxSetup;
 
     // The lock on mail-dependent toggles is rendered server-side, so a test that
     // succeeds inside an already-open modal would leave them greyed out until a
@@ -102,6 +103,7 @@
                     show(Boolean(data.ok), data.message || '');
                     showServiceReason(form, data);
                     if (data.ok) {
+                        takeSettingsMark(form, data.settings_mark);
                         const step = button.closest('[data-dlux-setup-step]');
                         step.dataset.dluxMailPasswordStored = String(Boolean(data.password_configured));
                         updateSetupStepValidationState(form);

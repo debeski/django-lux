@@ -8,6 +8,7 @@ check and the password question are in ``dlux.system.settings_save``.
 """
 
 import json
+import re
 from zlib import crc32
 
 from crispy_forms.bootstrap import FormActions
@@ -25,7 +26,8 @@ from ...system.normalizers import normalize_email_config
 from ...system.settings_keys import (
     MIRRORS, STEP_KEYS, copy_columns, copy_of_row, keys_of, set_key, value_at, write_mirrors,
 )
-from ...system.settings_rules import RuleContext, run_rules
+from ...system.settings_mark import changed_since, held_values, settings_mark
+from ...system.settings_rules import Refusal, RuleContext, run_rules
 from ...system.settings_save import SettingsRefused, put_steps_on, save_settings, step_keys_signature
 from ...translations import get_strings
 from ...utils.common import read_json
@@ -43,6 +45,18 @@ LOCKED_FIELDS_KEY = 'dlux_locked_fields'
 # The window of a step says what it was drawn for. The number in its address may mean another
 # step after an update, and a control it did not have reads as switched off.
 DRAWN_FOR_KEY = 'dlux_settings_window'
+
+# What the steps of the window held when it was drawn (dlux.system.settings_mark).
+HELD_KEY = 'dlux_settings_held'
+
+WINDOW_OUTDATED = Refusal(
+    None, 'error_sys_window_outdated',
+    'Nothing was saved: this window was opened before the system was updated. '
+    'Reload the page and make the change again.')
+CHANGED_MEANWHILE = Refusal(
+    None, 'error_sys_settings_changed',
+    'Nothing was saved: these settings were changed after you opened them. '
+    'Open them again and make your change there.')
 
 
 def json_value(value):
@@ -174,6 +188,8 @@ class SettingsFormBase:
     # Why the save waits for the current password (settings_password.py).
     password_refusal = ''
     asks_password = True
+    # Why nothing of this submission is taken (``refuse_window()``), as a text for the reader.
+    window_refusal = ''
 
     # ── Fields ─────────────────────────────────────────────────────────────
 
@@ -319,6 +335,62 @@ class SettingsFormBase:
         drawn_for = self.data.get(DRAWN_FOR_KEY)
         return 'csrfmiddlewaretoken' in self.data if drawn_for is None else drawn_for != self.drawn_for
 
+    @property
+    def held_mark(self):
+        """The mark of what the steps held when the window was drawn.
+
+        A refused form that is drawn again keeps the one it was sent with: what was typed into it
+        still belongs to those values."""
+        if self.mode == 'setup':
+            return ''
+        if self.is_bound:
+            mark = str(self.data.get(HELD_KEY) or '')
+            return mark if re.fullmatch(r'[0-9a-f.]{1,400}', mark) else ''
+        return self.stored_mark
+
+    @property
+    def stored_mark(self):
+        """The mark of what the steps hold now: after a save, for a window that stays open."""
+        return settings_mark(self.instance, self.saved_steps)
+
+    def refuse_window(self):
+        """Why nothing of this submission can be stored, as a text; ``''`` when it can.
+
+        It comes from a window that was drawn before an update, or it would undo what was saved in
+        the same steps since its window was drawn. Without a mark it is taken as it is: code that
+        posts the fields has none. ``save()`` looks again, on the locked row.
+        """
+        return self._refuse_window(WINDOW_OUTDATED if self.is_outdated else self._undoes(self._row_as_read))
+
+    def _refuse_window(self, refusal):
+        self.window_refusal = self.text(refusal.message_key, refusal.message) if refusal else ''
+        return self.window_refusal
+
+    def _undoes(self, row):
+        """The refusal when this submission would change what was saved on ``row`` since its window was drawn."""
+        if self.mode == 'setup' or not self.is_bound or HELD_KEY not in self.data:
+            return None
+        changed = changed_since(self.data[HELD_KEY], row, self.saved_steps)
+        if changed is None:
+            return None if self._leaves(row) else WINDOW_OUTDATED
+        return CHANGED_MEANWHILE if changed and not self._leaves(row, changed) else None
+
+    def _leaves(self, row, names=None):
+        """Whether ``row`` would hold the same after this save: under ``names``, or everywhere in the steps."""
+        if self.files:
+            return False
+        # The save asks for the password, should it change something that needs it.
+        self.asks_password = False
+        if not self.is_valid():
+            return False
+        draft = copy_of_row(row)
+        try:
+            put_steps_on(draft, self.values_on(draft, commit=False), self.saved_keys, self._rule_context())
+        except SettingsRefused:
+            return False
+        before, after = held_values(row, self.saved_steps), held_values(draft, self.saved_steps)
+        return all(before[name] == after[name] for name in (before if names is None else names))
+
     def _step_css_class(self, index):
         shown = self.single_step_index if self.single_step_mode else 0
         return 'wizard-step' if index == shown else 'wizard-step d-none'
@@ -429,9 +501,12 @@ class SettingsFormBase:
         # Read without asking for a validation: the page is drawn after it, or for no submission.
         refused = ' '.join(name for name in self._errors or () if name in self.fields)
         refused = f" data-dlux-refused-fields='{refused}'" if self._errors else ''
+        held = self.held_mark
         return group_step_sections(Layout(
             FinishedHTML(f"<div class='dlux-system-settings-shell mode-{self.mode}'{refused}>"),
             FinishedHTML(f"<input type='hidden' name='{DRAWN_FOR_KEY}' value='{self.drawn_for}'>" if self.single_step_mode else ''),
+            # Not an edit, and a browser that loads the page again must not put the old one back.
+            FinishedHTML(f"<input type='hidden' name='{HELD_KEY}' value='{held}' autocomplete='off' data-dlux-unsaved-ignore>" if held else ''),
             *(self.step_div(step) for step in self.step_classes),
             *self._below_the_steps(),
             FinishedHTML('</div>'),
@@ -545,8 +620,11 @@ class SettingsFormBase:
         Values nobody typed (a secret left blank, a locked switch) come from the row the form
         read. If another request saved the same step since, the submission is read again on ``row``.
         """
-        if step_keys_signature(row, self.saved_steps) != step_keys_signature(self._row_as_read, self.saved_steps):
+        newer = step_keys_signature(row, self.saved_steps) != step_keys_signature(self._row_as_read, self.saved_steps)
+        if newer:
             self._read_again(row)
+        if self._refuse_window(self._undoes(row)) or newer and not self.is_valid():
+            raise SettingsRefused()
         return self.values_on(row)
 
     def _read_again(self, row):
@@ -559,8 +637,6 @@ class SettingsFormBase:
         self._errors = None
         # The save asks, once it knows what changes on the locked row.
         self.asks_password = False
-        if not self.is_valid():
-            raise SettingsRefused()
 
     def save(self, commit=True):
         """Put the settings of this form's steps on the row as it is now (``dlux.system.settings_save``).
@@ -588,6 +664,8 @@ class SettingsFormBase:
             self.password_refusal = refused.password
             if refused.password:
                 raise ValidationError(own_password_message(refused.password)) from None
+            if self.window_refusal:
+                self.add_error(None, self.window_refusal)
             self._add_refusals(refused.refusals)
             raise ValidationError(self.errors.as_text()) from None
         copy_columns(self.instance, row)

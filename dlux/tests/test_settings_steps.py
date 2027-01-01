@@ -26,7 +26,7 @@ from dlux.auth import typed_password
 from dlux.discovery import build_log_model_catalog
 from dlux.forms import SystemSettingsForm
 from dlux.forms.settings_steps import STEP_CLASSES, SettingsStepForm, settings_form, settings_step_form
-from dlux.forms.settings_steps.base import DRAWN_FOR_KEY
+from dlux.forms.settings_steps.base import DRAWN_FOR_KEY, HELD_KEY
 from dlux.models import SystemSettings
 from dlux.search import PDF_WORDS, SETTING_WORDS, run_search
 from dlux.system.constants import SETUP_STEP_INDEX, SETUP_STEP_SLUGS, SETUP_STEPS
@@ -44,7 +44,7 @@ EDITOR_CONTROLS = {
     'bottom_bar': {'bottom_bar_entry_icon'},
 }
 # What every window posts beside its settings.
-WINDOW_CONTROLS = {'csrfmiddlewaretoken', DRAWN_FOR_KEY}
+WINDOW_CONTROLS = {'csrfmiddlewaretoken', DRAWN_FOR_KEY, HELD_KEY}
 # A list without anything to choose from has no control: no model here takes OCR.
 NOT_DRAWN = {'extras': {'ocr_automatic_models'}}
 
