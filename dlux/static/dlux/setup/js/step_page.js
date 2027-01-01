@@ -6,7 +6,8 @@
  * document tells the page (`detail.step`). Leaving the page with something unsaved asks, one
  * form after the other.
  *
- * Depends on setup/js/state.js, system/js/confirm_password.js and system/js/unsaved_guard.js.
+ * Depends on setup/js/state.js, system/js/confirm_password.js, system/js/unsaved_guard.js and
+ * helpers/dynamic_modal/js/main.js (dluxSendForm), which every signed-in page of base.html loads.
  */
 (function (root) {
     'use strict';

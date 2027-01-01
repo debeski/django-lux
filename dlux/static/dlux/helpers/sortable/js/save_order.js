@@ -61,7 +61,8 @@
             };
             let answer = await send();
             if (answer.response.status === 403 && answer.data.success !== false && !answer.data.message) {
-                const { renewed, signedOut } = await root.dluxRenewToken(controller.signal);
+                // From helpers/dynamic_modal/js/main.js, which a project's own page may lack.
+                const { renewed, signedOut } = root.dluxRenewToken ? await root.dluxRenewToken(controller.signal) : {};
                 if (signedOut) return { saved: false, signedOut };
                 if (renewed) answer = await send();
             }

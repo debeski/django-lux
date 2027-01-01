@@ -3454,8 +3454,11 @@ class DluxDefaultRouteTests5(_DluxDefaultRouteBase):
         self.assertIn("skeletonBlock", script)
         self.assertIn("hasPreviousFallback", script)
         self.assertIn('window.dluxSendForm(form, fetchUrl, formData)', script)
-        shared = Path(__file__).resolve().parents[1] / 'static' / 'dlux' / 'base' / 'js' / 'base_runtime.js'
-        self.assertIn("(HTTP ${response.status})", shared.read_text(encoding='utf-8'))
+        self.assertIn("(HTTP ${response.status})", script)
+        # A project's own page may load this script without the others of DjangoLux.
+        self.assertIn('window.dluxSendForm = async function (form, address, values)', script)
+        for name in ('dluxString', 'dluxParseJson'):
+            self.assertNotIn(f'window.{name}', script)
         self.assertIn("modal-dialog-scrollable", contents)
         self.assertIn("normalizeModalChrome", script)
         self.assertIn("directModalChild('modal-header')", script)
