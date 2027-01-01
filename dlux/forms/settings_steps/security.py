@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from crispy_forms.layout import Div, Field, Row
 from django import forms
+from django.core.exceptions import ValidationError
 
 from ...system.constants import (
     REGISTRATION_ACTIVATION_CHOICES,
@@ -14,6 +15,8 @@ from ...system.constants import (
 )
 from ...system.normalizers import (
     POLICY_TEXT_MAX_LENGTH,
+    _normalize_client_ip_header_name,
+    is_web_address,
     normalize_auth_config,
     normalize_client_ip_config,
     normalize_policy_text,
@@ -399,6 +402,26 @@ class SecurityStep(SigninFields, SettingsStep):
                 css_class='g-3',
             ),
         )
+
+    def clean_client_ip_custom_header(self):
+        name = self.cleaned_data.get('client_ip_custom_header')
+        # Stored with HTTP_ in front, and shown like that the next time.
+        self.fields['client_ip_custom_header'].run_validators(_normalize_client_ip_header_name(name))
+        return name
+
+    def _policy_address(self, name):
+        address = str(self.cleaned_data.get(name) or '').strip()
+        if address and not is_web_address(address):
+            raise ValidationError(self.text(
+                'error_sys_policy_url',
+                'Enter an address that starts with https://, http:// or mailto:, or a path of this site that starts with /.'))
+        return address
+
+    def clean_privacy_policy_url(self):
+        return self._policy_address('privacy_policy_url')
+
+    def clean_terms_url(self):
+        return self._policy_address('terms_url')
 
     def check(self, cleaned):
         if not cleaned.get('public_registration_enabled'):

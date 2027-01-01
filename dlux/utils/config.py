@@ -145,6 +145,7 @@ from ..system.registry import (
     get_config_normalizers,
     get_flat_config_keys_by_group,
 )
+from ..links import menu_link
 from ..themes import is_valid_theme, normalize_allowed_themes
 from ..translations import get_current_language_code, get_strings
 # try-except for django_filters as it might not be installed (though likely is)
@@ -377,7 +378,7 @@ def policy_link(kind, config):
             return lazy(policy_link, str)(kind, config)
         except NoReverseMatch:
             pass
-    return str(config.get(url_key) or '').strip()
+    return menu_link(config.get(url_key))
 
 
 def build_config_groups(config, current_language=None):

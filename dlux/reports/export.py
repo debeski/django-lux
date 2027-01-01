@@ -14,6 +14,7 @@ from ..utils.authorization import hidden_fields, visible_value
 from ..translations import get_strings
 from ..utils import normalize_activity_log_model_key, restrict_log_rows
 from ..utils.file_names import name_in_report
+from ..utils.record_values import _UNWRITABLE as _XLSX_ILLEGAL_CHARS
 from ..utils.spreadsheets import append_text_safe_row
 
 from .config import _reports_config, get_report_entries_row_limit
@@ -38,9 +39,6 @@ def _models_for_report_criteria(criteria):
 
 
 _XLSX_SHEET_TITLE_INVALID = re.compile(r"[\[\]:*?/\\]")
-
-
-_XLSX_ILLEGAL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 _XLSX_MAX_CELL_LENGTH = 32767

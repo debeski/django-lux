@@ -56,6 +56,14 @@ try:
 except ImportError:
     django_filters = None
 
+def read_json(text):
+    """``json.loads`` for a request: nesting too deep to read is a ``ValueError`` like any other bad JSON."""
+    try:
+        return json.loads(text)
+    except RecursionError as exc:
+        raise ValueError('JSON is nested too deeply.') from exc
+
+
 SENSITIVE_ACTIVITY_MASK = "********"
 
 # Asset URLs - Helper turns stored media/static values into browser-safe paths.

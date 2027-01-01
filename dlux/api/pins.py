@@ -1,5 +1,4 @@
 """The endpoint behind the pin icons and the pins of the Overview (:mod:`dlux.option_pins`)."""
-import json
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -7,6 +6,7 @@ from django.views.decorators.http import require_POST
 
 from ..option_pins import CHANGES, KEPT_LIMIT, PinsRefused, change_pins
 from ..translations import get_strings
+from ..utils.common import read_json
 
 
 def _refuse(text_key):
@@ -18,7 +18,7 @@ def _refuse(text_key):
 def update_pins(request):
     """``{"change": "add" | "remove" | "order" | "clear", "ids": [...]}`` for the calling person's own pins."""
     try:
-        body = json.loads(request.body)
+        body = read_json(request.body)
     except (TypeError, ValueError):
         body = None
     change, ids = (body.get('change'), body.get('ids', [])) if isinstance(body, dict) else (None, None)

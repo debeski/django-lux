@@ -607,6 +607,18 @@ class ModelEntriesExportTests(TestCase):
         values = {str(row[0]) for row in workbook.active.iter_rows(min_row=1, values_only=True)}
         self.assertIn('No models were selected, so no entry sheets were produced.', values)
 
+    def test_a_character_the_file_format_cannot_hold_is_left_out(self):
+        ActivityLog = apps.get_model('dlux', 'ActivityLog')
+        for char in ('\ufffe', '\uffff', '\x01'):
+            ActivityLog.objects.create(created_by=self.actor, action='CREATE', model_name='Project Entry',
+                                       number=f'Lamp{char} مصباح 😀')
+        overview = build_reports_overview(self.actor, window='all')
+        workbook = _load_workbook(build_model_entries_xlsx(self.actor, overview))
+        sheet = workbook[workbook.sheetnames[1]]
+        headers = [str(cell.value).lower() for cell in sheet[1]]
+        numbers = [row[headers.index('document number')].value for row in sheet.iter_rows(min_row=2)]
+        self.assertEqual(numbers, ['Lamp مصباح 😀'] * 3)
+
     def test_export_field_list_drops_credential_bearing_columns(self):
         class SecretiveRecord(models.Model):
             name = models.CharField(max_length=50)

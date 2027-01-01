@@ -71,9 +71,20 @@ def _sidebar_entry_route_is_missing(entry, known_routes):
     return bool(url_name) and url_name not in known_routes
 
 
+def _with_text_names(entry):
+    """The entry with its names as texts: a settings file may give a number. None where one is a list or an object."""
+    odd = {key: entry[key] for key in ('id', 'url_name') if entry.get(key) and not isinstance(entry[key], str)}
+    if any(isinstance(name, (dict, list)) for name in odd.values()):
+        return None
+    return {**entry, **{key: _plain_text(name) for key, name in odd.items()}} if odd else entry
+
+
 def _sidebar_entries(entries, allow_system_items=False, known_routes=None):
     def clean(entry, inner, _level):
         if not isinstance(entry, dict):
+            return []
+        entry = _with_text_names(entry)
+        if entry is None:
             return []
         cleaned = dict(entry)
 

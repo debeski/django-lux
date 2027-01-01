@@ -18,7 +18,7 @@ from ...system.normalizers import normalize_layout_config, normalize_ribbon_conf
 from ...utils.markup import FinishedHTML
 from .._shared import _json_dump
 from ..builders import build_settings_toggle_field
-from .base import SettingsStep
+from .base import SettingsStep, showable
 
 
 class RibbonStep(SettingsStep):
@@ -169,7 +169,7 @@ class RibbonStep(SettingsStep):
 
     def clean_ribbon_config(self):
         """A strip without a usable source is dropped here, in the editor that made it, not on a list page days later."""
-        return normalize_ribbon_config(self.cleaned_data.get('ribbon_config'))
+        return normalize_ribbon_config(showable(self.cleaned_data.get('ribbon_config')))
 
     def pack(self, cleaned):
         layout = normalize_layout_config(cleaned)

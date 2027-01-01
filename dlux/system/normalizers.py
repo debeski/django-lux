@@ -609,21 +609,18 @@ def _normalize_footer_text_value(value):
     return text
 
 
+def is_web_address(url):
+    """``http(s)://``, ``mailto:`` or a path of this site: not a script, a bare word or ``//host``."""
+    return url.lower().startswith(('http://', 'https://', 'mailto:')) or (url.startswith('/') and not url.startswith('//'))
+
+
 def _normalize_footer_link_url(value):
-    # Only allow safe href schemes; anything else (javascript:, data:, a bare
-    # word, protocol-relative //host, …) is dropped so the link silently
-    # disappears rather than rendering an unsafe/broken anchor.
+    # Anything else is dropped, so the link disappears rather than rendering an
+    # unsafe or broken anchor.
     url = '' if value is None else str(value).strip()
     if not url or len(url) > LAYOUT_FOOTER_TEXT_MAX_LENGTH:
         url = url[:LAYOUT_FOOTER_TEXT_MAX_LENGTH] if url else ''
-    if not url:
-        return ''
-    lowered = url.lower()
-    if lowered.startswith(('http://', 'https://', 'mailto:')):
-        return url
-    if url.startswith('/') and not url.startswith('//'):
-        return url  # root-relative path
-    return ''
+    return url if is_web_address(url) else ''
 
 
 def normalize_layout_config(value):
@@ -1293,7 +1290,7 @@ def normalize_profile_config(value):
         'onboarding_options': {},
     }
     nudge = config.get('security_nudges')
-    if nudge in SECURITY_NUDGE_VALUES:
+    if isinstance(nudge, str) and nudge in SECURITY_NUDGE_VALUES:
         normalized['security_nudges'] = nudge
     raw_options = config.get('onboarding_options') if isinstance(config.get('onboarding_options'), dict) else {}
     for key, default_on in defaults['onboarding_options'].items():

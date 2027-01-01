@@ -28,6 +28,8 @@ from ...system.settings_keys import (
 from ...system.settings_rules import RuleContext, run_rules
 from ...system.settings_save import SettingsRefused, put_steps_on, save_settings, step_keys_signature
 from ...translations import get_strings
+from ...utils.common import read_json
+from ...utils.import_export import SettingsImportError, refuse_broken_text
 from ...utils.markup import FinishedHTML
 from ...widgets import DluxChoiceSelectorWidget
 from ..builders import SaveRefusal, _bind_choice_selector_widget, _boolean_field_checked, _get_ui_direction
@@ -46,9 +48,20 @@ DRAWN_FOR_KEY = 'dlux_settings_window'
 def json_value(value):
     """What an editor wrote into its hidden field; None where it cannot be read."""
     try:
-        return json.loads(value)
+        return read_json(value)
     except (TypeError, ValueError):
         return None
+
+
+def showable(value):
+    """``value``, or a ``ValidationError`` where a text in it holds a character that no page can show."""
+    try:
+        refuse_broken_text(value)
+    except SettingsImportError:
+        raise ValidationError(get_strings().get(
+            'error_sys_broken_text',
+            'A text here holds a character that cannot be shown, such as half of an emoji. Type that text again.')) from None
+    return value
 
 
 def json_object(value):
@@ -59,7 +72,7 @@ def json_object(value):
     if not isinstance(found, dict):
         raise ValidationError(get_strings().get(
             'error_sys_editor_unreadable', 'These settings arrived unreadable. Reload the page and try again.'))
-    return found
+    return showable(found)
 
 
 class Prerendered:

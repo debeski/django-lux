@@ -970,7 +970,8 @@ Run `./start.sh run -m web dlux_key revert` first
 ([The deployment key](deployment-configuration.md#the-deployment-key)).
 
 Rollback selects the prior code and static release; it does not reverse
-migrations or restore database data. Reconcile falls back to the baked package
+migrations or restore database data. A setting that the earlier release does not know may return to
+its default when somebody saves its step there. Reconcile falls back to the baked package
 when an active runtime release is missing, corrupt, or not newer than the image's.
 
 Reconcile never downloads or installs a release: Composer stages every one, and

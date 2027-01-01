@@ -190,6 +190,13 @@ class NamespaceIsolationTests(TestCase):
         field = AssetPickerField(kind='image')
         self.assertEqual(self._titles(field), {self.product_asset.pk, self.listing_asset.pk})
 
+    def test_an_id_that_is_no_number_is_refused(self):
+        field = AssetPickerField(kind='image')
+        for asset_id in ('abc', '1.5', '²', '9' * 5000):
+            with self.subTest(asset_id[:5]), self.assertRaises(ValidationError):
+                field.clean({'asset_id': asset_id})
+        self.assertEqual(field.clean({'asset_id': f' {self.product_asset.pk} '}).asset, self.product_asset)
+
     def test_the_shared_pool_is_readable_from_every_picker(self):
         from dlux.models import SHARED_ASSET_NAMESPACE
 

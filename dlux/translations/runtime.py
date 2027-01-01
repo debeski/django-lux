@@ -482,6 +482,16 @@ def _kept_tables(config):
         return None
 
 
+def _english_for(own, english):
+    """The English texts for those that ``own``, the table of the default language, lacks.
+
+    A project's English text stays out where the language has texts of its own: the project's
+    wording in that language is then the one in its code, which only a missing text brings up.
+    """
+    lacking = _dlux_owned_keys().difference(own).intersection(english) if own else english
+    return {key: english[key] for key in lacking}
+
+
 def _string_table(lang_code=None, overrides=None):
     """``(table, kept)``: ``kept`` when the request holds on to it for later calls."""
     from django.apps import apps
@@ -519,7 +529,9 @@ def _string_table(lang_code=None, overrides=None):
 
     # ── 3. Merge Strings ──
     all_strings = _discover_and_merge_translations()
-    base = dict(all_strings.get(default_sys_lang, {}))
+    own = all_strings.get(default_sys_lang) or {}
+    base = {} if default_sys_lang == 'en' else _english_for(own, all_strings.get('en') or {})
+    base.update(own)
 
     if lang != default_sys_lang:
         lang_strings = all_strings.get(lang, {})

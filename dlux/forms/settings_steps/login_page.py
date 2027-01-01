@@ -48,7 +48,10 @@ class LoginPageStep(SettingsStep):
 
     def read(self, row):
         login = normalize_login_config(row.login_config or self.context.config.get('login', {}))
-        greeting = login['hero_message'] if isinstance(login['hero_message'], dict) else {}
+        greeting = login['hero_message']
+        if not isinstance(greeting, dict):
+            # One text for every language, as a settings file may give it.
+            greeting = {self.context.default_language: greeting}
         return {
             **{name: login[key] for name, key in LoginPageStep.LOGIN_KEYS.items()},
             'login_logo': row.login_logo_asset,

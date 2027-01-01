@@ -96,6 +96,9 @@ import — from a first-launch `config.json`, an Options-page settings import, o
 `dlux_settings import` — so the builders only ever show entries that can actually
 render.
 
+An entry's `id` and `url_name` are texts: a number becomes one, and an entry with a list or an
+object there is dropped.
+
 A menu entry's own `url` may be relative, `http(s):`, `mailto:` or `tel:`. The sidebar
 and the Navbar render no link for any other scheme, `javascript:` included.
 

@@ -1,4 +1,3 @@
-import json
 import inspect
 import logging
 from contextlib import contextmanager, nullcontext
@@ -51,7 +50,7 @@ from ..utils import (
     user_matches_permission_token,
     resolve_detail_field_label,
 )
-from ..utils.common import has_dlux_scope
+from ..utils.common import has_dlux_scope, read_json
 from ..utils.discovery import hide_form_fields
 from ..utils.markup import PlainSubmit
 from ..utils.row_lock import locked
@@ -994,10 +993,10 @@ def delete_section(request):
         return _section_error('err_invalid_method', 405)
     
     try:
-        data = json.loads(request.body)
+        data = read_json(request.body)
         model_name = data.get('model')
         pk = data.get('pk')
-    except (json.JSONDecodeError, ValueError):
+    except ValueError:
         return _section_error('err_section_request', 400)
     
     if not model_name or not pk:
@@ -1637,6 +1636,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             context['ribbon'] = self._build_manager_ribbon(model, 'form', instance=instance)
             tpl = 'dlux/helpers/modal_manager.html'
         html = render_to_string(tpl, context, request=request)
+        # What was typed is drawn again, and half of an emoji in it would stop the answer.
+        html = html.encode('utf-8', 'replace').decode('utf-8')
         return JsonResponse({'success': False, 'html': html}, json_dumps_params={'ensure_ascii': False})
 
 

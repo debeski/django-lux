@@ -12,7 +12,7 @@ from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 import inspect
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import unicodedata
 from django import forms
 from django.apps import apps
@@ -230,11 +230,12 @@ SYSTEM_SETTINGS_IMPORT_MAX_BYTES = 2 * 1024 * 1024
 
 class SettingsImportError(ValueError):
     """An uploaded settings file that cannot be imported. ``code`` names the
-    translated message: ``too_large``, ``invalid_json``, ``broken_text`` or ``invalid_file``."""
+    translated message: ``too_large``, ``invalid_json``, ``broken_text``, ``too_long`` or
+    ``invalid_file``. ``setting`` and ``limit`` say which text is too long, and for how many characters."""
 
-    def __init__(self, code):
+    def __init__(self, code, *, setting='', limit=0):
         super().__init__(code)
-        self.code = code
+        self.code, self.setting, self.limit = code, setting, limit
 
 
 def _finite_float(text):
@@ -248,7 +249,7 @@ def _refuse_constant(name):
     raise ValueError(f'{name} is not JSON')
 
 
-def _refuse_broken_text(payload):
+def refuse_broken_text(payload):
     """Half of an emoji and NUL are valid JSON that no page and no PostgreSQL column can hold."""
     waiting = [payload]
     while waiting:
@@ -262,21 +263,33 @@ def _refuse_broken_text(payload):
             raise SettingsImportError('broken_text')
 
 
-def read_system_settings_import(raw, *, reviewed=True):
+def _refuse_long_text(settings):
+    """A text that its column cannot hold; the row would refuse it later, without saying which one."""
+    texts = {**settings}
+    if 'homepage_config' in settings:
+        texts['home_url'] = normalize_homepage_config(settings['homepage_config'])['default_url']
+    for field in apps.get_model('dlux', 'SystemSettings')._meta.concrete_fields:
+        text = texts.get(field.name)
+        if field.max_length and isinstance(text, str) and len(text) > field.max_length:
+            raise SettingsImportError('too_long', setting=field.name, limit=field.max_length)
+
+
+def read_system_settings_import(raw, *, reviewed=True, max_bytes=SYSTEM_SETTINGS_IMPORT_MAX_BYTES):
     """Parse and normalize an uploaded settings file (bytes or text).
 
     ``reviewed=False`` is for a file whose settings nobody ticks one by one: it brings its
-    Options style only when it says that somebody chose it.
+    Options style only when it says that somebody chose it. ``max_bytes=None`` is for a file of
+    this server, which may be of any size.
 
     Raises ``SettingsImportError`` for every file it cannot import: too large,
     not UTF-8 JSON (a UTF-8 byte-order mark is allowed), NaN or infinite numbers,
-    nesting deep enough to exhaust the parser, a character no page can show, or not
-    a settings payload.
+    nesting deep enough to exhaust the parser, a character no page can show, a text
+    longer than its column, or not a settings payload.
     """
     if isinstance(raw, str):
         raw = raw.encode('utf-8')
     raw = raw or b''
-    if len(raw) > SYSTEM_SETTINGS_IMPORT_MAX_BYTES:
+    if max_bytes is not None and len(raw) > max_bytes:
         raise SettingsImportError('too_large')
     try:
         payload = json.loads(
@@ -286,11 +299,13 @@ def read_system_settings_import(raw, *, reviewed=True):
         )
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise SettingsImportError('invalid_json') from exc
-    _refuse_broken_text(payload)
+    refuse_broken_text(payload)
     try:
-        return payload, normalize_system_settings_import_payload(payload if reviewed else without_unmarked_style(payload))
+        found = normalize_system_settings_import_payload(payload if reviewed else without_unmarked_style(payload))
     except (ValueError, TypeError, OverflowError, RecursionError) as exc:
         raise SettingsImportError('invalid_file') from exc
+    _refuse_long_text(found)
+    return payload, found
 
 
 def without_unmarked_style(payload):
@@ -319,6 +334,9 @@ def settings_import_error_message(error, strings):
         'too_large': strings.get('settings_import_too_large', 'That file is too large to be a settings export.'),
         'invalid_json': strings.get('settings_import_invalid_json', 'That file is not valid JSON.'),
         'broken_text': strings.get('settings_import_broken_text', 'That file holds a character that cannot be shown, such as half of an emoji.'),
+        'too_long': strings.get(
+            'settings_import_too_long', 'The setting {setting} in that file is too long: it may have {limit} characters at most.',
+        ).format(setting=error.setting, limit=error.limit),
     }.get(error.code) or strings.get('settings_import_invalid_file', 'That file is not a settings export.')
 
 
@@ -502,6 +520,11 @@ def normalize_system_settings_import_payload(payload, *, drop_unknown_routes=Tru
     from ..system.settings_patch import retain_import_presence
     return retain_import_presence(normalized, supplied_settings)
 
+def _in_media_folder(name):
+    path = PurePosixPath(name.replace('\\', '/'))
+    return not path.is_absolute() and '..' not in path.parts
+
+
 # System Import Export - Function applies normalized settings payloads to SystemSettings.
 def apply_system_settings_import(
     instance,
@@ -557,7 +580,7 @@ def apply_system_settings_import(
                     setattr(instance, asset_field, asset)
                     if field_name in {'logo', 'favicon'}:
                         setattr(instance, field_name, None)
-                elif field_name in {'logo', 'favicon'}:
+                elif field_name in {'logo', 'favicon'} and _in_media_folder(str(value)):
                     setattr(instance, field_name, str(value))
             elif clear_images:
                 setattr(instance, f'{field_name}_asset', None)
@@ -686,10 +709,12 @@ def load_system_settings_config_json(path=None):
     if not config_path.is_file():
         raise ValueError("config.json exists but is not a file.")
     try:
-        payload = json.loads(config_path.read_text(encoding='utf-8') or '{}')
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("config.json is not valid JSON.") from exc
-    return normalize_system_settings_import_payload(without_unmarked_style(payload))
+        _payload, found = read_system_settings_import(config_path.read_bytes(), reviewed=False, max_bytes=None)
+    except OSError as exc:
+        raise ValueError("config.json cannot be read.") from exc
+    except SettingsImportError as exc:
+        raise ValueError(f"config.json was refused. {settings_import_error_message(exc, {})}") from exc
+    return found
 
 
 def bootstrap_system_settings_config_json(path=None):
