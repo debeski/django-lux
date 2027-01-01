@@ -1,5 +1,4 @@
 # Fundemental imports
-import json
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -16,6 +15,7 @@ from django_tables2 import RequestConfig
 
 # Project imports
 from ..utils import collect_related_objects, is_scope_enabled
+from ..utils.common import read_json
 from ..translations import get_strings
 
 User = get_user_model()
@@ -226,9 +226,9 @@ def toggle_scopes(request):
         # Get explicit target state from POST body (prevents race conditions)
         target_enabled = None
         try:
-            body = json.loads(request.body)
+            body = read_json(request.body)
             target_enabled = body.get('target_enabled')
-        except (json.JSONDecodeError, ValueError):
+        except ValueError:
             pass
         
         # If no explicit state was sent, invert the current state
@@ -258,9 +258,9 @@ def toggle_auto_scopes(request):
         
         target_enabled = None
         try:
-            body = json.loads(request.body)
+            body = read_json(request.body)
             target_enabled = body.get('target_enabled')
-        except (json.JSONDecodeError, ValueError):
+        except ValueError:
             pass
         
         if target_enabled is None:

@@ -22,6 +22,8 @@ The first row adds a language:
 - **Flag**: an optional emoji shown beside the name.
 - **Add**: puts it in the table. When translation files hold texts in a language that is not in the table, its code appears as a button below. Click it to add the language, then set its name and direction in the table.
 
+A DjangoLux text that a language lacks shows in the default language, and in English where that lacks it too. So a language without texts can be the default at once and be translated piece by piece.
+
 Each language in the table can be renamed, given another direction or flag, made the default, or removed with the bin. English and Arabic come with DjangoLux and cannot be removed.
 
 ## The translation table

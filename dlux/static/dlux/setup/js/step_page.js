@@ -6,13 +6,14 @@
  * document tells the page (`detail.step`). Leaving the page with something unsaved asks, one
  * form after the other.
  *
- * Depends on setup/js/state.js, system/js/confirm_password.js and system/js/unsaved_guard.js.
+ * Depends on setup/js/state.js, system/js/confirm_password.js, system/js/unsaved_guard.js and
+ * helpers/dynamic_modal/js/main.js (dluxSendForm), which every signed-in page of base.html loads.
  */
 (function (root) {
     'use strict';
 
     const { t } = root.DluxSetupDom;
-    const { forgetSetupFormState } = root.DluxSetup;
+    const { forgetSetupFormState, takeSettingsMark } = root.DluxSetup;
 
     const read = (response) => response.json().catch(() => ({}));
 
@@ -63,11 +64,12 @@
             try {
                 const answer = await root.dluxConfirmPassword.whenAsked((password) => {
                     if (password) body.set('current_password', password);
-                    return fetch(address, { method: 'POST', body, headers }).then(read);
+                    return root.dluxSendForm(form, address, body).then(({ data }) => data);
                 });
                 if (signal.aborted) return false;
                 if (answer && answer.success) {
                     forgetSetupFormState(form);
+                    takeSettingsMark(form, answer.settings_mark);
                     // It is saved, also when the stored values do not arrive.
                     shown = replaceForm(form, await fetch(address, { headers }).then(read).catch(() => ({}))) || form;
                     say(step, t('settings_step_saved', 'Saved.'));
@@ -82,7 +84,7 @@
                 else if (answer) say(step, answer.error || t('settings_not_saved', 'Not saved'), true);
             } catch (error) {
                 guard.submitCalledOff(form);
-                say(step, t('settings_not_saved', 'Not saved'), true);
+                say(step, root.dluxNoAnswer(), true);
             } finally {
                 submitter.disabled = false;
                 form.inert = false;

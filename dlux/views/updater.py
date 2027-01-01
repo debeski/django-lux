@@ -20,8 +20,12 @@ from ..updater.image_update import (
     queue_image_update,
     serialize_image_update,
 )
+from ..taskrunner.dispatch import worker_alive
+from ..translations import get_current_language_code, get_strings
 from ..updater import policy as update_policy
-from ..updater.service import get_ui_state, previous_apply_failure, queue_run, serialize_run, updates_enabled
+from ..updater.service import (
+    get_ui_state, previous_apply_failure, queue_run, serialize_run, updates_enabled, worker_report_is_stale,
+)
 from ..utils import is_global_staff, log_audit_event
 
 
@@ -67,6 +71,23 @@ def dlux_update_runtime_health(request):
     return JsonResponse({"ok": True, "version": __version__})
 
 
+def _worker_stopped():
+    """No task worker is running.
+
+    A stale report alone does not say so: the tick that renews it also takes the pre-update
+    backup, and a large one lasts longer than the report. Neither does a missing heartbeat
+    alone, because Composer restarts the worker during an update.
+    """
+    return worker_report_is_stale() and not worker_alive()
+
+
+def _refusal(request, exc):
+    text = str(exc)
+    if isinstance(exc, RunActiveError):
+        text = get_strings(get_current_language_code(request)).get("dlux_update_already_running", text)
+    return JsonResponse({"ok": False, "error": text}, status=409)
+
+
 def card_state(request):
     """The state every updater response returns, in one shape.
 
@@ -78,6 +99,7 @@ def card_state(request):
     """
     state = get_ui_state()
     state["can_manage"] = bool(request.user.is_superuser and state["enabled"])
+    state["worker_stopped"] = _worker_stopped()
     # Image-level (full container) update availability.
     # Registry-driven: composer publishes availability; we just read it.
     image_metadata = image_update_metadata()
@@ -126,7 +148,7 @@ def dlux_update_run_view(request, token):
     run = _run_model().objects.filter(token=token).first()
     if run is None:
         raise Http404
-    return JsonResponse({"ok": True, "run": serialize_run(run, include_log=True)})
+    return JsonResponse({"ok": True, "run": serialize_run(run, include_log=True), "worker_stopped": _worker_stopped()})
 
 
 @login_required
@@ -155,10 +177,10 @@ def dlux_update_check_view(request):
         # The worker starts its own check after a channel switch: a click right
         # after the switch follows that one instead of being refused.
         if exc.run.action != exc.run.ACTION_CHECK:
-            return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+            return _refusal(request, exc)
         run = exc.run
     except UpdaterError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return _refusal(request, exc)
     log_audit_event(
         request,
         "dlux_update_check",
@@ -344,7 +366,7 @@ def dlux_update_apply_view(request):
     try:
         run = queue_run(_run_model().ACTION_APPLY, request.user.get_username(), backup_mode=backup_mode)
     except UpdaterError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return _refusal(request, exc)
     log_audit_event(
         request,
         "dlux_update_apply",
@@ -393,7 +415,7 @@ def dlux_update_rollback_view(request):
     try:
         run = queue_run(_run_model().ACTION_ROLLBACK, request.user.get_username())
     except UpdaterError as exc:
-        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+        return _refusal(request, exc)
     log_audit_event(
         request,
         "dlux_update_rollback",

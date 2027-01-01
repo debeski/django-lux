@@ -43,7 +43,7 @@ The address written into the activity log, the device list and the sign-in limit
 |---|---|---|
 | **Client IP Source** `client_ip_mode` | X-Forwarded-For | *Auto-detect* tries the first address in X-Forwarded-For, then X-Real-IP, `CF-Connecting-IP` and the connection. *X-Forwarded-For* reads the proxy chain without the trusted hops. *Direct Connection* takes the address that connected, for a site without a proxy. *X-Real-IP* is the single value nginx sets. *Cloudflare* reads `CF-Connecting-IP`. *Custom Header* reads the header you name. When the chosen header is missing, every choice falls back to X-Forwarded-For, X-Real-IP, then the connection. |
 | **Trusted Proxy Hops** `client_ip_trusted_proxy_hops` | 1 | 0 to 8 proxies of your own, counted from the right of the chain. Shown for X-Forwarded-For. |
-| **Custom Header Name** `client_ip_custom_header` | empty | The header to trust. Shown for Custom Header. |
+| **Custom Header Name** `client_ip_custom_header` | empty | The header to trust, stored with `HTTP_` in front and with that 255 characters at most. Shown for Custom Header. |
 
 ## Public registration
 
@@ -62,8 +62,8 @@ Everything below the first switch is greyed out while it is off, with its value 
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Privacy policy URL** `privacy_policy_url` | empty | Link to your policy, shown on the sign-in and sign-up pages. Not used when the text is pasted below. |
-| **Terms of service URL** `terms_url` | empty | Link to your terms, shown beside it. Not used when the text is pasted below. |
+| **Privacy policy URL** `privacy_policy_url` | empty | Link to your policy, shown on the sign-in and sign-up pages: an `http(s)://` address, `mailto:`, or a path of this site that starts with `/`. Not used when the text is pasted below. |
+| **Terms of service URL** `terms_url` | empty | Link to your terms, shown beside it, in the same forms. Not used when the text is pasted below. |
 | **Terms text** `terms_text` | empty | The terms themselves, one field for each language, in Markdown, up to 50,000 characters. DjangoLux then serves the page. |
 | **Privacy policy text** `privacy_policy_text` | empty | The same for the privacy policy. |
 | **Privacy notice text** `privacy_notice_text` | empty | A short line beside the policy links, such as what you collect and why. Empty shows only the links. |

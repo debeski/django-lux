@@ -685,3 +685,27 @@ class SystemAppConfigTests(TestCase):
         # validator directly through a safe route with an over-long name instead.
         bad = reverse('update_app_system_config', kwargs={'namespace': 'a' * 200})
         self.assertEqual(c.post(bad, 'null', content_type='application/json').status_code, 400)
+
+
+class DeepJsonTests(TestCase):
+    """Nesting that Python cannot read is bad JSON like any other, not a server error."""
+
+    DEEP = '[' * 100000
+
+    def setUp(self):
+        cache.clear()
+        row = SystemSettings.load()
+        row.is_configured = True
+        row.save()
+        self.client.force_login(User.objects.create_superuser('deep', 'deep@example.com', 'pw'))
+
+    def test_every_address_that_reads_json(self):
+        for name, args, status in (
+                ('update_pins', (), 400), ('user_table_columns', (), 403), ('update_app_preference', ('shop',), 400),
+                ('update_app_system_config', ('shop',), 400), ('ribbon_tabs_preview', (), 400), ('delete_section', (), 400),
+                ('toggle_scopes', (), 200), ('toggle_auto_scopes', (), 200)):
+            with self.subTest(name):
+                response = self.client.post(reverse(name, args=args), self.DEEP, content_type='application/json')
+                self.assertEqual(response.status_code, status)
+        self.assertEqual(self.client.get(reverse('file_name_example'), {'model': 'auth.user', 'rule': self.DEEP}).status_code, 400)
+        self.assertEqual(self.client.post(reverse('update_app_preference', args=['shop']), {'value': self.DEEP}).status_code, 400)

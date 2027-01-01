@@ -1,5 +1,4 @@
 """The address behind "Save order" of a list (``data-dlux-sortable-save``, docs/ui-integration.md)."""
-import json
 import logging
 
 from django.apps import apps
@@ -11,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from ..translations import get_strings
 from ..utils.authorization import hidden_fields, user_has_model_permission, user_has_section_manage_permission
+from ..utils.common import read_json
 from ..utils.save_order import Changed, Gone, Mixed, order_field, put_in_order
 
 logger = logging.getLogger('dlux')
@@ -53,7 +53,7 @@ def save_order(request, app_label, model_name):
     if not _may_order(request.user, model, field):
         return _refuse(403, 'sortable_not_allowed')
     try:
-        before = json.loads(request.POST.get('before', ''))
+        before = read_json(request.POST.get('before', ''))
     except ValueError:
         before = None
     order, before = _keys(model, request.POST.getlist('order')), _keys(model, before)

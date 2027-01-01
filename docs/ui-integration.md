@@ -93,7 +93,33 @@ its errors, and the scripts that markup carries run again as they did on first l
 While a form is saved, the modal takes no typing into it and no second submit: the form is `inert`, and
 its fields and submit buttons in the pinned footer are disabled, as the answer takes the place of the
 form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
-does when the server cannot be reached or answers with an `error` and no form: the reason stands above it.
+does when the server does not answer or answers with an `error` and no form: the reason stands above it.
+Without an answer the record may be stored all the same, and the reason says so. Closing the window then
+redraws the tables of the page. Where more than they has changed, such as a count beside them, the page
+stays and a notice says to reload it.
+
+Whoever was signed out while the form was open is told, and can sign in again in another tab and then
+press Save: after a `403` that is no JSON the page's CSRF token is fetched again and the form is sent once
+more. When another person has signed in meanwhile, nothing is sent under that name and the form says so. A
+form is sent to an address of the site only. A settings step on a page of its own behaves the same.
+
+A project page that is not built on `dlux/base.html` can use the modal too: the markup of
+`dlux/helpers/dynamic_modal.html`, `bootstrap.bundle.min.js` and `dlux/helpers/dynamic_modal/js/main.js`
+are enough. Without the texts of the site (`window.DLUX_STRINGS`) its messages are in English, a browser
+dialog tells what a notice would, and a save loads the page again. Without a `csrf-token` meta tag a form
+refused for its token is not sent again.
+
+The window can be closed, or show another view, while its form is saved. A notice then says that it is
+saved, and the tables of the saved model are redrawn. The rest of the page stays as it is, for the person
+may be busy on it already; where more than the tables has changed, the notice says to reload the page. A
+`redirect_url` is not followed then. An answer that has stored nothing yet, because the page it goes on to
+does, adds `"stored": false`, and no notice says "Saved.". If the save is refused or fails, a notice that stays until it is closed says
+that what was entered is not saved. A notice that is still shown when the page is replaced or loaded
+again is shown there too.
+
+Closing the window gives the focus back to the control that opened it: the `[data-dynamic-modal]` element,
+or for `dlux:dynamic_modal:open` the element in `detail.trigger`, else the button or link that had the
+focus. After a save that redraws a table it goes to that table.
 
 Create forms that support successive entry should submit the secondary action as
 `<button type="submit" name="save_add_more">`. The modal includes the clicked
@@ -881,7 +907,10 @@ The titlebar control is served by the `login_required` JSON endpoint
 results grouped by type. Result labels follow the viewer's language (resolved
 with Dlux's own `get_current_language_code`: session preview → profile preference
 → session → config; the index is cached per language), so an Arabic UI returns
-Arabic results and an Arabic query matches:
+Arabic results and an Arabic query matches. The titlebar sends one search at a time: what is
+typed while it runs is sent after its answer, the newest text alone. A search without an answer is given
+up after 60 seconds, or after about five while a newer text waits.
+The results are:
 
 - **Pages** come from the global route discovery through the `search` profile,
   filtered by each route's inferred permissions. That profile accepts form pages,
@@ -1475,6 +1504,10 @@ column of the model (`dlux.E602`).
 
 If somebody else saved another order of these records meanwhile, nothing is written and the bar says so.
 Cancel then shows the other order, and Save order puts one's own in its place.
+
+A window that saves one of the records at that moment leaves it where the new order put it, unless the
+place itself was changed in the window
+([what one save holds](developer-guide.md#saves-at-the-same-moment)).
 
 A save that changed something is one `UPDATE` entry of the model in the activity log, with the keys
 in their new order. It writes the numbers alone: no `save()`, no `post_save` and no new

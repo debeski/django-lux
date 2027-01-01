@@ -199,6 +199,16 @@ def _settings_secrets(row):
             yield label, purpose, token, lambda value, holder=holder, name=name: holder.__setitem__(name, value or "")
 
 
+def open_settings_secrets(row):
+    """Put the text of each secret in the place of its locked value. ``row`` is a copy that is never
+    stored; a value that no key opens stays locked."""
+    for _label, purpose, token, write in list(_settings_secrets(row)):
+        try:
+            write(unseal(purpose, token))
+        except Unreadable:
+            continue
+
+
 def _walk(visit, models=None, before_save=None):
     """Call ``visit(label, purpose, token, write)`` for every stored secret, in one transaction.
 

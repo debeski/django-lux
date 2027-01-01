@@ -9,6 +9,8 @@ form group in `dlux.forms.settings_steps.sidebar`, structure building in
 """
 from django.http import JsonResponse
 
+from ..utils.preferences import change_preferences
+
 
 def toggle_sidebar(request):
     if request.method == "POST" and request.user.is_authenticated:
@@ -19,23 +21,7 @@ def toggle_sidebar(request):
         
         # 2. Update Profile Preferences if profile exists
         if hasattr(request.user, 'profile'):
-            profile = request.user.profile
-            if not profile.preferences:
-                profile.preferences = {}
-            
-            # Ensure it's a dict
-            if isinstance(profile.preferences, str):
-                import json
-                try:
-                    profile.preferences = json.loads(profile.preferences)
-                except:
-                    profile.preferences = {}
-            
-            # Use a copy to ensure Django detects changes
-            prefs = dict(profile.preferences)
-            prefs['sidebar_collapsed'] = collapsed
-            profile.preferences = prefs
-            profile.save(update_fields=['preferences'])
+            change_preferences(request.user.pk, lambda prefs, _profile: prefs.update(sidebar_collapsed=collapsed))
 
         return JsonResponse({"status": "success"})
     return JsonResponse({"status": "error"}, status=400)

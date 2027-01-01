@@ -31,6 +31,18 @@ User = get_user_model()
 
 
 class UtilsTests(TestCase):
+    def test_json_of_a_request_has_a_depth_of_its_own(self):
+        from dlux.utils.common import JSON_DEPTH, read_json
+
+        for start, end in (('[', ']'), ('{"a":', '}')):
+            for text in (start * JSON_DEPTH + '1' + end * JSON_DEPTH, '[' + ('[1],' * 500)[:-1] + ']'):
+                self.assertEqual(read_json(text.encode()), json.loads(text))
+            for depth in (JSON_DEPTH + 1, 5000, 100000):
+                for text in (start * depth + '1' + end * depth, (start * depth + '1' + end * depth).encode()):
+                    with self.assertRaises(ValueError):
+                        read_json(text)
+        self.assertEqual(read_json('["' + '[' * 500 + '"]'), ['[' * 500])
+
     def setUp(self):
         cache.clear()
         self.factory = RequestFactory()

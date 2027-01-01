@@ -117,8 +117,12 @@ binaries or host-specific email verification state. The file is
 [named](backups.md#names-of-downloaded-files) after the project and the time. An imported file, in the wizard
 or on Options, is at most 2 MB of UTF-8 JSON (a byte-order mark is allowed). A file
 that is larger, is not JSON, holds `NaN`, an infinite number or a character no page
-can show (NUL, half of a surrogate pair), nests too deep to parse or is not a settings
-payload is refused with a translated message, and nothing changes.
+can show (NUL, half of a surrogate pair), nests too deep to parse, holds a text longer
+than its column or is not a settings payload is refused with a translated message, and
+nothing changes. `config.json` and the file of `dlux_settings import` are checked the
+same way, but may be of any size: a refused `config.json` leaves the setup to the wizard,
+and the command names the reason, for broken JSON with the line and column. A logo or
+site icon path that is absolute or leaves the media folder is left out.
 
 A file chosen in the wizard fills in every step, a project's own settings step
 included, and replaces what was entered before it, so choose it first. Settings the
@@ -277,7 +281,12 @@ moment and saves with the usual signals, whose `update_fields` name the columns.
 - **A step saves what it owns.** `STEP_KEYS` in `dlux/system/settings_keys.py` lists the
   columns and single keys of each step. They are replaced, so a step can empty a list;
   every other setting stays as it is stored. Two people who save different steps at the
-  same time both keep their change. When both save the same step, the later one wins.
+  same time both keep their change.
+- **The same step, opened twice, is saved once.** When somebody else, or another tab, saved a
+  change in the step after a window was opened, Save in that window stores nothing and says
+  that these settings were changed meanwhile. What was typed stays there; open the step again
+  and make the change in it. A save that leaves every setting as it is stored is never refused.
+  The result of a mail test counts as no change.
 - **Locked controls keep their values.** A switch the page greyed out, or a secret field
   left blank, keeps what is stored.
 - **Keys of another version stay.** A key this version does not know is kept in every

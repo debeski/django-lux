@@ -177,6 +177,19 @@ class SettingsImportViewTests(TestCase):
             'the snapshot must hold the value that was replaced',
         )
 
+    def test_the_same_import_applied_in_two_tabs_leaves_one_way_back(self):
+        self.client.force_login(self.admin)
+        self.client.post(self.preview_url, {'config_file': _upload({'home_url': '/from-file/'})})
+        pending = self.client.session['dlux_settings_import_pending']
+        for _tab in range(2):
+            session = self.client.session
+            session['dlux_settings_import_pending'] = pending
+            session.save()
+            self.assertTrue(self.client.post(self.apply_url, {'apply': ['home_url']}).json()['ok'])
+        self.assertEqual(SystemSettingsSnapshot.objects.count(), 1)
+        self.client.post(self.revert_url)
+        self.assertEqual(SystemSettings.load().home_url, '/current/')
+
     # --- revert ----------------------------------------------------------
     def test_revert_restores_the_previous_value(self):
         self.client.force_login(self.admin)
@@ -346,6 +359,60 @@ class SettingsImportViewTests(TestCase):
             self.apply_url, {'apply': ['ribbon_config', 'login_lockout_enabled', 'home_url']})
         self.assertEqual(response.json()['applied'], ['home_url'])
         self.assertEqual(SystemSettings.load().ribbon_config, before)
+
+    # --- values that no window and no column can take ----------------------
+    def bring_in(self, settings):
+        self.client.force_login(self.admin)
+        self.assertTrue(self.client.post(self.preview_url, {'config_file': _upload(settings)}).json()['ok'])
+        response = self.client.post(self.apply_url, {'apply': list(settings)})
+        self.assertEqual(response.status_code, 200)
+        cache.clear()
+        return SystemSettings.objects.get()
+
+    def test_an_image_path_outside_the_media_folder_is_left_out(self):
+        branding = reverse('settings_step', args=['branding'])
+        for path in ('/x.png', '../../x.png', '/static/img/logo.png', '//cdn.example/x.png', '..\\x.png'):
+            with self.subTest(path):
+                row = self.bring_in({'logo': path, 'favicon': path})
+                self.assertFalse(row.logo or row.favicon)
+                self.assertEqual(self.client.get(branding).status_code, 200)
+        row = self.bring_in({'logo': 'dlux/branding/a..b.png', 'favicon': 'icon.png'})
+        self.assertEqual((row.logo.name, row.favicon.name), ('dlux/branding/a..b.png', 'icon.png'))
+
+    def test_branding_opens_with_such_a_path_stored_already(self):
+        self.client.force_login(self.admin)
+        for path in ('/x.png', '../../x.png'):
+            SystemSettings.objects.update(logo=path, favicon=path)
+            cache.clear()
+            self.assertEqual(self.client.get(reverse('settings_step', args=['branding'])).status_code, 200, path)
+
+    def test_a_text_longer_than_its_column_is_named(self):
+        self.client.force_login(self.admin)
+        page = '/' + 'x' * 254
+        for name, fits in (('logo', 'x' * 100), ('favicon', 'x' * 100), ('home_url', page), ('homepage_config', page)):
+            for text in (fits, fits + 'x'):
+                value = {'default_url': text} if name == 'homepage_config' else text
+                with self.subTest(name, length=len(text)):
+                    response = self.client.post(self.preview_url, {'config_file': _upload({name: value})})
+                    self.assertEqual(response.status_code, 200 if text == fits else 400)
+                    if text != fits:
+                        message = response.json()['message']
+                        self.assertIn('home_url' if name == 'homepage_config' else name, message)
+                        self.assertIn(str(len(fits)), message)
+
+    def test_a_menu_entry_with_a_number_as_id(self):
+        page = {'kind': 'item', 'id': 5, 'url_name': 'manage_users'}
+        row = self.bring_in({'sidebar_config': {'entries': [
+            page, {'kind': 'group', 'id': 7, 'label': 'Folder', 'items': [{**page, 'id': True}, {**page, 'id': ['x']}]},
+            {**page, 'id': {'a': 1}}, {**page, 'id': 'users', 'url_name': ['manage_users']}, {**page, 'id': 'own', 'label': 'Own'},
+        ]}})
+        entries = row.sidebar_config['entries']
+        self.assertEqual([entry['id'] for entry in entries], ['5', '7', 'own'])
+        self.assertEqual([entry['id'] for entry in entries[1]['items']], ['True'])
+        for name in ('options_view', 'user_profile', 'manage_users'):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('login')).status_code, 200)
 
     # --- a page this project does not have --------------------------------
     def test_the_review_names_a_home_page_this_project_does_not_have(self):

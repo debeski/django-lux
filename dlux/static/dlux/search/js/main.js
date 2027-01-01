@@ -16,6 +16,8 @@
 
     var DEBOUNCE_MS = 200;
     var MIN_LEN = 2;
+    var ANSWER_WITHIN_MS = 60000;
+    var WITH_ANOTHER_WAITING_MS = 5000;
 
     function strings() { return window.DLUX_STRINGS || {}; }
     function s(key, fallback) {
@@ -57,7 +59,9 @@
         var activeIndex = -1;
         var debounceTimer = null;
         var lastQuery = '';
-        var seq = 0;             // guards out-of-order responses
+        var asking = '';         // address of the search under way
+        var next = '';           // text to search for after it
+        var giveUp = null;       // ends the search under way: stop(), due (when, with a text waiting), timer
 
         function openBox() {
             root.classList.add('dlux-global-search--open');
@@ -223,20 +227,43 @@
             return line;
         }
 
-        function fetchResults(query) {
-            var mySeq = ++seq;
-            var url = endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '')
+        function addressOf(query) {
+            return endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '')
                 + (match ? '&match=' + match.dataset.globalSearchMatch : '');
+        }
+
+        /** One search at a time: the server works each one out to its end, also when the browser has given it
+         *  up, so a request for every letter would keep it busy with answers nobody reads. The newest text
+         *  alone comes next, after the answer or once the search under way has had five seconds. */
+        function fetchResults(query) {
+            var url = addressOf(query);
+            if (asking) {
+                next = url === asking ? '' : query;
+                window.clearTimeout(giveUp.timer);
+                if (next) { giveUp.timer = window.setTimeout(giveUp.stop, giveUp.due - Date.now()); }
+                return;
+            }
+            asking = url;
+            next = '';
+            var controller = new AbortController();
+            var stop = function () { controller.abort(); };
+            var limit = window.setTimeout(stop, ANSWER_WITHIN_MS);
+            giveUp = { stop: stop, due: Date.now() + WITH_ANOTHER_WAITING_MS, timer: null };
+            var wanted = function () { return addressOf(input.value.trim()) === url; };
             fetch(url, {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal,
             }).then(function (r) { return r.ok ? r.json() : { groups: [] }; })
               .then(function (payload) {
-                  if (mySeq !== seq) { return; }        // a newer request superseded this
-                  if (input.value.trim() !== query) { return; }
-                  render(payload.groups || [], payload.note);
+                  if (wanted()) { render(payload.groups || [], payload.note); }
               }).catch(function () {
-                  if (mySeq === seq) { closeResults(); }
+                  if (wanted()) { closeResults(); }
+              }).then(function () {
+                  window.clearTimeout(limit);
+                  window.clearTimeout(giveUp.timer);
+                  asking = '';
+                  if (next && next === input.value.trim()) { fetchResults(next); }
               });
         }
 

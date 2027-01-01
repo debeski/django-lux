@@ -68,7 +68,7 @@ class CustomLoginView(LoginView):
 
     def post(self, request, *args, **kwargs):
         """Reject the attempt up front if this IP/username is currently locked out."""
-        from ..auth.login_throttle import login_lockout_remaining, reserve_login_attempt
+        from ..auth.login_throttle import login_lockout_remaining, reserve_login_attempt, waits_for_others
         username = request.POST.get('username', '')
         remaining = login_lockout_remaining(request, username)
         if remaining <= 0:
@@ -89,6 +89,11 @@ class CustomLoginView(LoginView):
             # too (progressive enhancement) so the notice is never blank even if
             # the JS is cached/stale — login.js only upgrades it to a live tick.
             s = get_strings()
+            if waits_for_others(request):
+                return self.render_to_response(
+                    self.get_context_data(form=self.get_form_class()(request), lockout_message=s.get('login_busy')),
+                    status=429,
+                )
             template = s.get('login_lockout_countdown', 'Too many failed attempts. Try again in {time}.')
             display = '%02d:%02d' % (remaining // 60, remaining % 60)
             try:
@@ -166,6 +171,7 @@ class CustomLoginView(LoginView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         from ..utils import get_system_config
+        from ..utils.config import login_greeting
         config = get_system_config()
         allow_lang_override = bool(config.get('allow_user_language_override', True))
 
@@ -178,12 +184,8 @@ class CustomLoginView(LoginView):
         context['allow_language_override'] = allow_lang_override
         login_cfg = config.get('login', {})
         context['login_config'] = login_cfg
-        # Resolve hero message for the current language
-        hero = login_cfg.get('hero_message', '')
-        if isinstance(hero, dict):
-            current_lang = self.request.session.get('lang') or config.get('default_language', 'en')
-            hero = hero.get(current_lang) or next(iter(hero.values()), '') if hero else ''
-        context['login_hero_message'] = hero
+        context['login_hero_message'] = login_greeting(
+            login_cfg, self.request.session.get('lang') or config.get('default_language', 'en'))
         from ..auth.registration import public_registration_available, public_registration_config
         context['public_registration_enabled'] = public_registration_available()
         context['public_registration_method'] = public_registration_config().get('method', 'link')

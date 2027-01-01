@@ -6,6 +6,7 @@ The steps against the whole row are in ``test_settings_save``; the browser side 
 
 import json
 import re
+import time
 from html import unescape
 from unittest.mock import patch
 
@@ -26,7 +27,7 @@ from dlux.auth import typed_password
 from dlux.discovery import build_log_model_catalog
 from dlux.forms import SystemSettingsForm
 from dlux.forms.settings_steps import STEP_CLASSES, SettingsStepForm, settings_form, settings_step_form
-from dlux.forms.settings_steps.base import DRAWN_FOR_KEY
+from dlux.forms.settings_steps.base import DRAWN_FOR_KEY, HELD_KEY
 from dlux.models import SystemSettings
 from dlux.search import PDF_WORDS, SETTING_WORDS, run_search
 from dlux.system.constants import SETUP_STEP_INDEX, SETUP_STEP_SLUGS, SETUP_STEPS
@@ -35,7 +36,8 @@ from dlux.tests.settings_markup import NamedControls, ShownNames, controls_by_st
 from dlux.tests.test_settings_password import PASSWORD
 from dlux.tests.test_settings_save import AJAX, SettingsSaveBase, differences, stored
 from dlux.translations import get_strings
-from dlux.utils.config import clear_system_config_cache, get_system_config
+from dlux.utils import set_profile_totp_state
+from dlux.utils.config import clear_system_config_cache, get_system_config, policy_link
 from dlux.views.sections import DynamicModalManagerView
 
 # Controls of an editor that are never settings: the icon choosers.
@@ -44,7 +46,7 @@ EDITOR_CONTROLS = {
     'bottom_bar': {'bottom_bar_entry_icon'},
 }
 # What every window posts beside its settings.
-WINDOW_CONTROLS = {'csrfmiddlewaretoken', DRAWN_FOR_KEY}
+WINDOW_CONTROLS = {'csrfmiddlewaretoken', DRAWN_FOR_KEY, HELD_KEY}
 # A list without anything to choose from has no control: no model here takes OCR.
 NOT_DRAWN = {'extras': {'ocr_automatic_models'}}
 
@@ -251,6 +253,131 @@ class StepFormTests(SettingsSaveBase):
 
         for key in ('error_sys_editor_unreadable', 'error_sys_backup_target_invalid', 'error_sys_window_outdated'):
             self.assertTrue(english[key] and arabic[key] and english[key] != arabic[key])
+
+    def test_a_character_no_page_can_show_is_refused(self):
+        before = self.fill()
+        entry = {'kind': 'item', 'id': 'x', 'url_name': 'user_profile'}
+        for text in ('Office \ud83d', 'Office \0'):
+            for step, name, value in (
+                    ('languages', 'translations_override', {'en': {'save': text}}), ('languages', 'languages', {'en': {'name': text}}),
+                    ('branding', 'system_names', {'en': text}), ('sidebar', 'sidebar_config', {'entries': [{**entry, 'label': text}]}),
+                    ('ribbon', 'ribbon_config', {'auth.user': {'tabs': [{'label': text}]}}),
+                    ('tables', 'tables_config', {'file_names': {'auth.user': {'prefix': text}}})):
+                with self.subTest(step, name=name, text=ascii(text)):
+                    answer = self.post(step, {name: json.dumps(value)}).json()
+                    self.assertFalse(answer['success'])
+                    self.assertIn('cannot be shown', answer['html'])
+        self.assertEqual(before, stored())
+        self.assert_saved(self.post('branding', {'system_names': json.dumps({'en': 'Office \U0001f600', 'ar': 'مكتب'})}))
+        self.assertEqual(stored()['system_names'], {'en': 'Office \U0001f600', 'ar': 'مكتب'})
+
+    def test_an_editor_nested_too_deep_is_refused(self):
+        before = self.fill()
+        for step, name in (('profile', 'profile_config'), ('tables', 'tables_config'), ('ribbon', 'ribbon_config')):
+            for text in ('{', '[' * 100000, '[' * 100000 + ']' * 100000):
+                with self.subTest(step, text=text[:2], size=len(text)):
+                    answer = self.post(step, {name: text}).json()
+                    self.assertFalse(answer['success'])
+                    self.assertIn('unreadable', answer['html'])
+        with patch('dlux.forms.weather.weather_offered', return_value=True):
+            answer = self.post('extras', {'weather_enabled': 'on', 'weather_api_key': 'k' * 32, 'weather_locations': '[' * 100000})
+        self.assertIn('Locations must be valid', answer.json()['html'])
+        self.assertEqual(before, stored())
+
+    def test_a_list_or_an_object_in_place_of_a_choice(self):
+        self.fill()
+        self.assert_saved(self.post('profile', {'profile_config': json.dumps({'security_nudges': {}, 'show_activity_feed': False})}))
+        self.assertFalse(stored()['profile_config']['show_activity_feed'])
+
+    def test_a_greeting_given_as_one_text_stays(self):
+        self.fill()
+        row = SystemSettings.objects.get()
+        row.default_language = 'ar'
+        row.login_config = {**row.login_config, 'hero_message': 'Welcome to the shop'}
+        row.save()
+        cache.clear()
+        form = self.form('login_page')
+        self.assertEqual(form.initial['login_hero_message_ar'], 'Welcome to the shop')
+        self.assertEqual(form.initial['login_hero_message_en'], '')
+        for greeting in ({'en': 'Hello', 'ar': 'أهلًا'}, ''):
+            SystemSettings.objects.update(login_config={**row.login_config, 'hero_message': greeting})
+            initial = self.form('login_page').initial
+            self.assertEqual(
+                {code: initial[f'login_hero_message_{code}'] for code in ('en', 'ar')}, greeting or {'en': '', 'ar': ''})
+
+    def greetings(self):
+        """What a visitor reads on the sign-in, sign-up and code pages, in each language."""
+        cache.clear()
+        found = {}
+        for page in ('login', 'password_reset', 'verify_otp_login'):
+            for language in ('en', 'ar'):
+                visitor = self.client_class()
+                session = visitor.session
+                session.update({'lang': language, 'pre_2fa_user_id': self.admin.pk, 'pre_2fa_method': 'totp',
+                                'pre_2fa_started_at': time.time()})
+                session.save()
+                html = visitor.get(reverse(page)).content.decode()
+                found[page, language] = unescape(re.search(r'data-dlux-login-hero="([^"]*)"', html)[1])
+        return found
+
+    def test_a_greeting_given_as_one_text_still_greets_everybody_after_a_save(self):
+        self.fill()
+        row = SystemSettings.objects.get()
+        set_profile_totp_state(self.admin.profile, raw_secret='JBSWY3DPEHPK3PXP', enabled=True)
+        for default, text in (('ar', 'أهلًا بكم'), ('en', 'Welcome to the shop')):
+            with self.subTest(default):
+                row.default_language = default
+                row.login_config = {**row.login_config, 'style': 'fullpage', 'hero_message': text}
+                row.save()
+                before = self.greetings()
+                self.assertEqual(set(before.values()), {text})
+                opened = self.form('login_page').initial
+                self.assert_saved(self.post('login_page', {
+                    name: 'on' if value is True else value for name, value in opened.items() if value}))
+                self.assertEqual(stored()['login_config']['hero_message'], {'en': '', 'ar': '', 'fr': '', default: text})
+                self.assertEqual(self.greetings(), before)
+
+    def test_an_empty_greeting_shows_the_one_that_is_filled_in(self):
+        self.fill()
+        row = SystemSettings.objects.get()
+        set_profile_totp_state(self.admin.profile, raw_secret='JBSWY3DPEHPK3PXP', enabled=True)
+        for english, arabic in (('Hello', 'أهلًا'), ('Hello', ''), ('', 'أهلًا'), ('', '')):
+            with self.subTest(english=english, arabic=arabic):
+                row.login_config = {**row.login_config, 'style': 'fullpage', 'hero_message': {'en': english, 'ar': arabic}}
+                row.save()
+                self.assertEqual(
+                    self.greetings(), {(page, language): text for page in ('login', 'password_reset', 'verify_otp_login')
+                                       for language, text in (('en', english or arabic), ('ar', arabic or english))})
+
+    def test_the_name_of_a_header_fits_with_its_prefix(self):
+        self.fill()
+        for name, fits in (('X' * 251, False), ('HTTP_' + 'X' * 250, True), ('X' * 250, True), ('CF-Connecting-IP', True)):
+            form = self.form('security', {'client_ip_mode': 'custom', 'client_ip_custom_header': name})
+            self.assertEqual('client_ip_custom_header' not in form.errors, fits, len(name))
+        self.assert_saved(self.post('security', {'client_ip_mode': 'custom', 'client_ip_custom_header': 'X' * 250}))
+        kept = stored()['client_ip_config']['custom_header']
+        self.assertEqual(kept, 'HTTP_' + 'X' * 250)
+        self.assert_saved(self.post('security', {'client_ip_mode': 'custom', 'client_ip_custom_header': kept}))
+
+    def test_a_policy_address_leads_to_a_page(self):
+        self.fill()
+        long = 'https://example.com/terms?' + 'x' * 474
+        for address in ('javascript:alert(1)', 'data:text/html,x', '//example.com/terms', 'example.com/terms', 'terms'):
+            answer = self.post('security', {'terms_url': address, 'privacy_policy_url': address}).json()
+            self.assertFalse(answer['success'], address)
+            self.assertEqual(set(self.form('security', {'terms_url': address, 'privacy_policy_url': address}).errors),
+                             {'terms_url', 'privacy_policy_url'})
+            self.assertIn('starts with https://', answer['html'].split('data-dlux-save-refusal', 1)[1])
+        for address in (long, 'HTTP://example.com', '/pages/terms/', 'mailto:privacy@example.com', ''):
+            self.assert_saved(self.post('security', {'terms_url': address, 'privacy_policy_url': address}))
+            saved = stored()['registration_config']
+            self.assertEqual((saved['terms_url'], saved['privacy_policy_url']), (address, address))
+
+    def test_a_stored_policy_address_that_is_a_script_is_no_link(self):
+        for address, drawn in (('javascript:alert(1)', False), ('data:text/html,x', False), ('https://example.com/terms', True),
+                               ('/pages/terms/', True), ('//example.com/terms', True)):
+            config = {'terms_url': address, 'privacy_policy_url': address}
+            self.assertEqual([policy_link(kind, config) for kind in ('terms', 'privacy')], [address if drawn else ''] * 2)
 
     def test_the_sidebar_window_shows_what_the_project_says_about_a_choice_that_is_not_stored(self):
         """What was stored before the choice was there says nothing about it, and saving the window must not change it."""

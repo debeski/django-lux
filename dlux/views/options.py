@@ -59,6 +59,7 @@ from dlux.utils import (
 from dlux.system.constants import EMAIL_CONFIG_NO_RESULT
 from dlux.system.settings_keys import with_unknown_keys
 from dlux.system.settings_save import SettingsRefused, save_settings
+from dlux.utils.common import read_json
 from dlux.utils.download_names import _resolve_project_export_slug, download_name  # noqa: F401 - the slug by its earlier address
 from dlux.utils.import_export import (
     SYSTEM_SETTINGS_IMPORT_MAX_BYTES,
@@ -96,7 +97,7 @@ def ribbon_tabs_preview_view(request):
     from ..system.normalizers import normalize_ribbon_preview
 
     try:
-        payload = json.loads(request.body or '{}')
+        payload = read_json(request.body or '{}')
     except ValueError:
         return JsonResponse({'error': 'invalid payload'}, status=400)
 
@@ -1338,12 +1339,16 @@ def email_config_apply_view(request):
     instance = apps.get_model('dlux', 'SystemSettings').objects.filter(pk=1).first()
     form = import_string('dlux.forms.settings_steps.settings_step_form')('email')(
         request.POST, instance=instance, request=request)
-    saved = form.is_valid()
+    # Not for a window from before an update: the first setup posts here too, without saying what it is.
+    refused = '' if form.is_outdated else form.refuse_window()
+    saved = not refused and form.is_valid()
     if saved:
         try:
             config = form.save().email_config
         except ValidationError:
             saved = False
+    if form.window_refusal:
+        return JsonResponse({'ok': False, 'message': form.window_refusal}, status=409)
     if not saved:
         if form.password_refusal:
             return password_question(form.password_refusal)
@@ -1367,6 +1372,7 @@ def email_config_apply_view(request):
     return JsonResponse({
         'ok': True,
         'message': strings.get('email_apply_saved', 'Email settings applied. You can send a test now.'),
+        'settings_mark': form.stored_mark,
         'verified': email_test_holds(config),
         'password_configured': bool(config.get('password_configured')),
         'service_reason': status.get('reason', ''),
@@ -1384,6 +1390,9 @@ def signin_secret_remove_view(request, provider):
     """
     from dlux.auth.social import provider_configured
     from dlux.forms.signin import SECRET_FIELDS, field_help
+    from dlux.forms.settings_steps.base import HELD_KEY
+    from dlux.system.settings_keys import STEP_KEYS
+    from dlux.system.settings_mark import changed_since, settings_mark
     from dlux.system.signin import PROVIDERS, SECRET_KEYS, normalize_signin_config, with_environment
     from dlux.utils.activity_log import log_user_action
     from dlux.utils.common import SENSITIVE_ACTIVITY_MASK
@@ -1395,9 +1404,13 @@ def signin_secret_remove_view(request, provider):
 
     name = SECRET_FIELDS[provider]
     config = None
+    # The window stays open and goes on with a new mark, unless its own was overtaken already.
+    held_by = None
 
     def remove(row):
-        nonlocal config
+        nonlocal config, held_by
+        mark = request.POST.get(HELD_KEY, '')
+        held_by = next((steps for steps in (('security',), tuple(STEP_KEYS)) if changed_since(mark, row, steps) == set()), None)
         extra = dict(row.extra_config or {})
         config = normalize_signin_config(extra.get('signin'))
         if not config[provider][SECRET_KEYS[provider]]:
@@ -1424,6 +1437,7 @@ def signin_secret_remove_view(request, provider):
         'message': strings.get('signin_secret_removed_hidden', 'The saved secret is removed. The sign-in button stays hidden until a new secret is entered.')
         if hidden else strings.get('signin_secret_removed', 'The saved secret is removed.'),
         'help': field_help(name, config, strings),
+        'settings_mark': settings_mark(instance, held_by) if held_by else '',
     })
 
 

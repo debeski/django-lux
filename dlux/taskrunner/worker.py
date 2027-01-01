@@ -16,11 +16,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import InterfaceError, OperationalError, connections
+from django.db import connections
 from django.utils import timezone
 
 from . import queue
 from .config import runner_config
+from .reconnect import while_database_returns
 from .registry import DluxTask, Retry, TaskContext, resolve_task
 from .schedules import parse_schedule
 from .signals import worker_started, worker_stopping
@@ -28,8 +29,6 @@ from .signals import worker_started, worker_stopping
 logger = logging.getLogger("dlux")
 
 PRUNE_EVERY = 3600
-# Waits between attempts to record an outcome while the database is away.
-RECORD_RETRY_DELAYS = (1, 2, 5, 10)
 # A run's lane: one of the ``threads``, or the thread kept for the express queues.
 GENERAL = "general"
 EXPRESS = "express"
@@ -301,7 +300,7 @@ class Worker:
                 self._record(run, entry, error=queue.error_entry(exc))
             else:
                 error = queue.error_entry(exc.__cause__ or exc)
-                self._while_database_returns(
+                while_database_returns(
                     lambda: queue.retry_run(run, exc.delay, error=error, counted=exc.counts))
             return
         # SystemExit too: a task that calls sys.exit() ends itself, not the worker's record of it.
@@ -315,23 +314,10 @@ class Worker:
         next_due = None
         if entry is not None:
             next_due = entry.next_due(timezone.now(), previous_due=run.run_after)
-        if not self._while_database_returns(
+        if not while_database_returns(
             lambda: queue.complete_run(run, return_value=return_value, error=error, next_due=next_due)
         ):
             logger.warning("Task run %s finished after it was recovered elsewhere; outcome dropped.", run.pk)
-
-    def _while_database_returns(self, write):
-        """``write()``, tried again while the database restarts, so a finished task keeps its outcome."""
-        for delay in RECORD_RETRY_DELAYS:
-            try:
-                return write()
-            except (OperationalError, InterfaceError):
-                if any(conn.in_atomic_block for conn in connections.all(initialized_only=True)):
-                    raise
-                logger.warning("The outcome of a task could not be recorded; trying again in %s s.", delay)
-                close_old_connections()
-                time.sleep(delay)
-        return write()
 
     def _invoke(self, definition, run, args, kwargs):
         if isinstance(definition, DluxTask):

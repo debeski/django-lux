@@ -1,5 +1,4 @@
 """Authenticated weather reads and administrator-only draft city search."""
-import json
 
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
@@ -8,6 +7,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from ..utils.common import read_json
 from ..weather_relay import weather_offered
 from ..weather import (
     SearchNotFound, WeatherPending, WeatherUnavailable, api_key, current_weather, get_weather_config,
@@ -48,7 +48,7 @@ def weather_locations(request):
     if len(request.body) > 4096:
         return JsonResponse({'error': 'invalid'}, status=400)
     try:
-        data = json.loads(request.body)
+        data = read_json(request.body)
         query = data.get('query', '').strip()
         key = data.get('api_key', '').strip() or api_key(get_weather_config())
         enabled = data.get('enabled') is True

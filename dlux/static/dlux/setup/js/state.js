@@ -234,6 +234,12 @@
         restoreImportedEmailPasswordNotice(form);
     }
 
+    /** A form that stays open after something of it was stored goes on with the mark of what is stored now. */
+    function takeSettingsMark(form, mark) {
+        const held = form.querySelector('input[name="dlux_settings_held"]');
+        if (held && mark) held.value = mark;
+    }
+
     root.DluxDom.component('form.dlux-system-setup-form', restoreSetupFormState);
 
     root.DluxSetup = Object.assign(root.DluxSetup || {}, {
@@ -241,6 +247,7 @@
         forgetSetupFormState,
         persistSetupFormState,
         rememberSetupWizardStep,
-        rememberStateStep
+        rememberStateStep,
+        takeSettingsMark
     });
 })(typeof window !== 'undefined' ? window : globalThis);

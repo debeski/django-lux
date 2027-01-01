@@ -2175,6 +2175,25 @@ class UpdaterApiTests(TestCase):
             service._handle_failure(applying, UpdaterError("Composer refused the release."))
             self.assertEqual(previous_apply_failure("1.4.7")["status"], Run.STATUS_FAILED)
 
+    def test_an_update_whose_worker_died_before_the_install_does_not_flag_the_release(self):
+        from dlux.updater.runtime import RuntimeStore
+        from dlux.updater.service import UpdateService, previous_apply_failure
+
+        Run = DluxUpdateRun
+        with tempfile.TemporaryDirectory() as temp_dir:
+            service = UpdateService(store=RuntimeStore(temp_dir).ensure())
+            for stage in (Run.STATUS_DOWNLOADING, Run.STATUS_BACKING_UP):
+                run = Run.objects.create(action=Run.ACTION_APPLY, target_version="1.4.7", status=stage)
+                DluxUpdateState.objects.update(active_run_token=run.token)
+                service.recover_interrupted_run()
+                run.refresh_from_db()
+                self.assertEqual((run.status, run.report["failed_stage"]), (Run.STATUS_FAILED, stage))
+                self.assertIsNone(previous_apply_failure("1.4.7"))
+            run = Run.objects.create(action=Run.ACTION_APPLY, target_version="1.4.7", status=Run.STATUS_MIGRATING)
+            DluxUpdateState.objects.update(active_run_token=run.token)
+            service.recover_interrupted_run()
+            self.assertEqual(previous_apply_failure("1.4.7")["status"], Run.STATUS_FAILED)
+
     def test_state_endpoint_surfaces_latest_version_failure(self):
         state = DluxUpdateState.load()
         state.latest_version = "1.4.7"
@@ -2368,6 +2387,42 @@ class UpdaterApiTests(TestCase):
         )
         self.assertEqual(good.status_code, 200)
         self.assertEqual(good.json()["run"]["target_version"], "1.2.3")
+
+    def test_the_answers_say_when_no_task_worker_runs(self):
+        from dlux.models import DluxTaskWorker
+
+        run = DluxUpdateRun.objects.create(action=DluxUpdateRun.ACTION_APPLY, status=DluxUpdateRun.STATUS_BACKING_UP)
+
+        def said():
+            return {
+                self.client.get(reverse("dlux_update_state")).json()["state"]["worker_stopped"],
+                self.client.get(reverse("dlux_update_run", args=[run.token])).json()["worker_stopped"],
+            }
+
+        now = timezone.now()
+        DluxUpdateState.load()
+        DluxUpdateState.objects.update(worker_seen_at=now)
+        self.assertEqual(said(), {False}, "Composer restarts the worker during an update")
+        DluxUpdateState.objects.update(worker_seen_at=now - timedelta(hours=1))
+        self.assertEqual(said(), {True})
+        DluxTaskWorker.objects.create(id="busy", heartbeat_at=now)
+        self.assertEqual(said(), {False}, "a long backup keeps the worker from reporting, not from running")
+
+    def test_a_refusal_beside_a_running_operation_is_in_the_language_of_the_page(self):
+        from dlux.translations.strings import DLUX_STRINGS
+
+        DluxUpdateState.load()
+        DluxUpdateState.objects.update(latest_version="1.2.3", latest_compatible=True, previous_version="1.2.1")
+        queue_run(DluxUpdateRun.ACTION_APPLY, "somebody")
+        for language in ("en", "ar"):
+            self.user.profile.preferences = {"language": language}
+            self.user.profile.save()
+            for name in ("dlux_update_apply", "dlux_update_rollback", "dlux_update_check"):
+                with self.subTest(language=language, name=name):
+                    answer = self.client.post(reverse(name), {"current_password": self.password},
+                                              HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+                    self.assertEqual((answer.status_code, answer.json()["error"]),
+                                     (409, DLUX_STRINGS[language]["dlux_update_already_running"]))
 
     def test_singleton_lock_serializes_operations(self):
         queue_run(DluxUpdateRun.ACTION_CHECK, self.user.username)

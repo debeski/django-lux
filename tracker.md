@@ -5,7 +5,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
 
 ## Part 1: Project Related
 ### Current Verified Snapshot:
-- 2026-12-31 **1.22.0b2**, the second beta of 1.22 (repairs only, no migration since 1.22.0b1), four additive migrations (`0039` to `0042`), runs with Composer 1.11.0b1 or later: what it holds is under "Incomplete Tasks" until the stable.
+- 2027-01-01 **1.22.0b3**, the third beta of 1.22 (repairs only, no migration since 1.22.0b1), four additive migrations (`0039` to `0042`), runs with Composer 1.11.0b1 or later: what it holds is under "Incomplete Tasks" until the stable.
 - 2026-12-29 **1.21.2 stable** = the accepted **1.21.2b3** (#290) renumbered, no migration, runs with Composer 1.11.0b1 or later: page switching Automatic / On / Off judged from the drawn page, the phone layout, deletes from a list page at the row's own address.
 - 2026-12-29 **1.21.1 stable** = the accepted **1.21.1b1** (#285) renumbered, no migration, runs with Composer 1.11.0b1 or later: email off sends nothing, log retention runs by itself, "Full" notices list every change, a project's changed buttons reach list pages, High Contrast in dark themes, notifications in words; a security fix (sorting by a column that the code hides).
 - 2026-12-28 **1.21.0 stable** = the accepted **1.21.0b4** (#283) renumbered, no migration since 1.20.0, pairs with Composer 1.14.0: pages, tabs, filters and tables switch without a load, the page scrolls on phones, add to home screen, the sidebar arranged by finger, public pages without Bootstrap, large themes on shared rules, a project's own pages in place, old key names removed; security fixes (requests about one account at the same moment, rows in the order of a hidden field).
@@ -49,6 +49,7 @@ servers, no logins, no paths of a computer, nothing about who runs what.
   - [ ] Stale-route pruning stays import-only; revisit builder-save pruning only on a real stale-entry problem.
   - [ ] `update self` says "up to date" when the registry could not be read (Composer wrapper).
 ### One-line info about last verified Tests:
+- 2027-01-01 1.22.0b3, repairs from a stress test of 1.22.0b2 (many people at once, broken connections, wrong input, killed workers, updates and rollbacks): complete run on SQLite, PostgreSQL 17 and Django 5.2, and every browser test file (6,819 Python tests, 1,680 browser tests)
 - 2026-12-31 1.22.0b2: shortcuts in every keyboard layout, a release that waits for its own migrations and small repairs: the Python suite 6,716 OK on SQLite and PostgreSQL 17, also as one process and with Django 5.2; 164 browser test files, 1,613 of 1,614, the last one on 18 reruns; an update of a real project watched by a signed-in person, no error; gunicorn and `runserver`.
 - 2026-12-30 1.22.0b1: the Python suite 6,700 OK on SQLite (52 skipped) and PostgreSQL 17 (4 skipped), also with all test modules in one process and with Django 5.2 on Python 3.12; 164 browser test files, 1,602 of 1,603, the last one on a rerun; the search on phones changed after that, with 48 files again.
 - 2026-12-30 1.22 after the joint review: 15 findings about upgrades, second labels, settings windows, phones and texts repaired; the touched Python modules and browser files passed.

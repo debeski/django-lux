@@ -80,3 +80,26 @@ test("the titlebar's theme button follows a theme chosen elsewhere", async () =>
   await page.evaluate(() => window.setTheme('light'));
   await page.waitForFunction(() => document.querySelector('body > [data-dlux-theme-cycle]').getAttribute('aria-label') === 'Light');
 });
+
+test('a theme the server did not keep says so, to who is signed in', async () => {
+  const NOTE = '.alert-danger[role="alert"]';
+  const sidebar = async () => {
+    await page.click('#sidebarThemeIndicator');
+    await page.click('#sidebarThemePopup .theme-option-circle:not(.active)');
+  };
+  const titlebar = (attribute) => async () => {
+    await page.evaluate((stored) => {
+      document.body.insertAdjacentHTML('beforeend', `<button data-dlux-theme-cycle ${stored} data-theme-codes="light,gold" class="position-fixed top-50 start-50">x</button>`);
+    }, attribute);
+    await page.addScriptTag({ url: await page.evaluate(() => document.querySelector('script[src*="theme_cycle"]').src) });
+    await page.click('body > [data-dlux-theme-cycle]');
+  };
+  for (const [name, choose, says] of [['sidebar', sidebar, 1], ['titlebar', titlebar('data-dlux-theme-stored'), 1], ['visitor', titlebar(''), 0]]) {
+    await open('/sys/options/');
+    await page.route('**/preferences/update/', (route) => route.fulfill({ status: 500, body: 'x' }));
+    await Promise.all([page.waitForResponse('**/preferences/update/'), choose()]);
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator(NOTE).filter({ hasText: 'The change was not saved. Try again.' }).count(), says, name);
+    await page.unroute('**/preferences/update/');
+  }
+});

@@ -5,14 +5,15 @@ import json
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
 from django.core import signing
-from django.db import transaction
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_http_methods
 
-from .preferences import _coerce_prefs_dict, _prefs_within_cap
+from .preferences import _Refused, _require_cap
 from ..translations import get_strings
 from ..utils import get_system_config, user_matches_permission_token
+from ..utils.common import read_json
+from ..utils.preferences import _coerce_prefs_dict, change_preferences
 from ..utils.user_table_columns import (
     PREFERENCE_KEY, TOKEN_MAX_AGE, TOKEN_SALT, available_columns, personal_overlay,
 )
@@ -28,7 +29,7 @@ def user_table_columns(request):
         size = len(request.body) if request.content_type == 'application/json' else int(request.META.get('CONTENT_LENGTH') or 0)
         if size > 131072:
             return JsonResponse({'success': False}, status=413)
-        posted = json.loads(request.body) if request.content_type == 'application/json' else request.POST
+        posted = read_json(request.body) if request.content_type == 'application/json' else request.POST
         if not hasattr(posted, 'get'):
             raise ValueError
         token = request.GET.get('token') if request.method == 'GET' else posted.get('token')
@@ -50,7 +51,7 @@ def user_table_columns(request):
     if request.method == 'POST':
         try:
             raw = posted.get('preferences', {})
-            raw = json.loads(raw) if isinstance(raw, str) else raw
+            raw = read_json(raw) if isinstance(raw, str) else raw
             if not isinstance(raw, dict) or set(raw) - {'order', 'hidden', 'reset'}:
                 raise ValueError
             if 'reset' in raw and not isinstance(raw['reset'], bool):
@@ -62,10 +63,8 @@ def user_table_columns(request):
             if set(raw.get('hidden', [])) == set(names) and not raw.get('reset'):
                 raise ValueError
             overlay = personal_overlay({PREFERENCE_KEY: {catalog['key']: raw}}, catalog['key'], names)
-            with transaction.atomic():
-                profile, _ = Profile.all_objects.get_or_create(user=request.user)
-                profile = Profile.all_objects.select_for_update().get(pk=profile.pk)
-                preferences = dict(_coerce_prefs_dict(profile.preferences))
+
+            def put(preferences, _profile):
                 saved = preferences.get(PREFERENCE_KEY)
                 saved = dict(saved) if isinstance(saved, dict) else {}
                 if raw.get('reset') or (not overlay['hidden'] and overlay['order'] == names):
@@ -76,11 +75,12 @@ def user_table_columns(request):
                     preferences[PREFERENCE_KEY] = saved
                 else:
                     preferences.pop(PREFERENCE_KEY, None)
-                if not _prefs_within_cap(preferences):
-                    return JsonResponse({'success': False}, status=413)
-                profile.preferences = preferences
-                profile.save(update_fields=['preferences'])
+                _require_cap(preferences)
+
+            change_preferences(request.user.pk, put)
             return JsonResponse({'success': True, 'refresh_parent': True, 'close_modal': True})
+        except _Refused:
+            return JsonResponse({'success': False}, status=413)
         except (TypeError, ValueError):
             error = strings['personal_columns_invalid']
     by_name = {c['name']: c for c in columns}
@@ -108,7 +108,7 @@ def file_name_example(request):
 
     try:
         model = apps.get_model(request.GET.get('model', ''))
-        rule = json.loads(request.GET.get('rule') or '{}')
+        rule = read_json(request.GET.get('rule') or '{}')
     except (LookupError, ValueError):
         return JsonResponse({'success': False}, status=400)
     key = model._meta.label_lower

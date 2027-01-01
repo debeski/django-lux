@@ -43,11 +43,12 @@ from ..utils import (
     log_user_action,
     resolve_user_theme_preference,
 )
+from ..utils.preferences import change_preferences
 from ..translations import get_strings
 from ..models import ClientApp, LinkedDevice
 from .client_apps import may_link_device
 from .links import device_rows
-from ..auth.forced_change import must_change_password
+from ..auth.forced_change import MARK, must_change_password
 from ..auth.identity_check import confirmation_state
 from .connections import connected_accounts_context
 from .overview import overview_context
@@ -291,11 +292,11 @@ def user_profile(request):
             password_form.save()
             profile = getattr(user, 'profile', None)
             preferences = getattr(profile, 'preferences', {}) if profile is not None else {}
-            if isinstance(preferences, dict) and preferences.get('force_password_change'):
-                updated_preferences = dict(preferences)
-                updated_preferences.pop('force_password_change', None)
-                profile.preferences = updated_preferences
-                profile.save(update_fields=['preferences'])
+            if isinstance(preferences, dict) and preferences.get(MARK):
+                def unmark(stored, _profile):
+                    stored.pop(MARK, None)
+
+                profile.preferences = change_preferences(user.pk, unmark).preferences
             log_audit_event(request, 'password_change', "PASSWORD_CHANGE", instance=user, model_name="password")
             sessions_ended = 0
             if sign_out_other_sessions:
@@ -548,35 +549,40 @@ def initial_user_setup(request):
     allow_home = user_home_override_enabled(config)
 
     if request.method == 'POST':
+        chosen = {}
         if not request.POST.get('skip'):
-            prefs = dict(profile.preferences if isinstance(profile.preferences, dict) else {})
             if allow_theme:
                 theme = request.POST.get('theme')
                 if theme in set(get_effective_allowed_themes(config)):
-                    prefs['theme'] = theme
+                    chosen['theme'] = theme
             if allow_language:
                 lang = request.POST.get('language')
                 if lang in (config.get('languages') or {}):
-                    prefs['language'] = lang
+                    chosen['language'] = lang
             if allow_fonts:
                 font = request.POST.get('font')
                 allowed_font_slugs = set(config.get('allowed_fonts') or [f['slug'] for f in get_available_fonts()])
                 if font in allowed_font_slugs:
-                    prefs['font'] = font
+                    chosen['font'] = font
             if allow_home:
                 home = (request.POST.get('user_home_url') or '').strip()
                 valid_home = {o['value'] for o in build_user_home_url_options(request.user)}
-                if home and home in valid_home:
-                    prefs['user_home_url'] = home
+                chosen['user_home_url'] = home if home in valid_home else None
+
+        def configure(prefs, stored):
+            for key, value in chosen.items():
+                if value:
+                    prefs[key] = value
                 else:
-                    prefs.pop('user_home_url', None)
-            profile.preferences = prefs
-        profile.is_configured = True
-        # Onboarding is the user's own preference selection — don't log it or fire a
-        # "profile updated" notification (the preferences-only skip in signals doesn't catch
-        # this two-field save).
-        profile.skip_signal_logging = True
-        profile.save(update_fields=['preferences', 'is_configured'])
+                    prefs.pop(key, None)
+            stored.is_configured = True
+            # Onboarding is the user's own preference selection — don't log it or fire a
+            # "profile updated" notification (the preferences-only skip in signals doesn't catch
+            # this two-field save).
+            stored.skip_signal_logging = True
+            return ['is_configured']
+
+        change_preferences(request.user.pk, configure)
         # refresh_parent makes the dynamic modal reload the page (dismissing the modal and
         # applying the new theme/language immediately) instead of re-opening itself.
         return JsonResponse({'success': True, 'refresh_parent': True})

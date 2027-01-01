@@ -101,7 +101,7 @@ class ConnectTests(Base):
             self.assertNotIn('success', response.json())
             self.assertNotIn(social.FLOW_SESSION_KEY, client.session)
         answer = self.connect(client, current_password=PASSWORD).json()
-        self.assertEqual(answer, {'success': True, 'redirect_url': reverse('open_account_provider', args=['google'])})
+        self.assertEqual(answer, {'success': True, 'stored': False, 'redirect_url': reverse('open_account_provider', args=['google'])})
         page = client.get(answer['redirect_url'])
         self.assertContains(page, 'https://accounts.google.com/')
         self.assertRedirects(client.get(answer['redirect_url']), profile_address('security'), fetch_redirect_response=False)

@@ -4,6 +4,7 @@ Each test names the finding it guards. They fail on the code the findings were
 written against and pass with the fixes.
 """
 import json
+import tempfile
 import threading
 import time
 from types import SimpleNamespace
@@ -16,11 +17,13 @@ setup_test_environment()
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.db import OperationalError
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from dlux.links import profile_address
 from dlux.models import Scope, SystemSettings
+from dlux.translations import get_strings
 
 User = get_user_model()
 
@@ -385,6 +388,184 @@ class LoginLockoutTests(TestCase):
                     self.assertTrue(cache.get(login_throttle.LOCK_PREFIX + 'ip:10.4.1.1'))
                     self.assertEqual(alerts, ['u_noperm'])
                     self.assertLessEqual(len(checked), 5)
+
+    def test_many_right_passwords_at_once_from_one_address_are_not_told_a_time(self):
+        """The guard against guessing stays as it is: no more passwords are checked, and a real lock takes its whole time."""
+        from dlux.auth import login_throttle
+
+        requests = [RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.1') for _ in range(7)]
+        answers = [login_throttle.reserve_login_attempt(request, f'person{n}') for n, request in enumerate(requests)]
+        self.assertEqual(answers[:5], [0] * 5)
+        self.assertTrue(all(answers[5:]))
+        self.assertEqual([login_throttle.waits_for_others(request) for request in requests], [False] * 5 + [True] * 2)
+        page = self._post('u_noperm', 'rightpass12345', ip='10.5.0.1')
+        self.assertEqual(page.status_code, 429)
+        self.assertContains(page, get_strings()['login_busy'], status_code=429)
+        self.assertNotContains(page, 'data-dlux-lockout-remaining', status_code=429)
+        self.assertNotContains(page, 'aria-disabled="true"', status_code=429)
+        self.assertContains(page, 'data-dlux-signin-busy="10"', status_code=429)
+        login_throttle.clear_failed_logins(requests[0], 'person0')
+        self.assertEqual(login_throttle.reserve_login_attempt(requests[5], 'person5'), 0)
+
+        cache.clear()
+        guesses = [RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.2') for _ in range(20)]
+        checked = [request for request in guesses if not login_throttle.reserve_login_attempt(request, 'u_noperm')]
+        self.assertEqual(len(checked), 5)
+        for request in checked:
+            login_throttle.register_failed_login(request, 'u_noperm')
+        self.assertGreater(login_throttle.login_lockout_remaining(guesses[0], 'u_noperm'), 14 * 60)
+        self.assertGreater(login_throttle.reserve_login_attempt(guesses[0], 'u_noperm'), 14 * 60)
+        self.assertFalse(login_throttle.waits_for_others(guesses[0]))
+
+    def _signs_in_when_told(self, clock, ip='10.0.0.1'):
+        """Do what the page says until it lets the right password in. Returns the times it named."""
+        told = []
+        for _ in range(100):
+            page = self._post('u_noperm', 'rightpass12345', ip=ip)
+            if page.status_code == 302:
+                return told
+            told.append(page.context.get('lockout_remaining') or 0)
+            # Without a time people simply try again.
+            clock[0] += told[-1] or 7
+        self.fail(f'The right password is refused for ever; the page said {told[:5]}.')
+
+    def test_attempts_that_ended_in_an_error_keep_nobody_out_for_longer_than_the_page_says(self):
+        clock = [time.time()]
+        with patch('time.time', lambda: clock[0]):
+            for pause in (0, 10, 60, 600):
+                with self.subTest(pause=pause):
+                    _fresh()
+                    start = clock[0]
+                    with patch('dlux.views.users.DluxAuthenticationForm.clean', side_effect=OperationalError('closed')):
+                        for n in range(5):
+                            Client(raise_request_exception=False).post(
+                                reverse('login'), {'username': f'person{n}', 'password': 'x'}, REMOTE_ADDR='10.0.0.1')
+                    clock[0] += pause
+                    told = [seconds for seconds in self._signs_in_when_told(clock) if seconds]
+                    self.assertLessEqual(len(told), 2, told)
+                    self.assertLess(clock[0] - start, 2 * 900 + 60)
+                    if pause >= 60:
+                        self.assertEqual(len(told), 1)
+                        self.assertAlmostEqual(told[0], 900 - pause, delta=2)
+
+    def test_a_clock_that_goes_back_does_not_lengthen_the_moment_without_a_time(self):
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        with patch('time.time', lambda: clock[0]):
+            request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.9')
+            for n in range(5):
+                login_throttle.reserve_login_attempt(request, f'person{n}')
+            clock[0] -= 3600
+            self.assertGreater(login_throttle.reserve_login_attempt(request, 'person9'), 0)
+            self.assertFalse(login_throttle.waits_for_others(request))
+
+    def test_fewer_attempts_allowed_than_somebody_has_used(self):
+        row = SystemSettings.load()
+        clock = [time.time()]
+        with patch('time.time', lambda: clock[0]):
+            for failures in (4, 5):
+                with self.subTest(failures=failures):
+                    row.login_lockout_threshold = 5
+                    row.save()
+                    _fresh()
+                    for _ in range(failures):
+                        self._post('u_noperm', 'wrong')
+                    row.login_lockout_threshold = 3
+                    row.save()
+                    clock[0] += 60
+                    self.assertEqual(len(self._signs_in_when_told(clock)), 1)
+
+    def test_a_named_time_is_the_longer_one_of_the_address_and_the_username(self):
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        with patch('time.time', lambda: clock[0]), patch.object(login_throttle, '_window_seconds', return_value=3600):
+            with patch('dlux.views.users.DluxAuthenticationForm.clean', side_effect=OperationalError('closed')):
+                for n in range(5):
+                    Client(raise_request_exception=False).post(
+                        reverse('login'), {'username': f'person{n}', 'password': 'x'}, REMOTE_ADDR='10.0.0.1')
+            clock[0] += 60
+            self._lock()
+            told = self._signs_in_when_told(clock)
+        self.assertEqual(len(told), 1)
+        self.assertGreater(told[0], 3500)
+
+    def test_who_goes_on_trying_gets_no_more_passwords_checked_in_a_window(self):
+        """Attempts that neither fail nor sign in lock nothing, and leave as few places as they always did."""
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        checked = []
+        with patch('time.time', lambda: clock[0]):
+            start = clock[0]
+            while clock[0] < start + 3 * 900 - 60:
+                request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.3')
+                if not login_throttle.reserve_login_attempt(request, 'u_noperm'):
+                    checked.append(clock[0])
+                clock[0] += 5
+        self.assertGreater(len(checked), 5)
+        for first, sixth in zip(checked, checked[5:]):
+            self.assertGreaterEqual(sixth - first, 900)
+
+    def test_the_end_of_an_earlier_counter_says_nothing_about_this_one(self):
+        """A burst may find the counter full before one of those that filled it has noted its end."""
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        key = login_throttle.CACHE_PREFIX + 'ip:10.5.4.1'
+        request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.4.1')
+        with patch('time.time', lambda: clock[0]):
+            for times in (None, (clock[0] - 901, clock[0] - 1)):
+                cache.set(key, 7, 900)
+                cache.set(login_throttle.TIMES_PREFIX + 'ip:10.5.4.1', times, 900)
+                with self.subTest(times=times):
+                    self.assertGreaterEqual(login_throttle.reserve_login_attempt(request, ''), 900)
+                    self.assertTrue(login_throttle.waits_for_others(request))
+                    clock[0] += 899
+                    self.assertTrue(cache.get(key))
+
+    def test_a_cache_in_files_keeps_to_the_time_too(self):
+        from django.core.cache.backends.filebased import FileBasedCache
+
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        with tempfile.TemporaryDirectory() as folder, patch('time.time', lambda: clock[0]), patch.multiple(
+                login_throttle, cache=(files := FileBasedCache(folder, {})), caches={'default': files}):
+            start = clock[0]
+            checked = []
+            while clock[0] < start + 1200:
+                request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.4')
+                if not login_throttle.reserve_login_attempt(request, ''):
+                    checked.append(clock[0] - start)
+                clock[0] += 9.5
+        self.assertEqual(checked[:5], [0, 9.5, 19, 28.5, 38])
+        self.assertTrue(937 <= checked[5] <= 948, checked)
+
+    def test_an_attempt_that_takes_the_last_place_of_a_counter_is_told_the_lock_it_armed(self):
+        from dlux.auth import login_throttle
+
+        cache.set(login_throttle.CACHE_PREFIX + 'ip:10.5.1.1', 5, 900)
+        cache.set(login_throttle.CACHE_PREFIX + 'user:u_noperm', 4, 900)
+        request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.1.1')
+        self.assertGreater(login_throttle.reserve_login_attempt(request, 'u_noperm'), 14 * 60)
+
+    def test_a_counter_cleared_while_an_attempt_is_counted(self):
+        from dlux.auth import login_throttle
+
+        key = login_throttle.CACHE_PREFIX + 'ip:10.5.2.1'
+
+        def cleared(name, *args, **kwargs):
+            cache.delete(name)
+            raise ValueError('Key not found')
+
+        cache.set(key, 3, 900)
+        with patch.object(cache, 'incr', cleared):
+            self.assertEqual(login_throttle._increment(key, 900), 1)
+        self.assertEqual(cache.get(key), 1, 'it is the first of the new count')
+        with patch.object(cache, 'incr', cleared), patch.object(cache, 'add', return_value=False):
+            self.assertGreater(login_throttle._increment(key, 900), 1000, 'what cannot be counted is refused')
 
     def test_failed_sign_in_writes_an_audit_row(self):
         self._post('u_noperm', 'wrong')

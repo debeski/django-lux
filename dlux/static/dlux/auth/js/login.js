@@ -84,6 +84,14 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     }
 
+    // Too many people are signing in: each try counts for the username, so the next one waits these seconds.
+    const busyEl = document.querySelector('[data-dlux-signin-busy]');
+    const busyButton = document.getElementById('submit');
+    if (busyEl && busyButton) {
+        busyButton.disabled = true;
+        setTimeout(function () { busyButton.disabled = false; }, Number(busyEl.dataset.dluxSigninBusy) * 1000);
+    }
+
     // Lockout countdown — when the server rejects a locked-out attempt it emits
     // a block carrying the exact remaining seconds; tick it down live and keep
     // the submit button disabled until the lock clears.

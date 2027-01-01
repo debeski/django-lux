@@ -18,7 +18,7 @@ from ...system.normalizers import normalize_layout_config, normalize_ribbon_conf
 from ...utils.markup import FinishedHTML
 from .._shared import _json_dump
 from ..builders import build_settings_toggle_field
-from .base import SettingsStep
+from .base import EditorJSONField, SettingsStep, showable
 
 
 class RibbonStep(SettingsStep):
@@ -32,7 +32,7 @@ class RibbonStep(SettingsStep):
     ribbon_advanced_trigger = forms.ChoiceField(
         required=False, choices=RIBBON_ADVANCED_TRIGGER_CHOICES, widget=forms.HiddenInput())
     ribbon_nesting = forms.ChoiceField(required=False, choices=RIBBON_NESTING_CHOICES, widget=forms.HiddenInput())
-    ribbon_config = forms.JSONField(required=False, widget=forms.HiddenInput())
+    ribbon_config = EditorJSONField(required=False)
 
     RIBBON_KEYS = (
         'ribbon_title', 'ribbon_sticky', 'ribbon_style', 'ribbon_layout', 'ribbon_advanced_trigger', 'ribbon_nesting')
@@ -169,7 +169,7 @@ class RibbonStep(SettingsStep):
 
     def clean_ribbon_config(self):
         """A strip without a usable source is dropped here, in the editor that made it, not on a list page days later."""
-        return normalize_ribbon_config(self.cleaned_data.get('ribbon_config'))
+        return normalize_ribbon_config(showable(self.cleaned_data.get('ribbon_config')))
 
     def pack(self, cleaned):
         layout = normalize_layout_config(cleaned)

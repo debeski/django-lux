@@ -56,6 +56,33 @@ try:
 except ImportError:
     django_filters = None
 
+JSON_DEPTH = 100
+
+
+class RequestDecoder(json.JSONDecoder):
+    """Nesting beyond ``JSON_DEPTH`` is bad JSON. What the parser itself can take depends on the Python version."""
+
+    def decode(self, text):
+        try:
+            value = super().decode(text)
+        except RecursionError as exc:
+            raise json.JSONDecodeError('Nested too deeply', text, 0) from exc
+        if text.count('[') + text.count('{') > JSON_DEPTH:
+            level = [value]
+            for _ in range(JSON_DEPTH + 1):
+                level = [
+                    inner for held in level if isinstance(held, (dict, list))
+                    for inner in (held.values() if isinstance(held, dict) else held)]
+            if level:
+                raise json.JSONDecodeError('Nested too deeply', text, 0)
+        return value
+
+
+def read_json(text, **options):
+    """``json.loads`` for what a request brings (``RequestDecoder``)."""
+    return json.loads(text, cls=RequestDecoder, **options)
+
+
 SENSITIVE_ACTIVITY_MASK = "********"
 
 # Asset URLs - Helper turns stored media/static values into browser-safe paths.

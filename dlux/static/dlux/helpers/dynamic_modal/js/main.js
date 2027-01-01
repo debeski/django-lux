@@ -3,6 +3,107 @@
  * Handles loading combined tables and forms into a generic bootstrap modal.
  */
 
+/* Sending a form that stays on the page, and the texts of this file. A project's own page may load
+ * nothing but this script and Bootstrap, so they use no other script of DjangoLux; the settings
+ * steps (setup/js/step_page.js) and "Save order" (helpers/sortable/js/save_order.js) use them too. */
+(function () {
+    'use strict';
+
+    const say = (key, text) => window.DLUX_STRINGS?.[key] ?? text;
+
+    const tokenOf = (page) => page.querySelector('meta[name="csrf-token"]');
+    const userOf = (page) => page.querySelector('script[data-clipboard-user]')?.getAttribute('data-clipboard-user');
+
+    const read = (html) => new DOMParser().parseFromString(html, 'text/html');
+
+    const parse = (text) => {
+        try {
+            return JSON.parse(text);
+        } catch (_error) {
+            return null;
+        }
+    };
+
+    /** Whether `page` was drawn for nobody, or for another person than this one, where this page names its person. */
+    function drawnForOthers(page) {
+        const [user, own] = [userOf(page), userOf(document)];
+        return own !== undefined && tokenOf(page) && user !== own ? { signedOut: true, someoneElse: Boolean(user) } : null;
+    }
+
+    /**
+     * Take over the form token that this page has now, which a new sign-in replaces. Resolves to
+     * `{ renewed }`, or to `{ signedOut, someoneElse }` when it is no longer the person of this page.
+     */
+    window.dluxRenewToken = async function (signal) {
+        const own = tokenOf(document);
+        if (!own) return { renewed: false };
+        const response = await window.fetch(window.location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin', cache: 'no-store', signal });
+        const page = read(await response.text());
+        const token = tokenOf(page);
+        const others = drawnForOthers(page);
+        if (others) return others;
+        if (response.redirected && !userOf(page)) return { signedOut: true, someoneElse: false };
+        if (!response.ok || !token) return { renewed: false };
+        own.content = token.content;
+        // The server has handed over the notices of that page.
+        if (window.DluxTables) window.DluxTables.keepNotices(page);
+        return { renewed: true };
+    };
+
+    /**
+     * POST `values` of a form that stays on the page until they are stored. Refused for its form
+     * token, it is sent once more with the token that this page has now. Resolves to
+     * `{ response, data }`: the JSON of the answer, or `{ success: false }`, with the reason in
+     * `error`; `signedOut` is that reason without what to do about it, and `noAnswer` says that it
+     * may be stored all the same. Rejects without an answer.
+     */
+    window.dluxSendForm = async function (form, address, values) {
+        const send = async function () {
+            const response = await window.fetch(address, {
+                method: 'POST',
+                mode: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: values,
+            });
+            const text = await response.text();
+            const data = parse(text);
+            return { response, text, data: data && typeof data === 'object' ? data : null };
+        };
+        let answer = await send();
+        const refused = answer.response.status === 403;
+        if (!answer.data && (refused || answer.response.ok)) {
+            const person = (!refused && drawnForOthers(read(answer.text)))
+                || await window.dluxRenewToken(AbortSignal.timeout(15000)).catch(() => ({}));
+            if (person.signedOut) {
+                const reason = person.someoneElse
+                    ? say('save_other_person', 'Someone else is signed in now, so this was not saved.')
+                    : say('save_signed_out', 'You are signed out, so this was not saved.');
+                const next = say('save_sign_in_again', 'Sign in with your own account in another tab, then press Save here again.');
+                return { response: answer.response, data: { success: false, signedOut: reason, error: `${reason} ${next}` } };
+            }
+            if (refused && person.renewed) {
+                const token = tokenOf(document).content;
+                form.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach((input) => { input.value = token; });
+                values.set('csrfmiddlewaretoken', token);
+                answer = await send();
+            }
+        }
+        const { response } = answer;
+        const data = answer.data || { success: false };
+        if (!response.ok && !data.error) {
+            // What stands before the server gave up waiting: it may have stored them all the same.
+            data.noAnswer = !answer.data && [502, 504].includes(response.status);
+            data.error = data.noAnswer ? window.dluxNoAnswer()
+                : `${say('settings_not_saved', 'Not saved')} (HTTP ${response.status})`;
+        }
+        return { response, data };
+    };
+
+    /** What to say about a save that brought no answer. */
+    window.dluxNoAnswer = () => say(
+        'save_no_answer', 'The server did not answer, so this may already be saved. Check before you save again.');
+})();
+
 // Starts as soon as the document is parsed. This script is deferred, and deferred
 // scripts run before DOMContentLoaded, so the modal listens before any page
 // script's DOMContentLoaded handler asks for it (a project's ?modal= deep link
@@ -18,7 +119,13 @@
     if (window.__dluxDynamicModalsInitialized) return;
     window.__dluxDynamicModalsInitialized = true;
 
+    const say = (key, text) => window.DLUX_STRINGS?.[key] ?? text;
+    const deleteQuestion = name => (window.dluxDeleteQuestion ? window.dluxDeleteQuestion(name)
+        : say('delete_question_record', 'Are you sure you want to delete this record?'));
+
     const MODAL_STATE_KEY = 'dlux.dynamicModalState';
+    const FOCUS_KEY = 'dlux.dynamicModalFocus';
+    const TOLD_KEY = 'dlux.dynamicModalTold';
     const modalEl = document.getElementById('universalDynamicModal');
     if (!modalEl) return;
 
@@ -330,6 +437,71 @@
         }
     });
 
+    // The control of the page that opened the window, with the address it opens, and the model
+    // whose save closed the window.
+    let opener = null;
+    let openerUrl = '';
+    let savedModel = '';
+
+    function openedBy(control) {
+        opener = control;
+        openerUrl = (control && control.getAttribute('data-dynamic-modal')) || '';
+    }
+
+    /** The focus goes back to that control, or to its like on a page that was drawn anew. */
+    function giveFocusBack() {
+        const active = document.activeElement;
+        if (active && !active.matches('body, #mainContent')) return;
+        const usable = (control) => control.isConnected && control.checkVisibility() && !modalEl.contains(control);
+        const control = opener && usable(opener) ? opener
+            : openerUrl && Array.from(document.querySelectorAll(`[data-dynamic-modal="${CSS.escape(openerUrl)}"]`)).find(usable);
+        const above = document.querySelector('.modal.show');
+        if (control && (!above || above.contains(control))) control.focus({ preventScroll: true });
+    }
+
+    /** For a load of this page that may follow at once. */
+    function keepFocusPlace() {
+        try {
+            sessionStorage.setItem(FOCUS_KEY, JSON.stringify([window.location.href, openerUrl, Date.now()]));
+        } catch (_error) {
+            // Without storage the page starts at its top.
+        }
+    }
+
+    async function showPageInPlace() {
+        keepFocusPlace();
+        await window.DluxInplace.refresh();
+        giveFocusBack();
+    }
+
+    function focusTable(model) {
+        const table = Array.from(document.querySelectorAll('[data-dlux-table-model]'))
+            .find(shell => shell.dataset.dluxTableModel === model);
+        if (table && (!document.activeElement || document.activeElement === document.body)) {
+            table.tabIndex = -1;
+            table.focus({ preventScroll: true });
+        }
+        return Boolean(table);
+    }
+
+    // A save of this window brought no answer, so the page behind it may lack what is stored.
+    let unanswered = false;
+
+    /** Show in the tables of the page what became of a save without an answer. Which model it was is
+     *  not known. */
+    async function showWhatIsStored() {
+        const active = document.activeElement;
+        const models = new Set(Array.from(document.querySelectorAll('[data-dlux-table-model]'), shell => shell.dataset.dluxTableModel));
+        for (const model of window.DluxTables ? models : []) {
+            if (await window.DluxTables.refresh(model)) {
+                tellAgain();
+                if (active && !active.isConnected) giveFocusBack();
+                return;
+            }
+        }
+        tellThatPageStays(say('save_check_reload', 'This page may be out of date. Reload it to check.'), 'warning');
+    }
+
     modalEl.addEventListener('hidden.bs.modal', function () {
         activeLoadToken += 1;
         // Remove any lingering backdrops
@@ -343,6 +515,10 @@
         if (headerBack) headerBack.hidden = true;
         resetModalFooter();
         clearModalState();
+        if (!savedModel || !focusTable(savedModel)) giveFocusBack();
+        savedModel = '';
+        if (unanswered) showWhatIsStored();
+        unanswered = false;
     });
 
     if (headerBack) {
@@ -375,6 +551,7 @@
         }
 
         currentBaseUrl = url;
+        openedBy(trigger);
         if (titleText) titleText.textContent = trigger.getAttribute('data-modal-title') || 'Manage Records';
         openModalAndLoad(url, trigger);
     }, true);
@@ -402,6 +579,9 @@
         }
 
         currentBaseUrl = url;
+        const row = detail.originalTarget instanceof Element ? detail.originalTarget : null;
+        openedBy([detail.trigger, row && row.querySelector('.dlux-row-actions-trigger'), document.activeElement]
+            .find(control => control instanceof Element && control.matches('button, a[href]')) || null);
         if (titleText) titleText.textContent = title;
         openModalAndLoad(url, detail.trigger || null);
     }
@@ -522,7 +702,7 @@
         .catch(err => {
             if (loadToken !== activeLoadToken) return;
             console.error('Error loading modal content:', err);
-            showError(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
+            showError(say('request_failed', 'The server could not be reached. Try again.'));
         });
     }
 
@@ -595,7 +775,7 @@
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 const pk = this.getAttribute('data-pk');
-                if (pk && confirm(window.dluxDeleteQuestion())) {
+                if (pk && confirm(deleteQuestion())) {
                     deleteRecord(pk);
                 }
             });
@@ -631,15 +811,18 @@
                 if (current) stay();
                 return;
             }
-            // Meanwhile the viewer opened something else in the modal: leave it be.
-            if (!current && modalEl.classList.contains('show')) return;
+            if (!current) {
+                tellSavedElsewhere();
+                return;
+            }
             // Closing the first setup of a profile records it as skipped.
-            if (current && !beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
-                modalEl.addEventListener('hidden.bs.modal', () => window.DluxInplace.refresh(), { once: true });
+            if (!beforeReload && window.DluxInplace && !modalEl.querySelector('[data-dlux-skip-setup]')) {
+                modalEl.addEventListener('hidden.bs.modal', showPageInPlace, { once: true });
                 stay();
                 return;
             }
-            if (current && beforeReload) beforeReload();
+            if (beforeReload) beforeReload();
+            else keepFocusPlace();
             window.location.reload();
         });
     }
@@ -649,6 +832,7 @@
     function closeSaved(model) {
         let asked = false;
         const onHide = () => { asked = true; };
+        savedModel = model || '';
         modalEl.addEventListener('hide.bs.modal', onHide, { capture: true, once: true });
         modalEl.dataset.dluxUnsavedRelease = 'true';
         dynamicModal.hide();
@@ -659,21 +843,83 @@
             if (modalEl.classList.contains('show')) {
                 modalEl.addEventListener('shown.bs.modal', () => closeSaved(model), { once: true });
             }
+        }
+    }
+
+    // What was told below, with its notice. One that is still shown goes along when the page is replaced.
+    let told = [];
+    const unread = one => one.notice instanceof Element && one.notice.parentElement;
+
+    /** Tell what became of a save whose form is no longer there, above whatever is shown now. */
+    function tell(message, kind) {
+        // A page without notices says it nevertheless.
+        if (!document.querySelector('template[data-dlux-flash-template]')) {
+            window.alert(message);
             return;
         }
-        modalEl.addEventListener('hidden.bs.modal', () => {
-            const table = Array.from(document.querySelectorAll('[data-dlux-table-model]'))
-                .find(shell => shell.dataset.dluxTableModel === model);
-            if (!table || (document.activeElement && document.activeElement !== document.body)) return;
-            table.tabIndex = -1;
-            table.focus({ preventScroll: true });
-        }, { once: true });
+        const notice = window.showToast && window.showToast(message, kind);
+        // What was typed is gone, so it stays until it is read.
+        if (kind === 'error' && notice instanceof Element) notice.dataset.autoclose = 'false';
+        told = told.filter(unread).concat({ message, kind, notice });
+    }
+
+    /** For a page that stays as it is, though the server sends another one by now. A notice that was fetched
+     *  with that one is shown here: no load follows that would show it. */
+    function tellThatPageStays(message, kind) {
+        window.DluxTables?.showKeptNotices?.();
+        tellAgain();
+        tell(message, kind);
+    }
+
+    function tellSavedElsewhere() {
+        tellThatPageStays(say('save_late_reload', 'Saved. Reload the page to see the change.'), 'success');
+    }
+
+    /** The notices that went with the part of the page they stood in. */
+    function tellAgain() {
+        const gone = told.filter(one => unread(one) && !one.notice.isConnected);
+        told = told.filter(one => !gone.includes(one));
+        gone.forEach(({ message, kind }) => tell(message, kind));
+    }
+    document.addEventListener('dlux:page-content-loaded', tellAgain);
+
+    window.addEventListener('pagehide', () => {
+        const kept = told.filter(unread).map(({ message, kind }) => [message, kind]);
+        if (!kept.length) return;
+        try {
+            sessionStorage.setItem(TOLD_KEY, JSON.stringify([Date.now(), kept]));
+        } catch (_error) {
+            // The save stands; only its notice is lost.
+        }
+    });
+
+    /** The window was closed, or shows another view, before its save was stored: a table of the page or
+     *  that view shows it nevertheless. The page itself stays, for the person may be busy on it. */
+    async function showLateSave(data) {
+        const inWindow = modalEl.classList.contains('show');
+        const onList = inWindow && !data.refresh_parent && currentLoadedUrl === currentBaseUrl && !modalBody.querySelector('form');
+        const onPage = !onList && (data.refresh_parent || data.add_more || data.redirect_url);
+        const active = document.activeElement;
+        if (onList) openModalAndLoad(currentLoadedUrl);
+        const redrawn = Boolean(onPage && data.saved_model && window.DluxTables) && await window.DluxTables.refresh(data.saved_model);
+        // One that goes on elsewhere may have stored nothing yet, and says so.
+        if (data.stored === false) return;
+        if (onPage && !redrawn) {
+            tellSavedElsewhere();
+            return;
+        }
+        if (redrawn) tellAgain();
+        tell(say('settings_step_saved', 'Saved.'), 'success');
+        if (redrawn && active && !active.isConnected) {
+            giveFocusBack();
+            focusTable(data.saved_model);
+        }
     }
 
     // Nothing can be typed into `form`, nor sent again, while it is saved: the answer takes its place, and what was
     // typed until then would be lost. Returns what lets it go again.
-    function holdForm(form) {
-        const focused = form.contains(document.activeElement) ? document.activeElement : null;
+    function holdForm(form, active) {
+        const focused = form.contains(active) || Array.from(form.elements).includes(active) ? active : null;
         const pinned = Array.from(form.elements).filter(field => (
             !form.contains(field) && !field.disabled && (field.type === 'submit' || field.matches('input, select, textarea'))));
         form.inert = true;
@@ -699,6 +945,8 @@
         // Shared loading-button spinner for the lifetime of the POST. Falls back
         // to a plain disable if the helper somehow isn't loaded.
         const loadingButton = window.DluxLoadingButton;
+        // Before the button is switched off, which takes the focus from it.
+        const active = document.activeElement;
         const submitHandle = (submitBtn && loadingButton)
             ? loadingButton.start(submitBtn, { keepText: true })
             : null;
@@ -713,21 +961,21 @@
         if (submittedAction) {
             formData.append(submittedAction.name, submittedAction.value);
         }
-        const letGo = holdForm(form);
+        const letGo = holdForm(form, active);
         const actionUrl = form.getAttribute('action') || currentBaseUrl;
 
         // Resolve absolute URL for action
         const fetchUrl = new URL(actionUrl, window.location.origin);
+
+        const wasShown = modalEl.classList.contains('show');
+        // The window was closed or shows another view: this form is not there any more.
+        const isLeft = () => submitLoadToken !== activeLoadToken || (wasShown && !modalEl.classList.contains('show'));
 
         // No form came back: this one stays with what was typed, and says why above it.
         const notSaved = message => {
             releaseSubmit();
             letGo();
             if (window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
-            if (!form.isConnected || !modalEl.classList.contains('show')) {
-                if (window.showToast) window.showToast(message, 'error');
-                return;
-            }
             const notice = document.createElement('div');
             notice.className = 'alert alert-danger';
             notice.setAttribute('role', 'alert');
@@ -741,38 +989,45 @@
         let submitResponse = null;
         const send = password => {
             if (password) formData.set('current_password', password);
-            return fetch(fetchUrl, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            }).then(readAnswer);
+            return window.dluxSendForm(form, fetchUrl, formData).then(({ response, data }) => {
+                submitResponse = response;
+                return data;
+            });
         };
-        const readAnswer = res => res.text().then(text => {
-            submitResponse = res;
-            let data = null;
-            try {
-                data = text ? JSON.parse(text) : {};
-            } catch (err) {
-                data = { success: false };
-            }
-            if (!res.ok && data && !data.error) {
-                data.error = `${window.dluxString('settings_not_saved', 'Not saved')} (HTTP ${res.status})`;
-            }
-            return data;
-        });
         // Some saves need the current password; the form stays as it was typed meanwhile.
         const whenAsked = window.dluxConfirmPassword && window.dluxConfirmPassword.whenAsked;
         (whenAsked ? whenAsked(send) : send(''))
         .then(data => {
+            const gone = isLeft();
+            if (!data || gone) releaseSubmit();
             if (!data) {
+                if (gone) return;
                 letGo();
                 if (window.dluxUnsavedGuard) window.dluxUnsavedGuard.submitCalledOff(form);
+                return;
             }
-            if (!data || submitLoadToken !== activeLoadToken) { releaseSubmit(); return; }
+            if (data.success && Array.isArray(data.assets) && data.assets.length) {
+                document.dispatchEvent(new CustomEvent('dlux:managed-assets-uploaded', {
+                    detail: { assets: data.assets },
+                }));
+            }
+            if (gone) {
+                if (data.success) {
+                    showLateSave(data);
+                    return;
+                }
+                if (data.noAnswer) {
+                    tell(data.error, 'error');
+                    showWhatIsStored();
+                    return;
+                }
+                tell([say('save_form_left',
+                    'What you entered in the form you left was not saved. Open it again and enter it once more.'),
+                data.signedOut || data.error].filter(Boolean).join(' '), 'error');
+                return;
+            }
             if (data.success) {
+                unanswered = false;
                 // A save that goes on elsewhere on this site.
                 const next = typeof data.redirect_url === 'string' ? new URL(data.redirect_url, window.location.href) : null;
                 if (next && next.origin === window.location.origin) {
@@ -787,11 +1042,6 @@
                     if (data.show_title && titleText) titleText.textContent = data.show_title;
                     openModalAndLoad(currentBaseUrl);
                     return;
-                }
-                if (Array.isArray(data.assets) && data.assets.length) {
-                    document.dispatchEvent(new CustomEvent('dlux:managed-assets-uploaded', {
-                        detail: { assets: data.assets },
-                    }));
                 }
                 if (data.add_more) {
                     if (data.add_more_url) currentBaseUrl = data.add_more_url;
@@ -829,12 +1079,21 @@
                 // Once the scripts of the fields have put them in their places.
                 requestAnimationFrame(showFirstRefused);
             } else {
-                notSaved(data.error || window.dluxString('settings_not_saved', 'Not saved'));
+                unanswered = unanswered || Boolean(data.noAnswer);
+                notSaved(data.error || say('settings_not_saved', 'Not saved'));
             }
         })
         .catch(err => {
             console.error('Error saving form:', err);
-            notSaved(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
+            // It may have been stored before the connection broke.
+            if (!isLeft()) {
+                unanswered = true;
+                notSaved(window.dluxNoAnswer());
+                return;
+            }
+            releaseSubmit();
+            tell(window.dluxNoAnswer(), 'error');
+            showWhatIsStored();
         });
     }
     
@@ -891,12 +1150,12 @@
             if (data.success) {
                 openModalAndLoad(currentBaseUrl);
             } else {
-                alert((data.error || window.dluxString('delete_blocked_title', 'This cannot be deleted.')) + buildRelatedText(data.related));
+                alert((data.error || say('delete_blocked_title', 'This cannot be deleted.')) + buildRelatedText(data.related));
             }
         })
         .catch(err => {
             console.error('Error deleting record:', err);
-            alert(window.dluxString('request_failed', 'The server could not be reached. Try again.'));
+            alert(say('request_failed', 'The server could not be reached. Try again.'));
         });
     }
 
@@ -933,7 +1192,7 @@
         const data = e.detail.data;
         if (!data || !data.id) return;
         
-        if (confirm(window.dluxDeleteQuestion(data.name))) {
+        if (confirm(deleteQuestion(data.name))) {
             deleteRecord(data.id, data.delete_url);
         }
     });
@@ -962,6 +1221,25 @@
         }
     } catch (error) {
         clearModalState();
+    }
+
+    try {
+        const [page, url, at] = JSON.parse(sessionStorage.getItem(FOCUS_KEY)) || [];
+        sessionStorage.removeItem(FOCUS_KEY);
+        if (url && page === window.location.href && Date.now() - at < 20000) {
+            openerUrl = url;
+            giveFocusBack();
+        }
+    } catch (_error) {
+        // Nothing was kept.
+    }
+
+    try {
+        const [at, kept] = JSON.parse(sessionStorage.getItem(TOLD_KEY)) || [];
+        sessionStorage.removeItem(TOLD_KEY);
+        if (kept && Date.now() - at < 60000) kept.forEach(([message, kind]) => tell(message, kind));
+    } catch (_error) {
+        // Nothing was kept.
     }
 
     // First-login Initial User Setup: auto-open its dynamic modal once (unless another

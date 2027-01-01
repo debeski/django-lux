@@ -35,23 +35,6 @@
         return keys.map((key) => (known.has(key) ? next.shift() : key));
     }
 
-    const userOf = (page) => page.querySelector('script[data-clipboard-user]')?.getAttribute('data-clipboard-user');
-
-    /** Take over the form token that this page has now, unless somebody else is signed in by now. */
-    async function renewToken(signal) {
-        const own = document.querySelector('meta[name="csrf-token"]');
-        if (!own) return { renewed: false };
-        const response = await root.fetch(root.location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin', cache: 'no-store', signal });
-        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const token = page.querySelector('meta[name="csrf-token"]');
-        if (response.redirected || (token && userOf(page) !== userOf(document))) return { signedOut: true };
-        if (!response.ok || !token) return { renewed: false };
-        own.content = token.content;
-        // The server has handed over the notices of that page.
-        if (root.DluxTables) root.DluxTables.keepNotices(page);
-        return { renewed: true };
-    }
-
     async function post(address, order, before) {
         const body = new URLSearchParams(order.map((key) => ['order', key]));
         body.append('before', JSON.stringify(before));
@@ -78,7 +61,8 @@
             };
             let answer = await send();
             if (answer.response.status === 403 && answer.data.success !== false && !answer.data.message) {
-                const { renewed, signedOut } = await renewToken(controller.signal);
+                // From helpers/dynamic_modal/js/main.js, which a project's own page may lack.
+                const { renewed, signedOut } = root.dluxRenewToken ? await root.dluxRenewToken(controller.signal) : {};
                 if (signedOut) return { saved: false, signedOut };
                 if (renewed) answer = await send();
             }

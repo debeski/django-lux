@@ -98,7 +98,8 @@ test('entry clipboard: default snippets, explicit opt-out, safe fields, isolatio
 test('modal snippets share the sticky header and Save & Add More preserves the clicked action', async () => {
     const browser = await chromium.launch();
     const page = await browser.newPage();
-    const modal = readFileSync(new URL('../dlux/static/dlux/helpers/dynamic_modal/js/main.js', import.meta.url), 'utf8');
+    const modal = ['base/js/base_head.js', 'base/js/base_runtime.js', 'helpers/dynamic_modal/js/main.js']
+        .map(file => readFileSync(new URL(`../dlux/static/dlux/${file}`, import.meta.url), 'utf8')).join('\n');
     const bootstrap = readFileSync(new URL('../dlux/static/bootstrap/bootstrap.bundle.min.js', import.meta.url), 'utf8');
     const form = '<form action="/entries/" data-app-label="catalog" data-model-name="product"><label>Name<input name="name"></label><button type="submit" name="save_add_more" value="1">Save & Add More</button></form>';
     const shell = html.replace(/<form[\s\S]*?<\/form>/, '<div id="universalDynamicModal" class="modal"><div class="modal-dialog"><div class="modal-content"><span id="dynamicModalTitleText"></span><div id="universalDynamicModalBody"></div><div id="universalDynamicModalFooter"></div></div></div></div>')

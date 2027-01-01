@@ -34,7 +34,9 @@ def force_password_change_for_all_non_superusers():
         profile_ids = list(profiles.order_by('pk').values_list('pk', flat=True))
         for start in range(0, len(profile_ids), BATCH_SIZE):
             batch = []
-            for profile in Profile.all_objects.filter(pk__in=profile_ids[start:start + BATCH_SIZE]).only('pk', 'preferences'):
+            # Locked in the order of the keys, so that two administrators cannot block each other.
+            rows = Profile.all_objects.select_for_update().filter(pk__in=profile_ids[start:start + BATCH_SIZE])
+            for profile in rows.order_by('pk').only('pk', 'preferences'):
                 preferences = dict(profile.preferences or {})
                 if preferences.get('force_password_change') is True:
                     continue

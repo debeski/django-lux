@@ -125,6 +125,137 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 
+  test('one search at a time, and the newest text next', async () => {
+    const { ctx, page, errors } = await loggedInPage(browser);
+    try {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      const asked = [];
+      let busy = 0, most = 0;
+      await page.route('**/search/?**', async (route) => {
+        const text = new URL(route.request().url()).searchParams.get('q');
+        const match = new URL(route.request().url()).searchParams.get('match');
+        asked.push(`${text} ${match}`);
+        busy += 1;
+        most = Math.max(most, busy);
+        await new Promise((done) => { setTimeout(done, 900); });
+        busy -= 1;
+        await route.fulfill({ json: { groups: [{ type: 'data', items: [{ label: `Found ${text}`, url: '/sys/logs/', mode: 'link' }] }], note: '' } }).catch(() => {});
+      });
+      await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => {
+        window.e2eShown = [];
+        const list = document.querySelector('[data-global-search-list]');
+        new MutationObserver(() => {
+          const label = list.querySelector('.dlux-global-search__item-label, .dlux-global-search__empty');
+          if (label && window.e2eShown.at(-1) !== label.textContent) window.e2eShown.push(label.textContent);
+        }).observe(list, { childList: true, subtree: true });
+      });
+      const input = page.locator('[data-global-search-input]');
+      const found = (text) => page.waitForFunction((label) => document.querySelector('.dlux-global-search__item-label')?.textContent === label, `Found ${text}`, { timeout: 10000 });
+      await input.pressSequentially('north press volume two', { delay: 230 });
+      await found('north press volume two');
+      assert.equal(most, 1);
+      assert.ok(asked.length <= 8, String(asked));
+      // The choice is remembered, and another test may have left either.
+      const kind = asked.at(-1).split(' ').at(-1);
+      const other = { words: 'exact', exact: 'words' }[kind];
+      assert.equal(asked.at(-1), `north press volume two ${kind}`);
+      assert.deepEqual(await page.evaluate(() => window.e2eShown), ['Found north press volume two']);
+
+      // Back to the text under way: it is asked once.
+      asked.length = 0;
+      await input.fill('tide');
+      await page.waitForTimeout(300);
+      await input.fill('tides');
+      await page.waitForTimeout(300);
+      await input.fill('tide');
+      await found('tide');
+      await page.waitForTimeout(1200);
+      assert.deepEqual(asked, [`tide ${kind}`]);
+
+      // The other kind of search for the same text is another search.
+      asked.length = 0;
+      await input.fill('wind');
+      await page.waitForTimeout(300);
+      await page.click('[data-global-search-match]');
+      await found('wind');
+      assert.deepEqual(asked, [`wind ${kind}`, `wind ${other}`]);
+
+      // Closed meanwhile: nothing comes back, and nothing more is asked.
+      asked.length = 0;
+      await input.fill('harbour');
+      await page.waitForTimeout(300);
+      await input.fill('harbours');
+      await page.waitForTimeout(300);
+      await page.mouse.click(600, 700);
+      await page.waitForTimeout(1500);
+      assert.deepEqual(asked, [`harbour ${other}`]);
+      assert.equal(await page.locator('[data-global-search-results]').isVisible(), false);
+
+      // Enter opens what the arrows chose.
+      await input.fill('winds');
+      await found('winds');
+      await input.press('ArrowDown');
+      await Promise.all([page.waitForURL('**/sys/logs/'), input.press('Enter')]);
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+
+  test('a search that fails or never gets an answer does not stop the next one', async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    try {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      const asked = [];
+      await page.route('**/search/?**', (route) => {
+        asked.push({ text: new URL(route.request().url()).searchParams.get('q'), at: Date.now() });
+        if (asked.length === 1) return null;
+        if (asked.length === 3) return route.abort();
+        return route.fulfill({ json: { groups: [], note: '' } });
+      });
+      await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+      const input = page.locator('[data-global-search-input]');
+      const nothing = page.locator('.dlux-global-search__empty');
+      // The first one is lost: the newest text is asked for about five seconds after it.
+      for (const text of ['no', 'nor', 'nort']) {
+        await input.fill(text);
+        await page.waitForTimeout(600);
+      }
+      assert.deepEqual(asked.map(({ text }) => text), ['no']);
+      await nothing.waitFor({ timeout: 8000 });
+      assert.deepEqual(asked.map(({ text }) => text), ['no', 'nort']);
+      const waited = asked[1].at - asked[0].at;
+      assert.ok(waited > 4000 && waited < 7000, `${waited} ms`);
+      // And one that fails.
+      await input.fill('north');
+      await nothing.waitFor({ state: 'hidden' });
+      await input.fill('northe');
+      await nothing.waitFor();
+      assert.equal(asked.length, 4);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    } finally { await ctx.close(); }
+  });
+
+  test('a slow search is waited for while no other text waits', async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    try {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      const asked = [];
+      await page.route('**/search/?**', async (route) => {
+        asked.push(new URL(route.request().url()).searchParams.get('q'));
+        await new Promise((done) => { setTimeout(done, 7000); });
+        await route.fulfill({ json: { groups: [], note: '' } }).catch(() => {});
+      });
+      await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+      const input = page.locator('[data-global-search-input]');
+      for (const text of ['harbour', 'harbours', 'harbour']) {
+        await input.fill(text);
+        await page.waitForTimeout(300);
+      }
+      await page.locator('.dlux-global-search__empty').waitFor({ timeout: 10000 });
+      assert.deepEqual(asked, ['harbour']);
+    } finally { await ctx.close(); }
+  });
+
   test('resizing an open desktop field to mobile restores the icon', async () => {
     const { ctx, page, errors } = await loggedInPage(browser);
     try {

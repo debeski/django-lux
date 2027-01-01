@@ -175,6 +175,89 @@ test('two-factor setup opens on a profile reached in place', () => onPage(OPTION
   assert.deepEqual(errors, []);
 }));
 
+test('a two-factor code that comes after its page was left is not spoken of', () => onPage('/accounts/profile/?section=security', async (page, errors) => {
+  const said = [];
+  page.on('dialog', (dialog) => { said.push(dialog.message()); dialog.accept(); });
+  for (const answer of [null, { status: 500, json: { status: 'error', message: 'No.' } }]) {
+    const address = await page.getAttribute('.setup-2fa-btn[data-method="totp"]', 'data-url');
+    let let_go;
+    const held = new Promise((done) => { let_go = done; });
+    await page.route(`**${address}`, async (route) => {
+      await held;
+      await (answer ? route.fulfill(answer) : route.continue());
+    });
+    await page.click('.setup-2fa-btn[data-method="totp"]');
+    await follow(page, OPTIONS).catch(() => {});
+    const came = page.waitForResponse((response) => response.url().endsWith(address));
+    let_go();
+    await came;
+    await page.waitForTimeout(300);
+    await page.unroute(`**${address}`);
+    assert.deepEqual(said, []);
+    assert.equal(await page.locator('.modal.show').count(), 0);
+    await follow(page, '/accounts/profile/?section=security');
+  }
+  assert.deepEqual(errors.filter((error) => !/status of 500/.test(error)), []);
+}));
+
+test('a page left while its filters still unfold leaves no error behind', () => onPage('/sys/logs/', async (page, errors) => {
+  for (const place of [OPTIONS, '/sys/logs/', OPTIONS]) {
+    const button = page.locator('.dlux-ribbon-toggle[data-bs-toggle="collapse"]');
+    if (await button.count()) {
+      await page.evaluate(() => {
+        // The movement takes longer than the next page needs.
+        const slow = new CSSStyleSheet();
+        slow.replaceSync('.collapsing { transition-duration: 1.5s !important; }');
+        document.adoptedStyleSheets = [slow];
+      });
+      await button.first().click();
+      await page.waitForSelector('.collapsing', { state: 'attached' });
+    }
+    await follow(page, place);
+    await page.waitForTimeout(1700);
+  }
+  assert.deepEqual(errors, []);
+}));
+
+for (const [name, act] of [
+  ['still fades out', async (page) => {
+    await page.locator('#toggleScopes').first().click();
+    await page.waitForSelector('.modal.show');
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.modal.show'));
+    await page.evaluate(() => window.history.back());
+  }],
+  ['just opened', async (page) => {
+    await page.route('**/sys/logs/', async (route) => { await new Promise((done) => { setTimeout(done, 300); }); await route.continue(); });
+    await page.evaluate(() => {
+      window.history.back();
+      // The window starts in the last moments of the old page.
+      new MutationObserver((_, watch) => {
+        if (!document.documentElement.hasAttribute('data-dlux-inplace-busy')) return;
+        watch.disconnect();
+        window.setTimeout(() => {
+          document.getElementById('toggleScopes').click();
+        }, 250);
+      }).observe(document.documentElement, { attributes: true });
+    });
+  }],
+]) {
+  test(`a page reached while a window ${name} can be scrolled`, () => onPage('/sys/logs/', async (page) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await follow(page, '/sys/users/');
+    await act(page);
+    await page.waitForURL('**/sys/logs/');
+    await page.waitForSelector('#activityLogDetailModal', { state: 'attached' });
+    await page.waitForTimeout(800);
+    const left = () => page.evaluate(() => ({
+      open: document.body.classList.contains('modal-open'), overflow: document.body.style.overflow,
+      backdrops: document.querySelectorAll('.modal-backdrop').length,
+    }));
+    assert.deepEqual(await left(), { open: false, overflow: '', backdrops: 0 });
+  }));
+}
+
 test('the sections form asks before unsaved changes are lost, on that page only', () => onPage(OPTIONS, async (page, errors) => {
   await follow(page, '/sys/sections/');
   await page.click('[data-dlux-section-add]');

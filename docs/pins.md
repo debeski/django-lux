@@ -55,6 +55,8 @@ Options; see [Options-page cards](ui-integration.md#options-page-cards).
   `{"change": "add", "ids": ["option:theme"]}`, with `add`, `remove`, `order` or `clear`. It never
   sends the whole list, because it does not know the pins that are left out. Pins clicked while a
   request is on its way go together in the next one, and are refused together.
+- A change that is refused, or has no answer after 20 seconds, goes back on the page with a message, and
+  the next one is sent.
 - A page that is left before its changes are saved sends the rest at once and names them in
   `sessionStorage`. The next page with pins sends them again, which changes nothing that is
   saved already, and shows the list as it is after that.

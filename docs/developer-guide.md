@@ -871,6 +871,23 @@ numeric query, numeric fields. Discovered project FilterSets still supply their
 unbound base queryset restrictions, but their fields and submitted filter values
 do not control this surface. Standalone project lists keep their own filters.
 
+### Saves at the same moment
+
+A dynamic modal and the sections page save an existing record in one transaction, with its row
+locked: the model's `save()`, `post_save`, the related rows of the form and the texts in the other
+languages. What two people save at once therefore never mixes. The later save wins, except that:
+
+- the number of [`dlux_order_field`](ui-integration.md#save-order) stays as it is stored by then,
+  unless the form changed it;
+- a record that somebody has deleted meanwhile is not brought back. The window gets a `404` with
+  `{"success": false, "error": "…"}` and shows that text; the sections page comes back with it as a notice.
+
+Only the row itself is locked, not the records it links to, whatever the model's `ordering` names.
+
+`transaction.on_commit()` runs when all of this is stored. A `save()` or a receiver that catches a
+database error and goes on needs a `transaction.atomic()` of its own around the statement that may
+fail, as in any transaction. A form with `handles_save = True` keeps its own transaction.
+
 ### The stacked manager modal
 
 `DynamicModalManagerView.as_view(model=Warehouse, manager=True)` turns one route

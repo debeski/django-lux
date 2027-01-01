@@ -9,6 +9,7 @@
     const text = (key, fallback) => window.DLUX_STRINGS?.[key] || fallback;
     const LEFT = 'dlux-pins-left';
     const LEFT_FOR_MS = 30000;
+    const ANSWER_WITHIN_MS = 20000;
     const waiting = [];
     let sending = null;
     // Markup made while a change was under way may not show it: `known` is what the server said last.
@@ -16,6 +17,7 @@
     let known = null;
 
     async function post({ change, ids }) {
+        const notSaved = text('pins_not_saved', 'The change was not saved.');
         const response = await fetch(window.dluxEndpoint('pinsUpdate', null, '/sys/api/preferences/pins/'), {
             method: 'POST',
             keepalive: true,
@@ -24,9 +26,10 @@
                 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '',
             },
             body: JSON.stringify({ change, ids }),
-        });
+            signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+        }).catch(() => { throw new Error(notSaved); }); // The browser's own words are not for the page.
         const answer = await response.json().catch(() => ({}));
-        if (!response.ok || !answer.success) throw new Error(answer.message || text('pins_not_saved', 'The change was not saved.'));
+        if (!response.ok || !answer.success) throw new Error(answer.message || notSaved);
         return answer;
     }
 
@@ -124,8 +127,7 @@
         note.className = 'dlux-pin-note';
         note.setAttribute('role', 'alert');
         document.body.append(note);
-        // A failed request has words of the browser, not of the page.
-        note.textContent = error instanceof TypeError ? text('pins_not_saved', 'The change was not saved.') : error.message;
+        note.textContent = error.message;
         window.setTimeout(() => note.remove(), 6000);
     }
 

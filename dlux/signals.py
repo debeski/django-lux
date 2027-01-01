@@ -1,9 +1,10 @@
 # Imports of the required python modules and libraries
 ######################################################
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 
+from django.db import connection, transaction
 from django.dispatch import receiver
 from django.db.models.fields.files import FieldFile
 from django.db.models.signals import post_save, post_delete, pre_delete, pre_save
@@ -136,6 +137,11 @@ def capture_original_state(sender, instance, **kwargs):
             instance._was_not_deleted = (getattr(old_instance, 'deleted_at', None) is None)
         except sender.DoesNotExist:
             pass
+
+def _own_step():
+    """What is swallowed in here must not break the transaction that the record is saved in, where there is one."""
+    return transaction.atomic() if connection.in_atomic_block else nullcontext()
+
 
 def _logged_reference(instance):
     """The text a log entry names the record by: its own text, or only its number
@@ -349,14 +355,15 @@ def log_save(sender, instance, created, **kwargs):
         try:
             from .notifications import notify_model_event
 
-            notify_model_event(
-                instance,
-                action.lower(),
-                details=details,
-                activity_log=activity_log,
-                request=request,
-                user=user,
-            )
+            with _own_step():
+                notify_model_event(
+                    instance,
+                    action.lower(),
+                    details=details,
+                    activity_log=activity_log,
+                    request=request,
+                    user=user,
+                )
         except Exception:
             pass
 
@@ -435,14 +442,15 @@ def log_delete(sender, instance, **kwargs):
         try:
             from .notifications import notify_model_event
 
-            notify_model_event(
-                instance,
-                action.lower(),
-                details=None,
-                activity_log=activity_log,
-                request=request,
-                user=user,
-            )
+            with _own_step():
+                notify_model_event(
+                    instance,
+                    action.lower(),
+                    details=None,
+                    activity_log=activity_log,
+                    request=request,
+                    user=user,
+                )
         except Exception:
             pass
 

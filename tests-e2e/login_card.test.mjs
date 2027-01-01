@@ -144,3 +144,18 @@ describe('the sign-in card with every option on', { concurrency: 1 }, () => {
     } finally { await ctx.close(); }
   });
 });
+
+test('while too many people sign in, the next try waits a moment', async () => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const page = await ctx.newPage();
+  await page.route('**/accounts/login/', async (route) => {
+    const answer = await route.fetch();
+    const body = (await answer.text()).replace('</form>', '<div class="dlux-login-lockout" data-dlux-signin-busy="2"></div></form>');
+    return route.fulfill({ response: answer, body });
+  });
+  await page.goto(`${BASE}/accounts/login/`);
+  await page.waitForFunction(() => document.getElementById('submit').disabled);
+  assert.equal(await page.locator('#password').isEnabled(), true);
+  await page.waitForFunction(() => !document.getElementById('submit').disabled, null, { timeout: 5000 });
+  await ctx.close();
+});

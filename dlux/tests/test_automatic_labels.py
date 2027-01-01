@@ -5,6 +5,7 @@ from dlux.tests.harness import setup_test_environment
 
 setup_test_environment()
 
+from django.contrib.contenttypes.models import ContentType
 from django.core import serializers
 from django.db import DatabaseError, connection, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
@@ -248,6 +249,20 @@ class FillTests(AutomaticTests, TestCase):
         for do in ('preview', 'fill', 'take'):
             with mock.patch('dlux.api.automatic_labels.hidden_fields', return_value=frozenset({'name'})):
                 self.assertEqual(self.ask(do, status=400), {'success': False})
+
+    def test_taking_many_away_asks_the_log_nothing_for_each(self):
+        kind = ContentType.objects.get_for_model(Ware)
+        SecondLabel.objects.bulk_create([
+            SecondLabel(content_type=kind, object_id=str(10000 + number), field_name='name', language='ar', text='مصباح',
+                        original_digest='1:x', by_person=False) for number in range(300)])
+        write(self.wares['Rope'], 'name', 'ar', 'حبل')
+        with mock.patch('dlux.signals.get_active_log_config') as asked, CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.ask('take')['count'], 300)
+        self.assertLess(asked.call_count, 10)
+        self.assertEqual(sum('DELETE' in query['sql'] for query in queries), 1)
+        self.assertEqual(self.rows(), ['حبل'])
+        self.assertEqual(ActivityLog.objects.filter(action='SECOND_LABELS_TAKEN').count(), 1)
+        self.assertEqual(SecondLabel._meta.related_objects, (), 'what hangs on a text has to go with it')
 
     def test_what_is_out_of_date_is_made_anew(self):
         lamp = self.wares['Lamp']

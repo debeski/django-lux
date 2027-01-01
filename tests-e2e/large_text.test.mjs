@@ -124,6 +124,18 @@ test('no page is wider than the screen, and nothing is wider than its card', () 
   }
 }));
 
+test('the badges of a person stay in their card on a tablet', () => everywhere(async (page, name) => {
+  await open(page, '/accounts/profile/');
+  assert.ok(await page.locator('.dlux-account-person__badges .badge-role').count() > 1);
+  const wide = await page.evaluate(() => {
+    const { left, right } = document.querySelector('.dlux-account-person__badges').getBoundingClientRect();
+    return [document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ...Array.from(document.querySelectorAll('.badge-role'), (badge) => badge.getBoundingClientRect())
+        .filter((box) => box.left < left - 1 || box.right > right + 1).map((box) => box.width)];
+  });
+  assert.deepEqual(wide, [0], name);
+}, [[768, 1024], [820, 1024]]));
+
 test('no window of the settings is wider than the screen, and the switches of the logs stand apart', () => everywhere(async (page, name) => {
   await open(page, '/sys/options/');
   const steps = await page.$$eval('.dlux-system-settings-tile[data-dlux-settings-step]', (all) => all.map((tile) => tile.dataset.dluxSettingsStep));

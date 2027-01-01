@@ -1,6 +1,6 @@
-import json
 import inspect
 import logging
+from contextlib import contextmanager, nullcontext
 
 from django import forms
 from django.apps import apps
@@ -9,9 +9,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import router, transaction
 from django.db.models import ProtectedError, RestrictedError
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -50,9 +50,11 @@ from ..utils import (
     user_matches_permission_token,
     resolve_detail_field_label,
 )
-from ..utils.common import has_dlux_scope
+from ..utils.common import has_dlux_scope, read_json
 from ..utils.discovery import hide_form_fields
 from ..utils.markup import PlainSubmit
+from ..utils.row_lock import locked
+from ..utils.save_order import order_field
 from ..system.constants import SETUP_STEP_COUNT
 from ..translations import get_strings
 
@@ -228,6 +230,48 @@ def _scope_filtered_modal_queryset(model, user):
     return apply_modal_queryset_filters(queryset, user)
 
 
+def _place_and_deletion(record):
+    """What "Save order" and a deletion write in ``record`` while others have its window open, as this request read it."""
+    names = {'deleted_at', 'deleted_by_id', getattr(order_field(type(record))[0], 'attname', None)}
+    columns = [field.attname for field in record._meta.concrete_fields if field.attname in names]
+    return {'pk': record.pk, **{name: getattr(record, name) for name in columns}}
+
+
+class RecordGone(Http404):
+    """Somebody has deleted the record that is being saved."""
+
+
+def _record_gone(request, json_response=False):
+    """Tells that the record to save is gone; to a person at the page, with the sections as they are by now."""
+    if json_response:
+        return _section_error('save_record_gone', 404)
+    _notify_section_error(request, 'save_record_gone', 'section_gone')
+    return redirect('manage_sections')
+
+
+@contextmanager
+def _one_save(record, read):
+    """One transaction for a save of ``record`` and all that belongs to it, such as its texts in the other languages.
+
+    ``read`` is what ``_place_and_deletion()`` said before the form changed the record, None for a new one, which
+    nobody else can save. The row is locked until everything is stored. The save writes every column, so those of
+    ``read`` get what they hold by now, unless this request changed them. Raises ``RecordGone`` when somebody has
+    deleted the row meanwhile.
+    """
+    if read is None:
+        yield
+        return
+    using = router.db_for_write(type(record), instance=record)
+    with transaction.atomic(using=using):
+        now = locked(type(record)._base_manager.using(using).filter(pk=read['pk'])).values(*read).first()
+        if now is None or (now.get('deleted_at') and not read['deleted_at']):
+            raise RecordGone
+        for name in read.keys() - {'pk'}:
+            if getattr(record, name) == read[name]:
+                setattr(record, name, now[name])
+        yield
+
+
 def _section_rows(model, user):
     """The rows of a section model that ``user`` may read: the model's own manager, then the project's row filters."""
     from ..access import apply_modal_queryset_filters
@@ -386,6 +430,9 @@ def core_models_view(request):
         try:
             instance = _section_rows(selected_model, request.user).get(pk=instance_id)
         except selected_model.DoesNotExist:
+            if request.method == 'POST':
+                # Saved without its record, the form would make a new one.
+                return _record_gone(request)
             instance = None
 
     add_url = _section_form_add_url(request, model_param)
@@ -402,6 +449,7 @@ def core_models_view(request):
     
     subsection_field_names = set()
 
+    read = _place_and_deletion(instance) if instance else None
     form = FormClass(request.POST or None, instance=instance)
     set_field_attrs(form, request)
     _compact_section_form_fields(form)
@@ -565,9 +613,13 @@ def core_models_view(request):
             saved_instance._dlux_notify_source = 'generic_crud'
             saved_instance._dlux_notify_surface = 'sections'
             saved_instance._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
-            saved_instance.save()
-            if hasattr(form, 'save_m2m'):
-                form.save_m2m()
+            try:
+                with _one_save(saved_instance, read):
+                    saved_instance.save()
+                    if hasattr(form, 'save_m2m'):
+                        form.save_m2m()
+            except RecordGone:
+                return _record_gone(request)
             # Manually set M2M subsection relations (with through_defaults for scoped through tables)
             for field_name in subsection_field_names:
                 if field_name in form.cleaned_data:
@@ -843,6 +895,8 @@ def edit_subsection(request, pk):
     try:
         instance = _section_rows(model, request.user).get(pk=pk)
     except model.DoesNotExist:
+        if request.method == 'POST':
+            return _record_gone(request, json_response=is_ajax)
         _notify_section_error(request, 'err_subsection_not_found', 'subsection_not_found')
         return redirect('manage_sections')
     
@@ -850,6 +904,7 @@ def edit_subsection(request, pk):
     form_class = resolve_form_class_for_model(model)
     
     if request.method == 'POST':
+        read = _place_and_deletion(instance)
         form = form_class(request.POST, instance=instance)
         if form.is_valid():
             saved = form.save(commit=False)
@@ -858,7 +913,11 @@ def edit_subsection(request, pk):
             saved._dlux_notify_route = request.resolver_match.url_name if request.resolver_match else ''
             saved._dlux_notify_flash = False
             # created_by/updated_by auto-populated by ScopedModel.save()
-            saved.save()
+            try:
+                with _one_save(saved, read):
+                    saved.save()
+            except RecordGone:
+                return _record_gone(request, json_response=is_ajax)
             
             if request.headers.get('x-requested-with') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'id': saved.pk, 'name': str(saved)})
@@ -957,10 +1016,10 @@ def delete_section(request):
         return _section_error('err_invalid_method', 405)
     
     try:
-        data = json.loads(request.body)
+        data = read_json(request.body)
         model_name = data.get('model')
         pk = data.get('pk')
-    except (json.JSONDecodeError, ValueError):
+    except ValueError:
         return _section_error('err_section_request', 400)
     
     if not model_name or not pk:
@@ -1381,6 +1440,11 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
 
         return password_question(form.password_refusal, status=200)
 
+    @staticmethod
+    def _window_refused(form):
+        """Not the form again: what was typed stays in the window, to be taken over by hand."""
+        return JsonResponse({'success': False, 'error': form.window_refusal}, status=409)
+
     def _get_record(self, model, pk):
         """The record the window is about; System Settings has one row, whatever the address says."""
         rows = _scope_filtered_modal_queryset(model, self.request.user)
@@ -1505,7 +1569,10 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         if not model:
             return JsonResponse({'error': 'Model not found'}, status=404)
 
-        instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
+        try:
+            instance = self._get_record(model, kwargs.get('pk') or request.GET.get('id'))
+        except Http404:
+            return _section_error('save_record_gone', 404)
 
         if not self._guard_model_access(model, instance=instance, show_form=True):
             return JsonResponse({'error': 'Permission denied'}, status=403)
@@ -1519,18 +1586,12 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
         previous_files = document_file_names(instance) if instance else {
             spec.field_name: '' for spec in document_file_fields(model)
         }
+        read = _place_and_deletion(instance) if instance else None
         form = self._build_form(form_class, request.POST, request.FILES, instance=instance)
-        if self._is_system_settings_model(model) and getattr(form, 'is_outdated', False):
-            return JsonResponse({'success': False, 'error': get_strings().get(
-                'error_sys_window_outdated',
-                'Nothing was saved: this window was opened before the system was updated. '
-                'Reload the page and make the change again.')}, status=409)
+        if hasattr(form, 'refuse_window') and form.refuse_window():
+            return self._window_refused(form)
 
         if form.is_valid():
-            from contextlib import nullcontext
-
-            from django.db import transaction
-
             from ..files.forms import record_document_file_uploads
 
             try:
@@ -1552,28 +1613,36 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
                             if user_scope and not request.user.is_superuser:
                                 obj.scope = user_scope
 
-                        obj.save()
-                        form.save_m2m()
+                        with _one_save(obj, read):
+                            obj.save()
+                            form.save_m2m()
                     if previous_files:
                         record_document_file_uploads(obj, previous_files, user=request.user)
             except ValidationError:
                 if getattr(form, 'password_refusal', ''):
                     return self._ask_for_password(form)
+                if getattr(form, 'window_refusal', ''):
+                    return self._window_refused(form)
                 if not form.errors:
                     raise
                 # Refused on the row as it is by now: the form names the reason below.
+            except RecordGone:
+                return _section_error('save_record_gone', 404)
             except ValueError as exc:
                 if not previous_files:
                     raise
                 logger.warning('Document file save failed; database changes rolled back.', exc_info=True)
                 return JsonResponse({'success': False, 'error': str(exc)}, status=400)
             else:
-                return JsonResponse({
+                answer = {
                     'success': True,
                     'refresh_parent': self._should_refresh_parent_after_save(model, form),
                     'add_more': self._should_add_more_after_save(form),
                     'saved_model': self._saved_model_key(model, obj, form),
-                })
+                }
+                if hasattr(form, 'refuse_window'):
+                    answer['settings_mark'] = form.stored_mark
+                return JsonResponse(answer)
         
         if getattr(form, 'password_refusal', ''):
             return self._ask_for_password(form)
@@ -1602,6 +1671,8 @@ class DynamicModalManagerView(LoginRequiredMixin, View):
             context['ribbon'] = self._build_manager_ribbon(model, 'form', instance=instance)
             tpl = 'dlux/helpers/modal_manager.html'
         html = render_to_string(tpl, context, request=request)
+        # What was typed is drawn again, and half of an emoji in it would stop the answer.
+        html = html.encode('utf-8', 'replace').decode('utf-8')
         return JsonResponse({'success': False, 'html': html}, json_dumps_params={'ensure_ascii': False})
 
 

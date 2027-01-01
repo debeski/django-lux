@@ -5,7 +5,6 @@ caller's own profile, this one writes project-wide state and is **superuser
 only**. Keeping them apart makes the differing authorization gate visible
 instead of buried among per-user handlers.
 """
-import json
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -14,6 +13,7 @@ from django.views.decorators.http import require_POST
 from ._shared import _SAFE_NAMESPACE, logger
 from ..options import AppSystemConfigError, write_app_system_config
 from ..system.constants import PREFERENCES_APP_NAMESPACE_MAXLEN
+from ..utils.common import read_json
 
 @login_required
 @require_POST
@@ -41,10 +41,10 @@ def update_app_system_config(request, namespace):
 
     try:
         if request.content_type == 'application/json':
-            body = json.loads(request.body or b'null')
+            body = read_json(request.body or b'null')
         else:
             raw = request.POST.get('value')
-            body = json.loads(raw) if raw not in (None, '') else None
+            body = read_json(raw) if raw not in (None, '') else None
     except (TypeError, ValueError):
         return JsonResponse({'status': 'error', 'message': 'Invalid JSON body.'}, status=400)
 

@@ -26,7 +26,7 @@ const UPDATER = `
 <div class="dlux-updater" data-dlux-updater data-can-manage="true" data-state-url="/u/state" data-check-url="/u/check"
      data-label-running="Update in progress" data-label-completed="Update completed" data-label-failed="Update failed"
      data-label-undone="The update failed and was undone" data-stage-backing-up="Taking a backup" data-stage-applying="Handing over"
-     data-stage-staging="Preparing" data-stage-restarting="Restarting" data-stage-verifying-health="Waiting for the site"
+     data-label-worker-stopped="The worker is down. Run ./start.sh." data-stage-staging="Preparing" data-stage-restarting="Restarting" data-stage-verifying-health="Waiting for the site"
      data-stage-rolling-back="Going back" data-stage-finishing="Finishing"
      data-apply-url="/u/apply" data-label-finish="Finish" data-label-generic-changes="Bug fixes and improvements"
      data-label-check-no-answer="Composer has not finished the update check yet."
@@ -364,6 +364,76 @@ describe('an update while the site restarts under the page', () => {
     await page.waitForFunction(() => /Restarting/.test(document.querySelector('[data-dlux-update-progress-status]').textContent));
     assert.deepEqual(await log(), ['Backed up.', 'Handed over.', 'Staging it', 'Restarting it']);
     await until('Update completed');
+    await closePage();
+  });
+
+  const button = () => page.evaluate(() => {
+    const dismiss = document.querySelector('[data-dlux-update-dismiss]');
+    return [dismiss.textContent, dismiss.disabled];
+  });
+  const isOpen = () => page.evaluate(() => document.getElementById('dluxUpdateReviewModal').dataset.open);
+  const asked = async (more) => {
+    const from = await page.evaluate(() => window.__calls['/u/runs/r1/'] || 0);
+    await page.waitForFunction((wanted) => window.__calls['/u/runs/r1/'] >= wanted, from + more, { timeout: 10000 });
+  };
+
+  test('without a worker the window says what to do and can be closed, until the worker is back', async () => {
+    const SAYS = SCRIPT.replace("{ ok: true, run: run(turn.site) }", "{ ok: true, run: run(turn.site), worker_stopped: Boolean(s.stopped) }");
+    const errors = await open('/updater-running', SAYS, { state: UPDATER_STATE(), turns: [{ site: { status: 'backing_up' } }] }, WATCH);
+    await asked(1);
+    assert.deepEqual([await button(), (await look()).error], [['Cancel', true], '']);
+    // It stops while the page is open.
+    await page.evaluate(() => { window.__server.stopped = true; });
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-dismiss]').disabled);
+    assert.deepEqual([await button(), (await look()).error], [['Close', false], 'The worker is down. Run ./start.sh.']);
+    assert.deepEqual((await look()).toasts, []);
+    await page.locator('[data-dlux-update-dismiss]').click();
+    await asked(3);
+    assert.equal(await isOpen(), 'false', 'it stays closed');
+    assert.equal(await page.locator('[data-dlux-update-run-status]').textContent(), 'The worker is down. Run ./start.sh.');
+    await page.evaluate(() => { window.__server.stopped = false; });
+    await page.waitForFunction(() => document.getElementById('dluxUpdateReviewModal').dataset.open === 'true', null, { timeout: 5000 });
+    assert.deepEqual([await button(), (await look()).error], [['Cancel', true], '']);
+    assert.equal(await page.locator('[data-dlux-update-run-status]').textContent(), '');
+    assert.deepEqual(errors, []);
+    await closePage();
+  });
+
+  test('a page opened when the worker is long gone, and the end of that update', async () => {
+    const SAYS = SCRIPT.replace("{ ok: true, run: run(turn.site) }", "{ ok: true, run: run(turn.site), worker_stopped: s.at < 4 }");
+    await open('/updater-running', SAYS, { state: UPDATER_STATE({ worker_stopped: true }), turns: [
+      ...Array(3).fill({ site: { status: 'backing_up' } }), { site: { status: 'completed', active: false } },
+    ] }, WATCH);
+    assert.deepEqual([await button(), (await look()).error], [['Close', false], 'The worker is down. Run ./start.sh.']);
+    await until('Update completed');
+    assert.deepEqual([await button(), (await look()).error], [['Finish', false], '']);
+    await closePage();
+  });
+
+  test('a request refused beside another update leaves no error under that one', async () => {
+    const REFUSED = `
+      const s = window.__server;
+      const run = { token: 'r2', action: 'apply', status: s.done ? 'completed' : 'backing_up', active: !s.done, report: {}, error: '', progress_log: '' };
+      if (url === '/u/apply') { s.taken = true; return { __status: 409, ok: false, error: 'Another update is running.' }; }
+      if (url === '/u/state/') return { ok: true, state: s.state, run: s.taken ? run : null, image_update: null };
+      if (url === '/u/runs/r2/') return { ok: true, run };
+      return { ok: true };`;
+    await open('/updater-running', REFUSED, { state: UPDATER_STATE({ latest_version: '1.10.1', latest_compatible: true, last_checked_at: '2026-09-30T10:00:00Z' }) }, WATCH);
+    await page.locator('[data-dlux-update-review]').click();
+    await page.locator('input[name="current_password"]').fill('pw');
+    await page.locator('[data-dlux-update-submit]').click();
+    await page.waitForFunction(() => !document.querySelector('[data-dlux-update-error]').hidden);
+    assert.equal((await look()).error, 'Another update is running.');
+    await page.evaluate(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 120000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await until('Update in progress');
+    assert.equal((await look()).error, '');
+    await page.evaluate(() => { window.__server.done = true; });
+    await until('Update completed');
+    assert.deepEqual([(await look()).error, (await look()).dismiss], ['', 'Finish']);
     await closePage();
   });
 

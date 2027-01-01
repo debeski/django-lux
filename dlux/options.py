@@ -557,7 +557,9 @@ def _build_form_field(spec, initial):
             **common,
         )
     elif kind == 'json':
-        field = forms.JSONField(**common)
+        from .utils.common import RequestDecoder
+
+        field = forms.JSONField(decoder=RequestDecoder, **common)
     else:
         field = forms.CharField(max_length=spec.get('max_length'), **common)
 

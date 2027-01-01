@@ -2,6 +2,8 @@
 from dlux.tests.harness import setup_test_environment  # noqa: F401
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, BrokenBarrierError
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -9,16 +11,18 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.db import IntegrityError, connection, models
-from django.test import Client, SimpleTestCase, TestCase
+from django.forms import modelform_factory
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import isolate_apps
 from django.urls import reverse
 
 from dlux import access
 from dlux.models import Scope, ScopeSettings, SystemSettings, UserActivityLog
 from dlux.order_checks import check_order_fields
-from dlux.tests.document_files_app.models import HousePress, Imprint, LegacyFileText, LentVolume, Press, Shelf, Volume
+from dlux.tests.document_files_app.models import HousePress, Imprint, LegacyFileText, LentVolume, Paper, Press, Shelf, ShelfLabel, Volume
 from dlux.translations.strings import DLUX_STRINGS
 from dlux.utils import save_order
+from dlux.views.sections import DynamicModalManagerView
 
 User = get_user_model()
 
@@ -243,6 +247,146 @@ class OtherPersonTests(_OrderBase):
         self.assertEqual(self.sequence(), ['V0', 'V1'])
 
 
+class WindowTests(_OrderBase):
+    """A window that saves a record leaves to others what they wrote since it read the record."""
+
+    def save(self, record, data, meanwhile, fields=('title',)):
+        """Post the window of ``record``; ``meanwhile()`` runs between its reading and its saving."""
+        build = DynamicModalManagerView._build_form
+
+        def slow(view, *args, **kwargs):
+            meanwhile()
+            return build(view, *args, **kwargs)
+
+        client = Client()
+        client.force_login(User.objects.create_superuser('window', 'w@example.com', 'pass12345678'))
+        meta = record._meta
+        with patch.object(DynamicModalManagerView, '_build_form', slow), \
+                patch.object(DynamicModalManagerView, '_window_form', lambda *_: modelform_factory(type(record), fields=fields)):
+            return client.post(reverse('modal_manager', args=[meta.app_label, meta.object_name, record.pk]), data)
+
+    def test_an_order_saved_meanwhile_stays(self):
+        a, b, c = self.make(1, 2, 3)
+        for fields, data in ((('title',), {'title': 'New'}), (('title', 'weight'), {'title': 'New', 'weight': 1})):
+            with self.subTest(fields):
+                Volume.objects.filter(pk=a.pk).update(title='V0', weight=1)
+                saved = self.save(a, data, lambda: Volume.objects.filter(pk=a.pk).update(weight=3), fields)
+                self.assertTrue(saved.json()['success'], saved.content)
+                a.refresh_from_db()
+                self.assertEqual((a.title, a.weight), ('New', 3))
+                User.objects.filter(username='window').delete()
+
+    def test_a_place_that_the_person_typed_is_stored(self):
+        a, = self.make(1)
+        self.save(a, {'title': 'New', 'weight': 8}, lambda: Volume.objects.filter(pk=a.pk).update(weight=3), ('title', 'weight'))
+        self.assertEqual(self.weights(), {'New': 8})
+
+    def test_a_record_deleted_meanwhile_does_not_come_back(self):
+        for delete in (Paper.delete, Paper.hard_delete):
+            with self.subTest(delete.__name__):
+                paper = Paper.objects.create(title='Old')
+                answer = self.save(paper, {'title': 'New'}, lambda: delete(Paper.objects.get(pk=paper.pk)))
+                self.assertGone(answer)
+                self.assertFalse(Paper.objects.filter(pk=paper.pk).exists())
+                self.assertFalse(Paper.all_objects.filter(title='New').exists())
+                User.objects.filter(username='window').delete()
+
+    def assertGone(self, answer):
+        self.assertEqual(answer.status_code, 404)
+        self.assertEqual(answer.json(), {'success': False, 'error': DLUX_STRINGS['en']['save_record_gone']})
+
+    def test_a_record_deleted_before_it_is_saved(self):
+        paper = Paper.objects.create(title='Old')
+        Paper.objects.get(pk=paper.pk).delete()
+        self.assertGone(self.save(paper, {'title': 'New'}, lambda: None))
+
+    def test_a_section_deleted_meanwhile_does_not_come_back(self):
+        client = Client()
+        client.force_login(User.objects.create_superuser('window', 'w@example.com', 'pass12345678'))
+
+        for when in ('before', 'during'):
+            with self.subTest(when):
+                shelf = Shelf.objects.create(name='Old')
+                if when == 'before':
+                    Shelf.objects.all().delete()
+                with patch('dlux.views.sections.set_field_attrs', lambda *_: Shelf.objects.all().delete()):
+                    answer = client.post(reverse('manage_sections') + f'?model=shelf&id={shelf.pk}', {'name': 'New', 'code': 'main'})
+                self.assertRedirects(answer, reverse('manage_sections'), fetch_redirect_response=False)
+                self.assertFalse(Shelf.objects.exists())
+                self.assertContains(client.get(answer.url), DLUX_STRINGS['en']['save_record_gone'])
+
+    def test_a_part_of_a_section_deleted_meanwhile(self):
+        """Renamed on the sections page, where a script waits for the answer."""
+        client = Client()
+        client.force_login(User.objects.create_superuser('window', 'w@example.com', 'pass12345678'))
+        address = reverse('edit_subsection', args=[999999]) + '?model=shelflabel&parent=shelf'
+        with patch('dlux.views.sections._resolve_allowed_subsection_definition', return_value={'model': ShelfLabel}):
+            self.assertGone(client.post(address, {'name': 'New'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest'))
+            self.assertRedirects(client.post(address, {'name': 'New'}), reverse('manage_sections'), fetch_redirect_response=False)
+            label = ShelfLabel.objects.create(name='Old')
+            address = address.replace('999999', str(label.pk))
+            with patch('dlux.views.sections.resolve_form_class_for_model', side_effect=self.without(label)):
+                self.assertGone(client.post(address, {'name': 'New'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest'))
+        self.assertFalse(ShelfLabel.objects.exists())
+
+    @staticmethod
+    def without(record):
+        """Builds the form of the model after somebody has deleted ``record``."""
+        def build(model):
+            model.objects.filter(pk=record.pk).delete()
+            return modelform_factory(model, fields=['name'])
+        return build
+
+    def test_a_notice_that_fails_does_not_take_the_record_along(self):
+        paper = Paper.objects.create(title='Old')
+
+        def fail(*args, **kwargs):
+            Scope.objects.create(name='One')
+            Scope.objects.create(pk=Scope.objects.get(name='One').pk, name='Two')
+
+        with patch('dlux.notifications.notify_model_event', side_effect=fail) as told:
+            answer = self.save(paper, {'title': 'New'}, lambda: None)
+        told.assert_called()
+        self.assertTrue(answer.json()['success'])
+        paper.refresh_from_db()
+        self.assertEqual(paper.title, 'New')
+
+    def test_the_key_of_a_record_may_be_changed_in_its_window(self):
+        code, other = 'a' * 32, 'b' * 32
+        lent = LentVolume.objects.create(code=code, name='Lent')
+        answer = self.save(lent, {'code': other, 'name': 'Lent'}, lambda: None, ('code', 'name'))
+        self.assertTrue(answer.json()['success'])
+        self.assertEqual({row.hex for row in LentVolume.objects.values_list('pk', flat=True)}, {code, other})
+
+
+@skipUnlessDBFeature('has_select_for_update')
+class AtOnceTests(TransactionTestCase):
+    def test_two_pages_of_a_list_without_an_order_yet(self):
+        """Each page locked its own records first and then waited for those of the other."""
+        waits, locked = Barrier(2, timeout=1), save_order._locked
+
+        def slowly(rows, field):
+            found = locked(rows, field)
+            try:
+                waits.wait()
+            except BrokenBarrierError:
+                pass
+            return found
+
+        def put(page):
+            try:
+                return save_order.put_in_order(ann, Volume, page[::-1], page)
+            finally:
+                connection.close()
+
+        ann = User.objects.create_superuser('ann', 'ann@example.com', 'pass12345678')
+        keys = [Volume.objects.create(title=f'V{place}').pk for place in range(20)]
+        with patch.object(Volume, 'dlux_order_field', 'weight', create=True), \
+                patch.object(save_order, '_locked', slowly), ThreadPoolExecutor(2) as pool:
+            self.assertTrue(all(pool.map(put, (keys[:10], keys[10:]))))
+        self.assertEqual(list(Volume.objects.order_by('weight').values_list('pk', flat=True)), keys[9::-1] + keys[:9:-1])
+
+
 class WhoMayTests(_OrderBase):
     def test_only_by_post_and_signed_in(self):
         address = reverse('dlux_save_order', args=['document_files_app', 'volume'])
@@ -331,7 +475,7 @@ class RequestTests(_OrderBase):
         client = Client()
         client.force_login(self.ann)
         address = reverse('dlux_save_order', args=['document_files_app', 'volume'])
-        for before in ('', 'no json', '{"a": 1}', '[null]', '[[1]]', '7', '[{}]'):
+        for before in ('', 'no json', '{"a": 1}', '[null]', '[[1]]', '7', '[{}]', '[' * 100000):
             with self.subTest(before=before):
                 self.assertRefused(client.post(address, {'order': [a.pk], 'before': before}), 400, 'sortable_not_saved')
         self.assertEqual(self.sequence(), ['V0', 'V1', 'V2'])

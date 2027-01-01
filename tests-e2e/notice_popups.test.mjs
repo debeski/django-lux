@@ -22,7 +22,7 @@ const flip = (page) => page.evaluate(() => {
   return toggle.checked ? toggle.dataset.enabledMessage : toggle.dataset.disabledMessage;
 });
 
-test('a kept choice says so, a refused one does not', async () => {
+test('a kept choice says so, a refused one says that it is not saved', async () => {
   const { ctx, page } = await loggedInPage(browser);
   try {
     await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
@@ -30,8 +30,11 @@ test('a kept choice says so, a refused one does not', async () => {
     let answered = page.waitForResponse(PREFERENCES);
     await flip(page);
     await answered;
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator(NOTICE).count(), 0);
+    const refused = page.locator(`${NOTICE}.alert-danger`);
+    await refused.waitFor();
+    assert.equal(await refused.locator('.dlux-alert__message').textContent(), 'The change was not saved. Try again.');
+    assert.equal(await page.locator(NOTICE).count(), 1);
+    await refused.waitFor({ state: 'detached' });
 
     await page.unroute(PREFERENCES);
     answered = page.waitForResponse(PREFERENCES);

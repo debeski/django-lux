@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from django.conf import settings
@@ -47,6 +48,7 @@ class RuntimeStore:
         self.maintenance_file = self.state_dir / "maintenance"
         self.heartbeat_file = self.state_dir / "updater-heartbeat"
         self.degraded_file = self.state_dir / "degraded"
+        self.backup_lock_file = self.state_dir / "update-backup.lock"
 
     def ensure(self):
         for path in (
@@ -212,6 +214,29 @@ class RuntimeStore:
                 suffix += 1
                 archived = self.failed / f"maintenance-{self.read_generation()}-{suffix}"
             self.maintenance_file.replace(archived)
+
+    @contextmanager
+    def backup_lock(self, *, exclusive=False):
+        """Whether the lock on an update's backup was taken; it is never waited for.
+
+        Every process that builds one shares the lock, and the system lets go of it
+        when the process dies. So whoever gets it ``exclusive`` knows that nobody builds.
+        """
+        descriptor = None
+        try:
+            import fcntl
+
+            descriptor = os.open(self.backup_lock_file, os.O_RDWR | os.O_CREAT, shared_files.SHARED_FILE_MODE)
+            shared_files._set_mode(self.backup_lock_file, shared_files.SHARED_FILE_MODE)
+            fcntl.flock(descriptor, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+            taken = True
+        except (ImportError, OSError):
+            taken = False
+        try:
+            yield taken
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
 
     def write_heartbeat(self):
         import time

@@ -239,6 +239,8 @@ class SuggestionTests(ProjectLists, ShownTests, TestCase):
         self.assertEqual(self.ask('Passport', name='supplier_note'), 'CANARIO')
         for text in ('4471', '', 'Passport' * 26):
             self.assertEqual(self.ask(text), '')
+        with mock.patch.object(second_label, '_of_other_records', side_effect=AssertionError('PostgreSQL refuses it in a query')):
+            self.assertEqual(self.ask('Pass\0port'), '')
 
     def test_the_address(self):
         address = reverse('second_label_suggestion')

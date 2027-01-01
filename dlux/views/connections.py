@@ -85,7 +85,7 @@ def connect_account_view(request, provider):
             form.add_error(None, get_strings().get('social_error_throttled'))
         else:
             request.session['dlux_social_open'] = social.begin(request, provider, purpose=social.CONNECT)
-            return JsonResponse({'success': True, 'redirect_url': reverse('open_account_provider', args=[provider])})
+            return JsonResponse({'success': True, 'stored': False, 'redirect_url': reverse('open_account_provider', args=[provider])})
     return _modal(request, context)
 
 
