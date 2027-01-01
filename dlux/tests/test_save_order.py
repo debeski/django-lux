@@ -19,7 +19,7 @@ from django.urls import reverse
 from dlux import access
 from dlux.models import Scope, ScopeSettings, SystemSettings, UserActivityLog
 from dlux.order_checks import check_order_fields
-from dlux.tests.document_files_app.models import HousePress, Imprint, LegacyFileText, LentVolume, Paper, Press, Shelf, Volume
+from dlux.tests.document_files_app.models import HousePress, Imprint, LegacyFileText, LentVolume, Paper, Press, Shelf, ShelfLabel, Volume
 from dlux.translations.strings import DLUX_STRINGS
 from dlux.utils import save_order
 from dlux.views.sections import DynamicModalManagerView
@@ -286,19 +286,56 @@ class WindowTests(_OrderBase):
             with self.subTest(delete.__name__):
                 paper = Paper.objects.create(title='Old')
                 answer = self.save(paper, {'title': 'New'}, lambda: delete(Paper.objects.get(pk=paper.pk)))
-                self.assertEqual(answer.status_code, 404)
+                self.assertGone(answer)
                 self.assertFalse(Paper.objects.filter(pk=paper.pk).exists())
                 self.assertFalse(Paper.all_objects.filter(title='New').exists())
                 User.objects.filter(username='window').delete()
 
+    def assertGone(self, answer):
+        self.assertEqual(answer.status_code, 404)
+        self.assertEqual(answer.json(), {'success': False, 'error': DLUX_STRINGS['en']['save_record_gone']})
+
+    def test_a_record_deleted_before_it_is_saved(self):
+        paper = Paper.objects.create(title='Old')
+        Paper.objects.get(pk=paper.pk).delete()
+        self.assertGone(self.save(paper, {'title': 'New'}, lambda: None))
+
     def test_a_section_deleted_meanwhile_does_not_come_back(self):
-        shelf = Shelf.objects.create(name='Old')
         client = Client()
         client.force_login(User.objects.create_superuser('window', 'w@example.com', 'pass12345678'))
-        with patch('dlux.views.sections.set_field_attrs', lambda *_: Shelf.objects.all().delete()):
-            answer = client.post(reverse('manage_sections') + f'?model=shelf&id={shelf.pk}', {'name': 'New', 'code': 'main'})
-        self.assertEqual(answer.status_code, 404)
-        self.assertFalse(Shelf.objects.exists())
+
+        for when in ('before', 'during'):
+            with self.subTest(when):
+                shelf = Shelf.objects.create(name='Old')
+                if when == 'before':
+                    Shelf.objects.all().delete()
+                with patch('dlux.views.sections.set_field_attrs', lambda *_: Shelf.objects.all().delete()):
+                    answer = client.post(reverse('manage_sections') + f'?model=shelf&id={shelf.pk}', {'name': 'New', 'code': 'main'})
+                self.assertRedirects(answer, reverse('manage_sections'), fetch_redirect_response=False)
+                self.assertFalse(Shelf.objects.exists())
+                self.assertContains(client.get(answer.url), DLUX_STRINGS['en']['save_record_gone'])
+
+    def test_a_part_of_a_section_deleted_meanwhile(self):
+        """Renamed on the sections page, where a script waits for the answer."""
+        client = Client()
+        client.force_login(User.objects.create_superuser('window', 'w@example.com', 'pass12345678'))
+        address = reverse('edit_subsection', args=[999999]) + '?model=shelflabel&parent=shelf'
+        with patch('dlux.views.sections._resolve_allowed_subsection_definition', return_value={'model': ShelfLabel}):
+            self.assertGone(client.post(address, {'name': 'New'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest'))
+            self.assertRedirects(client.post(address, {'name': 'New'}), reverse('manage_sections'), fetch_redirect_response=False)
+            label = ShelfLabel.objects.create(name='Old')
+            address = address.replace('999999', str(label.pk))
+            with patch('dlux.views.sections.resolve_form_class_for_model', side_effect=self.without(label)):
+                self.assertGone(client.post(address, {'name': 'New'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest'))
+        self.assertFalse(ShelfLabel.objects.exists())
+
+    @staticmethod
+    def without(record):
+        """Builds the form of the model after somebody has deleted ``record``."""
+        def build(model):
+            model.objects.filter(pk=record.pk).delete()
+            return modelform_factory(model, fields=['name'])
+        return build
 
     def test_a_notice_that_fails_does_not_take_the_record_along(self):
         paper = Paper.objects.create(title='Old')

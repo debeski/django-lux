@@ -5,6 +5,7 @@ import json
 from django.apps import apps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import router
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -112,7 +113,9 @@ def resolve_document(request, app_label, model_name, pk, field_name, action, loc
         raise Http404('This field is not a document file.')
     queryset = spec.queryset(request, model) if spec.queryset else _scope_filtered_modal_queryset(model, request.user)
     if lock:
-        queryset = queryset.select_for_update()
+        # The row alone: the query may read linked records, which PostgreSQL would lock too, or refuse where the link may be empty.
+        queryset = queryset.using(router.db_for_write(model))
+        model._base_manager.using(queryset.db).select_for_update().filter(pk=pk).order_by().first()
     document = get_object_or_404(queryset, pk=pk)
     if not can_access(request, spec, document, action):
         raise PermissionDenied

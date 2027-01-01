@@ -68,7 +68,7 @@ class CustomLoginView(LoginView):
 
     def post(self, request, *args, **kwargs):
         """Reject the attempt up front if this IP/username is currently locked out."""
-        from ..auth.login_throttle import login_lockout_remaining, reserve_login_attempt
+        from ..auth.login_throttle import login_lockout_remaining, reserve_login_attempt, waits_for_others
         username = request.POST.get('username', '')
         remaining = login_lockout_remaining(request, username)
         if remaining <= 0:
@@ -89,6 +89,11 @@ class CustomLoginView(LoginView):
             # too (progressive enhancement) so the notice is never blank even if
             # the JS is cached/stale — login.js only upgrades it to a live tick.
             s = get_strings()
+            if waits_for_others(request):
+                return self.render_to_response(
+                    self.get_context_data(form=self.get_form_class()(request), lockout_message=s.get('login_busy')),
+                    status=429,
+                )
             template = s.get('login_lockout_countdown', 'Too many failed attempts. Try again in {time}.')
             display = '%02d:%02d' % (remaining // 60, remaining % 60)
             try:

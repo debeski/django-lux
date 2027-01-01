@@ -84,6 +84,7 @@ TEST_LABELS = [
     'dlux.tests.test_singleton_cache_revision',
     'dlux.tests.test_assigned_home_url',
     'dlux.tests.test_access',
+    'dlux.tests.test_row_lock',
     'dlux.tests.test_row_owner_filters',
     'dlux.tests.test_save_order',
     'dlux.tests.test_activitylog',

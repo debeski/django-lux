@@ -129,7 +129,8 @@ def schedule(document, field_name='pdf_file', *, source='auto', user=None, force
         'file_name': file_field.name, 'file_version': version, 'source': source, 'requested_by': user,
     }
     with transaction.atomic():
-        current_name = document.__class__._base_manager.select_for_update().filter(pk=document.pk).values_list(field_name, flat=True).first()
+        row = document.__class__._base_manager.select_for_update().filter(pk=document.pk).order_by()
+        current_name = row.values_list(field_name, flat=True).first()
         if current_name != file_field.name:
             return None, False
         try:

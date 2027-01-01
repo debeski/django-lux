@@ -879,7 +879,10 @@ languages. What two people save at once therefore never mixes. The later save wi
 
 - the number of [`dlux_order_field`](ui-integration.md#save-order) stays as it is stored by then,
   unless the form changed it;
-- a record that somebody has deleted meanwhile is not brought back. The save answers `404`.
+- a record that somebody has deleted meanwhile is not brought back. The window gets a `404` with
+  `{"success": false, "error": "…"}` and shows that text; the sections page comes back with it as a notice.
+
+Only the row itself is locked, not the records it links to, whatever the model's `ordering` names.
 
 `transaction.on_commit()` runs when all of this is stored. A `save()` or a receiver that catches a
 database error and goes on needs a `transaction.atomic()` of its own around the statement that may

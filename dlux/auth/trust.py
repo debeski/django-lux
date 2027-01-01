@@ -218,7 +218,7 @@ def enforce_single_active_session(request, user):
     try:
         with transaction.atomic():
             # Sign-ins of one person take turns: each finds the one before it, and none ends one that ended it.
-            get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).first()
+            get_user_model()._base_manager.select_for_update(no_key=True).filter(pk=user.pk).order_by().first()
             return _end_the_others(request, user)
     except DatabaseError:
         logger.exception('The other sessions of an account could not be ended in turn.')

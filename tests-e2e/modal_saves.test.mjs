@@ -323,6 +323,29 @@ test('a save without an answer keeps the form and what was typed, says why, and 
   } finally { await ctx.close(); }
 });
 
+test('a record that somebody deletes while its window is open: the window says so and keeps what was typed', async () => {
+  const { ctx, page } = await loggedInPage(browser);
+  try {
+    await open(page, '/modal-saves/');
+    await form(page, '#add');
+    await save(page, 'Short-lived');
+    const row = page.locator('#mainContent .dlux-data-table tbody tr', { hasText: 'Short-lived' });
+    await row.waitFor();
+    await page.goto(`${BASE}/modal-saves/?with=attribute`, { waitUntil: 'networkidle' });
+    const id = (await page.getAttribute('#ids', 'data-record-ids')).split(',').pop();
+    await page.evaluate((pk) => { document.querySelector('#edit').dataset.dynamicModal = `/modal-saves/scope/${pk}/`; }, id);
+    await form(page, '#edit');
+    assert.equal(await page.inputValue(`${MODAL} form [name="name"]`), 'Short-lived');
+    const deleted = await page.evaluate(async (pk) => (await fetch(`/sys/scopes/delete/${pk}/`, {
+      method: 'POST', headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content, 'X-Requested-With': 'XMLHttpRequest' },
+    })).status, id);
+    assert.equal(deleted, 200);
+    await save(page, 'Typed in vain');
+    await page.locator(`${MODAL} [data-dlux-not-saved]`, { hasText: 'Not saved: this record is no longer there.' }).waitFor();
+    assert.equal(await page.inputValue(`${MODAL} form [name="name"]`), 'Typed in vain');
+  } finally { await ctx.close(); }
+});
+
 async function signIn(ctx, { username, password }) {
   const tab = await ctx.newPage();
   await tab.goto(`${BASE}/accounts/login/`, { waitUntil: 'load' });

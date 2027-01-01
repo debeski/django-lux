@@ -89,6 +89,12 @@
                         <i class="bi bi-hourglass-split"></i><span data-dlux-lockout-message>{{ lockout_message }}</span>
                     </div>
                 </div>
+                {% elif lockout_message %}
+                <div class="dlux-login-lockout">
+                    <div class="alert alert-warning d-flex align-items-center gap-2 m-0" role="alert" data-autoclose="false">
+                        <i class="bi bi-hourglass-split"></i><span>{{ lockout_message }}</span>
+                    </div>
+                </div>
                 {% endif %}
                 {% if session_cookie_problem %}
                 <div class="dlux-login-cookie-problem">

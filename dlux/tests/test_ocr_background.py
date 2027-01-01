@@ -84,6 +84,12 @@ class BackgroundOCRTests(OCRTestCase):
         self.read(row)
         self.assertEqual(row.status, 'done')
 
+    def test_a_document_sorted_by_a_link_that_may_be_empty(self):
+        """PostgreSQL cannot lock what may not be there, so only the document itself is locked."""
+        paper = self.paper()
+        with patch.object(type(paper)._meta, 'ordering', ['scope__name']):
+            self.assertTrue(service.schedule(paper, source='manual', force=True)[1])
+
     def test_exclusion_after_queueing_is_enforced_and_manual_can_promote_pending(self):
         configure(background_enabled=True)
         paper = self.paper()
