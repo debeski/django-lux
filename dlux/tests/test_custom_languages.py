@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from dlux.forms import SystemSettingsForm
 from dlux.models import SystemSettings
@@ -108,6 +109,8 @@ class DefaultLanguageWithoutTextsTests(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        # A request leaves its language switched on, here French, for the tests that follow.
+        self.addCleanup(translation.deactivate)
         self.people = {
             'administrator': get_user_model().objects.create_superuser('root', 'root@example.com', 'pw'),
             'clerk': get_user_model().objects.create_user('clerk', password='pw'), 'visitor': None}
@@ -165,6 +168,20 @@ class DefaultLanguageWithoutTextsTests(TestCase):
         catalog = {'en': {'shop_go': 'Cancel', 'shop_lamp': 'Lamp'}, 'ar': {'shop_go': 'إلغاء'}}
         self.assertEqual(self.tables('ar', catalog)['ar'], {'shop_go': 'إلغاء'})
         self.assertEqual(self.tables('fr', catalog)['fr'], {'shop_go': 'Cancel', 'shop_lamp': 'Lamp'})
+
+    def test_a_text_under_a_retired_name_is_not_replaced_by_english(self):
+        english = {'shop_go': 'Cancel', 'shop_keep': 'Save'}
+        retired = {'shop_old_go': 'shop_go', 'shop_old_keep': 'shop_keep'}
+        catalog = {'en': english, 'ar': {'shop_old_keep': 'حفظ'}, 'fr': {'shop_old_go': 'Annuler'}}
+        with mock.patch.object(runtime, '_STRING_ALIASES', retired):
+            found = self.tables('fr', catalog)
+            self.assertEqual(found['fr'], {**english, 'shop_old_go': 'Annuler', 'shop_old_keep': 'Save'})
+            self.assertEqual(found['en'], {**english, 'shop_old_go': 'Cancel', 'shop_old_keep': 'Save'})
+            self.assertEqual(found['ar'], {**english, 'shop_old_go': 'Annuler', 'shop_old_keep': 'حفظ'})
+            # The current name decides again where somebody has given it a text.
+            self.assertEqual(self.tables('fr', catalog, fr={'shop_go': 'Quitter'})['fr']['shop_old_go'], 'Quitter')
+            given = {**catalog, 'fr': {'shop_old_go': 'Annuler', 'shop_go': 'Quitter'}}
+            self.assertEqual(self.tables('fr', given)['fr']['shop_old_go'], 'Quitter')
 
     def test_the_bundled_languages_are_what_they_were(self):
         catalog = runtime._discover_and_merge_translations()

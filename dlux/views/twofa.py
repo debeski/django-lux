@@ -664,13 +664,11 @@ def _login_style_context(request):
     APP_CONFIG.login is always available as a template fallback; this also
     resolves the per-language hero used by the fullpage style."""
     from ..utils import get_system_config
+    from ..utils.config import login_greeting
     config = get_system_config()
     login_cfg = config.get('login', {}) or {}
-    hero = login_cfg.get('hero_message', '')
-    if isinstance(hero, dict):
-        current_lang = request.session.get('lang') or config.get('default_language', 'en')
-        hero = hero.get(current_lang) or (next(iter(hero.values()), '') if hero else '')
-    return {'login_config': login_cfg, 'login_hero_message': hero}
+    current_lang = request.session.get('lang') or config.get('default_language', 'en')
+    return {'login_config': login_cfg, 'login_hero_message': login_greeting(login_cfg, current_lang)}
 
 
 # 2FA View — Handles OTP verification for login and method activation

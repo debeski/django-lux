@@ -31,7 +31,11 @@ from dlux.system.constants import SETUP_STEP_EMAIL, SETUP_STEP_EXTRAS, SETUP_STE
 from dlux.tests import test_round2_ui
 from dlux.tests.test_settings_persistence import _leaves, _put
 from dlux.system.registry import iter_setting_groups
-from dlux.utils.import_export import apply_system_settings_import, export_system_settings_payload
+from dlux.utils.import_export import (
+    apply_system_settings_import,
+    export_system_settings_payload,
+    load_system_settings_config_json,
+)
 from dlux.views.options import SETUP_IMPORT_KEY
 
 FORMAT = 'django-lux.system-settings'
@@ -605,6 +609,20 @@ class ConfigJsonTests(SetupImportCase):
                 with self.assertRaises(CommandError):
                     call_command('dlux_settings', 'import', '--input', str(self.file), stdout=StringIO())
                 self.assertFalse(self.settings_row().is_configured)
+
+    def test_an_operator_reads_where_the_json_is_broken(self):
+        self.start()
+        for text, place in (('{\n  "default_theme": "dark"\n  "default_language": "ar"\n}', 'line 3 column 3'),
+                            ('{"client_ip_config": {"trusted_proxy_hops": NaN}}', 'NaN is not JSON')):
+            with self.subTest(text):
+                self.file.write_text(text, encoding='utf-8')
+                with self.assertRaisesRegex(CommandError, f'not valid JSON.*{place}'):
+                    call_command('dlux_settings', 'import', '--input', str(self.file), stdout=StringIO())
+                with self.assertRaisesRegex(ValueError, f'not valid JSON.*{place}'):
+                    load_system_settings_config_json(self.file)
+        self.file.write_text('[1]', encoding='utf-8')
+        with self.assertRaisesRegex(CommandError, r'not a settings export\.$'):
+            call_command('dlux_settings', 'import', '--input', str(self.file), stdout=StringIO())
 
     def test_a_right_file_is_brought_in(self):
         settings = {'titlebar': {'height': 'dense'}, 'system_names': {'en': 'Lamps \U0001f600', 'ar': 'مصابيح'}, 'default_theme': 'dark'}

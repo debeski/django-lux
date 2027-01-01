@@ -530,12 +530,12 @@ def _string_table(lang_code=None, overrides=None):
     # ── 3. Merge Strings ──
     all_strings = _discover_and_merge_translations()
     own = all_strings.get(default_sys_lang) or {}
-    base = {} if default_sys_lang == 'en' else _english_for(own, all_strings.get('en') or {})
-    base.update(own)
+    filled = {} if default_sys_lang == 'en' else _english_for(own, all_strings.get('en') or {})
+    written = dict(own)
 
     if lang != default_sys_lang:
-        lang_strings = all_strings.get(lang, {})
-        base.update(lang_strings)
+        written.update(all_strings.get(lang, {}))
+    base = {**filled, **written}
 
     lang_overrides = {}
     if overrides and isinstance(overrides, dict):
@@ -546,10 +546,13 @@ def _string_table(lang_code=None, overrides=None):
     # Retired duplicate keys are kept working (backward compatible) by pointing
     # them at their canonical key's *final* value — so editing the canonical once
     # changes them all. Applied after overrides (so a canonical override
-    # propagates), but an explicit override of a retired key still wins.
+    # propagates), but an explicit override of a retired key still wins, and so
+    # does a retired key's own text where only English fills the canonical.
     if _STRING_ALIASES:
         for alias, canonical in _STRING_ALIASES.items():
             if alias in lang_overrides:
+                continue
+            if alias in written and canonical in filled and canonical not in written and canonical not in lang_overrides:
                 continue
             if canonical in base:
                 base[alias] = base[canonical]

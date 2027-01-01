@@ -1,7 +1,5 @@
 """The Tables and data step: ``tables_config``, the switches as fields and the columns through an editor."""
 
-import json
-
 from crispy_forms.layout import Div, Field, Row
 from django import forms
 from django.template.loader import render_to_string
@@ -26,7 +24,7 @@ from ...translations import get_strings
 from ...utils.markup import FinishedHTML
 from .._shared import _json_dump
 from ..builders import build_settings_toggle_field
-from .base import SettingsStep, showable
+from .base import EditorJSONField, SettingsStep, json_value, showable
 from .context import is_new
 
 
@@ -83,7 +81,7 @@ class TablesStep(SettingsStep):
         required=False, choices=TABLE_DENSITY_CHOICES, widget=forms.HiddenInput())
     row_actions_style = forms.ChoiceField(
         required=False, choices=ROW_ACTIONS_STYLE_CHOICES, widget=forms.HiddenInput())
-    tables_config = forms.JSONField(required=False, widget=forms.HiddenInput())
+    tables_config = EditorJSONField(required=False)
 
     def read(self, row):
         config = self.context.config
@@ -158,10 +156,7 @@ class TablesStep(SettingsStep):
         strings = {**get_strings('en'), **self.context.strings}
         opened = self['tables_config'].value()
         if isinstance(opened, str):
-            try:
-                opened = json.loads(opened)
-            except ValueError:
-                opened = None
+            opened = json_value(opened)
         catalog, label_fields = with_second_labels(table_column_catalog(request=self.request, stored=opened), strings, opened)
         return [
             FinishedHTML(

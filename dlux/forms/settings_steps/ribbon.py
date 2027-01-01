@@ -18,7 +18,7 @@ from ...system.normalizers import normalize_layout_config, normalize_ribbon_conf
 from ...utils.markup import FinishedHTML
 from .._shared import _json_dump
 from ..builders import build_settings_toggle_field
-from .base import SettingsStep, showable
+from .base import EditorJSONField, SettingsStep, showable
 
 
 class RibbonStep(SettingsStep):
@@ -32,7 +32,7 @@ class RibbonStep(SettingsStep):
     ribbon_advanced_trigger = forms.ChoiceField(
         required=False, choices=RIBBON_ADVANCED_TRIGGER_CHOICES, widget=forms.HiddenInput())
     ribbon_nesting = forms.ChoiceField(required=False, choices=RIBBON_NESTING_CHOICES, widget=forms.HiddenInput())
-    ribbon_config = forms.JSONField(required=False, widget=forms.HiddenInput())
+    ribbon_config = EditorJSONField(required=False)
 
     RIBBON_KEYS = (
         'ribbon_title', 'ribbon_sticky', 'ribbon_style', 'ribbon_layout', 'ribbon_advanced_trigger', 'ribbon_nesting')

@@ -366,6 +366,14 @@ def policy_text(kind, config, language=None):
     return next(iter(texts.values()))
 
 
+def login_greeting(login, language):
+    """The greeting of the login page in ``language``; where that is empty, the first one that is filled in."""
+    greeting = login.get('hero_message', '')
+    if not isinstance(greeting, dict):
+        return greeting
+    return greeting.get(language) or next((text for text in greeting.values() if text), '')
+
+
 def policy_link(kind, config):
     """Where a policy link points: DjangoLux's own page when text is pasted, else the URL."""
     text_key, url_key = POLICY_KINDS[kind]
