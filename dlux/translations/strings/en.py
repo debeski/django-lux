@@ -3436,6 +3436,7 @@ STRINGS = {
     'login_lockout_alert_message': 'Someone failed to sign in to your account several times, so sign-in from other browsers is paused for a while. Browsers you have signed in with before can still sign in. If this was not you, change your password.',
     'login_lockout_alert_title': 'Failed sign-in attempts on your account',
     'login_lockout_countdown': 'Too many failed attempts. Try again in {time}.',
+    'login_busy': 'Too many people are signing in at this moment, so your sign-in was not checked. Please try again.',
     'captcha_working': 'Checking this browser…',
     'captcha_waiting': 'Finishing the browser check, then sending…',
     'captcha_done': 'Browser checked.',

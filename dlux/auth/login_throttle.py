@@ -13,6 +13,10 @@ arms a separate lock key for the lock duration: once its password check fails,
 or straight away when the other counter refuses it (in a parallel burst the two
 counters fill in different orders). A successful login clears both.
 
+A counter can be full without a lock: the attempts that filled it are still being
+checked, or ended in an error. It then ends one window after the last attempt it
+admitted, which the time beside each counter tells; refused attempts renew nothing.
+
 The username key is the NFKC-normalised, case-folded username, the same
 normalisation Django's login form applies before authenticating, so
 compatibility spellings (full-width letters, ``＿``) share one counter.
@@ -40,19 +44,22 @@ import time
 import unicodedata
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import cache, caches
+from django.core.cache.backends.base import BaseCache
 
 CACHE_PREFIX = 'dlux:login:count:'
 LOCK_PREFIX = 'dlux:login:lock:'
+TIMES_PREFIX = 'dlux:login:times:'
 ALERT_PREFIX = 'dlux:login:alerted:'
 ALERT_INTERVAL_SECONDS = 24 * 60 * 60
 RESERVATION_ATTR = '_dlux_login_reservation'
+IN_FLIGHT_ATTR = '_dlux_login_in_flight'
 KNOWN_DEVICE_ATTR = '_dlux_login_known_device'
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_LOCKOUT_SECONDS = 15 * 60
 INCREMENT_ATTEMPTS = 5
-# What a refused attempt is told while the ones that filled the counter are still being checked.
-IN_FLIGHT_SECONDS = 5
+# For so long the attempts that filled a counter count as still being checked.
+IN_FLIGHT_SECONDS = 30
 
 
 def _settings_fallback_attempts():
@@ -212,6 +219,16 @@ def _lock_key(counter_key):
     return LOCK_PREFIX + counter_key[len(CACHE_PREFIX):]
 
 
+def _times_key(counter_key):
+    return TIMES_PREFIX + counter_key[len(CACHE_PREFIX):]
+
+
+def _note_times(counter_key, lasts):
+    """Keep when the counter was written and when it ends, for it cannot be asked. Always after the counter itself."""
+    now = time.time()
+    cache.set(_times_key(counter_key), (now, now + lasts), timeout=lasts)
+
+
 def _seconds_left(locked_until, now):
     try:
         return max(int(float(locked_until or 0) - now), 0)
@@ -233,10 +250,42 @@ def _increment(key, window):
         except ValueError:
             # Expired in between, or cleared by somebody else's sign-in from this address.
             continue
-        cache.touch(key, window)
         return int(count)
     # Over every threshold: an attempt that could not be counted is not let through.
     return sys.maxsize
+
+
+def _keep(key, count, threshold, window):
+    """Renew the counter for an attempt within the limit. One beyond it would keep a full counter full for ever,
+    so it does that only for a counter whose end nobody knows."""
+    if count > threshold:
+        left = (cache.get(_times_key(key)) or (0, 0))[1] - time.time()
+        if left > 0:
+            if type(caches['default']).incr is BaseCache.incr:
+                # The generic incr() stores the counter again, with the cache's default timeout.
+                cache.touch(key, int(left))
+            return
+    cache.touch(key, window)
+    _note_times(key, window)
+
+
+def _time_left(keys, threshold, window):
+    """``(seconds, in flight)``: until no lock and no full counter refuses an attempt, and whether
+    nothing but attempts that are still being checked stands in its way."""
+    now = time.time()
+    stored = cache.get_many([name for key in keys for name in (key, _lock_key(key), _times_key(key))])
+    seconds, in_flight = 0, True
+    for key in keys:
+        locked = _seconds_left(stored.get(_lock_key(key)), now)
+        if locked:
+            seconds, in_flight = max(seconds, locked), False
+        if int(stored.get(key) or 0) >= threshold:
+            since, until = stored.get(_times_key(key)) or (now, 0)
+            if until <= now:
+                since, until = now, now + window
+            seconds = max(seconds, int(until - now) + 1)
+            in_flight = in_flight and now - since < IN_FLIGHT_SECONDS
+    return seconds, in_flight
 
 
 def login_lockout_remaining(request, username):
@@ -244,13 +293,23 @@ def login_lockout_remaining(request, username):
     if not _enabled():
         return 0
     now = time.time()
-    return max((_lock_remaining(key, now) for key in _keys(request, username)), default=0)
+    keys = _keys(request, username)
+    if not any(_lock_remaining(key, now) for key in keys):
+        return 0
+    return _time_left(keys, _max_attempts(), _window_seconds())[0]
+
+
+def waits_for_others(request):
+    """Was this attempt refused only because others are being checked at this moment? No time can be named then:
+    the counter is free as soon as one of them signs in, and locked when they fail."""
+    return getattr(request, IN_FLIGHT_ATTR, False)
 
 
 def reserve_login_attempt(request, username):
     """Reserve one password check for this IP and username.
 
-    Returns 0 when the attempt may go ahead, else the seconds to show the user.
+    Returns 0 when the attempt may go ahead, else the seconds after which the next one
+    is checked (see ``waits_for_others`` before showing them).
     The reservation is kept on the request so ``register_failed_login`` arms the
     lock from the same counts instead of incrementing again.
     """
@@ -258,7 +317,10 @@ def reserve_login_attempt(request, username):
         return 0
     threshold = _max_attempts()
     window = _window_seconds()
-    counts = {key: _increment(key, window) for key in _keys(request, username)}
+    counts = {}
+    for key in _keys(request, username):
+        counts[key] = _increment(key, window)
+        _keep(key, counts[key], threshold, window)
     if request is not None:
         setattr(request, RESERVATION_ATTR, counts)
     # A lock armed while this attempt was in flight refuses it too, so the
@@ -273,9 +335,10 @@ def reserve_login_attempt(request, username):
     armed = _arm_locks([key for key, count in counts.items() if count == threshold], threshold, window)
     if armed:
         _record_lock(request, username, armed, failed=False)
-        return max(_lockout_seconds(), *held.values())
-    # No lock: the attempts that filled the counter are not refused yet, and may all have the right password.
-    return max(*held.values(), IN_FLIGHT_SECONDS)
+    seconds, in_flight = _time_left(list(counts), threshold, window)
+    if request is not None:
+        setattr(request, IN_FLIGHT_ATTR, in_flight)
+    return max(seconds, 1)
 
 
 def _arm_locks(keys, threshold, window):
@@ -289,6 +352,7 @@ def _arm_locks(keys, threshold, window):
         # After the lock ends one more attempt is checked before it re-arms;
         # the counter outlives the lock so it still counts toward the next one.
         cache.set(key, threshold - 1, timeout=duration + window)
+        _note_times(key, duration + window)
     return armed
 
 
@@ -370,5 +434,6 @@ def clear_failed_logins(request, username):
     in does not hand strangers a fresh set of attempts.
     """
     for key in _keys(request, username):
+        cache.delete(_times_key(key))
         cache.delete(key)
         cache.delete(_lock_key(key))
