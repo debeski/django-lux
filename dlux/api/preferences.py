@@ -270,7 +270,7 @@ def update_preferences(request):
         try:
              # Support both JSON body and Form data
             if request.content_type == 'application/json':
-                data = json.loads(request.body)
+                data = read_json(request.body)
             else:
                 data = request.POST
 

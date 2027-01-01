@@ -4,7 +4,6 @@ Split from the original ``dlux/utils.py`` (kept intact, inert).
 """
 import base64
 import hashlib
-import json
 import math
 import os
 import re
@@ -67,7 +66,7 @@ except ImportError:
     django_filters = None
 
 # ── intra-package imports (shared + feature deps) ──
-from .common import _coerce_import_bool
+from .common import _coerce_import_bool, read_json
 from .config import (
     expand_system_config_groups,
     normalize_allowed_fonts,
@@ -292,7 +291,7 @@ def read_system_settings_import(raw, *, reviewed=True, max_bytes=SYSTEM_SETTINGS
     if max_bytes is not None and len(raw) > max_bytes:
         raise SettingsImportError('too_large')
     try:
-        payload = json.loads(
+        payload = read_json(
             raw.decode('utf-8-sig') or '{}',
             parse_constant=_refuse_constant,
             parse_float=_finite_float,

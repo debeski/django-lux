@@ -7,7 +7,6 @@ owns is declared in ``dlux.system.settings_keys.STEP_KEYS``; the locked save, th
 check and the password question are in ``dlux.system.settings_save``.
 """
 
-import json
 import re
 from zlib import crc32
 
@@ -30,7 +29,7 @@ from ...system.settings_mark import changed_since, held_values, settings_mark
 from ...system.settings_rules import Refusal, RuleContext, run_rules
 from ...system.settings_save import SettingsRefused, put_steps_on, save_settings, step_keys_signature
 from ...translations import get_strings
-from ...utils.common import read_json
+from ...utils.common import RequestDecoder, read_json
 from ...utils.import_export import SettingsImportError, refuse_broken_text
 from ...utils.markup import FinishedHTML
 from ...widgets import DluxChoiceSelectorWidget
@@ -83,16 +82,6 @@ def unreadable():
         'error_sys_editor_unreadable', 'These settings arrived unreadable. Reload the page and try again.')
 
 
-class _EditorDecoder(json.JSONDecoder):
-    """Nesting too deep to read is bad JSON, both where the field cleans it and where it is drawn again."""
-
-    def decode(self, text):
-        try:
-            return super().decode(text)
-        except RecursionError as exc:
-            raise json.JSONDecodeError('Nested too deeply', text, 0) from exc
-
-
 class EditorJSONField(forms.JSONField):
     """The hidden field that an editor writes its JSON into."""
 
@@ -100,7 +89,7 @@ class EditorJSONField(forms.JSONField):
     default_error_messages = {'invalid': lazy(unreadable, str)()}
 
     def __init__(self, **kwargs):
-        super().__init__(decoder=_EditorDecoder, **kwargs)
+        super().__init__(decoder=RequestDecoder, **kwargs)
 
 
 def json_object(value):
