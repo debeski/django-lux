@@ -688,6 +688,12 @@ def apply_system_settings_import(
         instance.save()
     return instance
 
+def settings_import_error_detail(error):
+    """The message for an operator, in English: with the place in the file where its JSON is broken."""
+    message = settings_import_error_message(error, {})
+    return f'{message} {error.__cause__}' if error.code == 'invalid_json' and error.__cause__ else message
+
+
 # System Import Export - Function resolves the first-launch config.json path.
 def resolve_system_settings_config_json_path(path=None):
     if path is None:
@@ -713,7 +719,7 @@ def load_system_settings_config_json(path=None):
     except OSError as exc:
         raise ValueError("config.json cannot be read.") from exc
     except SettingsImportError as exc:
-        raise ValueError(f"config.json was refused. {settings_import_error_message(exc, {})}") from exc
+        raise ValueError(f"config.json was refused. {settings_import_error_detail(exc)}") from exc
     return found
 
 

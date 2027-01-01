@@ -11,7 +11,7 @@ from dlux.utils import apply_system_settings_import, export_system_settings_payl
 from dlux.utils.import_export import (
     SettingsImportError,
     read_system_settings_import,
-    settings_import_error_message,
+    settings_import_error_detail,
     without_unmarked_style,
 )
 
@@ -118,7 +118,7 @@ class Command(BaseCommand):
         except OSError as exc:
             raise CommandError(f"Import file cannot be read: {exc}") from exc
         except SettingsImportError as exc:
-            raise CommandError(f"Import file refused: {settings_import_error_message(exc, {})}") from exc
+            raise CommandError(f"Import file refused: {settings_import_error_detail(exc)}") from exc
 
         save_settings(lambda row: apply_system_settings_import(
             row,
