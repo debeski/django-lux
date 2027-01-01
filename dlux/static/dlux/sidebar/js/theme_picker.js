@@ -16,7 +16,9 @@
             window.setTheme(theme);
             updateCurrentThemeIndicator(theme);
             if (window.updatePreferences) {
-                window.updatePreferences({ theme: theme });
+                window.updatePreferences({ theme: theme }).then((saved) => {
+                    if (!saved) window.showToast?.(window.dluxString('pins_not_saved', 'The change was not saved. Try again.'), 'error');
+                });
             }
             if (window.USER_PREFS) window.USER_PREFS.theme = theme;
         }

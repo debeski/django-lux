@@ -211,6 +211,11 @@ A writer that reported and then went quiet for more than ten minutes is treated 
 gone: queueing an update or an operation is refused with that reason rather than
 accepting a run nothing would drain, and the state exposes `worker_stale`.
 
+`worker_stopped` is `true` when, besides, no task worker has sent a heartbeat (a large
+pre-update backup keeps a worker from reporting, not from running). While an update runs, its
+dialog cannot be closed; with `worker_stopped` it says that the worker has to be started with
+`./start.sh`, can be closed, and opens again by itself once the worker is back.
+
 ### What refreshes the reported versions
 
 `dlux_reconcile` runs before migrations and only repairs the runtime pointer on the
@@ -598,6 +603,9 @@ logging on, for example with `logging.basicConfig(level=logging.DEBUG)` when
 DjangoLux writes its own run-log lines in the site's default language. Composer's
 messages and command output stay as written, and the dialog gives every line its
 own direction, so an English line reads correctly in a right-to-left dialog.
+
+Of two administrators who start an operation at the same moment, one is refused (HTTP 409, in
+the language of the page), and that dialog then follows the other's run.
 
 Success turns the dismiss button into **Finish**, and closing the dialog reloads
 the page: the card's rows were rendered by the previous release (the Backup &
@@ -1044,7 +1052,7 @@ boundary.
 | Route | Method | Access and purpose |
 | --- | --- | --- |
 | `/sys/api/dlux-update/state/` | `GET` | Superuser or global staff. Read-only updater state, the latest run and the active image update; release notes as described below the table. |
-| `/sys/api/dlux-update/runs/<token>/` | `GET` | Superuser. One run's durable status and bounded progress log. |
+| `/sys/api/dlux-update/runs/<token>/` | `GET` | Superuser. One run's durable status and bounded progress log, and `worker_stopped`. |
 | `/sys/api/dlux-update/check/` | `POST` | Superuser, CSRF-protected, audited. Queues a check run; Composer re-checks PyPI. A repeat within 10 seconds returns the last result; 409 when inline updates are disabled. |
 | `/sys/api/dlux-update/skip/` | `POST` | Superuser, CSRF-protected, audited. `version`, plus `unskip` to reverse it: the check never offers a skipped version. Records when it was skipped and the notes it was offered with (`skipped_releases` in the state). Works even when inline apply is disabled. |
 | `/sys/api/dlux-update/channel/` | `POST` | Superuser, CSRF-protected, audited. `channel` (`stable` or `beta`), or the Options checkbox field `beta`. Installs nothing. |

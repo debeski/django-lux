@@ -52,7 +52,10 @@
                 window.USER_PREFS.theme = next;
             }
             if (typeof window.updatePreferences === 'function') {
-                window.updatePreferences({ theme: next });
+                window.updatePreferences({ theme: next }).then((saved) => {
+                    // A visitor who is not signed in keeps the theme in the browser alone.
+                    if (!saved && 'dluxThemeStored' in button.dataset) window.showToast?.(window.dluxString('pins_not_saved', 'The change was not saved. Try again.'), 'error');
+                });
             }
             paint(next);
         });

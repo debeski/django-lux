@@ -183,11 +183,24 @@
         modalElement?.addEventListener('hide.bs.modal', (event) => {
             if (modalLocked) { event.preventDefault(); }
         });
+        // Nobody works on the update then, so there is nothing to keep the window for: it
+        // says what to do and may be closed, and stays closed until the worker is back.
+        const workerStopped = () => Boolean(state?.worker_stopped);
+        let saidStopped = false;
+        let closedOver = '';
+        function showStopped(stopped) {
+            if (stopped) showError(root.dataset.labelWorkerStopped || 'The task worker is not running.', false);
+            else if (saidStopped) showError('');
+            else return;
+            saidStopped = stopped;
+            if (dismissAction) dismissAction.textContent = stopped ? window.dluxString?.('btn_close', 'Close') || 'Close' : dismissActionLabel;
+        }
         // Closing the dialog after an update that changed the release reloads the
         // page: its rows were rendered by the previous release (the backup row
         // only server-side) and its scripts and styles are the previous release's.
         let reloadOnClose = false;
         modalElement?.addEventListener('hidden.bs.modal', () => {
+            if (windowOf === 'run' && workerStopped()) closedOver = shown.token;
             windowOf = '';
             if (reloadOnClose) window.location.reload();
         });
@@ -424,12 +437,15 @@
 
         function showProgress(run) {
             if (!modal || !run || !['apply', 'rollback'].includes(run.action)) return;
+            if (closedOver === run.token && workerStopped()) return;
+            closedOver = '';
             windowOf = 'run';
             const terminal = TERMINAL.has(run.status);
             const stage = terminal || !run.stage ? '' : (run.stage in STAGES ? run.stage : 'finishing');
             if (shown.token !== run.token) {
                 Object.assign(shown, { token: run.token, percent: 0, step: '', log: '' });
                 if (failureDetail) failureDetail.hidden = true;
+                showError(''); // Why this page's own request was refused, for one.
             }
             // Two sources tell where the run is, and one of them can be behind: older news changes nothing.
             const reached = (stage ? STAGES[stage] : PROGRESS[run.status]) ?? 5;
@@ -443,7 +459,7 @@
             // them once the run is underway (they live in the shared footer).
             if (modalRecheckButton) modalRecheckButton.classList.add('d-none');
             if (skipButton) skipButton.classList.add('d-none');
-            setModalLocked(!terminal);
+            setModalLocked(!terminal && !workerStopped());
             // On a successful finish, turn the lone "Cancel" into a clear green
             // "Finish" so the result reads as success (not a dismissable error).
             const succeeded = terminal && run.status !== 'failed' && !undone(run);
@@ -565,7 +581,13 @@
             // An answer without a state is the sign-in page: the session ended meanwhile.
             if (!payload.state) { window.location.reload(); return; }
             takeImageUpdate(payload);
-            if (imageActive(imageUpdate)) { scheduleImagePoll(); return; }
+            if (imageActive(imageUpdate)) {
+                state = payload.state;
+                showStopped(workerStopped());
+                if (windowOf === 'image') setModalLocked(!workerStopped());
+                scheduleImagePoll();
+                return;
+            }
             render(payload.state, payload.run);
             showImageFinished();
         }
@@ -1051,9 +1073,13 @@
                 imagePhaseShown = imgActive;
             }
             const tracked = Boolean(run?.token && run.token === trackedRunToken);
-            if (run && ['apply', 'rollback'].includes(run.action) && (run.active || (windowOf === 'run' && run.token === shown.token))) {
+            const updating = Boolean(run) && ['apply', 'rollback'].includes(run.action);
+            const stopped = workerStopped() && (imgActive || (updating && run.active));
+            if (!stopped) showStopped(false);
+            if (updating && (run.active || (windowOf === 'run' && run.token === shown.token))) {
                 showProgress(run);
             }
+            if (stopped) showStopped(true);
             // An undone update also has its note on the card, so its reason shows here only
             // to whoever is watching.
             const watching = tracked || windowOf === 'run';
@@ -1210,7 +1236,9 @@
             pollInFlight = true;
             let run = null;
             try {
-                run = (await jsonRequest(runUrl, { method: 'GET' })).run || null;
+                const answer = await jsonRequest(runUrl, { method: 'GET' });
+                run = answer.run || null;
+                if (state) state.worker_stopped = Boolean(answer.worker_stopped);
             } catch (_error) { /* handled below */ }
             pollInFlight = false;
             if (!run) {

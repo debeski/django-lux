@@ -1823,6 +1823,8 @@ STRINGS = {
     'dlux_update_log_backup_data_rollback': 'Creating a data-only pre-rollback DjangoLux backup.',
     'dlux_update_log_backup_full_rollback': 'Creating a full pre-rollback DjangoLux backup.',
     'dlux_update_log_backup_skip_rollback': 'Skipping the pre-rollback backup (operator choice).',
+    'dlux_update_worker_stopped': 'The update stands still because the task worker is not running. Run ./start.sh on the server to start it. The update then goes on or ends by itself, and the result shows here.',
+    'dlux_update_already_running': 'Another update, rollback or check is already running. Wait until it has finished, then try again.',
     'dlux_update_undone': 'The update failed and was undone. The earlier version is running.',
     'dlux_update_failure_detail': 'What the services reported',
     'dlux_update_stage_queued': 'Waiting to start',

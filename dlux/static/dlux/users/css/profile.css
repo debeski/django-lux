@@ -261,6 +261,8 @@ html[dir="rtl"] .timeline-dot {
     padding: 0.4em 0.8em;
     border-radius: 20px;
     letter-spacing: 0.5px;
+    max-width: 100%;
+    white-space: normal;
 }
 .badge-verified {
     background-color: var(--primal); /* or similar */

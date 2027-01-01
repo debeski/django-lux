@@ -1923,6 +1923,8 @@ STRINGS = {
     'dlux_update_log_backup_data_rollback': 'جارٍ إنشاء نسخة احتياطية من DjangoLux (البيانات فقط) قبل الرجوع.',
     'dlux_update_log_backup_full_rollback': 'جارٍ إنشاء نسخة احتياطية كاملة من DjangoLux قبل الرجوع.',
     'dlux_update_log_backup_skip_rollback': 'تخطي النسخة الاحتياطية قبل الرجوع (باختيار المشغّل).',
+    'dlux_update_worker_stopped': 'توقّف التحديث في مكانه لأن عامل المهام لا يعمل. شغّل \u2066./start.sh\u2069 على الخادم لتشغيله، ثم يُستكمل التحديث أو ينتهي من تلقاء نفسه وتظهر النتيجة هنا.',
+    'dlux_update_already_running': 'هناك تحديث أو رجوع إلى إصدار سابق أو فحص قيد التنفيذ. انتظر حتى ينتهي ثم حاول مرة أخرى.',
     'dlux_update_undone': 'فشل التحديث وتم التراجع عنه. يعمل الإصدار السابق الآن.',
     'dlux_update_failure_detail': 'ما أبلغت عنه الخدمات',
     'dlux_update_stage_queued': 'بانتظار البدء',

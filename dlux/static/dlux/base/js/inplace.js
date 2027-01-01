@@ -325,6 +325,9 @@
         });
     }
 
+    /** Also while one fades in or out: `modal-open` is on the body from the first moment to the last. */
+    const windowOpen = () => Boolean(document.querySelector('.modal-open, .modal.show, .offcanvas:is(.show, .showing, .hiding)'));
+
     /** End what libraries keep for the elements of a part: Bootstrap remembers each
      *  element it was used on, and a date picker listens on the document. */
     function release(part) {
@@ -333,7 +336,13 @@
         part.querySelectorAll('*').forEach((element) => {
             kinds.forEach((kind) => {
                 const instance = kind.getInstance(element);
-                if (instance) instance.dispose();
+                if (!instance) return;
+                // Bootstrap still has to end the movement, and cannot without the instance.
+                if (element.classList.contains('collapsing')) {
+                    ['shown', 'hidden'].forEach((end) => element.addEventListener(`${end}.bs.collapse`, (event) => {
+                        if (event.target === element) instance.dispose();
+                    }));
+                } else instance.dispose();
             });
             if (element.datepicker && typeof element.datepicker.destroy === 'function') element.datepicker.destroy();
         });
@@ -574,7 +583,7 @@
             if (!visit) root.removeAttribute('data-dlux-inplace-busy');
             return;
         }
-        if (!allowed || document.querySelector('.modal.show, .offcanvas.show')) {
+        if (!allowed || windowOpen()) {
             fullLoad(url, moved);
             return;
         }
@@ -599,7 +608,7 @@
                 styles.drop();
                 return;
             }
-            if (controller.signal.aborted || document.querySelector('.modal.show, .offcanvas.show')) {
+            if (controller.signal.aborted || windowOpen()) {
                 throw new Error('The page can no longer be left in place.');
             }
             scrolled.set(entry, window.DluxDom.scroller().scrollTop);

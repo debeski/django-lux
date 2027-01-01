@@ -16,6 +16,7 @@
 
     var DEBOUNCE_MS = 200;
     var MIN_LEN = 2;
+    var ANSWER_WITHIN_MS = 60000;
 
     function strings() { return window.DLUX_STRINGS || {}; }
     function s(key, fallback) {
@@ -57,7 +58,8 @@
         var activeIndex = -1;
         var debounceTimer = null;
         var lastQuery = '';
-        var seq = 0;             // guards out-of-order responses
+        var asking = '';         // address of the search under way
+        var next = '';           // text to search for after it
 
         function openBox() {
             root.classList.add('dlux-global-search--open');
@@ -223,20 +225,34 @@
             return line;
         }
 
-        function fetchResults(query) {
-            var mySeq = ++seq;
-            var url = endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '')
+        function addressOf(query) {
+            return endpoint + '?q=' + encodeURIComponent(query) + (includeData ? '&data=1' : '')
                 + (match ? '&match=' + match.dataset.globalSearchMatch : '');
+        }
+
+        /** One search at a time: the server finishes each one, also when nobody waits for it any
+         *  more. What the box asks for meanwhile is asked next, the newest text alone. */
+        function fetchResults(query) {
+            var url = addressOf(query);
+            if (asking) {
+                next = url === asking ? '' : query;
+                return;
+            }
+            asking = url;
+            next = '';
+            var wanted = function () { return addressOf(input.value.trim()) === url; };
             fetch(url, {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
             }).then(function (r) { return r.ok ? r.json() : { groups: [] }; })
               .then(function (payload) {
-                  if (mySeq !== seq) { return; }        // a newer request superseded this
-                  if (input.value.trim() !== query) { return; }
-                  render(payload.groups || [], payload.note);
+                  if (wanted()) { render(payload.groups || [], payload.note); }
               }).catch(function () {
-                  if (mySeq === seq) { closeResults(); }
+                  if (wanted()) { closeResults(); }
+              }).then(function () {
+                  asking = '';
+                  if (next && next === input.value.trim()) { fetchResults(next); }
               });
         }
 

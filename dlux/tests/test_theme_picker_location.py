@@ -220,7 +220,7 @@ class ThemeCycleAssetTests(SimpleTestCase):
 
         self.assertIn("querySelectorAll('[data-dlux-theme-cycle]')", js)
         self.assertIn('window.setTheme(next);', js)
-        self.assertIn("window.updatePreferences({ theme: next });", js)
+        self.assertIn("window.updatePreferences({ theme: next })", js)
 
     def test_it_is_loaded_globally(self):
         base = (_TEMPLATES / 'base.html').read_text(encoding='utf-8')
