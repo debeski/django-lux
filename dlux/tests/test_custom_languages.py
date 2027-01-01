@@ -166,6 +166,20 @@ class DefaultLanguageWithoutTextsTests(TestCase):
         self.assertEqual(self.tables('ar', catalog)['ar'], {'shop_go': 'إلغاء'})
         self.assertEqual(self.tables('fr', catalog)['fr'], {'shop_go': 'Cancel', 'shop_lamp': 'Lamp'})
 
+    def test_a_text_under_a_retired_name_is_not_replaced_by_english(self):
+        english = {'shop_go': 'Cancel', 'shop_keep': 'Save'}
+        retired = {'shop_old_go': 'shop_go', 'shop_old_keep': 'shop_keep'}
+        catalog = {'en': english, 'ar': {'shop_old_keep': 'حفظ'}, 'fr': {'shop_old_go': 'Annuler'}}
+        with mock.patch.object(runtime, '_STRING_ALIASES', retired):
+            found = self.tables('fr', catalog)
+            self.assertEqual(found['fr'], {**english, 'shop_old_go': 'Annuler', 'shop_old_keep': 'Save'})
+            self.assertEqual(found['en'], {**english, 'shop_old_go': 'Cancel', 'shop_old_keep': 'Save'})
+            self.assertEqual(found['ar'], {**english, 'shop_old_go': 'Annuler', 'shop_old_keep': 'حفظ'})
+            # The current name decides again where somebody has given it a text.
+            self.assertEqual(self.tables('fr', catalog, fr={'shop_go': 'Quitter'})['fr']['shop_old_go'], 'Quitter')
+            given = {**catalog, 'fr': {'shop_old_go': 'Annuler', 'shop_go': 'Quitter'}}
+            self.assertEqual(self.tables('fr', given)['fr']['shop_old_go'], 'Quitter')
+
     def test_the_bundled_languages_are_what_they_were(self):
         catalog = runtime._discover_and_merge_translations()
         for default in ('en', 'ar'):
