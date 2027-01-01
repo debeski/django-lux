@@ -158,7 +158,7 @@ for (const [name, answer, text] of [
   }));
 }
 
-test('a window closed while it saves still shows the save, or tells of the loss', async () => {
+test('a window closed while it saves tells of the save or the loss, and the page stays', async () => {
   let release;
   // The browser sends once more what a broken connection took along.
   const held = (answer) => (res) => {
@@ -176,8 +176,10 @@ test('a window closed while it saves still shows the save, or tells of the loss'
   await onPage(async (page, dialogs) => {
     respond = held((res) => json(res, SAVED));
     await closeWhileSaving(page);
-    await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
-    assert.deepEqual(dialogs, []);
+    await until(() => dialogs.length);
+    await page.waitForTimeout(300);
+    assert.deepEqual(dialogs, ['Saved.']);
+    assert.equal(loads, 1);
   });
   for (const [answer, end] of [
     [(res) => json(res, { success: false, error: 'Closed today.' }), 'enter it once more. Closed today.'],
@@ -208,12 +210,15 @@ test('a window closed while it saves leaves the page alone when the person went 
   assert.equal(await focused(page), 'other');
 }));
 
-test('a window closed after a lost answer shows the page as it is now', () => onPage(async (page) => {
+test('a window closed after a lost answer leaves the page as it is', () => onPage(async (page) => {
   respond = (_res, req) => req.socket.destroy();
   await save(page);
   assert.match(await reason(page), /may already be saved/);
   await page.click('#universalDynamicModal .btn-close');
-  await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
+  await closed(page);
+  await page.waitForTimeout(500);
+  assert.equal(loads, 1);
+  assert.equal(await focused(page), 'open');
 }));
 
 test('deleting asks, and a window that cannot be loaded says so', () => onPage(async (page, dialogs) => {

@@ -35,6 +35,7 @@ from ..sealing import SIGNIN, Unreadable, seal, unseal
 from ..system.signin import (
     ENVIRONMENT, ID_PATTERNS, SECRET_KEYS, SECRET_VALUES, environment_fallbacks, environment_secret, with_environment,
 )
+from ..utils.common import read_json
 
 logger = logging.getLogger('dlux')
 
@@ -292,7 +293,7 @@ def claim_apple_post(state):
 
 def _apple_name(user_json):
     try:
-        data = json.loads(user_json or '{}')
+        data = read_json(user_json or '{}')
         name = data.get('name') or {}
         return str(name.get('firstName') or '')[:150], str(name.get('lastName') or '')[:150]
     except (ValueError, TypeError, AttributeError):

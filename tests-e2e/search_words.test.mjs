@@ -602,7 +602,9 @@ test('at the top: words, the group behind, and the same switch', async () => {
   assert.equal(await page.evaluate(() => document.activeElement.matches('[data-global-search-input]')), true);
 
   // The other way round, and the list of a link keeps what the link says.
+  const kept = page.waitForResponse(/preferences/);
   await page.locator('[data-dlux-match]').click();
+  await kept;
   assert.equal(await topSwitch().getAttribute('data-global-search-match'), 'exact');
   await page.goto(`${LIST}&dlux_match=words`, { waitUntil: 'networkidle' });
   assert.equal(await topSwitch().getAttribute('data-global-search-match'), 'exact');

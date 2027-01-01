@@ -403,6 +403,7 @@ class LoginLockoutTests(TestCase):
         self.assertContains(page, get_strings()['login_busy'], status_code=429)
         self.assertNotContains(page, 'data-dlux-lockout-remaining', status_code=429)
         self.assertNotContains(page, 'aria-disabled="true"', status_code=429)
+        self.assertContains(page, 'data-dlux-signin-busy="10"', status_code=429)
         login_throttle.clear_failed_logins(requests[0], 'person0')
         self.assertEqual(login_throttle.reserve_login_attempt(requests[5], 'person5'), 0)
 
@@ -446,6 +447,18 @@ class LoginLockoutTests(TestCase):
                     if pause >= 60:
                         self.assertEqual(len(told), 1)
                         self.assertAlmostEqual(told[0], 900 - pause, delta=2)
+
+    def test_a_clock_that_goes_back_does_not_lengthen_the_moment_without_a_time(self):
+        from dlux.auth import login_throttle
+
+        clock = [time.time()]
+        with patch('time.time', lambda: clock[0]):
+            request = RequestFactory().post('/accounts/login/', REMOTE_ADDR='10.5.0.9')
+            for n in range(5):
+                login_throttle.reserve_login_attempt(request, f'person{n}')
+            clock[0] -= 3600
+            self.assertGreater(login_throttle.reserve_login_attempt(request, 'person9'), 0)
+            self.assertFalse(login_throttle.waits_for_others(request))
 
     def test_fewer_attempts_allowed_than_somebody_has_used(self):
         row = SystemSettings.load()

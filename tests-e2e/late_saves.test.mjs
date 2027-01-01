@@ -121,21 +121,21 @@ for (const inplace of [true, false]) {
     } finally { await ctx.close(); }
   });
 
-  test(`where nothing else happened the page shows the save and says so, ${inplace ? 'with' : 'without'} in-place pages`, async () => {
+  test(`a page without a table stays as it is and says so, ${inplace ? 'with' : 'without'} in-place pages`, async () => {
     const { ctx, page } = await loggedInPage(browser);
     try {
       await openWithoutTable(page, { inplace });
+      await page.fill('#text', 'Typed before');
       await openForm(page, '#edit');
-      await page.fill(`${MODAL} form [name="name"]`, `Shown ${inplace}`);
-      const send = await closeWhileSaving(page);
-      // Longer than a notice stays.
-      if (!inplace) await page.route(/with=count/, async (route) => { await new Promise((done) => { setTimeout(done, 5000); }); return route.fallback(); });
-      send();
-      await row(page, `Shown ${inplace}`).waitFor();
+      await page.fill(`${MODAL} form [name="name"]`, `Stored ${inplace}`);
+      (await closeWhileSaving(page))();
       await notice(page, 'Saved.').waitFor();
-      assert.equal(await kept(page), inplace);
+      await page.waitForTimeout(1500);
+      assert.equal(await page.inputValue('#text'), 'Typed before');
+      assert.equal(await kept(page), true);
       assert.equal(await notice(page, 'Saved.').count(), 1);
-      await page.waitForFunction(() => document.activeElement.id === 'edit');
+      await page.goto(`${BASE}${LIST}`);
+      assert.equal(await row(page, `Stored ${inplace}`).count(), 1);
     } finally { await ctx.close(); }
   });
 }
@@ -158,7 +158,7 @@ test('a table of the saved model is redrawn beside what was typed', async () => 
 });
 
 for (const [language, words, width] of [['en', 'Saved.', 1280], ['ar', 'تم الحفظ.', 390]]) {
-  test(`a settings window closed while it saves says that it is saved, also after the page load (${language})`, async () => {
+  test(`a settings window closed while it saves says that it is saved, and the page stays (${language})`, async () => {
     const { ctx, page } = await loggedInPage(browser);
     const speak = (code) => page.evaluate((chosen) => fetch('/sys/api/preferences/update/', {
       method: 'POST', body: JSON.stringify({ language: chosen }),
@@ -172,9 +172,12 @@ for (const [language, words, width] of [['en', 'Saved.', 1280], ['ar', 'تم ا�
       await openForm(page, '[data-dlux-settings-step="search"]');
       await page.locator(`${MODAL} form input[type="checkbox"]:visible`).first().click();
       (await closeWhileSaving(page))();
-      await page.waitForFunction(() => !window.__sameDocument && document.readyState === 'complete');
       await notice(page, words).waitFor();
-      assert.equal(await notice(page, words).count(), 1);
+      // Opened at once, another window is left alone.
+      await openForm(page, '[data-dlux-settings-step="search"]');
+      assert.equal(await kept(page), true);
+      await page.click(`${MODAL} .btn-close`);
+      await closed(page);
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForTimeout(4000);
       await page.reload({ waitUntil: 'networkidle' });
@@ -196,13 +199,11 @@ const lostBehindProxy = async (route) => {
   return route.fulfill({ status: 504, body: '<h1>Gateway Timeout</h1>' });
 };
 
-for (const [name, answer, table] of [
-  ['a table', lost, true], ['the whole page', lost, false], ['a table, after a proxy gave up,', lostBehindProxy, true],
-]) {
+for (const [name, answer] of [['a table', lost], ['a table, after a proxy gave up,', lostBehindProxy]]) {
   test(`after a lost answer ${name} behind the window shows the record`, async () => {
     const { ctx, page } = await loggedInPage(browser);
     try {
-      await (table ? page.goto(`${BASE}/modal-saves/`, { waitUntil: 'networkidle' }) : openWithoutTable(page));
+      await page.goto(`${BASE}/modal-saves/`, { waitUntil: 'networkidle' });
       for (const way of ['open', 'closed']) {
         const record = `Lost ${name} ${way}`;
         await openForm(page, '#add');

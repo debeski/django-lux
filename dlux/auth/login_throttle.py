@@ -284,7 +284,7 @@ def _time_left(keys, threshold, window):
             if until <= now:
                 since, until = now, now + window
             seconds = max(seconds, int(until - now) + 1)
-            in_flight = in_flight and now - since < IN_FLIGHT_SECONDS
+            in_flight = in_flight and 0 <= now - since < IN_FLIGHT_SECONDS
     return seconds, in_flight
 
 
