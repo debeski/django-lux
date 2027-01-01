@@ -901,7 +901,8 @@ results grouped by type. Result labels follow the viewer's language (resolved
 with Dlux's own `get_current_language_code`: session preview → profile preference
 → session → config; the index is cached per language), so an Arabic UI returns
 Arabic results and an Arabic query matches. The titlebar sends one search at a time: what is
-typed while it runs is sent after its answer, the newest text alone.
+typed while it runs is sent after its answer, the newest text alone. A search without an answer is given
+up after 60 seconds, or after about five while a newer text waits.
 The results are:
 
 - **Pages** come from the global route discovery through the `search` profile,
