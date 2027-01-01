@@ -17,6 +17,7 @@
     var DEBOUNCE_MS = 200;
     var MIN_LEN = 2;
     var ANSWER_WITHIN_MS = 60000;
+    var WITH_ANOTHER_WAITING_MS = 5000;
 
     function strings() { return window.DLUX_STRINGS || {}; }
     function s(key, fallback) {
@@ -60,6 +61,7 @@
         var lastQuery = '';
         var asking = '';         // address of the search under way
         var next = '';           // text to search for after it
+        var giveUp = null;       // ends the search under way: stop(), due (when, with a text waiting), timer
 
         function openBox() {
             root.classList.add('dlux-global-search--open');
@@ -230,27 +232,36 @@
                 + (match ? '&match=' + match.dataset.globalSearchMatch : '');
         }
 
-        /** One search at a time: the server finishes each one, also when nobody waits for it any
-         *  more. What the box asks for meanwhile is asked next, the newest text alone. */
+        /** One search at a time: the server works each one out to its end, also when the browser has given it
+         *  up, so a request for every letter would keep it busy with answers nobody reads. The newest text
+         *  alone comes next, after the answer or once the search under way has had five seconds. */
         function fetchResults(query) {
             var url = addressOf(query);
             if (asking) {
                 next = url === asking ? '' : query;
+                window.clearTimeout(giveUp.timer);
+                if (next) { giveUp.timer = window.setTimeout(giveUp.stop, giveUp.due - Date.now()); }
                 return;
             }
             asking = url;
             next = '';
+            var controller = new AbortController();
+            var stop = function () { controller.abort(); };
+            var limit = window.setTimeout(stop, ANSWER_WITHIN_MS);
+            giveUp = { stop: stop, due: Date.now() + WITH_ANOTHER_WAITING_MS, timer: null };
             var wanted = function () { return addressOf(input.value.trim()) === url; };
             fetch(url, {
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
+                signal: controller.signal,
             }).then(function (r) { return r.ok ? r.json() : { groups: [] }; })
               .then(function (payload) {
                   if (wanted()) { render(payload.groups || [], payload.note); }
               }).catch(function () {
                   if (wanted()) { closeResults(); }
               }).then(function () {
+                  window.clearTimeout(limit);
+                  window.clearTimeout(giveUp.timer);
                   asking = '';
                   if (next && next === input.value.trim()) { fetchResults(next); }
               });

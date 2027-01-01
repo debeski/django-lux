@@ -204,31 +204,55 @@ describe('responsive always-visible global search', { concurrency: 1 }, () => {
   test('a search that fails or never gets an answer does not stop the next one', async () => {
     const { ctx, page } = await loggedInPage(browser);
     try {
-      await ctx.addInitScript(() => {
-        const limit = AbortSignal.timeout.bind(AbortSignal);
-        AbortSignal.timeout = (ms) => limit(ms / 60);
-      });
       await page.setViewportSize({ width: 1024, height: 900 });
-      let asked = 0;
+      const asked = [];
       await page.route('**/search/?**', (route) => {
-        asked += 1;
-        if (asked === 1) return null;
-        if (asked === 2) return route.abort();
+        asked.push({ text: new URL(route.request().url()).searchParams.get('q'), at: Date.now() });
+        if (asked.length === 1) return null;
+        if (asked.length === 3) return route.abort();
         return route.fulfill({ json: { groups: [], note: '' } });
       });
       await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
       const input = page.locator('[data-global-search-input]');
-      for (const text of ['no', 'nor']) {
+      const nothing = page.locator('.dlux-global-search__empty');
+      // The first one is lost: the newest text is asked for about five seconds after it.
+      for (const text of ['no', 'nor', 'nort']) {
+        await input.fill(text);
+        await page.waitForTimeout(600);
+      }
+      assert.deepEqual(asked.map(({ text }) => text), ['no']);
+      await nothing.waitFor({ timeout: 8000 });
+      assert.deepEqual(asked.map(({ text }) => text), ['no', 'nort']);
+      const waited = asked[1].at - asked[0].at;
+      assert.ok(waited > 4000 && waited < 7000, `${waited} ms`);
+      // And one that fails.
+      await input.fill('north');
+      await nothing.waitFor({ state: 'hidden' });
+      await input.fill('northe');
+      await nothing.waitFor();
+      assert.equal(asked.length, 4);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    } finally { await ctx.close(); }
+  });
+
+  test('a slow search is waited for while no other text waits', async () => {
+    const { ctx, page } = await loggedInPage(browser);
+    try {
+      await page.setViewportSize({ width: 1024, height: 900 });
+      const asked = [];
+      await page.route('**/search/?**', async (route) => {
+        asked.push(new URL(route.request().url()).searchParams.get('q'));
+        await new Promise((done) => { setTimeout(done, 7000); });
+        await route.fulfill({ json: { groups: [], note: '' } }).catch(() => {});
+      });
+      await page.goto(`${BASE}/sys/options/`, { waitUntil: 'networkidle' });
+      const input = page.locator('[data-global-search-input]');
+      for (const text of ['harbour', 'harbours', 'harbour']) {
         await input.fill(text);
         await page.waitForTimeout(300);
       }
-      await page.waitForTimeout(1200);
-      assert.equal(asked, 2);
-      assert.equal(await page.locator('.dlux-global-search__empty').count(), 0);
-      await input.fill('north');
-      await page.locator('.dlux-global-search__empty').waitFor();
-      assert.equal(asked, 3);
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await page.locator('.dlux-global-search__empty').waitFor({ timeout: 10000 });
+      assert.deepEqual(asked, ['harbour']);
     } finally { await ctx.close(); }
   });
 

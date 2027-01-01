@@ -94,7 +94,9 @@ While a form is saved, the modal takes no typing into it and no second submit: t
 its fields and submit buttons in the pinned footer are disabled, as the answer takes the place of the
 form. When the password question of a save is closed, the form goes on where it was, still unsaved. So it
 does when the server does not answer or answers with an `error` and no form: the reason stands above it.
-Without an answer the record may be stored all the same, and the reason says so.
+Without an answer the record may be stored all the same, and the reason says so. Closing the window then
+shows what the server has: a table of the page is redrawn, or else the whole page is shown again, as long
+as the server can be reached.
 
 Whoever was signed out while the form was open is told, and can sign in again in another tab and then
 press Save: after a `403` that is no JSON the page's CSRF token is fetched again and the form is sent once
@@ -106,9 +108,12 @@ A project page that is not built on `dlux/base.html` can use the modal too: the 
 are enough. Without the texts of the site (`window.DLUX_STRINGS`) its messages are in English, a save
 loads the page again, and without a `csrf-token` meta tag a form refused for its token is not sent again.
 
-The window can be closed, or show another view, while its form is saved. The page then shows the saved
-record as usual and a notice says that it is saved. If the save is refused or fails, a notice that stays
-until it is closed says that what was entered is not saved.
+The window can be closed, or show another view, while its form is saved. A notice then says that it is
+saved, and the tables of the saved model are redrawn. Where they do not show the save, the whole page is
+shown again, but only if nothing has happened on it since the window was closed: a click, a key, typing or
+a way to another page always goes first. If the save is refused or fails, a notice that stays until it is
+closed says that what was entered is not saved. A notice that is still shown when the page is replaced or
+loaded again is shown there too.
 
 Closing the window gives the focus back to the control that opened it: the `[data-dynamic-modal]` element,
 or for `dlux:dynamic_modal:open` the element in `detail.trigger`, else the button or link that had the
@@ -901,7 +906,8 @@ results grouped by type. Result labels follow the viewer's language (resolved
 with Dlux's own `get_current_language_code`: session preview → profile preference
 → session → config; the index is cached per language), so an Arabic UI returns
 Arabic results and an Arabic query matches. The titlebar sends one search at a time: what is
-typed while it runs is sent after its answer, the newest text alone.
+typed while it runs is sent after its answer, the newest text alone. A search without an answer is given
+up after 60 seconds, or after about five while a newer text waits.
 The results are:
 
 - **Pages** come from the global route discovery through the `search` profile,

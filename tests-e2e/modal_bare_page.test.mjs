@@ -192,6 +192,30 @@ test('a window closed while it saves still shows the save, or tells of the loss'
   }
 });
 
+test('a window closed while it saves leaves the page alone when the person went on', () => onPage(async (page) => {
+  let release;
+  respond = (res) => { release = () => json(res, SAVED); };
+  await save(page);
+  await until(() => release);
+  await page.click('#universalDynamicModal .btn-close');
+  await closed(page);
+  await page.click('#other');
+  const answered = page.waitForResponse('**/window/');
+  release();
+  await answered;
+  await page.waitForTimeout(800);
+  assert.equal(loads, 1);
+  assert.equal(await focused(page), 'other');
+}));
+
+test('a window closed after a lost answer shows the page as it is now', () => onPage(async (page) => {
+  respond = (_res, req) => req.socket.destroy();
+  await save(page);
+  assert.match(await reason(page), /may already be saved/);
+  await page.click('#universalDynamicModal .btn-close');
+  await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload');
+}));
+
 test('deleting asks, and a window that cannot be loaded says so', () => onPage(async (page, dialogs) => {
   respond = (res) => json(res, { success: false });
   await page.click('.dynamic-delete-btn');
