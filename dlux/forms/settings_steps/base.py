@@ -17,7 +17,7 @@ from crispy_forms.layout import Div, Layout
 from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.utils.functional import cached_property
+from django.utils.functional import cached_property, lazy
 
 from ...guards import own_password_message
 from ...middleware import worked_out_once
@@ -78,14 +78,38 @@ def showable(value):
     return value
 
 
+def unreadable():
+    return get_strings().get(
+        'error_sys_editor_unreadable', 'These settings arrived unreadable. Reload the page and try again.')
+
+
+class _EditorDecoder(json.JSONDecoder):
+    """Nesting too deep to read is bad JSON, both where the field cleans it and where it is drawn again."""
+
+    def decode(self, text):
+        try:
+            return super().decode(text)
+        except RecursionError as exc:
+            raise json.JSONDecodeError('Nested too deeply', text, 0) from exc
+
+
+class EditorJSONField(forms.JSONField):
+    """The hidden field that an editor writes its JSON into."""
+
+    widget = forms.HiddenInput
+    default_error_messages = {'invalid': lazy(unreadable, str)()}
+
+    def __init__(self, **kwargs):
+        super().__init__(decoder=_EditorDecoder, **kwargs)
+
+
 def json_object(value):
     """What an editor wrote into its hidden field, as a dict; nothing at all is an empty one."""
     if isinstance(value, dict):
         return value
     found = json_value(value) if value else {}
     if not isinstance(found, dict):
-        raise ValidationError(get_strings().get(
-            'error_sys_editor_unreadable', 'These settings arrived unreadable. Reload the page and try again.'))
+        raise ValidationError(unreadable())
     return showable(found)
 
 

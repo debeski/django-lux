@@ -7,6 +7,7 @@ from django.template.loader import render_to_string
 from django.core.exceptions import ValidationError
 
 from ..system.weather import normalize_locations, normalize_weather_config
+from ..utils.common import read_json
 from ..utils.markup import FinishedHTML
 from ..weather_relay import weather_offered
 from ..widgets import DluxChoiceSelectorWidget
@@ -129,7 +130,7 @@ def clean_weather(form, cleaned):
     # Locations are optional: switching weather on and entering the key is a save
     # of its own, and nothing is displayed until a location is added.
     try:
-        cleaned['weather_locations'] = normalize_locations(json.loads(cleaned.get('weather_locations') or '[]'))
+        cleaned['weather_locations'] = normalize_locations(read_json(cleaned.get('weather_locations') or '[]'))
     except (ValueError, TypeError):
         form.add_error('weather_locations', ValidationError(strings.get(
             'weather_choose_location', 'Locations must be valid, and there can be at most ten.')))

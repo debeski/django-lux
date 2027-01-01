@@ -270,8 +270,17 @@ class StepFormTests(SettingsSaveBase):
         self.assertEqual(stored()['system_names'], {'en': 'Office \U0001f600', 'ar': 'مكتب'})
 
     def test_an_editor_nested_too_deep_is_refused(self):
-        self.fill()
-        self.assertIn('unreadable', self.post('profile', {'profile_config': '[' * 100000}).json()['html'])
+        before = self.fill()
+        for step, name in (('profile', 'profile_config'), ('tables', 'tables_config'), ('ribbon', 'ribbon_config')):
+            for text in ('{', '[' * 100000, '[' * 100000 + ']' * 100000):
+                with self.subTest(step, text=text[:2], size=len(text)):
+                    answer = self.post(step, {name: text}).json()
+                    self.assertFalse(answer['success'])
+                    self.assertIn('unreadable', answer['html'])
+        with patch('dlux.forms.weather.weather_offered', return_value=True):
+            answer = self.post('extras', {'weather_enabled': 'on', 'weather_api_key': 'k' * 32, 'weather_locations': '[' * 100000})
+        self.assertIn('Locations must be valid', answer.json()['html'])
+        self.assertEqual(before, stored())
 
     def test_a_list_or_an_object_in_place_of_a_choice(self):
         self.fill()
