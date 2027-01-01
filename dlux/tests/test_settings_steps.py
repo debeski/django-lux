@@ -6,6 +6,7 @@ The steps against the whole row are in ``test_settings_save``; the browser side 
 
 import json
 import re
+import time
 from html import unescape
 from unittest.mock import patch
 
@@ -35,6 +36,7 @@ from dlux.tests.settings_markup import NamedControls, ShownNames, controls_by_st
 from dlux.tests.test_settings_password import PASSWORD
 from dlux.tests.test_settings_save import AJAX, SettingsSaveBase, differences, stored
 from dlux.translations import get_strings
+from dlux.utils import set_profile_totp_state
 from dlux.utils.config import clear_system_config_cache, get_system_config, policy_link
 from dlux.views.sections import DynamicModalManagerView
 
@@ -302,6 +304,50 @@ class StepFormTests(SettingsSaveBase):
             initial = self.form('login_page').initial
             self.assertEqual(
                 {code: initial[f'login_hero_message_{code}'] for code in ('en', 'ar')}, greeting or {'en': '', 'ar': ''})
+
+    def greetings(self):
+        """What a visitor reads on the sign-in, sign-up and code pages, in each language."""
+        cache.clear()
+        found = {}
+        for page in ('login', 'password_reset', 'verify_otp_login'):
+            for language in ('en', 'ar'):
+                visitor = self.client_class()
+                session = visitor.session
+                session.update({'lang': language, 'pre_2fa_user_id': self.admin.pk, 'pre_2fa_method': 'totp',
+                                'pre_2fa_started_at': time.time()})
+                session.save()
+                html = visitor.get(reverse(page)).content.decode()
+                found[page, language] = unescape(re.search(r'data-dlux-login-hero="([^"]*)"', html)[1])
+        return found
+
+    def test_a_greeting_given_as_one_text_still_greets_everybody_after_a_save(self):
+        self.fill()
+        row = SystemSettings.objects.get()
+        set_profile_totp_state(self.admin.profile, raw_secret='JBSWY3DPEHPK3PXP', enabled=True)
+        for default, text in (('ar', 'أهلًا بكم'), ('en', 'Welcome to the shop')):
+            with self.subTest(default):
+                row.default_language = default
+                row.login_config = {**row.login_config, 'style': 'fullpage', 'hero_message': text}
+                row.save()
+                before = self.greetings()
+                self.assertEqual(set(before.values()), {text})
+                opened = self.form('login_page').initial
+                self.assert_saved(self.post('login_page', {
+                    name: 'on' if value is True else value for name, value in opened.items() if value}))
+                self.assertEqual(stored()['login_config']['hero_message'], {'en': '', 'ar': '', 'fr': '', default: text})
+                self.assertEqual(self.greetings(), before)
+
+    def test_an_empty_greeting_shows_the_one_that_is_filled_in(self):
+        self.fill()
+        row = SystemSettings.objects.get()
+        set_profile_totp_state(self.admin.profile, raw_secret='JBSWY3DPEHPK3PXP', enabled=True)
+        for english, arabic in (('Hello', 'أهلًا'), ('Hello', ''), ('', 'أهلًا'), ('', '')):
+            with self.subTest(english=english, arabic=arabic):
+                row.login_config = {**row.login_config, 'style': 'fullpage', 'hero_message': {'en': english, 'ar': arabic}}
+                row.save()
+                self.assertEqual(
+                    self.greetings(), {(page, language): text for page in ('login', 'password_reset', 'verify_otp_login')
+                                       for language, text in (('en', english or arabic), ('ar', arabic or english))})
 
     def test_the_name_of_a_header_fits_with_its_prefix(self):
         self.fill()

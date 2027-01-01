@@ -166,6 +166,7 @@ class CustomLoginView(LoginView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         from ..utils import get_system_config
+        from ..utils.config import login_greeting
         config = get_system_config()
         allow_lang_override = bool(config.get('allow_user_language_override', True))
 
@@ -178,12 +179,8 @@ class CustomLoginView(LoginView):
         context['allow_language_override'] = allow_lang_override
         login_cfg = config.get('login', {})
         context['login_config'] = login_cfg
-        # Resolve hero message for the current language
-        hero = login_cfg.get('hero_message', '')
-        if isinstance(hero, dict):
-            current_lang = self.request.session.get('lang') or config.get('default_language', 'en')
-            hero = hero.get(current_lang) or next(iter(hero.values()), '') if hero else ''
-        context['login_hero_message'] = hero
+        context['login_hero_message'] = login_greeting(
+            login_cfg, self.request.session.get('lang') or config.get('default_language', 'en'))
         from ..auth.registration import public_registration_available, public_registration_config
         context['public_registration_enabled'] = public_registration_available()
         context['public_registration_method'] = public_registration_config().get('method', 'link')

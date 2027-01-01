@@ -61,7 +61,7 @@ from .twofa import (
     verify_otp_logic,
 )
 from ..utils import get_system_config, log_user_action
-from ..utils.config import POLICY_KINDS, policy_text
+from ..utils.config import POLICY_KINDS, login_greeting, policy_text
 
 
 def _safe_next(request, value):
@@ -105,16 +105,13 @@ def _public_auth_context(request):
         current_lang = default_lang if default_lang in languages else 'en'
 
     login_cfg = config.get('login', {})
-    hero = login_cfg.get('hero_message', '')
-    if isinstance(hero, dict):
-        hero = hero.get(current_lang) or (next(iter(hero.values()), '') if hero else '')
     project_overrides = config.get('localization', {}).get('translations', config.get('translations', None))
 
     from ..auth.social import available_providers
 
     return {
         'login_config': login_cfg,
-        'login_hero_message': hero,
+        'login_hero_message': login_greeting(login_cfg, current_lang),
         'public_auth_language': current_lang,
         'DLUX_STRINGS': get_strings(current_lang, overrides=project_overrides),
         'social_providers': available_providers(),
