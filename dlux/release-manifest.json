@@ -1,19 +1,19 @@
 {
   "schema_version": 2,
-  "version": "1.22.0b2",
+  "version": "1.22.0b3",
   "display": {
-    "summary": "Repairs after the first beta of 1.22: updates, keyboard shortcuts and saving in a window. 1.22 brings one place for everything that is yours, records in two languages, a search that understands several words, and lists you can download.",
+    "summary": "Repairs after a stress test of the second beta of 1.22: many people at once, lost connections and wrong input. 1.22 brings one place for everything that is yours, records in two languages, a search that understands several words, and lists you can download.",
     "highlights": [
+      "When two people or two tabs save at the same moment, nobody's change is undone. Settings that somebody changed meanwhile say so.",
+      "A window closed while it saves tells whether it was saved, and a form left open can be saved after you sign in again.",
+      "The update window says what to do when the background worker is not running, and can be closed.",
       "During an update people see the maintenance page until the site is ready, with no error pages in between.",
-      "The keyboard shortcuts with Ctrl and J, H, U or K work while the keyboard is set to Arabic.",
-      "When a save in a window does not get through, what you typed stays there and the reason stands above it.",
-      "With two lists on one page, each Arrange columns button names its list.",
       "Options is now your own place: Overview with your pins, Account and Preferences. A new Compact style shows every preference on one page.",
       "A text can have its other language beside it, typed, suggested or filled in by itself. System Settings > Tables and data chooses the fields.",
       "Search finds several words in any order, then records that miss one, and marks what it found. The button in the box switches to the exact text.",
       "Lists can be downloaded as Excel with their files, with clear file names. You choose per table in System Settings."
     ],
-    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.22.0b2"
+    "release_url": "https://github.com/debeski/django-lux/releases/tag/v1.22.0b3"
   },
   "requires": {
     "updater_schema": ">=1",

@@ -6,9 +6,9 @@ This file owns the release history for `django-lux`.
 > [`django-microsys`](https://github.com/debeski/django-microsys) (now archived).
 > Release history prior to v1.0.0 lives in that archived repository.
 
-## Unreleased
+## v1.22.0b3
 
-Repairs from a stress test of 1.22.0b2. No migration.
+Repairs from a stress test of 1.22.0b2, with no migration.
 
 - **Saving After Signing In Again**: a window or a settings step that was open while the session ended could never be saved again, even after a new sign-in, as its form token was old. `dluxSendForm()` in `dynamic_modal/js/main.js` fetches the token again and sends the form once more. Whoever is signed out, or finds another person signed in, is told and keeps what was typed. `step_page.js` uses it too, and **Save order** shares `dluxRenewToken()`. A page that loads only Bootstrap and this one script can save in its windows as before.
 - **Lost Answers Are Not Called Failures**: when the answer to a save got lost, the window said to try again, which could store the record twice. It says that the record may already be saved and to check first, also after a `502` or `504` (`dluxNoAnswer()`), and closing the window redraws the tables of the page or says to reload it, so the record can be seen.
