@@ -70,7 +70,7 @@ PARTS = (
     ('forms', (
         'forms', 'form_density', 'default_form', 'layout', 'inplace_navigation', 'short_button', 'modal', 'default_modal', 'lookup', 'unsaved',
         'autofill', 'entry_clipboard', 'file_field', 'icon', 'delete', 'related_none', 'related_records',
-        'confirm', 'msg_form_error', 'save_record_gone', 'blank_choice', 'err_cannot_delete_related', 'loading', 'yes',
+        'confirm', 'msg_form_error', 'save', 'blank_choice', 'err_cannot_delete_related', 'loading', 'yes',
     )),
     ('branding', ('branding', 'system_name', 'system_names', 'logo', 'favicon', 'footer', 'asset', 'assets')),
     ('languages', (
