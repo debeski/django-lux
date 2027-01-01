@@ -65,12 +65,13 @@ def reap_stalled_system_backups(*, now=None, dispatch=True, allow_inline=True):
     return reaped, requeued
 
 
-def fail_lost_system_backup(backup_pk, *, now=None):
+def fail_lost_system_backup(backup_pk, *, now=None, retryable=True):
     """Fail a backup whose task-worker run was lost with its worker.
 
     The task runner knows within its stale window that the worker died, so the
     row does not wait out the stall timeout and block the next backup. Retries
-    follow the same policy as a reaped stall. Returns whether a row was failed.
+    follow the same policy as a reaped stall, unless ``retryable`` is off. Returns
+    whether a row was failed.
     """
     SystemBackup = apps.get_model("dlux", "SystemBackup")
     backup = SystemBackup.objects.filter(
@@ -85,7 +86,7 @@ def fail_lost_system_backup(backup_pk, *, now=None):
         "The task worker stopped while building this backup at {percent}%. Nothing was written.",
     ).format(percent=backup.progress_percent)
     logger.warning("System backup pk=%s was lost with its task worker at %s%%.", backup.pk, backup.progress_percent)
-    fail_system_backup(backup, error, now=now, stalled=True)
+    fail_system_backup(backup, error, now=now, stalled=True, retryable=retryable)
     return True
 
 

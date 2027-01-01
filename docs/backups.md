@@ -321,6 +321,12 @@ backups built outside the worker, such as `dlux_backup` from the command line.
 Retries started from the web tier go to a worker or wait. The page never builds a
 backup inside a status request.
 
+The backup of an update or a rollback ends with it: when the worker dies before the
+hand-off, the next one fails the update and its unfinished backup together, and that
+backup gets no retry. A lock on the runtime volume, `state/update-backup.lock`, which
+the building process holds, tells a dead one from one that is still at work; a backup
+that is still being built is left alone.
+
 ### Retries
 
 A failed or stalled attempt is retried automatically when all of these hold:
@@ -438,8 +444,10 @@ A restore runs on the task worker when one is running, otherwise inline. It:
 3. Replaces the data in one transaction with foreign-key checks deferred. A full
    backup replaces every backed-up model, so a model with no rows in the archive is
    emptied. Implicit many-to-many tables are cleared first, and integrity is
-   verified before commit. The restored secrets are locked with this server's key
-   inside that transaction (see [A backup from another server](#a-backup-from-another-server)).
+   verified before commit. Rows are stored exactly as backed up, times included; those
+   of the activity log go in batches of 500 without model signals. The restored secrets
+   are locked with this server's key inside that transaction (see
+   [A backup from another server](#a-backup-from-another-server)).
 4. Restores the media files, replacing any stored file of the same name. Each new file
    is written beside the old one and takes its place only when it is whole. One that
    cannot be written leaves the old file as it was: the restore then ends with the
@@ -486,6 +494,11 @@ it. There are two ways back to that backup:
   It stops without changing anything when an account made after the update has rows in a
   table that the older release does not know, such as a linked device. Use the first way
   then.
+
+A backup made on the newer release, before the rollback, matches the database but not the
+code. When its rows have fields that the older release does not know, the restore stops
+without changing anything and names both versions: update to the backup's version, then
+restore. **Ignore version mismatch** does not help there.
 
 ### Restoring a chain
 

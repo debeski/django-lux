@@ -2175,6 +2175,25 @@ class UpdaterApiTests(TestCase):
             service._handle_failure(applying, UpdaterError("Composer refused the release."))
             self.assertEqual(previous_apply_failure("1.4.7")["status"], Run.STATUS_FAILED)
 
+    def test_an_update_whose_worker_died_before_the_install_does_not_flag_the_release(self):
+        from dlux.updater.runtime import RuntimeStore
+        from dlux.updater.service import UpdateService, previous_apply_failure
+
+        Run = DluxUpdateRun
+        with tempfile.TemporaryDirectory() as temp_dir:
+            service = UpdateService(store=RuntimeStore(temp_dir).ensure())
+            for stage in (Run.STATUS_DOWNLOADING, Run.STATUS_BACKING_UP):
+                run = Run.objects.create(action=Run.ACTION_APPLY, target_version="1.4.7", status=stage)
+                DluxUpdateState.objects.update(active_run_token=run.token)
+                service.recover_interrupted_run()
+                run.refresh_from_db()
+                self.assertEqual((run.status, run.report["failed_stage"]), (Run.STATUS_FAILED, stage))
+                self.assertIsNone(previous_apply_failure("1.4.7"))
+            run = Run.objects.create(action=Run.ACTION_APPLY, target_version="1.4.7", status=Run.STATUS_MIGRATING)
+            DluxUpdateState.objects.update(active_run_token=run.token)
+            service.recover_interrupted_run()
+            self.assertEqual(previous_apply_failure("1.4.7")["status"], Run.STATUS_FAILED)
+
     def test_state_endpoint_surfaces_latest_version_failure(self):
         state = DluxUpdateState.load()
         state.latest_version = "1.4.7"

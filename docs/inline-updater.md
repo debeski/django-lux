@@ -529,8 +529,8 @@ the run log and recorded as `static_collected: false` in the run report. Until
 previous release's static files.
 
 A worker that dies before the hand-off, during the pre-update backup, leaves a run
-nobody is working on. The next worker ends it as failed, says that nothing was
-changed, and the card can start another.
+nobody is working on. The next worker ends it as failed, together with its unfinished
+backup, says that nothing was changed, and the card can start another.
 
 A hand-off Composer never acknowledges is failed after 30 minutes. Composer's own
 work is bounded (download, swap, restart, health wait), so past that nothing is
@@ -540,9 +540,9 @@ then: Composer can write neither its status nor its acknowledgement, and the
 message says to free space on the volume.
 
 A run that stopped before Composer tried the release (the space check, the
-pre-update backup) does not mark that release as failed: the card's "already
-failed to install" warning and its acknowledgement appear only after a hand-off
-to Composer failed or was rolled back. The release may
+pre-update backup, a worker that died before the hand-off) does not mark that release
+as failed: the card's "already failed to install" warning and its acknowledgement
+appear only after a hand-off to Composer failed or was rolled back. The release may
 still be active in that case; check the `composer-executor` logs, and trust the
 Options card for what is actually installed.
 

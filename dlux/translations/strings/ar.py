@@ -3103,6 +3103,7 @@ STRINGS = {
     'sysrestore_confirm_label': 'أفهم أن جميع البيانات الحالية سيتم استبدالها.',
     'sysrestore_ignore_mismatch': 'تجاهل اختلاف إصدار قاعدة البيانات (خطر).',
     'sysrestore_migration_mismatch_error': 'مخطط قاعدة البيانات في النسخة الاحتياطية لا يطابق مخطط هذا النظام (أُخذت النسخة على DjangoLux {backup_version}، ويعمل هذا النظام على {current_version}): {missing} ترحيل موجود في النسخة فقط و{extra} هنا فقط، مثل {examples}. التراجع عن تحديث يغيّر الشيفرة فقط ولا يعكس الترحيلات أبداً. إما أن تحدّث هذا النظام إلى إصدار النسخة ثم تعيد الاستعادة، أو أن تستعيد مع اختيار «{override}».',
+    'sysrestore_error_newer_version': 'لم يُستعد أي شيء: أُنشئت هذه النسخة على DjangoLux {backup_version}، وهو أحدث من الإصدار {current_version} الذي يعمل عليه هذا النظام. حدّث هذا النظام إلى الإصدار {backup_version} ثم أعد الاستعادة',
     'sysrestore_error_unexpected': 'توقفت الاستعادة بسبب خطأ غير متوقع: {error}',
     'sysrestore_error_file_missing': 'ملف النسخة الاحتياطية غير موجود في التخزين',
     'sysrestore_error_chain_schema_change': 'سلسلة النسخ الاحتياطية تمتد عبر تغيير في مخطط قاعدة البيانات ولا يمكن استعادتها دفعة واحدة',
